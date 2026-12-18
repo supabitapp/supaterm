@@ -132,7 +132,10 @@ import {
   ScheduledTaskThreadPickerRouteScreen,
 } from "./features/settings/ScheduledTaskPickerScreens";
 import { SettingsKeyboardRouteScreen } from "./features/settings/SettingsKeyboardRouteScreen";
-import { SettingsLegalRouteScreen } from "./features/settings/SettingsLegalRouteScreen";
+import {
+  LegalDocumentRouteScreen,
+  SettingsLegalRouteScreen,
+} from "./features/settings/SettingsLegalRouteScreen";
 import { SettingsVoiceRouteScreen } from "./features/settings/SettingsVoiceRouteScreen";
 import { SettingsVoiceModelsRouteScreen } from "./features/settings/SettingsVoiceModelsRouteScreen";
 import {
@@ -227,7 +230,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
 // Thread settings keep the Duo's vertical bar so close, search and filter sit in the rail.
 // The picker stack spans the sheet so its header reaches the rail, and insets its content.
 const THREAD_SETTINGS_ROUTE = sheetRoute({
-  detent: 0.78,
+  detent: "full",
   header: "none",
   android: "card",
   spansRail: true,
@@ -235,7 +238,7 @@ const THREAD_SETTINGS_ROUTE = sheetRoute({
 
 // Search sheets push on Android, where a formSheet leaves the list's header peeking above it
 // once the keyboard opens.
-const SEARCH_SHEET_ROUTE = sheetRoute({ detent: 0.75, android: "card", itemStyle: "editor" });
+const SEARCH_SHEET_ROUTE = sheetRoute({ detent: "full", android: "card", itemStyle: "editor" });
 
 const SETTINGS_SCREENS = {
   Settings: createNativeStackScreen({
@@ -867,6 +870,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     SettingsLegal: createNativeStackScreen({
       screen: SettingsLegalRouteScreen,
       linking: "settings/legal",
+      options: modalRoute({ header: "solid" }),
+    }),
+    LegalDocument: createNativeStackScreen({
+      screen: LegalDocumentRouteScreen,
       options: modalRoute({ header: "solid" }),
     }),
     Welcome: createNativeStackScreen({

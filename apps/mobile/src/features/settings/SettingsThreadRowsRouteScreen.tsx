@@ -20,7 +20,7 @@ import {
 import { EnvironmentId, ProviderDriverKind } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -51,7 +51,11 @@ import {
   hasDefaultThreadSwipes,
   THREAD_SWIPE_ACTIONS,
 } from "../../lib/threadSwipePreferences";
-import { THREAD_LIST_ROW_CONTENT_CLASS_NAME } from "../threads/thread-list-row-appearance";
+import {
+  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+  THREAD_LIST_ROW_DIVIDER_CLASS_NAME,
+  THREAD_LIST_ROW_DIVIDERS,
+} from "../threads/thread-list-row-appearance";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -288,34 +292,33 @@ export function SettingsThreadRowsRouteScreen() {
         <SettingsSection
           title={gt({ context: "sample of how thread rows look" })`Preview`}
           trailing={
-            <Text textRole="footnote" className="px-2 text-foreground-tertiary">
+            <Text textRole="label" className="shrink pr-4 text-right text-foreground-tertiary">
               {gt`Sample threads`}
             </Text>
           }
         >
           <View pointerEvents="none">
             {sample.rows.map(({ key, content, status }, index) => (
-              <View
-                key={key}
-                className={cn(
-                  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-                  index > 0 && "border-t border-border-subtle",
-                )}
-              >
-                <ThreadRowLines
-                  content={content}
-                  layout={rowLayout}
-                  status={
-                    status ? (
-                      <ThreadRowStatus
-                        environmentId={content.environmentId}
-                        selected={false}
-                        value={status}
-                      />
-                    ) : undefined
-                  }
-                />
-              </View>
+              <Fragment key={key}>
+                {THREAD_LIST_ROW_DIVIDERS && index > 0 ? (
+                  <View className={THREAD_LIST_ROW_DIVIDER_CLASS_NAME} />
+                ) : null}
+                <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>
+                  <ThreadRowLines
+                    content={content}
+                    layout={rowLayout}
+                    status={
+                      status ? (
+                        <ThreadRowStatus
+                          environmentId={content.environmentId}
+                          selected={false}
+                          value={status}
+                        />
+                      ) : undefined
+                    }
+                  />
+                </View>
+              </Fragment>
             ))}
           </View>
         </SettingsSection>
@@ -332,7 +335,7 @@ export function SettingsThreadRowsRouteScreen() {
                     insertSidebarRowSpacer(current, "bottom", Number.POSITIVE_INFINITY).layout,
                 )
               }
-              className="-my-4 flex-row items-center gap-1 px-2 py-4 active:opacity-60"
+              className="-my-4 flex-row items-center gap-1 py-4 pr-4 pl-2 active:opacity-60"
               style={{ opacity: ready ? 1 : 0.4 }}
             >
               <SymbolView name="plus" size={14} tintColorClassName="accent-primary-text" />
@@ -347,16 +350,20 @@ export function SettingsThreadRowsRouteScreen() {
             layout={layout}
             disabled={!ready}
             edit={edit}
-            sample={sample.full}
+            sample={{ ...sample.full, title: gt`Thread title` }}
             onDragActiveChange={setDragging}
             onChooseForm={(token) => setFormKey(token.key)}
           />
         </SettingsSection>
         <View className="gap-2">
-          <Text textRole="footnote" className="px-4 font-supaterm-medium text-foreground-secondary">
+          <Text
+            accessibilityRole="header"
+            textRole="footnote"
+            className="px-4 font-supaterm-medium text-foreground-secondary"
+          >
             {gt`Row height`}
           </Text>
-          <View className="flex-row gap-2.5">
+          <View accessibilityRole="radiogroup" className="flex-row gap-2.5">
             <PictureChoice
               label={gt`Fit each thread`}
               picture={<HeightSketch sameHeight={false} />}
@@ -508,7 +515,7 @@ function ItemFormSheet(props: {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-4 px-5 pt-2 pb-8"
       >
-        <View className="flex-row gap-2.5">
+        <View accessibilityRole="radiogroup" className="flex-row gap-2.5">
           {forms.map((form) => (
             <PictureChoice
               key={form}

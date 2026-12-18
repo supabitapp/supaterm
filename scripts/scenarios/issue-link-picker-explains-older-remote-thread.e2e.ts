@@ -85,6 +85,7 @@ test(
       await screen.getByRole("button", "List", { exact: true }).tap();
       await screen.getByRole("button", "Add environment").tap();
       const pairing = screen.getByRole("dialog");
+      await pairing.getByRole("button", "Address and code", { exact: true }).tap();
       await pairing.getByRole("textbox", "Host", { exact: true }).fill(host);
       await pairing.getByPlaceholder("PAIRCODE").fill(token);
       await pairing.getByRole("button", "Add environment").tap();

@@ -229,12 +229,13 @@ export function EnvironmentRoutesSection({
       })}
       <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
       <SettingsActionRow
-        icon="checkmark.circle"
+        icon={permissionsOpen ? "chevron.down" : "chevron.right"}
         label={gt`Your permissions`}
+        accessibilityState={{ expanded: permissionsOpen }}
         onPress={() => setPermissionsOpen((open) => !open)}
       />
       {permissionsOpen ? (
-        <View className="gap-2 px-4 py-3">
+        <View className="gap-2 pl-13 pr-4 pb-3">
           {activeRouteId !== null &&
           sessionResult._tag !== "Failure" &&
           !sessionResult.waiting &&
@@ -330,7 +331,7 @@ function RouteRow(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Remove ${{ route: label }} route`}
-          hitSlop={8}
+          hitSlop={12}
           onPress={props.onRemove}
           className="active:opacity-70"
         >
@@ -374,11 +375,10 @@ function RouteRow(props: {
             weight="regular"
           />
         </View>
-        <View className="min-w-0 flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
+        <View className="min-w-0 flex-1 gap-0.5">
+          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
             <Text
               textRole="body"
-              numberOfLines={1}
               className={cn("shrink", props.unused ? "text-foreground-muted" : "text-foreground")}
             >
               {label}
@@ -409,9 +409,17 @@ function RouteRow(props: {
                 size="compact"
               />
             ) : null}
+            {props.unused ? null : (
+              <Text
+                textRole="footnote"
+                className="ml-auto shrink text-right tabular-nums text-foreground-muted"
+              >
+                {latency}
+              </Text>
+            )}
           </View>
           {address !== null ? (
-            <Text textRole="footnote" numberOfLines={1} className="text-foreground-muted">
+            <Text textRole="footnote" className="text-foreground-muted">
               {isLearned(route) ? gt`${{ address }} · found automatically` : address}
             </Text>
           ) : null}
@@ -421,11 +429,6 @@ function RouteRow(props: {
             </Text>
           ) : null}
         </View>
-        {props.unused ? null : (
-          <Text textRole="footnote" className="shrink-0 tabular-nums text-foreground-muted">
-            {latency}
-          </Text>
-        )}
       </View>
       {props.editing ? (
         <SettingsDragHandle

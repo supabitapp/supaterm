@@ -26,9 +26,13 @@ export function NotificationSettings() {
   return (
     <SettingsRow
       {...searchableSetting("thread-notifications")}
-      description={
-        permissionMessage ??
-        gt`System alerts when a thread finishes, fails, or needs you. This device only.`
+      description={gt`System alerts when a thread finishes, fails, or needs you. This device only.`}
+      status={
+        permissionMessage ? (
+          <p role="alert" className="text-pretty leading-normal text-destructive">
+            {permissionMessage}
+          </p>
+        ) : null
       }
       control={
         <Select

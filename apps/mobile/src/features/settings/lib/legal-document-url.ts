@@ -1,16 +1,33 @@
+import { msg } from "gt-react-native";
 import { marketingSiteUrl } from "../../../lib/marketingSite";
 
-const PRIVACY_POLICY_URL = marketingSiteUrl("privacy-policy");
-const SECURITY_POLICY_URL = marketingSiteUrl("security-policy");
-const TERMS_OF_SERVICE_URL = marketingSiteUrl("terms-of-service");
 export const LEGAL_URL = marketingSiteUrl("legal");
 
-const ALLOWED_LEGAL_DOCUMENT_URLS = [
-  LEGAL_URL,
-  PRIVACY_POLICY_URL,
-  TERMS_OF_SERVICE_URL,
-  SECURITY_POLICY_URL,
-] as const;
+export const LEGAL_DOCUMENTS = (
+  [
+    {
+      slug: "privacy-policy",
+      title: msg("Privacy Policy"),
+      description: msg(
+        "How Supaterm handles information, connected services, and your privacy choices.",
+      ),
+    },
+    {
+      slug: "terms-of-service",
+      title: msg("Terms of Service"),
+      description: msg(
+        "The terms that govern your use of Supaterm and Supaterm-operated services.",
+      ),
+    },
+    {
+      slug: "security-policy",
+      title: msg("Security Policy"),
+      description: msg(
+        "Our security practices, responsible disclosure process, and shared responsibilities.",
+      ),
+    },
+  ] as const
+).map((document) => ({ ...document, url: marketingSiteUrl(document.slug) }));
 
 function webDocumentIdentity(value: string): string | null {
   try {
@@ -24,14 +41,20 @@ function webDocumentIdentity(value: string): string | null {
   }
 }
 
-const ALLOWED_LEGAL_DOCUMENT_IDENTITIES = new Set(
-  ALLOWED_LEGAL_DOCUMENT_URLS.flatMap((url) => {
-    const value = webDocumentIdentity(url);
-    return value === null ? [] : [value];
-  }),
+const LEGAL_INDEX = webDocumentIdentity(LEGAL_URL);
+const DOCUMENTS_BY_URL = new Map(
+  LEGAL_DOCUMENTS.map((document) => [webDocumentIdentity(document.url), document]),
 );
 
-export function isLegalDocumentUrl(value: string): boolean {
+export function isLegalIndexUrl(value: string): boolean {
+  return webDocumentIdentity(value) === LEGAL_INDEX;
+}
+
+export function legalDocumentForUrl(value: string) {
   const identity = webDocumentIdentity(value);
-  return identity !== null && ALLOWED_LEGAL_DOCUMENT_IDENTITIES.has(identity);
+  return identity === null ? undefined : DOCUMENTS_BY_URL.get(identity);
+}
+
+export function isLegalDocumentUrl(value: string): boolean {
+  return isLegalIndexUrl(value) || legalDocumentForUrl(value) !== undefined;
 }

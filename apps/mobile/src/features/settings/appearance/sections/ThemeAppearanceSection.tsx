@@ -195,25 +195,22 @@ export function ThemeAppearanceSection() {
                   setThemeMode(id);
                 }}
               >
-                <ModePreview mode={id} themeIds={themeIds} />
+                <View pointerEvents="none">
+                  <ModePreview mode={id} themeIds={themeIds} />
+                  {selected ? (
+                    <View className="absolute -right-2 -bottom-1 size-5 items-center justify-center rounded-full bg-primary ring-2 ring-grouped-card">
+                      <SymbolView
+                        name="checkmark"
+                        size={12}
+                        weight="bold"
+                        tintColorClassName="accent-primary-foreground"
+                      />
+                    </View>
+                  ) : null}
+                </View>
                 <Text textRole="footnote" className="text-center font-supaterm-medium">
                   {m(label)}
                 </Text>
-                <View
-                  className={cn(
-                    "size-5 items-center justify-center rounded-full",
-                    selected ? "bg-primary" : "border border-foreground-tertiary",
-                  )}
-                >
-                  {selected ? (
-                    <SymbolView
-                      name="checkmark"
-                      size={12}
-                      weight="bold"
-                      tintColorClassName="accent-primary-foreground"
-                    />
-                  ) : null}
-                </View>
               </Pressable>
             );
           })}

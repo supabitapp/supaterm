@@ -47,7 +47,6 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
 import { useRefreshBranchesOnFocus } from "./use-refresh-branches-on-focus";
-import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { useServedNewTaskFlow } from "./new-task-flow-provider";
 import { checkoutNewTaskBranch } from "./checkout-new-task-branch";
 import { useDebouncedValue, usePaginatedBranches } from "../../state/queries";
@@ -505,16 +504,16 @@ export function RepositoriesPickerScreen({
         <Text textRole="footnote" className="px-1 text-foreground-muted">
           {hint}
         </Text>
-        <View className="flex-row gap-2">
+        <View className="flex-row flex-wrap gap-2">
           <Button
             label={gt`Select all`}
-            size="compact"
+            tone="text"
             disabled={selected.size === choices.length}
             onPress={() => onChange(choices.map((choice) => choice.repositoryPath))}
           />
           <Button
             label={gt`Select none`}
-            size="compact"
+            tone="text"
             disabled={!selection.needsChoice && selected.size === 0}
             onPress={() => onChange([])}
           />
@@ -609,20 +608,14 @@ export function BranchPickerScreen(props: {
     placeholder: gt`Find a branch`,
     clearAccessibilityLabel: gt`Clear branch search`,
     mode: "inline",
-    compactToolbar: true,
   };
-  const searchToolbarInset = useSearchToolbarInset(search);
   const selectedBranchName =
     props.selectedBranchName ??
     props.branches.find((branch) => branch.current)?.name ??
     props.branches.find((branch) => branch.isDefault)?.name ??
     null;
   const branchListContentStyle = {
-    paddingBottom: searchToolbarInset
-      ? searchToolbarInset + 16
-      : Platform.OS === "ios"
-        ? 16
-        : Math.max(insets.bottom, 16) + 16,
+    paddingBottom: Platform.OS === "ios" ? 16 : Math.max(insets.bottom, 16) + 16,
     paddingHorizontal: 16,
     paddingTop: 16,
   };
@@ -635,7 +628,7 @@ export function BranchPickerScreen(props: {
       isLast={index === props.branches.length - 1}
       onPress={() => props.onSelect(item)}
       selected={selectedBranchName === item.name}
-      subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages)?.toUpperCase()}
+      subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages) ?? undefined}
       title={item.name}
     />
   );
@@ -661,16 +654,13 @@ export function BranchPickerScreen(props: {
         className="flex-1 bg-sheet android:bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, paddingTop: 16 }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
         {branchListHeader}
-        <View
-          className="flex-1 items-center justify-center gap-3 px-4"
-          style={{
-            marginBottom: searchToolbarInset,
-          }}
-        >
+        <View className="flex-1 items-center justify-center gap-3 px-4">
           {props.loading ? <AppActivityIndicator /> : null}
           <Text className="text-center text-sm text-foreground-muted">
             {props.loading

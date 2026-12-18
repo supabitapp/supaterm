@@ -83,12 +83,14 @@ export function SettingsEnvironmentsRouteScreen() {
         }}
       >
         {pinnedEnvironments.length > 0 ? (
-          <View collapsable={false} className="mb-5 gap-3">
-            <View className="px-1">
-              <Text className="text-sm font-supaterm-bold uppercase text-foreground-muted">
-                <T context="section heading for pinned environments">Pinned</T>
-              </Text>
-            </View>
+          <View collapsable={false} className="gap-2">
+            <Text
+              accessibilityRole="header"
+              textRole="footnote"
+              className="px-4 font-supaterm-medium text-foreground-secondary"
+            >
+              <T context="section heading for pinned environments">Pinned</T>
+            </Text>
             <LocalEnvironmentList
               environments={pinnedEnvironments}
               expandedId={null}
@@ -103,13 +105,18 @@ export function SettingsEnvironmentsRouteScreen() {
           </View>
         ) : null}
         {unpinnedEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
-          <View collapsable={false} className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}>
+          <View
+            collapsable={false}
+            className={pinnedEnvironments.length > 0 ? "mt-5 gap-2" : undefined}
+          >
             {pinnedEnvironments.length > 0 ? (
-              <View className="px-1">
-                <Text className="text-sm font-supaterm-bold uppercase text-foreground-muted">
-                  <T context="section heading for unpinned environments">Other environments</T>
-                </Text>
-              </View>
+              <Text
+                accessibilityRole="header"
+                textRole="footnote"
+                className="px-4 font-supaterm-medium text-foreground-secondary"
+              >
+                <T context="section heading for unpinned environments">Other environments</T>
+              </Text>
             ) : null}
             <LocalEnvironmentList
               environments={unpinnedEnvironments}

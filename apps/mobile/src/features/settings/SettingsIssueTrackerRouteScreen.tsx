@@ -13,6 +13,7 @@ import {
 } from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -107,23 +108,33 @@ export function SettingsIssueTrackerRouteScreen({
         <Unavailable />
       ) : (
         <>
-          <Text selectable className="px-2 text-sm text-foreground-muted">
-            {issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
-          </Text>
-          <SettingsSection title={tracker.credential.label}>
-            <IssueTrackerCredentialForm
-              key={JSON.stringify([
-                environmentId,
-                tracker.accountId,
-                tracker.connected,
-                tracker.secretReference,
-              ])}
-              sources={sources}
-              environmentId={environmentId}
-              tracker={tracker}
-              disabled={disabled}
-            />
-          </SettingsSection>
+          <View className="gap-2">
+            <SettingsSection title={tracker.credential.label}>
+              <IssueTrackerCredentialForm
+                key={JSON.stringify([
+                  environmentId,
+                  tracker.accountId,
+                  tracker.connected,
+                  tracker.secretReference,
+                ])}
+                sources={sources}
+                environmentId={environmentId}
+                tracker={tracker}
+                disabled={disabled}
+              />
+            </SettingsSection>
+            <Text
+              selectable
+              textRole="footnote"
+              className={
+                tracker.connected && !usable
+                  ? "px-4 text-danger-foreground"
+                  : "px-4 text-foreground-muted"
+              }
+            >
+              {issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
+            </Text>
+          </View>
           {usable && hasIssueTrackerTeams(tracker, issueTrackerBindings(query.data)) ? (
             <SettingsSection
               title={gt`Projects`}

@@ -86,6 +86,8 @@ const WIDE_CHART_HEIGHT = 260;
 // Below this the page keeps the phone's single column.
 const WIDE_WIDTH = 600;
 const MAX_CONTENT_WIDTH = 1080;
+const USAGE_MESSAGE_CLASS =
+  "w-full max-w-[320px] self-center py-8 text-center text-base text-foreground-muted";
 const providerLabel = (provider: UsageProviderKind) => PROVIDER_LABEL[provider];
 
 export function UsageRouteScreen(props: { readonly workspace?: boolean }) {
@@ -297,7 +299,7 @@ function UsageScreen(props: {
                     options={windowOptions}
                     selected={windowDays}
                     onSelect={selectWindow}
-                    size="compact"
+                    size="comfortable"
                     className="flex-1"
                   />
                 )}
@@ -305,7 +307,7 @@ function UsageScreen(props: {
                   options={viewOptions}
                   selected={view}
                   onSelect={setView}
-                  size="compact"
+                  size="comfortable"
                   role="tab"
                   className="flex-1"
                 />
@@ -316,6 +318,7 @@ function UsageScreen(props: {
                 selected={view}
                 onSelect={setView}
                 role="tab"
+                size="comfortable"
               />
             )}
             <Animated.View
@@ -339,7 +342,7 @@ function UsageScreen(props: {
                       options={windowOptions}
                       selected={windowDays}
                       onSelect={selectWindow}
-                      size="compact"
+                      size="comfortable"
                     />
                   )}
                   {hiddenProviders.has("codex") ? null : (
@@ -354,17 +357,17 @@ function UsageScreen(props: {
                     </Text>
                   ) : null}
                   {isPending ? (
-                    <Text className="py-16 text-center text-base text-foreground-muted">
+                    <Text className={USAGE_MESSAGE_CLASS}>
                       <T>Scanning provider transcripts…</T>
                     </Text>
                   ) : selectedEnvironments.length === 0 ? (
-                    <Text className="py-16 text-center text-base text-foreground-muted">
+                    <Text className={USAGE_MESSAGE_CLASS}>
                       {environments.length === 0
                         ? gt`Connect an environment to see usage.`
                         : gt`Select an environment to see usage.`}
                     </Text>
                   ) : !canReadDiagnostics ? (
-                    <View className="gap-2 py-16">
+                    <View className="w-full max-w-[320px] gap-2 self-center py-8">
                       {selectedEnvironments.map((environment) => (
                         <Text
                           key={environment.environmentId}
@@ -379,7 +382,7 @@ function UsageScreen(props: {
                     merged.providers.length === 0 &&
                     sourceMessages.length === 0 &&
                     progress.label === null ? (
-                    <Text className="py-16 text-center text-base text-foreground-muted">
+                    <Text className={USAGE_MESSAGE_CLASS}>
                       <T>No activity matches these filters.</T>
                     </Text>
                   ) : (
@@ -726,9 +729,7 @@ function MetricCell(props: {
       <Text className="text-xl font-supaterm-medium tabular-nums text-foreground">
         {props.value}
       </Text>
-      {props.detail ? (
-        <Text className="text-xs text-foreground-tertiary">{props.detail}</Text>
-      ) : null}
+      {props.detail ? <Text className="text-xs text-foreground-muted">{props.detail}</Text> : null}
     </View>
   );
 }

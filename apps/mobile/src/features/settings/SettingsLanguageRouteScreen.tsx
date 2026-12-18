@@ -4,15 +4,19 @@ import { AsyncResult } from "effect/reactivity";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useLanguagePreference } from "../../i18n/I18nProvider";
-import { SYSTEM_LANGUAGE, nativeLanguageName } from "@supaterm/client-runtime/locales";
-import { SUPPORTED_LOCALES } from "../../i18n/locales";
+import {
+  SYSTEM_LANGUAGE,
+  nativeLanguageName,
+  resolveLocale,
+} from "@supaterm/client-runtime/locales";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { useGT } from "gt-react-native";
+import { getNativeLocales, useGT } from "gt-react-native";
 
 /** General's row that opens the language picker, showing the current choice. */
 export function LanguageSettingsSection() {
@@ -39,10 +43,12 @@ export function SettingsLanguageRouteScreen() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const language = useLanguagePreference();
-  const options = [
-    { language: SYSTEM_LANGUAGE, label: gt`System default` },
-    ...SUPPORTED_LOCALES.map((locale) => ({ language: locale, label: nativeLanguageName(locale) })),
-  ];
+  const systemLocale = resolveLocale(
+    SYSTEM_LANGUAGE,
+    getNativeLocales(),
+    SUPPORTED_LOCALES,
+    DEFAULT_LOCALE,
+  );
 
   return (
     <SettingsScreen title={gt`Language`}>
@@ -54,15 +60,26 @@ export function SettingsLanguageRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection>
-          {options.map((option, index) => (
+          <SettingsChoiceRow
+            label={gt`System default`}
+            description={nativeLanguageName(systemLocale)}
+            selected={preferencesReady && language === SYSTEM_LANGUAGE}
+            disabled={!preferencesReady}
+            onPress={() => {
+              void savePreferences({ language: SYSTEM_LANGUAGE });
+            }}
+          />
+        </SettingsSection>
+        <SettingsSection>
+          {SUPPORTED_LOCALES.map((locale, index) => (
             <SettingsChoiceRow
-              key={option.language}
-              label={option.label}
-              selected={preferencesReady && language === option.language}
+              key={locale}
+              label={nativeLanguageName(locale)}
+              selected={preferencesReady && language === locale}
               separated={index > 0}
               disabled={!preferencesReady}
               onPress={() => {
-                void savePreferences({ language: option.language });
+                void savePreferences({ language: locale });
               }}
             />
           ))}

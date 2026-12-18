@@ -1,14 +1,7 @@
 import { environmentSession, usePreparedConnection } from "../../state/session";
 import { EnvironmentLinkPermissions } from "./EnvironmentLinkPermissions";
 import { SessionPermissions } from "./SessionPermissions";
-import {
-  ChevronRightIcon,
-  ChevronsLeftRightIcon,
-  EllipsisIcon,
-  PencilIcon,
-  PinIcon,
-  PinOffIcon,
-} from "@supaterm/icons";
+import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@supaterm/contracts";
@@ -23,8 +16,6 @@ import {
   connectionErrorText,
   connectionStatusText,
   environmentMcpUrl,
-  localEnvironmentMcpUrl,
-  type ConnectionCatalogEntry,
 } from "@supaterm/client-runtime/connection";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
@@ -45,7 +36,6 @@ import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button, InlineButton } from "../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import {
   resolveServerConfigVersionMismatch,
   resolveServerSelfUpdateCapability,
@@ -499,12 +489,10 @@ export function SavedBackendListRow({
   );
 }
 
-export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: ConnectionCatalogEntry }) {
+export function LocalEnvironmentMcpUrlRow({ mcpUrl }: { readonly mcpUrl: string }) {
   const setting = useSearchableSetting();
   const gt = useGT();
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
-  const mcpUrl = localEnvironmentMcpUrl({ entry });
-  if (mcpUrl === null) return null;
   const loopback = isLoopbackHostname(new URL(mcpUrl).hostname);
   return (
     <SettingsRow
@@ -520,24 +508,5 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
         </Button>
       }
     />
-  );
-}
-
-export function EmptyRemoteEnvironments() {
-  const gt = useGT();
-  return (
-    <Empty className="min-h-52">
-      <EmptyMedia variant="icon">
-        <ChevronsLeftRightIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>No saved remote environments</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          {gt`Click “Add environment” to pair another environment.`}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
   );
 }

@@ -4,6 +4,7 @@ import { SettingsIcon } from "@supaterm/icons";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette.logic";
 import { settingsForThisPlatform, SETTINGS_SECTION_LABELS } from "./settings/settingsSearch";
+import { settingsSearchNavigation } from "./settings/settingsScopeNavigation";
 import { useAvailableSettingsSearchItems } from "./settings/useAvailableSettingsSearchItems";
 
 const NO_SETTINGS_ITEMS: ReadonlyArray<CommandPaletteActionItem> = [];
@@ -36,10 +37,8 @@ export function useCommandPaletteSettingsItems(
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({
-        to: item.to,
-        hash: item.targetId ?? item.id,
+        ...settingsSearchNavigation(item),
         replace: pathname === item.to,
-        hashScrollIntoView: false,
       });
     },
   }));

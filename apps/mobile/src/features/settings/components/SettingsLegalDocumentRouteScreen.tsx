@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
@@ -11,39 +11,29 @@ import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicato
 import { AppText as Text } from "../../../components/ui/AppText";
 import { LoadingStrip } from "../../../components/ui/LoadingStrip";
 import { SymbolView } from "../../../components/ui/AppSymbol";
-import { isLegalDocumentUrl, LEGAL_URL } from "../lib/legal-document-url";
+import {
+  isLegalDocumentUrl,
+  isLegalIndexUrl,
+  legalDocumentForUrl,
+  type LEGAL_DOCUMENTS,
+} from "../lib/legal-document-url";
 import { webViewDecelerationRate } from "../../../lib/webViewDecelerationRate";
 
-interface SettingsLegalDocumentRouteScreenProps {
-  readonly documentName: string;
-  readonly documentUrl: string;
-}
-
 export function SettingsLegalDocumentRouteScreen({
-  documentName,
-  documentUrl,
-}: SettingsLegalDocumentRouteScreenProps) {
+  document,
+}: {
+  readonly document: (typeof LEGAL_DOCUMENTS)[number];
+}) {
+  const m = useMessages();
+  const documentUrl = document.url;
   const gt = useGT();
+  const navigation = useNavigation();
   const [reloadKey, setReloadKey] = useState(0);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [externalUrl, setExternalUrl] = useState(documentUrl);
-  const navigation = useNavigation();
-  const safeExternalUrl = isLegalDocumentUrl(externalUrl) ? externalUrl : LEGAL_URL;
-  const headerOptions = (
-    <SheetHeader
-      title={documentName}
-      accessibilityLabel={gt`Close legal document`}
-      onClose={() => navigation.goBack()}
-      actions={[
-        {
-          accessibilityLabel: gt`Open legal documents in external browser`,
-          icon: "safari",
-          onPress: () => void tryOpenExternalUrl(safeExternalUrl),
-        },
-      ]}
-    />
-  );
+  const documentName = m((legalDocumentForUrl(externalUrl) ?? document).title);
+  const headerOptions = <LegalHeader title={documentName} url={externalUrl} />;
 
   const openExternalUrl = (url: string) => {
     void tryOpenExternalUrl(url);
@@ -114,6 +104,10 @@ export function SettingsLegalDocumentRouteScreen({
         thirdPartyCookiesEnabled={false}
         startInLoadingState
         onShouldStartLoadWithRequest={(request) => {
+          if (isLegalIndexUrl(request.url)) {
+            navigation.goBack();
+            return false;
+          }
           if (isLegalDocumentUrl(request.url)) return true;
 
           openExternalUrl(request.url);
@@ -127,7 +121,7 @@ export function SettingsLegalDocumentRouteScreen({
           setLoadError(null);
         }}
         onLoadEnd={(event) => {
-          if (isLegalDocumentUrl(event.nativeEvent.url)) {
+          if (legalDocumentForUrl(event.nativeEvent.url)) {
             setExternalUrl(event.nativeEvent.url);
           }
           setLoadProgress(0);
@@ -149,5 +143,24 @@ export function SettingsLegalDocumentRouteScreen({
         style={{ flex: 1, backgroundColor: "transparent" }}
       />
     </View>
+  );
+}
+
+export function LegalHeader({ title, url }: { readonly title: string; readonly url: string }) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  return (
+    <SheetHeader
+      title={title}
+      accessibilityLabel={gt`Close legal document`}
+      onClose={() => navigation.goBack()}
+      actions={[
+        {
+          accessibilityLabel: gt`Open legal documents in external browser`,
+          icon: "safari",
+          onPress: () => void tryOpenExternalUrl(url),
+        },
+      ]}
+    />
   );
 }

@@ -98,7 +98,14 @@ export function SegmentedControl<Value extends string | number>(
     Platform.OS,
     themeId,
   );
-  const minHeight = props.size === "compact" ? 32 : Platform.OS === "android" ? 40 : 36;
+  const minHeight =
+    props.size === "comfortable"
+      ? (Platform.OS === "android" ? 48 : 44) + 6
+      : props.size === "compact"
+        ? 32
+        : Platform.OS === "android"
+          ? 40
+          : 36;
   const select = (value: Value) => {
     if (value !== props.selected) void Haptics.selectionAsync();
     props.onSelect(value);

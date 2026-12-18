@@ -19,7 +19,7 @@ const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
     id: "network-access",
     title: "Network access",
-    to: "/settings/access",
+    to: "/settings/connections",
     searchTerms: ["remote pairing backend"],
   },
   {
@@ -44,7 +44,7 @@ describe("searchSettings", () => {
   it("matches titles, sections, and remembered setting details", () => {
     expect(searchSettings("word", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("network", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
-    expect(searchSettings("sharing", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
+    expect(searchSettings("connections", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
     expect(searchSettings("claude", ITEMS).map((item) => item.id)).toEqual(["providers"]);
     expect(searchSettings("long lines", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     for (const query of ["fallback", "fallback model"]) {
@@ -93,13 +93,21 @@ describe("searchSettings", () => {
   });
 
   it("hides settings whose controls are unavailable", () => {
-    const available = filterAvailableSettingsSearchItems({
+    const flags = {
       hasEnvironment: false,
+      canAccessClients: false,
       hasProviderSettingsEnvironment: false,
       canManageLocalBackend: false,
       isWslSettingsRowVisible: false,
       hasThreadAutoMarkDone: false,
-    });
+    };
+    const available = filterAvailableSettingsSearchItems(flags);
+    const clients = (canAccessClients: boolean) =>
+      filterAvailableSettingsSearchItems({ ...flags, hasEnvironment: true, canAccessClients }).some(
+        (item) => item.id === "authorized-clients",
+      );
+    expect(clients(false)).toBe(false);
+    expect(clients(true)).toBe(true);
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
@@ -131,9 +139,34 @@ describe("searchSettings", () => {
     });
   });
 
+  it("distinguishes granting access from connecting to a different machine", () => {
+    for (const query of [
+      "phone",
+      "pairing",
+      "pair a phone",
+      "pairing a phone",
+      "pair my phone",
+      "Add device",
+    ]) {
+      expect(searchSettings(query)[0]).toMatchObject({
+        id: "add-device",
+        to: "/settings/connections",
+      });
+    }
+    expect(searchSettings("mic")[0]?.id).toBe("voice-microphone");
+    expect(searchSettings("Add environment")[0]).toMatchObject({
+      id: "remote-environments",
+      to: "/settings/connections",
+    });
+  });
+
   it("routes appearance settings to their current section", () => {
     expect(searchSettings("theme")[0]).toMatchObject({
       id: "theme",
+      to: "/settings/appearance",
+    });
+    expect(searchSettings("sidebar settings")[0]).toMatchObject({
+      id: "sidebar",
       to: "/settings/appearance",
     });
     expect(searchSettings("word wrap")[0]).toMatchObject({

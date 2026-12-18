@@ -6,6 +6,7 @@ import {
   type BranchNamingMode,
   type ServerSettingsPatch,
 } from "@supaterm/contracts";
+import { Fragment } from "react";
 import { View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../../../components/ui/AppText";
@@ -65,58 +66,60 @@ export function BranchNamingSettings(props: {
       }
     >
       {BRANCH_NAMING_CHOICES.map((mode, index) => (
-        <SettingsChoiceRow
-          key={mode}
-          label={m(MODES[mode].label)}
-          description={m(MODES[mode].description)}
-          selected={choice === mode}
-          separated={index > 0}
-          disabled={props.disabled.mode}
-          onPress={() => props.onChange(branchNamingChoicePatch(mode))}
-        />
+        <Fragment key={mode}>
+          <SettingsChoiceRow
+            label={m(MODES[mode].label)}
+            description={m(MODES[mode].description)}
+            selected={choice === mode}
+            separated={index > 0}
+            disabled={props.disabled.mode}
+            onPress={() => props.onChange(branchNamingChoicePatch(mode))}
+          />
+          {choice === mode && mode === "static" ? (
+            <View className="gap-2 px-4 pb-3">
+              <AppTextInput
+                key={props.prefix}
+                accessibilityLabel={gt`Branch prefix`}
+                onChangeText={(text) => edit("branchNamePrefix", text)}
+                defaultValue={props.prefix ?? ""}
+                placeholder={props.prefix === null ? gt`Mixed` : gt`No prefix`}
+                editable={!props.disabled.prefix}
+                autoCapitalize="none"
+                autoCorrect={false}
+                className="min-h-[48px] rounded-xl px-3 py-2 text-base text-foreground"
+                onEndEditing={() => save("branchNamePrefix")}
+              />
+              <Text textRole="footnote" className="text-foreground-muted">
+                {gt`Use ${{ short: "supaterm" }} or ${{ slash: "supaterm/" }} for ${{ example: "supaterm/add-search" }}. Leave empty for no prefix.`}
+              </Text>
+            </View>
+          ) : null}
+          {choice === mode && mode === "custom" ? (
+            <View className="gap-2 px-4 pb-3">
+              <AppTextInput
+                key={props.instructions}
+                accessibilityLabel={gt`Branch naming instructions`}
+                onChangeText={(text) => edit("branchNameInstructions", text)}
+                defaultValue={props.instructions ?? ""}
+                placeholder={
+                  props.instructions === null
+                    ? gt`Mixed. Enter instructions for all selected targets.`
+                    : gt`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`
+                }
+                editable={!props.disabled.instructions}
+                multiline
+                textAlignVertical="top"
+                autoCapitalize="sentences"
+                className="min-h-24 rounded-xl px-3 py-2 text-base text-foreground"
+                onEndEditing={() => save("branchNameInstructions")}
+              />
+              <Text textRole="footnote" className="text-foreground-muted">
+                <T>Append instructions to the naming prompt.</T>
+              </Text>
+            </View>
+          ) : null}
+        </Fragment>
       ))}
-      {choice === "static" ? (
-        <View className="gap-2 px-4 py-3">
-          <Text className="text-sm text-foreground-muted">
-            {gt`Use ${{ short: "supaterm" }} or ${{ slash: "supaterm/" }} for ${{ example: "supaterm/add-search" }}. Leave empty for no prefix.`}
-          </Text>
-          <AppTextInput
-            key={props.prefix}
-            accessibilityLabel={gt`Branch prefix`}
-            onChangeText={(text) => edit("branchNamePrefix", text)}
-            defaultValue={props.prefix ?? ""}
-            placeholder={props.prefix === null ? gt`Mixed` : gt`No prefix`}
-            editable={!props.disabled.prefix}
-            autoCapitalize="none"
-            autoCorrect={false}
-            className="min-h-10 rounded-xl px-3 py-2 text-base text-foreground"
-            onEndEditing={() => save("branchNamePrefix")}
-          />
-        </View>
-      ) : null}
-      {choice === "custom" ? (
-        <View className="gap-2 px-4 py-3">
-          <Text className="text-sm text-foreground-muted">
-            <T>Append instructions to the naming prompt.</T>
-          </Text>
-          <AppTextInput
-            key={props.instructions}
-            accessibilityLabel={gt`Branch naming instructions`}
-            onChangeText={(text) => edit("branchNameInstructions", text)}
-            defaultValue={props.instructions ?? ""}
-            placeholder={
-              props.instructions === null
-                ? gt`Mixed. Enter instructions for all selected targets.`
-                : gt`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`
-            }
-            editable={!props.disabled.instructions}
-            multiline
-            autoCapitalize="sentences"
-            className="min-h-24 rounded-xl px-3 py-2 text-base text-foreground"
-            onEndEditing={() => save("branchNameInstructions")}
-          />
-        </View>
-      ) : null}
     </SettingsSection>
   );
 }

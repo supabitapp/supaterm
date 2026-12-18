@@ -10,12 +10,12 @@ import {
   toggleNavigationTabVisibility,
   resolveHiddenNavigationTabs,
 } from "../layout/workspace/navigation-tab-order";
-import { AppText as Text } from "../../components/ui/AppText";
 import { IconButton } from "../../components/ui/IconButton";
 import { Button } from "../../components/ui/Button";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -52,7 +52,7 @@ export function SettingsNavigationRouteScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
         <SettingsSection
-          title={customizable ? gt`Tab order` : gt`Navigation entries`}
+          title={customizable ? gt`Tab order` : undefined}
           footer={
             customizable
               ? gt`Phones show the first four enabled sections; Android tablet rails show all enabled sections. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.`
@@ -81,62 +81,57 @@ export function SettingsNavigationRouteScreen() {
               return (
                 <View key={tab}>
                   {index > 0 ? <ListRowSeparator hasLeading /> : null}
-                  <View className="min-h-16 flex-row items-center gap-3 pl-4 pr-2 py-1.5">
-                    <View className="size-6 items-center justify-center">
-                      <SymbolView
-                        name={NAVIGATION_TAB_ICONS[tab]}
-                        size={20}
-                        tintColorClassName={isHidden ? "accent-icon-muted" : "accent-icon"}
-                      />
-                    </View>
-                    <View className="min-w-0 flex-1">
-                      <Text textRole="body">{label}</Text>
-                      <Text className="text-xs text-foreground-muted">
-                        {isHidden
+                  <ListRowLayout
+                    icon={NAVIGATION_TAB_ICONS[tab]}
+                    label={label}
+                    description={
+                      !customizable
+                        ? undefined
+                        : isHidden
                           ? gt({ context: "navigation tab visibility status" })`Hidden`
-                          : !customizable
-                            ? gt`Enabled`
-                            : position >= 0 && position < capacity
-                              ? gt`Tab ${{ position: position + 1 }}`
-                              : gt`In Settings`}
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center">
-                      <IconButton
-                        icon={isHidden ? "eye.slash" : "eye"}
-                        accessibilityLabel={
-                          isHidden ? gt`Show ${{ tab: label }}` : gt`Hide ${{ tab: label }}`
-                        }
-                        disabled={!ready}
-                        onPress={() => {
-                          void save({
-                            transform: (current) => ({
-                              hiddenNavigationTabs: toggleNavigationTabVisibility(
-                                current.hiddenNavigationTabs,
-                                tab,
-                              ),
-                            }),
-                          });
-                        }}
-                      />
-                      {customizable ? (
-                        <>
-                          <IconButton
-                            icon="arrow.up"
-                            accessibilityLabel={gt`Move ${{ tab: label }} up`}
-                            disabled={!ready || index === 0}
-                            onPress={() => moveTo(index - 1)}
-                          />
-                          <IconButton
-                            icon="arrow.down"
-                            accessibilityLabel={gt`Move ${{ tab: label }} down`}
-                            disabled={!ready || index === order.length - 1}
-                            onPress={() => moveTo(index + 1)}
-                          />
-                        </>
-                      ) : null}
-                    </View>
-                  </View>
+                          : position >= 0 && position < capacity
+                            ? gt`Tab ${{ position: position + 1 }}`
+                            : gt`In Settings`
+                    }
+                    accessory={
+                      <>
+                        <ThemedSwitch
+                          accessibilityLabel={label}
+                          accessibilityHint={
+                            isHidden ? gt`Show ${{ tab: label }}` : gt`Hide ${{ tab: label }}`
+                          }
+                          value={!isHidden}
+                          disabled={!ready}
+                          onValueChange={() => {
+                            void save({
+                              transform: (current) => ({
+                                hiddenNavigationTabs: toggleNavigationTabVisibility(
+                                  current.hiddenNavigationTabs,
+                                  tab,
+                                ),
+                              }),
+                            });
+                          }}
+                        />
+                        {customizable ? (
+                          <View className="flex-row items-center">
+                            <IconButton
+                              icon="arrow.up"
+                              accessibilityLabel={gt`Move ${{ tab: label }} up`}
+                              disabled={!ready || index === 0}
+                              onPress={() => moveTo(index - 1)}
+                            />
+                            <IconButton
+                              icon="arrow.down"
+                              accessibilityLabel={gt`Move ${{ tab: label }} down`}
+                              disabled={!ready || index === order.length - 1}
+                              onPress={() => moveTo(index + 1)}
+                            />
+                          </View>
+                        ) : null}
+                      </>
+                    }
+                  />
                 </View>
               );
             })}

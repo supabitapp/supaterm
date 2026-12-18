@@ -42,6 +42,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
@@ -72,7 +74,9 @@ export function SettingsProjectOverviewRouteScreen() {
     availableTargets,
     selectedTargets,
     projectGroups,
+    selectableProjectGroups,
     selectedProjectKey,
+    selectAll,
     selectProject,
     getSelectedProjectKey,
   } = useSettingsEnvironmentFilter();
@@ -94,6 +98,7 @@ export function SettingsProjectOverviewRouteScreen() {
   return (
     <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>
       <ScrollView
+        key={selectedProjectKey}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
@@ -101,9 +106,28 @@ export function SettingsProjectOverviewRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedProjectKey === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            <T>Choose a project with the filter above to manage its name, checkouts and removal.</T>
-          </Text>
+          selectableProjectGroups.length ? (
+            <SettingsSection title={gt`Choose a project`}>
+              {selectableProjectGroups.map(({ key, label, archived }, index) => (
+                <View key={key}>
+                  {index > 0 ? <ListRowSeparator /> : null}
+                  <ListRow
+                    label={archived ? gt`${{ project: label }} · Archived` : label}
+                    onPress={() => selectProject(key)}
+                  />
+                </View>
+              ))}
+            </SettingsSection>
+          ) : (
+            <View className="gap-3 px-4">
+              <Text textRole="body" className="text-foreground-muted">
+                {gt`No projects available`}
+              </Text>
+              {selectedTargets.length < availableTargets.length ? (
+                <Button label={gt`All connected environments`} onPress={selectAll} />
+              ) : null}
+            </View>
+          )
         ) : !group || members.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
             <T>

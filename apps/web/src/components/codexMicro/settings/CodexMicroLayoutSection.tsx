@@ -148,7 +148,7 @@ export function CodexMicroLayoutSection({ state }: { state: CodexMicroDeviceStat
         </Button>
       }
     >
-      <div className="flex justify-center px-4 py-6">
+      <div className="flex justify-center p-4">
         <CodexMicroKeyboard
           layout={settings.layout}
           agentKeys={agentKeys}

@@ -1523,76 +1523,6 @@ export function VoiceSettingsPanel() {
         "speech-correction-word": cleanupEnabled ? undefined : "speech-post-processing",
       }}
     >
-      <SettingsSection id="voice-input" title={gt`Input`}>
-        <SettingsRow
-          {...setting("voice-microphone")}
-          control={
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={gt`Refresh microphones`}
-                  onClick={() => void refreshMicrophones()}
-                >
-                  <RefreshCwIcon />
-                </Button>
-              }
-              label={
-                <>
-                  <T>Refresh microphones</T>
-                </>
-              }
-            />
-          }
-        >
-          <div className="mt-3 pb-2">
-            <MicrophoneOrderList order={order} devices={microphones} />
-          </div>
-        </SettingsRow>
-        <MicrophoneTest
-          key={selectedMicrophone}
-          microphoneId={selectedMicrophone}
-          onMicrophoneAccess={() => void refreshMicrophones()}
-        />
-        <SettingsRow
-          {...setting("voice-keep-microphone-warm")}
-          control={
-            <SettingsSwitch
-              aria-label={gt`Keep the microphone warm`}
-              checked={settings.voiceKeepMicrophoneWarm}
-              onCheckedChange={(checked) =>
-                void updateClientSettings({ voiceKeepMicrophoneWarm: checked })
-              }
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("dictation-shortcut-mode")}
-          control={
-            <Select
-              value={settings.voiceShortcutMode}
-              onValueChange={(value) => {
-                if (value)
-                  void updateClientSettings({ voiceShortcutMode: value as VoiceShortcutMode });
-              }}
-            >
-              <SelectTrigger size="sm" aria-label={gt`Dictation shortcut mode`}>
-                <SelectValue>{messages(SHORTCUT_MODES[settings.voiceShortcutMode])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {(Object.keys(SHORTCUT_MODES) as VoiceShortcutMode[]).map((mode) => (
-                  <SelectItem key={mode} value={mode}>
-                    {messages(SHORTCUT_MODES[mode])}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
-      </SettingsSection>
-
       <SettingsSection id="voice-transcription" title={gt`Transcription`}>
         <SettingsRow
           {...setting("voice-transcription-destination")}
@@ -1854,6 +1784,76 @@ export function VoiceSettingsPanel() {
           />
         ) : null}
         {prepared && <AdvancedSpeechSettings prepared={prepared} catalog={catalog} />}
+      </SettingsSection>
+
+      <SettingsSection id="voice-input" title={gt`Input`}>
+        <SettingsRow
+          {...setting("dictation-shortcut-mode")}
+          control={
+            <Select
+              value={settings.voiceShortcutMode}
+              onValueChange={(value) => {
+                if (value)
+                  void updateClientSettings({ voiceShortcutMode: value as VoiceShortcutMode });
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Dictation shortcut mode`}>
+                <SelectValue>{messages(SHORTCUT_MODES[settings.voiceShortcutMode])}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {(Object.keys(SHORTCUT_MODES) as VoiceShortcutMode[]).map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {messages(SHORTCUT_MODES[mode])}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("voice-microphone")}
+          control={
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost-muted"
+                  size="icon-sm"
+                  aria-label={gt`Refresh microphones`}
+                  onClick={() => void refreshMicrophones()}
+                >
+                  <RefreshCwIcon />
+                </Button>
+              }
+              label={
+                <>
+                  <T>Refresh microphones</T>
+                </>
+              }
+            />
+          }
+        >
+          <div className="mt-2 pb-2">
+            <MicrophoneOrderList order={order} devices={microphones} />
+          </div>
+        </SettingsRow>
+        <MicrophoneTest
+          key={selectedMicrophone}
+          microphoneId={selectedMicrophone}
+          onMicrophoneAccess={() => void refreshMicrophones()}
+        />
+        <SettingsRow
+          {...setting("voice-keep-microphone-warm")}
+          control={
+            <SettingsSwitch
+              aria-label={gt`Keep the microphone warm`}
+              checked={settings.voiceKeepMicrophoneWarm}
+              onCheckedChange={(checked) =>
+                void updateClientSettings({ voiceKeepMicrophoneWarm: checked })
+              }
+            />
+          }
+        />
       </SettingsSection>
 
       <SettingsSection id="voice-dictionary" title={gt`Dictionary`}>

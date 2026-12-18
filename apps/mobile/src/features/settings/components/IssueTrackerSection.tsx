@@ -294,7 +294,6 @@ export function IssueTrackerCredentialForm(props: {
           <Button
             label={gt`Create one`}
             tone="text"
-            size="compact"
             onPress={() => void tryOpenExternalUrl(helpUrl)}
           />
         ) : null}
@@ -302,7 +301,6 @@ export function IssueTrackerCredentialForm(props: {
           <Button
             label={gt`Disconnect`}
             tone="secondary"
-            size="compact"
             disabled={locked}
             onPress={() => void submit(null)}
           />
@@ -314,7 +312,6 @@ export function IssueTrackerCredentialForm(props: {
               : gt({ context: "verb, connects an issue tracker" })`Connect`
           }
           tone="primary"
-          size="compact"
           loading={busy}
           disabled={locked || !selected || !complete}
           onPress={() => {

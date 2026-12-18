@@ -61,10 +61,12 @@ function ArchivedThreadsHeader(props: {
       search={{
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
-        placeholder: gt`Search archived threads`,
-        compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
+        placeholder:
+          Platform.OS === "android" && width < 700
+            ? gt({ context: "search field placeholder" })`Search`
+            : gt`Search archived threads`,
+        accessibilityLabel: gt`Search archived threads`,
         mode: listSearchMode,
-        compactToolbar: width < 700,
       }}
       menus={[
         {
@@ -154,8 +156,10 @@ function ProjectGroupLabel(props: {
         workspaceRoot={props.project.workspaceRoot}
       />
       <Text
-        className="flex-1 text-xs font-supaterm-medium tracking-[0.5px] uppercase text-foreground-muted"
-        numberOfLines={1}
+        accessibilityRole="header"
+        textRole="footnote"
+        className="flex-1 font-supaterm-medium text-foreground-secondary"
+        numberOfLines={2}
       >
         {props.project.title}
       </Text>
@@ -209,7 +213,7 @@ function ArchivedThreadRow(props: {
         <View className="flex-row items-center gap-2">
           <Text
             className="min-w-0 flex-1 text-base font-supaterm-bold leading-snug text-foreground"
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {props.thread.title}
           </Text>
@@ -393,6 +397,7 @@ export function ArchivedThreadsScreen(props: {
 
     return (
       <EmptyState
+        variant="plain"
         detail={
           isFiltered
             ? gt`Try another search or environment.`
@@ -432,6 +437,7 @@ export function ArchivedThreadsScreen(props: {
             data={listItems}
             estimatedItemSize={62}
             getItemType={(item) => item.kind}
+            automaticallyAdjustKeyboardInsets
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             keyExtractor={(item) => item.key}

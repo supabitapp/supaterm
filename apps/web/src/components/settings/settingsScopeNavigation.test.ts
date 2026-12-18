@@ -76,6 +76,20 @@ describe("settings scope navigation", () => {
     );
   });
 
+  it.each([
+    ["/settings/general", "sidebar", "/settings/appearance"],
+    ["/settings/general", "navigation-entries", "/settings/appearance"],
+    ["/settings/access", "authorized-clients", "/settings/connections"],
+    ["/settings/access", "network-access", "/settings/connections"],
+  ])("keeps the target and scope when moving %s#%s", (pathname, hash, to) => {
+    const location = { pathname, hash } as ParsedLocation;
+    expect(() => redirectSettingsEntry({ location })).toThrow(
+      expect.objectContaining({
+        options: expect.objectContaining({ to, search: true, hash: true }),
+      }),
+    );
+  });
+
   it("clears a checkout when selecting all environments and all projects", async () => {
     const router = createSettingsRouter();
     await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "old-setting" });

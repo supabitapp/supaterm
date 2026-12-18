@@ -135,7 +135,7 @@ export function UsageChartCard(props: {
       {showCalendar ? null : (
         <View className="gap-2">
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs text-foreground-tertiary">
+            <Text className="text-xs text-foreground-muted">
               {isPast24Hours
                 ? formatHourShort(props.days[0] ?? "", props.timeZone)
                 : formatDayShort(props.sinceDay)}
@@ -153,12 +153,12 @@ export function UsageChartCard(props: {
                     strokeDasharray="3 2"
                   />
                 </Svg>
-                <Text className="text-xs text-foreground-tertiary tabular-nums">
+                <Text className="text-xs text-foreground-muted tabular-nums">
                   {gt({ context: "abbreviation of average" })`avg ${{ value: format(average) }}`}
                 </Text>
               </View>
             ) : null}
-            <Text className="text-xs text-foreground-tertiary">
+            <Text className="text-xs text-foreground-muted">
               {isPast24Hours
                 ? formatHourShort(props.days[props.days.length - 1] ?? "", props.timeZone)
                 : formatDayShort(props.untilDay)}
@@ -192,10 +192,18 @@ function SelectionSummary(props: {
   }
   return (
     <View className="gap-0.5">
-      <Text className="text-sm text-foreground-muted">{props.label}</Text>
-      <Text className="text-4xl font-supaterm-bold tabular-nums text-foreground">
-        {format(props.period.total)}
-      </Text>
+      <View className="flex-row-reverse items-baseline justify-between gap-2">
+        <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+          {props.label}
+        </Text>
+        <Text
+          className="min-w-0 flex-1 text-4xl font-supaterm-bold tabular-nums text-foreground"
+          adjustsFontSizeToFit
+          numberOfLines={1}
+        >
+          {format(props.period.total)}
+        </Text>
+      </View>
       <Text numberOfLines={1} className="text-sm text-foreground-muted tabular-nums">
         {split || gt`No activity`}
       </Text>

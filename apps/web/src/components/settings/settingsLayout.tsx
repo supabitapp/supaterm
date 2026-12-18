@@ -9,10 +9,10 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   createContext,
   type ComponentPropsWithoutRef,
-  isValidElement,
   type ReactNode,
   useContext,
   useId,
+  useState,
 } from "react";
 
 import {
@@ -25,8 +25,6 @@ import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePag
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SettingsSwitch } from "./SettingsSwitch";
-import { ScopedSwitch } from "./ScopedSwitch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
@@ -55,43 +53,33 @@ import { useGT, useMessages } from "gt-react";
 const EMPTY_SETTING_KEYS: readonly (keyof ServerSettings)[] = [];
 const EMPTY_MANAGED_PATHS: readonly string[] = [];
 
-declare module "@tanstack/react-router" {
-  interface HistoryState {
-    settingsTargetHighlight?: boolean;
-  }
-}
-
 interface SettingsSearchTargetContextValue {
   readonly targetId: string | null;
-  readonly highlightTarget: boolean;
   readonly onTargetHandled: () => void;
 }
 
 const noop = () => undefined;
 const SettingsSearchTargetContext = createContext<SettingsSearchTargetContextValue>({
   targetId: null,
-  highlightTarget: true,
   onTargetHandled: noop,
 });
 
 function SettingsSearchTargetProvider({
   targetId,
-  highlightTarget = true,
   onTargetHandled = noop,
   children,
 }: {
   targetId: string | null;
-  highlightTarget?: boolean;
   onTargetHandled?: () => void;
   children: ReactNode;
 }) {
-  const value = { targetId, highlightTarget, onTargetHandled };
+  const value = { targetId, onTargetHandled };
   return <SettingsSearchTargetContext value={value}>{children}</SettingsSearchTargetContext>;
 }
 
 let pendingTargetScroll: AbortController | undefined;
 
-function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): void {
+function scrollAndFocusSettingsTarget(target: HTMLElement): void {
   pendingTargetScroll?.abort();
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const markedScrollTarget =
@@ -160,7 +148,7 @@ function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): vo
   }
   target.focus({ preventScroll: true });
   target.classList.remove("settings-search-target-pulse");
-  if (!highlight || prefersReducedMotion) return;
+  if (prefersReducedMotion) return;
   void target.offsetWidth;
   target.classList.add("settings-search-target-pulse");
   target.addEventListener("blur", () => target.classList.remove("settings-search-target-pulse"), {
@@ -172,12 +160,23 @@ export function useSettingsSearchTargetId(): string | null {
   return useContext(SettingsSearchTargetContext).targetId;
 }
 
+export function useOpenOnSearchTarget(id: string, targetIds?: readonly string[]) {
+  const target = useSettingsSearchTargetId();
+  const [seenTarget, setSeenTarget] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (seenTarget !== target) {
+    setSeenTarget(target);
+    if (target !== null && (target === id || targetIds?.includes(target))) setOpen(true);
+  }
+  return [open, setOpen] as const;
+}
+
 export function useSettingsSearchTarget<T extends HTMLElement>(id: string | undefined) {
-  const { targetId, highlightTarget, onTargetHandled } = useContext(SettingsSearchTargetContext);
+  const { targetId, onTargetHandled } = useContext(SettingsSearchTargetContext);
   const isSearchTarget = id !== undefined && id === targetId;
   const targetRef = (target: T | null) => {
     if (target && isSearchTarget) {
-      scrollAndFocusSettingsTarget(target, highlightTarget);
+      scrollAndFocusSettingsTarget(target);
       onTargetHandled();
     }
   };
@@ -220,6 +219,8 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
+export const SETTINGS_HEADING_CLASS = "text-sm font-medium text-muted-foreground";
+
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -260,7 +261,12 @@ export function SettingsSection({
           className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere">
+            <h2
+              className={cn(
+                "flex min-h-7 items-center gap-2 wrap-anywhere",
+                SETTINGS_HEADING_CLASS,
+              )}
+            >
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
@@ -451,15 +457,9 @@ export function SettingsRow({
     ) : (
       resetAction
     );
-  const isStandaloneSwitch =
-    isValidElement(control) && (control.type === SettingsSwitch || control.type === ScopedSwitch);
   const renderedControl =
     reason !== undefined && control ? (
-      <SettingsInertControl
-        reason={reason}
-        labelledBy={titleId}
-        className="w-full @min-[32rem]/settings-row:w-auto"
-      >
+      <SettingsInertControl reason={reason} labelledBy={titleId} className="max-w-full">
         {control}
       </SettingsInertControl>
     ) : (
@@ -511,7 +511,6 @@ export function SettingsRow({
           : {})}
       />
     ) : null;
-  const renderedStatus = status;
 
   return (
     <div
@@ -525,9 +524,9 @@ export function SettingsRow({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex min-h-5 items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:gap-x-6">
+        <div className="contents @min-[32rem]/settings-row:block @min-[32rem]/settings-row:min-w-0 @min-[32rem]/settings-row:space-y-0.5">
+          <div className="flex min-h-5 min-w-0 flex-[1_1_8rem] items-center gap-1.5">
             <h3 id={titleId} className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
               {title}
             </h3>
@@ -543,23 +542,18 @@ export function SettingsRow({
             ) : null}
           </div>
           {description ? (
-            <p className="max-w-prose text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
+            <p className="order-last max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
               {description}
             </p>
           ) : null}
-          {renderedStatus ? (
-            <div className="pt-0.5 text-xs text-muted-foreground wrap-anywhere">
-              {renderedStatus}
+          {status ? (
+            <div className="order-last basis-full pt-0.5 text-xs text-muted-foreground wrap-anywhere">
+              {status}
             </div>
           ) : null}
         </div>
         {renderedControl ? (
-          <div
-            className={cn(
-              "flex min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40",
-              !isStandaloneSwitch && "w-full @min-[32rem]/settings-row:w-auto",
-            )}
-          >
+          <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-2 @max-[32rem]/settings-row:has-[input:not([type=hidden],[type=checkbox],[type=radio])]:basis-full @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40">
             {renderedControl}
           </div>
         ) : null}
@@ -609,7 +603,7 @@ export function useSettingsControlLock({
     context !== null && (context.scope.kind === "project" || context.scope.kind === "checkout");
   const scopedKeys = settingKeys.filter(isProjectScopedSettingKey);
   const environmentWide = isProjectScope && serverScoped && scopedKeys.length === 0;
-  const deviceReadOnly = isProjectScope && devicePreference;
+  const deviceReadOnly = isProjectScope && devicePreference && !context.deviceOnly;
   const unavailable =
     serverScoped &&
     (!canWriteSettings ||
@@ -746,7 +740,7 @@ export function SettingResetButton({
 export function SettingsPageContainer({
   children,
   className,
-  width = "readable",
+  width = "narrow",
   searchTargetFallbacks,
 }: {
   children: ReactNode;
@@ -756,9 +750,6 @@ export function SettingsPageContainer({
 }) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
-  const highlightTarget = useLocation({
-    select: (location) => location.state.settingsTargetHighlight !== false,
-  });
   const targetId = hash.replace(/^#/, "") || null;
   const clearTargetHash = () => {
     void navigate({
@@ -766,21 +757,23 @@ export function SettingsPageContainer({
       replace: true,
       resetScroll: false,
       hashScrollIntoView: false,
-      state: { settingsTargetHighlight: true },
+      state: true,
     });
   };
 
   return (
     <SettingsSearchTargetProvider
       targetId={targetId === null ? null : (searchTargetFallbacks?.[targetId] ?? targetId)}
-      highlightTarget={highlightTarget}
       onTargetHandled={clearTargetHash}
     >
       <div
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        <WorkspacePageContainer width={width} className={className}>
+        <WorkspacePageContainer
+          width={width}
+          className={cn("gap-6 pt-5 sm:gap-7 sm:pt-6", className)}
+        >
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>
@@ -789,12 +782,9 @@ export function SettingsPageContainer({
   );
 }
 
-export function scrollToSettingsTarget(
-  targetId: string,
-  { highlight = true }: { readonly highlight?: boolean } = {},
-): boolean {
+export function scrollToSettingsTarget(targetId: string): boolean {
   const target = document.getElementById(targetId);
   if (!target) return false;
-  scrollAndFocusSettingsTarget(target, highlight);
+  scrollAndFocusSettingsTarget(target);
   return true;
 }

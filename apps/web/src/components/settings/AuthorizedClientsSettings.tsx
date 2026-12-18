@@ -1,12 +1,11 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { relayName } from "@supaterm/shared/relay/name";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
-import { type ReactNode, type RefObject, memo, useId, useState } from "react";
+import { type ReactNode, type ComponentProps, memo, useId, useState } from "react";
 import {
   type AuthClientMetadata,
   type AuthEnvironmentScope,
   type AdvertisedEndpoint,
-  type EnvironmentId,
   type ServerSettings,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
@@ -47,14 +46,12 @@ import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
 import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
-import type { DeviceInvitation, PairingMode } from "./pairingUrls";
+import type { DeviceInvitation } from "./pairingUrls";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
 } from "~/environments/primary";
-import type { EnvironmentPresentation } from "~/state/environments";
-import { UseInAnotherAppDialog } from "../mcp/UseInAnotherAppDialog";
 import { ManagedControl } from "../ManagedPolicy";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
@@ -659,72 +656,48 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
   );
 });
 
-type AuthorizedClientsHeaderActionProps = {
-  environmentId: EnvironmentId;
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  mode: PairingMode;
-  onCreated: (invitation: DeviceInvitation) => void;
-  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
-  isRevokingOtherClients: boolean;
-  onRevokeOtherClients: () => void;
-  delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
-  /** Set when the environment mints level-bound MCP approval codes. */
-  mcpEnvironment: EnvironmentPresentation | null;
-};
-
-export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHeaderAction({
-  environmentId,
-  triggerRef,
-  mode,
-  onCreated,
-  clientSessions,
-  isRevokingOtherClients,
-  onRevokeOtherClients,
-  delegatableScopes,
-  mcpEnvironment,
-}: AuthorizedClientsHeaderActionProps) {
-  const gt = useGT();
+export function AddDeviceButton(props: ComponentProps<typeof CreatePairingLinkDialog>) {
   const messages = useMessages();
-  const hasOtherClients = clientSessions?.some((clientSession) => !clientSession.current) ?? false;
-  const pairingDenial = managedCapabilityDenial(
-    useManagedPolicy(environmentId),
+  const denial = managedCapabilityDenial(
+    useManagedPolicy(props.environmentId),
     "remoteClients",
     messages,
   );
+  return denial !== undefined ? (
+    <ManagedControl reason={denial}>
+      <Button size="sm" disabled>
+        <PlusIcon aria-hidden />
+        <T>Add device</T>
+      </Button>
+    </ManagedControl>
+  ) : (
+    <CreatePairingLinkDialog {...props} />
+  );
+}
+
+export function RevokeOtherClientsButton({
+  clientSessions,
+  isRevokingOtherClients,
+  onRevokeOtherClients,
+}: {
+  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
+  isRevokingOtherClients: boolean;
+  onRevokeOtherClients: () => void;
+}) {
+  const gt = useGT();
+  if (!canRevokeOtherClients(clientSessions)) return null;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 max-sm:*:grow">
-      {mcpEnvironment ? <UseInAnotherAppDialog environment={mcpEnvironment} /> : null}
+    <div className="flex justify-end px-3 py-2 sm:px-4">
       <RevokeButton
         label={gt`Revoke others`}
         pending={isRevokingOtherClients}
-        disabled={!canRevokeOtherClients(clientSessions)}
-        tooltip={
-          hasOtherClients
-            ? gt`Revoke access for every client except this one`
-            : gt`No other clients to revoke`
-        }
+        tooltip={gt`Revoke access for every client except this one`}
         armedTooltip={gt`Click again to revoke every other client. Each will need a new pairing link to reconnect.`}
         onRevoke={onRevokeOtherClients}
       />
-      {pairingDenial !== undefined ? (
-        <ManagedControl reason={pairingDenial}>
-          <Button size="xs-multiline" className="max-w-full" disabled>
-            <PlusIcon aria-hidden />
-            <T>Add device</T>
-          </Button>
-        </ManagedControl>
-      ) : (
-        <CreatePairingLinkDialog
-          environmentId={environmentId}
-          triggerRef={triggerRef}
-          mode={mode}
-          delegatableScopes={delegatableScopes}
-          onCreated={onCreated}
-        />
-      )}
     </div>
   );
-});
+}
 
 type PairingClientsListProps = {
   relaySettings: Pick<ServerSettings, "publicRelayEnabled" | "publicRelayUrl"> | undefined;

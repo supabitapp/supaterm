@@ -430,7 +430,7 @@ export function UsageLimitsSection({
       notices.length === 0 &&
       failedLabels.length === 0 &&
       externalLinks.length === 0 ? (
-        <Text className="py-12 text-center text-base text-foreground-muted">
+        <Text className="w-full max-w-[320px] self-center py-8 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
             : gt`No provider on the selected environments reports subscription limits.`}
@@ -590,7 +590,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
     <SettingsScreen title={gt({ context: "screen title" })`Account`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-5"
+        contentContainerClassName="gap-5 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
         {!account || !ledger || !row ? (
@@ -599,10 +599,12 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
           </Text>
         ) : (
           <>
-            <View className="gap-2">
-              <View className="flex-row items-center gap-2">
-                <ProviderIcon provider={account.driver} size={24} />
-                <Text className="flex-1 text-xl font-supaterm-bold text-foreground">
+            <View className="gap-1">
+              <View className="flex-row items-center gap-3">
+                <View className="size-6 items-center justify-center">
+                  <ProviderIcon provider={account.driver} size={22} />
+                </View>
+                <Text className="flex-1 text-lg font-supaterm-bold text-foreground">
                   {ledger.names.get(accountKey) ??
                     providerClients.get(account.driver)?.label ??
                     account.driver}
@@ -613,15 +615,21 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                   accessibilityRole="button"
                   accessibilityLabel={revealed ? gt`Hide account email` : gt`Reveal account email`}
                   onPress={() => setRevealed((value) => !value)}
-                  className="min-h-[44px] justify-center"
+                  className="min-h-[44px] flex-row items-center gap-2 pl-9 active:opacity-70 android:min-h-[48px]"
                 >
-                  <Text className="text-sm text-foreground-muted">
+                  <Text className="shrink text-sm text-foreground-muted">
                     {revealed ? account.email : "••••••@••••••"}
                   </Text>
+                  <SymbolView
+                    accessibilityLabel=""
+                    name={revealed ? "eye.slash" : "eye"}
+                    size={16}
+                    tintColorClassName="accent-icon-muted"
+                  />
                 </Pressable>
               ) : null}
               {account.plan ? (
-                <Text selectable className="text-sm text-foreground-muted">
+                <Text selectable className="pl-9 text-sm text-foreground-muted">
                   {account.plan}
                 </Text>
               ) : null}
@@ -657,7 +665,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                         <Text className="text-sm font-supaterm-medium text-foreground">
                           {reading.label}
                         </Text>
-                        <Text className="text-xs text-foreground-muted">
+                        <Text className="text-xs tabular-nums text-foreground-muted">
                           {index === 0 ? gt`Counted` : gt`Other reading`} ·{" "}
                           {new Date(reading.checkedAt).toLocaleString(undefined, {
                             dateStyle: "short",
@@ -665,29 +673,34 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                           })}
                         </Text>
                       </View>
-                      <Text className="text-sm text-foreground-muted">
+                      <Text className="text-sm tabular-nums text-foreground-muted">
                         {ledgerMachineValues(reading, showUsed, m)}
                       </Text>
                     </View>
                   ))}
                 </>
               ) : (
-                <>
+                <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <Text className="text-sm font-supaterm-medium text-foreground">
                     {gt({
                       context: "heading for environments signed in to the account",
                     })`Signed in`}
                   </Text>
-                  {account.environments.map((environment) => (
-                    <Text key={environment.environmentId} className="text-sm text-foreground-muted">
-                      {environment.label}
-                    </Text>
-                  ))}
-                </>
+                  <View className="gap-1">
+                    {account.environments.map((environment) => (
+                      <Text
+                        key={environment.environmentId}
+                        className="text-sm text-foreground-muted"
+                      >
+                        {environment.label}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
               )}
             </View>
             {account.limits.resetCredits ? (
-              <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
+              <View className="gap-3 rounded-2xl border-continuous bg-grouped-card p-4">
                 <Text className="text-sm font-supaterm-medium text-foreground">
                   <T>Reset credits</T>
                 </Text>

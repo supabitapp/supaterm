@@ -8,6 +8,7 @@ import {
   sourceControlClients,
   type SourceControlDefinition,
 } from "@supaterm/client-runtime/source-control-clients";
+import { isMessageWordStartAt } from "@supaterm/shared/paletteSearch";
 import { DEFAULT_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { BUILT_IN_THEMES } from "@supaterm/shared/themePalettes";
 import { getCodexMicroBridge } from "../codexMicro/codexMicroBridge";
@@ -41,7 +42,6 @@ export type SettingsPath =
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
-  | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
@@ -67,6 +67,7 @@ export interface SettingsSearchItem {
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly environmentOnly?: boolean;
+  readonly requiresClientAccess?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
@@ -81,6 +82,7 @@ export interface SettingsSearchItem {
 
 export interface SettingsSearchAvailability {
   readonly hasEnvironment: boolean;
+  readonly canAccessClients: boolean;
   readonly hasProviderSettingsEnvironment: boolean;
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
@@ -110,8 +112,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/devices": msg("Devices"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
-  "/settings/connections": msg("Environments"),
-  "/settings/access": msg("Sharing & access"),
+  "/settings/connections": msg("Connections"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
@@ -119,27 +120,24 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/archived": msg("Archive"),
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   readonly heading: string;
-  readonly headingHidden?: true;
+  readonly fold?: "open" | "closed";
   readonly paths: ReadonlyArray<SettingsPath>;
 }> = [
   {
     heading: msg("Preferences"),
-    headingHidden: true,
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/connections",
       "/settings/chat",
-      "/settings/diffs",
       "/settings/keybindings",
-      "/settings/codex-micro",
-      "/settings/sidepulse",
     ],
   },
   {
     heading: msg("Agents"),
+    fold: "open",
     paths: [
       "/settings/providers",
       "/settings/threads",
@@ -150,17 +148,27 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     ],
   },
   {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
+    heading: msg("Projects & code"),
+    fold: "closed",
+    paths: [
+      "/settings/projects",
+      "/settings/source-control",
+      "/settings/diffs",
+      "/settings/worktrees",
+      "/settings/secrets",
+    ],
   },
   {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
-    heading: msg("More"),
-    headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    heading: msg("App & updates"),
+    fold: "closed",
+    paths: [
+      "/settings/codex-micro",
+      "/settings/sidepulse",
+      "/settings/maintenance",
+      "/settings/labs",
+      "/settings/archived",
+      "/settings/about",
+    ],
   },
 ];
 
@@ -237,6 +245,26 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .join(" ");
 
 const SETTINGS_SEARCH_ITEMS = [
+  {
+    id: "add-device",
+    environmentOnly: true,
+    title: msg("Add device"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg("Phone"),
+      msg("pairing words add device"),
+      msg("pair a phone mobile tablet browser invitation QR code"),
+      msg("pairing my phone iPhone Android"),
+    ],
+  },
+  {
+    id: "authorized-clients",
+    requiresClientAccess: true,
+    environmentOnly: true,
+    title: msg("Authorized clients"),
+    to: "/settings/connections",
+    searchTerms: [msg("Paired devices"), msg("Revoke others"), msg("Pairing links")],
+  },
   {
     id: "app-version",
     title: msg("Version"),
@@ -355,6 +383,17 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
     searchTerms: [
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
+    ],
+  },
+  {
+    id: "sidebar",
+    title: msg("Sidebar"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("Sidebar settings"),
+      msg("Navigation entries"),
+      msg("Project order"),
+      msg("Thread grouping"),
     ],
   },
   {
@@ -617,25 +656,29 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "thread-grouping",
     title: msg("Thread grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sidebar default status project inbox")],
   },
   {
     id: "project-grouping",
     title: msg("Project grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "navigation-entries",
     title: msg("Navigation entries"),
-    to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests issues usage"), msg("Automations")],
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("hide show sidebar tabs pull requests issues usage"),
+      msg("Automations"),
+      msg("Sidebar visibility"),
+    ],
   },
   {
     id: "project-order",
     title: msg("Project order"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
@@ -692,7 +735,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
@@ -1159,7 +1202,6 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "browser-profiles",
     title: msg("Browser profiles"),
     to: "/settings/browser",
-    targetId: "browser",
     searchTerms: [msg("Browsing")],
   },
   {
@@ -1378,7 +1420,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "environment-icon",
     title: msg("Environment icon"),
-    to: "/settings/access",
+    to: "/settings/connections",
     targetId: "connections-environment",
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
   },
@@ -1404,24 +1446,21 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "public-relay",
     title: msg("Encrypted Relay"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("remote end-to-end encrypted tunnel pairing companion")],
     localBackendManagementOnly: true,
   },
   {
     id: "network-access",
     title: msg("Network access"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("expose backend remote pairing local machine interfaces host restart")],
     localBackendManagementOnly: true,
   },
   {
     id: "tailscale-https",
     title: msg("Tailscale HTTPS"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("serve magicdns endpoint remote secure network")],
     desktopOnly: true,
     localBackendManagementOnly: true,
@@ -1429,7 +1468,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "wsl-backend",
     title: msg("WSL backend"),
-    to: "/settings/access",
+    to: "/settings/connections",
     searchTerms: [
       msg(
         "windows subsystem linux distro second server projects stop windows backend restart wsl only",
@@ -1444,35 +1483,50 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-url",
     primaryEnvironmentOnly: true,
     title: msg("MCP URL"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [
       msg("localhost loopback port forwarding open on this device browser tabs stream security"),
     ],
   },
   {
     id: "connections-environment",
-    title: msg("This machine"),
-    to: "/settings/access",
+    title: msg("Sharing & access"),
+    to: "/settings/connections",
     searchTerms: [
       msg(
         "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
       ),
-      msg("pairing words add device"),
+      msg("This machine"),
     ],
   },
   {
-    id: "remote-environments",
-    title: msg("Environments"),
+    id: "connection-permissions",
+    environmentOnly: true,
+    title: msg("Your permissions"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved")],
+    searchTerms: [msg("Sharing & access")],
+  },
+  {
+    id: "network-and-server",
+    environmentOnly: true,
+    title: msg("Network & server"),
+    to: "/settings/connections",
+    searchTerms: [msg("Sharing & access"), msg("Version"), msg("Use in another app (MCP)")],
+  },
+  {
+    id: "remote-environments",
+    title: msg("Add environment"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg("Environments"),
+      msg("add pair backend host code ssh config agent tunnel saved"),
+    ],
   },
   {
     id: "load-balancing",
@@ -1538,7 +1592,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
-  "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
@@ -1547,6 +1600,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["/settings/access", "/settings/connections"],
   ["/settings/integrations", "/settings/browser"],
   ["/settings/storage", "/settings/maintenance"],
 ]);
@@ -1561,7 +1615,6 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
-  ["authorized-clients", "/settings/access"],
   ["threads", "/settings/threads"],
   ["voice-input", "/settings/voice"],
   ["voice-language", "/settings/voice"],
@@ -1670,6 +1723,7 @@ export function filterAvailableSettingsSearchItems(
   return items.filter(
     (item) =>
       (!item.environmentOnly || availability.hasEnvironment) &&
+      (!item.requiresClientAccess || availability.canAccessClients) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
@@ -1697,11 +1751,22 @@ export function settingsForThisPlatform(
   );
 }
 
-function titleMatchRank(title: string, query: string, queryTokens: ReadonlyArray<string>): number {
-  if (title === query) return 5;
-  if (title.startsWith(query)) return 4;
-  if (title.includes(query)) return 3;
-  return queryTokens.every((token) => title.includes(token)) ? 2 : 0;
+function startsWord(field: string, query: string) {
+  for (let start = field.indexOf(query); start !== -1; start = field.indexOf(query, start + 1)) {
+    if (isMessageWordStartAt(field, { start, end: start + query.length })) return true;
+  }
+  return false;
+}
+
+function settingsMatchRank(titles: string[], keywords: string[], query: string, tokens: string[]) {
+  if (titles.includes(query)) return 8;
+  if (titles.some((title) => title.startsWith(query))) return 7;
+  if (titles.some((title) => startsWord(title, query))) return 6;
+  if (keywords.includes(query)) return 5;
+  if (keywords.some((term) => term.startsWith(query))) return 4;
+  if (keywords.some((term) => startsWord(term, query))) return 3;
+  if (titles.some((title) => title.includes(query))) return 2;
+  return titles.some((title) => tokens.every((token) => title.includes(token))) ? 1 : 0;
 }
 
 export function searchSettings(
@@ -1715,24 +1780,23 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(mSource(item.title));
-      // The title as displayed, so search also works in the active language.
-      const displayedTitle = normalizeSearchText(translate(item.title));
+      const titles = [
+        normalizeSearchText(mSource(item.title)),
+        normalizeSearchText(translate(item.title)),
+      ];
+      const keywords = (item.searchTerms ?? []).flatMap((term) => [
+        normalizeSearchText(mSource(term)),
+        normalizeSearchText(translate(term)),
+      ]);
       const fields = [
-        title,
+        ...titles,
+        ...keywords,
         normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
-        displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
-        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
-        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
-      const rank = Math.max(
-        titleMatchRank(title, normalizedQuery, queryTokens),
-        titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
-        fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,
-      );
+      const rank = settingsMatchRank(titles, keywords, normalizedQuery, queryTokens);
       return [{ item, index, rank }];
     })
     .toSorted(

@@ -13,6 +13,7 @@ import { BUILT_IN_THEMES } from "@supaterm/shared/themePalettes";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
+import { SETTINGS_HEADING_CLASS } from "./settingsLayout";
 import { textDirection } from "../../textDirection";
 import {
   getThemeDefinition,
@@ -257,7 +258,12 @@ export function ThemeLibrary({
 
   const renderWireframe = (mode: ThemeMode) => (
     <ThemeWireframe
-      className="h-[clamp(3rem,15cqw,6rem)]"
+      className={cn(
+        "h-[clamp(3rem,15cqw,6rem)] transition-colors motion-reduce:transition-none",
+        appearanceMode === mode
+          ? "ring-2 ring-foreground/80 ring-offset-2 ring-offset-background forced-colors:outline-2"
+          : "group-hover:border-ring",
+      )}
       panes={
         mode === "system"
           ? [
@@ -272,7 +278,7 @@ export function ThemeLibrary({
   const renderModeTiles = () => (
     <div
       aria-label={gt`Appearance mode`}
-      className="@container/modes grid w-full grid-cols-3 gap-2"
+      className="@container grid w-full grid-cols-3 gap-3"
       role="group"
     >
       {(["system", "light", "dark"] as const).map((mode) => {
@@ -287,12 +293,7 @@ export function ThemeLibrary({
                   : gt`Use dark mode`
             }
             aria-pressed={isActive}
-            className={cn(
-              "flex min-w-0 cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-4 focus-visible:outline-ring @max-[24rem]/modes:px-1",
-              isActive
-                ? "border-ring bg-accent/30 forced-colors:bg-[Highlight]"
-                : "border-border/70 bg-card/60 hover:border-ring/60 hover:bg-accent/30",
-            )}
+            className="group flex min-w-0 cursor-pointer flex-col items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             key={mode}
             onClick={() => setMode(mode)}
             type="button"
@@ -300,15 +301,15 @@ export function ThemeLibrary({
             {renderWireframe(mode)}
             <span
               className={cn(
-                "relative text-center text-xs font-medium wrap-anywhere @min-[24rem]/modes:px-4",
-                isActive ? "text-foreground" : "text-muted-foreground",
+                "relative max-w-full px-4 text-center text-xs font-medium wrap-anywhere",
+                isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
               )}
             >
               {mode === "system" ? gt`System` : mode === "light" ? gt`Light` : gt`Dark`}
               {isActive ? (
                 <CheckIcon
                   aria-hidden
-                  className="absolute end-0 top-1/2 size-3.5 -translate-y-1/2 @max-[24rem]/modes:hidden"
+                  className="absolute end-0 top-1/2 size-3.5 -translate-y-1/2"
                 />
               ) : null}
             </span>
@@ -334,7 +335,7 @@ export function ThemeLibrary({
     ];
     const selectedIsCustom = selected !== null && isCustomTheme(selected.id);
     return (
-      <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-2 px-3 py-2.5 sm:px-4 @max-[20rem]/theme-pickers:gap-1 @max-[20rem]/theme-pickers:px-2 @min-[40rem]/theme-pickers:col-span-1 @min-[40rem]/theme-pickers:flex">
+      <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-2 px-3 py-1.5 sm:ps-4 @max-[20rem]/theme-pickers:gap-1 @max-[20rem]/theme-pickers:px-2 @min-[40rem]/theme-pickers:col-span-1 @min-[40rem]/theme-pickers:flex">
         <label
           className="min-w-9 shrink-0 text-sm font-medium"
           htmlFor={`${pickerId}-${appearance}`}
@@ -355,6 +356,7 @@ export function ThemeLibrary({
           <SelectTrigger
             id={`${pickerId}-${appearance}`}
             size="comfortable"
+            variant="ghost"
             className="w-full min-w-0"
             aria-label={appearance === "light" ? gt`Light theme` : gt`Dark theme`}
           >
@@ -458,18 +460,18 @@ export function ThemeLibrary({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h3 className="flex min-h-7 items-center text-base font-semibold">
+        <h3 className={cn("flex min-h-7 items-center", SETTINGS_HEADING_CLASS)}>
           {searchableSetting("color-scheme").title}
         </h3>
         {renderModeTiles()}
       </div>
       <div className="space-y-2">
-        <div className="flex min-h-7 flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-semibold">{searchableSetting("theme").title}</h3>
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h3 className={SETTINGS_HEADING_CLASS}>{searchableSetting("theme").title}</h3>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               size="xs"
-              variant="outline"
+              variant="ghost"
               onClick={() =>
                 openThemeEditor({
                   editingThemeId: null,

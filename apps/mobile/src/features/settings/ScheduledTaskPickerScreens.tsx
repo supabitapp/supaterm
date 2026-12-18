@@ -8,11 +8,10 @@ import { refSearchMatches } from "@supaterm/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SelectionRow } from "../../components/ui/SelectionRow";
-import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import {
   useDestinationThreadShells,
@@ -228,7 +227,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
   const m = useMessages();
   const gt = useGT();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useUnadjustedBottomInset();
   const { editor, setEditor } = useScheduledTaskEditor();
   const environmentId = editor?.environmentId ?? null;
   const projectId = editor?.draft.projectId ?? null;
@@ -238,18 +237,17 @@ export function ScheduledTaskThreadPickerRouteScreen() {
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
   const shells = useDestinationThreadShells();
   const [query, setQuery] = useState("");
+  const searchLabel = gt`Search threads`;
   const search = {
     value: query,
     onChangeText: setQuery,
-    placeholder: m(THREAD_SEARCH_PLACEHOLDER),
-    accessibilityLabel: gt`Search threads`,
+    placeholder: searchLabel,
+    accessibilityLabel: searchLabel,
     clearAccessibilityLabel: gt`Clear thread search`,
     mode: "inline" as const,
-    compactToolbar: true,
   };
-  const searchToolbarInset = useSearchToolbarInset(search);
   // Mounts older done threads matching the query, which shells may leave out.
-  useThreadSearch(
+  const { isPending, failed } = useThreadSearch(
     environmentId !== null && projectId !== null ? [environmentId] : [],
     query,
     environmentId === null || projectId === null
@@ -286,13 +284,19 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom: searchToolbarInset
-            ? searchToolbarInset + 16
-            : Math.max(insets.bottom, 16) + 16,
+          paddingBottom: bottomInset + 16,
         }}
         ListEmptyComponent={
-          <Text className="p-5 text-center text-sm text-foreground-muted">
-            <T>No matching threads</T>
+          <Text textRole="body" className="p-5 text-center text-foreground-muted">
+            {!query.trim() ? (
+              m(THREAD_SEARCH_PLACEHOLDER)
+            ) : isPending ? (
+              gt`Searching…`
+            ) : failed ? (
+              gt`Search failed`
+            ) : (
+              <T>No matching threads</T>
+            )}
           </Text>
         }
         renderItem={({ item, index }) => (

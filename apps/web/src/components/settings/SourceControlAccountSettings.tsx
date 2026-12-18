@@ -247,15 +247,15 @@ export function SourceControlAccountSettings({
               </div>
             ) : null}
             {stalePin ? (
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-warning">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="flex-1 basis-56 text-xs text-warning">
                   <T>
                     The chosen login is no longer signed in, so the active <Var>{cliName}</Var>{" "}
                     login is used.
                   </T>
                 </p>
                 <Button
-                  size="xs"
+                  size="xs-multiline"
                   variant="outline"
                   disabled={saving || !canWriteSettings}
                   onClick={() => void save(group.host, { account: null })}
@@ -267,7 +267,7 @@ export function SourceControlAccountSettings({
             {group.broken.map((entry) => (
               <p
                 key={entry.account}
-                className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground/70"
+                className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground wrap-anywhere"
               >
                 <RedactedLogin
                   revealed={revealed}

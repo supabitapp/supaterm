@@ -10,9 +10,12 @@ import {
   type PullRequestRoutingPermission,
 } from "@supaterm/client-runtime/connection";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
+import { RowPressable } from "../../components/ui/RowPressable";
 
 import { environmentActionLabelsAtom, relayLabelsAtom } from "../../state/presentation";
 import { environmentCatalog } from "../../connection/catalog";
@@ -62,11 +65,15 @@ export function PullRequestRoutingSettings() {
   if (catalog.entries.size === 0) return null;
 
   return (
-    <View className="mt-5 gap-3">
-      <SettingsSection title={gt`Pull request routing`}>
-        {[...catalog.entries.values()].map((entry) => {
+    <View className="mt-5">
+      <SettingsSection
+        title={gt`Pull request routing`}
+        footer={gt`Choose environments you trust to share PR data and use each other's source control access. Enable both environments. This applies only to this client.`}
+      >
+        {[...catalog.entries.values()].map((entry, index) => {
           const environmentId = entry.target.environmentId;
           const selected = pullRequestRoutingPermissionFor(entry, permissions);
+          const selectedLabel = m(options.find((option) => option.value === selected)?.label ?? "");
           const disabled =
             !catalog.isReady || saving || pullRequestRoutingConnectionKey(entry) === null;
           const displayUrl =
@@ -74,38 +81,43 @@ export function PullRequestRoutingSettings() {
             connectionCatalogDisplayUrl(entry);
           return (
             <View key={environmentId}>
-              <Pressable
+              {index > 0 ? <ListRowSeparator /> : null}
+              <RowPressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`${{ environment: actionLabels.get(environmentId) ?? entry.target.label }} pull request routing`}
                 accessibilityState={{ expanded: expanded === environmentId }}
-                className="flex-row items-center gap-3 p-4"
+                accessibilityValue={{ text: selectedLabel }}
+                className="active:bg-subtle"
                 onPress={() => setExpanded(expanded === environmentId ? null : environmentId)}
               >
-                <View className="min-w-0 flex-1 gap-0.5">
-                  <Text className="text-base font-supaterm-bold text-foreground">
-                    {relayLabels.get(environmentId) ?? entry.target.label}
-                  </Text>
-                  {connectionRouteKind(entry) !== "relay" && displayUrl ? (
-                    <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-                      {connectionAddressLabel(displayUrl, m)}
+                <ListRowLayout
+                  label={
+                    <Text className="font-supaterm-bold">
+                      {relayLabels.get(environmentId) ?? entry.target.label}
                     </Text>
-                  ) : null}
-                </View>
-                <Text className="text-sm text-foreground-muted">
-                  {m(options.find((option) => option.value === selected)?.label ?? "")}
-                </Text>
-                <DisclosureChevron
-                  expanded={expanded === environmentId}
-                  size={12}
-                  tintColorClassName="accent-icon-muted"
+                  }
+                  description={
+                    connectionRouteKind(entry) !== "relay" && displayUrl
+                      ? connectionAddressLabel(displayUrl, m)
+                      : undefined
+                  }
+                  detail={selectedLabel}
+                  accessory={
+                    <DisclosureChevron
+                      expanded={expanded === environmentId}
+                      size={14}
+                      tintColorClassName="accent-icon-muted"
+                    />
+                  }
                 />
-              </Pressable>
+              </RowPressable>
               <MotionPresence visible={expanded === environmentId}>
                 {options.map((option) => (
                   <ListChoiceRow
                     key={option.value}
                     label={m(option.label)}
                     description={m(option.description)}
+                    separated
                     selected={selected === option.value}
                     disabled={disabled}
                     onPress={() => {
@@ -126,9 +138,6 @@ export function PullRequestRoutingSettings() {
           );
         })}
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
-        {gt`Choose environments you trust to share PR data and use each other's source control access. Enable both environments. This applies only to this client.`}
-      </Text>
     </View>
   );
 }

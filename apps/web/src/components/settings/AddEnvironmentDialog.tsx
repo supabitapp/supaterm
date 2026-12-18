@@ -67,7 +67,6 @@ import {
 } from "../../keybindings";
 import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
 // known_hosts can list one host on several ports. Its own bracketed form keeps an IPv6
@@ -567,23 +566,12 @@ export function AddEnvironmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <SharedTooltipTrigger
+      <DialogTrigger
         render={
-          <DialogTrigger
-            render={
-              <Button size="xs" variant="ghost-muted" aria-label={gt`Add environment`}>
-                <PlusIcon className="size-3" />
-                <span>
-                  <T>Add environment</T>
-                </span>
-              </Button>
-            }
-          />
-        }
-        label={
-          <>
+          <Button size="sm" variant="outline">
+            <PlusIcon aria-hidden />
             <T>Add environment</T>
-          </>
+          </Button>
         }
       />
       <DialogPopup className="max-h-[80dvh] max-w-md">
@@ -599,14 +587,14 @@ export function AddEnvironmentDialog({
             {routeTarget
               ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
               : prefill && mode === "manual"
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
+                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Connections or with \`supaterm auth pairing create\`, and enter it here.`
                 : mode === "ssh"
                   ? gt`Use local SSH config, agent, and tunnels for the backend.`
                   : mode === "manual"
                     ? gt`Enter a backend host and pairing code.`
                     : desktopBridge
-                      ? gt`On the other computer, open Settings → Sharing & access → Add device.`
-                      : gt`Paste an invitation from Supaterm or use Advanced to enter an address and code.`}
+                      ? gt`On the other computer, open Settings → Connections → Add device.`
+                      : gt`Paste an invitation from Supaterm or enter an address and code.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -660,7 +648,7 @@ export function AddEnvironmentDialog({
             >
               {mode === "pair" ? (
                 <>
-                  <T>Advanced</T>
+                  {desktopBridge ? gt`Address or SSH` : gt`Address and code`}
                   <ChevronRightIcon aria-hidden />
                 </>
               ) : (

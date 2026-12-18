@@ -124,9 +124,9 @@ export function ConnectionEnvironmentRow(props: {
 
   return (
     <View className="bg-grouped-card">
-      <View className="flex-row items-center gap-3 px-4 py-3.5">
+      <View className="flex-row items-start gap-2.5 px-4 py-3">
         <Pressable
-          className="min-w-0 flex-1 gap-0.5 active:opacity-70"
+          className="min-h-[44px] android:min-h-[48px] min-w-0 flex-1 justify-center gap-0.5 active:opacity-70"
           accessibilityRole="button"
           accessibilityLabel={toggleLabel}
           onPress={props.onToggle}
@@ -144,13 +144,13 @@ export function ConnectionEnvironmentRow(props: {
             />
             <Text
               className="min-w-0 flex-shrink text-base font-supaterm-bold leading-snug text-foreground"
-              numberOfLines={1}
+              numberOfLines={2}
             >
               {displayLabel}
             </Text>
           </View>
           {connectionAddress.trim() ? (
-            <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+            <Text className="text-xs text-foreground-muted" numberOfLines={2}>
               {connectionAddress}
             </Text>
           ) : null}
@@ -163,7 +163,7 @@ export function ConnectionEnvironmentRow(props: {
             <>
               <Text className="text-xs text-danger-foreground">{diagnosis.headline}</Text>
               {attempt > 0 ? (
-                <Text className="text-xs text-foreground-muted">
+                <Text className="text-xs text-foreground-muted tabular-nums">
                   {gt`Retrying · attempt ${{ attempt }}`}
                 </Text>
               ) : null}
@@ -209,7 +209,7 @@ export function ConnectionEnvironmentRow(props: {
             onPress={() =>
               props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
             }
-            className="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl active:opacity-65"
+            className="min-h-[44px] android:min-h-[48px] min-w-[44px] android:min-w-[48px] items-center justify-center rounded-xl active:opacity-65"
           >
             <SymbolView
               name="pin"
@@ -222,14 +222,14 @@ export function ConnectionEnvironmentRow(props: {
           </Pressable>
         ) : null}
 
-        {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
-        <ThemedSwitch
-          accessibilityLabel={gt`Enable ${{ environment: actionLabel }}`}
-          style={{ alignSelf: "center" }}
-          disabled={unsupported && !canRetry}
-          onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
-          value={enabled}
-        />
+        <View className="min-h-[44px] android:min-h-[48px] justify-center">
+          <ThemedSwitch
+            accessibilityLabel={gt`Enable ${{ environment: actionLabel }}`}
+            disabled={unsupported && !canRetry}
+            onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
+            value={enabled}
+          />
+        </View>
         {!props.opensDetails ? (
           <Pressable
             accessible={false}

@@ -111,7 +111,7 @@ function EnvironmentSecretProviders({
     <>
       <SettingsSection
         {...searchableSetting("secret-providers")}
-        headerAction={entries.length > 0 ? addProvider : null}
+        headerAction={addProvider}
         description={
           projectScoped ? (
             <T>Environment-wide setting. Select an environment to change it.</T>
@@ -122,7 +122,6 @@ function EnvironmentSecretProviders({
           <SettingsRow
             title={gt`No secret providers configured.`}
             description={gt`Add a 1Password account, then pick it as the source of a provider variable.`}
-            control={addProvider}
           />
         ) : (
           entries.map(([id, config]) => {
@@ -146,7 +145,7 @@ function EnvironmentSecretProviders({
                           ariaLabel={gt`Toggle account visibility`}
                           revealTooltip={gt`Click to reveal account`}
                           hideTooltip={gt`Click to hide account`}
-                          className="truncate focus-visible:outline-none"
+                          className="text-start wrap-anywhere focus-visible:outline-none"
                         />
                       </span>
                     </span>

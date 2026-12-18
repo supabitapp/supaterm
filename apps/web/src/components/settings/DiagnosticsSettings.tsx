@@ -73,27 +73,7 @@ function isStaleProcessSignalMessage(message: string | undefined): boolean {
 }
 
 function StatsGrid({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative grid grid-cols-2 sm:grid-cols-4">
-      <span
-        className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border/60"
-        aria-hidden
-      />
-      <span
-        className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-border/60 sm:hidden"
-        aria-hidden
-      />
-      <span
-        className="pointer-events-none absolute inset-y-0 left-1/4 hidden w-px bg-border/60 sm:block"
-        aria-hidden
-      />
-      <span
-        className="pointer-events-none absolute inset-y-0 left-3/4 hidden w-px bg-border/60 sm:block"
-        aria-hidden
-      />
-      {children}
-    </div>
-  );
+  return <div className="grid grid-cols-2 @min-[36rem]/diagnostics:grid-cols-4">{children}</div>;
 }
 
 function EmptyRows({ label }: { label: string }) {
@@ -297,15 +277,15 @@ function ProcessDiagnosticsTable({
         hideScrollbars
         className="max-h-[min(64vh,44rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[1040px] table-fixed text-left text-xs">
+        <table className="w-full min-w-[980px] table-fixed text-left text-xs">
           <colgroup>
             <col className="w-[24%]" />
             <col className="w-[8%]" />
-            <col className="w-[10%]" />
-            <col className="w-[33%]" />
+            <col className="w-[11%]" />
+            <col className="w-[29%]" />
             <col className="w-[8%]" />
             <col className="w-[11%]" />
-            <col className="w-[6%]" />
+            <col className="w-[9%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
             <tr>
@@ -875,7 +855,7 @@ function DiagnosticsSettingsBody() {
   }
 
   return (
-    <SettingsPageContainer width="expanded">
+    <SettingsPageContainer width="expanded" className="@container/diagnostics">
       <ResourceTelemetryDiagnostics environmentId={environmentId} />
 
       <SettingsSection

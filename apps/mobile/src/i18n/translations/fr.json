@@ -234,9 +234,8 @@
     " a peut-être besoin d’une mise à jour pour lire les fils associés."
   ],
   "8c390d604223f58f": [["via"], " n’est plus associé à ", ["label"]],
-  "b40f80e593f9f00d": "Associez-le à nouveau dans Paramètres → Environnements pour lire ses fils depuis ici.",
+  "81fbf115954c7778": "Ouvrez Environnements associés dans les paramètres et associez à nouveau cet environnement.",
   "47719334d5ef34c0": ["L’association de ", ["via"], " à ", ["label"], " a expiré"],
-  "153d3d38a194fc3d": "Associez-le à nouveau dans Paramètres → Environnements.",
   "f77fafdba4d1a4d0": [["label"], " a refusé la lecture"],
   "0d6574bb41b3c877": ["Ce fil n’est plus sur ", ["label"]],
   "c60676440f8e2566": "Il a peut-être été supprimé là-bas.",
@@ -2614,7 +2613,7 @@
   "99764ff16fb386f2": ["Cet appareil n’a pas la permission d’accéder à ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm sur ", ["host"], " n’a pas accepté cet appareil"],
   "25e08b65af7e6c86": ["Supaterm sur ", ["host"], " n’a pas répondu"],
-  "540268e9734fff7b": ["Sur ", ["host"], ", vérifiez Paramètres > Partage et accès."],
+  "3fcde36d018aaa02": ["Sur ", ["host"], ", vérifiez Paramètres → Connexions."],
   "9db468d696b03417": "Connectez cet appareil à Internet. Supaterm se reconnecte tout seul.",
   "8b2be93e420d98bf": ["Mettez à jour Supaterm sur ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -6803,12 +6802,12 @@
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Code d’appairage",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Créez un code d’appairage sur ",
     ["environment"],
-    ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
+    ", dans ses Paramètres → Connexions ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
-  "b2c08337cc79bfa1": "Sur l’autre ordinateur, ouvrez Réglages → Partage et accès → Ajouter un appareil.",
+  "aa963ce260218c4f": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
   "caba0d2991f8a230": "Options avancées",
   "7faad0b047fe4aa9": "Scanner un code QR",
@@ -7007,15 +7006,14 @@
   "5f82e435ed0a14db": "Confirmer la suppression des journaux",
   "86fa4a2f9eecc1e7": "Effacer les journaux",
   "16f7045d6e848fd9": "Plantages au démarrage",
+  "8050228984d072c8": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
   "464403aea87c6189": "Journal des plantages indisponible",
   "7464b878a45eda77": "Les plantages au démarrage ne sont enregistrés que dans les builds de l’App Store et de TestFlight.",
   "02a6498aa557646c": "Aucun plantage au démarrage",
   "551565c1486bab13": "Rien n’a fait planter l’app au lancement ces 7 derniers jours.",
-  "21909c9df33e218b": "Actions",
   "f0f10661820bdfea": "Copié",
   "b2f86b4d505ef0ab": "Copier le rapport de plantage",
   "93eb8ae0bf209025": "Lecture du journal des plantages…",
-  "4429ccae147b2b2f": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
   "f4dee37d2c7da429": "Réinitialiser le zoom",
   "1dd993097b000338": "Impossible d’afficher le diff",
   "9f5803fbf9c4c9f2": "Essayez de recharger la vue du diff.",
@@ -9462,7 +9460,6 @@
   "509a461bc24d0107": "Pièces jointes",
   "291741e84bb0c0fd": "Redimensionner les images jointes",
   "f748eb6eb1ca48d8": "Redimensionne les images jointes à 2000px maximum sur le côté le plus long. Désactivez pour conserver les dimensions d’origine jusqu’à 10 Mo ; certains fournisseurs refusent les images trop grandes dans les longs fils. Enregistré sur cet appareil.",
-  "5963543c7c6a2c47": "Retour haptique",
   "b5db608b982cf547": "Haptique pendant la diffusion",
   "83b0225b2d79b155": "Vibrer pendant la réception des réponses.",
   "009cca2f3dd7fb4d": "Discussion",
@@ -9489,6 +9486,7 @@
   "674a06a6b0479a5a": "Afficher/masquer la barre latérale",
   "20651692094c6a10": "Machine suivante",
   "10de548c96c85de5": "Touche Retour",
+  "de336a36ed3702e1": "S’applique à la zone de saisie quand un clavier physique est connecté.",
   "ca238566fb4e2e4a": "Raccourcis clavier",
   "6ed1f6ebea9e3f63": "Envoyer le message",
   "8470a9e904d9ecd6": [
@@ -9504,15 +9502,12 @@
     ["sendKeys"],
     " envoie le message."
   ],
-  "06cd6b2977eca575": "S’applique à la zone de saisie quand un clavier physique est connecté.",
   "2d305326dda2e5da": "Par défaut du système",
   "49cdf81a7cacba8c": "Mentions légales",
   "55e1dbf06069a49a": "Ordre des onglets",
-  "36c7621ada1896ee": "Éléments de navigation",
   "594e7e2af13a8e52": "Les téléphones affichent les quatre premières sections activées ; les barres latérales des tablettes Android affichent toutes les sections activées. Les sections restantes apparaissent en haut des Paramètres. Les sections masquées n’apparaissent qu’ici. Paramètres reste toujours en dernier. Enregistré sur cet appareil.",
   "e4ae57e5f7524e2b": "Choisissez les liens de navigation. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
   "2d1af586539c9b77": "Masqué",
-  "d5042c871aa6729a": "Activée",
   "4679260d9418bfce": ["Onglet ", ["position"]],
   "f60ebe9531017bac": "Dans les Paramètres",
   "6e25510bf3a902c4": ["Afficher ", ["tab"]],
@@ -9619,7 +9614,6 @@
   ],
   "d179fae673996bf1": "Supprime l’entrée du projet et ses fils. Les fichiers sur le disque ne sont pas touchés.",
   "f6847180c0cc3391": ["Supprimer le checkout ", ["path"]],
-  "82c158f932fbb0db": "Choisissez un projet avec le filtre ci-dessus pour gérer son nom, ses checkouts et sa suppression.",
   "fa38c677c3af4f00": "Ce projet n’a aucun checkout dans les environnements connectés sélectionnés. Modifiez le filtre ci-dessus.",
   "4614a422f1430cd7": "Nom",
   "89c5ab924f851b78": "Supprimer le checkout",
@@ -9726,14 +9720,12 @@
   ],
   "aed7d9326b2354d5": "Impossible d’enregistrer la tâche",
   "54a91ff60df73f67": "S’exécute sur",
-  "d4edf5fdae30568c": "Tâche",
   "1381f649a54865d2": "Nom",
   "fcfef3208e148d3c": "Vérifier les problèmes",
   "0311ab4e64a48fbf": "Contexte",
   "614cb7779d6932a5": "Aucun projet disponible",
   "acd51e3666266cfb": "Choisir un modèle",
   "a24d19fb446705f6": "Aucun modèle disponible",
-  "2103f4975328c00d": "Chaque exécution démarre un nouveau fil.",
   "afe23b12c7029da3": "Les exécutions poursuivent une même conversation. La première exécution démarre le fil. Supprimer le fil supprime aussi cette tâche.",
   "7727e51950850a6e": "Les exécutions poursuivent une même conversation. Supprimer le fil supprime aussi cette tâche.",
   "73c678900f43eb97": "Les exécutions partagent un même fil, chacune dans une nouvelle session sans le contexte des exécutions précédentes. La première exécution démarre le fil. Supprimer le fil supprime aussi cette tâche.",
@@ -9835,7 +9827,6 @@
   "35aeafc51ae40ad1": "Branche par défaut",
   "5dd232f61ab522d2": "Pull automatique",
   "6c4bb78722352f63": "Maintient la branche par défaut à jour quand il n’y a pas de modifications locales.",
-  "0412f6f83f185579": "Clones",
   "0515115a707117e7": "Cloner dans des dossiers par hôte",
   "d0e7baa9c0533d59": [
     "Les clones vont dans ",
@@ -10508,14 +10499,14 @@
     },
     ". L’agent peut utiliser cette association telle quelle. Pour modifier son accès, oubliez-le dans Paramètres → Environnements et associez-le à nouveau."
   ],
-  "e8235ebb43ad7228": "Créez un lien sur une machine : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici.",
-  "328711cef53afae8": [
-    "Créez un lien sur ",
+  "f4ff25e02e8b29da": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
+  "2e76bcac39a70f98": [
+    "Sur ",
     {
       "i": 1,
       "v": "v"
     },
-    " : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici."
+    ", ouvrez Paramètres → Connexions → Ajouter un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
   ],
   "f4df93b2da86737f": "Un agent d’ici n’obtient jamais non plus là-bas plus que son propre mode ici. Les fils qu’il y démarre ne peuvent pas modifier les fils, projets ou paramètres propres à cet environnement.",
   "ea7d559887bee188": "en attente de l’état de l’hôte",
@@ -12165,6 +12156,12 @@
   "80689a0dc7d82e6c": "Instructions pour les titres des fils",
   "4a1a459e284d0d3e": "Limitez les titres à quelques mots. Commencez par le sujet principal.",
   "cebafa193184aae5": "Ajouté au prompt pour les titres de fils nouveaux et régénérés.",
+  "8253f3871fb0d7ac": "Politique de confidentialité",
+  "dfaff5bfd99ea9dd": "Comment Supaterm gère les informations, les services connectés et vos choix de confidentialité.",
+  "5b9857a9cd0e7a6f": "Conditions d’utilisation",
+  "be79fd9ff8760a8a": "Les conditions qui régissent votre utilisation de Supaterm et des services que nous exploitons.",
+  "fdb78cab55d321d7": "Politique de sécurité",
+  "84cb7752939e6cd2": "Nos pratiques de sécurité, notre procédure de divulgation responsable et les responsabilités partagées.",
   "7ff599ce2f4147af": "Branches et worktrees",
   "bd6c96d9e7947515": "Nouvelle branche",
   "7b43c9e41d7bb5eb": "Nom de la nouvelle branche",
@@ -12483,7 +12480,6 @@
   "8f978068b714399f": "Réoriente le tour en cours lorsqu’il peut recevoir de nouvelles instructions. Sinon, fonctionne comme « File d’attente », qui démarre un nouveau tour lorsque le fil est inactif.",
   "280f5129804c69ed": [["label"], " (facultatif)"],
   "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
-  "3b2d9ef9d4799c03": "Ouverture des fils",
   "a4b4399b75cd2179": "Affiche votre dernier message en haut avec la réponse en dessous, au lieu d’aller directement à la fin.",
   "7ea4418c69b344ce": "Options"
 }

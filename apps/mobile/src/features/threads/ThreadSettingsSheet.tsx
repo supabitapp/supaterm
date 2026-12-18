@@ -106,7 +106,6 @@ import {
   createProviderCatalogRefreshRunner,
   providerCatalogRefreshError,
 } from "./provider-catalog-refresh";
-import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
 import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
 import {
@@ -214,7 +213,7 @@ function ProviderHeader(props: {
         )}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: !props.collapsed }}
-        className="mx-4 mt-1 min-h-[48px] flex-row items-center gap-2 rounded-xl px-1 pt-2 active:opacity-60"
+        className="mx-4 min-h-[48px] flex-row items-center gap-2 rounded-xl px-1 active:opacity-60"
         onPress={props.onToggle}
       >
         {content}
@@ -1065,7 +1064,7 @@ function ModelProviderFilters() {
   );
 }
 
-function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
+function ThreadSettingsMainContent() {
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const m = useMessages();
@@ -1183,7 +1182,7 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
       style={READABLE_WIDTH_STYLE}
       contentContainerStyle={{
         paddingTop: 4,
-        paddingBottom: insets.bottom + props.bottomInset + 12,
+        paddingBottom: insets.bottom + 12,
       }}
       contentInsetAdjustmentBehavior="automatic"
       ListHeaderComponent={ModelProviderFilters}
@@ -1194,6 +1193,7 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
       }
       itemLayoutAnimation={catalogMotion.layout}
       keyExtractor={(item) => item.key}
+      automaticallyAdjustKeyboardInsets
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION}
@@ -1271,9 +1271,7 @@ function ThreadSettingsModelsScreen() {
     placeholder: gt`Find a model`,
     clearAccessibilityLabel: gt`Clear model search`,
     mode: "inline",
-    compactToolbar: true,
   };
-  const searchToolbarInset = useSearchToolbarInset(search);
   return (
     <>
       <AppBar
@@ -1332,7 +1330,7 @@ function ThreadSettingsModelsScreen() {
         hideBottomBorder
       />
       <ScreenContent>
-        <ThreadSettingsMainContent bottomInset={searchToolbarInset} />
+        <ThreadSettingsMainContent />
       </ScreenContent>
     </>
   );

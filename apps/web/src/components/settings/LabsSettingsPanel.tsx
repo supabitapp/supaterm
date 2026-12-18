@@ -68,6 +68,22 @@ export function LabsSettingsPanel() {
               }
             />
           ) : null}
+          {threadPopoutsSupported ? (
+            <SettingsRow
+              {...searchableSetting("thread-popout-windows")}
+              devicePreference
+              description={gt`Open a thread in its own window, from its title or right-click menu.`}
+              control={
+                <SettingsSwitch
+                  checked={settings.threadPopoutWindowsEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
+                  }
+                  aria-label={gt`Thread pop-out windows`}
+                />
+              }
+            />
+          ) : null}
           {showBackgroundCompaction ? (
             <SettingsRow
               serverScoped
@@ -82,22 +98,6 @@ export function LabsSettingsPanel() {
                     updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
                   }
                   aria-label={gt`Background compaction`}
-                />
-              }
-            />
-          ) : null}
-          {threadPopoutsSupported ? (
-            <SettingsRow
-              {...searchableSetting("thread-popout-windows")}
-              devicePreference
-              description={gt`Open a thread in its own window, from its title or right-click menu.`}
-              control={
-                <SettingsSwitch
-                  checked={settings.threadPopoutWindowsEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
-                  }
-                  aria-label={gt`Thread pop-out windows`}
                 />
               }
             />

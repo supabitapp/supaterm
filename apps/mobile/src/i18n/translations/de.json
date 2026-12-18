@@ -238,9 +238,8 @@
     " braucht möglicherweise ein Update, bevor es verknüpfte Threads lesen kann."
   ],
   "8c390d604223f58f": [["via"], " ist nicht mehr mit ", ["label"], " verknüpft"],
-  "b40f80e593f9f00d": "Verknüpfe es erneut unter Einstellungen → Umgebungen, um seine Threads von hier aus zu lesen.",
+  "81fbf115954c7778": "Öffne in den Einstellungen „Verknüpfte Umgebungen“ und stelle die Verknüpfung erneut her.",
   "47719334d5ef34c0": ["Die Verknüpfung von ", ["via"], " zu ", ["label"], " ist abgelaufen"],
-  "153d3d38a194fc3d": "Verknüpfe es erneut unter Einstellungen → Umgebungen.",
   "f77fafdba4d1a4d0": [["label"], " hat das Lesen abgelehnt"],
   "0d6574bb41b3c877": ["Dieser Thread ist nicht mehr auf ", ["label"]],
   "c60676440f8e2566": "Möglicherweise wurde er dort gelöscht.",
@@ -2628,7 +2627,7 @@
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
   "25e08b65af7e6c86": ["Supaterm auf ", ["host"], " hat nicht geantwortet"],
-  "540268e9734fff7b": ["Prüfe auf ", ["host"], " Einstellungen > Freigabe & Zugriff."],
+  "3fcde36d018aaa02": ["Prüfe auf ", ["host"], " Einstellungen → Verbindungen."],
   "9db468d696b03417": "Verbinde dieses Gerät mit dem Internet. Supaterm verbindet sich von selbst neu.",
   "8b2be93e420d98bf": ["Aktualisiere Supaterm auf ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -6819,12 +6818,12 @@
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Kopplungscode",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Erstelle auf ",
     ["environment"],
-    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `supaterm auth pairing create`, und gib ihn hier ein."
+    " einen Kopplungscode, in dessen Einstellungen → Verbindungen oder mit `supaterm auth pairing create`, und gib ihn hier ein."
   ],
-  "b2c08337cc79bfa1": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät hinzufügen.",
+  "aa963ce260218c4f": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät hinzufügen.",
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
   "caba0d2991f8a230": "Erweitert",
   "7faad0b047fe4aa9": "QR-Code scannen",
@@ -7022,15 +7021,14 @@
   "5f82e435ed0a14db": "Löschen der Protokolle bestätigen",
   "86fa4a2f9eecc1e7": "Protokolle löschen",
   "16f7045d6e848fd9": "Abstürze beim Start",
+  "8050228984d072c8": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
   "464403aea87c6189": "Absturzprotokoll nicht verfügbar",
   "7464b878a45eda77": "Aufzeichnungen über Abstürze beim Start werden nur in Store- und TestFlight-Builds gespeichert.",
   "02a6498aa557646c": "Keine Abstürze beim Start",
   "551565c1486bab13": "In den letzten 7 Tagen ist die App beim Start nicht abgestürzt.",
-  "21909c9df33e218b": "Aktionen",
   "f0f10661820bdfea": "Kopiert",
   "b2f86b4d505ef0ab": "Absturzbericht kopieren",
   "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
-  "4429ccae147b2b2f": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
   "f4dee37d2c7da429": "Zoom zurücksetzen",
   "1dd993097b000338": "Diff konnte nicht angezeigt werden",
   "9f5803fbf9c4c9f2": "Versuch, die Diff-Ansicht erneut zu laden.",
@@ -9437,7 +9435,6 @@
   "509a461bc24d0107": "Anhänge",
   "291741e84bb0c0fd": "Bildanhänge skalieren",
   "f748eb6eb1ca48d8": "Angehängte Bilder an der längsten Seite auf höchstens 2000px skalieren. Deaktivieren, um die Originalgröße bis 10 MB beizubehalten; manche Anbieter lehnen sehr große Bilder in langen Threads ab. Auf diesem Gerät gespeichert.",
-  "5963543c7c6a2c47": "Haptik",
   "b5db608b982cf547": "Haptik beim Streaming",
   "83b0225b2d79b155": "Vibrieren, während Antworten gestreamt werden.",
   "009cca2f3dd7fb4d": "Chat",
@@ -9464,6 +9461,7 @@
   "674a06a6b0479a5a": "Seitenleiste umschalten",
   "20651692094c6a10": "Nächster Rechner",
   "10de548c96c85de5": "Eingabetaste",
+  "de336a36ed3702e1": "Gilt für das Eingabefeld, wenn eine Hardware-Tastatur verbunden ist.",
   "ca238566fb4e2e4a": "Tastenkürzel",
   "6ed1f6ebea9e3f63": "Nachricht senden",
   "8470a9e904d9ecd6": [
@@ -9479,15 +9477,12 @@
     ["sendKeys"],
     " sendet die Nachricht."
   ],
-  "06cd6b2977eca575": "Gilt für das Eingabefeld, wenn eine Hardware-Tastatur verbunden ist.",
   "2d305326dda2e5da": "Systemstandard",
   "49cdf81a7cacba8c": "Rechtliches",
   "55e1dbf06069a49a": "Tab-Reihenfolge",
-  "36c7621ada1896ee": "Navigationseinträge",
   "594e7e2af13a8e52": "Smartphones zeigen die ersten vier aktivierten Bereiche; Android-Tablet-Leisten zeigen alle aktivierten Bereiche. Übrige Bereiche erscheinen oben in den Einstellungen. Ausgeblendete Bereiche erscheinen nur hier. Einstellungen bleibt immer zuletzt. Auf diesem Gerät gespeichert.",
   "e4ae57e5f7524e2b": "Wähle die Links für die Navigation. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
   "2d1af586539c9b77": "Ausgeblendet",
-  "d5042c871aa6729a": "Aktiviert",
   "4679260d9418bfce": ["Tab ", ["position"]],
   "f60ebe9531017bac": "In den Einstellungen",
   "6e25510bf3a902c4": [["tab"], " anzeigen"],
@@ -9594,7 +9589,6 @@
   ],
   "d179fae673996bf1": "Löscht den Projekteintrag und seine Threads. Dateien auf der Festplatte bleiben unberührt.",
   "f6847180c0cc3391": ["Checkout ", ["path"], " entfernen"],
-  "82c158f932fbb0db": "Wähle mit dem Filter oben ein Projekt, um Name, Checkouts und Entfernen zu verwalten.",
   "fa38c677c3af4f00": "Dieses Projekt hat keinen Checkout in den ausgewählten verbundenen Umgebungen. Ändere den Filter oben.",
   "4614a422f1430cd7": "Name",
   "89c5ab924f851b78": "Checkout entfernen",
@@ -9701,14 +9695,12 @@
   ],
   "aed7d9326b2354d5": "Aufgabe konnte nicht gespeichert werden",
   "54a91ff60df73f67": "Läuft auf",
-  "d4edf5fdae30568c": "Aufgabe",
   "1381f649a54865d2": "Name",
   "fcfef3208e148d3c": "Nach Problemen suchen",
   "0311ab4e64a48fbf": "Kontext",
   "614cb7779d6932a5": "Keine Projekte verfügbar",
   "acd51e3666266cfb": "Modell wählen",
   "a24d19fb446705f6": "Keine Modelle verfügbar",
-  "2103f4975328c00d": "Jede Ausführung startet einen neuen Thread.",
   "afe23b12c7029da3": "Ausführungen setzen eine Unterhaltung fort. Die erste Ausführung startet den Thread. Beim Löschen des Threads wird auch diese Aufgabe gelöscht.",
   "7727e51950850a6e": "Ausführungen setzen eine Unterhaltung fort. Beim Löschen des Threads wird auch diese Aufgabe gelöscht.",
   "73c678900f43eb97": "Ausführungen teilen sich einen Thread, jeweils in einer neuen Sitzung ohne den Kontext früherer Ausführungen. Die erste Ausführung startet den Thread. Beim Löschen des Threads wird auch diese Aufgabe gelöscht.",
@@ -9810,7 +9802,6 @@
   "35aeafc51ae40ad1": "Standard-Branch",
   "5dd232f61ab522d2": "Automatisch pullen",
   "6c4bb78722352f63": "Den Standard-Branch aktuell halten, wenn es keine lokalen Änderungen gibt.",
-  "0412f6f83f185579": "Klone",
   "0515115a707117e7": "In Host-Ordner klonen",
   "d0e7baa9c0533d59": [
     "Klone landen unter ",
@@ -10484,14 +10475,14 @@
     },
     " verknüpft. Der Agent kann diese Verknüpfung so verwenden. Um ihren Zugriff zu ändern, entferne sie unter Einstellungen → Umgebungen und verknüpfe sie erneut."
   ],
-  "e8235ebb43ad7228": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge dann seinen Code hier ein.",
-  "328711cef53afae8": [
-    "Erstelle einen Link auf ",
+  "f4ff25e02e8b29da": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät hinzufügen.",
+  "2e76bcac39a70f98": [
+    "Öffne auf ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge den Code dann hier ein."
+    " Einstellungen → Verbindungen → Gerät hinzufügen. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
   ],
   "f4df93b2da86737f": "Ein Agent von hier bekommt dort ebenfalls nie mehr als seinen eigenen Modus hier. Threads, die er dort startet, können die eigenen Threads, Projekte oder Einstellungen dieser Umgebung nicht ändern.",
   "ea7d559887bee188": "warte auf Host-Status",
@@ -12152,6 +12143,12 @@
   "80689a0dc7d82e6c": "Anweisungen für Thread-Titel",
   "4a1a459e284d0d3e": "Titel auf wenige Wörter beschränken. Mit dem Hauptthema beginnen.",
   "cebafa193184aae5": "Wird an den Prompt für neue und neu generierte Thread-Titel angehängt.",
+  "8253f3871fb0d7ac": "Datenschutzerklärung",
+  "dfaff5bfd99ea9dd": "Wie Supaterm mit Informationen, verbundenen Diensten und deinen Datenschutzeinstellungen umgeht.",
+  "5b9857a9cd0e7a6f": "Nutzungsbedingungen",
+  "be79fd9ff8760a8a": "Die Bedingungen für die Nutzung von Supaterm und der von Supaterm betriebenen Dienste.",
+  "fdb78cab55d321d7": "Sicherheitsrichtlinie",
+  "84cb7752939e6cd2": "Unsere Sicherheitsmaßnahmen, der Ablauf einer verantwortungsvollen Offenlegung und die gemeinsame Verantwortung.",
   "7ff599ce2f4147af": "Branches & Worktrees",
   "bd6c96d9e7947515": "Neuer Branch",
   "7b43c9e41d7bb5eb": "Name des neuen Branches",
@@ -12466,7 +12463,6 @@
   "8f978068b714399f": "Lenkt die aktuelle Runde um, wenn sie neue Eingaben annehmen kann. Andernfalls verhält es sich wie „Einreihen“, das eine neue Runde startet, wenn der Thread inaktiv ist.",
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
-  "3b2d9ef9d4799c03": "Threads öffnen",
   "a4b4399b75cd2179": "Zeigt deine letzte Nachricht oben und die Antwort darunter, statt ans Ende zu springen.",
   "7ea4418c69b344ce": "Optionen"
 }

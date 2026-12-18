@@ -2,7 +2,10 @@ import { Slider } from "@expo/ui/swift-ui";
 import {
   accessibilityLabel,
   accessibilityValue,
+  contentShape,
   disabled,
+  frame,
+  shapes,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import * as Haptics from "expo-haptics";
@@ -52,6 +55,8 @@ export function SliderRow(props: SliderRowProps) {
             step={props.step}
             value={props.value}
             modifiers={[
+              frame({ height: 44 }),
+              contentShape(shapes.rectangle(), ["interaction", "accessibility"]),
               tint(colors["--color-primary"]),
               disabled(Boolean(props.disabled)),
               accessibilityLabel(props.label),

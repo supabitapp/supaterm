@@ -8,7 +8,11 @@ import type {
 } from "react-native-screens";
 import { NavigationContext, NavigationRouteContext } from "@react-navigation/native";
 import { use, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { View, type TextInputInstance } from "react-native";
+import { SearchField } from "./SearchField";
+import { useBarOverlap } from "./useBarInset";
+import { useNativeMailSearchToolbar } from "../../native/use-native-mail-search-toolbar";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
 import { ScreenHeaderButton } from "./ScreenHeaderButton";
 import { NativeStackScreenOptions, useScreenOptionsWriter } from "../../native/StackHeader";
@@ -23,9 +27,8 @@ import {
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import type { AppBarMenu, AppBarMenuItem, AppBarProps } from "./AppBar.types";
+import type { AppBarMenu, AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
 import type { AppSymbolName } from "./AppSymbol";
-import { useNativeMailSearchToolbar } from "../../native/use-native-mail-search-toolbar";
 import { useControlTheme } from "./useControlTheme";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -108,8 +111,9 @@ export function AppBar(props: AppBarProps) {
           : null;
   const { themeVariables } = useAppearancePreferences();
   const { colors } = useControlTheme();
+  const { menus } = props;
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
-  const { search, menus } = props;
+  const search = props.search?.mode === "inline" ? undefined : props.search;
   const menu = menus?.[0];
   const searchBarRef = useRef<SearchBarCommands>(null);
   const nativeSearchText = useRef(search?.value ?? "");
@@ -125,9 +129,7 @@ export function AppBar(props: AppBarProps) {
     search?.onChangeText(text);
   };
   const compactSearch =
-    search !== undefined &&
-    (search.compactToolbar ?? !layout.usesSplitView) &&
-    usesNativeMailSearchToolbar;
+    search !== undefined && !layout.usesSplitView && usesNativeMailSearchToolbar;
   const trailingMenus = compactSearch ? (menus?.slice(1) ?? []) : (menus ?? []);
   // The Duo's vertical bar never overflows: items that don't fit slide under the workspace tabs,
   // and a Live Activity pushes them down further. More than one tool shares one menu there.
@@ -163,8 +165,6 @@ export function AppBar(props: AppBarProps) {
         },
       ]
     : trailingMenus;
-  // Where the mail toolbar isn't used, the Duo keeps search at the bottom of the pane like its
-  // workspace lists; elsewhere inline search is a button in the bar.
   const duoBottomSearch =
     search !== undefined &&
     !compactSearch &&
@@ -212,7 +212,7 @@ export function AppBar(props: AppBarProps) {
                       createNativeMailSearchToolbarItem(
                         {
                           showsSearchDismissButton: true,
-                          placeholder: search.compactPlaceholder ?? search.placeholder,
+                          placeholder: search.placeholder,
                           onSearchTextChange: search.onChangeText,
                           searchTextChangeId: `${headerId}-search-text`,
                           ...(menu
@@ -232,15 +232,10 @@ export function AppBar(props: AppBarProps) {
                   : {
                       allowToolbarIntegration: true,
                       ...(duoBottomSearch
-                        ? { placement: "integrated" as const }
-                        : NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED && search.mode === "inline"
-                          ? { placement: "integratedButton" as const }
-                          : undefined),
+                        ? { placement: "integrated" as const, obscureBackground: false }
+                        : undefined),
                       autoCapitalize: "none",
                       hideNavigationBar: false,
-                      ...(search.mode === "inline" || duoBottomSearch
-                        ? { obscureBackground: false }
-                        : undefined),
                       placeholder: search.placeholder,
                       ref: searchBarRef,
                       onChangeText: (event) => reportSearchText(event.nativeEvent.text),
@@ -340,12 +335,37 @@ export function AppBar(props: AppBarProps) {
           ) : null}
         </Toolbar>
       ) : null}
+      {props.search?.mode === "inline" ? <AppBarSearchField search={props.search} /> : null}
       {duoBottomSearch ? (
         <Toolbar placement="bottom">
           <Toolbar.SearchBarSlot />
         </Toolbar>
       ) : null}
     </>
+  );
+}
+
+function AppBarSearchField({ search }: { readonly search: AppBarSearch }) {
+  const gt = useGT();
+  const inputRef = useRef<TextInputInstance>(null);
+  const overlap = useBarOverlap();
+  return (
+    <View
+      className="flex-row px-4"
+      style={{ paddingTop: NATIVE_LIQUID_GLASS_SUPPORTED ? overlap : 0 }}
+    >
+      <SearchField
+        inputRef={search.inputRef ?? inputRef}
+        autoFocus={false}
+        accessibilityLabel={search.accessibilityLabel ?? search.placeholder}
+        clearAccessibilityLabel={search.clearAccessibilityLabel ?? gt`Clear search`}
+        placeholder={search.placeholder}
+        value={search.value}
+        onChangeText={search.onChangeText}
+        onSubmit={search.onSubmit}
+        onClear={search.onClear}
+      />
+    </View>
   );
 }
 

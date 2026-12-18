@@ -18,7 +18,7 @@ import {
   type ProjectGroupUpdate,
 } from "../../hooks/useProjectGroupUpdate";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
-import { InfoIcon, TrashIcon } from "@supaterm/icons";
+import { TrashIcon } from "@supaterm/icons";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -41,7 +41,6 @@ import { refreshProjectFaviconUrl } from "../../state/assets";
 import { projectEnvironment } from "../../state/projects";
 import { useProjectIdentity } from "../../state/projectIdentity";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -488,13 +487,15 @@ function ProjectDetail({
     </div>
   );
   const checkoutChoices = (
-    <SettingsSection title={gt`Checkouts`}>
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+    <SettingsSection
+      title={gt`Checkouts`}
+      description={
         <T>
           Grouping rule decides how each checkout joins project groups in the sidebar. Changing it
           can move a checkout to a different project.
         </T>
-      </p>
+      }
+    >
       {Array.from(checkoutsByEnvironment, ([environmentId, members]) => {
         if (checkoutsByEnvironment.size === 1) {
           return members.map((member) => (
@@ -526,10 +527,10 @@ function ProjectDetail({
                 ) : null}
                 {!hasMultiple ? (
                   <SharedTooltipTrigger
-                    render={<span className="block truncate" />}
+                    render={<span className="flex" />}
                     label={<TooltipPath>{firstMember.workspaceRoot}</TooltipPath>}
                   >
-                    {firstMember.workspaceRoot}
+                    <MiddleTruncate value={firstMember.workspaceRoot} showTitle={false} />
                   </SharedTooltipTrigger>
                 ) : null}
               </>
@@ -544,12 +545,10 @@ function ProjectDetail({
                     className="flex min-w-0 flex-col gap-1.5 @min-[36rem]/settings-row:flex-row @min-[36rem]/settings-row:items-center @min-[36rem]/settings-row:justify-between @min-[36rem]/settings-row:gap-3"
                   >
                     <SharedTooltipTrigger
-                      render={
-                        <span className="min-w-0 max-w-full truncate text-xs text-muted-foreground/80" />
-                      }
+                      render={<span className="flex min-w-0 text-xs text-muted-foreground" />}
                       label={<TooltipPath>{member.workspaceRoot}</TooltipPath>}
                     >
-                      {member.workspaceRoot}
+                      <MiddleTruncate value={member.workspaceRoot} showTitle={false} />
                     </SharedTooltipTrigger>
                     <div className="shrink-0">{checkoutControls(member)}</div>
                   </div>
@@ -564,17 +563,17 @@ function ProjectDetail({
 
   return (
     <>
-      <SettingsPageContainer className="gap-6">
-        <Alert variant="info">
-          <InfoIcon aria-hidden />
-          <AlertDescription>
+      <SettingsPageContainer>
+        <SettingsSection
+          id="project-overview"
+          title={gt`Project`}
+          description={
             <T>
               Can't find a setting? Keep this project picked above and hop to any other settings
               page.
             </T>
-          </AlertDescription>
-        </Alert>
-        <SettingsSection id="project-overview" title={gt`Project`} hideTitle>
+          }
+        >
           {!canEditGroup ? (
             <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
               {group.memberProjects.length > 1
@@ -603,7 +602,7 @@ function ProjectDetail({
               <Input
                 key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
-                className="w-full @min-[32rem]/settings-row:w-64 @min-[46rem]/settings-row:w-88"
+                className="w-full @min-[32rem]/settings-row:w-64 @min-[40rem]/settings-row:w-88"
                 dir="auto"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}

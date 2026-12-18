@@ -279,7 +279,7 @@ interface ProviderSettingsTarget {
 
 export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
   return (
-    <SettingsPageContainer className="@container/providers">
+    <SettingsPageContainer width="readable" className="@container/providers">
       <ProviderSettingsPanelContent
         key={`${target.environmentId}:${target.instanceId ?? ""}`}
         {...target}
@@ -839,30 +839,8 @@ export function EnvironmentProviderSettings({
       <SettingsSection
         {...searchableSetting("providers")}
         variant="plain"
-        titleAction={
-          !readOnly ? (
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  onClick={() => setIsAddInstanceDialogOpen(true)}
-                  aria-label={gt`Add provider`}
-                >
-                  <PlusIcon />
-                </Button>
-              }
-              label={
-                <>
-                  <T>Add provider</T>
-                </>
-              }
-            />
-          ) : null
-        }
         headerAction={
-          // The ghost button's padding would inset its label, so pull the text to the card edge.
-          <div className="-me-2 flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <ProviderUpdatesAction />
             <SharedTooltipTrigger
               render={
@@ -877,7 +855,7 @@ export function EnvironmentProviderSettings({
                   <span className="sr-only">
                     <T>Refresh provider status</T>
                   </span>
-                  <span className="hidden min-w-0 truncate sm:inline">
+                  <span className="hidden min-w-0 truncate @min-[32rem]/providers:inline">
                     {isRefreshingProviders ? (
                       gt`Refreshing providers`
                     ) : (
@@ -892,6 +870,12 @@ export function EnvironmentProviderSettings({
                 </>
               }
             />
+            {!readOnly ? (
+              <Button size="sm" variant="outline" onClick={() => setIsAddInstanceDialogOpen(true)}>
+                <PlusIcon />
+                <T>Add provider</T>
+              </Button>
+            ) : null}
           </div>
         }
       >
@@ -914,19 +898,9 @@ export function EnvironmentProviderSettings({
             <ScrollArea
               scrollFade
               chainVerticalScroll
-              className="@min-[44rem]/providers:min-h-0 @min-[44rem]/providers:flex-1"
+              className="max-h-[min(16rem,40dvh)] @min-[44rem]/providers:max-h-none @min-[44rem]/providers:flex-1"
             >
               {rows.map((row) => renderProviderInstance(row, "list"))}
-              {!readOnly ? (
-                <button
-                  type="button"
-                  className="flex min-h-12 w-full cursor-pointer items-center gap-2 border-t border-border/50 px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-foreground/[0.04] hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
-                  onClick={() => setIsAddInstanceDialogOpen(true)}
-                >
-                  <PlusIcon className="h-4 w-5 shrink-0" />
-                  <T>Add provider</T>
-                </button>
-              ) : null}
             </ScrollArea>
           </div>
 
@@ -937,7 +911,7 @@ export function EnvironmentProviderSettings({
             {selectedRow ? (
               <ScrollArea scrollFade chainVerticalScroll className="@min-[44rem]/providers:h-full">
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
-                <div className="space-y-6 py-4">
+                <div className="space-y-3 pt-2 pb-4">
                   {renderProviderInstance(selectedRow, "editor")}
                 </div>
               </ScrollArea>

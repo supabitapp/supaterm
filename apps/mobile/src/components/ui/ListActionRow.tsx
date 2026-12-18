@@ -13,6 +13,7 @@ export function ListActionRow({
   label,
   description,
   detail,
+  meta,
   tone,
   loading,
   actionLabel,
@@ -43,6 +44,7 @@ export function ListActionRow({
         label={label}
         description={description}
         detail={detail}
+        meta={meta}
         tone={tone}
         disabled={disabled}
         accessory={

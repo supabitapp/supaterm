@@ -1,7 +1,39 @@
-import { redirect, type ParsedLocation, type SearchMiddleware } from "@tanstack/react-router";
+import type { EnvironmentId } from "@supaterm/contracts";
+import {
+  redirect,
+  type HistoryState,
+  type ParsedLocation,
+  type SearchMiddleware,
+} from "@tanstack/react-router";
 
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
-import { movedSettingsPath } from "./settingsSearch";
+import { movedSettingsPath, type SettingsSearchItem } from "./settingsSearch";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    settingsIndex?: boolean;
+    settingsAccessEnvironmentId?: EnvironmentId;
+  }
+}
+
+export function retainAccessEnvironment({
+  settingsAccessEnvironmentId,
+}: HistoryState): HistoryState {
+  return settingsAccessEnvironmentId ? { settingsAccessEnvironmentId } : {};
+}
+
+export function settingsSearchNavigation(item: SettingsSearchItem) {
+  const keepMachine =
+    item.to === "/settings/connections" &&
+    !item.localBackendManagementOnly &&
+    !item.primaryEnvironmentOnly;
+  return {
+    to: item.to,
+    hash: item.targetId ?? item.id,
+    hashScrollIntoView: false,
+    state: keepMachine ? retainAccessEnvironment : {},
+  };
+}
 
 export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
   const scope = validateSettingsScopeSearch(raw);
@@ -35,7 +67,7 @@ export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ sea
 export function redirectSettingsEntry({ location }: { location: ParsedLocation }) {
   const pathname = location.pathname.replace(/\/+$/, "");
   if (pathname === "/settings") {
-    throw redirect({ to: "/settings/general", replace: true });
+    throw redirect({ to: "/settings/general", replace: true, state: { settingsIndex: true } });
   }
   const moved = movedSettingsPath(pathname, location.hash);
   if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
