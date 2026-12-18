@@ -1,3 +1,4 @@
+import { BOLT_GRID, drawBoltSilhouette } from "@supaterm/brand/bolt";
 import { CHANNELS, type Channel } from "@supaterm/brand/channels";
 import {
   ICON_LAYERS,
@@ -47,7 +48,9 @@ const BOLT_GLYPHS = {
 };
 const BOLT_GLYPH_INSET = 0.04;
 const BOLT_GLYPH_PNG_SIZE = 96;
-const BOLT_SPLASH_PNG_SIZE = 1024;
+// 2pt a square on the 120pt splash, so every square covers whole pixels at 1x, 2x and 3x.
+const SPLASH_SQUARES = 60;
+const SPLASH_PNG_SIZE = 360;
 
 /** The appearance settings, edited in Icon Composer: the export reads it and never writes it. */
 export const ICON_APPEARANCE = `${ICON_PROJECTS.prod}/icon.json`;
@@ -105,28 +108,54 @@ export const renderIconArt = Effect.fn("renderIconArt")(function* (repositoryRoo
   );
 });
 
+/**
+ * B square by square on the splash's background. Opaque, because expo-splash-screen's resize
+ * premultiplies alpha without undoing it, which darkens a clear image's edges.
+ */
+function splashBoltSvg(ink: string, background: string) {
+  const runs = drawBoltSilhouette();
+  const left = Math.min(...runs.map((run) => run.x));
+  const top = Math.min(...runs.map((run) => run.y));
+  const squares = (length: number) => Math.round(length / BOLT_GRID.pitch);
+  const cells = runs.map((run) => ({
+    x: squares(run.x - left),
+    y: squares(run.y - top),
+    width: squares(run.width),
+  }));
+  const dx = (SPLASH_SQUARES - Math.max(...cells.map((cell) => cell.x + cell.width))) / 2;
+  const dy = (SPLASH_SQUARES - Math.max(...cells.map((cell) => cell.y + 1))) / 2;
+  const path = cells
+    .map((cell) => `M${cell.x + dx} ${cell.y + dy}h${cell.width}v1h${-cell.width}z`)
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SPLASH_PNG_SIZE}" height="${SPLASH_PNG_SIZE}" viewBox="0 0 ${SPLASH_SQUARES} ${SPLASH_SQUARES}" shape-rendering="crispEdges"><rect width="${SPLASH_SQUARES}" height="${SPLASH_SQUARES}" fill="${background}"/><path fill="${ink}" d="${path}"/></svg>`;
+}
+
 /** Each channel's bolt on its own, in its gold: an SVG for the web, a PNG for the mobile app. */
 export const renderBoltGlyphs = Effect.fn("renderBoltGlyphs")(function* () {
   const files = new Map<string, Buffer>();
   for (const channel of CHANNELS) {
-    const svg = boltGlyphSvg(inChannel(ICON, channel).ink, BOLT_GLYPH_INSET);
+    const ink = inChannel(ICON, channel).ink;
+    const svg = boltGlyphSvg(ink, BOLT_GLYPH_INSET);
     files.set(BOLT_GLYPHS[channel].svg, Buffer.from(svg));
-    // The splash's B is opaque on its background: expo-splash-screen's resize premultiplies alpha
-    // without undoing it, which darkens a clear image's edges.
-    for (const [target, size, background] of [
-      [BOLT_GLYPHS[channel].png, BOLT_GLYPH_PNG_SIZE, null],
-      [BOLT_GLYPHS[channel].splashLightPng, BOLT_SPLASH_PNG_SIZE, SPLASH_BACKGROUND.light],
-      [BOLT_GLYPHS[channel].splashDarkPng, BOLT_SPLASH_PNG_SIZE, SPLASH_BACKGROUND.dark],
+    for (const [target, art] of [
+      [
+        BOLT_GLYPHS[channel].png,
+        sharp(Buffer.from(svg), { density: 300 }).resize(BOLT_GLYPH_PNG_SIZE),
+      ],
+      [
+        BOLT_GLYPHS[channel].splashLightPng,
+        sharp(Buffer.from(splashBoltSvg(ink, SPLASH_BACKGROUND.light))),
+      ],
+      [
+        BOLT_GLYPHS[channel].splashDarkPng,
+        sharp(Buffer.from(splashBoltSvg(ink, SPLASH_BACKGROUND.dark))),
+      ],
     ] as const) {
-      const glyph = sharp(Buffer.from(svg), { density: 300 }).resize(size, size);
       files.set(
         target,
         yield* Effect.tryPromise({
-          try: () =>
-            (background ? glyph.flatten({ background }) : glyph)
-              .png({ compressionLevel: 9 })
-              .toBuffer(),
-          catch: (cause) => new IconArtRenderError({ layer: `${channel} bolt ${size}`, cause }),
+          try: () => art.png({ compressionLevel: 9 }).toBuffer(),
+          catch: (cause) => new IconArtRenderError({ layer: target, cause }),
         }),
       );
     }
