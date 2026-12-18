@@ -298,7 +298,7 @@ export function ComposerShortcutCue({
     </>
   );
   const className = cn(
-    "hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground transition-[opacity,visibility] duration-150 ease-out pointer-fine:inline-flex motion-reduce:transition-none",
+    "-order-1 hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground transition-[opacity,visibility] duration-150 ease-out pointer-fine:inline-flex motion-reduce:transition-none",
     !visible && "invisible opacity-0",
   );
   return onClick ? (
