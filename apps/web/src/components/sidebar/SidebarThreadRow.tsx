@@ -318,18 +318,19 @@ export function SidebarProviderStack(props: {
     />
   );
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5">
+    <span className="inline-flex shrink-0 items-center">
       {stack.slice(0, -1).map((instanceId) => {
         const entry = props.providerEntryByInstanceId.get(instanceId);
         if (entry === undefined) return null;
         return (
           <ProviderInstanceIcon
             key={instanceId}
+            className="-mr-0.75 [mask-image:radial-gradient(circle_at_1rem_50%,transparent_0.53125rem,black_0.5625rem)]"
             driverKind={entry.driverKind}
             displayName={entry.displayName}
             acpRegistryAgentId={entry.acpRegistryAgentId}
             acpRegistryIconUrl={entry.acpRegistryIconUrl}
-            iconClassName="size-3 opacity-40"
+            iconClassName="size-3 opacity-50"
           />
         );
       })}
