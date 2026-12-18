@@ -5,11 +5,13 @@ import { useCallback } from "react";
 
 import { withThreadDismissal } from "./thread-dismissal";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { removePendingThreadCreation } from "../../state/thread-outbox-removal";
+import {
+  pendingCreationRemovable,
+  removePendingThreadCreation,
+} from "../../state/thread-outbox-removal";
 import { clearComposerDraftContent } from "../../state/use-composer-drafts";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
-  dispatchingQueuedMessageIdsAtom,
   editingQueuedMessageIdsAtom,
   holdDeletingQueuedMessage,
   releaseDeletingQueuedMessage,
@@ -84,6 +86,7 @@ export function usePendingTaskListActions(
         );
         return;
       }
+      const canRemove = pendingCreationRemovable(pendingTask.message);
       Dialog.confirm({
         title: m(msg("Delete pending task?")),
         message: m(
@@ -97,10 +100,7 @@ export function usePendingTaskListActions(
           void withThreadDismissal(
             pendingTask.key,
             async () => {
-              const removed = await removePendingThreadCreation(
-                pendingTask.message,
-                () => !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId],
-              );
+              const removed = await removePendingThreadCreation(pendingTask.message, canRemove);
               releaseDeletingQueuedMessage(messageId, removed);
               const route = navigation.getState()?.routes.at(-1);
               if (

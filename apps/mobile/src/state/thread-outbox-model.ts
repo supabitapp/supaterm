@@ -257,6 +257,12 @@ type QueuedVoiceTranscriptionStep =
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
+// Android's recognizer stays busy until a cancelled dictation releases it, a moment after Send.
+function onDeviceSpeechBusy(error: VoiceTranscriptionError): boolean {
+  const { cause } = error;
+  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "busy";
+}
+
 /** Transport failures retry; anything the transcriber refused waits for the user. */
 export function resolveQueuedVoiceTranscription(
   message: QueuedThreadMessage,
@@ -270,7 +276,9 @@ export function resolveQueuedVoiceTranscription(
   if ("error" in outcome) {
     const { error } = outcome;
     if (isVoiceTranscriptionError(error))
-      return hold(errorDisplayMessage(error, m) ?? error.message);
+      return onDeviceSpeechBusy(error)
+        ? { step: "retry" }
+        : hold(errorDisplayMessage(error, m) ?? error.message);
     return shouldRetryVoiceTranscription(error)
       ? { step: "retry" }
       : hold(

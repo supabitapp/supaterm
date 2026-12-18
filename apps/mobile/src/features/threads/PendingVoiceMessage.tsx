@@ -12,12 +12,11 @@ import { currentVoiceDestination } from "../voice-input/voiceDestination";
 import { retryHeldThreadOutboxMessage, threadOutboxRevision } from "../../state/thread-outbox";
 import type { QueuedThreadMessage, QueuedVoiceRecording } from "../../state/thread-outbox-model";
 import {
+  pendingCreationRemovable,
   removePendingThreadCreation,
   removeThreadOutboxMessage,
 } from "../../state/thread-outbox-removal";
-import { appAtomRegistry } from "../../state/atom-registry";
 import {
-  dispatchingQueuedMessageIdsAtom,
   holdDeletingQueuedMessage,
   releaseDeletingQueuedMessage,
   transcribingQueuedMessageIdsAtom,
@@ -84,18 +83,15 @@ function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
   // A recording that starts its thread takes the thread and its queued follow-ups with it,
   // and holds delivery so the thread cannot launch while the confirmation is open.
   if (!holdDeletingQueuedMessage(messageId)) return;
+  const canRemove = pendingCreationRemovable(message);
   confirm(
     async () => {
-      const removed = await removePendingThreadCreation(
-        message,
-        // Transcription only rewrites the queued message, which fails once it is removed.
-        () =>
-          !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId] ||
-          appAtomRegistry.get(transcribingQueuedMessageIdsAtom)[messageId] === true,
-      ).catch((error: unknown) => {
-        releaseDeletingQueuedMessage(messageId, false);
-        throw error;
-      });
+      const removed = await removePendingThreadCreation(message, canRemove).catch(
+        (error: unknown) => {
+          releaseDeletingQueuedMessage(messageId, false);
+          throw error;
+        },
+      );
       releaseDeletingQueuedMessage(messageId, removed);
       if (removed) {
         forgetWorkspaceThread(message.environmentId, message.threadId);
