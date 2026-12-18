@@ -14,6 +14,7 @@ import type {
 import {
   isListedThreadLineage,
   isLiveSubagentShell,
+  isMovedThreadId,
   isOlderDoneThreadShell,
   OrchestrationProjectShell as ProjectShellSchema,
   ThreadId,
@@ -300,6 +301,8 @@ function omitOlderDoneShellsWith(
     (thread) =>
       !isOlderDoneThreadShell(thread, beforeMs) ||
       thread.pinnedAt != null ||
+      // Clients hide the copy a move left in the linked environment only while they hold this row.
+      isMovedThreadId(thread.id) ||
       (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs) ||
       isLiveSubagentShell(thread) ||
       ancestorIds.has(thread.id) ||
@@ -387,6 +390,7 @@ function selectSubscriberThreads(
           beforeMs === undefined ||
           !isOlderDoneThreadShell(entry, beforeMs) ||
           entry.pinnedAt != null ||
+          isMovedThreadId(entry.id) ||
           entry.snoozedUntil != null ||
           entry.mayBeLive ||
           entry.hasRemoteTasks ||
