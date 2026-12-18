@@ -1,5 +1,7 @@
 import { AudioModule, setAudioModeAsync, setIsAudioActiveAsync } from "expo-audio";
 
+import { setSpokenAudioMode } from "../native/spokenAudioMode";
+
 export type AudioSessionToken = {
   readonly kind: "playback" | "recording";
   readonly onCancel?: () => void;
@@ -81,6 +83,7 @@ export function activateAudioSession(
       playsInSilentMode: true,
       shouldPlayInBackground: false,
     });
+    if (token.kind === "recording") await setSpokenAudioMode(true);
     if (!isAudioSessionOwner(token)) return false;
     await setIsAudioActiveAsync(true);
     return isAudioSessionOwner(token);
@@ -92,7 +95,10 @@ export function releaseAudioSession(token: AudioSessionToken): Promise<void> {
   return enqueue(async () => {
     if (owner !== token) return;
     try {
-      if (token.kind === "recording") await setAudioModeAsync({ allowsRecording: false });
+      if (token.kind === "recording") {
+        await setAudioModeAsync({ allowsRecording: false });
+        await setSpokenAudioMode(false);
+      }
     } finally {
       if (owner === token) {
         if (token.kind === "recording") await setIsAudioActiveAsync(false);
