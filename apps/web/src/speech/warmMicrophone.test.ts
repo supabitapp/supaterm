@@ -1,4 +1,4 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts";
+import { DEFAULT_CLIENT_SETTINGS, type VoiceMicrophoneWarmth } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import {
   __resetClientSettingsPersistenceForTests,
@@ -13,7 +13,15 @@ class FakeTrack extends EventTarget {
   }
 }
 
-function setup(permission: PermissionState = "granted") {
+function setup(
+  permission: PermissionState = "granted",
+  voiceMicrophoneWarmth: VoiceMicrophoneWarmth = "always",
+) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    voiceMicrophoneWarmth,
+    voiceMicrophones: [{ kind: "default" }, { kind: "device", deviceId: "usb", label: "USB" }],
+  });
   const opened: FakeTrack[] = [];
   const held: Array<PromiseWithResolvers<void>> = [];
   let hold = false;
@@ -56,6 +64,7 @@ function setup(permission: PermissionState = "granted") {
       __resetClientSettingsPersistenceForTests();
       navigator.mockRestore();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     },
   };
 }
@@ -77,6 +86,22 @@ it("opens the microphone in the background and reuses it across recordings", asy
   expect(env.getUserMedia).toHaveBeenCalledOnce();
   release();
   expect(env.opened[0]?.readyState).toBe("ended");
+});
+
+it("keeps the microphone open only for 90 seconds after each recording", async () => {
+  using env = setup("granted", "after-dictation");
+  vi.useFakeTimers();
+  const release = retainWarmMicrophone();
+  await backgroundSettled();
+  expect(env.getUserMedia).not.toHaveBeenCalled();
+  (await acquireMicrophone("", signal)).release();
+  vi.advanceTimersByTime(89_999);
+  (await acquireMicrophone("", signal)).release();
+  vi.advanceTimersByTime(89_999);
+  expect(env.opened.map((track) => track.readyState)).toEqual(["live"]);
+  vi.advanceTimersByTime(1);
+  expect(env.opened.map((track) => track.readyState)).toEqual(["ended"]);
+  release();
 });
 
 it("never opens the microphone in the background before access is granted", async () => {
@@ -114,6 +139,7 @@ it("stops opening microphones once nothing keeps them warm", async () => {
   using env = setup();
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    voiceMicrophoneWarmth: "always",
     voiceMicrophones: [{ kind: "device", deviceId: "usb", label: "USB" }],
   });
   env.holdRequests();

@@ -216,6 +216,9 @@ const DEFAULT_TERMINAL_FONT_SIZE: TerminalFontSize = 12;
 export const VoiceShortcutMode = Schema.Literals(["auto", "hold", "toggle"]);
 export type VoiceShortcutMode = typeof VoiceShortcutMode.Type;
 
+export const VoiceMicrophoneWarmth = Schema.Literals(["off", "after-dictation", "always"]);
+export type VoiceMicrophoneWarmth = typeof VoiceMicrophoneWarmth.Type;
+
 export const VoiceMicrophoneEntry = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("default") }),
   Schema.Struct({ kind: Schema.Literal("device"), deviceId: Schema.String, label: Schema.String }),
@@ -511,7 +514,12 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   voiceShortcutMode: VoiceShortcutMode.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
+  // Superseded by voiceMicrophoneWarmth; read while that is unset and kept in step for older clients.
   voiceKeepMicrophoneWarm: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  voiceMicrophoneWarmth: Schema.NullOr(VoiceMicrophoneWarmth).pipe(
+    Schema.catchDecoding(() => Effect.succeedSome(null)),
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   speechLanguage: SpeechLanguage.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
   speechTranslateToEnglish: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   speechCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),

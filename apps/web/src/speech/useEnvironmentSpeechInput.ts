@@ -47,7 +47,7 @@ import {
 } from "../state/session";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
-import { retainWarmMicrophone } from "./warmMicrophone";
+import { microphoneWarmth, retainWarmMicrophone } from "./warmMicrophone";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, chooseFirstLocalDestination, useAudioChoice } from "./voiceConsent";
@@ -620,7 +620,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       (cloudProvider !== undefined ||
         (currentStatus?.supported === true && currentStatus.state !== "missing-model")));
   const keepMicrophoneWarm =
-    clientSettings.voiceKeepMicrophoneWarm &&
+    microphoneWarmth(clientSettings) !== "off" &&
     grantId !== null &&
     transcriberReady &&
     recordable &&

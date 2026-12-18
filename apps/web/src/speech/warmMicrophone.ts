@@ -1,7 +1,15 @@
+import type { ClientSettings, VoiceMicrophoneWarmth } from "@supaterm/contracts";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import { microphoneEntryKey, microphoneOrder } from "./microphoneOrder";
 import { requestMicrophone } from "./requestMicrophone";
+
+const AFTER_DICTATION_WARM_MS = 90_000;
+
+export const microphoneWarmth = (
+  settings: Pick<ClientSettings, "voiceMicrophoneWarmth" | "voiceKeepMicrophoneWarm">,
+): VoiceMicrophoneWarmth =>
+  settings.voiceMicrophoneWarmth ?? (settings.voiceKeepMicrophoneWarm ? "always" : "off");
 
 export type MicrophoneLease = {
   readonly stream: MediaStream;
@@ -31,7 +39,10 @@ const isLive = (stream: MediaStream) =>
 
 const stopStream = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
 
-const priorityKey = () => microphoneOrder(getClientSettings()).map(microphoneEntryKey).join("\n");
+const currentWarmth = () => microphoneWarmth(getClientSettings());
+
+const selectionKey = () =>
+  [currentWarmth(), ...microphoneOrder(getClientSettings()).map(microphoneEntryKey)].join("\n");
 
 function close() {
   if (cache.kind === "opening") cache.abort.abort();
@@ -43,7 +54,9 @@ function close() {
 }
 
 function park(microphoneId: string, stream: MediaStream, at: number): boolean {
-  if (holders === 0 || cache.kind !== "idle" || at !== generation || !isLive(stream)) return false;
+  const warmth = currentWarmth();
+  if (warmth === "off" || holders === 0 || cache.kind !== "idle" || at !== generation) return false;
+  if (!isLive(stream)) return false;
   const unwatch = new AbortController();
   const ready: WarmCache = { kind: "ready", microphoneId, stream, unwatch };
   for (const track of stream.getAudioTracks())
@@ -54,6 +67,12 @@ function park(microphoneId: string, stream: MediaStream, at: number): boolean {
       },
       { signal: unwatch.signal },
     );
+  if (warmth === "after-dictation") {
+    const expire = setTimeout(() => {
+      if (cache === ready) close();
+    }, AFTER_DICTATION_WARM_MS);
+    unwatch.signal.addEventListener("abort", () => clearTimeout(expire));
+  }
   cache = ready;
   return true;
 }
@@ -79,7 +98,7 @@ async function openWarm(signal: AbortSignal) {
 }
 
 function warm() {
-  if (holders === 0 || cache.kind !== "idle" || leased > 0) return;
+  if (holders === 0 || currentWarmth() !== "always" || cache.kind !== "idle" || leased > 0) return;
   const at = generation;
   const abort = new AbortController();
   const settle = () => {
@@ -103,11 +122,11 @@ function reopen() {
 }
 
 function watchSelection() {
-  let priority = priorityKey();
+  let selection = selectionKey();
   const unsubscribe = subscribeClientSettings(() => {
-    const next = priorityKey();
-    if (next === priority) return;
-    priority = next;
+    const next = selectionKey();
+    if (next === selection) return;
+    selection = next;
     reopen();
   });
   navigator.mediaDevices?.addEventListener("devicechange", reopen);
@@ -117,7 +136,7 @@ function watchSelection() {
   };
 }
 
-/** Keeps the microphone open between recordings while any holder remains. */
+/** While any holder remains, keeps the microphone open as the warmth setting allows: always, or for a while after each recording. */
 export function retainWarmMicrophone(): () => void {
   holders += 1;
   if (holders === 1) stopWatching = watchSelection();

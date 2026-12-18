@@ -788,7 +788,9 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "voice-keep-microphone-warm",
     title: msg("Keep the microphone warm"),
     to: "/settings/voice",
-    searchTerms: [msg("mic open ready instant fast start delay latency bluetooth airpods")],
+    searchTerms: [
+      msg("mic open ready instant fast start delay latency bluetooth airpods always 90 seconds"),
+    ],
   },
   {
     id: "dictation-shortcut-mode",
