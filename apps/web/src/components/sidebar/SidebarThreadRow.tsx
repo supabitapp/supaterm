@@ -318,27 +318,25 @@ export function SidebarThreadProviderIcon(props: {
     />
   );
   if (previous.length === 0) return icon;
-  const providers = previous
-    .map((instanceId) => props.providerEntryByInstanceId.get(instanceId)?.displayName ?? instanceId)
-    .join(", ");
+  const providers = providerDisplayNames(previous, props.providerEntryByInstanceId);
+  const label = gt`Handed off from ${{ providers }}`;
   return (
     <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={gt`Handed off from ${{ providers }}`}
-          className="inline-flex shrink-0 items-center"
-        />
-      }
-      label={
-        <T>
-          Handed off from <Var>{providers}</Var>
-        </T>
-      }
+      render={<span role="img" aria-label={label} className="inline-flex shrink-0 items-center" />}
+      label={label}
     >
       {icon}
     </SharedTooltipTrigger>
   );
+}
+
+function providerDisplayNames(
+  instanceIds: ReadonlyArray<string>,
+  providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>,
+) {
+  return instanceIds
+    .map((instanceId) => providerEntryByInstanceId.get(instanceId)?.displayName ?? instanceId)
+    .join(", ");
 }
 
 function SidebarThreadTooltip({
@@ -388,8 +386,9 @@ function SidebarThreadTooltip({
       })
     : [];
   const speedToggle = getSpeedToggle(descriptors);
-  const previousProviderNames = resolveThreadPreviousProviders(thread).map(
-    (instanceId) => providerEntryByInstanceId.get(instanceId)?.displayName ?? instanceId,
+  const previousProviders = providerDisplayNames(
+    resolveThreadPreviousProviders(thread),
+    providerEntryByInstanceId,
   );
   return (
     <ThreadHoverCard
@@ -493,12 +492,12 @@ function SidebarThreadTooltip({
         </div>
       ) : null}
       <SidebarThreadWorkTime thread={thread} />
-      {previousProviderNames.length > 0 ? (
+      {previousProviders ? (
         <div className="flex min-w-0 items-center gap-2">
           <ArrowRightLeftIcon className="size-3 shrink-0 text-muted-foreground" />
           <div className="min-w-0 truncate text-foreground/75">
             <T>
-              Handed off from <Var>{previousProviderNames.join(", ")}</Var>
+              Handed off from <Var>{previousProviders}</Var>
             </T>
           </div>
         </div>
