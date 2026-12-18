@@ -21,7 +21,8 @@ struct BoltStrike: Decodable {
     .flatMap { try? JSONDecoder().decode(BoltStrike.self, from: $0) }
 
   func paint(at date: Date, in context: inout GraphicsContext, side: CGFloat) {
-    let loop = (date.timeIntervalSinceReferenceDate / seconds).truncatingRemainder(dividingBy: 1)
+    let cycles = date.timeIntervalSinceReferenceDate / seconds
+    let loop = cycles - cycles.rounded(.down)
     let steps = frames[Int(loop * Double(frames.count)) % frames.count]
     let colour = Color(hex: pulse)
     context.translateBy(x: tile.originX * side, y: tile.originY * side)

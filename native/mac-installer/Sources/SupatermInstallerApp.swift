@@ -33,13 +33,13 @@ final class Installer: ObservableObject {
   }
 
   struct DownloadProgress: Equatable {
+    let version: String
     let received: Int64
     let total: Int64
     let bytesPerSecond: Double?
   }
 
   @Published private(set) var phase = Phase.preparing
-  @Published private(set) var version: String?
   private var task: Task<Void, Never>?
   private var quitRequested = false
   private var transferRate = TransferRate()
@@ -65,17 +65,15 @@ final class Installer: ObservableObject {
     defer { try? FileManager.default.removeItem(at: workDirectory) }
     do {
       phase = .preparing
-      version = nil
       let destination = try InstallSteps.destination()
       try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
       let artifact = try await ReleaseFeed.latestArtifact()
-      version = artifact.version
 
       let download = UUID()
       activeDownload = download
       transferRate = TransferRate()
       phase = .downloading(
-        DownloadProgress(received: 0, total: artifact.size, bytesPerSecond: nil)
+        DownloadProgress(version: artifact.version, received: 0, total: artifact.size, bytesPerSecond: nil)
       )
       let archive = try await InstallSteps.download(artifact, into: workDirectory) { received in
         Task { @MainActor [weak self] in self?.reportDownload(download, of: artifact, received: received) }
@@ -115,6 +113,7 @@ final class Installer: ObservableObject {
     transferRate.record(received)
     phase = .downloading(
       DownloadProgress(
+        version: artifact.version,
         received: received,
         total: artifact.size,
         bytesPerSecond: transferRate.bytesPerSecond
@@ -185,12 +184,11 @@ struct InstallerView: View {
   }
 
   private var title: String {
-    let name = ["Supaterm", installer.version].compactMap(\.self).joined(separator: " ")
-    return switch installer.phase {
+    switch installer.phase {
     case .waitingForQuit: "Quit Supaterm to continue"
-    case .installed: "\(name) is installed"
+    case .installed: "Supaterm is installed"
     case .failed: "Supaterm wasn't installed"
-    case .preparing, .downloading, .verifying, .installing, .opening: "Installing \(name)"
+    case .preparing, .downloading, .verifying, .installing, .opening: "Installing Supaterm"
     }
   }
 
@@ -202,7 +200,7 @@ struct InstallerView: View {
     case let .downloading(download):
       progress(
         Double(download.received) / Double(download.total),
-        "\(bytes(download.received)) of \(bytes(download.total))",
+        "v\(download.version) · \(bytes(download.received)) of \(bytes(download.total))",
         pace(download)
       )
     case .verifying:

@@ -1,3 +1,4 @@
+import { FLOATING_AMPLITUDE } from "@supaterm/brand/aura";
 import { BOLT_SHAPE, drawBolt } from "@supaterm/brand/bolt";
 import { boltInTile } from "@supaterm/brand/dock";
 import { bySteps } from "@supaterm/brand/draw";
@@ -7,7 +8,6 @@ import { ICON } from "@supaterm/brand/palette";
 export const MAC_INSTALLER_BOLT_FILE_NAME = "bolt.json";
 
 const FPS = 30;
-const AMPLITUDE = 0.8;
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
@@ -23,7 +23,9 @@ export const macInstallerBolt = () => {
     pulse: ICON.pulse,
     tile: boltInTile(1),
     frames: Array.from({ length: count }, (_, frame) =>
-      bySteps(drawBolt(BOLT_SHAPE, { name: motion, t: frame / count, amplitude: AMPLITUDE }))
+      bySteps(
+        drawBolt(BOLT_SHAPE, { name: motion, t: frame / count, amplitude: FLOATING_AMPLITUDE }),
+      )
         .slice(1)
         .map((step) =>
           step.flatMap((square) => [round(square.x), round(square.y), round(square.size)]),
