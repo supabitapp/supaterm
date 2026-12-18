@@ -19,28 +19,34 @@ void fetch("/bolt.svg")
   })
   .catch(() => {});
 
+let target: { readonly canvas: HTMLCanvasElement; readonly working: () => boolean } | null = null;
 let striking = false;
-let working = () => false;
 // Reduce Motion stops B mid-strike, as the boot screen's CSS animations stop, and lets it resume.
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-reducedMotion.addEventListener("change", () => strikeBootBolt(working));
+reducedMotion.addEventListener("change", () => {
+  if (target) strikeBolt(target.canvas, target.working);
+});
 
 /**
- * B in the boot screen's icon strikes as the landing page's does while `working` holds, and
- * stops when it no longer does or the app replaces the boot screen.
+ * B in the app icon under `canvas` strikes as the landing page's does while `working` holds, and
+ * stops when it no longer does or the canvas leaves the page. One canvas strikes at a time.
  */
-export function strikeBootBolt(isWorking: () => boolean) {
-  working = isWorking;
-  const canvas = document.getElementById("boot-bolt");
-  if (striking || reducedMotion.matches || !(canvas instanceof HTMLCanvasElement)) return;
-  const context = canvas.getContext("2d");
-  if (!context) return;
+export function strikeBolt(canvas: HTMLCanvasElement, working: () => boolean) {
+  target = { canvas, working };
+  if (striking || reducedMotion.matches) return;
   striking = true;
   const draw = (now: number) => {
+    const current = target;
+    const context = current?.canvas.getContext("2d");
+    if (!current || !context) {
+      striking = false;
+      return;
+    }
+    const { canvas } = current;
     const size = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
     if (canvas.width !== size) canvas.width = canvas.height = size;
     context.clearRect(0, 0, size, size);
-    if (!canvas.isConnected || !working() || reducedMotion.matches) {
+    if (!canvas.isConnected || !current.working() || reducedMotion.matches) {
       striking = false;
       return;
     }

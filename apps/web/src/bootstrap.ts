@@ -27,10 +27,11 @@ if (window.desktopBridge?.getDatabaseMigrationProgress) {
     (id) => document.getElementById(id) ?? [],
   );
   const working = () => panels.some((panel) => !panel.hidden);
+  const canvas = document.getElementById("boot-bolt");
   const strike = () => {
-    if (working())
+    if (working() && canvas instanceof HTMLCanvasElement)
       preloadChunk(() =>
-        import("./bootBolt").then(({ strikeBootBolt }) => strikeBootBolt(working)),
+        import("./bootBolt").then(({ strikeBolt }) => strikeBolt(canvas, working)),
       );
   };
   const observer = new MutationObserver(strike);
