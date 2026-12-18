@@ -10766,6 +10766,16 @@
   "0b89d7a92fa4d815": "Sprachnachricht verwerfen?",
   "ddbf031866b1f558": "Die Aufnahme wird gelöscht.",
   "09499740d3b47159": "Verwerfen",
+  "f8940803695dc4f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sprachnachricht wird transkribiert, ", ["count"], " Sekunde"],
+        "other": ["Sprachnachricht wird transkribiert, ", ["count"], " Sekunden"]
+      }
+    ]
+  ],
   "31e9bdf4cceaa137": [
     [
       "count",
@@ -10778,6 +10788,7 @@
   ],
   "d682717e6913528e": "Erneut senden",
   "ae5be1c681a30278": "Sprachnachricht verwerfen",
+  "3a3db578eb715382": "Wird transkribiert…",
   "7f39645a27bede7d": "Sprachnachricht",
   "870b48c4ace8376f": ["Klonen von ", ["name"], " abgebrochen"],
   "0d56a11efaf66ce6": [["name"], " konnte nicht geklont werden"],

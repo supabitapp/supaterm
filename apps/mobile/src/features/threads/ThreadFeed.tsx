@@ -2668,7 +2668,10 @@ function renderFeedEntry(
               {bubbleBodyVisible ? (
                 <View className={cn("gap-2 px-3.5 pb-2.5", foldRowId === null && "pt-2.5")}>
                   {entry.pendingMessage?.voice ? (
-                    <PendingVoiceMessageBody voice={entry.pendingMessage.voice} />
+                    <PendingVoiceMessageBody
+                      voice={entry.pendingMessage.voice}
+                      transcribing={entry.pendingMessage.messageId === props.dispatchingMessageId}
+                    />
                   ) : null}
                   {pendingBubbleAttachments.map((attachment) =>
                     attachment.type === "image" && attachment.uploadedAttachmentId ? (
