@@ -517,10 +517,18 @@ export function useThreadListActions(): {
     }
     return succeeded;
   };
-  const stopAndMarkThreadDone = async (thread: EnvironmentThreadShell) => {
+  const stopAndMarkThreadDone = async (confirmed: EnvironmentThreadShell) => {
+    const thread = liveThread(confirmed);
+    const runId = confirmed.runtime?.activeRunId ?? null;
+    if (
+      !threadRuntimeBlocksDone(thread.runtime) ||
+      (thread.runtime?.activeRunId ?? null) !== runId
+    ) {
+      return commitMarkThreadDone(thread);
+    }
     const stopped = await interruptTurnMutation({
       environmentId: thread.environmentId,
-      input: { threadId: thread.id },
+      input: { threadId: thread.id, ...(runId === null ? {} : { runId }) },
     });
     if (stopped._tag === "Failure") {
       Dialog.alert(
@@ -540,7 +548,11 @@ export function useThreadListActions(): {
     return commitMarkThreadDone(liveThread(thread));
   };
   const markThreadDone = (thread: EnvironmentThreadShell) => {
-    if (!threadRuntimeBlocksDone(thread.runtime) || !hasThreadOperationPermission(thread)) {
+    if (
+      !threadRuntimeBlocksDone(thread.runtime) ||
+      thread.runtime?.status === "queued" ||
+      !hasThreadOperationPermission(thread)
+    ) {
       return commitMarkThreadDone(thread);
     }
     return new Promise<boolean>((resolve) => {
