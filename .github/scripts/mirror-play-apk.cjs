@@ -130,7 +130,7 @@ async function main() {
   const packageName = requireEnv("PACKAGE_NAME");
   const trackName = requireEnv("PLAY_TRACK");
   const tag = requireEnv("RELEASE_TAG");
-  const key = JSON.parse(requireEnv("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"));
+  const key = JSON.parse(fs.readFileSync(requireEnv("GOOGLE_PLAY_JSON_KEY_PATH"), "utf8"));
   const summary = (line) =>
     process.env.GITHUB_STEP_SUMMARY &&
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);

@@ -33,29 +33,24 @@ jobs:
       PLAY_TRACK: internal
       RELEASE_TAG: android-nightly
     steps:
-      - id: credentials
-        name: Check for Play credentials
-        env:
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not available; skipping APK mirror."
-          fi
-
       - name: Checkout
-        if: steps.credentials.outputs.present == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
 
+      - name: Load the EAS Google Play submission key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MOBILE_PROJECT_FULL_NAME: "@supabitapp/supaterm"
+          MOBILE_APPLICATION_ID: ${{ env.PACKAGE_NAME }}
+          GOOGLE_PLAY_JSON_KEY_PATH: ${{ runner.temp }}/google-play.json
+        run: |
+          node .github/scripts/export-play-credentials.mjs
+          echo "GOOGLE_PLAY_JSON_KEY_PATH=$GOOGLE_PLAY_JSON_KEY_PATH" >> "$GITHUB_ENV"
+
       - name: Mirror the newest APK
-        if: steps.credentials.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: node .github/scripts/mirror-play-apk.cjs
