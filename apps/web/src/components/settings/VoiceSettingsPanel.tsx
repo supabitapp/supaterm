@@ -30,6 +30,7 @@ import {
   type SpeechBenchmarkTier,
   type SpeechCustomWords,
   type SpeechModelUnloadTimeout,
+  type VoiceMicrophoneWarmth,
   type VoiceShortcutMode,
 } from "@supaterm/contracts";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
@@ -83,6 +84,7 @@ import {
 } from "../../speech/voiceConsent";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
+import { microphoneWarmth } from "../../speech/warmMicrophone";
 import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
@@ -177,6 +179,13 @@ function CloudSpeechLogo({ provider }: { provider: CloudSpeechProvider }) {
   );
 }
 const formatSize = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
+const MICROPHONE_WARMTHS: Record<VoiceMicrophoneWarmth, string | Msg> = {
+  off: msg({ context: "keep the microphone warm: never" })`Off`,
+  "after-dictation": msg({
+    context: "keep the microphone warm: for 90 seconds after each dictation",
+  })`For 90 seconds after dictating`,
+  always: msg({ context: "keep the microphone warm: whenever dictation is available" })`Always`,
+};
 const SHORTCUT_MODES: Record<VoiceShortcutMode, string | Msg> = {
   auto: msg({
     context: "dictation shortcut mode: tap toggles, holding records while held",
@@ -1389,6 +1398,7 @@ export function VoiceSettingsPanel() {
   const gt = useGT();
   const cleanupEnabled = useCleanupGrant() !== null;
   const settings = useClientSettings();
+  const warmth = microphoneWarmth(settings);
   const settingsScope = useOptionalSettingsScope();
   const destination = useVoiceTranscriptionDestination();
   const appleSpeechLocales = useAppleSpeechLocales();
@@ -1845,13 +1855,26 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("voice-keep-microphone-warm")}
           control={
-            <SettingsSwitch
-              aria-label={gt`Keep the microphone warm`}
-              checked={settings.voiceKeepMicrophoneWarm}
-              onCheckedChange={(checked) =>
-                void updateClientSettings({ voiceKeepMicrophoneWarm: checked })
-              }
-            />
+            <Select
+              value={warmth}
+              onValueChange={(value) => {
+                if (value)
+                  void updateClientSettings({
+                    voiceMicrophoneWarmth: value as VoiceMicrophoneWarmth,
+                  });
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Keep the microphone warm`}>
+                <SelectValue>{messages(MICROPHONE_WARMTHS[warmth])}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {(Object.keys(MICROPHONE_WARMTHS) as VoiceMicrophoneWarmth[]).map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {messages(MICROPHONE_WARMTHS[option])}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
           }
         />
       </SettingsSection>

@@ -4,7 +4,7 @@ import {
   __resetClientSettingsPersistenceForTests,
   __setClientSettingsForTests,
 } from "../hooks/useSettings";
-import { acquireMicrophone, retainWarmMicrophone } from "./warmMicrophone";
+import { AFTER_DICTATION_WARM_MS, acquireMicrophone, retainWarmMicrophone } from "./warmMicrophone";
 
 class FakeTrack extends EventTarget {
   readyState: MediaStreamTrackState = "live";
@@ -56,6 +56,7 @@ function setup(permission: PermissionState = "granted") {
       __resetClientSettingsPersistenceForTests();
       navigator.mockRestore();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     },
   };
 }
@@ -66,7 +67,7 @@ const backgroundSettled = () => acquireMicrophone("", AbortSignal.abort()).catch
 
 it("opens the microphone in the background and reuses it across recordings", async () => {
   using env = setup();
-  const release = retainWarmMicrophone();
+  const release = retainWarmMicrophone("always");
   await backgroundSettled();
   expect(env.opened.map((track) => track.readyState)).toEqual(["live"]);
   const first = await acquireMicrophone("", signal);
@@ -79,9 +80,25 @@ it("opens the microphone in the background and reuses it across recordings", asy
   expect(env.opened[0]?.readyState).toBe("ended");
 });
 
+it("keeps the microphone open only for a while after each recording", async () => {
+  using env = setup();
+  vi.useFakeTimers();
+  const release = retainWarmMicrophone("after-dictation");
+  await backgroundSettled();
+  expect(env.getUserMedia).not.toHaveBeenCalled();
+  (await acquireMicrophone("", signal)).release();
+  vi.advanceTimersByTime(AFTER_DICTATION_WARM_MS - 1);
+  (await acquireMicrophone("", signal)).release();
+  vi.advanceTimersByTime(AFTER_DICTATION_WARM_MS - 1);
+  expect(env.opened.map((track) => track.readyState)).toEqual(["live"]);
+  vi.advanceTimersByTime(1);
+  expect(env.opened.map((track) => track.readyState)).toEqual(["ended"]);
+  release();
+});
+
 it("never opens the microphone in the background before access is granted", async () => {
   using env = setup("prompt");
-  const release = retainWarmMicrophone();
+  const release = retainWarmMicrophone("always");
   await backgroundSettled();
   expect(env.getUserMedia).not.toHaveBeenCalled();
   release();
@@ -97,7 +114,7 @@ it("closes the microphone after each recording when nothing keeps it warm", asyn
 it("reopens the warm microphone when devices change, even while it is opening", async () => {
   using env = setup();
   env.holdRequests();
-  const release = retainWarmMicrophone();
+  const release = retainWarmMicrophone("always");
   await env.requested;
   env.changeDevices();
   env.releaseRequests();
@@ -117,7 +134,7 @@ it("stops opening microphones once nothing keeps them warm", async () => {
     voiceMicrophones: [{ kind: "device", deviceId: "usb", label: "USB" }],
   });
   env.holdRequests();
-  const release = retainWarmMicrophone();
+  const release = retainWarmMicrophone("always");
   await env.requested;
   release();
   env.releaseRequests(new DOMException("Unplugged", "NotFoundError"));
@@ -127,7 +144,7 @@ it("stops opening microphones once nothing keeps them warm", async () => {
 
 it("does not keep a recording's microphone warm after devices changed during it", async () => {
   using env = setup();
-  const release = retainWarmMicrophone();
+  const release = retainWarmMicrophone("always");
   await backgroundSettled();
   env.holdRequests();
   const acquiring = acquireMicrophone("usb", signal);

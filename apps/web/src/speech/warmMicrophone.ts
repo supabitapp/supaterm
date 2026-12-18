@@ -1,7 +1,17 @@
+import type { ClientSettings, VoiceMicrophoneWarmth } from "@supaterm/contracts";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import { microphoneEntryKey, microphoneOrder } from "./microphoneOrder";
 import { requestMicrophone } from "./requestMicrophone";
+
+export const AFTER_DICTATION_WARM_MS = 90_000;
+
+export type ActiveMicrophoneWarmth = Exclude<VoiceMicrophoneWarmth, "off">;
+
+export const microphoneWarmth = (
+  settings: Pick<ClientSettings, "voiceMicrophoneWarmth" | "voiceKeepMicrophoneWarm">,
+): VoiceMicrophoneWarmth =>
+  settings.voiceMicrophoneWarmth ?? (settings.voiceKeepMicrophoneWarm ? "always" : "off");
 
 export type MicrophoneLease = {
   readonly stream: MediaStream;
@@ -21,6 +31,7 @@ type WarmCache =
 const IDLE: WarmCache = { kind: "idle" };
 
 let holders = 0;
+let warmth: ActiveMicrophoneWarmth = "always";
 let leased = 0;
 let generation = 0;
 let cache: WarmCache = IDLE;
@@ -54,6 +65,12 @@ function park(microphoneId: string, stream: MediaStream, at: number): boolean {
       },
       { signal: unwatch.signal },
     );
+  if (warmth === "after-dictation") {
+    const expire = setTimeout(() => {
+      if (cache === ready) close();
+    }, AFTER_DICTATION_WARM_MS);
+    unwatch.signal.addEventListener("abort", () => clearTimeout(expire));
+  }
   cache = ready;
   return true;
 }
@@ -79,7 +96,7 @@ async function openWarm(signal: AbortSignal) {
 }
 
 function warm() {
-  if (holders === 0 || cache.kind !== "idle" || leased > 0) return;
+  if (holders === 0 || warmth !== "always" || cache.kind !== "idle" || leased > 0) return;
   const at = generation;
   const abort = new AbortController();
   const settle = () => {
@@ -117,8 +134,9 @@ function watchSelection() {
   };
 }
 
-/** Keeps the microphone open between recordings while any holder remains. */
-export function retainWarmMicrophone(): () => void {
+/** Keeps the microphone open between recordings while any holder remains: always, or for a while after each recording. */
+export function retainWarmMicrophone(next: ActiveMicrophoneWarmth): () => void {
+  warmth = next;
   holders += 1;
   if (holders === 1) stopWatching = watchSelection();
   warm();
