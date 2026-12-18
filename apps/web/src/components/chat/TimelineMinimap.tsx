@@ -14,6 +14,7 @@ import { ChevronDownIcon, ChevronUpIcon } from "@supaterm/icons";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import { PRESENCE_POPUP_CLASS } from "~/components/ui/popup-styles";
 import { usePresence } from "~/hooks/usePresence";
 import { T, useGT } from "gt-react";
 import { observeResize } from "~/lib/observeResize";
@@ -305,7 +306,7 @@ export function TimelineMinimap({
               >
                 <span
                   {...preview.props}
-                  className="dropdown-glass block origin-left rounded-xl p-3 text-left text-popover-foreground shadow-xl shadow-black/25 transition-[opacity,scale] duration-150 ease-drawer data-enter:starting:scale-98 data-enter:starting:opacity-0 data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-100 data-ending-style:ease-in motion-reduce:transition-none"
+                  className={cn(PRESENCE_POPUP_CLASS, "block origin-left rounded-xl p-3 text-left")}
                 >
                   <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium leading-5">
                     {previewItem.userText ?? <T>User message</T>}

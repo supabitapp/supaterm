@@ -27,6 +27,7 @@ import {
 import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
+import { PRESENCE_POPUP_CLASS } from "../ui/popup-styles";
 import type { HtmlRenderSelectionReport } from "./HtmlRenderFrame";
 import { usePresence } from "~/hooks/usePresence";
 import { isEditableFocused } from "~/lib/editableFocus";
@@ -405,7 +406,8 @@ export function AssistantSelectionToolbar({
       data-selection-action=""
       // The expanded view of a render is a media dialog, which sits above the timeline's layer.
       className={cn(
-        "dropdown-glass fixed flex origin-top-left flex-wrap gap-0.5 rounded-lg p-0.5 text-popover-foreground shadow-xl shadow-black/25 transition-[opacity,scale] duration-150 ease-drawer data-enter:starting:scale-98 data-enter:starting:opacity-0 data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-100 data-ending-style:ease-in motion-reduce:transition-none",
+        PRESENCE_POPUP_CLASS,
+        "fixed flex origin-top-left flex-wrap gap-0.5 rounded-lg p-0.5",
         expanded ? "z-[70]" : "z-50",
       )}
       onPointerDown={(event) => event.preventDefault()}
