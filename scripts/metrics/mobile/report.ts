@@ -52,6 +52,7 @@ const Step = Schema.Struct({
 
   nativeDroppedPct: Schema.optional(Schema.Number),
   nativeFrameCount: Schema.optional(Schema.Number),
+  startupModules: Schema.optional(Schema.NullOr(Schema.Number)),
 
   keyP50Ms: Schema.NullOr(Schema.Number),
   keyP90Ms: Schema.NullOr(Schema.Number),

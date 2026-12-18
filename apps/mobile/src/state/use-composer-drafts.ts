@@ -1114,9 +1114,11 @@ export function scheduleUnusedComposerAttachmentCleanup(
   });
 }
 
-registerComposerAttachmentUnusedHandler((attachment) => {
-  scheduleUnusedComposerAttachmentCleanup([attachment]);
-});
+export function installComposerAttachmentDraftCleanup(): () => void {
+  return registerComposerAttachmentUnusedHandler((attachment) => {
+    scheduleUnusedComposerAttachmentCleanup([attachment]);
+  });
+}
 
 export function schedulePersistComposerState(): void {
   dirtyGeneration += 1;

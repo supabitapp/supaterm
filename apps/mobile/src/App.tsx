@@ -1,6 +1,7 @@
 import { perfProbe } from "./features/development/perf-probe-hooks";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+import { installThreadRequestDraftCleanup } from "./state/use-selected-thread-requests";
 import { installOfflineEnvironmentMemory } from "./state/presentation";
 import {
   disposeOnFoundationReplace,
@@ -14,7 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import {
   CommonActions,
   createPathConfigForStaticNavigation,
@@ -50,7 +51,10 @@ import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLa
 import { I18nProvider } from "./i18n/I18nProvider";
 import { RootStack, rootPathnameFromState } from "./Stack";
 import { appAtomRegistry } from "./state/atom-registry";
-import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
+import {
+  installComposerAttachmentDraftCleanup,
+  subscribeComposerDraftModelReconciliation,
+} from "./state/use-composer-drafts";
 import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
@@ -103,6 +107,7 @@ import {
   flushRootNavigationQueue,
   linkToRootPath,
   rootNavigationRef,
+  useRootNavigationReady,
   whenRootNavigationReady,
 } from "./lib/rootNavigation";
 import {
@@ -201,6 +206,7 @@ function handleNavigationStateChange(state: NavigationState | undefined): void {
 }
 
 function handleNavigationReady(): void {
+  perfProbe?.startup("navigation-ready");
   handleNavigationStateChange(rootNavigationRef.getRootState());
   flushRootNavigationQueue();
 }
@@ -236,6 +242,8 @@ const appServiceDisposers = [
   installThreadOutboxDelivery(),
   installOfflineEnvironmentMemory(),
   installComposerAttachmentUploads(),
+  installThreadRequestDraftCleanup(),
+  installComposerAttachmentDraftCleanup(),
   startIncomingShareInbox(),
   installAppShortcuts(linkToAppPath),
   installPushTaps(linkToAppPath),
@@ -263,6 +271,7 @@ function SplashScreenCoordinator() {
   const { isReady } = useAppearancePreferences();
   const shellCachesRead = useAtomValue(shellCachesReadAtom);
   const homeRowsPending = useLaunchSplashHomeRowsPending();
+  const navigationReady = useRootNavigationReady();
   const [waitEnded, setWaitEnded] = useState(false);
   const catalogReady = useAtomValue(
     environmentCatalog.catalogValueAtom,
@@ -302,10 +311,11 @@ function SplashScreenCoordinator() {
     });
   }, [catalogReady]);
 
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded, the first route has mounted and the cached rows are laid out
   useEffect(() => {
     const canHide = splashCanHide({
       preferencesReady: isReady,
+      navigationReady,
       shellCachesRead,
       // Home holds the splash in a layout effect of the commit that gives it rows. That can be
       // this commit, after this render read the store.
@@ -317,7 +327,7 @@ function SplashScreenCoordinator() {
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
     markLaunchSplashHidden();
-  }, [isReady, shellCachesRead, homeRowsPending, waitEnded, splashPhase]);
+  }, [isReady, navigationReady, shellCachesRead, homeRowsPending, waitEnded, splashPhase]);
 
   return null;
 }
@@ -361,7 +371,7 @@ function AppContent() {
         onTouchCancelCapture={perfProbe?.touchEnd}
       >
         <KeyboardProvider statusBarTranslucent>
-          <SafeAreaProvider>
+          <SafeAreaProvider initialMetrics={initialWindowMetrics}>
             {Platform.OS === "android" ? (
               <StatusBar barStyle={themeAppearance === "dark" ? "light-content" : "dark-content"} />
             ) : null}

@@ -382,23 +382,26 @@ const report = Effect.fn("mobileMetrics.report")(function* (
   });
 });
 
-const casesOf = (list: string) => {
+const casesOf = Effect.fn("mobileMetrics.casesOf")(function* (list: string) {
   const named = list
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean);
-  if (named.length === 0) return Effect.succeed(CASE_NAMES);
+  // startup relaunches the app, which would turn the other cases' revisits into first visits.
+  if (named.length === 0) return CASE_NAMES.filter((name) => name !== "startup");
   if (named.includes("switches"))
     named.splice(named.indexOf("switches"), 1, "switch-short", "switch-long", "switch-working");
   const unknown = named.filter((entry) => !(CASE_NAMES as ReadonlyArray<string>).includes(entry));
-  return unknown.length
-    ? Effect.fail(
-        new MetricsError({
-          message: `unknown cases: ${unknown.join(", ")}; choose from switches, ${CASE_NAMES.join(", ")}`,
-        }),
-      )
-    : Effect.succeed(CASE_NAMES.filter((name) => named.includes(name)));
-};
+  if (unknown.length)
+    return yield* new MetricsError({
+      message: `unknown cases: ${unknown.join(", ")}; choose from switches, ${CASE_NAMES.join(", ")}`,
+    });
+  if (named.includes("startup") && named.length > 1)
+    return yield* new MetricsError({
+      message: "startup relaunches the app, so run it on its own.",
+    });
+  return CASE_NAMES.filter((name) => named.includes(name));
+});
 
 const measureFlags = {
   platform: Flag.Literals("platform", ["ios", "android"]).pipe(
@@ -429,7 +432,7 @@ const measureFlags = {
   ),
   cases: Flag.String("cases").pipe(
     Flag.withDescription(
-      `Cases, comma separated: switches, ${CASE_NAMES.join(", ")}. Default: all.`,
+      `Cases, comma separated: switches, ${CASE_NAMES.join(", ")}. Default: all but startup.`,
     ),
     Flag.withDefault(""),
   ),

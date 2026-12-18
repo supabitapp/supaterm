@@ -112,6 +112,7 @@ import { createSwipeRowActivation } from "./swipe-row-activation";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
 import { useFabScroll } from "./FabScrollContext";
 import { holdLaunchSplashForHomeRows, settleLaunchSplashHomeRows } from "./home-launch-splash";
+import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -1036,6 +1037,7 @@ export function HomeScreen(props: HomeScreenProps) {
               <AnimatedLegendList
                 ref={listRef}
                 onLoad={() => {
+                  perfProbe?.startup("home-rows");
                   settleLaunchSplashHomeRows();
                   activateVisibleRows(threadListItems);
                 }}

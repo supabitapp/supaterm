@@ -1,4 +1,5 @@
 export interface PerfProbe {
+  readonly startup: (milestone: string) => void;
   readonly touchStart: () => void;
   readonly touchEnd: () => void;
   readonly menuAction: () => void;

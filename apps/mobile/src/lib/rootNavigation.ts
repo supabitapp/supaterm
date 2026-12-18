@@ -3,6 +3,7 @@ import {
   type NavigationAction,
   type NavigationContainerRef,
 } from "@react-navigation/native";
+import { useSyncExternalStore } from "react";
 
 /**
  * The app's single navigation container. Work that outlives a screen (a draft
@@ -26,6 +27,20 @@ export function attachRootNavigation(
 }
 
 const pendingUntilReady: Array<() => void> = [];
+const readyListeners = new Set<() => void>();
+
+function subscribeRootNavigationReady(onChange: () => void): () => void {
+  readyListeners.add(onChange);
+  return () => {
+    readyListeners.delete(onChange);
+  };
+}
+
+const isRootNavigationReady = () => rootNavigationRef.isReady();
+
+export function useRootNavigationReady(): boolean {
+  return useSyncExternalStore(subscribeRootNavigationReady, isRootNavigationReady);
+}
 
 /** Runs `navigate` now if the container is ready, otherwise once it becomes ready. */
 export function whenRootNavigationReady(navigate: () => void): void {
@@ -45,6 +60,7 @@ export function flushRootNavigationQueue(): void {
       console.error("[navigation] queued navigation failed", error);
     }
   }
+  for (const listener of readyListeners) listener();
 }
 
 /**

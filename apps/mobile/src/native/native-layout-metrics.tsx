@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { useAppActive } from "../lib/appState";
 import { deriveDeviceType, isDuoDevice, type DeviceType } from "../lib/device-type";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
+import { rememberLayoutHinge } from "./layout-hinge-hint";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
 
 const IS_PAD = Platform.OS === "ios" && Platform.isPad;
@@ -55,6 +56,7 @@ export function NativeLayoutMetricsProvider(props: { readonly children: ReactNod
   const metrics = published.shown;
   const publish = (next: NativeLayoutMetrics) => {
     latestMetrics = next;
+    if (next.hasHinge !== undefined) rememberLayoutHinge(next.hasHinge);
     for (const settle of metricsWaiters) settle(next);
     setPublished((current) => ({ latest: next, shown: current.shown ?? next }));
   };

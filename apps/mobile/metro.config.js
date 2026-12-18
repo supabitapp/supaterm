@@ -30,6 +30,61 @@ const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-str
 const generatedMermaidWorkletRoot = path.join(__dirname, ".generated", "mermaid-worklet");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
 
+// Expo turns inline requires off. Our own sources opt back in so an import evaluates at its first
+// use, not at launch. Side-effect imports (`import "x"`) stay in place, and index.ts sits outside
+// these roots, so it still orders the polyfills and early startup.
+const inlinedSourceRoots = [path.join(__dirname, "src"), path.join(workspaceRoot, "packages")];
+const isInlinedSource = (filePath) =>
+  /\.tsx?$/.test(filePath) &&
+  !filePath.includes(`${path.sep}node_modules${path.sep}`) &&
+  inlinedSourceRoots.some((root) => filePath.startsWith(root + path.sep));
+
+// Metro checks `filePath in blockList`; every trap answers the same so a lookup style change cannot
+// inline the whole graph.
+const notInlined = new Proxy(
+  {},
+  {
+    has: (_target, filePath) => !isInlinedSource(String(filePath)),
+    get: (_target, filePath) => (isInlinedSource(String(filePath)) ? undefined : true),
+    getOwnPropertyDescriptor: (_target, filePath) =>
+      isInlinedSource(String(filePath))
+        ? undefined
+        : { value: true, enumerable: true, configurable: true },
+  },
+);
+const expoTransformOptions = config.transformer.getTransformOptions;
+
+config.transformer = {
+  ...config.transformer,
+  getTransformOptions: async (...args) => {
+    const base = await expoTransformOptions(...args);
+    return {
+      ...base,
+      transform: {
+        ...base.transform,
+        inlineRequires: { blockList: notInlined },
+        nonInlinedRequires: [
+          // Metro's defaults, which this list replaces.
+          "React",
+          "react",
+          "react/jsx-dev-runtime",
+          "react/jsx-runtime",
+          "react-compiler-runtime",
+          "react-native",
+          // Importing these installs handlers or native state.
+          "expo",
+          "expo-asset",
+          "expo-task-manager",
+          "expo-notifications",
+          "react-native-gesture-handler",
+          "react-native-reanimated",
+          "react-native-worklets",
+        ],
+      },
+    };
+  },
+};
+
 config.resolver = {
   ...config.resolver,
   blockList: [
@@ -47,6 +102,14 @@ config.resolver = {
     "@supaterm/mobile-mermaid-worklet": generatedMermaidWorkletRoot,
     "@supaterm/mobile-preview-stream": generatedPreviewStreamRoot,
   },
+  // Inlined requires resolve with the `require` condition, which some of our packages do not
+  // export (`@supaterm/shared/themePalettes`), so our sources keep resolving as imports.
+  resolveRequest: (context, moduleName, platform) =>
+    context.resolveRequest(
+      isInlinedSource(context.originModulePath) ? { ...context, isESMImport: true } : context,
+      moduleName,
+      platform,
+    ),
 };
 
 async function writeFileIfChanged(filePath, contents) {

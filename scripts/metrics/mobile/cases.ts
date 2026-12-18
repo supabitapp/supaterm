@@ -2,6 +2,7 @@
 
 import type { ThreadId } from "@supaterm/contracts";
 import * as Clock from "effect/Clock";
+import * as Console from "effect/Console";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -196,6 +197,39 @@ type CaseRun = (
   ctx: CaseContext,
 ) => Effect.Effect<ReadonlyArray<Step>, { readonly message: string }, SecureRandom.SecureRandom>;
 
+const StartupSample = Schema.fromJsonString(
+  Schema.Struct({
+    probeLoadedAt: Schema.Number,
+    sources: Schema.optional(Schema.Array(Schema.Tuple([Schema.String, Schema.Number]))),
+    marks: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        at: Schema.Number,
+        modules: Schema.NullOr(Schema.Number),
+      }),
+    ),
+  }),
+);
+const decodeStartupSample = Schema.decodeUnknownEffect(StartupSample);
+
+const startupStep = (round: number, step: string, ms: number, modules: number | null): Step => ({
+  case: "startup",
+  step,
+  visit: "step",
+  round,
+  contentMs: Math.round(ms),
+  settledMs: null,
+  commits: 0,
+  commitMs: 0,
+  jsDroppedPct: null,
+  jsMaxFrameMs: null,
+  uiDroppedPct: null,
+  uiMaxFrameMs: null,
+  keyP50Ms: null,
+  keyP90Ms: null,
+  startupModules: modules,
+});
+
 const NativeFrameSample = Schema.fromJsonString(
   Schema.Struct({
     data: Schema.Struct({
@@ -309,6 +343,31 @@ const scrollHome = (name: "scroll-home" | "fling-home") =>
   });
 
 export const CASES = {
+  startup: Effect.fn("metrics.startup")(function* (ctx: CaseContext) {
+    yield* ctx.session.reset;
+    let lastError = "";
+    const deadline = (yield* Clock.currentTimeMillis) + STEP_TIMEOUT_MS;
+    while ((yield* Clock.currentTimeMillis) < deadline) {
+      const sample = yield* ctx.device.evaluate("__supatermBehavior.startup()").pipe(
+        Effect.flatMap((value) => decodeStartupSample(value)),
+        Effect.tapError((error) => Effect.sync(() => (lastError = String(error)))),
+        Effect.orElseSucceed(() => null),
+      );
+      const shown = (name: string) => sample?.marks.some((mark) => mark.name === name) === true;
+      if (sample && shown("home-rows") && shown("splash-hidden")) {
+        if (ctx.round === 1 && sample.sources)
+          yield* Console.error(`[startup] modules by source: ${JSON.stringify(sample.sources)}`);
+        return sample.marks.map((mark) =>
+          startupStep(ctx.round, mark.name, mark.at - sample.probeLoadedAt, mark.modules),
+        );
+      }
+      yield* Effect.sleep("250 millis");
+    }
+    return yield* new CaseFailure({
+      message: `startup: Home rows or the splash hide never came. ${lastError}`,
+    });
+  }),
+
   "switch-short": switchTo("short"),
   "switch-long": switchTo("long"),
 

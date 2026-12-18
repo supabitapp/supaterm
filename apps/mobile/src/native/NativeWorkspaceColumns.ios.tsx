@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { useDeadlinePassed } from "../lib/clock";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
+import { knownWithoutHinge } from "./layout-hinge-hint";
 import { useNativeLayoutMetrics, useNativeLayoutMetricsDeadline } from "./native-layout-metrics";
 
 export { NATIVE_METRICS_TIMEOUT_MS } from "./native-layout-metrics";
@@ -24,10 +25,13 @@ export function nativeWorkspaceColumnsSupportedFor(metrics: NativeLayoutMetrics 
 export function useNativeWorkspaceColumnsReady() {
   const metrics = useNativeLayoutMetrics();
   const metricsDeadline = useNativeLayoutMetricsDeadline();
+  // UIKit only reports a hinge on devices that have one, so a phone without one waits out a
+  // native timer for every launch. An earlier launch's answer skips that wait.
   const waiting =
     !(Platform.OS === "ios" && Platform.isPad) &&
     !!nativeControls?.ViewPrototypes?.SupatermNativeControls_LayoutMetrics &&
-    metrics === null;
+    metrics === null &&
+    !knownWithoutHinge();
   // Without metrics by the deadline, use the compact navigator rather than staying blank.
   const timedOut = useDeadlinePassed(waiting ? metricsDeadline : null);
   return !waiting || timedOut;

@@ -54,10 +54,7 @@ import {
   V5CardStackView,
   V5StackView,
 } from "../../native/createV5StackNavigator.ios";
-import {
-  useNativeWorkspaceColumnsReady,
-  useNativeWorkspaceColumnsSupported,
-} from "../../native/NativeWorkspaceColumns";
+import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { V5StackHeader } from "../../native/V5StackHeader.ios";
 import { InspectorColumnScreens } from "./inspector-host";
 import { PaneContext } from "../../components/ui/Pane";
@@ -634,7 +631,6 @@ function WorkspaceStackNavigator({
   ...rest
 }: NativeStackNavigatorProps) {
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
-  const nativeWorkspaceColumnsReady = useNativeWorkspaceColumnsReady();
   const { state, describe, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     StackNavigationState<ParamListBase>,
     StackRouterOptions,
@@ -652,7 +648,6 @@ function WorkspaceStackNavigator({
     screenLayout,
     UNSTABLE_router,
   });
-  if (!nativeWorkspaceColumnsReady) return null;
   const settingsOpen = settingsOpenIn(
     state.routes.slice(0, state.index + 1).filter((route) => {
       return !isPresentedRoute(descriptors[route.key]?.options);
