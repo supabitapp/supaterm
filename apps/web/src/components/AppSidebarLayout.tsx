@@ -373,6 +373,13 @@ export function AppSidebarLayout({
           <BackgroundThreadAnnouncer />
           <RecentThreadSwitcher />
           {isElectron ? <HistorySwipeNavigation /> : null}
+          {/* Electron applies app-region rects in DOM order, so the toggle's hole must follow the headers' drag rects. */}
+          {isElectron && showSidebar ? (
+            <span
+              aria-hidden
+              className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+(var(--workspace-topbar-height)-var(--workspace-titlebar-control-size))/2)] left-[var(--workspace-controls-left)] size-[var(--workspace-titlebar-control-size)] [-webkit-app-region:no-drag]"
+            />
+          ) : null}
         </SidebarInsetPanel>
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>
