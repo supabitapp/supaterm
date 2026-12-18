@@ -74,6 +74,8 @@ import {
   resolveSelectableModelSelection,
 } from "../../lib/modelOptions";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { enqueueVoiceThreadOutboxMessage } from "../../state/thread-outbox-audio";
+import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
 import { holdNewTaskDraft } from "../../state/use-pending-new-tasks";
 import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
 import {
@@ -596,7 +598,9 @@ export function NewTaskDraftScreen(props: {
     locked: isComposerInteractionLocked,
   });
 
-  async function handleStart(): Promise<import("@supaterm/contracts").MessageId | null> {
+  async function handleStart(
+    recording?: VoiceMessageRecording,
+  ): Promise<import("@supaterm/contracts").MessageId | null> {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (
@@ -628,7 +632,7 @@ export function NewTaskDraftScreen(props: {
     if (
       attachmentBlockReason !== null ||
       !modelSelection ||
-      (initialMessageText.length === 0 && draft.attachments.length === 0) ||
+      (initialMessageText.length === 0 && draft.attachments.length === 0 && !recording) ||
       flow.submitting
     ) {
       return null;
@@ -698,13 +702,22 @@ export function NewTaskDraftScreen(props: {
     const message = flow.buildPendingTaskMessage(metadata, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
       useDefaultBranch: true,
+      withRecording: recording !== undefined,
     });
     if (!message) {
       return null;
     }
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
     flow.setSubmitting(true);
-    const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
+    const queued = await settlePromise(() =>
+      recording
+        ? enqueueVoiceThreadOutboxMessage(recording.uri, message, {
+            durationMs: recording.durationMs,
+            language: recording.locale,
+            destination: recording.destination,
+          })
+        : enqueueThreadOutboxMessage(message),
+    );
     flow.setSubmitting(false);
     if (AsyncResult.isFailure(queued)) {
       const error = squashAtomCommandFailure(queued);
@@ -1100,7 +1113,8 @@ export function NewTaskDraftScreen(props: {
         onRemoveDraftImage={flow.removeAttachment}
         onStopThread={() => {}}
         onResumeQueue={null}
-        onSendMessage={handleStart}
+        onSendMessage={() => handleStart()}
+        onSendVoiceMessage={flow.editingPendingTask ? undefined : handleStart}
         onSendCommand={async () => null}
         onReconnectEnvironment={() => onReconnectEnvironment(selectedProject.environmentId)}
         canSwitchThreadProvider

@@ -10769,6 +10769,7 @@
   "545e67cafc32dc6b": "Diese Verbindung kann keine Antworten absenden.",
   "98aac825980d3341": "Die Nachricht konnte nicht verworfen werden",
   "0b89d7a92fa4d815": "Sprachnachricht verwerfen?",
+  "a9451bb6dedbadfa": "Die Aufnahme und dieser nicht gesendete Thread werden gelöscht.",
   "ddbf031866b1f558": "Die Aufnahme wird gelöscht.",
   "09499740d3b47159": "Verwerfen",
   "f8940803695dc4f2": [
@@ -11535,6 +11536,7 @@
     ]
   ],
   "6ca37631ec036fbf": "Öffnet den Entwurf im Eingabefeld für neue Aufgaben. Nach links wischen zum Verwerfen.",
+  "b576d3c80e298ac0": "Nicht gesendet. Öffnet die Aufgabe zum erneuten Versuch. Nach links wischen zum Löschen.",
   "2e185af8a72e4ed3": "Wird gesendet, sobald die Umgebung wieder verbunden ist. Öffnet die Aufgabe zum Bearbeiten. Nach links wischen zum Löschen.",
   "26fd99e3d1c17e8b": "Entwürfe",
   "70989c70aca57392": "Nicht gesendet",

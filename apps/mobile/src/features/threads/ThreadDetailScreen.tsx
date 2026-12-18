@@ -282,6 +282,7 @@ export interface ThreadDetailScreenProps {
         readonly serverOwned: boolean;
       }
     | { readonly kind: "failed"; readonly reason: string; readonly onEditTask: () => void }
+    | { readonly kind: "held" }
     | null;
   readonly activePendingApproval: PendingApproval | null;
   readonly activePendingApprovals: ReadonlyArray<PendingApproval>;
@@ -715,7 +716,8 @@ function ThreadDetailBody(
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const clientCreation =
-    props.creationState?.kind === "preparing" && !props.creationState.serverOwned
+    props.creationState?.kind === "held" ||
+    (props.creationState?.kind === "preparing" && !props.creationState.serverOwned)
       ? props.creationState
       : null;
   const preparingWorktreeInFeed =
@@ -2310,7 +2312,7 @@ function ThreadDetailBody(
                         onStopThread={props.onStopThread}
                         onResumeQueue={props.onResumeQueue}
                         onSendMessage={handleSendMessage}
-                        onSendVoiceMessage={props.draftMode ? undefined : handleSendVoiceMessage}
+                        onSendVoiceMessage={handleSendVoiceMessage}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onUpdateModelSelection={props.onUpdateThreadModelSelection}

@@ -257,6 +257,7 @@ type NewTaskFlowContextValue = {
     options?: {
       readonly currentCheckoutBranch?: string | null;
       readonly useDefaultBranch?: boolean;
+      readonly withRecording?: boolean;
     },
   ) => QueuedThreadMessage | null;
   readonly setPrompt: (value: string) => void;
@@ -1007,6 +1008,7 @@ function useNewTaskFlowValue(
     options?: {
       readonly currentCheckoutBranch?: string | null;
       readonly useDefaultBranch?: boolean;
+      readonly withRecording?: boolean;
     },
   ): QueuedThreadMessage | null => {
     // Read the request synchronously: a keyboard send can arrive before
@@ -1023,7 +1025,10 @@ function useNewTaskFlowValue(
         draft.modelSelection ?? null,
         selectedProject.id,
       ) ?? selectedModel;
-    if ((text.length === 0 && draft.attachments.length === 0) || !draftModelSelection) {
+    if (
+      (text.length === 0 && draft.attachments.length === 0 && !options?.withRecording) ||
+      !draftModelSelection
+    ) {
       return null;
     }
     if (

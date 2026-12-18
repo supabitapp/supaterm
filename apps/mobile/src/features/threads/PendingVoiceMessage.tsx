@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { MessageId } from "@supaterm/contracts";
 import { msg, part, plural, T, useGT, useMessages, type M } from "gt-react-native";
+import { useNavigation } from "@react-navigation/native";
 import { Pressable, View, type ColorValue } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -10,8 +11,18 @@ import { DictationElapsedTime } from "../voice-input/ComposerDictationControl";
 import { currentVoiceDestination } from "../voice-input/voiceDestination";
 import { retryHeldThreadOutboxMessage, threadOutboxRevision } from "../../state/thread-outbox";
 import type { QueuedThreadMessage, QueuedVoiceRecording } from "../../state/thread-outbox-model";
-import { removeThreadOutboxMessage } from "../../state/thread-outbox-removal";
-import { transcribingQueuedMessageIdsAtom } from "../../state/use-thread-outbox";
+import {
+  removePendingThreadCreation,
+  removeThreadOutboxMessage,
+} from "../../state/thread-outbox-removal";
+import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  dispatchingQueuedMessageIdsAtom,
+  holdDeletingQueuedMessage,
+  releaseDeletingQueuedMessage,
+  transcribingQueuedMessageIdsAtom,
+} from "../../state/use-thread-outbox";
+import { forgetWorkspaceThread } from "../layout/workspace/workspace-selection-store";
 
 export function PendingVoiceMessageBody(props: {
   readonly messageId: MessageId;
@@ -45,25 +56,55 @@ export function PendingVoiceMessageBody(props: {
   );
 }
 
-function discard(message: QueuedThreadMessage, m: M) {
-  const revision = threadOutboxRevision(message.messageId);
+function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
   const failed = (error?: unknown) =>
     Dialog.alert(
       m(msg("Could not discard the message")),
       error instanceof Error ? error.message : m(msg("Try again.")),
     );
-  Dialog.confirm({
-    title: m(msg("Discard voice message?")),
-    message: m(msg("The recording will be deleted.")),
-    confirmText: m(msg({ context: "verb, deletes the voice recording" })`Discard`),
-    destructive: true,
-    onConfirm: () => {
-      void removeThreadOutboxMessage(message, revision).then(
-        (removed) => removed || failed(),
-        failed,
-      );
+  const confirm = (onConfirm: () => Promise<boolean>, onCancel?: () => void) =>
+    Dialog.confirm({
+      title: m(msg("Discard voice message?")),
+      message: message.creation
+        ? m(msg("The recording and this unsent thread will be deleted."))
+        : m(msg("The recording will be deleted.")),
+      confirmText: m(msg({ context: "verb, deletes the voice recording" })`Discard`),
+      destructive: true,
+      ...(onCancel ? { onCancel } : {}),
+      onConfirm: () => {
+        void onConfirm().then((removed) => removed || failed(), failed);
+      },
+    });
+  const messageId = message.messageId;
+  if (!message.creation) {
+    const revision = threadOutboxRevision(messageId);
+    confirm(() => removeThreadOutboxMessage(message, revision));
+    return;
+  }
+  // A recording that starts its thread takes the thread and its queued follow-ups with it,
+  // and holds delivery so the thread cannot launch while the confirmation is open.
+  if (!holdDeletingQueuedMessage(messageId)) return;
+  confirm(
+    async () => {
+      const removed = await removePendingThreadCreation(
+        message,
+        // Transcription only rewrites the queued message, which fails once it is removed.
+        () =>
+          !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId] ||
+          appAtomRegistry.get(transcribingQueuedMessageIdsAtom)[messageId] === true,
+      ).catch((error: unknown) => {
+        releaseDeletingQueuedMessage(messageId, false);
+        throw error;
+      });
+      releaseDeletingQueuedMessage(messageId, removed);
+      if (removed) {
+        forgetWorkspaceThread(message.environmentId, message.threadId);
+        leaveThread();
+      }
+      return removed;
     },
-  });
+    () => releaseDeletingQueuedMessage(messageId, false),
+  );
 }
 
 export function PendingMessageActions(props: {
@@ -72,6 +113,7 @@ export function PendingMessageActions(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const navigation = useNavigation();
   const { message } = props;
   return (
     <>
@@ -92,7 +134,22 @@ export function PendingMessageActions(props: {
           accessibilityLabel={gt`Discard voice message`}
           hitSlop={8}
           className="size-7 items-center justify-center"
-          onPress={() => discard(message, m)}
+          onPress={() =>
+            discard(message, m, () => {
+              const route = navigation.getState()?.routes.at(-1);
+              if (
+                route?.name !== "Thread" ||
+                !route.params ||
+                !("environmentId" in route.params) ||
+                !("threadId" in route.params) ||
+                route.params.environmentId !== message.environmentId ||
+                route.params.threadId !== message.threadId
+              )
+                return;
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.navigate("Home");
+            })
+          }
         >
           <SymbolView name="trash" size={14} tintColor={props.iconColor} />
         </Pressable>

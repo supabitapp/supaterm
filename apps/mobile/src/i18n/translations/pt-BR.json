@@ -10750,6 +10750,7 @@
   "545e67cafc32dc6b": "Esta conexão não pode enviar respostas.",
   "98aac825980d3341": "Não foi possível descartar a mensagem",
   "0b89d7a92fa4d815": "Descartar a mensagem de voz?",
+  "a9451bb6dedbadfa": "A gravação e esta thread não enviada serão excluídas.",
   "ddbf031866b1f558": "A gravação será excluída.",
   "09499740d3b47159": "Descartar",
   "f8940803695dc4f2": [
@@ -11512,6 +11513,7 @@
     ]
   ],
   "6ca37631ec036fbf": "Abre o rascunho no editor de nova tarefa. Deslize para a esquerda para descartar.",
+  "b576d3c80e298ac0": "Não enviada. Abre a tarefa para tentar de novo. Deslize para a esquerda para excluir.",
   "2e185af8a72e4ed3": "Envia quando o ambiente se reconectar. Abre a tarefa para edição. Deslize para a esquerda para excluir.",
   "26fd99e3d1c17e8b": "Rascunhos",
   "70989c70aca57392": "Não enviadas",
