@@ -29,7 +29,6 @@ import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
 import type { HtmlRenderSelectionReport } from "./HtmlRenderFrame";
 import { usePresence } from "~/hooks/usePresence";
-import { EASE_DRAWER, EASE_IN, prefersReducedMotion } from "~/lib/motion";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { cn } from "~/lib/utils";
 import { useGT } from "gt-react";
@@ -116,9 +115,10 @@ export function AssistantSelectionToolbar({
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
   const presence = usePresence(selection);
-  const presenceRef = presence.props.ref;
-  const setPresenceTarget = (node: HTMLButtonElement | null) => presenceRef(node);
-  const shown = presence.value !== null;
+  const setToolbar = (node: HTMLDivElement | null) => {
+    toolbarRef.current = node;
+    presence.props.ref(node);
+  };
   const view = useOwnerWindow();
   const portalContainer = usePortalContainer();
 
@@ -190,26 +190,6 @@ export function AssistantSelectionToolbar({
     toolbar.style.left = `${position.x}px`;
     toolbar.style.top = `${position.y}px`;
   }, [selection, view]);
-
-  // Each glass button animates itself: fading the toolbar would drop their backdrop blur. They
-  // share one timing, so presence waits on the first. Timing matches POPUP_MOTION_CLASS.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- runs the toolbar's Web Animations entrance or exit before paint and cancels it on cleanup
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current;
-    if (!shown || !toolbar || prefersReducedMotion()) return;
-    const hidden = { opacity: 0, scale: 0.98 };
-    const animations = Array.from(toolbar.children, (action) =>
-      presence.exiting
-        ? action.animate(hidden, { duration: 100, easing: EASE_IN, fill: "forwards" })
-        : action.animate([hidden, { opacity: 1, scale: 1 }], {
-            duration: 150,
-            easing: EASE_DRAWER,
-          }),
-    );
-    return () => {
-      for (const animation of animations) animation.cancel();
-    };
-  }, [shown, presence.exiting]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the working row can move the selection without a scroll or selectionchange
   useEffect(() => {
@@ -417,13 +397,17 @@ export function AssistantSelectionToolbar({
   };
   return createPortal(
     <div
-      ref={toolbarRef}
+      {...presence.props}
+      ref={setToolbar}
       role="toolbar"
       aria-label={gt`Selection actions`}
       inert={presence.exiting}
       data-selection-action=""
       // The expanded view of a render is a media dialog, which sits above the timeline's layer.
-      className={cn("fixed flex flex-wrap gap-1", expanded ? "z-[70]" : "z-50")}
+      className={cn(
+        "dropdown-glass fixed flex origin-top-left flex-wrap gap-0.5 rounded-lg p-0.5 text-popover-foreground shadow-xl shadow-black/25 transition-[opacity,scale] duration-150 ease-drawer data-enter:starting:scale-98 data-enter:starting:opacity-0 data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-100 data-ending-style:ease-in motion-reduce:transition-none",
+        expanded ? "z-[70]" : "z-50",
+      )}
       onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -434,30 +418,21 @@ export function AssistantSelectionToolbar({
       }}
     >
       <Button
-        ref={setPresenceTarget}
         data-assistant-cite-action={tooLong || presence.exiting ? "disabled" : "enabled"}
         type="button"
         size="xs"
-        variant="glass"
+        variant="ghost"
         disabled={tooLong}
         aria-label={
           tooLong ? gt`Selection is too long to annotate` : gt`Add annotation in composer`
         }
-        className="origin-top-left"
         onClick={cite}
       >
         <QuoteIcon aria-hidden="true" className="size-3.5" />
         {tooLong ? gt`Shorten selection` : gt`Add annotation`}
       </Button>
       {onAskInSideChat ? (
-        <Button
-          type="button"
-          size="xs"
-          variant="glass"
-          disabled={tooLong}
-          className="origin-top-left"
-          onClick={askInSideChat}
-        >
+        <Button type="button" size="xs" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
           <MessagesSquareIcon aria-hidden="true" className="size-3.5" />
           {gt`Ask in side chat`}
         </Button>
