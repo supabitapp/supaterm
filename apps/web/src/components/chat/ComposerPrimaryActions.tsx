@@ -280,7 +280,6 @@ export function ComposerStopButton(props: {
   );
 }
 
-/** Holds its width while hidden so the draft's first keystroke never moves the footer buttons. */
 export function ComposerShortcutCue({
   label,
   shortcut,
