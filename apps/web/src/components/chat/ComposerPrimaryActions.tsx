@@ -280,13 +280,16 @@ export function ComposerStopButton(props: {
   );
 }
 
+/** Holds its width while hidden so the draft's first keystroke never moves the footer buttons. */
 export function ComposerShortcutCue({
   label,
   shortcut,
+  visible,
   onClick,
 }: {
   label: string;
   shortcut: string;
+  visible: boolean;
   onClick?: () => void;
 }) {
   const cue = (
@@ -295,8 +298,10 @@ export function ComposerShortcutCue({
       <Kbd variant="raised">{shortcut}</Kbd>
     </>
   );
-  const className =
-    "hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground pointer-fine:inline-flex";
+  const className = cn(
+    "hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground transition-[opacity,visibility] duration-150 ease-out pointer-fine:inline-flex motion-reduce:transition-none",
+    !visible && "invisible opacity-0",
+  );
   return onClick ? (
     <button
       type="button"
@@ -385,8 +390,32 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     );
   }
 
+  const shortcuts = composerSendShortcutLabels({
+    keybindings,
+    platform: navigator.platform,
+    isDraftThread,
+    isRunning,
+    sendShortcut,
+    hasMultilinePrompt,
+    isSoftwareKeyboardOpen,
+  });
+  const alternateShortcut =
+    !compact && !isSoftwareKeyboardOpen && isRunning && canSteer ? shortcuts.alternate : undefined;
+  const alternateCue = alternateShortcut ? (
+    <ComposerShortcutCue
+      label={m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)])}
+      shortcut={alternateShortcut}
+      visible={!disabled && (action.kind === "queue" || action.kind === "steer")}
+    />
+  ) : null;
+
   if (action.kind === "stop") {
-    return renderStopGenerationButton(false);
+    return (
+      <>
+        {alternateCue}
+        {renderStopGenerationButton(false)}
+      </>
+    );
   }
 
   const showResume = action.kind === "resume";
@@ -403,23 +432,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
               : gt`Submitting message`
             : null));
 
-  const shortcuts = composerSendShortcutLabels({
-    keybindings,
-    platform: navigator.platform,
-    isDraftThread,
-    isRunning,
-    sendShortcut,
-    hasMultilinePrompt,
-    isSoftwareKeyboardOpen,
-  });
-  const alternateShortcut =
-    !compact &&
-    !disabled &&
-    !isSoftwareKeyboardOpen &&
-    canSteer &&
-    (action.kind === "queue" || action.kind === "steer")
-      ? shortcuts.alternate
-      : null;
   const sendButton = (
     <ComposerSendButton
       type={showResume ? "button" : "submit"}
@@ -442,12 +454,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
 
   return (
     <>
-      {alternateShortcut ? (
-        <ComposerShortcutCue
-          label={m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)])}
-          shortcut={alternateShortcut}
-        />
-      ) : null}
+      {alternateCue}
       {action.stop === "none" ? null : renderStopGenerationButton(false)}
       <Tooltip key="submit">
         <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
