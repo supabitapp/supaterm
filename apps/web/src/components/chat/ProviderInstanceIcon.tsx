@@ -146,7 +146,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
         <span
           className={cn(
             BADGE_CLASS_NAME,
-            "-top-1 -right-1.25 h-2.5 min-w-2.5 bg-card text-5xs text-muted-foreground tabular-nums",
+            "pointer-events-auto -top-1 -right-1.25 h-2.5 min-w-2.5 bg-card text-5xs text-muted-foreground tabular-nums",
           )}
           style={{ borderColor: indicatorBackground }}
           aria-hidden
