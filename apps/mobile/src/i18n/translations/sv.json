@@ -10686,6 +10686,16 @@
   "0b89d7a92fa4d815": "Kasta röstmeddelandet?",
   "ddbf031866b1f558": "Inspelningen tas bort.",
   "09499740d3b47159": "Kasta",
+  "f8940803695dc4f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Transkriberar röstmeddelande, ", ["count"], " sekund"],
+        "other": ["Transkriberar röstmeddelande, ", ["count"], " sekunder"]
+      }
+    ]
+  ],
   "31e9bdf4cceaa137": [
     [
       "count",
@@ -10698,6 +10708,7 @@
   ],
   "d682717e6913528e": "Försök skicka igen",
   "ae5be1c681a30278": "Kasta röstmeddelande",
+  "3a3db578eb715382": "Transkriberar…",
   "7f39645a27bede7d": "Röstmeddelande",
   "870b48c4ace8376f": ["Avbröt kloningen av ", ["name"]],
   "0d56a11efaf66ce6": ["Det gick inte att klona ", ["name"]],

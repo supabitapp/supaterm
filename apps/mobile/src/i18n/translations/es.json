@@ -10758,6 +10758,16 @@
   "0b89d7a92fa4d815": "¿Descartar el mensaje de voz?",
   "ddbf031866b1f558": "Se eliminará la grabación.",
   "09499740d3b47159": "Descartar",
+  "f8940803695dc4f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Transcribiendo mensaje de voz, ", ["count"], " segundo"],
+        "other": ["Transcribiendo mensaje de voz, ", ["count"], " segundos"]
+      }
+    ]
+  ],
   "31e9bdf4cceaa137": [
     [
       "count",
@@ -10770,6 +10780,7 @@
   ],
   "d682717e6913528e": "Volver a intentar enviar",
   "ae5be1c681a30278": "Descartar mensaje de voz",
+  "3a3db578eb715382": "Transcribiendo…",
   "7f39645a27bede7d": "Mensaje de voz",
   "870b48c4ace8376f": ["Se canceló la clonación de ", ["name"]],
   "0d56a11efaf66ce6": ["No se pudo clonar ", ["name"]],

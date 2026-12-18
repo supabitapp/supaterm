@@ -116,6 +116,7 @@ import {
   editingQueuedMessageIdsAtom,
   retryingQueuedMessageIdsAtom,
   threadOutboxShellStatusesAtom,
+  transcribingQueuedMessageIdsAtom,
 } from "./use-thread-outbox";
 import { clearThreadComposerError, setThreadComposerError } from "./thread-composer-error";
 import { workspaceConnections } from "./workspace";
@@ -192,6 +193,17 @@ function setQueuedMessageRetrying(queuedMessageId: MessageId, retrying: boolean)
   appAtomRegistry.set(
     retryingQueuedMessageIdsAtom,
     retrying ? { ...others, [queuedMessageId]: true } : others,
+  );
+}
+
+function setQueuedMessageTranscribing(queuedMessageId: MessageId, transcribing: boolean): void {
+  const { [queuedMessageId]: current, ...others } = appAtomRegistry.get(
+    transcribingQueuedMessageIdsAtom,
+  );
+  if ((current === true) === transcribing) return;
+  appAtomRegistry.set(
+    transcribingQueuedMessageIdsAtom,
+    transcribing ? { ...others, [queuedMessageId]: true } : others,
   );
 }
 
@@ -755,14 +767,19 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
       queuedVoiceRecordingFile(queuedMessage.messageId, voice),
     );
     const outcome = file.exists
-      ? yield* Effect.promise(async (signal) => {
-          try {
-            const prepared = await transcriber.prepare({ signal });
-            return { transcript: await prepared.transcribe(file.uri, { signal }) };
-          } catch (error) {
-            return { error };
-          }
-        }).pipe(Semaphore.withPermit(queuedVoiceTranscription))
+      ? yield* Effect.sync(() => setQueuedMessageTranscribing(queuedMessage.messageId, true)).pipe(
+          Effect.andThen(
+            Effect.promise(async (signal) => {
+              try {
+                const prepared = await transcriber.prepare({ signal });
+                return { transcript: await prepared.transcribe(file.uri, { signal }) };
+              } catch (error) {
+                return { error };
+              }
+            }),
+          ),
+          Semaphore.withPermit(queuedVoiceTranscription),
+        )
       : {
           error: new VoiceTranscriptionError({
             code: "unavailable",
@@ -795,6 +812,11 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
     ).pipe(Effect.catch(() => retryDelivery));
     if (updated && step.step === "transcribed") void releaseUnusedQueuedVoiceRecordings();
   },
+  (effect, queuedMessage) =>
+    Effect.ensuring(
+      effect,
+      Effect.sync(() => setQueuedMessageTranscribing(queuedMessage.messageId, false)),
+    ),
 );
 
 // Everything delivery decides from. Each queued environment's session is read

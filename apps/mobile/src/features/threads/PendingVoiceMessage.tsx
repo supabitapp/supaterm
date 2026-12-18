@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { MessageId } from "@supaterm/contracts";
 import { msg, part, plural, T, useGT, useMessages, type M } from "gt-react-native";
 import { Pressable, View, type ColorValue } from "react-native";
 
@@ -9,14 +11,23 @@ import { currentVoiceDestination } from "../voice-input/voiceDestination";
 import { retryHeldThreadOutboxMessage, threadOutboxRevision } from "../../state/thread-outbox";
 import type { QueuedThreadMessage, QueuedVoiceRecording } from "../../state/thread-outbox-model";
 import { removeThreadOutboxMessage } from "../../state/thread-outbox-removal";
+import { transcribingQueuedMessageIdsAtom } from "../../state/use-thread-outbox";
 
-export function PendingVoiceMessageBody(props: { readonly voice: QueuedVoiceRecording }) {
+export function PendingVoiceMessageBody(props: {
+  readonly messageId: MessageId;
+  readonly voice: QueuedVoiceRecording;
+}) {
   const gt = useGT();
+  const transcribing = useAtomValue(transcribingQueuedMessageIdsAtom)[props.messageId] === true;
   const seconds = Math.max(1, Math.round(props.voice.durationMs / 1000));
   return (
     <View
       accessible
-      accessibilityLabel={gt`${plural({ count: seconds }, { one: part`Voice message, ${{ count: seconds }} second`, other: part`Voice message, ${{ count: seconds }} seconds` })}`}
+      accessibilityLabel={
+        transcribing
+          ? gt`${plural({ count: seconds }, { one: part`Transcribing voice message, ${{ count: seconds }} second`, other: part`Transcribing voice message, ${{ count: seconds }} seconds` })}`
+          : gt`${plural({ count: seconds }, { one: part`Voice message, ${{ count: seconds }} second`, other: part`Voice message, ${{ count: seconds }} seconds` })}`
+      }
       className="flex-row items-center gap-2"
     >
       <SymbolView
@@ -26,8 +37,8 @@ export function PendingVoiceMessageBody(props: { readonly voice: QueuedVoiceReco
         tintColorClassName="accent-user-bubble-foreground-muted"
         type="monochrome"
       />
-      <Text className="font-supaterm-medium text-sm text-user-bubble-foreground">
-        <T>Voice message</T>
+      <Text className="shrink font-supaterm-medium text-sm text-user-bubble-foreground">
+        {transcribing ? <T>Transcribing…</T> : <T>Voice message</T>}
       </Text>
       <DictationElapsedTime className="text-user-bubble-foreground-muted" seconds={seconds} />
     </View>

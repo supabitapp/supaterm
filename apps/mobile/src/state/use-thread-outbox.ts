@@ -36,6 +36,11 @@ export const dispatchingQueuedMessageIdsAtom = Atom.make<
   Readonly<Partial<Record<MessageId, true>>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:dispatching-message-ids"));
 
+/** Recordings from the moment the transcriber starts on them until their transcript is saved. */
+export const transcribingQueuedMessageIdsAtom = Atom.make<
+  Readonly<Partial<Record<MessageId, true>>>
+>({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:transcribing-message-ids"));
+
 /** Messages waiting out a retry backoff, which can repeat for as long as the failure lasts. */
 export const retryingQueuedMessageIdsAtom = Atom.make<Readonly<Partial<Record<MessageId, true>>>>(
   {},

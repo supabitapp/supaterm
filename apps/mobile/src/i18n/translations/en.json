@@ -10634,6 +10634,16 @@
   "0b89d7a92fa4d815": "Discard voice message?",
   "ddbf031866b1f558": "The recording will be deleted.",
   "09499740d3b47159": "Discard",
+  "f8940803695dc4f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Transcribing voice message, ", ["count"], " second"],
+        "other": ["Transcribing voice message, ", ["count"], " seconds"]
+      }
+    ]
+  ],
   "31e9bdf4cceaa137": [
     [
       "count",
@@ -10646,6 +10656,7 @@
   ],
   "d682717e6913528e": "Try sending again",
   "ae5be1c681a30278": "Discard voice message",
+  "3a3db578eb715382": "Transcribing…",
   "7f39645a27bede7d": "Voice message",
   "870b48c4ace8376f": ["Cancelled cloning ", ["name"]],
   "0d56a11efaf66ce6": ["Failed to clone ", ["name"]],

@@ -10789,6 +10789,16 @@
   "0b89d7a92fa4d815": "Abandonner le message vocal ?",
   "ddbf031866b1f558": "L’enregistrement sera supprimé.",
   "09499740d3b47159": "Abandonner",
+  "f8940803695dc4f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Transcription du message vocal, ", ["count"], " seconde"],
+        "other": ["Transcription du message vocal, ", ["count"], " secondes"]
+      }
+    ]
+  ],
   "31e9bdf4cceaa137": [
     [
       "count",
@@ -10801,6 +10811,7 @@
   ],
   "d682717e6913528e": "Réessayer l’envoi",
   "ae5be1c681a30278": "Abandonner le message vocal",
+  "3a3db578eb715382": "Transcription…",
   "7f39645a27bede7d": "Message vocal",
   "870b48c4ace8376f": ["Clonage de ", ["name"], " annulé"],
   "0d56a11efaf66ce6": ["Échec du clonage de ", ["name"]],
