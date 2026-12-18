@@ -22,7 +22,9 @@ public class SupatermVoiceTranscriptionModule: Module {
 
     AsyncFunction("transcribeWithAppleSpeech") { (uri: URL, locale: String) async throws -> String in
       guard #available(iOS 26, *) else { throw CocoaError(.featureUnsupported) }
-      return try await AppleSpeechEngine.transcribe(locale, file: uri)
+      let isolated = NoiseIsolation.isolatedCopy(of: uri)
+      defer { if let isolated { try? FileManager.default.removeItem(at: isolated) } }
+      return try await AppleSpeechEngine.transcribe(locale, file: isolated ?? uri)
     }
 
     AsyncFunction("decodeRecording") { (uri: URL) throws -> Data in
