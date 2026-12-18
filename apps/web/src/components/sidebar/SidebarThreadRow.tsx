@@ -297,12 +297,14 @@ export function SidebarThreadProviderIcon(props: {
   thread: SidebarThreadSummary;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
 }) {
+  const gt = useGT();
   const currentEntry =
     props.providerEntryByInstanceId.get(
       props.thread.runtime?.providerInstanceId ?? props.thread.modelSelection.instanceId,
     ) ?? null;
   if (currentEntry === null) return null;
-  return (
+  const previous = resolveThreadPreviousProviders(props.thread);
+  const icon = (
     <ProviderInstanceIcon
       driverKind={currentEntry.driverKind}
       displayName={currentEntry.displayName}
@@ -310,10 +312,32 @@ export function SidebarThreadProviderIcon(props: {
       acpRegistryAgentId={currentEntry.acpRegistryAgentId}
       acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
       showBadge={shouldShowInstanceBadge(currentEntry, props.providerEntryByInstanceId.values())}
-      handoffCount={resolveThreadPreviousProviders(props.thread).length}
+      handoffCount={previous.length}
       size="compact"
       iconClassName="opacity-60"
     />
+  );
+  if (previous.length === 0) return icon;
+  const providers = previous
+    .map((instanceId) => props.providerEntryByInstanceId.get(instanceId)?.displayName ?? instanceId)
+    .join(", ");
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={gt`Handed off from ${{ providers }}`}
+          className="inline-flex shrink-0 items-center"
+        />
+      }
+      label={
+        <T>
+          Handed off from <Var>{providers}</Var>
+        </T>
+      }
+    >
+      {icon}
+    </SharedTooltipTrigger>
   );
 }
 
