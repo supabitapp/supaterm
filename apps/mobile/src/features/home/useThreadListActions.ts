@@ -5,6 +5,8 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze, effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
+import { threadRuntimeBlocksDone } from "@supaterm/client-runtime/state/models";
+import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
@@ -324,6 +326,9 @@ export function useThreadListActions(): {
   const deleteMutation = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const markDoneMutation = useAtomCommand(threadEnvironment.markDone, { reportFailure: false });
   const reopenMutation = useAtomCommand(threadEnvironment.reopen, { reportFailure: false });
+  const interruptTurnMutation = useAtomCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const snoozeMutation = useAtomCommand(threadEnvironment.snooze, { reportFailure: false });
   const unsnoozeMutation = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
   const pinMutation = useAtomCommand(threadEnvironment.pin, { reportFailure: false });
@@ -496,7 +501,7 @@ export function useThreadListActions(): {
       ? thread.snoozedUntil
       : null,
   });
-  const markThreadDone = async (thread: EnvironmentThreadShell) => {
+  const commitMarkThreadDone = async (thread: EnvironmentThreadShell) => {
     const key = scopedThreadKey(thread.environmentId, thread.id);
     const plan = ThreadUndo.planThreadUndo("mark-done", undoSnapshot(thread));
     const sequence = ThreadUndo.nextSequence();
@@ -511,6 +516,55 @@ export function useThreadListActions(): {
       else claim.finish();
     }
     return succeeded;
+  };
+  const stopAndMarkThreadDone = async (confirmed: EnvironmentThreadShell) => {
+    const thread = liveThread(confirmed);
+    const runId = confirmed.runtime?.activeRunId ?? null;
+    if (
+      !threadRuntimeBlocksDone(thread.runtime) ||
+      (thread.runtime?.activeRunId ?? null) !== runId
+    ) {
+      return commitMarkThreadDone(thread);
+    }
+    const stopped = await interruptTurnMutation({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, ...(runId === null ? {} : { runId }) },
+    });
+    if (stopped._tag === "Failure") {
+      Dialog.alert(
+        m(msg("Could not stop thread")),
+        causeErrorText(stopped.cause, m(msg("The thread could not be stopped.")), m),
+      );
+      return false;
+    }
+    await waitForAtomValue({
+      registry: appAtomRegistry,
+      atom: environmentThreadShells.threadShellAtom(
+        scopeThreadRef(thread.environmentId, thread.id),
+      ),
+      predicate: (shell) => shell === null || !threadRuntimeBlocksDone(shell.runtime),
+      timeoutMs: 20_000,
+    });
+    return commitMarkThreadDone(liveThread(thread));
+  };
+  const markThreadDone = (thread: EnvironmentThreadShell) => {
+    if (
+      !threadRuntimeBlocksDone(thread.runtime) ||
+      thread.runtime?.status === "queued" ||
+      !hasThreadOperationPermission(thread)
+    ) {
+      return commitMarkThreadDone(thread);
+    }
+    return new Promise<boolean>((resolve) => {
+      void Dialog.confirm({
+        title: m(msg("Stop and mark as Done?")),
+        message: m(msg("This thread is still running. Stopping it ends the current turn.")),
+        confirmText: m(msg("Stop and mark as Done")),
+        destructive: true,
+        onConfirm: () => resolve(stopAndMarkThreadDone(thread)),
+        onCancel: () => resolve(false),
+      });
+    });
   };
   const snoozeThread = async (thread: EnvironmentThreadShell, snoozedUntil: string) => {
     if (!checkThreadOperationPermission(m, thread, m(msg("Could not snooze thread")), true)) {

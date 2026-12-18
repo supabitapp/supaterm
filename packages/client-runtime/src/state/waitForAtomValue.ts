@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers -- Promise-based waiter for imperative client callers, outside an Effect runtime.
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 export async function waitForAtomValue<A>(input: {
