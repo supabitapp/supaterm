@@ -160,33 +160,26 @@ struct InstallerView: View {
   @ObservedObject var installer: Installer
 
   var body: some View {
-    HStack(alignment: .top, spacing: 20) {
-      BoltMark(mood: mood, height: 64)
-        .background {
-          RadialGradient(colors: [Color(hex: "#202f4a"), .clear], center: .center, startRadius: 0, endRadius: 220)
-            .frame(width: 520, height: 320)
-        }
-      VStack(alignment: .leading, spacing: 10) {
-        Text(title)
-          .font(.title3.weight(.semibold))
-        content
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
+    VStack(spacing: 0) {
+      StrikingIcon(striking: striking, side: 80)
+      Text(title)
+        .font(.system(size: 15, weight: .semibold))
+        .multilineTextAlignment(.center)
+        .padding(.top, 8)
+      content
+        .padding(.top, 16)
     }
-    .padding(.horizontal, 24)
-    .padding(.top, 36)
-    .padding(.bottom, 20)
-    .frame(width: 480)
-    .background(Color(hex: "#1d1e22"))
-    .preferredColorScheme(.dark)
+    .padding(.horizontal, 32)
+    .padding(.top, 28)
+    .padding(.bottom, 24)
+    .frame(width: 380)
     .onAppear { installer.start() }
   }
 
-  private var mood: BoltMark.Mood {
+  private var striking: Bool {
     switch installer.phase {
-    case .failed: .error
-    case .installed, .waitingForQuit: .idle
-    case .preparing, .downloading, .verifying, .installing, .opening: .thinking
+    case .preparing, .downloading, .verifying, .installing, .opening: true
+    case .waitingForQuit, .installed, .failed: false
     }
   }
 
@@ -195,80 +188,91 @@ struct InstallerView: View {
     case .waitingForQuit: "Quit Supaterm to continue"
     case .installed: "Supaterm is installed"
     case .failed: "Supaterm wasn't installed"
-    case .preparing, .downloading, .verifying, .installing, .opening: "Installing Supaterm…"
+    case .preparing, .downloading, .verifying, .installing, .opening: "Installing Supaterm"
     }
   }
 
   @ViewBuilder
   private var content: some View {
     switch installer.phase {
-    case let .downloading(progress):
-      DownloadBar(fraction: Double(progress.received) / Double(progress.total))
-      detail(downloadSummary(progress))
+    case .preparing:
+      progress(0, "Finding the latest version")
+    case let .downloading(download):
+      progress(
+        Double(download.received) / Double(download.total),
+        "v\(download.version) · \(bytes(download.received)) of \(bytes(download.total))",
+        pace(download)
+      )
+    case .verifying:
+      progress(1, "Checking the download")
+    case let .installing(destination):
+      progress(1, "Installing to \(destination.deletingLastPathComponent().path)")
+    case .opening:
+      progress(1, "Opening Supaterm")
     case .waitingForQuit:
-      detail("Supaterm is open. Quit it so the new version can replace it.")
-      actions {
-        Button("Cancel") { NSApp.terminate(nil) }
-        Button("Quit Supaterm") { installer.quitRunningCopies() }
+      outcome("The running copy has to close first.") {
+        action("Cancel") { NSApp.terminate(nil) }
+          .keyboardShortcut(.cancelAction)
+        action("Quit Supaterm") { installer.quitRunningCopies() }
           .keyboardShortcut(.defaultAction)
       }
     case let .installed(destination):
-      detail("Open it from \(destination.deletingLastPathComponent().path).")
-      actions {
-        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([destination]) }
-        Button("Done") { installer.finish() }
+      outcome("Open it from \(destination.deletingLastPathComponent().path).") {
+        action("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([destination]) }
+        action("Done") { installer.finish() }
           .keyboardShortcut(.defaultAction)
       }
     case let .failed(message):
-      detail(message)
-      actions {
-        Button("Download Manually") {
+      outcome(message) {
+        action("Download Manually") {
           NSWorkspace.shared.open(ReleaseFeed.releasesURL.appending(path: "latest"))
         }
-        Button("Try Again") { installer.start() }
+        action("Try Again") { installer.start() }
           .keyboardShortcut(.defaultAction)
       }
-    case .preparing:
-      busy("Finding the latest version")
-    case .verifying:
-      busy("Checking the download")
-    case let .installing(destination):
-      busy("Installing to \(destination.deletingLastPathComponent().path)")
-    case .opening:
-      busy("Opening Supaterm")
     }
   }
 
-  @ViewBuilder
-  private func busy(_ text: String) -> some View {
-    ProgressView()
-      .progressViewStyle(.linear)
-    detail(text)
-  }
-
-  private func detail(_ text: String) -> some View {
-    Text(text)
+  private func progress(_ fraction: Double, _ status: String, _ pace: String = "") -> some View {
+    VStack(spacing: 8) {
+      DownloadBar(fraction: fraction)
+      HStack(alignment: .firstTextBaseline) {
+        Text(status)
+          .lineLimit(1)
+          .truncationMode(.middle)
+        Spacer(minLength: 12)
+        Text(pace)
+      }
+      .font(.system(size: 12))
       .foregroundStyle(.secondary)
       .monospacedDigit()
-      .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private func actions(@ViewBuilder _ buttons: () -> some View) -> some View {
-    HStack {
-      Spacer()
-      buttons()
     }
-    .padding(.top, 4)
   }
 
-  private func downloadSummary(_ progress: Installer.DownloadProgress) -> String {
-    let version = "v\(progress.version)"
-    let sizes = "\(bytes(progress.received)) of \(bytes(progress.total))"
-    guard let rate = progress.bytesPerSecond, rate > 0 else { return "\(version) • \(sizes)" }
-    let remaining = Self.timeRemaining.string(from: Double(progress.total - progress.received) / rate) ?? ""
-    return [version, "\(bytes(Int64(rate)))/s", sizes, remaining]
-      .filter { !$0.isEmpty }
-      .joined(separator: " • ")
+  private func outcome(_ text: String, @ViewBuilder actions: () -> some View) -> some View {
+    VStack(spacing: 20) {
+      Text(text)
+        .font(.system(size: 13))
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 8) { actions() }
+        .controlSize(.large)
+    }
+  }
+
+  private func action(_ title: String, _ perform: @escaping () -> Void) -> some View {
+    Button(action: perform) {
+      Text(title).frame(maxWidth: .infinity)
+    }
+  }
+
+  private func pace(_ download: Installer.DownloadProgress) -> String {
+    guard let rate = download.bytesPerSecond, rate > 0 else { return "" }
+    let remaining = Self.timeRemaining.string(from: Double(download.total - download.received) / rate)
+    return ["\(bytes(Int64(rate)))/s", remaining.map { "\($0) left" }]
+      .compactMap(\.self)
+      .joined(separator: " · ")
   }
 
   private func bytes(_ count: Int64) -> String {
@@ -293,14 +297,14 @@ struct DownloadBar: View {
   var body: some View {
     GeometryReader { geometry in
       Capsule()
-        .fill(Color.primary.opacity(0.05))
+        .fill(Color.primary.opacity(0.1))
         .overlay(alignment: .leading) {
           Capsule()
-            .fill(activeState == .inactive ? Color(nsColor: .tertiaryLabelColor) : Color.accentColor)
+            .fill(activeState == .inactive ? Color(nsColor: .tertiaryLabelColor) : Color.primary)
             .frame(width: geometry.size.width * fraction)
         }
     }
-    .frame(height: 8)
+    .frame(height: 4)
     .accessibilityRepresentation { ProgressView(value: fraction) }
   }
 }

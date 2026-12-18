@@ -57,6 +57,18 @@ export function placeInTile(
   return tile;
 }
 
+/** Where B's 1000-unit frame lands in a `size` square tile, as macOS places the icon. */
+export function boltInTile(size: number) {
+  const unit = (size * BODY) / KEYCAP_VIEW.size;
+  const scale = (unit * ICON_BOLT.height) / BOLT_GRID.height;
+  const inset = (size * (1 - BODY)) / 2;
+  return {
+    originX: inset + (ICON_BOLT.centerX - KEYCAP_VIEW.x) * unit - 500 * scale,
+    originY: inset + (ICON_BOLT.centerY - KEYCAP_VIEW.y) * unit - 500 * scale,
+    scale,
+  };
+}
+
 /** The icon's layers the launch frames are drawn from: what B sits on, and the edge over it. */
 export const LAUNCH_ICON_LAYERS = [
   "housing",
@@ -91,12 +103,7 @@ export function makeLaunchIconFrames(
     (layer[o + ch] ?? 0) + under * (1 - (layer[o + 3] ?? 0) / 255);
 
   // B's frame in the tile, with room for its pixels to swell and its far glow to fade out.
-  const unit = (size * BODY) / KEYCAP_VIEW.size;
-  const scale = (unit * ICON_BOLT.height) / BOLT_GRID.height;
-  const originX =
-    (size * (1 - BODY)) / 2 + (ICON_BOLT.centerX - KEYCAP_VIEW.x) * unit - 500 * scale;
-  const originY =
-    (size * (1 - BODY)) / 2 + (ICON_BOLT.centerY - KEYCAP_VIEW.y) * unit - 500 * scale;
+  const { originX, originY, scale } = boltInTile(size);
   const margin = 3 * BOLT_GRID.pitch + 3 * glowBlurs(BOLT_SHAPE).far;
   const clampToTile = (value: number) => Math.min(size, Math.max(0, value));
   const left = clampToTile(Math.floor(originX + (BOLT_GRID.left - margin) * scale));
