@@ -4,18 +4,19 @@ import AudioToolbox
 enum NoiseIsolation {
   private static let noisySpreadDecibels: Float = 28
   private static let wetDryMixPercent: AudioUnitParameterValue = 50
+  private static let minimumSeconds: Double = 0.5
+  private static let windowsPerSecond: Double = 50
+  // AUSoundIsolation reports zero latency yet delays its output by about 56 ms.
+  private static let renderPaddingSeconds: Double = 0.25
 
   static func isolatedCopy(of url: URL) -> URL? {
-    guard let source = try? AVAudioFile(forReading: url),
-      let buffer = AVAudioPCMBuffer(
-        pcmFormat: source.processingFormat, frameCapacity: AVAudioFrameCount(source.length)),
-      (try? source.read(into: buffer)) != nil,
-      isNoisy(buffer)
-    else { return nil }
+    guard let source = try? AVAudioFile(forReading: url), (try? isNoisy(source)) == true else {
+      return nil
+    }
     let target = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString).appendingPathExtension("caf")
     do {
-      try isolate(buffer, to: target)
+      try isolate(source, to: target)
       return target
     } catch {
       try? FileManager.default.removeItem(at: target)
@@ -23,23 +24,32 @@ enum NoiseIsolation {
     }
   }
 
-  private static func isNoisy(_ buffer: AVAudioPCMBuffer) -> Bool {
-    guard let channel = buffer.floatChannelData?[0] else { return false }
-    let samples = UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))
-    let window = Int(buffer.format.sampleRate / 50)
-    let windows = samples.count / window
-    guard windows >= 25 else { return false }
-    let levels = (0..<windows).map { index in
-      let energy = samples[(index * window)..<((index + 1) * window)].reduce(0) { $0 + $1 * $1 }
-      return (energy / Float(window)).squareRoot() + 1e-9
-    }.sorted()
-    let floor = levels[windows / 10]
-    let speech = levels[windows * 95 / 100]
-    return 20 * log10(speech / floor) < noisySpreadDecibels
+  private static func isNoisy(_ source: AVAudioFile) throws -> Bool {
+    let format = source.processingFormat
+    let window = Int(format.sampleRate / windowsPerSecond)
+    guard Double(source.length) >= minimumSeconds * format.sampleRate,
+      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(window * 64)),
+      let channels = buffer.floatChannelData
+    else { return false }
+    var energies: [Float] = []
+    while source.framePosition < source.length {
+      try source.read(into: buffer)
+      for start in stride(from: 0, through: Int(buffer.frameLength) - window, by: window) {
+        energies.append(
+          (0..<Int(format.channelCount)).reduce(0) { total, channel in
+            UnsafeBufferPointer(start: channels[channel] + start, count: window)
+              .reduce(total) { $0 + $1 * $1 }
+          })
+      }
+    }
+    energies.sort()
+    let floor = energies[energies.count / 10]
+    let speech = energies[energies.count * 95 / 100]
+    return speech < floor * pow(10, noisySpreadDecibels / 10)
   }
 
-  private static func isolate(_ buffer: AVAudioPCMBuffer, to target: URL) throws {
-    let format = buffer.format
+  private static func isolate(_ source: AVAudioFile, to target: URL) throws {
+    let format = source.processingFormat
     let engine = AVAudioEngine()
     let player = AVAudioPlayerNode()
     let isolation = AVAudioUnitEffect(
@@ -61,7 +71,8 @@ enum NoiseIsolation {
     try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
     try engine.start()
     defer { engine.stop() }
-    player.scheduleBuffer(buffer)
+    source.framePosition = 0
+    player.scheduleFile(source, at: nil)
     player.play()
     var settings = format.settings
     settings[AVLinearPCMIsNonInterleaved] = false
@@ -70,8 +81,7 @@ enum NoiseIsolation {
       let chunk = AVAudioPCMBuffer(
         pcmFormat: engine.manualRenderingFormat, frameCapacity: engine.manualRenderingMaximumFrameCount)
     else { throw CocoaError(.fileWriteUnknown) }
-    let latency = AVAudioFramePosition((isolation.auAudioUnit.latency + 0.1) * format.sampleRate)
-    let end = AVAudioFramePosition(buffer.frameLength) + latency
+    let end = source.length + AVAudioFramePosition(renderPaddingSeconds * format.sampleRate)
     while engine.manualRenderingSampleTime < end {
       let frames = AVAudioFrameCount(
         min(end - engine.manualRenderingSampleTime, AVAudioFramePosition(chunk.frameCapacity)))
