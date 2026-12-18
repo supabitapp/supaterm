@@ -119,7 +119,7 @@ export function sheetRoute(options: SheetRouteOptions): AppScreenOptions {
     ...shared,
     presentation: "formSheet",
     sheetPrefersHorizontalBars: true,
-    sheetGrabberVisible: true,
+    sheetGrabberVisible: options.detent !== "full",
     sheetAllowedDetents:
       Platform.OS === "android" && options.androidFit ? "fitToContents" : sheetDetents(options),
     ...(Platform.OS === "android" ? { sheetCornerRadius: 28 } : undefined),

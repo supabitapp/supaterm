@@ -213,7 +213,7 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
   const reviewerSearch: AppBarSearch | undefined = listCandidates
     ? {
         mode: "inline",
-        compactToolbar: true,
+        placement: "toolbar",
         value: query,
         onChangeText: search,
         placeholder: gt`Search reviewers`,

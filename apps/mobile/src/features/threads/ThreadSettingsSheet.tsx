@@ -1241,6 +1241,7 @@ type ThreadSettingsPickerStackParams = {
 };
 
 type ThreadSettingsPickerPresentation = {
+  readonly searchPlacement?: AppBarSearch["placement"];
   readonly onClose: () => void;
 };
 
@@ -1271,7 +1272,7 @@ function ThreadSettingsModelsScreen() {
     placeholder: gt`Find a model`,
     clearAccessibilityLabel: gt`Clear model search`,
     mode: "inline",
-    compactToolbar: true,
+    placement: presentation.searchPlacement ?? "toolbar",
   };
   const searchToolbarInset = useSearchToolbarInset(search);
   return (
@@ -1367,12 +1368,9 @@ function ThreadSettingsChoiceScreen() {
 function ThreadSettingsPickerNavigator(props: ThreadSettingsPickerPresentation) {
   const gt = useGT();
   const screenOptions = useSheetStackOptions();
-  const presentation = {
-    onClose: props.onClose,
-  };
 
   return (
-    <ThreadSettingsPickerPresentationContext.Provider value={presentation}>
+    <ThreadSettingsPickerPresentationContext.Provider value={props}>
       <ThreadSettingsPickerStack.Navigator
         initialRouteName="ThreadSettingsModels"
         screenOptions={screenOptions}
@@ -1397,10 +1395,13 @@ function ThreadSettingsPickerNavigator(props: ThreadSettingsPickerPresentation) 
   );
 }
 
-export function ThreadSettingsPickerScreen(props: ThreadSettingsSessionProps) {
+export function ThreadSettingsPickerScreen({
+  searchPlacement,
+  ...props
+}: ThreadSettingsSessionProps & ThreadSettingsPickerPresentation) {
   return (
     <ThreadSettingsSessionProvider {...props}>
-      <ThreadSettingsPickerNavigator onClose={props.onClose} />
+      <ThreadSettingsPickerNavigator onClose={props.onClose} searchPlacement={searchPlacement} />
     </ThreadSettingsSessionProvider>
   );
 }

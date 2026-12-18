@@ -60,7 +60,8 @@ export function useSearchToolbarInset(search: AppBarSearch | undefined): number 
   const { layout } = useAdaptiveWorkspaceLayout();
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
   return search !== undefined &&
-    (search.compactToolbar ?? !layout.usesSplitView) &&
+    search.placement !== "belowHeader" &&
+    (search.placement === "toolbar" || !layout.usesSplitView) &&
     usesNativeMailSearchToolbar
     ? NATIVE_MAIL_SEARCH_TOOLBAR_CONTENT_INSET
     : 0;

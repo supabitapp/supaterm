@@ -760,7 +760,7 @@ function TaskForm({
   return (
     <View className="gap-5">
       <View
-        className="gap-5"
+        className="gap-4"
         pointerEvents={saving ? "none" : "auto"}
         accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
@@ -1023,7 +1023,7 @@ function TaskForm({
         </SettingsSection>
 
         <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`}>
-          <View className="px-4 py-3">
+          <View className="px-4 py-2">
             <SegmentedControl
               size="comfortable"
               variant="card"

@@ -11,6 +11,7 @@ import { SettingsSidebarContext } from "./SettingsSection";
 import { openSettings } from "../settings-navigation";
 
 export function SettingsRow(props: {
+  readonly accessibilityLabel?: string;
   readonly disabled?: boolean;
   readonly icon: ComponentProps<typeof ListRow>["icon"];
   readonly label: string;
@@ -28,6 +29,9 @@ export function SettingsRow(props: {
     props.valuePosition === "below" ||
     (props.valuePosition === undefined && Platform.OS === "android");
   const content = {
+    accessibilityLabel: [props.accessibilityLabel ?? props.label, props.value]
+      .filter(Boolean)
+      .join(", "),
     icon: props.icon,
     label: props.label,
     description: valueBelow ? props.value : undefined,
@@ -49,7 +53,7 @@ export function SettingsRow(props: {
     return (
       <RowPressable
         accessibilityRole="button"
-        accessibilityLabel={[props.label, props.value].filter(Boolean).join(", ")}
+        accessibilityLabel={content.accessibilityLabel}
         accessibilityState={{ disabled: Boolean(props.disabled), selected }}
         disabled={props.disabled}
         onPress={onPress}

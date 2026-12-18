@@ -110,11 +110,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         inputRef={searchState.inputRef}
         accessibilityLabel={searchLabel}
         clearAccessibilityLabel={search.clearAccessibilityLabel ?? gt`Clear search`}
-        placeholder={
-          search.compactToolbar
-            ? (search.compactPlaceholder ?? search.placeholder)
-            : search.placeholder
-        }
+        placeholder={search.placeholder}
         value={search.value}
         onChangeText={search.onChangeText}
         onSubmit={search.onSubmit}

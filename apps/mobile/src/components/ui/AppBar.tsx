@@ -8,7 +8,9 @@ import type {
 } from "react-native-screens";
 import { NavigationContext, NavigationRouteContext } from "@react-navigation/native";
 import { use, useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { View, type TextInputInstance } from "react-native";
+import { SearchField } from "./SearchField";
+import { useBarOverlap, useSearchToolbarInset } from "./useBarInset";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
 import { ScreenHeaderButton } from "./ScreenHeaderButton";
 import { NativeStackScreenOptions, useScreenOptionsWriter } from "../../native/StackHeader";
@@ -23,9 +25,8 @@ import {
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import type { AppBarMenu, AppBarMenuItem, AppBarProps } from "./AppBar.types";
+import type { AppBarMenu, AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
 import type { AppSymbolName } from "./AppSymbol";
-import { useNativeMailSearchToolbar } from "../../native/use-native-mail-search-toolbar";
 import { useControlTheme } from "./useControlTheme";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -108,8 +109,9 @@ export function AppBar(props: AppBarProps) {
           : null;
   const { themeVariables } = useAppearancePreferences();
   const { colors } = useControlTheme();
-  const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
-  const { search, menus } = props;
+  const { menus } = props;
+  const field = props.search?.placement === "belowHeader" ? props.search : undefined;
+  const search = field ? undefined : props.search;
   const menu = menus?.[0];
   const searchBarRef = useRef<SearchBarCommands>(null);
   const nativeSearchText = useRef(search?.value ?? "");
@@ -124,10 +126,7 @@ export function AppBar(props: AppBarProps) {
     nativeSearchText.current = text;
     search?.onChangeText(text);
   };
-  const compactSearch =
-    search !== undefined &&
-    (search.compactToolbar ?? !layout.usesSplitView) &&
-    usesNativeMailSearchToolbar;
+  const compactSearch = useSearchToolbarInset(search) > 0;
   const trailingMenus = compactSearch ? (menus?.slice(1) ?? []) : (menus ?? []);
   // The Duo's vertical bar never overflows: items that don't fit slide under the workspace tabs,
   // and a Live Activity pushes them down further. More than one tool shares one menu there.
@@ -212,7 +211,7 @@ export function AppBar(props: AppBarProps) {
                       createNativeMailSearchToolbarItem(
                         {
                           showsSearchDismissButton: true,
-                          placeholder: search.compactPlaceholder ?? search.placeholder,
+                          placeholder: search.placeholder,
                           onSearchTextChange: search.onChangeText,
                           searchTextChangeId: `${headerId}-search-text`,
                           ...(menu
@@ -340,12 +339,33 @@ export function AppBar(props: AppBarProps) {
           ) : null}
         </Toolbar>
       ) : null}
+      {field ? <AppBarSearchField search={field} /> : null}
       {duoBottomSearch ? (
         <Toolbar placement="bottom">
           <Toolbar.SearchBarSlot />
         </Toolbar>
       ) : null}
     </>
+  );
+}
+
+function AppBarSearchField({ search }: { readonly search: AppBarSearch }) {
+  const gt = useGT();
+  const inputRef = useRef<TextInputInstance>(null);
+  return (
+    <View className="flex-row px-4" style={{ paddingTop: useBarOverlap() }}>
+      <SearchField
+        inputRef={search.inputRef ?? inputRef}
+        autoFocus={false}
+        accessibilityLabel={search.accessibilityLabel ?? search.placeholder}
+        clearAccessibilityLabel={search.clearAccessibilityLabel ?? gt`Clear search`}
+        placeholder={search.placeholder}
+        value={search.value}
+        onChangeText={search.onChangeText}
+        onSubmit={search.onSubmit}
+        onClear={search.onClear}
+      />
+    </View>
   );
 }
 

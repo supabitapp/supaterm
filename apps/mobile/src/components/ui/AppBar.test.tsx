@@ -28,6 +28,8 @@ vi.mock("./Toolbar", () => {
   const Toolbar = () => null;
   return { Toolbar: Object.assign(Toolbar, { Button: () => null, Custom: () => null }) };
 });
+vi.mock("./SearchField", () => ({ SearchField: () => null }));
+vi.mock("./useBarInset", () => ({ useBarOverlap: () => 0, useSearchToolbarInset: () => 0 }));
 vi.mock("./AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("./nativeHeaderMenu.ios", () => ({ createNativeHeaderMenu: () => null }));
 vi.mock("./ScreenHeaderButton", () => ({ ScreenHeaderButton: () => null }));
@@ -36,9 +38,6 @@ vi.mock("../../native/NativeWorkspaceColumns", () => ({
   useNativeWorkspaceColumnsSupported: () => false,
 }));
 vi.mock("../../native/native-layout-metrics", () => ({ useDeviceType: () => "phone" }));
-vi.mock("../../native/use-native-mail-search-toolbar", () => ({
-  useNativeMailSearchToolbar: () => false,
-}));
 vi.mock("../../features/layout/AdaptiveWorkspaceLayout", () => ({
   useAdaptiveWorkspaceLayout: () => ({ layout: { usesSplitView: false } }),
 }));

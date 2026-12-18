@@ -52,7 +52,6 @@ function ArchivedThreadsHeader(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
   const hasCustomFilter = props.selectedEnvironmentId !== null || props.sortOrder !== "newest";
   return (
     <AppBar
@@ -62,9 +61,8 @@ function ArchivedThreadsHeader(props: {
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
         placeholder: gt`Search archived threads`,
-        compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
         mode: listSearchMode,
-        compactToolbar: width < 700,
+        placement: "belowHeader",
       }}
       menus={[
         {

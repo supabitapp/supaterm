@@ -1,5 +1,4 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { LegendList } from "@legendapp/list/react-native";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
@@ -44,11 +43,11 @@ export function SettingsOpenSourceLicensesRouteScreen() {
   const search = {
     value: query,
     onChangeText: setQuery,
+    placement: "belowHeader" as const,
     placeholder: gt`Search packages`,
     accessibilityLabel: gt`Search open-source licenses`,
     clearAccessibilityLabel: gt`Clear package search`,
   };
-  const searchInset = useSearchToolbarInset(search);
   const manifest = useMobileThirdPartyLicenses();
   const entries = manifest?.entries ?? [];
   const filteredEntries = filterThirdPartyLicenseEntries(entries, query, messages);
@@ -74,8 +73,7 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom:
-            searchInset + (Platform.OS === "ios" ? 18 : Math.max(insets.bottom, 18) + 18),
+          paddingBottom: Platform.OS === "ios" ? 18 : Math.max(insets.bottom, 18) + 18,
         }}
         contentInsetAdjustmentBehavior="automatic"
         data={filteredEntries}

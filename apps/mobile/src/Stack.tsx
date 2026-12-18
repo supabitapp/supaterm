@@ -363,7 +363,7 @@ const SETTINGS_SCREENS = {
   }),
   SettingsVoiceModels: createNativeStackScreen({
     screen: SettingsVoiceModelsRouteScreen,
-    options: SEARCH_SHEET_ROUTE,
+    options: sheetRoute({ detent: "full", android: "card", itemStyle: "editor" }),
   }),
   SettingsFollowUp: createNativeStackScreen({
     screen: SettingsFollowUpRouteScreen,
@@ -401,7 +401,7 @@ const SETTINGS_SCREENS = {
   }),
   SettingsScheduledTaskModel: createNativeStackScreen({
     screen: ScheduledTaskModelPickerRouteScreen,
-    options: THREAD_SETTINGS_ROUTE,
+    options: sheetRoute({ detent: "full", header: "none", android: "card", spansRail: true }),
   }),
   SettingsClientStorage: createNativeStackScreen({
     screen: SettingsClientStorageRouteScreen,

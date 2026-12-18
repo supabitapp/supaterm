@@ -68,8 +68,7 @@ export interface AppBarSearch {
   /** Defaults to the placeholder. */
   readonly accessibilityLabel?: string;
   readonly mode?: "inline" | "collapsible";
-  readonly compactToolbar?: boolean;
-  readonly compactPlaceholder?: string;
+  readonly placement?: "toolbar" | "belowHeader";
   readonly closeAccessibilityLabel?: string;
   readonly clearAccessibilityLabel?: string;
   /** Controlled open state. The owner then also handles back and the keyboard shortcut. */

@@ -59,11 +59,7 @@ export function ModelRowContent(
       )}
     >
       <Pressable
-        accessibilityLabel={[
-          props.option.label,
-          props.showProvider ? props.option.providerLabel : null,
-          props.option.subtitle,
-        ]
+        accessibilityLabel={[props.option.label, props.option.providerLabel, props.option.subtitle]
           .filter(Boolean)
           .join(", ")}
         accessibilityRole="radio"

@@ -609,7 +609,7 @@ export function BranchPickerScreen(props: {
     placeholder: gt`Find a branch`,
     clearAccessibilityLabel: gt`Clear branch search`,
     mode: "inline",
-    compactToolbar: true,
+    placement: props.sheet ? "toolbar" : "belowHeader",
   };
   const searchToolbarInset = useSearchToolbarInset(search);
   const selectedBranchName =

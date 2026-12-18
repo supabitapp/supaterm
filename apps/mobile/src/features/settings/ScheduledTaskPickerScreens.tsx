@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SelectionRow } from "../../components/ui/SelectionRow";
-import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import {
   useDestinationThreadShells,
@@ -59,6 +58,7 @@ export function ScheduledTaskModelPickerRouteScreen() {
 
   return (
     <ThreadSettingsPickerScreen
+      searchPlacement="belowHeader"
       environmentId={editor.environmentId}
       projectId={projectId}
       cwd={null}
@@ -246,9 +246,8 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     accessibilityLabel: searchLabel,
     clearAccessibilityLabel: gt`Clear thread search`,
     mode: "inline" as const,
-    compactToolbar: true,
+    placement: "belowHeader" as const,
   };
-  const searchToolbarInset = useSearchToolbarInset(search);
   // Mounts older done threads matching the query, which shells may leave out.
   const { isPending, failed } = useThreadSearch(
     environmentId !== null && projectId !== null ? [environmentId] : [],
@@ -287,9 +286,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom: searchToolbarInset
-            ? searchToolbarInset + 16
-            : Math.max(insets.bottom, 16) + 16,
+          paddingBottom: Math.max(insets.bottom, 16) + 16,
         }}
         ListEmptyComponent={
           <Text textRole="body" className="p-5 text-center text-foreground-muted">

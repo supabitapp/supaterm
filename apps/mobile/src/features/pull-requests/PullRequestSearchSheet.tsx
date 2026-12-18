@@ -9,6 +9,7 @@ import { useSearchToolbarInset, useUnadjustedBottomInset } from "../../component
 /** A searchable picker over a pull request list or a pull request. */
 export function PullRequestSearchSheet(props: {
   readonly title: string;
+  readonly searchPlacement?: AppBarSearch["placement"];
   readonly placeholder: string;
   readonly closeAccessibilityLabel: string;
   readonly clearAccessibilityLabel: string;
@@ -20,7 +21,7 @@ export function PullRequestSearchSheet(props: {
   const navigation = useNavigation();
   const search: AppBarSearch = {
     mode: "inline",
-    compactToolbar: true,
+    placement: props.searchPlacement ?? "toolbar",
     value: props.query,
     onChangeText: props.onQueryChange,
     placeholder: props.placeholder,

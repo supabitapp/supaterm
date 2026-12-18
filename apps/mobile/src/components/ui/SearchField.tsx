@@ -49,7 +49,8 @@ export function SearchField({
       style={{
         minHeight: Math.max(48, 42 * scale),
         gap: 7 * scale,
-        paddingHorizontal: 10.5 * scale,
+        paddingLeft: 10.5 * scale,
+        paddingRight: field.text ? 0 : 10.5 * scale,
       }}
     >
       <SymbolView
@@ -59,6 +60,7 @@ export function SearchField({
       />
       <TextInput
         ref={inputRef}
+        accessibilityRole="search"
         accessibilityLabel={accessibilityLabel}
         autoFocus={autoFocus}
         autoCapitalize="none"
@@ -79,7 +81,7 @@ export function SearchField({
         <Pressable
           accessibilityLabel={clearAccessibilityLabel}
           accessibilityRole="button"
-          hitSlop={10}
+          className="size-[48px] items-center justify-center"
           onPress={() => {
             onClear?.();
             changeText("");
