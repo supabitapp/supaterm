@@ -305,6 +305,7 @@ export function ComposerShortcutCue({
     <button
       type="button"
       className={cn(className, "h-7 rounded-md px-1.5 hover:bg-foreground/5 hover:text-foreground")}
+      inert={!visible}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
