@@ -3,11 +3,14 @@ import { T, Var } from "gt-react";
 import { useStore } from "zustand";
 
 import { APP_BASE_NAME } from "../../branding";
+import { preloadChunk } from "../../lib/chunkReloadGuard";
 import { desktopUpdateRestart } from "../../state/desktopUpdateRestart";
 
 function strikeWhileShown(canvas: HTMLCanvasElement | null) {
   if (canvas)
-    void import("../../bootBolt").then(({ strikeBolt }) => strikeBolt(canvas, () => true));
+    preloadChunk(() =>
+      import("../../bootBolt").then(({ strikeBolt }) => strikeBolt(canvas, () => true)),
+    );
 }
 
 export function DesktopUpdateRestartScreen() {
@@ -17,8 +20,8 @@ export function DesktopUpdateRestartScreen() {
     <Dialog.Root open={isRestarting} onOpenChange={(_open, details) => details.cancel()}>
       <Dialog.Portal>
         <Dialog.Popup className="fixed inset-0 z-110 flex items-center justify-center bg-background text-foreground outline-none transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 motion-reduce:transition-none">
-          <div className="relative flex size-24 items-center justify-center">
-            <div className="relative size-16">
+          <div className="relative flex size-[96px] items-center justify-center">
+            <div className="relative size-[64px]">
               <img src="/apple-touch-icon.png" alt="" width={64} height={64} />
               <canvas
                 ref={strikeWhileShown}
