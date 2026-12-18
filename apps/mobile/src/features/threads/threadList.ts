@@ -26,10 +26,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { SnoozePreset } from "@supaterm/client-runtime/state/thread-snooze";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import {
-  resolveThreadProviderStack,
-  threadRuntimeCanArchive,
-} from "@supaterm/client-runtime/state/models";
+import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 import {
   filterSearchableThreads,
   threadSearchMatchKey,
@@ -65,8 +62,6 @@ import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-import type { ThreadListProvider } from "../../state/thread-list-environments";
-
 import { relativeTime } from "../../lib/time";
 import {
   DEFAULT_THREAD_SWIPES,
@@ -85,19 +80,6 @@ import {
     Home and the iPad sidebar, so both lists order the inbox the same way and
     the order survives screens that unmount. */
 export const threadListInboxReturns = createInboxReturnTracker();
-
-export function resolveThreadListProviderStack(
-  thread: Pick<EnvironmentThreadShell, "providerInstanceHistory" | "modelSelection" | "runtime">,
-  providers: ReadonlyArray<ThreadListProvider> | undefined,
-): ReadonlyArray<ThreadListProvider> {
-  if (providers === undefined) return [];
-  const stack = resolveThreadProviderStack(thread).flatMap((instanceId) => {
-    const provider = providers.find((candidate) => candidate.instanceId === instanceId);
-    return provider === undefined ? [] : [provider];
-  });
-  const currentInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  return stack.at(-1)?.instanceId === currentInstanceId ? stack : [];
-}
 
 export type ThreadListSwipeAction = "archive" | "mark-done" | "reopen" | "snooze" | "unsnooze";
 

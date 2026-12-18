@@ -58,6 +58,9 @@ function resolveProviderInstanceAcpRegistryIconUrl(input: {
   );
 }
 
+const BADGE_CLASS_NAME =
+  "pointer-events-none absolute z-10 flex items-center justify-center rounded-full border px-0.5 font-semibold leading-none shadow-sm";
+
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   driverKind: ProviderDriverKind;
   displayName: string;
@@ -72,6 +75,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   badgeClassName?: string;
   indicatorBackground?: string;
   monochrome?: boolean;
+  handoffCount?: number;
 }) {
   const tintFilterId = useId();
   const Icon = PROVIDER_ICON_BY_PROVIDER.get(props.driverKind) ?? null;
@@ -138,10 +142,23 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           {providerInstanceInitials(props.displayName)}
         </span>
       )}
+      {props.handoffCount ? (
+        <span
+          className={cn(
+            BADGE_CLASS_NAME,
+            "pointer-events-auto -top-1 -right-1.25 h-2.5 min-w-2.5 bg-card text-5xs text-muted-foreground tabular-nums",
+          )}
+          style={{ borderColor: indicatorBackground }}
+          aria-hidden
+        >
+          +{props.handoffCount}
+        </span>
+      ) : null}
       {props.showBadge ? (
         <span
           className={cn(
-            "pointer-events-none absolute right-0 bottom-0 z-10 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border px-0.5 text-4xs font-semibold leading-none shadow-sm",
+            BADGE_CLASS_NAME,
+            "right-0 bottom-0 h-3.5 min-w-3.5 text-4xs",
             accentColor
               ? "bg-(--provider-accent) text-(--provider-accent-foreground)"
               : "bg-card text-muted-foreground",
