@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
@@ -11,24 +11,28 @@ import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicato
 import { AppText as Text } from "../../../components/ui/AppText";
 import { LoadingStrip } from "../../../components/ui/LoadingStrip";
 import { SymbolView } from "../../../components/ui/AppSymbol";
-import { isLegalDocumentUrl, isLegalIndexUrl, LEGAL_URL } from "../lib/legal-document-url";
+import {
+  isLegalDocumentUrl,
+  isLegalIndexUrl,
+  legalDocumentForUrl,
+  type LEGAL_DOCUMENTS,
+} from "../lib/legal-document-url";
 import { webViewDecelerationRate } from "../../../lib/webViewDecelerationRate";
 
-interface SettingsLegalDocumentRouteScreenProps {
-  readonly documentName: string;
-  readonly documentUrl: string;
-}
-
 export function SettingsLegalDocumentRouteScreen({
-  documentName,
-  documentUrl,
-}: SettingsLegalDocumentRouteScreenProps) {
+  document,
+}: {
+  readonly document: (typeof LEGAL_DOCUMENTS)[number];
+}) {
+  const m = useMessages();
+  const documentUrl = document.url;
   const gt = useGT();
   const navigation = useNavigation();
   const [reloadKey, setReloadKey] = useState(0);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [externalUrl, setExternalUrl] = useState(documentUrl);
+  const documentName = m((legalDocumentForUrl(externalUrl) ?? document).title);
   const headerOptions = <LegalHeader title={documentName} url={externalUrl} />;
 
   const openExternalUrl = (url: string) => {
@@ -117,7 +121,7 @@ export function SettingsLegalDocumentRouteScreen({
           setLoadError(null);
         }}
         onLoadEnd={(event) => {
-          if (isLegalDocumentUrl(event.nativeEvent.url)) {
+          if (legalDocumentForUrl(event.nativeEvent.url)) {
             setExternalUrl(event.nativeEvent.url);
           }
           setLoadProgress(0);
@@ -154,7 +158,7 @@ export function LegalHeader({ title, url }: { readonly title: string; readonly u
         {
           accessibilityLabel: gt`Open legal documents in external browser`,
           icon: "safari",
-          onPress: () => void tryOpenExternalUrl(isLegalDocumentUrl(url) ? url : LEGAL_URL),
+          onPress: () => void tryOpenExternalUrl(url),
         },
       ]}
     />

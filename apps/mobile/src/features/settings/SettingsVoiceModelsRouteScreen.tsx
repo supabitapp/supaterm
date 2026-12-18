@@ -57,7 +57,6 @@ export function SettingsVoiceModelsRouteScreen({
     );
   return (
     <PullRequestSearchSheet
-      searchPlacement="belowHeader"
       title={gt`Transcription models`}
       placeholder={gt`Search models or languages`}
       closeAccessibilityLabel={gt`Close transcription models`}

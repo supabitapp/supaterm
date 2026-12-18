@@ -49,8 +49,8 @@ export function SearchField({
       style={{
         minHeight: Math.max(48, 42 * scale),
         gap: 7 * scale,
-        paddingLeft: 10.5 * scale,
-        paddingRight: field.text ? 0 : 10.5 * scale,
+        paddingStart: 10.5 * scale,
+        paddingEnd: field.text.length > 0 ? 0 : 10.5 * scale,
       }}
     >
       <SymbolView

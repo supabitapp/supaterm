@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { type AppBarSearch, listSearchMode } from "../../components/ui/AppBar";
 import { ListRow } from "../../components/ui/ListRow";
 import { CompactListContext, ListRowSeparator } from "../../components/ui/ListSection";
 import { cn } from "../../lib/cn";
@@ -40,10 +41,10 @@ export function SettingsOpenSourceLicensesRouteScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  const search = {
+  const search: AppBarSearch = {
     value: query,
     onChangeText: setQuery,
-    placement: "belowHeader" as const,
+    mode: listSearchMode,
     placeholder: gt`Search packages`,
     accessibilityLabel: gt`Search open-source licenses`,
     clearAccessibilityLabel: gt`Clear package search`,
@@ -79,6 +80,7 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         data={filteredEntries}
         extraData={filteredEntries.length}
         estimatedItemSize={64}
+        automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         keyExtractor={thirdPartyLicenseEntryKey}

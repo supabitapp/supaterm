@@ -8,7 +8,7 @@ import { refSearchMatches } from "@supaterm/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SelectionRow } from "../../components/ui/SelectionRow";
@@ -58,7 +58,6 @@ export function ScheduledTaskModelPickerRouteScreen() {
 
   return (
     <ThreadSettingsPickerScreen
-      searchPlacement="belowHeader"
       environmentId={editor.environmentId}
       projectId={projectId}
       cwd={null}
@@ -228,7 +227,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
   const m = useMessages();
   const gt = useGT();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const bottomInset = useUnadjustedBottomInset();
   const { editor, setEditor } = useScheduledTaskEditor();
   const environmentId = editor?.environmentId ?? null;
   const projectId = editor?.draft.projectId ?? null;
@@ -246,7 +245,6 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     accessibilityLabel: searchLabel,
     clearAccessibilityLabel: gt`Clear thread search`,
     mode: "inline" as const,
-    placement: "belowHeader" as const,
   };
   // Mounts older done threads matching the query, which shells may leave out.
   const { isPending, failed } = useThreadSearch(
@@ -286,7 +284,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom: Math.max(insets.bottom, 16) + 16,
+          paddingBottom: bottomInset + 16,
         }}
         ListEmptyComponent={
           <Text textRole="body" className="p-5 text-center text-foreground-muted">

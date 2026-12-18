@@ -97,7 +97,6 @@ function sheetDetents(options: SheetRouteOptions): number[] {
   return formSheetDetents(options.detent, options.androidMaxDetent);
 }
 
-/** A sheet over the workspace: a formSheet with a grabber that closes, never goes back. */
 export function sheetRoute(options: SheetRouteOptions): AppScreenOptions {
   const header = headerOptions(options.header ?? "glass", options.itemStyle ?? "standard");
   const shared = {

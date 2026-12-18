@@ -1,8 +1,8 @@
-import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { Fragment } from "react";
 import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowSeparator } from "../../components/ui/ListSection";
@@ -14,23 +14,11 @@ import {
 import { SettingsSection } from "./components/SettingsSection";
 import { LEGAL_DOCUMENTS, LEGAL_URL } from "./lib/legal-document-url";
 
-export function SettingsLegalRouteScreen({
-  route,
-}: StaticScreenProps<{ document: string } | undefined>) {
+export function SettingsLegalRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
-  const selected = LEGAL_DOCUMENTS.find(({ url }) => url === route.params?.document);
-  if (selected) {
-    return (
-      <SettingsLegalDocumentRouteScreen
-        documentName={m(selected.title)}
-        documentUrl={selected.url}
-      />
-    );
-  }
-
+  const bottomInset = useUnadjustedBottomInset();
   return (
     <View className="flex-1 bg-sheet">
       <LegalHeader title={gt({ context: "legal documents page title" })`Legal`} url={LEGAL_URL} />
@@ -38,18 +26,16 @@ export function SettingsLegalRouteScreen({
         contentInsetAdjustmentBehavior="automatic"
         className="flex-1"
         contentContainerClassName="px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+        contentContainerStyle={{ paddingBottom: bottomInset + 18 }}
       >
         <SettingsSection>
-          {LEGAL_DOCUMENTS.map(({ title, description, url }, index) => (
-            <Fragment key={url}>
+          {LEGAL_DOCUMENTS.map(({ title, description, slug }, index) => (
+            <Fragment key={slug}>
               {index > 0 ? <ListRowSeparator /> : null}
               <ListRow
                 label={m(title)}
                 description={m(description)}
-                onPress={() =>
-                  navigation.dispatch(StackActions.push("SettingsLegal", { document: url }))
-                }
+                onPress={() => navigation.navigate("LegalDocument", { slug })}
               />
             </Fragment>
           ))}
@@ -57,4 +43,12 @@ export function SettingsLegalRouteScreen({
       </ScreenScrollView>
     </View>
   );
+}
+
+export function LegalDocumentRouteScreen({
+  route,
+}: StaticScreenProps<{ slug: (typeof LEGAL_DOCUMENTS)[number]["slug"] }>) {
+  const document = LEGAL_DOCUMENTS.find(({ slug }) => slug === route.params.slug);
+  if (!document) return <SettingsLegalRouteScreen />;
+  return <SettingsLegalDocumentRouteScreen document={document} />;
 }

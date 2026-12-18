@@ -28,10 +28,10 @@ export function SettingsRow(props: {
   const valueBelow =
     props.valuePosition === "below" ||
     (props.valuePosition === undefined && Platform.OS === "android");
+  const accessibilityLabel = [props.accessibilityLabel ?? props.label, props.value]
+    .filter(Boolean)
+    .join(", ");
   const content = {
-    accessibilityLabel: [props.accessibilityLabel ?? props.label, props.value]
-      .filter(Boolean)
-      .join(", "),
     icon: props.icon,
     label: props.label,
     description: valueBelow ? props.value : undefined,
@@ -53,7 +53,7 @@ export function SettingsRow(props: {
     return (
       <RowPressable
         accessibilityRole="button"
-        accessibilityLabel={content.accessibilityLabel}
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled: Boolean(props.disabled), selected }}
         disabled={props.disabled}
         onPress={onPress}
@@ -63,5 +63,5 @@ export function SettingsRow(props: {
       </RowPressable>
     );
   }
-  return <ListRow {...content} onPress={onPress} />;
+  return <ListRow {...content} accessibilityLabel={accessibilityLabel} onPress={onPress} />;
 }

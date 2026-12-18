@@ -106,7 +106,6 @@ import {
   createProviderCatalogRefreshRunner,
   providerCatalogRefreshError,
 } from "./provider-catalog-refresh";
-import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
 import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
 import {
@@ -1065,7 +1064,7 @@ function ModelProviderFilters() {
   );
 }
 
-function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
+function ThreadSettingsMainContent() {
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const m = useMessages();
@@ -1183,7 +1182,7 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
       style={READABLE_WIDTH_STYLE}
       contentContainerStyle={{
         paddingTop: 4,
-        paddingBottom: insets.bottom + props.bottomInset + 12,
+        paddingBottom: insets.bottom + 12,
       }}
       contentInsetAdjustmentBehavior="automatic"
       ListHeaderComponent={ModelProviderFilters}
@@ -1194,6 +1193,7 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
       }
       itemLayoutAnimation={catalogMotion.layout}
       keyExtractor={(item) => item.key}
+      automaticallyAdjustKeyboardInsets
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION}
@@ -1241,7 +1241,6 @@ type ThreadSettingsPickerStackParams = {
 };
 
 type ThreadSettingsPickerPresentation = {
-  readonly searchPlacement?: AppBarSearch["placement"];
   readonly onClose: () => void;
 };
 
@@ -1272,9 +1271,7 @@ function ThreadSettingsModelsScreen() {
     placeholder: gt`Find a model`,
     clearAccessibilityLabel: gt`Clear model search`,
     mode: "inline",
-    placement: presentation.searchPlacement ?? "toolbar",
   };
-  const searchToolbarInset = useSearchToolbarInset(search);
   return (
     <>
       <AppBar
@@ -1333,7 +1330,7 @@ function ThreadSettingsModelsScreen() {
         hideBottomBorder
       />
       <ScreenContent>
-        <ThreadSettingsMainContent bottomInset={searchToolbarInset} />
+        <ThreadSettingsMainContent />
       </ScreenContent>
     </>
   );
@@ -1368,9 +1365,12 @@ function ThreadSettingsChoiceScreen() {
 function ThreadSettingsPickerNavigator(props: ThreadSettingsPickerPresentation) {
   const gt = useGT();
   const screenOptions = useSheetStackOptions();
+  const presentation = {
+    onClose: props.onClose,
+  };
 
   return (
-    <ThreadSettingsPickerPresentationContext.Provider value={props}>
+    <ThreadSettingsPickerPresentationContext.Provider value={presentation}>
       <ThreadSettingsPickerStack.Navigator
         initialRouteName="ThreadSettingsModels"
         screenOptions={screenOptions}
@@ -1395,13 +1395,10 @@ function ThreadSettingsPickerNavigator(props: ThreadSettingsPickerPresentation) 
   );
 }
 
-export function ThreadSettingsPickerScreen({
-  searchPlacement,
-  ...props
-}: ThreadSettingsSessionProps & ThreadSettingsPickerPresentation) {
+export function ThreadSettingsPickerScreen(props: ThreadSettingsSessionProps) {
   return (
     <ThreadSettingsSessionProvider {...props}>
-      <ThreadSettingsPickerNavigator onClose={props.onClose} searchPlacement={searchPlacement} />
+      <ThreadSettingsPickerNavigator onClose={props.onClose} />
     </ThreadSettingsSessionProvider>
   );
 }

@@ -4,31 +4,26 @@ import { View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarSearch } from "../../components/ui/AppBar.types";
-import { useSearchToolbarInset, useUnadjustedBottomInset } from "../../components/ui/useBarInset";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 
 /** A searchable picker over a pull request list or a pull request. */
 export function PullRequestSearchSheet(props: {
   readonly title: string;
-  readonly searchPlacement?: AppBarSearch["placement"];
   readonly placeholder: string;
   readonly closeAccessibilityLabel: string;
   readonly clearAccessibilityLabel: string;
   readonly query: string;
   readonly onQueryChange: (query: string) => void;
-  /** Renders the list, given the bottom padding that keeps its end clear of the search bar. */
   readonly children: (list: { readonly paddingBottom: number }) => ReactNode;
 }) {
   const navigation = useNavigation();
   const search: AppBarSearch = {
     mode: "inline",
-    placement: props.searchPlacement ?? "toolbar",
     value: props.query,
     onChangeText: props.onQueryChange,
     placeholder: props.placeholder,
     clearAccessibilityLabel: props.clearAccessibilityLabel,
   };
-  // The compact search toolbar floats over the end of the list.
-  const searchToolbarInset = useSearchToolbarInset(search);
   const bottomInset = useUnadjustedBottomInset();
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
@@ -41,7 +36,7 @@ export function PullRequestSearchSheet(props: {
       />
       {props.children({
         // Android's bottom inset also covers the floating workspace tabs while Settings is open.
-        paddingBottom: bottomInset + searchToolbarInset + 16,
+        paddingBottom: bottomInset + 16,
       })}
     </View>
   );

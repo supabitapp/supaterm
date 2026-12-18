@@ -186,7 +186,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
     target: SettingsPageTarget,
     icon: SettingsListRow["icon"],
     label: string,
-    extra?: Pick<SettingsListRow, "disabled" | "value" | "valuePosition">,
+    extra?: Pick<SettingsListRow, "disabled" | "value" | "valuePosition" | "accessibilityLabel">,
   ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
   const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
     page(target, icon, label, { disabled: noServerTargets });
@@ -220,10 +220,10 @@ function useSettingsIndexSections(): SettingsListSection[] {
       title: gt`Agents`,
       rows: [
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
-        {
-          ...serverPage("SettingsThreads", "text.bubble", gt`Threads`),
-          accessibilityLabel: gt`Thread settings`,
-        },
+        page("SettingsThreads", "text.bubble", gt`Threads`, {
+          disabled: noServerTargets,
+          accessibilityLabel: [gt`Threads`, gt`Settings`].join(", "),
+        }),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
       ],
     },

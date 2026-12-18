@@ -52,6 +52,7 @@ function ArchivedThreadsHeader(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const { width } = useWindowDimensions();
   const hasCustomFilter = props.selectedEnvironmentId !== null || props.sortOrder !== "newest";
   return (
     <AppBar
@@ -60,9 +61,12 @@ function ArchivedThreadsHeader(props: {
       search={{
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
-        placeholder: gt`Search archived threads`,
+        placeholder:
+          Platform.OS === "android" && width < 700
+            ? gt({ context: "search field placeholder" })`Search`
+            : gt`Search archived threads`,
+        accessibilityLabel: gt`Search archived threads`,
         mode: listSearchMode,
-        placement: "belowHeader",
       }}
       menus={[
         {
@@ -433,6 +437,7 @@ export function ArchivedThreadsScreen(props: {
             data={listItems}
             estimatedItemSize={62}
             getItemType={(item) => item.kind}
+            automaticallyAdjustKeyboardInsets
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             keyExtractor={(item) => item.key}
