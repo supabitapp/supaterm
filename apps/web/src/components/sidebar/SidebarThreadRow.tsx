@@ -325,7 +325,7 @@ export function SidebarProviderStack(props: {
         return (
           <ProviderInstanceIcon
             key={instanceId}
-            className="-mr-0.75 [mask-image:radial-gradient(circle_at_1rem_50%,transparent_0.53125rem,black_0.5625rem)]"
+            className="-mr-0.75 [mask-image:linear-gradient(to_right,black_0.46875rem,transparent_0.46875rem)]"
             driverKind={entry.driverKind}
             displayName={entry.displayName}
             acpRegistryAgentId={entry.acpRegistryAgentId}
