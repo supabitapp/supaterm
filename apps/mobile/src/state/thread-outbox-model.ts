@@ -230,7 +230,8 @@ export function isQueuedThreadCreationSendable(message: QueuedThreadMessage): bo
   if (!message.creation) {
     return false;
   }
-  const hasContent = message.text.trim().length > 0 || message.attachments.length > 0;
+  const hasContent =
+    message.text.trim().length > 0 || message.attachments.length > 0 || message.voice !== undefined;
   if (!hasContent || message.modelSelection === undefined) {
     return false;
   }

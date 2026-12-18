@@ -28,7 +28,7 @@ In **Settings → Voice → Transcription**, filter models by language, download
 - Press the microphone button or `ctrl+m` to start (`Esc` or the **X** discards; maximum recording length is **5 minutes**). A sound marks each start, stop, discard, and error; mobile adds a haptic.
 - **Stop and review**, or `ctrl+m` again, puts the transcript in your draft where your cursor was, without sending.
 - **Send**, or your send shortcut, sends the recording as your next message:
-  - With an empty draft in a thread that has started, the recording joins the [queue](./composer.md#queue-messages-offline) as a voice message right away. Supaterm transcribes it with your chosen destination and sends the text like a typed message, following your [follow-up behavior](./composer.md#send-while-the-agent-is-working). Recorded offline, it waits until the destination is reachable.
+  - With an empty draft in a thread that has started, or in a new thread on mobile, the recording joins the [queue](./composer.md#queue-messages-offline) as a voice message right away. Supaterm transcribes it with your chosen destination and sends the text like a typed message, following your [follow-up behavior](./composer.md#send-while-the-agent-is-working). Recorded offline, it waits until the destination is reachable.
   - With text or attachments in the draft, Send transcribes the recording into the draft and sends everything together.
   - A voice message that can't be sent, because no speech was heard or its destination is unavailable, stays in the queue as **Not sent** so you can retry or discard it.
 - In comment and annotation fields, Save, Comment, or Submit while recording transcribes into the field and submits.

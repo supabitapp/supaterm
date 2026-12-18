@@ -226,4 +226,26 @@ describe("buildPendingQueuedTasks", () => {
       new Set(["syncing", "read-only", "retrying", "held", "offline", "sending"]),
     );
   });
+
+  it("treats a recording awaiting transcription as content the outbox is sending", () => {
+    const sending = EnvironmentId.make("sending");
+    const tasks = buildPendingQueuedTasks(
+      [
+        {
+          ...queuedCreation("sending"),
+          text: "",
+          voice: { durationMs: 3_000, language: "en-US", extension: ".m4a" },
+        },
+      ],
+      {
+        connectedEnvironmentIds: new Set([sending]),
+        operableEnvironmentIds: new Set([sending]),
+        shellStatuses: new Map([[sending, "live"]]),
+        retryingMessageIds: {},
+        heldMessageIds: {},
+      },
+    );
+
+    expect(tasks).toEqual([]);
+  });
 });
