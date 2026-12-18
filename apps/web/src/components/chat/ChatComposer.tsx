@@ -4474,12 +4474,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
-  const showStashCue =
-    hasMessageToSend &&
-    !turnRunning &&
-    !isComposerResting &&
-    !isComposerFooterCompact &&
-    !isSoftwareKeyboardOpen;
+  const reserveStashCue =
+    !turnRunning && !isComposerResting && !isComposerFooterCompact && !isSoftwareKeyboardOpen;
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton
       onOpenPicker={() => composerAttachInputRef.current?.click()}
@@ -5085,10 +5081,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     />
                   ) : (
                     <>
-                      {showStashCue && stashShortcut && stashDraft ? (
+                      {reserveStashCue && stashShortcut && stashDraft ? (
                         <ComposerShortcutCue
                           label={gt({ context: "noun, saved prompts set aside for later" })`Stash`}
                           shortcut={stashShortcut}
+                          visible={hasMessageToSend}
                           onClick={() => void stashDraft()}
                         />
                       ) : null}
