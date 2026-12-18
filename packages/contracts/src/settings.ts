@@ -2057,7 +2057,9 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
-  dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Per-server changes, applied under the settings write lock so concurrent ones compose. */
+  dismissMcpSignIn: Schema.optionalKey(Schema.String),
+  restoreMcpSignIn: Schema.optionalKey(Schema.String),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),
   branchNamePrefix: Schema.optionalKey(TrimmedString),

@@ -63,9 +63,7 @@ export function McpSignInAction({
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
   );
   const canDismiss = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const dismissedServers = useAtomValue(
-    serverEnvironment.settingsValueAtom(environmentId),
-  )?.dismissedMcpSignIns;
+  const dismissedServers = useAtomValue(serverEnvironment.mcpSignInDismissalsAtom(environmentId));
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const start = useAtomCommand(threadEnvironment.mcpSignInStart, { reportFailure: false });
   const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
@@ -138,14 +136,14 @@ export function McpSignInAction({
           >
             <T>Sign in</T>
           </InlineButton>
-          {canDismiss && dismissedServers !== undefined && !dismissedServers.includes(server) ? (
+          {canDismiss && dismissedServers !== null && !dismissedServers.includes(server) ? (
             <InlineButton
               aria-label={gt`Don't ask to sign in to ${{ server }} again`}
               onClick={(event) => {
                 event.stopPropagation();
                 void updateSettings({
                   environmentId,
-                  input: { patch: { dismissedMcpSignIns: [...dismissedServers, server] } },
+                  input: { patch: { dismissMcpSignIn: server } },
                 });
               }}
               onKeyDown={stopRowToggle}

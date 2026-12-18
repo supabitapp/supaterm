@@ -360,6 +360,8 @@ export function applyServerSettingsPatch(
     mcpServers: mcpServersPatch,
     rememberCodexMcpToolApproval,
     revokeCodexMcpToolApprovals,
+    dismissMcpSignIn,
+    restoreMcpSignIn,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectSettingsOverrideRemovals,
@@ -378,6 +380,13 @@ export function applyServerSettingsPatch(
     codexMcpToolApprovals = codexMcpToolApprovals.filter(
       (approval) => !revoked.has(codexMcpToolApprovalKey(approval)),
     );
+  }
+  let dismissedMcpSignIns = current.dismissedMcpSignIns;
+  if (dismissMcpSignIn !== undefined && !dismissedMcpSignIns.includes(dismissMcpSignIn)) {
+    dismissedMcpSignIns = [...dismissedMcpSignIns, dismissMcpSignIn];
+  }
+  if (restoreMcpSignIn !== undefined) {
+    dismissedMcpSignIns = dismissedMcpSignIns.filter((name) => name !== restoreMcpSignIn);
   }
   const currentBackgroundActivity = normalizeBackgroundActivitySettings(current.backgroundActivity);
   const backgroundActivityPatch =
@@ -614,6 +623,7 @@ export function applyServerSettingsPatch(
   const nextWithReplacements = {
     ...nextWithReplacementsBase,
     codexMcpToolApprovals,
+    dismissedMcpSignIns,
     backgroundActivity: normalizedBackgroundActivity,
   };
   if (!selectionPatch) {

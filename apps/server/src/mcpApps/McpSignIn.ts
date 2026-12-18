@@ -47,11 +47,7 @@ const make = Effect.gen(function* () {
       : settings.value.getSettings.pipe(
           Effect.flatMap((current) =>
             current.dismissedMcpSignIns.includes(server)
-              ? settings.value.updateSettings({
-                  dismissedMcpSignIns: current.dismissedMcpSignIns.filter(
-                    (name) => name !== server,
-                  ),
-                })
+              ? settings.value.updateSettings({ restoreMcpSignIn: server })
               : Effect.void,
           ),
           Effect.ignoreCause({ log: true }),

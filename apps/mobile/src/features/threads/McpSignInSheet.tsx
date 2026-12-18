@@ -57,8 +57,8 @@ export function McpSignInSheet(props: {
   });
   const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const dismissedServers = useAtomValue(
-    serverEnvironment.settingsValueAtom(props.environmentId),
-  )?.dismissedMcpSignIns;
+    serverEnvironment.mcpSignInDismissalsAtom(props.environmentId),
+  );
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,
@@ -186,7 +186,7 @@ export function McpSignInSheet(props: {
             fullWidth
           />
         ) : null}
-        {canDismiss && dismissedServers !== undefined && !dismissedServers.includes(server) ? (
+        {canDismiss && dismissedServers !== null && !dismissedServers.includes(server) ? (
           <Button
             label={gt`Don't ask again`}
             tone="secondary"
@@ -196,7 +196,7 @@ export function McpSignInSheet(props: {
               setError(null);
               const result = await updateSettings({
                 environmentId: props.environmentId,
-                input: { patch: { dismissedMcpSignIns: [...dismissedServers, server] } },
+                input: { patch: { dismissMcpSignIn: server } },
               });
               if (closed.current) return;
               setBusy(false);
