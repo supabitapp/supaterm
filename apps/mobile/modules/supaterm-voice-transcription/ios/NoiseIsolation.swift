@@ -6,7 +6,8 @@ enum NoiseIsolation {
   private static let wetDryMixPercent: AudioUnitParameterValue = 50
   private static let minimumSeconds: Double = 0.5
   private static let windowsPerSecond: Double = 50
-  // AUSoundIsolation reports zero latency yet delays its output by about 56 ms.
+  // AUSoundIsolation reports zero latency yet delays its output by about 56 ms,
+  // and drops that delayed tail unless real input frames follow the recording.
   private static let renderPaddingSeconds: Double = 0.25
 
   static func isolatedCopy(of url: URL) -> URL? {
@@ -71,8 +72,17 @@ enum NoiseIsolation {
     try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
     try engine.start()
     defer { engine.stop() }
+    let padding = AVAudioFrameCount(renderPaddingSeconds * format.sampleRate)
+    guard let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: padding),
+      let silenceChannels = silence.floatChannelData
+    else { throw CocoaError(.fileWriteUnknown) }
+    silence.frameLength = padding
+    for channel in 0..<Int(format.channelCount) {
+      silenceChannels[channel].update(repeating: 0, count: Int(padding))
+    }
     source.framePosition = 0
     player.scheduleFile(source, at: nil)
+    player.scheduleBuffer(silence)
     player.play()
     var settings = format.settings
     settings[AVLinearPCMIsNonInterleaved] = false
@@ -81,7 +91,7 @@ enum NoiseIsolation {
       let chunk = AVAudioPCMBuffer(
         pcmFormat: engine.manualRenderingFormat, frameCapacity: engine.manualRenderingMaximumFrameCount)
     else { throw CocoaError(.fileWriteUnknown) }
-    let end = source.length + AVAudioFramePosition(renderPaddingSeconds * format.sampleRate)
+    let end = source.length + AVAudioFramePosition(padding)
     while engine.manualRenderingSampleTime < end {
       let frames = AVAudioFrameCount(
         min(end - engine.manualRenderingSampleTime, AVAudioFramePosition(chunk.frameCapacity)))
