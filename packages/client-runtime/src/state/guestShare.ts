@@ -3,7 +3,7 @@ import { managedCapabilityDenial, type ServerConfig } from "@supaterm/contracts"
 /**
  * Whether an environment offers "Share with guest": the user may create links there, and its
  * Guest links beta is on (Settings > Labs). The server refuses links while the beta is off.
- * Guests arrive through Supaterm Connect, so a policy that turns Connect off hides sharing too.
+ * Guests are remote, so a policy that disallows remote clients hides sharing too.
  */
 export function canShareWithGuest(
   permitted: boolean,
@@ -17,6 +17,6 @@ export function canShareWithGuest(
   return (
     permitted &&
     config?.settings.guestSharingEnabled === true &&
-    managedCapabilityDenial(config.managedPolicy, "connect") === undefined
+    managedCapabilityDenial(config.managedPolicy, "remoteClients") === undefined
   );
 }
