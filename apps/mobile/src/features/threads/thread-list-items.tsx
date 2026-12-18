@@ -81,11 +81,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
-import {
-  ProviderIcon,
-  ProviderInstanceIcon,
-  providerInstanceNameLabel,
-} from "../../components/ProviderIcon";
+import { ProviderInstanceIcon, providerInstanceNameLabel } from "../../components/ProviderIcon";
 import { useNowAfter } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -1970,7 +1966,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           instance: providerInstance,
           iconUrl: providerIconUrl,
           nameLabel: providerNameLabel,
-          earlier: props.outline ? [] : providerStack.slice(0, -1),
+          earlierCount: props.outline ? 0 : Math.max(providerStack.length - 1, 0),
         }
       : null,
     subagents: thread.runningSubagentCount ?? 0,
@@ -2422,8 +2418,8 @@ export interface ThreadRowItemContent {
     readonly instance: ThreadRowProviderInstance;
     readonly iconUrl: string | null | undefined;
     readonly nameLabel: string | null;
-    /** Providers the thread was handed off from, oldest first. */
-    readonly earlier?: ReadonlyArray<ThreadListProvider>;
+    /** How many providers the thread was handed off from. */
+    readonly earlierCount?: number;
   } | null;
   /** Subagents the thread is running. */
   readonly subagents: number;
@@ -2575,23 +2571,44 @@ export function threadRowItemNode(
     case "agents":
       return agents ? (
         <View className="flex-row items-center">
-          {agents.earlier?.map((provider) => (
-            <View
-              key={provider.instanceId}
-              className="mr-[1.5px] w-[7.5px] overflow-hidden opacity-50"
-            >
-              <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={12} />
-            </View>
-          ))}
-          <ProviderInstanceIcon
-            iconUrl={agents.iconUrl}
-            provider={agents.instance.driverKind}
-            size={14}
-            displayName={agents.instance.displayName}
-            accentColor={agents.instance.accentColor}
-            showBadge={agents.instance.showBadge}
-            surfaceColor={tone.providerSurfaceColor}
-          />
+          <View style={{ position: "relative" }}>
+            <ProviderInstanceIcon
+              iconUrl={agents.iconUrl}
+              provider={agents.instance.driverKind}
+              size={14}
+              displayName={agents.instance.displayName}
+              accentColor={agents.instance.accentColor}
+              showBadge={agents.instance.showBadge}
+              surfaceColor={tone.providerSurfaceColor}
+            />
+            {agents.earlierCount ? (
+              <View
+                pointerEvents="none"
+                className={cn("bg-card", !tone.providerSurfaceColor && "border-screen")}
+                style={{
+                  position: "absolute",
+                  top: -4,
+                  right: -5,
+                  height: 10,
+                  minWidth: 10,
+                  paddingHorizontal: 2,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  ...(tone.providerSurfaceColor ? { borderColor: tone.providerSurfaceColor } : {}),
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  allowFontScaling={false}
+                  className="text-foreground-muted"
+                  style={{ fontSize: 7, fontWeight: "600", lineHeight: 8 }}
+                >
+                  +{agents.earlierCount}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {agents.nameLabel ? (
             <Text
               className={cn("ml-1.5 text-xs", tone.text)}

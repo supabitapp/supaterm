@@ -305,36 +305,29 @@ export function SidebarProviderStack(props: {
     currentEntry,
     props.providerEntryByInstanceId.values(),
   );
-  const current = (
-    <ProviderInstanceIcon
-      driverKind={currentEntry.driverKind}
-      displayName={currentEntry.displayName}
-      accentColor={currentEntry.accentColor}
-      acpRegistryAgentId={currentEntry.acpRegistryAgentId}
-      acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
-      showBadge={showInstanceBadge}
-      size="compact"
-      iconClassName="opacity-60"
-    />
-  );
+  const earlierCount = stack
+    .slice(0, -1)
+    .filter((instanceId) => props.providerEntryByInstanceId.has(instanceId)).length;
   return (
-    <span className="inline-flex shrink-0 items-center">
-      {stack.slice(0, -1).map((instanceId) => {
-        const entry = props.providerEntryByInstanceId.get(instanceId);
-        if (entry === undefined) return null;
-        return (
-          <ProviderInstanceIcon
-            key={instanceId}
-            className="-mr-0.75 [mask-image:linear-gradient(to_right,black_0.46875rem,transparent_0.46875rem)]"
-            driverKind={entry.driverKind}
-            displayName={entry.displayName}
-            acpRegistryAgentId={entry.acpRegistryAgentId}
-            acpRegistryIconUrl={entry.acpRegistryIconUrl}
-            iconClassName="size-3 opacity-50"
-          />
-        );
-      })}
-      {current}
+    <span className="relative inline-flex shrink-0 items-center">
+      <ProviderInstanceIcon
+        driverKind={currentEntry.driverKind}
+        displayName={currentEntry.displayName}
+        accentColor={currentEntry.accentColor}
+        acpRegistryAgentId={currentEntry.acpRegistryAgentId}
+        acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
+        showBadge={showInstanceBadge}
+        size="compact"
+        iconClassName="opacity-60"
+      />
+      {earlierCount > 0 && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-1 -right-1.25 z-40 flex h-2.5 min-w-2.5 items-center justify-center rounded-full border border-card bg-card px-0.5 text-5xs font-semibold leading-none text-muted-foreground tabular-nums shadow-sm"
+        >
+          +{earlierCount}
+        </span>
+      )}
     </span>
   );
 }
