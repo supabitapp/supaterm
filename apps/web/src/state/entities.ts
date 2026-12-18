@@ -45,7 +45,7 @@ import {
   allEnvironmentShellsBootstrappedAtom,
 } from "./shell";
 import { environmentThreadDetails, environmentThreadShells, sidebarThreadShells } from "./threads";
-import { waitForAtomValue } from "./waitForAtomValue";
+import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import { msg } from "gt-react";
 import { translatableError } from "@supaterm/client-runtime/errors";
 import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";

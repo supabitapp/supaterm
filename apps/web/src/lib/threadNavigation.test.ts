@@ -3,7 +3,7 @@ import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { waitForAtomValue } from "../state/waitForAtomValue";
+import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import { createThreadNavigation } from "./threadNavigation";
 
 const first = scopeThreadRef(EnvironmentId.make("first-environment"), ThreadId.make("first"));

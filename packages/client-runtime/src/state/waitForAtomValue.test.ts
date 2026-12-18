@@ -1,7 +1,7 @@
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { waitForAtomValue } from "./waitForAtomValue";
+import { waitForAtomValue } from "./waitForAtomValue.js";
 
 describe("waitForAtomValue", () => {
   it("releases its subscription when a pending wait is cancelled", async () => {

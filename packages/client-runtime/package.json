@@ -463,6 +463,10 @@
       "types": "./src/state/subagentRuntime.ts",
       "default": "./src/state/subagentRuntime.ts"
     },
+    "./state/wait-for-atom-value": {
+      "types": "./src/state/waitForAtomValue.ts",
+      "default": "./src/state/waitForAtomValue.ts"
+    },
     "./state/thread-sort": {
       "types": "./src/state/threadSort.ts",
       "default": "./src/state/threadSort.ts"
