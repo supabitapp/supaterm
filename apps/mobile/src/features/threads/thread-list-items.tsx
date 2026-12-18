@@ -2576,7 +2576,6 @@ export function threadRowItemNode(
       return agents ? (
         <View className="flex-row items-center">
           {agents.earlier?.map((provider) => (
-            // Clipped, not covered: a clip holds on any row background, including the hover one.
             <View
               key={provider.instanceId}
               className="mr-[1.5px] w-[7.5px] overflow-hidden opacity-50"
