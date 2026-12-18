@@ -312,7 +312,9 @@ export function ComposerShortcutCue({
       {cue}
     </button>
   ) : (
-    <span className={className}>{cue}</span>
+    <span className={className} inert={!visible}>
+      {cue}
+    </span>
   );
 }
 
