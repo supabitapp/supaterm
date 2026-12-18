@@ -36,7 +36,7 @@ it("initializes React refresh before a shared UI chunk runs in bundled dev", asy
     }
     await NodeFSP.writeFile(
       NodePath.join(root, "src/bootBolt.ts"),
-      "export function strikeBootBolt() {}",
+      "export function strikeBolt() {}",
     );
     await NodeFSP.writeFile(
       NodePath.join(root, "src/shared.tsx"),
