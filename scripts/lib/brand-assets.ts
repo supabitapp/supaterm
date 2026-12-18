@@ -42,6 +42,9 @@ export const BRAND_ASSET_PATHS = {
   productionBoltPng: "assets/prod/supaterm-black-bolt-96.png",
   nightlyBoltPng: "assets/nightly/nightly-bolt-96.png",
   developmentBoltPng: "assets/dev/blueprint-bolt-96.png",
+  productionSplashBoltPng: "assets/prod/supaterm-black-bolt-splash-1024.png",
+  nightlySplashBoltPng: "assets/nightly/nightly-bolt-splash-1024.png",
+  developmentSplashBoltPng: "assets/dev/blueprint-bolt-splash-1024.png",
 } as const;
 
 export type WebAssetBrand = "development" | "nightly" | "production";

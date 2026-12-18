@@ -1,6 +1,4 @@
 const LIFT_MS = 700;
-const KEYCAP_BEGIN_MS = 40;
-const KEYCAP_MS = 300;
 const AURA_BEGIN_MS = 150;
 const AURA_MS = 550;
 const CONTENT_BEGIN_MS = 240;
@@ -33,11 +31,6 @@ function easeOut(t: number) {
 export function splashLift(ms: number) {
   "worklet";
   return 1 - smooth(step(ms, 0, LIFT_MS));
-}
-
-export function keycapOpacity(ms: number) {
-  "worklet";
-  return 1 - smooth(step(ms, KEYCAP_BEGIN_MS, KEYCAP_MS));
 }
 
 export function auraOpacity(ms: number) {

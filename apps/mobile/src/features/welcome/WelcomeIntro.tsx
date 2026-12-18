@@ -24,13 +24,7 @@ import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference
 import { floatingBolt } from "./floatingBolt";
 import { WELCOME_AURA_SOURCE } from "./welcomeArt";
 import { WelcomeBolt, welcomeBoltSize } from "./WelcomeBolt";
-import {
-  contentOpacity,
-  contentRise,
-  keycapOpacity,
-  splashLift,
-  WELCOME_INTRO_MS,
-} from "./welcomeMotion";
+import { contentOpacity, contentRise, splashLift, WELCOME_INTRO_MS } from "./welcomeMotion";
 import { welcomeSplash } from "./welcomeSplash";
 
 const BOLT_HEIGHT = 148;
@@ -38,7 +32,7 @@ const MIN_BOLT_HEIGHT = 96;
 // Room the title, text and actions need under B at the default text size.
 const CONTENT_HEIGHT = 330;
 
-let decoded: { readonly aura: ImageRef; readonly keycap: ImageRef | null } | undefined;
+let decoded: { readonly aura: ImageRef } | undefined;
 
 /**
  * Decodes the art and draws the strike before Welcome opens over the launch splash. A decoded
@@ -48,17 +42,12 @@ let decoded: { readonly aura: ImageRef; readonly keycap: ImageRef | null } | und
 export async function preloadWelcomeArt() {
   floatingBolt();
   if (decoded) return;
-  const keycap = welcomeSplash("light").keycap;
-  const [aura, keycapImage] = await Promise.all([
-    Image.loadAsync(WELCOME_AURA_SOURCE),
-    keycap ? Image.loadAsync(keycap.source) : null,
-  ]);
-  decoded = { aura, keycap: keycapImage };
+  decoded = { aura: await Image.loadAsync(WELCOME_AURA_SOURCE) };
 }
 
-type Placement = { x: number; y: number; scale: number };
+type Placement = { y: number; scale: number };
 
-const IN_PLACE: Placement = { x: 0, y: 0, scale: 1 };
+const IN_PLACE: Placement = { y: 0, scale: 1 };
 
 /**
  * Welcome's screen: B over `children`, and `corner` in the top right. Opened under the launch
@@ -99,13 +88,11 @@ export function WelcomeIntro({
     const lift = splashLift(clock.get());
     return {
       transform: [
-        { translateX: (fromSplash?.x ?? 0) * lift },
         { translateY: (fromSplash?.y ?? 0) * lift },
         { scale: 1 + ((fromSplash?.scale ?? 1) - 1) * lift },
       ],
     };
   });
-  const keycapStyle = useAnimatedStyle(() => ({ opacity: keycapOpacity(clock.get()) }));
   const contentStyle = useAnimatedStyle(() => ({
     opacity: contentOpacity(clock.get()),
     transform: [{ translateY: contentRise(clock.get()) }],
@@ -120,14 +107,13 @@ export function WelcomeIntro({
       setFromSplash(
         width > 0
           ? {
-              x: splash.boltX,
-              y: window.height / 2 + splash.boltY - (y + height / 2),
+              y: window.height / 2 - (y + height / 2),
               scale: splash.boltHeight / boltHeight,
             }
           : IN_PLACE,
       );
     });
-  }, [boltHeight, clock, reduced, splash.boltHeight, splash.boltX, splash.boltY, window.height]);
+  }, [boltHeight, clock, reduced, splash.boltHeight, window.height]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- lets the native splash go once this screen is in front and has drawn the frame that redraws it
   useEffect(() => {
@@ -140,7 +126,6 @@ export function WelcomeIntro({
     clock.set(withTiming(WELCOME_INTRO_MS, { duration: WELCOME_INTRO_MS, easing: Easing.linear }));
   }, [clock, started]);
 
-  const keycapSize = splash.keycap ? (splash.keycap.size * boltHeight) / splash.boltHeight : 0;
   return (
     <View className="flex-1 bg-screen">
       {reduced ? null : (
@@ -165,30 +150,6 @@ export function WelcomeIntro({
         <View ref={art} pointerEvents="none" style={{ width: slot, height: slot }}>
           {fromSplash ? (
             <Animated.View style={liftStyle}>
-              {splash.keycap && !reduced ? (
-                <Animated.View
-                  style={[
-                    {
-                      position: "absolute",
-                      left: slot / 2 - splash.keycap.centerX * keycapSize,
-                      top: slot / 2 - splash.keycap.centerY * keycapSize,
-                      width: keycapSize,
-                      height: keycapSize,
-                    },
-                    keycapStyle,
-                  ]}
-                >
-                  <Image
-                    accessible={false}
-                    source={decoded?.keycap ?? splash.keycap.source}
-                    contentFit="fill"
-                    // Drawn at the splash's size and resolution, whatever B's slot is.
-                    allowDownscaling={false}
-                    transition={null}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </Animated.View>
-              ) : null}
               <WelcomeBolt
                 height={boltHeight}
                 aura={decoded?.aura ?? WELCOME_AURA_SOURCE}

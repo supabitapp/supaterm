@@ -19,14 +19,27 @@ const ICON_PROJECTS: Readonly<Record<Channel, string>> = {
   dev: BRAND_ASSET_PATHS.developmentIconComposerProject,
 };
 
-/** Each channel's bolt on its own, for marks too small to show the keycap. */
-const BOLT_GLYPHS: Readonly<Record<Channel, { readonly svg: string; readonly png: string }>> = {
-  prod: { svg: BRAND_ASSET_PATHS.productionWebBoltSvg, png: BRAND_ASSET_PATHS.productionBoltPng },
-  nightly: { svg: BRAND_ASSET_PATHS.nightlyWebBoltSvg, png: BRAND_ASSET_PATHS.nightlyBoltPng },
-  dev: { svg: BRAND_ASSET_PATHS.developmentWebBoltSvg, png: BRAND_ASSET_PATHS.developmentBoltPng },
+/** Each channel's bolt on its own, for marks too small to show the keycap and the iOS splash. */
+const BOLT_GLYPHS = {
+  prod: {
+    svg: BRAND_ASSET_PATHS.productionWebBoltSvg,
+    png: BRAND_ASSET_PATHS.productionBoltPng,
+    splashPng: BRAND_ASSET_PATHS.productionSplashBoltPng,
+  },
+  nightly: {
+    svg: BRAND_ASSET_PATHS.nightlyWebBoltSvg,
+    png: BRAND_ASSET_PATHS.nightlyBoltPng,
+    splashPng: BRAND_ASSET_PATHS.nightlySplashBoltPng,
+  },
+  dev: {
+    svg: BRAND_ASSET_PATHS.developmentWebBoltSvg,
+    png: BRAND_ASSET_PATHS.developmentBoltPng,
+    splashPng: BRAND_ASSET_PATHS.developmentSplashBoltPng,
+  },
 };
 const BOLT_GLYPH_INSET = 0.04;
 const BOLT_GLYPH_PNG_SIZE = 96;
+const BOLT_SPLASH_PNG_SIZE = 1024;
 
 /** The appearance settings, edited in Icon Composer: the export reads it and never writes it. */
 export const ICON_APPEARANCE = `${ICON_PROJECTS.prod}/icon.json`;
@@ -90,17 +103,22 @@ export const renderBoltGlyphs = Effect.fn("renderBoltGlyphs")(function* () {
   for (const channel of CHANNELS) {
     const svg = boltGlyphSvg(inChannel(ICON, channel).ink, BOLT_GLYPH_INSET);
     files.set(BOLT_GLYPHS[channel].svg, Buffer.from(svg));
-    files.set(
-      BOLT_GLYPHS[channel].png,
-      yield* Effect.tryPromise({
-        try: () =>
-          sharp(Buffer.from(svg), { density: 300 })
-            .resize(BOLT_GLYPH_PNG_SIZE, BOLT_GLYPH_PNG_SIZE)
-            .png({ compressionLevel: 9 })
-            .toBuffer(),
-        catch: (cause) => new IconArtRenderError({ layer: `${channel} bolt`, cause }),
-      }),
-    );
+    for (const [target, size] of [
+      [BOLT_GLYPHS[channel].png, BOLT_GLYPH_PNG_SIZE],
+      [BOLT_GLYPHS[channel].splashPng, BOLT_SPLASH_PNG_SIZE],
+    ] as const) {
+      files.set(
+        target,
+        yield* Effect.tryPromise({
+          try: () =>
+            sharp(Buffer.from(svg), { density: 300 })
+              .resize(size, size)
+              .png({ compressionLevel: 9 })
+              .toBuffer(),
+          catch: (cause) => new IconArtRenderError({ layer: `${channel} bolt ${size}`, cause }),
+        }),
+      );
+    }
   }
   return files;
 });
