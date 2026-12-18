@@ -28,7 +28,8 @@ let striking = false;
 // Reduce Motion stops B mid-strike, as the boot screen's CSS animations stop, and lets it resume.
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 reducedMotion.addEventListener("change", () => {
-  if (target) strikeBolt(target.canvas, target.working);
+  if (target?.canvas.isConnected) strikeBolt(target.canvas, target.working);
+  else target = null;
 });
 
 /**
