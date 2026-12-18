@@ -106,6 +106,8 @@ export function makeSubagentChildThread(input: {
     pinOrderKey: null,
     pinnedMessages: [],
     autoMarkDoneDisabledAt: null,
+    // A guest link belongs to the thread it was made for.
+    guestShare: null,
     lastVisitedAt: null,
     deletedAt: null,
   };

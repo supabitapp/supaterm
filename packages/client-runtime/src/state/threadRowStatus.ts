@@ -11,6 +11,7 @@ export type ThreadRowStatus =
   | "approval"
   | "input"
   | "action"
+  | "request"
   | "working"
   | "waiting"
   | "failed"
@@ -28,6 +29,7 @@ type ThreadRowStatusInput = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
+  | "pendingGuestMessageCount"
   | "runtime"
   | "blockedOnThreadWait"
   | "connectionPhase"
@@ -72,6 +74,8 @@ export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowS
   const pendingRequest = resolvePendingThreadRequest(thread);
   if (pendingRequest === "input" && waitsOnlyOnUserAction(thread)) return "action";
   if (pendingRequest !== null) return pendingRequest;
+  // A guest is waiting on the owner; the agent's own requests come first.
+  if ((thread.pendingGuestMessageCount ?? 0) > 0) return "request";
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
     return "waiting";
   }
