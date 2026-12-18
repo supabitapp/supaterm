@@ -422,8 +422,9 @@ export function AssistantSelectionToolbar({
       <Button
         data-assistant-cite-action={tooLong || presence.exiting ? "disabled" : "enabled"}
         type="button"
-        size="xs"
+        size="xs-multiline"
         variant="ghost"
+        className="max-w-full"
         disabled={tooLong}
         aria-label={
           tooLong ? gt`Selection is too long to annotate` : gt`Add annotation in composer`
@@ -434,7 +435,14 @@ export function AssistantSelectionToolbar({
         {tooLong ? gt`Shorten selection` : gt`Add annotation`}
       </Button>
       {onAskInSideChat ? (
-        <Button type="button" size="xs" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
+        <Button
+          type="button"
+          size="xs-multiline"
+          variant="ghost"
+          className="max-w-full"
+          disabled={tooLong}
+          onClick={askInSideChat}
+        >
           <MessagesSquareIcon aria-hidden="true" className="size-3.5" />
           {gt`Ask in side chat`}
         </Button>
