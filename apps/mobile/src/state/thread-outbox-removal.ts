@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@supaterm/contracts";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
-import { threadOutboxManager, threadOutboxRevision } from "./thread-outbox";
+import { threadOutboxManager } from "./thread-outbox";
 import { releaseUnusedQueuedVoiceRecordings } from "./thread-outbox-audio";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import {
@@ -12,7 +12,6 @@ import {
   scheduleUnusedComposerAttachmentCleanup,
   waitForComposerDraftsLoaded,
 } from "./use-composer-drafts";
-import { dispatchingQueuedMessageIdsAtom } from "./use-thread-outbox";
 
 async function cleanUpRemovedMessages(
   removedMessages: ReadonlyArray<QueuedThreadMessage>,
@@ -74,17 +73,6 @@ export async function removeThreadOutboxMessage(
   // Clean the removed payload; accepted updates may contain files absent from the caller's snapshot.
   await cleanUpRemovedMessages([removed]);
   return true;
-}
-
-/**
- * Whether a pending task can still be deleted: not launching, or only waiting on or running the
- * transcription of its untouched recording, which cannot save over a deleted message.
- */
-export function pendingCreationRemovable(creation: QueuedThreadMessage): () => boolean {
-  const revision = threadOutboxRevision(creation.messageId);
-  return () =>
-    !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[creation.messageId] ||
-    (creation.voice !== undefined && threadOutboxRevision(creation.messageId) === revision);
 }
 
 /**
