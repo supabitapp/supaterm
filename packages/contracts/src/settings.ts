@@ -514,7 +514,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   voiceShortcutMode: VoiceShortcutMode.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
-  // Superseded by voiceMicrophoneWarmth; read only while that is unset.
+  // Superseded by voiceMicrophoneWarmth; read while that is unset and kept in step for older clients.
   voiceKeepMicrophoneWarm: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   voiceMicrophoneWarmth: Schema.NullOr(VoiceMicrophoneWarmth).pipe(
     Schema.catchDecoding(() => Effect.succeedSome(null)),

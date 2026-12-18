@@ -1,10 +1,10 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts";
+import { DEFAULT_CLIENT_SETTINGS, type VoiceMicrophoneWarmth } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import {
   __resetClientSettingsPersistenceForTests,
   __setClientSettingsForTests,
 } from "../hooks/useSettings";
-import { AFTER_DICTATION_WARM_MS, acquireMicrophone, retainWarmMicrophone } from "./warmMicrophone";
+import { acquireMicrophone, retainWarmMicrophone } from "./warmMicrophone";
 
 class FakeTrack extends EventTarget {
   readyState: MediaStreamTrackState = "live";
@@ -13,7 +13,15 @@ class FakeTrack extends EventTarget {
   }
 }
 
-function setup(permission: PermissionState = "granted") {
+function setup(
+  permission: PermissionState = "granted",
+  voiceMicrophoneWarmth: VoiceMicrophoneWarmth = "always",
+) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    voiceMicrophoneWarmth,
+    voiceMicrophones: [{ kind: "default" }, { kind: "device", deviceId: "usb", label: "USB" }],
+  });
   const opened: FakeTrack[] = [];
   const held: Array<PromiseWithResolvers<void>> = [];
   let hold = false;
@@ -67,7 +75,7 @@ const backgroundSettled = () => acquireMicrophone("", AbortSignal.abort()).catch
 
 it("opens the microphone in the background and reuses it across recordings", async () => {
   using env = setup();
-  const release = retainWarmMicrophone("always");
+  const release = retainWarmMicrophone();
   await backgroundSettled();
   expect(env.opened.map((track) => track.readyState)).toEqual(["live"]);
   const first = await acquireMicrophone("", signal);
@@ -80,16 +88,16 @@ it("opens the microphone in the background and reuses it across recordings", asy
   expect(env.opened[0]?.readyState).toBe("ended");
 });
 
-it("keeps the microphone open only for a while after each recording", async () => {
-  using env = setup();
+it("keeps the microphone open only for 90 seconds after each recording", async () => {
+  using env = setup("granted", "after-dictation");
   vi.useFakeTimers();
-  const release = retainWarmMicrophone("after-dictation");
+  const release = retainWarmMicrophone();
   await backgroundSettled();
   expect(env.getUserMedia).not.toHaveBeenCalled();
   (await acquireMicrophone("", signal)).release();
-  vi.advanceTimersByTime(AFTER_DICTATION_WARM_MS - 1);
+  vi.advanceTimersByTime(89_999);
   (await acquireMicrophone("", signal)).release();
-  vi.advanceTimersByTime(AFTER_DICTATION_WARM_MS - 1);
+  vi.advanceTimersByTime(89_999);
   expect(env.opened.map((track) => track.readyState)).toEqual(["live"]);
   vi.advanceTimersByTime(1);
   expect(env.opened.map((track) => track.readyState)).toEqual(["ended"]);
@@ -98,7 +106,7 @@ it("keeps the microphone open only for a while after each recording", async () =
 
 it("never opens the microphone in the background before access is granted", async () => {
   using env = setup("prompt");
-  const release = retainWarmMicrophone("always");
+  const release = retainWarmMicrophone();
   await backgroundSettled();
   expect(env.getUserMedia).not.toHaveBeenCalled();
   release();
@@ -114,7 +122,7 @@ it("closes the microphone after each recording when nothing keeps it warm", asyn
 it("reopens the warm microphone when devices change, even while it is opening", async () => {
   using env = setup();
   env.holdRequests();
-  const release = retainWarmMicrophone("always");
+  const release = retainWarmMicrophone();
   await env.requested;
   env.changeDevices();
   env.releaseRequests();
@@ -131,10 +139,11 @@ it("stops opening microphones once nothing keeps them warm", async () => {
   using env = setup();
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    voiceMicrophoneWarmth: "always",
     voiceMicrophones: [{ kind: "device", deviceId: "usb", label: "USB" }],
   });
   env.holdRequests();
-  const release = retainWarmMicrophone("always");
+  const release = retainWarmMicrophone();
   await env.requested;
   release();
   env.releaseRequests(new DOMException("Unplugged", "NotFoundError"));
@@ -144,7 +153,7 @@ it("stops opening microphones once nothing keeps them warm", async () => {
 
 it("does not keep a recording's microphone warm after devices changed during it", async () => {
   using env = setup();
-  const release = retainWarmMicrophone("always");
+  const release = retainWarmMicrophone();
   await backgroundSettled();
   env.holdRequests();
   const acquiring = acquireMicrophone("usb", signal);

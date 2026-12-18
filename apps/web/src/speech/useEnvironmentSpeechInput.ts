@@ -619,13 +619,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     (prepared !== null &&
       (cloudProvider !== undefined ||
         (currentStatus?.supported === true && currentStatus.state !== "missing-model")));
-  const settingWarmth = microphoneWarmth(clientSettings);
-  const warmth =
-    settingWarmth !== "off" && grantId !== null && transcriberReady && recordable && !input.disabled
-      ? settingWarmth
-      : null;
+  const keepMicrophoneWarm =
+    microphoneWarmth(clientSettings) !== "off" &&
+    grantId !== null &&
+    transcriberReady &&
+    recordable &&
+    !input.disabled;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- holds the shared microphone stream open while this editor can dictate
-  useEffect(() => (warmth ? retainWarmMicrophone(warmth) : undefined), [warmth]);
+  useEffect(() => (keepMicrophoneWarm ? retainWarmMicrophone() : undefined), [keepMicrophoneWarm]);
   return {
     available,
     unavailable: grantId === null && !destinationReady ? null : unavailable,

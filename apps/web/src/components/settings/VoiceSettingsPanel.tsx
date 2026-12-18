@@ -1861,6 +1861,7 @@ export function VoiceSettingsPanel() {
                 if (value)
                   void updateClientSettings({
                     voiceMicrophoneWarmth: value as VoiceMicrophoneWarmth,
+                    voiceKeepMicrophoneWarm: value === "always",
                   });
               }}
             >
