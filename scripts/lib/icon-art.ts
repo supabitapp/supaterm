@@ -1,5 +1,10 @@
 import { CHANNELS, type Channel } from "@supaterm/brand/channels";
-import { ICON_LAYERS, iconLayerSvgs, type IconLayer } from "@supaterm/brand/icon";
+import {
+  ICON_LAYERS,
+  iconLayerSvgs,
+  SPLASH_BACKGROUND,
+  type IconLayer,
+} from "@supaterm/brand/icon";
 import { ICON, inChannel } from "@supaterm/brand/palette";
 import { boltGlyphSvg } from "@supaterm/brand/svg";
 import * as Digest from "effect/crypto/Digest";
@@ -24,17 +29,20 @@ const BOLT_GLYPHS = {
   prod: {
     svg: BRAND_ASSET_PATHS.productionWebBoltSvg,
     png: BRAND_ASSET_PATHS.productionBoltPng,
-    splashPng: BRAND_ASSET_PATHS.productionSplashBoltPng,
+    splashLightPng: BRAND_ASSET_PATHS.productionSplashBoltLightPng,
+    splashDarkPng: BRAND_ASSET_PATHS.productionSplashBoltDarkPng,
   },
   nightly: {
     svg: BRAND_ASSET_PATHS.nightlyWebBoltSvg,
     png: BRAND_ASSET_PATHS.nightlyBoltPng,
-    splashPng: BRAND_ASSET_PATHS.nightlySplashBoltPng,
+    splashLightPng: BRAND_ASSET_PATHS.nightlySplashBoltLightPng,
+    splashDarkPng: BRAND_ASSET_PATHS.nightlySplashBoltDarkPng,
   },
   dev: {
     svg: BRAND_ASSET_PATHS.developmentWebBoltSvg,
     png: BRAND_ASSET_PATHS.developmentBoltPng,
-    splashPng: BRAND_ASSET_PATHS.developmentSplashBoltPng,
+    splashLightPng: BRAND_ASSET_PATHS.developmentSplashBoltLightPng,
+    splashDarkPng: BRAND_ASSET_PATHS.developmentSplashBoltDarkPng,
   },
 };
 const BOLT_GLYPH_INSET = 0.04;
@@ -103,16 +111,19 @@ export const renderBoltGlyphs = Effect.fn("renderBoltGlyphs")(function* () {
   for (const channel of CHANNELS) {
     const svg = boltGlyphSvg(inChannel(ICON, channel).ink, BOLT_GLYPH_INSET);
     files.set(BOLT_GLYPHS[channel].svg, Buffer.from(svg));
-    for (const [target, size] of [
-      [BOLT_GLYPHS[channel].png, BOLT_GLYPH_PNG_SIZE],
-      [BOLT_GLYPHS[channel].splashPng, BOLT_SPLASH_PNG_SIZE],
+    // The splash's B is opaque on its background: expo-splash-screen's resize premultiplies alpha
+    // without undoing it, which darkens a clear image's edges.
+    for (const [target, size, background] of [
+      [BOLT_GLYPHS[channel].png, BOLT_GLYPH_PNG_SIZE, null],
+      [BOLT_GLYPHS[channel].splashLightPng, BOLT_SPLASH_PNG_SIZE, SPLASH_BACKGROUND.light],
+      [BOLT_GLYPHS[channel].splashDarkPng, BOLT_SPLASH_PNG_SIZE, SPLASH_BACKGROUND.dark],
     ] as const) {
+      const glyph = sharp(Buffer.from(svg), { density: 300 }).resize(size, size);
       files.set(
         target,
         yield* Effect.tryPromise({
           try: () =>
-            sharp(Buffer.from(svg), { density: 300 })
-              .resize(size, size)
+            (background ? glyph.flatten({ background }) : glyph)
               .png({ compressionLevel: 9 })
               .toBuffer(),
           catch: (cause) => new IconArtRenderError({ layer: `${channel} bolt ${size}`, cause }),

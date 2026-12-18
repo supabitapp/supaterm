@@ -13,6 +13,9 @@ const recolorSvg = (svg: string, channel: Channel) =>
 /** The key's face behind B, which art without the keycap around it (Android's) sits on. */
 export const KEY_FACE = "#1A1A1B";
 
+/** What iOS's launch splash, and the Welcome screen that opens over it, sit on. */
+export const SPLASH_BACKGROUND = { light: "#FFFFFF", dark: "#0A0A0A" } as const;
+
 /** The keycap SVG's viewBox, which each layer fills edge to edge. */
 export const KEYCAP_VIEW = { x: 150, y: 150, size: 724 } as const;
 

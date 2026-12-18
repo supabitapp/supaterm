@@ -8,8 +8,10 @@ export interface WelcomeSplash {
  * with the 4% inset `scripts/lib/icon-art.ts` leaves around it.
  */
 export function welcomeSplash(colorScheme: "light" | "dark"): WelcomeSplash {
+  const { SPLASH_BACKGROUND } =
+    require("@supaterm/brand/icon") as typeof import("@supaterm/brand/icon");
   return {
-    background: colorScheme === "dark" ? "#0a0a0a" : "#ffffff",
+    background: SPLASH_BACKGROUND[colorScheme],
     boltHeight: (1 - 2 * 0.04) * 120,
   };
 }

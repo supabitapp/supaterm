@@ -1,6 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
-import { KEY_FACE } from "@supaterm/brand/icon";
+import { KEY_FACE, SPLASH_BACKGROUND } from "@supaterm/brand/icon";
 import { ICON, inChannel } from "@supaterm/brand/palette";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
@@ -42,7 +42,8 @@ if (
 const DEVELOPMENT_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIconComposerProject),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentSplashBoltPng),
+  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentSplashBoltLightPng),
+  splashIconDark: fromRepoRoot(BRAND_ASSET_PATHS.developmentSplashBoltDarkPng),
   androidIcon: "./assets/android-icon-dev.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
@@ -55,7 +56,8 @@ const DEVELOPMENT_ASSETS = {
 const PREVIEW_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIconComposerProject),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlySplashBoltPng),
+  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlySplashBoltLightPng),
+  splashIconDark: fromRepoRoot(BRAND_ASSET_PATHS.nightlySplashBoltDarkPng),
   androidIcon: "./assets/android-icon-nightly.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
@@ -68,7 +70,8 @@ const PREVIEW_ASSETS = {
 const RELEASE_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIconComposerProject),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionSplashBoltPng),
+  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionSplashBoltLightPng),
+  splashIconDark: fromRepoRoot(BRAND_ASSET_PATHS.productionSplashBoltDarkPng),
   androidIcon: "./assets/android-icon-prod.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
@@ -513,11 +516,11 @@ const config: ExpoConfig = {
       {
         image: variant.assets.splashIcon,
         resizeMode: "contain",
-        backgroundColor: "#ffffff",
+        backgroundColor: SPLASH_BACKGROUND.light,
         imageWidth: 120,
         dark: {
-          image: variant.assets.splashIcon,
-          backgroundColor: "#0a0a0a",
+          image: variant.assets.splashIconDark,
+          backgroundColor: SPLASH_BACKGROUND.dark,
         },
         android: {
           image: variant.assets.androidSplashIcon,
