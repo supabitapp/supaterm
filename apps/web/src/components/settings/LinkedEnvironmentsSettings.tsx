@@ -27,6 +27,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { peerLinkHealth, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { type ReactNode, useId, useRef, useState } from "react";
@@ -248,7 +249,9 @@ function LinkedEnvironmentRow({
       {attention ? (
         <div className="col-span-full min-w-0 text-muted-foreground">
           <p className="wrap-anywhere">{peerLinkHealthText(health, messages)}</p>
-          <p className="wrap-anywhere">{link.urls.join(", ")}</p>
+          <p className="wrap-anywhere">
+            {link.urls.filter((url) => !isRelayAddress(url)).join(", ")}
+          </p>
         </div>
       ) : null}
     </li>
@@ -743,7 +746,7 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      On <Var>{machine.label}</Var>, open Settings → Connections → Add device.
+                      On <Var>{machine.label}</Var>, open Settings → Connections → Pair a device.
                       Create an invitation, then copy its code from Authorized clients.
                     </T>
                   </span>

@@ -447,7 +447,7 @@ function LinkRequestDialog(props: {
                         ) : null}
                         <span className="block text-xs text-muted-foreground">
                           <T>
-                            On <Var>{targetName}</Var>, open Settings → Connections → Add device.
+                            On <Var>{targetName}</Var>, open Settings → Connections → Pair a device.
                             Create an invitation, then copy its code from Authorized clients.
                           </T>
                         </span>

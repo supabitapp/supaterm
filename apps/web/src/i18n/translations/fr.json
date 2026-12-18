@@ -8928,12 +8928,12 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
+  "8cab8172c4899793": [
     "Vous appairez l’app mobile Supaterm ? Ouvrez ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Ajouter un environnement"
+      "c": "Connecter un environnement"
     },
     " dans l’app et scannez plutôt le code QR ou collez-y ce lien."
   ],
@@ -9670,6 +9670,14 @@
       "v": "v"
     },
     " ne peut pas créer de codes d’appairage."
+  ],
+  "8afab39e02fbeb9e": [
+    "Sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", ouvrez Paramètres → Connexions → Associer un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
   ],
   "00a83051d77b8461": [
     "Cet environnement est déjà associé à ",
@@ -12819,7 +12827,7 @@
   "354737c4fb2ad54c": "Ordinateur",
   "a840fd2c23913882": "Appairer",
   "98045d469f0a9baa": "Où obtenir une invitation ?",
-  "f4ff25e02e8b29da": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
+  "d27310b1e15bfff7": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Associer un appareil.",
   "4f5fd40a778ea875": [
     "Lancez d’abord Supaterm ou exécutez ",
     {
@@ -15195,7 +15203,6 @@
   "ae5c66e687051e93": "L’environnement est enregistré et se reconnectera au démarrage de l’app. Pour permettre aux agents de vos autres machines d’y travailler, choisissez un niveau dans ses Autorisations.",
   "51b74d20061e5f02": "CODEAPPAIRAGE",
   "f4a7346fa861118f": "Rechercher des hôtes ou saisir devbox",
-  "151bdbc3fd1566aa": "Ajouter un environnement",
   "c1870c996d00a8f9": ["Ajouter une route vers ", ["environment"]],
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
   "57523972fdd8efe5": "Appairez à nouveau cette machine via une autre adresse, comme son nom Tailscale. Elle rejoint les routes existantes au lieu d’ajouter une deuxième machine.",
@@ -15206,12 +15213,11 @@
   ],
   "b9ef8b708adba03c": "Utiliser la configuration SSH locale, l’agent et les tunnels pour le backend.",
   "6376c778fad07067": "Saisissez un hôte de backend et un code d’appairage.",
-  "aa963ce260218c4f": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
+  "1c14543cbcd16d8b": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Associer un appareil.",
   "f99ae64efd13a6f4": "Collez une invitation Supaterm ou saisissez une adresse et un code.",
   "60adb9ac8a8e147c": "Méthode de connexion",
   "b1e9f89276e44442": "Adresse ou SSH",
   "516af95b9d8c63b1": "Adresse et code",
-  "26f1c8878ff5e122": "Ajout…",
   "b7839c9072cf0aa7": "Ajouter une route",
   "e147ee6a5a38e6cd": "Hôte",
   "5cb52026e1ff75f1": "Hôte ou alias SSH",
@@ -15226,7 +15232,7 @@
   ],
   "6498bf7f6fb1554a": "Nom d’utilisateur",
   "f625bc5e4ff61842": "Port",
-  "c062521c475d6cf9": "Ajouter un environnement",
+  "a33622b911f05719": "Connecter un environnement",
   "a0b1adbda94aa7f0": "Adresse et code",
   "bbf9afbf758968c0": "Retour au jumelage",
   "1b623443ebf74d30": "Fournisseur",
@@ -15438,7 +15444,7 @@
   "5adbfd44f824ee4e": "Joindre cette machine via",
   "ee9a4237b04b3cf5": "Pas de QR code pour ce point de terminaison. Un autre appareil qui scannerait un lien de loopback s’appellerait lui-même ; copiez plutôt l’URL pour l’utiliser sur cette machine.",
   "415be9664d98e332": "Cet appareil",
-  "da544f4e9f22555d": "Ajouter un appareil",
+  "772fd689e339f971": "Associer un appareil",
   "d7b3a54919b1e460": "Aucun lien d’appairage ni aucune session client.",
   "cbff27b770de81c2": "Configuration requise",
   "1c5879d287821457": "Définir par défaut",
@@ -15948,6 +15954,7 @@
     ["environment"],
     " de cet appareil ?\nCela oublie ici son appairage, ses identifiants et ses fils en cache. Désactivez-le plutôt pour le garder enregistré."
   ],
+  "b06e695e450afc70": "Hôtes distants exécutant Supaterm, comme un serveur ou un autre ordinateur. Les projets et les agents restent sur l’hôte.",
   "f9c7065f2fcf5c40": "Activer l’accès réseau",
   "22bc67cd349cb76e": "Échec de la mise à jour du backend WSL.",
   "51ea846864fce77a": "Impossible de changer le backend WSL",
@@ -15993,6 +16000,7 @@
   "78901263cee625c0": "Vos autorisations",
   "1b951aae7e7cf78b": "Réseau et serveur",
   "13358be809b1ba8a": "Utiliser dans une autre application (MCP)",
+  "52f0d2475fc74194": "ajouter un environnement ajouter appairer backend hôte code ssh configuration agent tunnel enregistré",
   "320abbac2c297ca3": "Activer l’accès réseau ?",
   "e3f8e8aa11137a18": "Désactiver l’accès réseau ?",
   "c6997c6cdd6c6096": "Les appareils connectés via votre réseau local seront déconnectés. Les tunnels existants, comme Tailscale HTTPS, continuent de fonctionner. Supaterm va redémarrer.",
@@ -16022,8 +16030,6 @@
   "26562aa6a47c090c": "Afficher les environnements en",
   "32ba54fde0d97929": "Carte",
   "b11c890761d84354": "Liste",
-  "200babd6e7536152": "Utilisez une invitation, une adresse de serveur ou SSH.",
-  "a94086e5f9391fd9": "Utilisez une invitation ou une adresse de serveur et un code de jumelage.",
   "5b2287f7b10cfa2f": "Hors ligne",
   "03f150efa96ec728": "Passer à Windows",
   "afc05571f465a89b": [
@@ -17213,14 +17219,6 @@
   "130e51beb6cf5aad": "Associer un environnement",
   "122c3e355699e69d": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cet environnement, où elle peut être révoquée.",
   "dc9a0b68d101e904": "Déjà associé. Associer à nouveau renouvelle l’association avec l’accès que vous choisissez.",
-  "2e76bcac39a70f98": [
-    "Sur ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", ouvrez Paramètres → Connexions → Ajouter un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
-  ],
   "9920fdb274a59504": "Privilégier",
   "ca272a649715dd4d": "Normal",
   "796905c02c52d80b": "Moins souvent",
@@ -17311,8 +17309,8 @@
   "a648ff3ea5ccb1f3": "Copie impossible",
   "517c97a25807d0b8": "Sélectionnez et copiez la valeur affichée ci-dessus.",
   "f78ac1888fec8caa": "Cette invitation a été utilisée ou fermée.",
-  "d643ce1d5d203975": "Dans Ajouter un environnement, scannez le code QR, collez le lien ou saisissez les quatre mots.",
-  "daf1f3a32596162e": "Dans Supaterm, ouvrez Ajouter un environnement et scannez le code QR ou collez l’invitation.",
+  "2fa79b6b3f25d7dd": "Dans Connecter un environnement, scannez le code QR, collez le lien ou saisissez les quatre mots.",
+  "023bfed88e302cbe": "Dans Supaterm, ouvrez Connecter un environnement et scannez le code QR ou collez l’invitation.",
   "693b6c261a2241cf": "Utilisez ce lien ou ce code à usage unique sur un appareil qui peut joindre cet environnement.",
   "376bf9d73ad033aa": "Invitation fermée",
   "afd9fb58fc7351b1": "Connecter un appareil",
@@ -17888,7 +17886,7 @@
   "b66d68c080ce9070": "Annuler l’installation",
   "b539d9ac22f1d10e": "Revérifier le statut de la configuration",
   "47707c446d5d4f6b": "Passer pour l’instant",
-  "d8fc7dc8a42d15c4": "Prêt à se connecter. Choisissez Ajouter un appareil pour créer une invitation.",
+  "f2937a3a4348a614": "Prêt à se connecter. Choisissez Associer un appareil pour créer une invitation.",
   "970392f91a87732b": "Préparation de votre connexion…",
   "6151cc7a298e94ad": "Connecté. Les clients appairés peuvent joindre cet hôte de n’importe où.",
   "3ab018121968dcd9": "Un autre hôte utilise cette identité de relais. Désactivez puis réactivez le relais chiffré pour vous reconnecter ici.",
@@ -19734,6 +19732,7 @@
     " compte connexion utilisateur hôte changer plusieurs comptes désactiver se connecter jeton jeton d’accès personnel pat clé api identifiant"
   ],
   "694cc249a6c8a731": [["names"], " ", ["fields"], " jeton identifiants se connecter"],
+  "25b93acb997e0268": "Associer un appareil",
   "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
   "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
   "4a235d1b7925d25e": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
@@ -19928,11 +19927,9 @@
   "918229b38ab2c831": "Tunnel d’aperçu",
   "f3ad6fb1c4a347e5": "localhost loopback redirection de ports ouvrir sur cet appareil onglets navigateur diffusion sécurité port forwarding",
   "c9830652a255727f": "connexions serveur backend local accès distant autorisations administratives portée liens d’appairage code qr clients autorisés sessions révoquer point de terminaison",
-  "9d13d5e6e4b955c8": "Ajouter un appareil",
   "2bfd80524ac02619": "mots d’appairage ajouter un appareil pairing words",
   "921b6adacedf20a1": "jumeler un téléphone portable tablette navigateur invitation code QR",
   "f764cc5535170883": "associer mon téléphone iPhone Android",
-  "51a915c9766bd28c": "ajouter appairer backend hôte code ssh configuration agent tunnel enregistré",
   "4bfcc5874edbfbc4": "Répartition de charge",
   "71d313d6073a3f20": "automatique machine environnement ressources cpu mémoire capacité préférence poids projets partagés",
   "27c0cd860622936f": "Partage des pull requests",

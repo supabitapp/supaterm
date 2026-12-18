@@ -517,7 +517,7 @@ function EmptyEnvironmentState() {
       </Text>
       <View className="mt-1">
         <Button
-          label={gt`Add environment`}
+          label={gt`Connect an environment`}
           tone="primary"
           onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
         />

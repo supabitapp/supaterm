@@ -298,7 +298,7 @@ function RouteRow(props: {
   const { route, lifted, offset } = props;
   const label = connectionRouteLabelText(route, messages);
   const via = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
-  const address = connectionRouteAddress(route, via);
+  const address = connectionRouteAddress(route);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     props.unused
@@ -307,10 +307,9 @@ function RouteRow(props: {
   );
   const latency = props.unused ? "" : connectionRouteLatencyLabel(measured, messages);
   const direct = relayPathIsDirect(via);
-  const refusedHint =
-    props.refused && address !== null
-      ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
-      : null;
+  const refusedHint = props.refused
+    ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
+    : null;
   const style = useAnimatedStyle(() => ({
     transform: [
       {

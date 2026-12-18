@@ -53,7 +53,7 @@ export function ConnectionsRouteScreen() {
         closeAccessibilityLabel={gt`Close environments`}
         actions={[
           {
-            accessibilityLabel: gt`Add environment`,
+            accessibilityLabel: gt`Connect an environment`,
             icon: "plus",
             onPress: () => navigation.navigate("ConnectionsNew"),
           },

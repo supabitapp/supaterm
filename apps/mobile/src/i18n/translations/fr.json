@@ -6794,7 +6794,6 @@
   "67fd501fd7aa6a46": "Le code QR scanné n’a pas été reconnu.",
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
   "b7839c9072cf0aa7": "Ajouter une route",
-  "151bdbc3fd1566aa": "Ajouter un environnement",
   "9f6b439458af058c": "Connexion",
   "3ec5fb24a1d31358": "Effacer",
   "103ab94470ba427c": "Mots",
@@ -6807,7 +6806,7 @@
     ["environment"],
     ", dans ses Paramètres → Connexions ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
-  "aa963ce260218c4f": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
+  "1c14543cbcd16d8b": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Associer un appareil.",
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
   "caba0d2991f8a230": "Options avancées",
   "7faad0b047fe4aa9": "Scanner un code QR",
@@ -10504,14 +10503,14 @@
     },
     ". L’agent peut utiliser cette association telle quelle. Pour modifier son accès, oubliez-le dans Paramètres → Environnements et associez-le à nouveau."
   ],
-  "f4ff25e02e8b29da": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
-  "2e76bcac39a70f98": [
+  "d27310b1e15bfff7": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Associer un appareil.",
+  "8afab39e02fbeb9e": [
     "Sur ",
     {
       "i": 1,
       "v": "v"
     },
-    ", ouvrez Paramètres → Connexions → Ajouter un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
+    ", ouvrez Paramètres → Connexions → Associer un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
   ],
   "f4df93b2da86737f": "Un agent d’ici n’obtient jamais non plus là-bas plus que son propre mode ici. Les fils qu’il y démarre ne peuvent pas modifier les fils, projets ou paramètres propres à cet environnement.",
   "ea7d559887bee188": "en attente de l’état de l’hôte",

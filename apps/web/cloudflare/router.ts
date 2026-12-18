@@ -129,7 +129,7 @@ const content = (page: Page) => {
 };
 
 // A pairing token rides in the fragment, which never reaches this worker, so the page builds
-// the pairing app link from its own address. Mobile pairs only from Add environment, so phones
+// the pairing app link from its own address. Mobile pairs only from Connect an environment, so phones
 // copy the link and open that screen. iPadOS Safari reports a Mac user agent, so touch support
 // tells it apart.
 const PAIRING_SCRIPT = `
@@ -139,7 +139,7 @@ const open = document.getElementById("open");
 if (phone) {
   const copy = document.getElementById("copy");
   document.getElementById("title").textContent = "Pair in the Supaterm app";
-  document.getElementById("description").textContent = "Copy this link, then paste it into Add environment.";
+  document.getElementById("description").textContent = "Copy this link, then paste it into Connect an environment.";
   open.href = "supaterm://connections/new";
   open.className = "button";
   copy.hidden = false;

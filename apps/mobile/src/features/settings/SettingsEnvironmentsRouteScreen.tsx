@@ -65,7 +65,7 @@ export function SettingsEnvironmentsRouteScreen() {
       title={gt`Environments`}
       actions={[
         {
-          accessibilityLabel: gt`Add environment`,
+          accessibilityLabel: gt`Connect an environment`,
           icon: "plus",
           tintColor: headerIconColor,
           onPress: () => navigation.navigate("SettingsEnvironmentNew"),

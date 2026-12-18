@@ -24,7 +24,7 @@ function statusDescription(
     case "off":
       return null;
     case "idle":
-      return resolve(msg("Ready to connect. Choose Add device to create an invitation."));
+      return resolve(msg("Ready to connect. Choose Pair a device to create an invitation."));
     case "connecting":
       return resolve(msg("Preparing your connection…"));
     case "registered":

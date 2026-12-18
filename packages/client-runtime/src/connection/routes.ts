@@ -386,23 +386,12 @@ export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mS
 export const relayPathIsDirect = (via: RelayVia | undefined) =>
   via === "direct" || via === "iroh-direct";
 
-/**
- * For a relay route, a relay it uses: the legacy one when `via` says its doorway
- * is on it, otherwise the first the route names for the new transport. A dial
- * names them all, so the host may be at home on another.
- */
-export function connectionRouteAddress(route: ConnectionRoute, via?: RelayVia): string | null {
+export function connectionRouteAddress(route: ConnectionRoute): string | null {
   if (route.target._tag === "SshConnectionTarget") {
     const profile = Option.getOrNull(route.profile);
     return profile?._tag === "SshConnectionProfile" ? profile.target.alias : null;
   }
-  if (connectionRouteKind(route) === "relay") {
-    const profile = Option.getOrNull(route.profile);
-    if (profile?._tag !== "BearerConnectionProfile") return DEFAULT_PUBLIC_RELAY_URL;
-    const legacy = profile.relayUrl ?? DEFAULT_PUBLIC_RELAY_URL;
-    if (via === "relay" || via === "direct") return legacy;
-    return profile.iroh?.relayUrls[0].replace(/\/$/, "") ?? legacy;
-  }
+  if (connectionRouteKind(route) === "relay") return null;
   return routeHttpBaseUrl(route);
 }
 

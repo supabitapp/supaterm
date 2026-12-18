@@ -54,6 +54,13 @@ export const parseRelayAddress = (input: string): Uint8Array | null => {
   if (!/^[0-9a-f]{32}\.[0-9a-f]{32}$/.test(key)) throw new Error("Invalid relay identity");
   return hexToBytes(key.replace(".", ""));
 };
+export const isRelayAddress = (input: string): boolean => {
+  try {
+    return parseRelayAddress(input) !== null;
+  } catch {
+    return true;
+  }
+};
 export const canonicalRelayAddress = (input: string): string | null => {
   const publicKey = parseRelayAddress(input);
   return publicKey === null ? null : new URL(relayHttpBaseUrl(publicKey)).origin;

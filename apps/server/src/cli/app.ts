@@ -126,7 +126,7 @@ export class DesktopAppInvitationInvalidError extends Schema.TaggedError<Desktop
   {},
 ) {
   override get message(): string {
-    return "Use the full pairing URL or four words in quotes from Settings → Connections → Add device or `supaterm pair`.";
+    return "Use the full pairing URL or four words in quotes from Settings → Connections → Pair a device or `supaterm pair`.";
   }
 }
 
@@ -135,7 +135,7 @@ export class DesktopAppConnectionPlatformUnsupportedError extends Schema.TaggedE
   {},
 ) {
   override get message(): string {
-    return "Adding connections from the command line requires macOS or Linux. On Windows, paste the pairing link in Settings → Connections → Add environment.";
+    return "Adding connections from the command line requires macOS or Linux. On Windows, paste the pairing link in Settings → Connections → Connect an environment.";
   }
 }
 
@@ -374,7 +374,7 @@ const addConnectionCommand = Command.make("add", {
   baseDir: baseDirFlag,
   invitation: Argument.String("invitation").pipe(
     Argument.withDescription(
-      "Full pairing URL or four words in quotes from Settings → Connections → Add device or `supaterm pair`.",
+      "Full pairing URL or four words in quotes from Settings → Connections → Pair a device or `supaterm pair`.",
     ),
   ),
 }).pipe(

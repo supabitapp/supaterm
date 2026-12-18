@@ -942,12 +942,14 @@ export function HomeScreen(props: HomeScreenProps) {
               <EmptyState
                 title={emptyState.title}
                 detail={emptyState.detail}
-                actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
+                actionLabel={
+                  emptyState.showsAddEnvironment ? gt`Connect an environment` : undefined
+                }
                 onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
                 action={
                   Platform.OS === "android" && emptyState.showsAddEnvironment ? (
                     <FloatingActionButton
-                      label={gt`Add environment`}
+                      label={gt`Connect an environment`}
                       icon="plus"
                       variant="extended"
                       tone="primary"

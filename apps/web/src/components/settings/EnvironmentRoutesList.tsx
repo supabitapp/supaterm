@@ -195,7 +195,7 @@ function SortableRouteRow({
   const id = connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, messages);
   const transport = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
-  const address = connectionRouteAddress(route, transport);
+  const address = connectionRouteAddress(route);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route, inUse).latencyAtom,
@@ -287,7 +287,7 @@ function SortableRouteRow({
             ) : null}
           </p>
         ) : null}
-        {refused && address !== null ? (
+        {refused ? (
           <p className="text-2xs text-muted-foreground sm:col-span-2">
             <T>The host refused this device's sign-in. Pair this address again with Add route.</T>
           </p>

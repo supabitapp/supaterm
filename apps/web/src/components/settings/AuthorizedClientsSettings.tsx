@@ -667,7 +667,7 @@ export function AddDeviceButton(props: ComponentProps<typeof CreatePairingLinkDi
     <ManagedControl reason={denial}>
       <Button size="sm" disabled>
         <PlusIcon aria-hidden />
-        <T>Add device</T>
+        <T>Pair a device</T>
       </Button>
     </ManagedControl>
   ) : (

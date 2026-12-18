@@ -80,10 +80,10 @@ export function PairingLinkCreatedDialog({
   const instructions = () => {
     if (ended) return gt`This invitation has been used or closed.`;
     if (kind === "words") {
-      return gt`In Add environment, scan the QR code, paste the link, or enter the four words.`;
+      return gt`In Connect an environment, scan the QR code, paste the link, or enter the four words.`;
     }
     if (kind === "relay")
-      return gt`In Supaterm, open Add environment and scan the QR code or paste the invitation.`;
+      return gt`In Supaterm, open Connect an environment and scan the QR code or paste the invitation.`;
     return gt`Use this one-time link or code on a device that can reach this environment.`;
   };
 

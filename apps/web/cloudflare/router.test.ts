@@ -101,7 +101,7 @@ describe("app.supaterm.com link forwarding", () => {
     ["an Android phone", "Mozilla/5.0 (Linux; Android 15; Pixel 9)", 5],
     ["an iPad asking for desktop sites", MAC, 5],
   ])(
-    "sends %s to Add environment to paste the pairing link",
+    "sends %s to Connect an environment to paste the pairing link",
     async (_, userAgent, maxTouchPoints) => {
       expect(await runPairingPage({ userAgent, maxTouchPoints })).toBe(
         "supaterm://connections/new",

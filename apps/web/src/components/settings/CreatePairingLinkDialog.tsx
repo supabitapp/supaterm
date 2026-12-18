@@ -241,7 +241,7 @@ export function CreatePairingLinkDialog({
         render={
           <Button ref={triggerRef} size="sm">
             <PlusIcon aria-hidden />
-            <T>Add device</T>
+            <T>Pair a device</T>
           </Button>
         }
       />

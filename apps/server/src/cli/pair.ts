@@ -268,7 +268,7 @@ const formatPairWordsOutput = (input: {
     pairingWordsLine(input.words),
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
     "",
-    "Type these words in Add environment on the other device.",
+    "Type these words in Connect an environment on the other device.",
     "",
   ].join("\n");
 
@@ -632,7 +632,7 @@ const noRelayFlag = Flag.Boolean("no-relay").pipe(
 
 const wordsFlag = Flag.Boolean("words").pipe(
   Flag.withDescription(
-    "Show four pairing words instead of a link, for typing into Add environment on the other device. The words last five minutes and need Encrypted Relay.",
+    "Show four pairing words instead of a link, for typing into Connect an environment on the other device. The words last five minutes and need Encrypted Relay.",
   ),
   Flag.withDefault(false),
 );

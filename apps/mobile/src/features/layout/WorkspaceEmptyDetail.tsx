@@ -36,7 +36,7 @@ export function WorkspaceEmptyDetail(props: {
               variant="plain"
               action={
                 <FloatingActionButton
-                  label={gt`Add environment`}
+                  label={gt`Connect an environment`}
                   icon="plus"
                   variant="extended"
                   tone="primary"

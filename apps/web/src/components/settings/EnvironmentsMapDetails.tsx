@@ -663,7 +663,7 @@ function NodeDetails({
             }
           >
             <PlusIcon className="size-3" />
-            {gt`Add environment`}
+            {gt`Connect an environment`}
           </Button>
         </div>
 

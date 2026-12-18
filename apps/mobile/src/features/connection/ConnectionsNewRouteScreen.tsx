@@ -291,13 +291,13 @@ function PairingForm({
           ? gt`Connect to ${{ environment: linked.label }}`
           : routeFor
             ? gt`Add route`
-            : gt`Add environment`
+            : gt`Connect an environment`
       }
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Add environment`,
+            : gt`Connect an environment`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,
@@ -399,7 +399,7 @@ function PairingForm({
                   (linked
                     ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Connections or with \`supaterm auth pairing create\`, and enter it here.`
                     : usingWords
-                      ? gt`On the other computer, open Settings → Connections → Add device.`
+                      ? gt`On the other computer, open Settings → Connections → Pair a device.`
                       : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
               </Text>
             ) : null}

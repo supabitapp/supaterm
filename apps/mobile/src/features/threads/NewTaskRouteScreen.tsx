@@ -487,7 +487,7 @@ export function NewTaskRouteScreen({
                 <>
                   <View>
                     <Button
-                      label={hasReadyEnvironment ? gt`Add new project` : gt`Add environment`}
+                      label={hasReadyEnvironment ? gt`Add new project` : gt`Connect an environment`}
                       tone="primary"
                       onPress={() =>
                         hasReadyEnvironment
@@ -509,7 +509,7 @@ export function NewTaskRouteScreen({
               ) : !hasReadyEnvironment ? (
                 <View className="mt-1">
                   <Button
-                    label={gt`Add environment`}
+                    label={gt`Connect an environment`}
                     tone="primary"
                     onPress={() => navigation.navigate("ConnectionsNew")}
                   />

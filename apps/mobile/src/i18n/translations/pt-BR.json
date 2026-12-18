@@ -6756,7 +6756,6 @@
   "67fd501fd7aa6a46": "O QR code escaneado não foi reconhecido.",
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
   "b7839c9072cf0aa7": "Adicionar rota",
-  "151bdbc3fd1566aa": "Adicionar ambiente",
   "9f6b439458af058c": "Conectando",
   "3ec5fb24a1d31358": "Limpar",
   "103ab94470ba427c": "Palavras",
@@ -6769,7 +6768,7 @@
     ["environment"],
     ", em Configurações → Conexões ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "aa963ce260218c4f": "No outro computador, abra Configurações → Conexões → Adicionar dispositivo.",
+  "1c14543cbcd16d8b": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
   "db241d2806290873": "Para máquinas na sua rede local ou tailnet. A máquina mantém as próprias credenciais dos provedores.",
   "caba0d2991f8a230": "Opções avançadas",
   "7faad0b047fe4aa9": "Escanear QR code",
@@ -10462,14 +10461,14 @@
     },
     ". O agente pode usar esse vínculo como está. Para alterar o acesso dele, esqueça-o em Configurações → Ambientes e vincule novamente."
   ],
-  "f4ff25e02e8b29da": "No outro computador, abra Configurações → Conexões → Adicionar dispositivo.",
-  "2e76bcac39a70f98": [
+  "d27310b1e15bfff7": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
+  "8afab39e02fbeb9e": [
     "Em ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abra Configurações → Conexões → Adicionar dispositivo. Crie um convite e copie o código em Clientes autorizados."
+    ", abra Configurações → Conexões → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
   "f4df93b2da86737f": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "ea7d559887bee188": "aguardando o estado do host",

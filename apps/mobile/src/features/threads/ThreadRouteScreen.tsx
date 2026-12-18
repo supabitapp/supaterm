@@ -354,7 +354,7 @@ function ThreadUnavailableScreen(props: {
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt`Add environment`}
+          label={gt`Connect an environment`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>

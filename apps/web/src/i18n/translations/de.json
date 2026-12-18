@@ -8937,12 +8937,12 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
+  "8cab8172c4899793": [
     "Koppelst du die mobile Supaterm-App? Öffne ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Umgebung hinzufügen"
+      "c": "Umgebung verbinden"
     },
     " in der App und scanne dort stattdessen den QR-Code oder füge diesen Link ein."
   ],
@@ -9685,6 +9685,14 @@
       "v": "v"
     },
     " kann keine Kopplungscodes erstellen."
+  ],
+  "8afab39e02fbeb9e": [
+    "Öffne auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Einstellungen → Verbindungen → Gerät koppeln. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
   ],
   "00a83051d77b8461": [
     "Diese Umgebung ist bereits mit ",
@@ -12873,7 +12881,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Koppeln",
   "98045d469f0a9baa": "Wo erhalte ich eine Einladung?",
-  "f4ff25e02e8b29da": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät hinzufügen.",
+  "d27310b1e15bfff7": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät koppeln.",
   "4f5fd40a778ea875": [
     "Starte dort zuerst Supaterm oder führe ",
     {
@@ -15175,7 +15183,6 @@
   "ae5c66e687051e93": "Die Umgebung ist gespeichert und verbindet sich beim App-Start erneut. Damit Agenten auf deinen anderen Rechnern dort arbeiten können, wähle eine Stufe in ihren Berechtigungen.",
   "51b74d20061e5f02": "KOPPLUNGSCODE",
   "f4a7346fa861118f": "Hosts durchsuchen oder devbox eingeben",
-  "151bdbc3fd1566aa": "Umgebung hinzufügen",
   "c1870c996d00a8f9": ["Route zu ", ["environment"], " hinzufügen"],
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
   "57523972fdd8efe5": "Kopple diesen Rechner erneut über eine andere Adresse, etwa seinen Tailscale-Namen. Er wird den vorhandenen Routen hinzugefügt, statt einen zweiten Rechner anzulegen.",
@@ -15186,12 +15193,11 @@
   ],
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "6376c778fad07067": "Gib einen Backend-Host und einen Kopplungscode ein.",
-  "aa963ce260218c4f": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät hinzufügen.",
+  "1c14543cbcd16d8b": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät koppeln.",
   "f99ae64efd13a6f4": "Füge eine Einladung von Supaterm ein oder gib eine Adresse und einen Code ein.",
   "60adb9ac8a8e147c": "Verbindungsmethode",
   "b1e9f89276e44442": "Adresse oder SSH",
   "516af95b9d8c63b1": "Adresse und Code",
-  "26f1c8878ff5e122": "Wird hinzugefügt…",
   "b7839c9072cf0aa7": "Route hinzufügen",
   "e147ee6a5a38e6cd": "Host",
   "5cb52026e1ff75f1": "SSH-Host oder Alias",
@@ -15206,7 +15212,7 @@
   ],
   "6498bf7f6fb1554a": "Benutzername",
   "f625bc5e4ff61842": "Port",
-  "c062521c475d6cf9": "Umgebung hinzufügen",
+  "a33622b911f05719": "Umgebung verbinden",
   "a0b1adbda94aa7f0": "Adresse und Code",
   "bbf9afbf758968c0": "Zurück zur Kopplung",
   "1b623443ebf74d30": "Anbieter",
@@ -15418,7 +15424,7 @@
   "5adbfd44f824ee4e": "Diesen Rechner erreichen über",
   "ee9a4237b04b3cf5": "Kein QR-Code für diesen Endpunkt. Ein anderes Gerät, das einen Loopback-Link scannt, würde sich selbst anwählen; kopiere stattdessen die URL zur Verwendung auf diesem Rechner.",
   "415be9664d98e332": "Dieses Gerät",
-  "da544f4e9f22555d": "Gerät hinzufügen",
+  "772fd689e339f971": "Gerät koppeln",
   "d7b3a54919b1e460": "Keine Kopplungslinks oder Client-Sitzungen.",
   "cbff27b770de81c2": "Einrichtung erforderlich",
   "1c5879d287821457": "Als Standard festlegen",
@@ -15927,6 +15933,7 @@
     ["environment"],
     " von diesem Gerät entfernen?\nDadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen. Schalte es stattdessen aus, um es gespeichert zu lassen."
   ],
+  "b06e695e450afc70": "Entfernte Hosts mit Supaterm, etwa ein Server oder ein anderer Computer. Projekte und Agenten bleiben auf dem Host.",
   "f9c7065f2fcf5c40": "Netzwerkzugriff aktivieren",
   "22bc67cd349cb76e": "Das WSL-Backend konnte nicht aktualisiert werden.",
   "51ea846864fce77a": "WSL-Backend konnte nicht geändert werden",
@@ -15972,6 +15979,7 @@
   "78901263cee625c0": "Deine Berechtigungen",
   "1b951aae7e7cf78b": "Netzwerk & Server",
   "13358be809b1ba8a": "In einer anderen App verwenden (MCP)",
+  "52f0d2475fc74194": "umgebung hinzufügen hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert",
   "320abbac2c297ca3": "Netzwerkzugriff aktivieren?",
   "e3f8e8aa11137a18": "Netzwerkzugriff deaktivieren?",
   "c6997c6cdd6c6096": "Geräte, die über dein lokales Netzwerk verbunden sind, werden getrennt. Bestehende Tunnel wie Tailscale HTTPS funktionieren weiter. Supaterm wird neu gestartet.",
@@ -16001,8 +16009,6 @@
   "26562aa6a47c090c": "Umgebungen anzeigen als",
   "32ba54fde0d97929": "Karte",
   "b11c890761d84354": "Liste",
-  "200babd6e7536152": "Verwende eine Einladung, eine Serveradresse oder SSH.",
-  "a94086e5f9391fd9": "Verwende eine Einladung oder eine Serveradresse mit Kopplungscode.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Zu Windows wechseln",
   "afc05571f465a89b": [
@@ -17186,14 +17192,6 @@
   "130e51beb6cf5aad": "Umgebung verknüpfen",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
-  "2e76bcac39a70f98": [
-    "Öffne auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Einstellungen → Verbindungen → Gerät hinzufügen. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
-  ],
   "9920fdb274a59504": "Bevorzugen",
   "ca272a649715dd4d": "Normal",
   "796905c02c52d80b": "Seltener",
@@ -17284,8 +17282,8 @@
   "a648ff3ea5ccb1f3": "Kopieren fehlgeschlagen",
   "517c97a25807d0b8": "Wähle den oben angezeigten Wert aus und kopiere ihn.",
   "f78ac1888fec8caa": "Diese Einladung wurde verwendet oder geschlossen.",
-  "d643ce1d5d203975": "Scanne unter „Umgebung hinzufügen“ den QR-Code, füge den Link ein oder gib die vier Wörter ein.",
-  "daf1f3a32596162e": "Öffne in Supaterm „Umgebung hinzufügen“ und scanne den QR-Code oder füge die Einladung ein.",
+  "2fa79b6b3f25d7dd": "Scanne unter „Umgebung verbinden“ den QR-Code, füge den Link ein oder gib die vier Wörter ein.",
+  "023bfed88e302cbe": "Öffne in Supaterm „Umgebung verbinden“ und scanne den QR-Code oder füge die Einladung ein.",
   "693b6c261a2241cf": "Verwende diesen Einmallink oder -code auf einem Gerät, das diese Umgebung erreichen kann.",
   "376bf9d73ad033aa": "Einladung geschlossen",
   "afd9fb58fc7351b1": "Gerät verbinden",
@@ -17861,7 +17859,7 @@
   "b66d68c080ce9070": "Installation abbrechen",
   "b539d9ac22f1d10e": "Einrichtungsstatus erneut abrufen",
   "47707c446d5d4f6b": "Vorerst überspringen",
-  "d8fc7dc8a42d15c4": "Verbindungsbereit. Wähle „Gerät hinzufügen“, um eine Einladung zu erstellen.",
+  "f2937a3a4348a614": "Verbindungsbereit. Wähle „Gerät koppeln“, um eine Einladung zu erstellen.",
   "970392f91a87732b": "Deine Verbindung wird vorbereitet…",
   "6151cc7a298e94ad": "Verbunden. Gekoppelte Clients können diesen Host von überall erreichen.",
   "3ab018121968dcd9": "Ein anderer Host verwendet diese Relay-Identität. Schalte das verschlüsselte Relay aus und wieder ein, um dich hier erneut zu verbinden.",
@@ -19699,6 +19697,7 @@
     " konto anmeldung benutzer host wechseln mehrere konten deaktivieren einloggen token persönliches zugriffstoken pat api-schlüssel zugangsdaten"
   ],
   "694cc249a6c8a731": [["names"], " ", ["fields"], " token zugangsdaten anmelden"],
+  "25b93acb997e0268": "Gerät koppeln",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
   "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
@@ -19893,11 +19892,9 @@
   "918229b38ab2c831": "Vorschau-Tunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portweiterleitung auf diesem gerät öffnen browser tabs streamen sicherheit port forwarding",
   "c9830652a255727f": "verbindungen server backend lokal remote zugriff administrativ berechtigungen bereich kopplungslinks qr-code autorisierte clients sitzungen widerrufen endpunkt",
-  "9d13d5e6e4b955c8": "Gerät hinzufügen",
   "2bfd80524ac02619": "Kopplungswörter Wörter Gerät hinzufügen pairing words",
   "921b6adacedf20a1": "Telefon koppeln Handy Tablet Browser Einladung QR-Code",
   "f764cc5535170883": "mein Handy koppeln iPhone Android",
-  "51a915c9766bd28c": "hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert",
   "4bfcc5874edbfbc4": "Lastverteilung",
   "71d313d6073a3f20": "automatisch rechner umgebung ressourcen cpu speicher kapazität präferenz gewichtung gemeinsame projekte",
   "27c0cd860622936f": "Pull-Request-Freigabe",

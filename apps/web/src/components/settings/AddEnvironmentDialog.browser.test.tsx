@@ -84,7 +84,7 @@ const manualOrSsh = () => page.getByRole("button", { name: "Address or SSH" });
 const sshCard = () => page.getByRole("button", { name: /^SSH/ });
 
 async function openDialogOnSsh() {
-  await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+  await userEvent.click(page.getByRole("button", { name: "Connect an environment" }));
   await userEvent.click(manualOrSsh());
   await userEvent.click(sshCard());
   await expect.element(sshCard()).toHaveAttribute("aria-pressed", "true");
@@ -92,7 +92,7 @@ async function openDialogOnSsh() {
 
 async function expectDefaultModeAfterReopen() {
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-  await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+  await userEvent.click(page.getByRole("button", { name: "Connect an environment" }));
   await expect.element(page.getByRole("textbox", { name: "Pairing words" })).toBeInTheDocument();
   await expect.element(sshCard()).not.toBeInTheDocument();
   await expect.element(page.getByPlaceholder("PAIRCODE")).not.toBeInTheDocument();
@@ -108,7 +108,7 @@ describe("AddEnvironmentDialog", () => {
 
     await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
     await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+      page.getByRole("dialog").getByRole("button", { name: "Connect an environment" }),
     );
 
     await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
@@ -125,7 +125,7 @@ describe("AddEnvironmentDialog", () => {
     await userEvent.click(sshCard());
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
     await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+      page.getByRole("dialog").getByRole("button", { name: "Connect an environment" }),
     );
 
     await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
@@ -144,7 +144,7 @@ describe("AddEnvironmentDialog", () => {
     await using _screen = await render(
       <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
     );
-    const add = page.getByRole("dialog").getByRole("button", { name: "Add environment" });
+    const add = page.getByRole("dialog").getByRole("button", { name: "Connect an environment" });
 
     await userEvent.click(page.getByRole("button", { name: "Back to pairing" }));
     await userEvent.fill(
@@ -181,7 +181,7 @@ describe("AddEnvironmentDialog", () => {
         />,
       );
       if (target === "new") {
-        await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+        await userEvent.click(page.getByRole("button", { name: "Connect an environment" }));
       } else {
         await expect.element(page.getByPlaceholder("PAIRCODE")).toBeInTheDocument();
         await userEvent.click(page.getByRole("button", { name: "Back to pairing" }));
@@ -216,9 +216,9 @@ describe("AddEnvironmentDialog", () => {
         await expect.element(input).toHaveValue("cello-owl-wind");
       }
       await userEvent.click(
-        page
-          .getByRole("dialog")
-          .getByRole("button", { name: target === "route" ? "Add route" : "Add environment" }),
+        page.getByRole("dialog").getByRole("button", {
+          name: target === "route" ? "Add route" : "Connect an environment",
+        }),
       );
       await vi.waitFor(() =>
         expect(mocks.connectPairing).toHaveBeenCalledExactlyOnceWith({
@@ -236,7 +236,7 @@ describe("AddEnvironmentDialog", () => {
     await openDialogOnSsh();
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
     await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+      page.getByRole("dialog").getByRole("button", { name: "Connect an environment" }),
     );
     expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce();
 

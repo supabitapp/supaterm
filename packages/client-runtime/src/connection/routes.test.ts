@@ -1,6 +1,5 @@
 import {
   DEFAULT_IROH_RELAY_URLS,
-  DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
   MAX_IROH_DIRECT_ADDRS,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -300,7 +299,7 @@ const learnRelay = (overrides: Partial<Parameters<typeof mergeLearnedRoutes>[0]>
 
 describe("relay route advertisements", () => {
   it.each([undefined, "wss://custom-relay.example.test/relay"])(
-    "displays the encrypted relay server while retaining the host identity: %s",
+    "hides the encrypted relay server while retaining the host identity: %s",
     (relayUrl) => {
       const relay = route(relayEndpoint);
       const profile = Option.getOrThrow(relay.profile);
@@ -317,31 +316,8 @@ describe("relay route advertisements", () => {
 
       expect(connectionRouteKind(saved)).toBe("relay");
       expect(connectionRouteLabel(saved)).toBe("Encrypted Relay");
-      const legacy = relayUrl ?? DEFAULT_PUBLIC_RELAY_URL;
-      expect(connectionRouteAddress(saved)).toBe(legacy);
+      expect(connectionRouteAddress(saved)).toBeNull();
       expect(routeHttpBaseUrl(saved)).toBe(relayEndpoint);
-
-      // A host on the new transport shows that relay, unless its doorway fell back.
-      const marked = {
-        ...saved,
-        profile: Option.some(
-          new BearerConnectionProfile({
-            ...Option.getOrThrow(saved.profile),
-            iroh: { relayUrls: ["https://iroh.example/"] },
-          }),
-        ),
-      };
-      expect(
-        ([undefined, "iroh-relay", "iroh-direct", "relay", "direct"] as const).map((via) =>
-          connectionRouteAddress(marked, via),
-        ),
-      ).toEqual([
-        "https://iroh.example",
-        "https://iroh.example",
-        "https://iroh.example",
-        legacy,
-        legacy,
-      ]);
     },
   );
 

@@ -122,7 +122,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   readonly heading: string;
-  readonly fold?: "open" | "closed";
+  readonly foldable?: true;
   readonly paths: ReadonlyArray<SettingsPath>;
 }> = [
   {
@@ -137,7 +137,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("Agents"),
-    fold: "open",
+    foldable: true,
     paths: [
       "/settings/providers",
       "/settings/threads",
@@ -149,7 +149,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("Projects & code"),
-    fold: "closed",
+    foldable: true,
     paths: [
       "/settings/projects",
       "/settings/source-control",
@@ -160,7 +160,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("App & updates"),
-    fold: "closed",
+    foldable: true,
     paths: [
       "/settings/codex-micro",
       "/settings/sidepulse",
@@ -248,7 +248,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "add-device",
     environmentOnly: true,
-    title: msg("Add device"),
+    title: msg("Pair a device"),
     to: "/settings/connections",
     searchTerms: [
       msg("Phone"),
@@ -1523,11 +1523,11 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "remote-environments",
-    title: msg("Add environment"),
+    title: msg("Connect an environment"),
     to: "/settings/connections",
     searchTerms: [
       msg("Environments"),
-      msg("add pair backend host code ssh config agent tunnel saved"),
+      msg("add environment pair backend host code ssh config agent tunnel saved"),
     ],
   },
   {
