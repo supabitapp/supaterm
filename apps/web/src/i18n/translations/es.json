@@ -10253,6 +10253,7 @@
   "8c4d63afc3ec27fc": "Poco espacio en disco",
   "6db1a671fe0d556c": "Carga del equipo",
   "a249c54a2e2de3b4": "CPU",
+  "83957709a2df5485": ["Equipo sobrecargado · ", ["cpus"]],
   "9086c514bf648d6b": [
     [
       "count",
@@ -10263,10 +10264,10 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "El trabajo espera una CPU libre o el disco, así que los agentes van lentos.",
   "74e11fa4858279e7": "Memoria",
+  "e3a0058aa448bc6f": [["used"], " de ", ["total"], " usados, ", ["available"], " disponibles"],
   "1c528b5b00db717f": [["available"], " disponibles"],
-  "2a38ecc77815d9a8": "Los agentes esperan una y otra vez mientras el sistema libera memoria.",
+  "6778478234b4ac79": ["Poca memoria · ", ["available"], " disponibles"],
   "b4d3e3d43fd03323": "Disco",
   "41301931ddd142c7": [["used"], " de ", ["total"], " usados, ", ["free"], " libres"],
   "8ab1235557b08956": "Elige qué mostrar",

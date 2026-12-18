@@ -25,17 +25,28 @@ function roundScaled(value: number): { readonly rounded: number; readonly digits
   return { rounded: Number(value.toFixed(0)), digits: 0 };
 }
 
-export function formatBytes(value: number): string {
-  if (Math.round(value) < 1_024) return `${Math.round(value)} B`;
-  const units = ["KB", "MB", "GB", "TB"] as const;
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
+
+function scaleBytes(value: number) {
+  if (Math.round(value) < 1_024) return { unitIndex: 0, rounded: Math.round(value), digits: 0 };
   let next = value / 1_024;
-  let unitIndex = 0;
+  let unitIndex = 1;
   let scaled = roundScaled(next);
   // Pick the unit after rounding, so 1023.6 KB reads "1.00 MB", not "1024 KB".
-  while (scaled.rounded >= 1_024 && unitIndex < units.length - 1) {
+  while (scaled.rounded >= 1_024 && unitIndex < BYTE_UNITS.length - 1) {
     next /= 1_024;
     unitIndex += 1;
     scaled = roundScaled(next);
   }
-  return `${formatFixed(scaled.rounded, scaled.digits)} ${units[unitIndex]}`;
+  return { unitIndex, ...scaled };
+}
+
+export function formatBytes(value: number): string {
+  const { unitIndex, rounded, digits } = scaleBytes(value);
+  return `${formatFixed(rounded, digits)} ${BYTE_UNITS[unitIndex]}`;
+}
+
+export function formatBytesRatio(used: number, total: number): string {
+  const { unitIndex, rounded, digits } = scaleBytes(total);
+  return `${formatFixed(used / 1_024 ** unitIndex, digits)}/${formatFixed(rounded, digits)}`;
 }

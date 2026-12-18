@@ -10310,6 +10310,7 @@
   "8c4d63afc3ec27fc": "Espace disque faible",
   "6db1a671fe0d556c": "Charge de la machine",
   "a249c54a2e2de3b4": "Processeur",
+  "83957709a2df5485": ["Machine surchargée · ", ["cpus"]],
   "9086c514bf648d6b": [
     [
       "count",
@@ -10320,10 +10321,10 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Le travail attend un processeur libre ou le disque, les agents sont donc lents.",
   "74e11fa4858279e7": "Mémoire",
+  "e3a0058aa448bc6f": [["used"], " sur ", ["total"], " utilisés, ", ["available"], " disponibles"],
   "1c528b5b00db717f": [["available"], " disponibles"],
-  "2a38ecc77815d9a8": "Les agents attendent sans cesse que le système libère de la mémoire.",
+  "6778478234b4ac79": ["Mémoire insuffisante · ", ["available"], " disponibles"],
   "b4d3e3d43fd03323": "Disque",
   "41301931ddd142c7": [["used"], " sur ", ["total"], " utilisés, ", ["free"], " libres"],
   "8ab1235557b08956": "Choisir ce qui s’affiche",
