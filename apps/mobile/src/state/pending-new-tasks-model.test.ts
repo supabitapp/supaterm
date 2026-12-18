@@ -201,10 +201,21 @@ describe("buildPendingQueuedTasks", () => {
     const retrying = EnvironmentId.make("retrying");
     const held = EnvironmentId.make("held");
     const { modelSelection: _model, ...modelless } = queuedCreation("sending");
+    const recording = {
+      text: "",
+      voice: { durationMs: 3_000, language: "en-US", extension: ".m4a" },
+    };
     const tasks = buildPendingQueuedTasks(
       [
         ...["sending", "syncing", "read-only", "retrying", "held", "offline"].map(queuedCreation),
         { ...modelless, messageId: MessageId.make("message-modelless") },
+        { ...queuedCreation("sending"), messageId: MessageId.make("message-voice"), ...recording },
+        {
+          ...queuedCreation("sending"),
+          messageId: MessageId.make("message-silent"),
+          ...recording,
+          failure: "No speech was detected.",
+        },
       ],
       {
         connectedEnvironmentIds: new Set([sending, syncing, readOnly, retrying, held]),
@@ -221,31 +232,11 @@ describe("buildPendingQueuedTasks", () => {
       },
     );
 
-    expect(tasks).toHaveLength(6);
+    expect(tasks.map((task) => task.message.messageId)).not.toContain("message-voice");
+    expect(tasks.map((task) => task.message.messageId)).toContain("message-silent");
+    expect(tasks).toHaveLength(7);
     expect(new Set(tasks.map((task) => task.environmentId))).toEqual(
       new Set(["syncing", "read-only", "retrying", "held", "offline", "sending"]),
     );
-  });
-
-  it("treats a recording awaiting transcription as content the outbox is sending", () => {
-    const sending = EnvironmentId.make("sending");
-    const tasks = buildPendingQueuedTasks(
-      [
-        {
-          ...queuedCreation("sending"),
-          text: "",
-          voice: { durationMs: 3_000, language: "en-US", extension: ".m4a" },
-        },
-      ],
-      {
-        connectedEnvironmentIds: new Set([sending]),
-        operableEnvironmentIds: new Set([sending]),
-        shellStatuses: new Map([[sending, "live"]]),
-        retryingMessageIds: {},
-        heldMessageIds: {},
-      },
-    );
-
-    expect(tasks).toEqual([]);
   });
 });

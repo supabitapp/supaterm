@@ -551,6 +551,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 props.interactionLocked !== true &&
                 draft.text.trim().length === 0 &&
                 draft.attachments.length === 0 &&
+                pendingNativeImageCount === 0 &&
                 (draft.context?.records.length ?? 0) === 0
               );
             },
