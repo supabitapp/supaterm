@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 
 /**
  * Signs an agent's MCP server in through the session that reported it needs
@@ -37,6 +38,24 @@ const isSignInError = Schema.is(ProviderMcpSignInError);
 const make = Effect.gen(function* () {
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+  const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+
+  /** A sign-in turns the server's notice back on, so a later lapse in it is announced again. */
+  const restoreNotice = (server: string) =>
+    Option.isNone(settings)
+      ? Effect.void
+      : settings.value.getSettings.pipe(
+          Effect.flatMap((current) =>
+            current.dismissedMcpSignIns.includes(server)
+              ? settings.value.updateSettings({
+                  dismissedMcpSignIns: current.dismissedMcpSignIns.filter(
+                    (name) => name !== server,
+                  ),
+                })
+              : Effect.void,
+          ),
+          Effect.ignoreCause({ log: true }),
+        );
 
   const fail = (server: string, detail: string) => new ProviderMcpSignInError({ server, detail });
   const stopped = (server: string) =>
@@ -79,6 +98,7 @@ const make = Effect.gen(function* () {
         providerThread,
         server: input.server,
       });
+      if (authorizationUrl === null) yield* restoreNotice(input.server);
       return {
         authorizationUrl,
         signedInAt: authorizationUrl === null ? DateTime.formatIso(yield* DateTime.now) : null,
@@ -98,6 +118,7 @@ const make = Effect.gen(function* () {
         server: input.server,
         callbackUrl: input.callbackUrl,
       });
+      yield* restoreNotice(input.server);
       return { signedInAt: DateTime.formatIso(yield* DateTime.now) };
     },
     (effect, input) =>
