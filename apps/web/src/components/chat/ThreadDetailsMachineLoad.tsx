@@ -10,7 +10,7 @@ import { useGT, plural, part } from "gt-react";
 import { CpuIcon, HardDriveIcon, type IconComponent, MemoryStickIcon } from "@supaterm/icons";
 import { use, useState, useSyncExternalStore } from "react";
 
-import { formatBytes } from "../../lib/formatBytes";
+import { formatBytes, formatBytesRatio } from "../../lib/formatBytes";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { BackgroundThreadContext } from "./backgroundThread";
@@ -223,9 +223,12 @@ export function ThreadDetailsMachineLoad({
   if (!connected || sample === null || sample.snapshot === staleSnapshot) return null;
   const { snapshot, storage, history } = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
+  const availableMemory = formatBytes(snapshot.availableMemoryBytes);
   const cpuToneClass = toneClassOf(
     pressure && worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }),
   );
+  const memoryToneClass = toneClassOf(pressure?.memory);
+  const cpus = gt`${plural({ count: snapshot.cpuCount }, { one: part`${{ count: snapshot.cpuCount }} CPU`, other: part`${{ count: snapshot.cpuCount }} CPUs` })}`;
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
@@ -245,10 +248,8 @@ export function ThreadDetailsMachineLoad({
               : `${percentOf(snapshot.cpuUtilization)}%`
           }
           tooltip={
-            <span className="text-foreground">
-              {cpuToneClass === null
-                ? gt`${plural({ count: snapshot.cpuCount }, { one: part`${{ count: snapshot.cpuCount }} CPU`, other: part`${{ count: snapshot.cpuCount }} CPUs` })}`
-                : gt`Work waits for a free CPU or for the disk, so agents run slowly.`}
+            <span className={cpuToneClass ?? "text-foreground"}>
+              {cpuToneClass === null ? cpus : gt`Machine overloaded · ${{ cpus }}`}
             </span>
           }
         />
@@ -256,13 +257,14 @@ export function ThreadDetailsMachineLoad({
           icon={MemoryStickIcon}
           label={gt({ context: "machine load row label" })`Memory`}
           history={snapshot.totalMemoryBytes > 0 ? historyOf(history, "memory") : null}
-          toneClass={toneClassOf(pressure?.memory)}
-          value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
+          toneClass={memoryToneClass}
+          value={formatBytesRatio(usedMemory, snapshot.totalMemoryBytes)}
+          ariaValue={gt`${{ used: formatBytes(usedMemory) }} of ${{ total: formatBytes(snapshot.totalMemoryBytes) }} used, ${{ available: availableMemory }} available`}
           tooltip={
-            <span className="text-foreground">
-              {pressure?.memory === undefined || pressure.memory === "none"
-                ? gt`${{ available: formatBytes(snapshot.availableMemoryBytes) }} available`
-                : gt`Agents keep waiting while the system frees up memory.`}
+            <span className={memoryToneClass ?? "text-foreground"}>
+              {memoryToneClass === null
+                ? gt`${{ available: availableMemory }} available`
+                : gt`Low on memory · ${{ available: availableMemory }} available`}
             </span>
           }
         />
@@ -272,7 +274,7 @@ export function ThreadDetailsMachineLoad({
             label={gt({ context: "machine load row label" })`Disk`}
             history={historyOf(history, "disk")}
             toneClass={toneClassOf(pressure?.disk)}
-            value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
+            value={formatBytesRatio(storage.primary.usedBytes, storage.primary.totalBytes)}
             ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
             tooltip={
               <DiskTooltip

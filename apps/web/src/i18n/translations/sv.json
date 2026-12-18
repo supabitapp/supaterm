@@ -10231,6 +10231,7 @@
   "8c4d63afc3ec27fc": "Ont om diskutrymme",
   "6db1a671fe0d556c": "Datorns belastning",
   "a249c54a2e2de3b4": "Processor",
+  "83957709a2df5485": ["Datorn är överbelastad · ", ["cpus"]],
   "9086c514bf648d6b": [
     [
       "count",
@@ -10241,10 +10242,10 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Arbetet väntar på en ledig processor eller på disken, så agenterna går långsamt.",
   "74e11fa4858279e7": "Minne",
+  "e3a0058aa448bc6f": [["used"], " av ", ["total"], " använt, ", ["available"], " tillgängligt"],
   "1c528b5b00db717f": [["available"], " tillgängligt"],
-  "2a38ecc77815d9a8": "Agenterna väntar hela tiden medan systemet frigör minne.",
+  "6778478234b4ac79": ["Ont om minne · ", ["available"], " tillgängligt"],
   "b4d3e3d43fd03323": "Disk",
   "41301931ddd142c7": [["used"], " av ", ["total"], " använt, ", ["free"], " ledigt"],
   "8ab1235557b08956": "Välj vad som ska visas",

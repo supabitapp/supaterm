@@ -10139,6 +10139,7 @@
   "8c4d63afc3ec27fc": "Running low on disk space",
   "6db1a671fe0d556c": "Machine load",
   "a249c54a2e2de3b4": "CPU",
+  "83957709a2df5485": ["Machine overloaded · ", ["cpus"]],
   "9086c514bf648d6b": [
     [
       "count",
@@ -10149,10 +10150,10 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Work waits for a free CPU or for the disk, so agents run slowly.",
   "74e11fa4858279e7": "Memory",
+  "e3a0058aa448bc6f": [["used"], " of ", ["total"], " used, ", ["available"], " available"],
   "1c528b5b00db717f": [["available"], " available"],
-  "2a38ecc77815d9a8": "Agents keep waiting while the system frees up memory.",
+  "6778478234b4ac79": ["Low on memory · ", ["available"], " available"],
   "b4d3e3d43fd03323": "Disk",
   "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
   "8ab1235557b08956": "Choose what to show",
