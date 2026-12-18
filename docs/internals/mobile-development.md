@@ -29,6 +29,17 @@ so an edit to a module's TypeScript is invisible to a running dev client until
 `mise exec -- vp i` re-syncs it, while Gradle and CocoaPods compile the worktree directory
 directly. A JavaScript change that "has no effect" on device is usually this.
 
+Metro inlines requires in `apps/mobile/src` and `packages/` ([metro.config.js](../../apps/mobile/metro.config.js)),
+so an import evaluates at its first use rather than at launch. A listener registered at module
+scope therefore only exists once something reads that module. Startup work that must always run,
+like outbox delivery or resolved-request cleanup, is an `install*` function in App's service list.
+`import "x"` still runs in place.
+
+The iOS root navigator does not mount until native layout metrics say whether the device has a
+hinge, and UIKit only reports a hinge on devices that have one. An earlier launch's answer,
+kept in a cache file that stays out of backups ([layout-hinge-hint.ts](../../apps/mobile/src/native/layout-hinge-hint.ts)),
+lets a phone without one skip that wait.
+
 ## Measuring renders
 
 [`render-counter.ts`](../../apps/mobile/src/features/development/render-counter.ts) counts the

@@ -13,6 +13,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import { createNativeStackScreen } from "@react-navigation/native-stack";
+import { useNativeWorkspaceColumnsReady } from "./native/NativeWorkspaceColumns";
 import type { ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions } from "react-native";
 import { useResolveClassNames } from "uniwind";
@@ -957,6 +958,9 @@ export const RootStack = RootStackConfig.with(function AdaptiveRootStack({ Navig
   const nativeMetrics = useNativeLayoutMetrics();
   const usesSplitView = deriveLayout({ width, height, nativeMetrics }).usesSplitView;
   const resolve = useMessages();
+  const columnsReady = useNativeWorkspaceColumnsReady();
+  // Until the navigator mounts, navigation is not ready, so the launch splash stays up.
+  if (!columnsReady) return null;
 
   return (
     <Navigator

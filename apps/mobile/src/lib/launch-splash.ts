@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { perfProbe } from "../features/development/perf-probe-hooks";
 
 /** The native launch splash: showing, held until Welcome has drawn its first frame, or gone. */
 type LaunchSplashPhase = "showing" | "held" | "hidden";
@@ -41,5 +42,6 @@ export function releaseLaunchSplashForWelcome() {
 }
 
 export function markLaunchSplashHidden() {
+  if (phase !== "hidden") perfProbe?.startup("splash-hidden");
   enter("hidden");
 }

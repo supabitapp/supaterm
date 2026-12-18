@@ -236,6 +236,10 @@ Start with `vp run mobile:metrics run --cases switch-short,thread-row-settings` 
 - `scroll-home` seeds 60 additional chats and measures scrolling the populated list. `fling-home`
   uses the same fixture and sends four swipes in one device command, so gaps between host
   commands do not dominate the frame sample. It checks that the visible rows advanced.
+- `startup` (opt-in, on its own) relaunches the app each round (a JS reload in a dev build) and
+  reports milestones from the probe's load: index imports, early startup, App module, navigation
+  ready, Home rows laid out and the splash hidden. The dev build adds module counts per milestone
+  and a breakdown by package. Time it with `--build release`.
 - `compare` gates like the web one: each app launch's median is one sample, so gate only with `--ab-rounds 2` or more, on one
   simulator model. `noise` calibrates floors from A/A runs.
 - Latency counts from the touch's end as JS sees it, so a JS thread too busy to take the touch

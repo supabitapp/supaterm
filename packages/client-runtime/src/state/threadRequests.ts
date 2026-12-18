@@ -433,7 +433,7 @@ export interface ThreadRequestsResolved {
 const threadRequestsResolvedListeners = new Set<(event: ThreadRequestsResolved) => void>();
 
 /**
- * Clients register draft pruners once at module level. Thread state announces
+ * Clients register draft pruners once at startup. Thread state announces
  * when its synchronized projection first lands and whenever a request leaves
  * pending, wherever the resolution came from (another device, interrupt, turn end).
  */

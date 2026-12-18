@@ -7,9 +7,12 @@ import "./src/features/files/text-decoder-polyfill";
 import "./src/i18n/initializeI18n";
 // Pin the splash screen and start storage/connection startup before evaluating App's UI graph.
 import { waitForEarlyStartup } from "./src/startup";
+import { perfProbe } from "./src/features/development/perf-probe-hooks";
 import { registerRootComponent } from "expo";
 import { createElement, useEffect, useState, type ComponentType } from "react";
 import { LogBox } from "react-native";
+
+perfProbe?.startup("entry");
 
 if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
   LogBox.ignoreAllLogs();
@@ -20,11 +23,13 @@ let loadAppPromise: Promise<ComponentType> | null = null;
 
 function loadApp(): ComponentType {
   if (loadedApp !== null) return loadedApp;
+  perfProbe?.startup("early-startup");
   require("react-native-gesture-handler");
   const { featureFlags } = require("react-native-screens") as typeof import("react-native-screens");
   // Enables iOS FormSheet sizing for nested native stacks in non-fitToContents sheets.
   featureFlags.experiment.synchronousScreenUpdatesEnabled = true;
   loadedApp = (require("./src/App") as typeof import("./src/App")).default;
+  perfProbe?.startup("app-module");
   return loadedApp;
 }
 

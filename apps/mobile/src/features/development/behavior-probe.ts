@@ -59,8 +59,44 @@ let perf: PerfWindow | null = null;
 const shownFeeds = new Set<{ readonly thread: string }>();
 const perfInput = (kind: string) => perf?.inputs.push({ kind, at: performance.now() });
 
+interface StartupMark {
+  readonly name: string;
+  readonly at: number;
+  readonly modules: number | null;
+}
+const probeLoadedAt = performance.now();
+const startupMarks: StartupMark[] = [];
+const metroModules = (
+  globalThis as {
+    __r?: {
+      getModules?: () => Map<number, { isInitialized: boolean; verboseName?: string }>;
+    };
+  }
+).__r?.getModules;
+const initializedSources = () => {
+  const counts = new Map<string, number>();
+  for (const module of metroModules?.().values() ?? []) {
+    if (!module.isInitialized || !module.verboseName) continue;
+    const path = module.verboseName;
+    const packageMatch = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(path);
+    const source = packageMatch?.[1] ?? path.split("/").slice(0, 4).join("/");
+    counts.set(source, (counts.get(source) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 60);
+};
+const initializedModules = () => {
+  const modules = metroModules?.();
+  if (!modules) return null;
+  let count = 0;
+  for (const module of modules.values()) if (module.isInitialized) count += 1;
+  return count;
+};
 Object.assign(globalThis, {
   __supatermPerfProbe: {
+    startup: (name: string) => {
+      if (startupMarks.some((entry) => entry.name === name)) return;
+      startupMarks.push({ name, at: performance.now(), modules: initializedModules() });
+    },
     touchStart: () => perfInput("touch-start"),
     touchEnd: () => perfInput("touch-end"),
     menuAction: () => perfInput("menu-action"),
@@ -307,6 +343,14 @@ Object.assign(globalThis, {
       return true;
     },
     state: () => JSON.stringify(snapshot()),
+    startup() {
+      return JSON.stringify({
+        probeLoadedAt,
+        marks: startupMarks,
+        modules: initializedModules(),
+        sources: initializedSources(),
+      });
+    },
 
     async removeEnvironment(id: import("@supaterm/contracts").EnvironmentId) {
       const { runAtomCommand } =
