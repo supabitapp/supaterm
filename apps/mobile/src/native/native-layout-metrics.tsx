@@ -1,6 +1,6 @@
 import { createContext, use, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
-import { isAppActive, useAppActive } from "../lib/appState";
+import { useAppActive } from "../lib/appState";
 import { deriveDeviceType, isDuoDevice, type DeviceType } from "../lib/device-type";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
@@ -48,20 +48,15 @@ export function NativeLayoutMetricsProvider(props: { readonly children: ReactNod
   }>({ latest: null, shown: null });
   const [metricsDeadline] = useState(() => Date.now() + NATIVE_METRICS_TIMEOUT_MS);
   // Behind the lock screen an unfolded Duo reports the cover or portrait size, then its own again.
-  // Laying the workspace out for a size nobody sees left its columns at that width on unlock.
-  const holdsLayout = (active: boolean) => !IS_PAD && !active;
   const active = useAppActive();
-  if (!holdsLayout(active) && published.shown !== published.latest) {
+  if ((IS_PAD || active) && published.shown !== published.latest) {
     setPublished({ ...published, shown: published.latest });
   }
   const metrics = published.shown;
   const publish = (next: NativeLayoutMetrics) => {
     latestMetrics = next;
     for (const settle of metricsWaiters) settle(next);
-    setPublished((current) => ({
-      latest: next,
-      shown: current.shown === null || !holdsLayout(isAppActive()) ? next : current.shown,
-    }));
+    setPublished((current) => ({ latest: next, shown: current.shown ?? next }));
   };
   const deviceType = deriveDeviceType({ isPad: IS_PAD, metrics });
   return (
