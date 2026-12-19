@@ -465,7 +465,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         include: "apps/desktop/resources/installer.nsh",
       });
       assert.deepStrictEqual(mac.dmg, {
-        title: "Supaterm 1.2.3",
+        title: "Supaterm",
         background: "dmg/dmg-background-latest.png",
         window: { width: 640, height: 432 },
         contents: [

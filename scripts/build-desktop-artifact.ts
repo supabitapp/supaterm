@@ -2654,9 +2654,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
 
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
-      // Finder caches DMG window backgrounds by volume name, so the version
-      // keeps a newly built background from looking unchanged during testing.
-      title: `${resolveDesktopProductName(version)} ${version}`,
+      title: resolveDesktopProductName(version),
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
