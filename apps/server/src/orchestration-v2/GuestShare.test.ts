@@ -188,11 +188,11 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
       guestName: "Sam",
     });
     yield* orchestrator.dispatch({
-      type: "thread.settle",
+      type: "thread.mark-done",
       commandId: CommandId.make("settle"),
       threadId,
     });
-    assert.equal((yield* projections.getThreadProjection(threadId)).thread.doneOverride, "settled");
+    assert.equal((yield* projections.getThreadProjection(threadId)).thread.doneOverride, "done");
     yield* orchestrator.dispatch({
       type: "thread.guest-message.submit",
       commandId: CommandId.make("submit"),

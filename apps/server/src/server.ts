@@ -196,6 +196,9 @@ import * as McpOAuthHttp from "./auth/mcpOAuthHttp.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as ServerSelfUpdate from "./service/selfUpdate.ts";
+import * as GuestHttp from "./guest/http.ts";
+import * as GuestAddress from "./guest/GuestAddress.ts";
+import * as GuestShareService from "./guest/GuestShareService.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as ServiceLauncherClient from "./service/serviceLauncherClient.ts";
@@ -923,6 +926,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerDesktopReadinessProofRoute,
     ServerHttp.layerAssetRoute,
     ServerHttp.layerAttachmentUploadRoute,
+    GuestHttp.layer,
     LinkThreadHttp.layer,
     speechStreamRouteLayer,
     DeviceHubProxy.layer,
@@ -1142,6 +1146,8 @@ const layerMakeServer = Layer.unwrap(
     );
 
     return layerServerApplication.pipe(
+      // Guest links are served by the routes above and read the runtime below.
+      Layer.provideMerge(GuestShareService.layer.pipe(Layer.provide(GuestAddress.layer))),
       Layer.provideMerge(layerRuntimeServices),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.
       Layer.merge(layerTailscaleServe),

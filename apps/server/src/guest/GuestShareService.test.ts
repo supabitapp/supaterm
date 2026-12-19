@@ -24,7 +24,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -38,7 +37,6 @@ import {
   sweepStalePendingAttachments,
 } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
@@ -51,11 +49,10 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
+import * as GuestAddress from "./GuestAddress.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
@@ -78,26 +75,6 @@ const layerOrchestration = Layer.mergeAll(
   ),
 );
 
-const layerConnect = (getHostname: Effect.Effect<string | null>) =>
-  Layer.succeed(
-    CloudManagedEndpointRuntime,
-    CloudManagedEndpointRuntime.of({
-      applyConfig: () => Effect.succeed({ status: "disabled" }),
-      inspectConnector: Effect.map(getHostname, (value) => ({
-        pid: 1,
-        readyConnections: 1,
-        hostname: value,
-        origin: null,
-        protocol: "http2",
-      })),
-      readinessChanged: Stream.empty,
-      recoveryRequests: Stream.empty,
-      requestRecovery: () => Effect.void,
-      restartConnector: () => Effect.succeed(false),
-      tunnelConnected: Stream.empty,
-      withLinkStateLock: (effect) => effect,
-    }),
-  );
 const layerProviders = ProviderRegistry.layerEmpty;
 const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-guest-share-" });
 // The real cleanup also closes terminals, previews and devices; these tests only need the files gone.
@@ -126,16 +103,6 @@ const layerCleanup = Layer.effect(
   Layer.provide(layerConfig),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
-const layerAnalytics = AnalyticsService.layer.pipe(
-  Layer.provide(
-    ManagedPolicy.layerTest({
-      schemaVersion: 1,
-      organization: "Test",
-      limits: { telemetry: false },
-    }),
-  ),
-  Layer.provide(FetchHttpClient.layer),
-);
 const makeLayerTest = (
   getHostname: Effect.Effect<string | null> = Effect.succeed("env.supaterm.test"),
 ) =>
@@ -147,8 +114,7 @@ const makeLayerTest = (
     ),
     Layer.provide(layerProviders),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
-    Layer.provide(layerConnect(getHostname)),
-    Layer.provide(layerAnalytics),
+    Layer.provide(GuestAddress.layerTest(getHostname)),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(layerConfig),
@@ -1352,7 +1318,11 @@ it.effect(
       }
       assert.strictEqual(opening.item.turnItemsOmitLocalVisible, true);
       assert.strictEqual(opening.item.idTable, true);
-      assert.strictEqual(opening.item.projection.turnItems.length, 0);
+      // The fork keeps each run's workspace preparation item, which no timeline row shows.
+      assert.deepStrictEqual(
+        opening.item.projection.turnItems.map((item) => item.type),
+        ["command_execution"],
+      );
       assert.notInclude(
         opening.item.projection.visibleTurnItems.map((row) => row.sourceItemId),
         TurnItemId.make("item:older-image"),

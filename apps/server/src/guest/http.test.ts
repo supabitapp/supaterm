@@ -19,19 +19,15 @@ import {
   guestSessionCookieName,
 } from "@supaterm/contracts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
-import * as RelayClient from "@supaterm/shared/relayClient";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { HttpRouter } from "effect/http";
 
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
-import * as RelayClientLedger from "../cloud/RelayClientLedger.ts";
 import * as ServerConfig from "../config.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
@@ -41,11 +37,10 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
+import * as GuestAddress from "./GuestAddress.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 import * as GuestHttp from "./http.ts";
 
@@ -68,11 +63,6 @@ const adapter = {
 const makeLayerGuest = () => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-guest-http-" });
-  const layerPolicy = ManagedPolicy.layerTest({
-    schemaVersion: 1,
-    organization: "Test",
-    limits: { telemetry: false },
-  });
   const layerOrchestration = Layer.mergeAll(
     layerDatabase,
     ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
@@ -83,42 +73,11 @@ const makeLayerGuest = () => {
       { databaseLayer: layerDatabase, runEffectWorker: false },
     ),
   );
-  const layerRelayClient = Layer.unwrap(
-    Effect.map(ServerConfig.ServerConfig, (config) =>
-      RelayClient.layerCloudflared({ baseDir: config.baseDir }),
-    ),
-  );
-  const layerConnect = Layer.effect(
-    ManagedEndpointRuntime.CloudManagedEndpointRuntime,
-    Effect.map(ManagedEndpointRuntime.CloudManagedEndpointRuntime, (real) =>
-      ManagedEndpointRuntime.CloudManagedEndpointRuntime.of({
-        ...real,
-        inspectConnector: Effect.succeed({
-          pid: 1,
-          readyConnections: 1,
-          hostname: "env.supaterm.test",
-          origin: null,
-          protocol: "http2",
-        }),
-      }),
-    ),
-  ).pipe(
-    Layer.provide(ManagedEndpointRuntime.layer),
-    Layer.provide(layerRelayClient),
-    Layer.provide(RelayClientLedger.layerTest),
-    Layer.provide(layerPolicy),
-    Layer.provide(FetchHttpClient.layer),
-  );
-  const layerAnalytics = AnalyticsService.layer.pipe(
-    Layer.provide(layerPolicy),
-    Layer.provide(FetchHttpClient.layer),
-  );
   return GuestShareService.layer.pipe(
     Layer.provideMerge(CommandOutputHub.layer.pipe(Layer.provideMerge(layerOrchestration))),
     Layer.provide(ProviderRegistry.layerEmpty),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
-    Layer.provide(layerConnect),
-    Layer.provide(layerAnalytics),
+    Layer.provide(GuestAddress.layerTest(Effect.succeed("env.supaterm.test"))),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(layerConfig),
@@ -264,7 +223,7 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       const seenStreamOptions: Array<
         Parameters<GuestShareService.GuestShareService["Service"]["stream"]>[1]
       > = [];
-      const layerApp = GuestHttp.layer.pipe(
+      const layerApp = GuestHttp.layerRoutes.pipe(
         Layer.provideMerge(
           Layer.succeed(
             GuestShareService.GuestShareService,
@@ -335,7 +294,11 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
         return assert.fail("Expected a thread snapshot event.");
       }
       assert.strictEqual(decodedEvent.item.turnItemsOmitLocalVisible, true);
-      assert.strictEqual(decodedEvent.item.projection.turnItems.length, 0);
+      // The fork keeps each run's workspace preparation item, which no timeline row shows.
+      assert.deepStrictEqual(
+        decodedEvent.item.projection.turnItems.map((item) => item.type),
+        ["command_execution"],
+      );
       assert.isTrue(
         decodedEvent.item.projection.visibleTurnItems.some((row) => row.item.id === latestItemId),
       );
