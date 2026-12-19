@@ -1,6 +1,6 @@
 # Updating Supaterm
 
-Supaterm clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
+Supaterm clients and servers can run on different machines and must share a compatible orchestration protocol. Use the sidebar update button to update them together or update a single server in Settings.
 
 ## Update everything at once
 
@@ -29,7 +29,7 @@ In the desktop app, change **Settings → About → Update track** to switch con
 
 ## Update a connected server manually
 
-**Settings → Environments** offers the action that fits how the server runs:
+For a saved server, open **Settings → Environments**. For the primary server, open **Settings → Sharing & access**, select the primary machine, and look for **Version** under **Network & server**. The available action depends on how the server runs.
 
 | Action                    | What happens                                                                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

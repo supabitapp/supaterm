@@ -45,7 +45,7 @@ After pairing, see [Mobile notifications](./mobile-notifications.md) to turn on 
 - **Custom certificate authority on Android**: Install the CA as a **CA certificate** in Android's security settings.
 - **Session lifetime**: Apps paired with a link stay signed in while active; one unused for 30 days has to pair again. Browsers sign in again every 30 days.
 
-Use a fresh one-time link for each new device. A link created in Settings can only be copied while that client’s **Connections** page stays open.
+Use a fresh one-time link for each new device. Copy the link before you leave **Settings → Sharing & access** on the device that created it.
 
 ### Reach one machine several ways
 

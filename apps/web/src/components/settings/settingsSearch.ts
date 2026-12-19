@@ -54,8 +54,7 @@ export type SettingsSearchScope =
   | "environment-defaults"
   | "project-defaults"
   | "project"
-  | "checkout"
-  | "connections";
+  | "checkout";
 
 export interface SettingsSearchItem {
   readonly id: string;
@@ -1599,8 +1598,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
-  "/settings/connections": "connections",
-  "/settings/access": "connections",
+  "/settings/connections": null,
+  "/settings/access": null,
   "/settings/secrets": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
@@ -1689,7 +1688,6 @@ export function isSettingsSearchScopeAvailable(
 ): boolean {
   switch (requiredScope) {
     case null:
-    case "connections":
       return true;
     case "environment":
     case "checkout":
