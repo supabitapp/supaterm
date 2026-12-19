@@ -313,33 +313,6 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   );
 }
 
-/** A waiting message can be as long as one of the owner's own, so a long one opens on request. */
-function GuestPendingText({ text }: { readonly text: string }) {
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const preview = guestMessagePreview(text);
-  return (
-    <>
-      <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {expanded ? text : (preview ?? text)}
-      </p>
-      {preview === null ? null : (
-        <div className="flex">
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost-muted"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? gt`Show less` : gt`Show all`}
-          </Button>
-        </div>
-      )}
-    </>
-  );
-}
-
 /**
  * A guest's messages wait at the end of the timeline until the owner sends or dismisses each one.
  * Sent ones then show in the timeline as normal user messages with the guest's name.
@@ -360,6 +333,9 @@ export function GuestPendingMessages({
     label: "resolve guest message",
   });
   const [busyIds, setBusyIds] = useState<ReadonlySet<GuestMessageId>>(new Set());
+  // A long message shows its start. The owner opens it before it can be sent, so nothing
+  // reaches the agent unread.
+  const [openedIds, setOpenedIds] = useState<ReadonlySet<GuestMessageId>>(new Set());
   const pending = share?.messages.filter((message) => message.status === "pending") ?? [];
   // The files are the thread's attachments, which the owner's environment serves like any other.
   const images = pending.flatMap((message) => message.attachments ?? []).filter(isImageAttachment);
@@ -410,6 +386,7 @@ export function GuestPendingMessages({
     >
       {pending.map((message) => {
         const busy = busyIds.has(message.id);
+        const preview = openedIds.has(message.id) ? null : guestMessagePreview(message.text);
         return (
           <li key={message.id} className="flex flex-col items-end gap-1">
             <GuestMessageName name={guestName} />
@@ -425,7 +402,11 @@ export function GuestPendingMessages({
                 onOpenImage={openImage}
                 onOpenFile={onFileOpen}
               />
-              {message.text ? <GuestPendingText text={message.text} /> : null}
+              {message.text ? (
+                <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {preview ?? message.text}
+                </p>
+              ) : null}
             </div>
             {canOperate ? (
               <div className="flex items-center gap-1 pe-1">
@@ -438,14 +419,23 @@ export function GuestPendingMessages({
                 >
                   <T>Dismiss</T>
                 </Button>
-                <Button
-                  size="xs"
-                  disabled={busy}
-                  aria-label={gt`Send message from ${{ guestName }}`}
-                  onClick={() => void resolve(message.id, "send")}
-                >
-                  <T>Send</T>
-                </Button>
+                {preview === null ? (
+                  <Button
+                    size="xs"
+                    disabled={busy}
+                    aria-label={gt`Send message from ${{ guestName }}`}
+                    onClick={() => void resolve(message.id, "send")}
+                  >
+                    <T>Send</T>
+                  </Button>
+                ) : (
+                  <Button
+                    size="xs"
+                    onClick={() => setOpenedIds((ids) => new Set(ids).add(message.id))}
+                  >
+                    {gt`Show all`}
+                  </Button>
+                )}
               </div>
             ) : null}
           </li>
