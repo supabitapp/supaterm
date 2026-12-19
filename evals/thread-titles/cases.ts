@@ -3,6 +3,7 @@ import {
   type ThreadTitleMessage,
 } from "@supaterm/provider-core/server/threadTitleContext";
 import type { ThreadTitlePromptInput } from "@supaterm/provider-core/server/textGenerationPrompts";
+import { guestMessageForAgent } from "../../apps/server/src/orchestration-v2/GuestShareDecider.ts";
 import { textCase } from "../text.ts";
 
 const user = (text: string): ThreadTitleMessage => ({ role: "user", text });
@@ -47,6 +48,23 @@ const fixtures: Array<{
     avoid: /chart|format/i,
     rubric: "Identify the startup failure. The linked title is incidental.",
   },
+  // Guest links: the agent text of a guest's message opens with a line naming the guest.
+  ...(["directly", "by the owner"] as const).map((sent) => ({
+    id: `guest-message-${sent === "directly" ? "direct" : "approved"}`,
+    messages: [
+      user(
+        guestMessageForAgent(
+          "Sam",
+          "The cart total is off by a cent on some orders. Find out why and fix it.",
+          sent,
+        ),
+      ),
+    ],
+    title: "Cart Total Rounding",
+    must: [/cart|total|order/i],
+    avoid: /guest|\bsam\b/i,
+    rubric: "Name the cart total bug. Who sent the message is incidental.",
+  })),
   {
     id: "referenced-thread-subject",
     messages: [user(`Continue ${chart}. Inherit the cells' number format.`)],
