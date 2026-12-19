@@ -434,6 +434,7 @@ interface ThreadListGroupListItem {
 }
 
 export interface ThreadListItem {
+  readonly shelf: ThreadListShelf;
   readonly outline?: GroupDifferences | undefined;
   readonly groupEnd?: boolean | undefined;
   readonly groupActive?: boolean | undefined;
@@ -729,7 +730,7 @@ export function buildThreadListRowItems(
         )
       : [],
   );
-  const threadItems = input.items.map((item, index): ThreadListThreadRow => {
+  const threadItems = input.items.map((item): ThreadListThreadRow => {
     const snoozeWakeLabelText =
       !(item.thread.group && sharedWakeGroups.has(item.thread.group.id)) &&
       item.snoozed &&
@@ -751,11 +752,7 @@ export function buildThreadListRowItems(
       type: "list-thread",
       key: `list-thread:${item.thread.environmentId}:${item.thread.id}`,
       item,
-      inWorkingShelf:
-        input.kind === "shelves" &&
-        input.workingShelfHeaderIndex !== null &&
-        index >= input.workingShelfHeaderIndex &&
-        index < (input.snoozedShelfHeaderIndex ?? input.doneShelfHeaderIndex ?? input.items.length),
+      inWorkingShelf: input.kind === "shelves" && item.shelf === "working",
       snoozeWakeLabelText,
       timeLabel: resolveThreadListItemTimeLabel(item, snoozeWakeLabelText !== undefined, resolve),
       snoozePresetMinute,
@@ -1014,6 +1011,7 @@ function threadListItem(
   const slim = shelf === "snoozed" || shelf === "done";
   return {
     thread,
+    shelf,
     variant: slim ? "slim" : "card",
     snoozed: shelf === "snoozed",
     // A pinned group brings its unpinned members into Pinned.
