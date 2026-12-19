@@ -48,7 +48,6 @@ capability and permission claims match what the protocol can enforce.
   not fake a mode by auto-answering approvals in Supaterm. Unoffered stored modes fall back to
   Supervised. Pass native approval and question option IDs through unchanged, and ensure every
   request can be declined.
-- **Hide plan mode unless it produces proposed-plan cards.**
 - **Startup phases come from real signals.** An adapter reports the step a starting turn is on as
   `startupPhase` on its provider session, and only when the protocol says so: a notification or an
   awaited request with one meaning, never a timer. Clear it the moment the provider can be doing

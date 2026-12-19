@@ -40,5 +40,4 @@ Shared vocabulary across Supaterm. Architecture and lifecycle constraints belong
 | Adapter           | The boundary translating a provider's native protocol into Supaterm operations and events.                   |
 | Session           | The provider runtime attached to a thread. A session can be stopped and resumed without deleting the thread. |
 | Runtime mode      | The thread's permission policy. See [permission modes](../user/permission-modes.md).                         |
-| Interaction mode  | How the agent approaches the task, such as planning. Separate from permission policy.                        |
 | Checkpoint        | A saved workspace state used for diffs and restore, stored as a hidden Git ref.                              |
