@@ -2654,10 +2654,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
 
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
-      // Give the themed installer its own Finder volume name. Finder caches
-      // DMG window backgrounds by volume name, so reusing a generic name can
-      // make a newly built background look unchanged during testing.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      // Finder caches DMG window backgrounds by volume name, so the version
+      // keeps a newly built background from looking unchanged during testing.
+      title: `${resolveDesktopProductName(version)} ${version}`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
