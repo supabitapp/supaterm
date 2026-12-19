@@ -117,13 +117,77 @@ it("moves the legacy snapshot into the shared database", async () => {
     const first = await openHistoryDocument();
     await vi.waitFor(() => expect(first.getState().byProjectKey).toEqual({ a: [page] }));
     expect(localStorage.getItem(storageKey)).toBeNull();
+    localStorage.setItem(storageKey, "{");
     first.getState().recordVisit("b", otherEntry.url, otherEntry.lastVisitedAt);
     await vi.waitFor(() => expect(first.getState().byProjectKey.b).toEqual([otherEntry]));
+    expect(localStorage.getItem(storageKey)).toBeNull();
 
     const reopened = await openHistoryDocument();
     await vi.waitFor(() =>
       expect(reopened.getState().byProjectKey).toEqual({ a: [page], b: [otherEntry] }),
     );
+  } finally {
+    await resetHistoryFixture();
+  }
+});
+
+it("keeps a removal made during an IndexedDB outage without losing other visits", async () => {
+  await resetHistoryFixture();
+  try {
+    using fixture = new DisposableStack();
+    const db = await openHistoryFixture(fixture);
+    await writeHistoryFixture(db, {
+      byProjectKey: { a: [page, oldEntry] },
+      projectKeyByThreadKey: {},
+    });
+    const first = await openHistoryDocument();
+    await vi.waitFor(() => expect(first.getState().byProjectKey.a).toEqual([page, oldEntry]));
+    {
+      using _offline = vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(() => {
+        throw new DOMException("Offline", "UnknownError");
+      });
+      first.getState().recordVisit("a", oldEntry.url, 4);
+      await vi.waitFor(() => expect(first.getState().byProjectKey.a?.[0]?.lastVisitedAt).toBe(4));
+      first.getState().removeUrl("a", oldEntry.url);
+      await vi.waitFor(() => expect(first.getState().byProjectKey.a).toEqual([page]));
+      first.getState().recordVisit("b", otherEntry.url, otherEntry.lastVisitedAt);
+      await vi.waitFor(() => expect(first.getState().byProjectKey.b).toEqual([otherEntry]));
+    }
+    const reopened = await openHistoryDocument();
+    await vi.waitFor(() =>
+      expect(reopened.getState().byProjectKey).toEqual({ a: [page], b: [otherEntry] }),
+    );
+    expect(localStorage.getItem(storageKey)).toBeNull();
+    reopened.getState().recordVisit("a", oldEntry.url, 5);
+    await vi.waitFor(() => expect(reopened.getState().byProjectKey.a?.[0]?.lastVisitedAt).toBe(5));
+  } finally {
+    await resetHistoryFixture();
+  }
+});
+
+it("retains a fallback write made while the previous snapshot commits", async () => {
+  await resetHistoryFixture();
+  const snapshot = (entries: (typeof otherEntry)[]) =>
+    JSON.stringify({ state: { byProjectKey: { a: entries } }, version: 1 });
+  localStorage.setItem(storageKey, snapshot([oldEntry]));
+  try {
+    const put = IDBObjectStore.prototype.put;
+    using _writer = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (
+      this: IDBObjectStore,
+      value,
+      key,
+    ) {
+      const request = put.call(this, value, key);
+      localStorage.setItem(storageKey, snapshot([otherEntry, oldEntry]));
+      return request;
+    });
+    const first = await openHistoryDocument();
+    await vi.waitFor(() => expect(first.getState().byProjectKey.a).toEqual([oldEntry]));
+    const reopened = await openHistoryDocument();
+    await vi.waitFor(() =>
+      expect(reopened.getState().byProjectKey.a).toEqual([otherEntry, oldEntry]),
+    );
+    expect(localStorage.getItem(storageKey)).toBeNull();
   } finally {
     await resetHistoryFixture();
   }

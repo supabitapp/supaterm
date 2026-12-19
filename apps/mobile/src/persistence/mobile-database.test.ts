@@ -31,9 +31,10 @@ describe("offline pull request cache", () => {
   async function sqliteDatabase(options?: {
     readonly failMigration?: boolean;
     readonly schemaVersion?: number;
+    readonly path?: string;
   }) {
     const { DatabaseSync } = await import("node:sqlite");
-    const sqlite = new DatabaseSync(":memory:");
+    const sqlite = new DatabaseSync(options?.path ?? ":memory:");
     const database: TestSQLiteDatabase = {
       execAsync: async (sql: string) => {
         if (options?.failMigration && sql.includes("CREATE TABLE")) {
@@ -87,8 +88,19 @@ describe("offline pull request cache", () => {
 
   it.effect("rejects a database created by a newer client", () =>
     Effect.gen(function* () {
+      const directory = yield* Effect.acquireRelease(
+        Effect.promise(async () => {
+          const { mkdtempDisposableSync } = await import("node:fs");
+          const { tmpdir } = await import("node:os");
+          return mkdtempDisposableSync(`${tmpdir()}/mobile-db-`);
+        }),
+        (temp) => Effect.sync(() => temp.remove()),
+      );
       const sqlite = yield* Effect.promise(() =>
-        sqliteDatabase({ schemaVersion: MobileDatabase.DATABASE_SCHEMA_VERSION + 1 }),
+        sqliteDatabase({
+          schemaVersion: MobileDatabase.DATABASE_SCHEMA_VERSION + 1,
+          path: `${directory.path}/client.db`,
+        }),
       );
       const database = yield* MobileDatabase.make;
       const result = yield* Effect.result(database.loadPreferencesJson);
@@ -97,6 +109,7 @@ describe("offline pull request cache", () => {
         _tag: "Failure",
         failure: { _tag: "MobileDatabaseError", operation: "migrate" },
       });
+      expect(sqlite.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
       expect(sqlite.prepare("PRAGMA user_version").get()).toEqual({
         user_version: MobileDatabase.DATABASE_SCHEMA_VERSION + 1,
       });

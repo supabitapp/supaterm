@@ -68,8 +68,18 @@ it.effect("links a file of environments, reports each line, and fails when one d
         detail: "--from takes its addresses and pairing codes from the file.",
       });
 
+      const settingsPath = NodePath.join(baseDir, "userdata", "settings.json");
+      const settings = JSON.stringify({
+        environmentName: "Local machine",
+        mcpServers: {
+          docs: { url: "https://docs.example.test/mcp", headers: { Authorization: "Bearer test" } },
+        },
+      });
+      yield* fs.makeDirectory(NodePath.dirname(settingsPath), { recursive: true });
+      yield* fs.writeFileString(settingsPath, settings);
       const failed = yield* link(file).pipe(Effect.flip);
       expect(failed).toMatchObject({ _tag: "EnvironmentLinkBatchError", failed: 1, total: 4 });
+      expect(yield* fs.readFileString(settingsPath)).toBe(settings);
       const report = (yield* reports).at(-1) ?? "";
       expect(report).toContain(`${one.url}: linked VM 1 (environment-vm-1) with auto access`);
       expect(report).toContain(`${two.url}: code refused: `);
@@ -77,7 +87,9 @@ it.effect("links a file of environments, reports each line, and fails when one d
       expect(report).toContain("3 of 4 linked.");
       expect(report).not.toContain(firstCode);
       expect(report).not.toContain("not-a-code");
-      expect((yield* one.linkedSessions).length).toBe(1);
+      expect((yield* one.linkedSessions).map((session) => session.client.label)).toEqual([
+        "Supaterm · Local machine",
+      ]);
       expect(yield* two.linkedSessions).toEqual([]);
       expect((yield* three.linkedSessions).length).toBe(1);
 

@@ -44,21 +44,25 @@ const DATABASE_MIGRATIONS: ReadonlyArray<DatabaseMigration> = [
   },
 ];
 
+async function readSchemaVersion(database: SQLiteDatabase) {
+  const schema = await database.getFirstAsync<{ readonly user_version: number }>(
+    "PRAGMA user_version",
+  );
+  if (schema === null) {
+    throw new Error("Could not read the mobile database schema version");
+  }
+  if (schema.user_version > DATABASE_SCHEMA_VERSION) {
+    throw new Error(
+      `Mobile database schema ${schema.user_version} is newer than supported schema ${DATABASE_SCHEMA_VERSION}`,
+    );
+  }
+
+  return schema.user_version;
+}
+
 async function migrateDatabase(database: SQLiteDatabase): Promise<void> {
   await database.withExclusiveTransactionAsync(async (transaction) => {
-    const schema = await transaction.getFirstAsync<{ readonly user_version: number }>(
-      "PRAGMA user_version",
-    );
-    if (schema === null) {
-      throw new Error("Could not read the mobile database schema version");
-    }
-    if (schema.user_version > DATABASE_SCHEMA_VERSION) {
-      throw new Error(
-        `Mobile database schema ${schema.user_version} is newer than supported schema ${DATABASE_SCHEMA_VERSION}`,
-      );
-    }
-
-    let currentVersion = schema.user_version;
+    let currentVersion = await readSchemaVersion(transaction);
     for (const migration of DATABASE_MIGRATIONS) {
       if (migration.version <= currentVersion) continue;
       if (migration.version !== currentVersion + 1) {
@@ -215,10 +219,7 @@ const makeLazy = Effect.gen(function* () {
     }
     openedDatabase = database;
     try {
-      const schema = await database.getFirstAsync<{ readonly user_version: number }>(
-        "PRAGMA user_version",
-      );
-      if (schema?.user_version !== DATABASE_SCHEMA_VERSION) {
+      if ((await readSchemaVersion(database)) !== DATABASE_SCHEMA_VERSION) {
         await database.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
         await migrateDatabase(database);
       }
