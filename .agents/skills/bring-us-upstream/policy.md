@@ -105,6 +105,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Side chats open as their own panes. Supaterm has no SideThreadPane, sideChatPane or guest right-panel hosting.
 - revisit: never
 
+### client-runtime-stories
+
+- paths: `packages/client-runtime/stories/**`, `packages/client-runtime/testkit/**`, `packages/client-runtime/benchmarks/**`
+- reason: Client stories exercise Supaterm's relay gateway, bearer scopes and connection routes. Keep the fork's wire budgets and focused protocol tests. Background activity, hosted auth and shell recovery stories need the corresponding runtime support.
+- revisit: The client implements the missing behavior.
+
 ### sidebar-list-model
 
 - reason: Supaterm's own sidebar list model. It has no client-runtime `threadList`, `threadListV2`, `threadOrder` or `workspace` state modules.

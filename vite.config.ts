@@ -577,6 +577,7 @@ export default defineConfig({
         files: [
           "**/*.{test,spec,story,testkit}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
           "apps/server/testkit/**/*.{ts,tsx}",
+          "packages/client-runtime/testkit/**/*.{ts,tsx}",
         ],
         excludeFiles: legacyMockSoupAllowlist,
         rules: { "supaterm/no-mock-soup-in-tests": "error" },

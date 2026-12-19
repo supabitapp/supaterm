@@ -206,10 +206,17 @@ const { affected, everything, jobs } = affectedChecks(files, packages);
 // 406 server test files and took 7 minutes. CI runs the rest.
 const TEST = /\.(?:test|spec|story)\.[cm]?[jt]sx?$/;
 const tests = new Set(code.filter((file) => TEST.test(file)));
+const addTests = (pattern: string) => {
+  for (const file of NodeFS.globSync(pattern, { cwd: root })) tests.add(file.replaceAll("\\", "/"));
+};
 if (code.some((file) => file.startsWith("apps/server/testkit/story/") && !TEST.test(file))) {
-  for (const story of NodeFS.globSync("apps/server/stories/**/*.story.ts", { cwd: root })) {
-    tests.add(story.replaceAll("\\", "/"));
-  }
+  addTests("apps/server/stories/**/*.story.ts");
+}
+if (
+  code.some((file) => /^packages\/client-runtime\/(src|testkit)\//.test(file) && !TEST.test(file))
+) {
+  addTests("packages/client-runtime/stories/**/*.story.ts");
+  addTests("packages/client-runtime/benchmarks/**/*.test.ts");
 }
 for (const file of code) {
   const dir = NodePath.dirname(file);
