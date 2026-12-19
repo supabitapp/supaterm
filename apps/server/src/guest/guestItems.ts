@@ -1,42 +1,11 @@
 import type { OrchestrationV2TurnItem } from "@supaterm/contracts";
 
 /**
- * What a guest gets of each item type. `status` keeps a request card's state and drops the
- * addresses, machines and form fields it names. A new item type fails to compile here until
- * someone decides what a guest sees of it.
+ * The item as a guest may read it. A request card keeps its state and loses the addresses,
+ * machines and form fields it names. The switch has no default, so a new item type fails to
+ * compile here until someone decides what a guest sees of it.
  */
-const GUEST_ITEM: Record<OrchestrationV2TurnItem["type"], "whole" | "status"> = {
-  notification: "whole",
-  user_message: "whole",
-  assistant_message: "whole",
-  reasoning: "whole",
-  proposed_plan: "whole",
-  todo_list: "whole",
-  user_input_request: "whole",
-  file_change: "whole",
-  command_execution: "whole",
-  file_search: "whole",
-  web_search: "whole",
-  approval_request: "whole",
-  checkpoint: "whole",
-  run_interrupt_request: "whole",
-  run_interrupt_result: "whole",
-  system_notice: "whole",
-  error: "whole",
-  compaction: "whole",
-  subagent: "whole",
-  dynamic_tool: "whole",
-  handoff: "whole",
-  fork: "whole",
-  thread_created: "whole",
-  secret_request: "status",
-  link_request: "status",
-  handoff_request: "status",
-};
-
-/** The item as a guest may read it. */
 export function guestItem(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
-  if (GUEST_ITEM[item.type] === "whole") return item;
   switch (item.type) {
     case "secret_request": {
       const { url: _url, placeholder: _placeholder, fields: _fields, ...shown } = item;
@@ -69,7 +38,29 @@ export function guestItem(item: OrchestrationV2TurnItem): OrchestrationV2TurnIte
       } = item;
       return shown;
     }
-    default:
+    case "notification":
+    case "user_message":
+    case "assistant_message":
+    case "reasoning":
+    case "proposed_plan":
+    case "todo_list":
+    case "user_input_request":
+    case "file_change":
+    case "command_execution":
+    case "file_search":
+    case "web_search":
+    case "approval_request":
+    case "checkpoint":
+    case "run_interrupt_request":
+    case "run_interrupt_result":
+    case "system_notice":
+    case "error":
+    case "compaction":
+    case "subagent":
+    case "dynamic_tool":
+    case "handoff":
+    case "fork":
+    case "thread_created":
       return item;
   }
 }

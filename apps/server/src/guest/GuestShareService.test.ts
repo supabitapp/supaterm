@@ -10,11 +10,13 @@ import {
   GUEST_SHARE_TTL_MS,
   type GuestStreamEvent,
   MessageId,
+  NodeId,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2TurnItem,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -1481,6 +1483,32 @@ it.effect("cancels a guest's waiting messages when its link ends and leaves runn
       threadId: endedThreadId,
     });
     assert.deepEqual(yield* runStatuses, [running, "cancelled"]);
+
+    // A link that runs out changes no record, so its waiting message is dropped when its turn comes.
+    const expiredThreadId = ThreadId.make("thread:guest-send-expired");
+    const expired = yield* sendingGuest(expiredThreadId);
+    yield* expired.guestShares.submit(expired.session, { shareId: expired.shareId, text: "A" }, []);
+    yield* expired.guestShares.submit(expired.session, { shareId: expired.shareId, text: "B" }, []);
+    const { runs } = yield* orchestrator.getThreadRecords(expiredThreadId, ["runs"]);
+    const [first, second] = runs;
+    if (first === undefined || second === undefined) return assert.fail("Expected two runs.");
+    yield* TestClock.adjust(GUEST_SHARE_TTL_MS + 1);
+    yield* orchestrator.dispatch({
+      type: "run.interrupt",
+      commandId: CommandId.make("owner-stops-first"),
+      threadId: expiredThreadId,
+      runId: first.id,
+    });
+    yield* orchestrator.dispatch({
+      type: "queued-run.start",
+      commandId: CommandId.make("owner-starts-second"),
+      threadId: expiredThreadId,
+      runId: second.id,
+    });
+    assert.equal(
+      (yield* orchestrator.getThreadRecords(expiredThreadId, ["runs"])).runs.at(-1)?.status,
+      "cancelled",
+    );
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
@@ -1548,57 +1576,140 @@ it.effect("refuses a guest's command when its link does not let the guest send",
         threadId,
         messageId: MessageId.make("message:forged-direct-send"),
         guestMessageId,
-        text: "",
+        text: "rm -rf",
         attachments: [],
         dispatchMode: { type: "queue_after_active" },
         createdBy: "user",
         creationSource: "web",
       })
-      .pipe(
-        Effect.provideService(GuestDispatch, {
-          shareId,
-          send: { guestMessageId, text: "rm -rf" },
-        }),
-        Effect.flip,
-      );
+      .pipe(Effect.provideService(GuestDispatch, { shareId }), Effect.flip);
     assert.include(String("cause" in refused ? refused.cause : refused), "no longer active");
     assert.deepEqual(yield* waitingMessages, []);
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
-it.effect("keeps stop and answers for a link that lets its guest send", () =>
+it.effect("lets a guest who may send stop a run and answer one approval, and no more", () =>
   Effect.gen(function* () {
+    const actionsThreadId = ThreadId.make("thread:guest-actions");
+    const { orchestrator, guestShares, session, shareId } = yield* sendingGuest(actionsThreadId);
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    const sessionId = ProviderSessionId.make("session:guest-actions");
+    yield* projections.apply({
+      id: EventId.make("session:guest-actions"),
+      type: "provider-session.attached",
+      threadId: actionsThreadId,
+      occurredAt: now,
+      payload: {
+        id: sessionId,
+        driver: adapter.driver,
+        providerInstanceId: instanceId,
+        status: "ready",
+        cwd: "/repo",
+        model: "gpt-5.1-codex",
+        capabilities: CodexProviderCapabilities,
+        createdAt: now,
+        updatedAt: now,
+        lastError: null,
+      },
+    });
+    const seedNode = (name: string, kind: "approval_request" | "subagent", parent: string | null) =>
+      projections.apply({
+        id: EventId.make(`node:${name}`),
+        type: "node.updated",
+        threadId: actionsThreadId,
+        occurredAt: now,
+        payload: {
+          id: NodeId.make(`node:${name}`),
+          threadId: actionsThreadId,
+          runId: null,
+          parentNodeId: parent === null ? null : NodeId.make(`node:${parent}`),
+          rootNodeId: NodeId.make(`node:${parent ?? name}`),
+          kind,
+          status: "waiting",
+          countsForRun: false,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          runtimeRequestId: null,
+          checkpointScopeId: null,
+          startedAt: now,
+          completedAt: null,
+        },
+      });
+    const seedApproval = (name: string) =>
+      projections.apply({
+        id: EventId.make(`request:${name}`),
+        type: "runtime-request.updated",
+        threadId: actionsThreadId,
+        occurredAt: now,
+        payload: {
+          id: RuntimeRequestId.make(name),
+          nodeId: NodeId.make(`node:${name}`),
+          providerTurnId: null,
+          nativeRequestRef: { driver: adapter.driver, nativeId: null, strength: "strong" },
+          kind: "command",
+          status: "pending",
+          responseCapability: { type: "live", providerSessionId: sessionId },
+          createdAt: now,
+          resolvedAt: null,
+        },
+      });
+    yield* seedNode("own", "approval_request", null);
+    yield* seedApproval("own");
+    yield* seedNode("agent", "subagent", null);
+    yield* seedNode("inside", "approval_request", "agent");
+    yield* seedApproval("inside");
+    const request = (name: string) =>
+      orchestrator
+        .getThreadRecords(actionsThreadId, ["runtimeRequests"])
+        .pipe(
+          Effect.map(({ runtimeRequests }) =>
+            runtimeRequests.find((candidate) => candidate.id === name),
+          ),
+        );
+    const answer = (name: string, body: { decision: "accept" } | { answers: {} }) =>
+      guestShares.respond(session, { shareId, requestId: RuntimeRequestId.make(name), ...body });
+
+    // A subagent's approval, and an approval answered as if it were a question, stay the owner's.
+    assert.equal(
+      (yield* Effect.flip(answer("inside", { decision: "accept" }))).reason,
+      "unavailable",
+    );
+    assert.equal((yield* Effect.flip(answer("own", { answers: {} }))).reason, "unavailable");
+    assert.equal((yield* request("own"))?.status, "pending");
+    yield* answer("own", { decision: "accept" });
+    assert.deepInclude(yield* request("own"), { status: "resolved", decision: "accept" });
+
+    yield* guestShares.submit(session, { shareId, text: "Run the tests" }, []);
+    const { runs } = yield* orchestrator.getThreadRecords(actionsThreadId, ["runs"]);
+    const run = runs[0];
+    if (run === undefined) return assert.fail("Expected the guest's run.");
+    yield* guestShares.stop(session, { shareId, runId: run.id });
+    const stopped = (yield* orchestrator.getThreadRecords(actionsThreadId, ["runs"])).runs[0];
+    assert.notInclude(["queued", "preparing", "running"], stopped?.status);
+    // The page can ask again after the run ended.
+    yield* guestShares.stop(session, { shareId, runId: run.id });
+
+    // A guest who may only suggest gets none of it.
     const suggesting = yield* joinedGuest;
-    const runId = RunId.make("run:not-the-guests");
-    const requestId = RuntimeRequestId.make("request:not-the-guests");
     for (const refused of [
-      suggesting.guestShares.stop(suggesting.session, { shareId: suggesting.shareId, runId }),
+      suggesting.guestShares.stop(suggesting.session, {
+        shareId: suggesting.shareId,
+        runId: run.id,
+      }),
       suggesting.guestShares.respond(suggesting.session, {
         shareId: suggesting.shareId,
-        requestId,
+        requestId: RuntimeRequestId.make("inside"),
         decision: "accept",
       }),
       suggesting.guestShares.holdQuestion(suggesting.session, {
         shareId: suggesting.shareId,
-        requestId,
+        requestId: RuntimeRequestId.make("inside"),
       }),
     ]) {
       assert.equal((yield* Effect.flip(refused)).reason, "unavailable");
     }
-
-    const sending = yield* sendingGuest(ThreadId.make("thread:guest-actions"));
-    // A run that is gone, or was never this thread's, leaves nothing to stop.
-    yield* sending.guestShares.stop(sending.session, { shareId: sending.shareId, runId });
-    assert.equal(
-      (yield* Effect.flip(
-        sending.guestShares.respond(sending.session, {
-          shareId: sending.shareId,
-          requestId,
-          decision: "accept",
-        }),
-      )).reason,
-      "unavailable",
-    );
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
