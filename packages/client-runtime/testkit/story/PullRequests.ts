@@ -30,6 +30,7 @@ import {
 } from "@supaterm/contracts";
 import { expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
+import * as PullRequestRefreshes from "../../src/state/pullRequestRefreshes.ts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -470,7 +471,8 @@ const makeClientSession = (
 ) =>
   Effect.gen(function* () {
     const registry = yield* atomRegistry().pipe(Scope.provide(scope));
-    const atomRuntime = yield* makeAtomRuntime(state);
+    // A fresh client starts with its own refresh streams, as a new app session does.
+    const atomRuntime = yield* makeAtomRuntime(state, PullRequestRefreshes.layer);
     const actionReplies: Array<{ readonly target: unknown; readonly reply: PullRequestSummary }> =
       [];
     const listAnswers: Array<ReadonlyArray<PullRequestListEntry>> = [];

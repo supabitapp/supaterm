@@ -20,6 +20,7 @@ const mcpUrlCommand = Command.make("url", {
   ...projectLocationFlags,
   json: Flag.Boolean("json").pipe(
     Flag.withDescription("Emit JSON instead of human-readable output."),
+    Flag.withDefault(false),
   ),
 }).pipe(
   Command.withDescription("Print the MCP URL of the running server on this machine."),

@@ -1,7 +1,6 @@
 import { RunId, ThreadId } from "@supaterm/contracts";
-import { describe, it, vi } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 
-import * as Effect from "effect/Effect";
 import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "../src/state/threadRetention.ts";
 import * as Story from "../testkit/story/Story.ts";
 
@@ -791,21 +790,8 @@ describe("Thread detail readers", () => {
   it.effect("reads from disk again after five idle minutes", () =>
     readers("thread-cache-expiry")(
       Thread.open(box),
-      Story.do("start the idle clock", () =>
-        Effect.acquireRelease(
-          Effect.sync(() => vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] })),
-          () => Effect.sync(() => vi.useRealTimers()),
-        ).pipe(Effect.asVoid),
-      ),
       ...warmCache(),
-      Story.do("expire the idle snapshot", () =>
-        Effect.yieldNow.pipe(
-          Effect.andThen(
-            Effect.promise(() => vi.advanceTimersByTimeAsync(THREAD_SNAPSHOT_IDLE_TTL_MS + 1)),
-          ),
-          Effect.asVoid,
-        ),
-      ),
+      Story.advance(THREAD_SNAPSHOT_IDLE_TTL_MS + 1),
       ...expectColdRead(),
     ),
   );

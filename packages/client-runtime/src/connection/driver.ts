@@ -340,21 +340,36 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     );
     const slow: Array<number> = [];
     const silent: Array<number> = [];
-    for (const [index, route] of routes.entries()) {
-      const check =
-        firstChecks.length === 0
-          ? Option.some<RouteCheck>("unchecked")
-          : yield* Effect.raceFirst(Fiber.join(firstChecks[index]!), Fiber.join(preferenceWindow));
-      if (Option.isNone(check)) {
-        slow.push(index);
-        continue;
+    for (let start = 0; start < routes.length;) {
+      const kind = connectionRouteKind(routes[start]!);
+      const pending = [start++];
+      while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {
+        pending.push(start++);
       }
-      if (check.value === "silent") {
-        silent.push(index);
-        continue;
+      while (pending.length > 0) {
+        const { index, check } =
+          firstChecks.length === 0
+            ? { index: pending[0]!, check: Option.some<RouteCheck>("unchecked") }
+            : yield* Effect.raceAll(
+                pending.map((index) =>
+                  Effect.raceFirst(
+                    Fiber.join(firstChecks[index]!),
+                    Fiber.join(preferenceWindow),
+                  ).pipe(Effect.map((check) => ({ index, check }))),
+                ),
+              );
+        pending.splice(pending.indexOf(index), 1);
+        if (Option.isNone(check)) {
+          slow.push(index);
+          continue;
+        }
+        if (check.value === "silent") {
+          silent.push(index);
+          continue;
+        }
+        const lease = yield* attempt(routes[index]!);
+        if (Option.isSome(lease)) return lease;
       }
-      const lease = yield* attempt(route);
-      if (Option.isSome(lease)) return lease;
     }
     while (slow.length > 0) {
       const [index, check] = yield* Effect.raceAll(

@@ -18,6 +18,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import {
   type ConnectionCatalogDocument,
+  setLastConnectedRouteInCatalog,
   registerConnectionInCatalog,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
@@ -80,6 +81,7 @@ export interface InMemoryStorage {
   readonly targetsByEnv: Map<EnvironmentId, Array<PersistedConnectionTarget>>;
   readonly disabledEnvs: Set<EnvironmentId>;
   readonly pinnedEnvs: Set<EnvironmentId>;
+  readonly lastConnectedRoutes: Map<EnvironmentId, string>;
   readonly profiles: Map<string, ConnectionProfile>;
   readonly credentials: Map<string, ConnectionCredential>;
   readonly shellCache: Map<EnvironmentId, Persistence.CachedShellSnapshot>;
@@ -153,6 +155,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
   const targetsByEnv = new Map<EnvironmentId, Array<PersistedConnectionTarget>>();
   const disabledEnvs = new Set<EnvironmentId>();
   const pinnedEnvs = new Set<EnvironmentId>();
+  const lastConnectedRoutes = new Map<EnvironmentId, string>();
   const profiles = new Map<string, ConnectionProfile>();
   const credentials = new Map<string, ConnectionCredential>();
   const shellCache = new Map<EnvironmentId, Persistence.CachedShellSnapshot>();
@@ -183,6 +186,10 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
       })),
       disabledEnvironmentIds: Array.from(disabledEnvs),
       pinnedEnvironmentIds: Array.from(pinnedEnvs),
+      lastConnectedRoutes: Array.from(lastConnectedRoutes, ([environmentId, routeId]) => ({
+        environmentId,
+        routeId,
+      })),
       githubRoutingPermissions: storage.prRoutingPermissions,
     });
     targetsByEnv.clear();
@@ -198,6 +205,9 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
       credentials.set(connectionId, credential);
     disabledEnvs.clear();
     for (const id of next.disabledEnvironmentIds) disabledEnvs.add(id);
+    lastConnectedRoutes.clear();
+    for (const entry of next.lastConnectedRoutes ?? [])
+      lastConnectedRoutes.set(entry.environmentId, entry.routeId);
     pinnedEnvs.clear();
     for (const id of next.pinnedEnvironmentIds) pinnedEnvs.add(id);
     storage.prRoutingPermissions = next.githubRoutingPermissions ?? [];
@@ -206,6 +216,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
     targetsByEnv,
     disabledEnvs,
     pinnedEnvs,
+    lastConnectedRoutes,
     profiles,
     credentials,
     shellCache,
@@ -230,6 +241,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
           }),
           listDisabled: Effect.sync(() => Array.from(disabledEnvs)),
           listPinned: Effect.sync(() => Array.from(pinnedEnvs)),
+          listLastConnectedRoutes: Effect.sync(() => new Map(lastConnectedRoutes)),
         }),
       );
 
@@ -277,6 +289,10 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
           setLabel: (id, label) =>
             Effect.sync(() =>
               updateCatalog((document) => setConnectionLabelInCatalog(document, id, label)),
+            ),
+          setLastConnectedRoute: (id, routeId) =>
+            Effect.sync(() =>
+              updateCatalog((document) => setLastConnectedRouteInCatalog(document, id, routeId)),
             ),
           setPinned: (id, pinned) =>
             Effect.sync(() =>
