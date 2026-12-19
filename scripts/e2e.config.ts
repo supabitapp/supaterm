@@ -1,4 +1,4 @@
-// Scenarios: e2e tests that run against the real dev stack. See docs/internals/testing.md#scenarios.
+// Scenarios: e2e tests that run against the real dev stack. See docs/internals/15_testing.md#scenarios.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {

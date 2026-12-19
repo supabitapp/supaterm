@@ -6,7 +6,7 @@ No model runs. Each device gets its own server whose only provider, `evalbot`, i
 
 ## Run
 
-Use a [Simlock pool or a dedicated device session](../../docs/internals/testing.md#mobile-device-checks), like `mobile:e2e`.
+Use a [Simlock pool or a dedicated device session](../../docs/internals/15_testing.md#mobile-device-checks), like `mobile:e2e`.
 
 ```sh
 vp run mobile:behavior                                    # both devices, 3 samples per case

@@ -252,7 +252,7 @@ function flatten(measured: Measured): Map<string, number> {
 /**
  * How far a metric moves between runs of the same commit, and whether it moves little enough to
  * gate on. First match wins. Re-derive from A/A files with `server-metrics noise`; see
- * docs/internals/performance-regressions.md for the runs these came from.
+ * docs/internals/16_performance-regressions.md for the runs these came from.
  */
 export interface NoiseRule {
   readonly pattern: RegExp;

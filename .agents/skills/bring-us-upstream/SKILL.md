@@ -29,6 +29,7 @@ Fill every ledger row with `Bring`, `Adapt` or `Skip` and a note. Read each diff
 - When a deferred entry blocks an otherwise eligible commit, raise it as a decision.
 - If upstream fixed or reverted a commit later in the sweep, classify the pair together.
 - Note commits that gate features behind Labs or flags, or remove such a gate.
+- Never link, comment on, or open issues or PRs against upstream without the maintainer's explicit approval.
 
 ## 3. Propose
 
