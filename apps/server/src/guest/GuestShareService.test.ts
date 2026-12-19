@@ -1438,12 +1438,15 @@ it.effect("ends a link that lets its guest send when the thread's permission mod
   Effect.gen(function* () {
     const raisedThreadId = ThreadId.make("thread:guest-send-raised");
     const { orchestrator, guestShares, session } = yield* sendingGuest(raisedThreadId);
+    const events = yield* guestShares.stream(session);
     yield* orchestrator.dispatch({
       type: "thread.runtime-mode.set",
       commandId: CommandId.make("raise-mode"),
       threadId: raisedThreadId,
       runtimeMode: "full-access",
     });
+    // The guest's open page ends with the link, not at its next access check.
+    assert.equal(Array.from(yield* Stream.runCollect(events)).at(-1)?.type, "ended");
     assert.isNull((yield* orchestrator.getThreadRecords(raisedThreadId, [])).thread.guestShare);
     assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
 
