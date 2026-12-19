@@ -20,8 +20,9 @@ import {
   type AuthMcpClientAccess,
   type EnvironmentId,
   type PeerLinkSummary,
+  resolveEnvironmentMachineKind,
 } from "@supaterm/contracts";
-import { ArrowRightIcon, PlusIcon } from "@supaterm/icons";
+import { ArrowRightIcon, PlusIcon, UnlinkIcon } from "@supaterm/icons";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -57,6 +58,9 @@ import {
 } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Spinner } from "../ui/spinner";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { linkNeedsAttention } from "./environmentsMap.logic";
 import { cn } from "~/lib/utils";
@@ -115,18 +119,21 @@ export function LinkedEnvironmentsSections() {
   const sources = usePeerLinkSources(hosts);
   const { presentationById } = useEnvironments();
   if (hosts.length === 0) return null;
-  const rows = hosts.flatMap((source) => {
+  const groups = hosts.flatMap((source) => {
     const list = listByHost.get(source.environmentId);
-    return list?.state === "loaded"
-      ? list.links.map((link) => (
+    if (list?.state !== "loaded" || list.links.length === 0) return [];
+    return (
+      <LinkedEnvironmentGroup key={source.environmentId} source={source}>
+        {list.links.map((link) => (
           <LinkedEnvironmentRow
-            key={`${source.environmentId}:${link.environmentId}`}
+            key={link.environmentId}
             source={source}
             link={link}
             target={presentationById.get(link.environmentId)?.entry.target.label ?? link.label}
           />
-        ))
-      : [];
+        ))}
+      </LinkedEnvironmentGroup>
+    );
   });
   const pending = hosts.some((host) => listByHost.get(host.environmentId)?.state === "loading");
   const notices = hosts.flatMap(({ environmentId, label }) => {
@@ -148,7 +155,7 @@ export function LinkedEnvironmentsSections() {
       []
     );
   });
-  const empty = !pending && rows.length === 0 && notices.length === 0;
+  const empty = !pending && groups.length === 0 && notices.length === 0;
   return (
     <SettingsSection
       id={search.id}
@@ -163,7 +170,7 @@ export function LinkedEnvironmentsSections() {
         ) : null
       }
     >
-      {rows.length > 0 ? <LinkedEnvironmentsTable>{rows}</LinkedEnvironmentsTable> : null}
+      {groups.length > 0 ? <LinkedEnvironmentsTable>{groups}</LinkedEnvironmentsTable> : null}
       {notices}
       {pending ? <SettingsRow title={gt`Loading linked environments…`} role="status" /> : null}
     </SettingsSection>
@@ -174,25 +181,55 @@ function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode })
   const gt = useGT();
   return (
     <div className="@container/links">
-      <p className="px-3 pt-3 text-xs text-pretty text-muted-foreground @2xl/links:hidden">
-        <T>Agents on the left can work on the machine on the right.</T>
-      </p>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] @2xl/links:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto]">
-        <div className="col-span-full hidden grid-cols-subgrid items-center gap-x-3 border-b border-border/50 px-4 py-2 text-xs font-medium text-muted-foreground @2xl/links:grid">
+      <div className="grid grid-cols-1 divide-y divide-border/60 px-3 @2xl/links:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.85fr)_auto] @2xl/links:gap-x-3 @2xl/links:px-4">
+        <div className="col-span-full hidden grid-cols-subgrid items-center py-2 text-xs font-medium text-muted-foreground @2xl/links:grid">
           <span>
             <T>Agents on</T>
           </span>
-          <span />
-          <span>
+          <span className="col-start-3">
             <T>Can work on</T>
           </span>
           <span>{gt({ context: "access level" })`Access`}</span>
           <span>{gt({ context: "state of a link between two machines" })`Status`}</span>
         </div>
-        <ul className="col-span-full grid grid-cols-subgrid divide-y divide-border/50">
-          {children}
-        </ul>
+        {children}
       </div>
+    </div>
+  );
+}
+
+function LinkedEnvironmentGroup({
+  source,
+  children,
+}: {
+  readonly source: EnvironmentPresentation;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="col-span-full grid grid-cols-subgrid py-2 @2xl/links:py-1.5">
+      <h3 className="flex min-w-0 items-center gap-2 self-start py-1 text-sm font-medium @2xl/links:min-h-11 @2xl/links:pointer-fine:min-h-9">
+        <EnvironmentMachineIcon
+          aria-hidden
+          kind={resolveEnvironmentMachineKind(source.serverConfig)}
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 wrap-anywhere">
+          <span className="@2xl/links:hidden">
+            <T>
+              Agents on <Var>{source.label}</Var>
+            </T>
+          </span>
+          <span className="hidden @2xl/links:inline" dir={textDirection(source.label)}>
+            {source.label}
+          </span>
+        </span>
+      </h3>
+      <ul
+        aria-label={source.label}
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 @2xl/links:col-span-5 @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3"
+      >
+        {children}
+      </ul>
     </div>
   );
 }
@@ -216,43 +253,55 @@ function LinkedEnvironmentRow({
     label: target,
   });
   const attention = linkNeedsAttention(health);
+  const forgetLabel = gt`Forget link from ${{ source: source.label }} to ${{ target }}`;
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 px-3 py-3 text-xs @2xl/links:px-4 @2xl/links:py-2.5">
-      <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium wrap-anywhere @2xl/links:col-span-3 @2xl/links:grid @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3">
-        <span dir={textDirection(source.label)}>{source.label}</span>
-        <ArrowRightIcon
-          role="img"
-          aria-label={gt({ context: "between two machine names: A links to B" })`links to`}
-          className="size-3.5 shrink-0 text-muted-foreground"
-        />
-        <span dir={textDirection(target)}>{target}</span>
-      </h3>
-      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground @2xl/links:col-span-2 @2xl/links:col-start-4 @2xl/links:grid @2xl/links:grid-cols-subgrid">
+    <li className="col-span-full -mx-2 grid min-h-11 grid-cols-subgrid items-center gap-y-1 rounded-lg p-2 text-xs wrap-anywhere hover:bg-foreground/[0.035] @2xl/links:pointer-fine:min-h-9 @2xl/links:py-1">
+      <ArrowRightIcon
+        role="img"
+        aria-label={gt({ context: "between two machine names: A links to B" })`links to`}
+        className="size-3.5 text-muted-foreground"
+      />
+      <span className="text-sm" dir={textDirection(target)}>
+        {target}
+      </span>
+      <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground @2xl/links:col-span-2 @2xl/links:col-start-3 @2xl/links:grid @2xl/links:grid-cols-subgrid">
         <span>{messages(accessConfig[link.access].label)}</span>
         <span
-          className={cn("flex items-center gap-1.5 wrap-anywhere", attention && healthTone(health))}
+          className={cn(
+            "flex items-center gap-1.5 [&>*]:shrink-0",
+            attention && healthTone(health),
+          )}
         >
           <HealthGlyph health={health} />
           {healthLabel(health, gt)}
         </span>
       </div>
       {canUnlink ? (
-        <div className="col-start-2 row-span-2 row-start-1 justify-self-end @2xl/links:col-start-6 @2xl/links:row-span-1">
-          <Button
-            size="xs"
-            variant="ghost-destructive"
-            aria-label={gt`Forget link from ${{ source: source.label }} to ${{ target }}`}
-            disabled={busy}
-            onClick={() => void forget()}
-          >
-            {busy ? gt`Forgetting…` : gt`Forget`}
-          </Button>
+        <div className="col-start-3 row-span-2 row-start-1 justify-self-end @2xl/links:col-start-5 @2xl/links:row-span-1">
+          <SharedTooltipTrigger
+            label={forgetLabel}
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost-destructive"
+                aria-label={forgetLabel}
+                disabled={busy}
+                onClick={() => void forget()}
+              >
+                {busy ? (
+                  <Spinner aria-label={gt`Forgetting…`} />
+                ) : (
+                  <UnlinkIcon aria-hidden className="size-4" />
+                )}
+              </Button>
+            }
+          />
         </div>
       ) : null}
       {attention ? (
-        <div className="col-span-full min-w-0 text-muted-foreground">
-          <p className="wrap-anywhere">{peerLinkHealthText(health, messages)}</p>
-          <p className="wrap-anywhere">{peerLinkAddresses(link).join(", ")}</p>
+        <div className="col-[2/-1] min-w-0 pb-1 text-muted-foreground">
+          <p>{peerLinkHealthText(health, messages)}</p>
+          <p>{peerLinkAddresses(link).join(", ")}</p>
         </div>
       ) : null}
     </li>
@@ -282,6 +331,7 @@ function LinkActions({
       {showSeveral ? (
         <LinkFromButton
           sources={sources}
+          variant="ghost-muted"
           onPick={(environmentId) => setRequest({ kind: "several", environmentId, open: true })}
         >
           {gt`Link several…`}
@@ -308,10 +358,12 @@ function LinkActions({
 
 function LinkFromButton({
   sources,
+  variant = "outline",
   onPick,
   children,
 }: {
   readonly sources: ReadonlyArray<EnvironmentPresentation>;
+  readonly variant?: "outline" | "ghost-muted";
   readonly onPick: (environmentId: EnvironmentId) => void;
   readonly children: ReactNode;
 }) {
@@ -320,7 +372,7 @@ function LinkFromButton({
   const button = (
     <Button
       size="xs"
-      variant="outline"
+      variant={variant}
       onClick={only ? () => onPick(only.environmentId) : undefined}
     >
       {children}
