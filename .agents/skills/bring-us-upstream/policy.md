@@ -34,7 +34,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### hosted-services
 
-- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`
+- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`
 - reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account.
 - revisit: never
 
@@ -70,6 +70,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ## Deferred
 
+### client-background-and-shell-recovery
+
+- paths: `packages/client-runtime/stories/BackgroundActivity.story.ts`
+- reason: The client lacks upstream's background activity service and automatic recovery after shell stream defects. Bring the corresponding cases in `ShellSync.story.ts` with recovery support.
+- revisit: The matching client behavior is ported.
+
 ### mcp-gateway
 
 - reason: MCP gateway, MCP sign-in notices and background sign-in refresh. Port fixes together with the gateway. `dismissedMcpSignIns` ("Don't ask again", upstream a39ddcb5df) is already ported.
@@ -103,6 +109,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### side-chat-panes
 
 - reason: Side chats open as their own panes. Supaterm has no SideThreadPane, sideChatPane or guest right-panel hosting.
+- revisit: never
+
+### client-runtime-stories
+
+- paths: `packages/client-runtime/testkit/story/Actors.ts`, `packages/client-runtime/testkit/story/Runner.ts`, `packages/client-runtime/stories/CommandPermissions.story.ts`, `packages/client-runtime/benchmarks/wireEfficiency.test.ts`
+- reason: The story framework tracks upstream. Preserve Supaterm's relay gateway, bearer scopes and wire budgets when adapting it. Hosted authentication and managed relay fixtures follow `hosted-services`.
 - revisit: never
 
 ### sidebar-list-model

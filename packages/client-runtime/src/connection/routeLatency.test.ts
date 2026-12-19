@@ -1,3 +1,4 @@
+import * as Layer from "effect/Layer";
 import {
   DEFAULT_PUBLIC_RELAY_URL,
   EnvironmentId,
@@ -11,6 +12,12 @@ import * as Option from "effect/Option";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 
+import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";
+import * as Auth from "../authorization/service.ts";
+import * as Gateway from "../relay/gateway.ts";
+import { RelayGateway } from "../relay/gateway.ts";
+import * as RpcSession from "../rpc/session.ts";
+import { layerRemoteHttpClient } from "../rpc/http.ts";
 import { BearerConnectionProfile, type ConnectionRoute } from "./catalog.ts";
 import { ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
 import {
@@ -20,11 +27,8 @@ import {
   SshConnectionTarget,
 } from "./model.ts";
 import { measureConnectionRouteLatency } from "./routeLatency.ts";
-import { RelayGateway } from "../relay/gateway.ts";
 import * as Driver from "./driver.ts";
 import * as Resolver from "./resolver.ts";
-import * as RpcSession from "../rpc/session.ts";
-import { layerRemoteHttpClient } from "../rpc/http.ts";
 
 const environmentId = EnvironmentId.make("latency-test");
 const httpBaseUrl = "http://192.168.1.2:4389/";
@@ -209,19 +213,33 @@ function relayRoute(relayUrl?: string): ConnectionRoute {
     ),
   };
 }
-const checkRoute = (route: ConnectionRoute) =>
-  Effect.gen(function* () {
-    const driver = yield* Driver.make;
-    return yield* driver.checkRoute({ ...route, enabled: true }, route);
-  }).pipe(
-    Effect.provideService(Resolver.ConnectionResolver, {
-      prepare: () => Effect.die("Unexpected authenticated preparation"),
-      prepareForUpdate: () => Effect.die("Unexpected update preparation"),
-    }),
-    Effect.provideService(RpcSession.RpcSessionFactory, {
-      connect: () => Effect.die("Unexpected socket"),
-    }),
+const checkRoute = Effect.fn("RouteLatencyTest.checkRoute")(function* (route: ConnectionRoute) {
+  let prepares = 0;
+  const platform = yield* makeFakePlatform();
+  const result = yield* Driver.make.pipe(
+    Effect.updateService(Resolver.ConnectionResolver, (service) => ({
+      ...service,
+      prepare: (entry) => {
+        prepares++;
+        return service.prepare(entry);
+      },
+      prepareForUpdate: (entry) => {
+        prepares++;
+        return service.prepareForUpdate(entry);
+      },
+    })),
+    Effect.flatMap((driver) => driver.checkRoute({ ...route, enabled: true }, route)),
+    Effect.provide(
+      Layer.mergeAll(Resolver.layer, RpcSession.layer({})).pipe(
+        Layer.provide(Auth.layer),
+        Layer.provide(platform.makeLayer()),
+        Layer.provide(layerWithoutSockets),
+      ),
+    ),
   );
+  expect(prepares).toBe(0);
+  return result;
+});
 
 it.effect.each([undefined, "wss://custom.example.test/relay"])(
   "uses the saved relay URL %j for latency and route selection without credentials",
@@ -230,42 +248,45 @@ it.effect.each([undefined, "wss://custom.example.test/relay"])(
       const origins: string[] = [];
       const relayUrls: Array<string | undefined> = [];
       let closedLeases = 0;
+      let retainedConnections = 0;
       const route = relayRoute(relayUrl);
-      const gateway = RelayGateway.of({
-        available: true,
-        path: () => undefined,
-        subscribe: () => () => {},
-        lease: (address, url) => {
-          expect(address).toBe(relayEndpoint);
+      const gateway = Gateway.layer({
+        fetch,
+        open: async (address, url) => {
+          expect(address).toBe(new URL(relayEndpoint).origin);
           relayUrls.push(url);
           return {
             prepare: async () => "http://127.0.0.1:49000/",
-            retain: () => {},
             close: async () => {
               closedLeases++;
             },
           };
         },
-        resolve: () => {
-          throw new Error("Unexpected retained relay");
-        },
-        upgrade: () => {
-          throw new Error("Unexpected transport upgrade");
-        },
-        release: async () => {},
-        fetch: globalThis.fetch,
       });
       yield* Effect.gen(function* () {
         expect((yield* measureConnectionRouteLatency({ route })).status).toBe("reachable");
         expect(yield* checkRoute(route)).toBe("answered");
       }).pipe(
-        Effect.provideService(RelayGateway, gateway),
+        Effect.updateService(RelayGateway, (service) => ({
+          ...service,
+          resolve: (...args) => {
+            retainedConnections++;
+            return service.resolve(...args);
+          },
+          upgrade: (...args) => {
+            retainedConnections++;
+            return service.upgrade(...args);
+          },
+        })),
         Effect.provide(
-          layerRemoteHttpClient(async (request, init) => {
-            origins.push(String(request));
-            expect(new Headers(init?.headers).has("authorization")).toBe(false);
-            return Response.json(descriptor);
-          }),
+          Layer.mergeAll(
+            gateway,
+            layerRemoteHttpClient(async (request, init) => {
+              origins.push(String(request));
+              expect(new Headers(init?.headers).has("authorization")).toBe(false);
+              return Response.json(descriptor);
+            }),
+          ),
         ),
       );
       expect(relayUrls).toEqual([
@@ -276,6 +297,7 @@ it.effect.each([undefined, "wss://custom.example.test/relay"])(
         Array(4).fill("http://127.0.0.1:49000/.well-known/supaterm/environment"),
       );
       expect(closedLeases).toBe(2);
+      expect(retainedConnections).toBe(0);
     }),
 );
 
