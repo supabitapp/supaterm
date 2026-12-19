@@ -5438,6 +5438,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
+          readonly ownerOnly?: true;
         }) {
           const createdAt = yield* DateTime.now;
           const reason = trimText(input.reason);
@@ -5498,6 +5499,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             },
             createdAt,
             resolvedAt: null,
+            ...(input.ownerOnly === true || subagent !== null ? { ownerOnly: true as const } : {}),
           };
           const turnItem: OrchestrationV2TurnItem = {
             id: idAllocator.derive.approvalTurnItem({ requestId }),
@@ -6964,6 +6966,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               requestKind,
               prompt: codexPermissionsApprovalPrompt(payload.permissions) ?? null,
               reason: payload.reason,
+              // An accept grants these permissions for the rest of the turn.
+              ownerOnly: true,
             });
             const decision = yield* Deferred.make<ProviderApprovalDecision, never>();
             yield* Ref.update(pendingRuntimeRequests, (current) => {

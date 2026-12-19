@@ -7684,6 +7684,10 @@ describe("CodexAdapter file-change approval paths", () => {
         );
         assert.equal(seen[0]?.kind, "file-change");
         assert.equal(seen[4]?.kind, "file-read");
+        assert.deepEqual(
+          seen.map((pending) => pending.ownerOnly === true),
+          [true, false, false, false, true],
+        );
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 });
