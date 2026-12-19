@@ -102,10 +102,27 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
   }
 });
 
-/**
- * Plan mode is gone. Each proposed plan stays in its thread as an assistant message, and the plan
- * rows and stored events this build cannot decode go. Runs once per database.
- */
+/** Each proposed plan stays in its thread as an assistant message; plan rows and events no build decodes go. */
+export const retireProposedPlans = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* keepProposedPlansAsMessages;
+  yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE type = 'proposed_plan'`;
+  yield* sql`DELETE FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan'`;
+  yield* sql`
+    DELETE FROM orchestration_events
+    WHERE application_event_version = 2
+      AND aggregate_kind = 'thread'
+      AND event_type IN ('plan.updated', 'turn-item.updated')
+      AND instr(payload_json, 'proposed_plan') > 0
+      AND json_valid(payload_json)
+      AND json_extract(
+        payload_json,
+        CASE event_type WHEN 'plan.updated' THEN '$.kind' ELSE '$.type' END
+      ) = 'proposed_plan'
+  `;
+});
+
+/** Plan mode is gone. Runs once per database. */
 export const retirePlanMode = Effect.fn("retirePlanMode")(function* () {
   const sql = yield* SqlClient.SqlClient;
   if (!(yield* planModeRetirementPending)) return;
@@ -117,21 +134,7 @@ export const retirePlanMode = Effect.fn("retirePlanMode")(function* () {
   }
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      yield* keepProposedPlansAsMessages;
-      yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE type = 'proposed_plan'`;
-      yield* sql`DELETE FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan'`;
-      yield* sql`
-        DELETE FROM orchestration_events
-        WHERE application_event_version = 2
-          AND aggregate_kind = 'thread'
-          AND event_type IN ('plan.updated', 'turn-item.updated')
-          AND instr(payload_json, 'proposed_plan') > 0
-          AND json_valid(payload_json)
-          AND json_extract(
-            payload_json,
-            CASE event_type WHEN 'plan.updated' THEN '$.kind' ELSE '$.type' END
-          ) = 'proposed_plan'
-      `;
+      yield* retireProposedPlans;
       yield* keepInteractionModeForOlderBuilds("scheduled_tasks");
       yield* keepInteractionModeForOlderBuilds("orchestration_v2_projection_threads");
     }),

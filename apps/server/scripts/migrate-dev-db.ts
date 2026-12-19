@@ -21,6 +21,7 @@ import { Command, Flag } from "effect/cli";
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import { rebuildMessageSearch } from "../src/orchestration-v2/messageSearchIndex.ts";
 import { runMigrations } from "../src/persistence/Migrations.ts";
+import { retireProposedPlans } from "../src/persistence/retirePlanMode.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 
@@ -295,6 +296,8 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
           SELECT name, seq FROM src.sqlite_sequence
           WHERE name IN (SELECT name FROM main.sqlite_master WHERE type = 'table')`;
       }
+      // Migrations ran on the empty schema, before an older source's plans arrived.
+      yield* retireProposedPlans;
     }),
   );
   yield* sql`DETACH DATABASE src`;
