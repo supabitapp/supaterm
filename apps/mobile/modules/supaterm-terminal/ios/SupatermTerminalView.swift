@@ -748,7 +748,7 @@ public final class SupatermTerminalView: ExpoView, UITextFieldDelegate, UIEditMe
     // Ghostty's scroll-to-bottom = keystroke. A viewport left in scrollback stays pinned, so a
     // later clear (ED 3) would leave it below the top of the screen.
     if fromUser { terminalViewport.scrollToBottom() }
-    onInput(["data": data])
+    onInput(["data": data, "user": fromUser])
   }
 
   private func emitPaste() {

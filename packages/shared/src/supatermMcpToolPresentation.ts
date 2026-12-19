@@ -90,6 +90,7 @@ export type SupatermMcpToolSummaryAction =
   | "ci-rerun"
   | "browser"
   | "device"
+  | "terminal"
   | "html-preview"
   | "html-render"
   | "send-to-user"
@@ -371,6 +372,12 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     "device",
   ),
   device_close: tool(["Close", "Closing", "Closed", "a device"], "device", "device"),
+  terminal_list: tool(["List", "Listing", "Listed", "terminals"], "terminal"),
+  terminal_open: tool(["Open", "Opening", "Opened", "a terminal"], "terminal"),
+  terminal_send: tool(["Type in", "Typing in", "Typed in", "a terminal"], "terminal"),
+  terminal_capture: tool(["Read", "Reading", "Read", "a terminal"], "terminal"),
+  terminal_wait: tool(["Wait for", "Waiting for", "Waited for", "a terminal"], "terminal"),
+  terminal_close: tool(["Close", "Closing", "Closed", "a terminal"], "terminal"),
   run_scheduled_task_now: tool(
     ["Run", "Running", "Requested a run of", "a scheduled task"],
     "schedule-run",

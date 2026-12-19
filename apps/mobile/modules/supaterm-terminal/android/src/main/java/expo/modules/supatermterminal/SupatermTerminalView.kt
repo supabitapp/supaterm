@@ -33,7 +33,7 @@ class SupatermTerminalView(
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
       super.onCreateInputConnection(outAttrs)?.let { connection ->
         TerminalInputConnection(connection, sentText, { !readOnly }) { count ->
-          if (!readOnly) onInput(mapOf("data" to "\u007F".repeat(count)))
+          if (!readOnly) onInput(mapOf("data" to "\u007F".repeat(count), "user" to true))
         }
       }
   }
@@ -292,10 +292,12 @@ class SupatermTerminalView(
     inputView.setOnEditorActionListener(
       TerminalEnterListener({ readOnly }) {
         // Enter must send CR: raw-mode TUIs treat LF as Ctrl+J (insert newline).
-        onInput(mapOf("data" to "\r"))
+        onInput(mapOf("data" to "\r", "user" to true))
       },
     )
-    val navigationKeys = TerminalNavigationKeyListener { onInput(mapOf("data" to it)) }
+    val navigationKeys = TerminalNavigationKeyListener {
+      onInput(mapOf("data" to it, "user" to true))
+    }
     inputView.setOnKeyListener { _, keyCode, event ->
       if (readOnly) return@setOnKeyListener true
       if (navigationKeys.onKey(inputView, keyCode, event)) return@setOnKeyListener true
@@ -303,12 +305,15 @@ class SupatermTerminalView(
       when {
         keyCode == KeyEvent.KEYCODE_DEL -> {
           sentText.removeCodePoints(1)
-          onInput(mapOf("data" to "\u007F"))
+          onInput(mapOf("data" to "\u007F", "user" to true))
           true
         }
         event.isCtrlPressed && keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> {
           onInput(
-            mapOf("data" to (keyCode - KeyEvent.KEYCODE_A + 1).toChar().toString()),
+            mapOf(
+              "data" to (keyCode - KeyEvent.KEYCODE_A + 1).toChar().toString(),
+              "user" to true,
+            ),
           )
           true
         }
@@ -326,7 +331,7 @@ class SupatermTerminalView(
           if (start < end) {
             val insertedText = s.subSequence(start, end).toString()
             sentText.append(insertedText)
-            onInput(mapOf("data" to insertedText))
+            onInput(mapOf("data" to insertedText, "user" to true))
           }
         }
 
@@ -480,7 +485,7 @@ class SupatermTerminalView(
 
   private fun emitResponse(response: ByteArray) {
     if (!readOnly && response.isNotEmpty()) {
-      onInput(mapOf("data" to String(response, Charsets.UTF_8)))
+      onInput(mapOf("data" to String(response, Charsets.UTF_8), "user" to false))
     }
   }
 

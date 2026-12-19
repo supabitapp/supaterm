@@ -27,11 +27,11 @@ import {
   type GhosttyTerminalSurfaceOptions,
 } from "./surface";
 
-vi.mock("./vendor/ghostty-vt.wasm?url", async () => ({
-  default: (await import("./vendor/ghostty-vt.wasm?inline")).default,
+vi.mock("@supaterm/terminal-vt/ghostty-vt.wasm?url", async () => ({
+  default: (await import("@supaterm/terminal-vt/ghostty-vt.wasm?inline")).default,
 }));
-vi.mock("./vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
-  default: (await import("./vendor/ghostty-write-pty.wasm?inline")).default,
+vi.mock("@supaterm/terminal-vt/ghostty-write-pty.wasm?url&no-inline", async () => ({
+  default: (await import("@supaterm/terminal-vt/ghostty-write-pty.wasm?inline")).default,
 }));
 
 describe("GhosttyTerminalSurface visibility", () => {
@@ -503,7 +503,7 @@ describe("GhosttyTerminalSurface visibility", () => {
     await read;
     if (first === "clipboard") paste(surface, "echo hi");
 
-    expect(harness.onData.mock.calls).toEqual([["echo hi"]]);
+    expect(harness.onData.mock.calls).toEqual([["echo hi", true]]);
   });
 
   it("leaves Ctrl+Alt+V on Windows and Ctrl+V on Linux to the terminal program", async () => {
@@ -518,7 +518,10 @@ describe("GhosttyTerminalSurface visibility", () => {
     const linux = await harness.create({ beforeKey: () => true });
     key(linux, "v", "KeyV", { ctrlKey: true });
 
-    expect(harness.onData.mock.calls).toEqual([["\x1b\x16"], ["\x16"]]);
+    expect(harness.onData.mock.calls).toEqual([
+      ["\x1b\x16", true],
+      ["\x16", true],
+    ]);
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -535,13 +538,16 @@ describe("GhosttyTerminalSurface visibility", () => {
 
       key(surface, "v", "KeyV", { metaKey: true });
       await read;
-      expect(harness.onData.mock.calls).toEqual([["echo hi"]]);
+      expect(harness.onData.mock.calls).toEqual([["echo hi", true]]);
       if (end === "blur") surface.input.dispatchEvent(new Event("blur"));
       else if (end === "V keyup") key(surface, "v", "KeyV", { metaKey: true }, "keyup");
       else key(surface, "Meta", "MetaLeft", {}, "keyup");
       paste(surface, "echo hi");
 
-      expect(harness.onData.mock.calls).toEqual([["echo hi"], ["echo hi"]]);
+      expect(harness.onData.mock.calls).toEqual([
+        ["echo hi", true],
+        ["echo hi", true],
+      ]);
     },
   );
 

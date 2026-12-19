@@ -7,7 +7,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@supaterm/contracts";
-import { scopeProjectRef } from "@supaterm/client-runtime/environment";
+import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@supaterm/shared/projectScripts";
 import { lazy, memo, Suspense, useEffect } from "react";
 import { useComposerDraftStore } from "../composerDraftStore";
@@ -27,6 +27,7 @@ import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/te
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { type TerminalSplitLayout } from "../types";
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
+import { newAgentTerminalIds, terminalAgentState } from "./terminal/TerminalAgentControl";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 
 const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
@@ -114,6 +115,12 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     drawerTerminalSessions.map((session) => [
       session.target.terminalId,
       session.state.hasRunningSubprocess,
+    ]),
+  );
+  const terminalAgentStateById = new Map(
+    drawerTerminalSessions.map((session) => [
+      session.target.terminalId,
+      terminalAgentState(session.state.summary),
     ]),
   );
   const terminalLaunchLocationsById = new Map<string, TerminalLaunchLocationWithEnv>();
@@ -262,6 +269,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
             onAddTerminalContext={handleAddTerminalContext}
             terminalHasRunningSubprocessById={terminalHasRunningSubprocessById}
             terminalLabelsById={terminalLabelsById}
+            terminalAgentStateById={terminalAgentStateById}
             terminalLaunchLocationsById={terminalLaunchLocationsById}
           />
         </div>
@@ -336,12 +344,14 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
     : {};
   const terminalLabelsById = new Map<string, string>();
   const terminalHasRunningSubprocessById = new Map<string, boolean>();
+  const terminalAgentStateById = new Map<string, ReturnType<typeof terminalAgentState>>();
   const terminalLaunchLocationsById = new Map<string, TerminalLaunchLocationWithEnv>();
   for (const terminalId of surface.terminalIds) {
     const summary =
       knownTerminalSessions?.find((session) => session.target.terminalId === terminalId)?.state
         .summary ?? null;
     terminalLabelsById.set(terminalId, resolveTerminalSessionLabel(terminalId, summary, messages));
+    terminalAgentStateById.set(terminalId, terminalAgentState(summary));
     terminalHasRunningSubprocessById.set(
       terminalId,
       knownTerminalSessions?.find((session) => session.target.terminalId === terminalId)?.state
@@ -405,12 +415,41 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
         onAddTerminalContext={onAddTerminalContext}
         terminalHasRunningSubprocessById={terminalHasRunningSubprocessById}
         terminalLabelsById={terminalLabelsById}
+        terminalAgentStateById={terminalAgentStateById}
         terminalLaunchLocationsById={terminalLaunchLocationsById}
         keybindings={keybindings}
       />
     </Suspense>
   );
 });
+
+/** Opens the drawer on a terminal the agent opens in the thread in front, without taking focus. */
+export function AgentTerminalRevealer({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const metadata = useTerminalDrawerSessions(threadRef.environmentId, threadRef.threadId);
+  const snapshotId = metadata?.snapshotId;
+  const agentTerminalIdsKey = (metadata?.sessions ?? [])
+    .flatMap((session) =>
+      session.state.summary?.openedByAgent === true ? [session.target.terminalId] : [],
+    )
+    .join("\n");
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves a terminal the agent just opened from the server's list into the drawer's open state
+  useEffect(() => {
+    if (snapshotId === undefined) return;
+    const added = newAgentTerminalIds(
+      scopedThreadKey(threadRef),
+      agentTerminalIdsKey === "" ? [] : agentTerminalIdsKey.split("\n"),
+    );
+    const terminalId = added.at(-1);
+    if (terminalId === undefined) return;
+    useTerminalUiStateStore.getState().ensureTerminal(threadRef, terminalId, {
+      open: true,
+      active: true,
+    });
+  }, [agentTerminalIdsKey, snapshotId, threadRef]);
+
+  return null;
+}
 
 /**
  * Panel terminals behind another tab have no viewport to see their session end,

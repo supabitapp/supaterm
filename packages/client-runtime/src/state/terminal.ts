@@ -315,6 +315,10 @@ export function createTerminalEnvironmentAtoms<R, E>(
       scheduler: lifecycleScheduler,
       concurrency: lifecycleConcurrency,
     }),
+    setAgentControl: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:terminal:set-agent-control",
+      tag: WS_METHODS.terminalSetAgentControl,
+    }),
   };
   return {
     ...atoms,

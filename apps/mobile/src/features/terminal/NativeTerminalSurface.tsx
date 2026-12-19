@@ -34,6 +34,8 @@ import { useGT } from "gt-react-native";
 
 interface TerminalInputEvent {
   readonly data: string;
+  /** Typed or pasted by the user, never a terminal reply; absent from older native builds. */
+  readonly user?: boolean;
 }
 
 interface TerminalResizeEvent {
@@ -62,7 +64,8 @@ interface TerminalSurfaceProps extends ViewProps {
   readonly captureRequest?: number;
   readonly onCapture?: (text: string) => void;
   readonly theme?: TerminalTheme;
-  readonly onInput: (data: string) => void;
+  /** `userInput` takes control back from an agent driving the terminal. */
+  readonly onInput: (data: string, userInput: boolean) => void;
   readonly onPaste?: (text: string) => void;
   readonly onResize: (size: { readonly cols: number; readonly rows: number }) => void;
 }
@@ -180,7 +183,7 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
             const text = event.nativeEvent.text;
             if (text.length > 0) {
               // Terminal Enter is CR. LF is Ctrl+J and raw-mode TUIs can treat it as J.
-              props.onInput(`${text}\r`);
+              props.onInput(`${text}\r`, true);
             }
           }}
         />
@@ -193,7 +196,7 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
             borderRadius: 8,
             backgroundColor: theme.border,
           })}
-          onPress={() => props.onInput("\u0003")}
+          onPress={() => props.onInput("\u0003", true)}
         >
           <Text className="text-2xs font-supaterm-bold" style={{ color: theme.foreground }}>
             Ctrl-C
@@ -269,7 +272,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
     if (!props.isRunning || props.readOnly) {
       return;
     }
-    onInput(event.nativeEvent.data);
+    onInput(event.nativeEvent.data, event.nativeEvent.user === true);
   };
   const handleNativeResize = (event: NativeSyntheticEvent<TerminalResizeEvent>) => {
     // The first grid event comes from the mounted native surface, after registration.

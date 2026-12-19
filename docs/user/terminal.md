@@ -33,6 +33,14 @@ The terminal's context menu also offers **Select all** and **Jump to latest**. T
 
 On iPhone and iPad, long-press the terminal to paste or choose **Select Text**.
 
+## Terminals the agent uses
+
+In a full-access thread, the agent can open a terminal in the thread's terminal drawer for work you should see or keep using, such as a dev server, a test watcher or a REPL. The drawer opens to show it without moving your keyboard focus. Ask for it in your own words, for example "start the dev server so I can watch it."
+
+You and the agent see the same session. Typing in a terminal the agent is driving takes control: the agent can still read it, but it cannot type there until you choose **Give agent control**. When a command asks for a password, the agent hands the terminal to you instead of asking in chat.
+
+Terminals you open stay private to the agent. To let it read and type in one, choose **Give agent control** from that terminal's context menu, and type in it again to take control back.
+
 ## fish shell
 
 Supaterm launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches Supaterm. A shell export doesn't reach a desktop app opened from the Dock or Finder, and re-enabling queries can bring back the startup wait.

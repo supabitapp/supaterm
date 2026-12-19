@@ -1259,6 +1259,7 @@ const TERMINAL_WS_RPC_TAGS = [
   WS_METHODS.terminalResize,
   WS_METHODS.terminalClear,
   WS_METHODS.terminalClose,
+  WS_METHODS.terminalSetAgentControl,
   WS_METHODS.terminalObserve,
   WS_METHODS.subscribeTerminalMetadata,
 ] as const;
@@ -3030,6 +3031,7 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
       [WS_METHODS.terminalResize]: (input, metadata) =>
         terminalManager.resize(input, terminalViewerId(metadata)),
       [WS_METHODS.terminalClear]: (input) => terminalManager.clear(input),
+      [WS_METHODS.terminalSetAgentControl]: (input) => terminalManager.setAgentControl(input),
       [WS_METHODS.terminalClose]: (input) => terminalManager.close(input),
       [WS_METHODS.terminalObserve]: (input) =>
         terminalOutputStream(

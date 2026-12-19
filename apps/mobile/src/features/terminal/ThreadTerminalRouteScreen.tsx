@@ -67,6 +67,7 @@ import { useSelectedThreadProjection } from "../../state/use-thread-detail";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { TerminalSurface, type TerminalSurfaceHandle } from "./NativeTerminalSurface";
+import { TerminalAgentBanner } from "./TerminalAgentBanner";
 import { getMobileTerminalTheme } from "./terminalTheme";
 import { useTerminalExitNavigation } from "./useTerminalExitNavigation";
 import {
@@ -677,6 +678,7 @@ function ThreadTerminal(props: {
   const writeInput = async (
     data: string,
     plainWrite?: TerminalWriteInput["plainWrite"],
+    userInput = true,
   ): Promise<boolean> => {
     if (
       !isRunning ||
@@ -692,6 +694,7 @@ function ThreadTerminal(props: {
         terminalId,
         data,
         ...(plainWrite ? { plainWrite } : {}),
+        ...(userInput ? { userInput } : {}),
       },
     });
     return result._tag === "Success";
@@ -707,9 +710,11 @@ function ThreadTerminal(props: {
     });
   };
 
-  const writeModifiedInput = (data: string) => {
+  const writeModifiedInput = (data: string, userInput: boolean) => {
     if (pendingModifier === null) {
-      void pasteSession.write(data, writeInput);
+      void pasteSession.write(data, (chunk, plainWrite) =>
+        writeInput(chunk, plainWrite, userInput),
+      );
       return;
     }
 
@@ -726,12 +731,12 @@ function ThreadTerminal(props: {
     void pasteSession.write(resolved.data, writeInput);
   };
 
-  const handleInput = (data: string) => {
+  const handleInput = (data: string, userInput: boolean) => {
     if (data.length === 0) {
       return;
     }
 
-    writeModifiedInput(data);
+    writeModifiedInput(data, userInput);
   };
 
   const handleResize = (size: { readonly cols: number; readonly rows: number }) => {
@@ -851,7 +856,7 @@ function ThreadTerminal(props: {
       return;
     }
 
-    writeModifiedInput(action.data);
+    writeModifiedInput(action.data, true);
   };
 
   const handlePaste = (readText: () => Promise<string>) => {
@@ -1001,6 +1006,13 @@ function ThreadTerminal(props: {
             <EmptyState title={gt`Terminal unavailable`} detail={terminal.error} />
           ) : (
             <>
+              <TerminalAgentBanner
+                environmentId={selectedThread.environmentId}
+                threadId={selectedThread.id}
+                terminalId={terminalId}
+                summary={terminal.summary}
+                canOperate={canOperateTerminal}
+              />
               <View
                 style={{
                   flex: 1,

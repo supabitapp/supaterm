@@ -5,6 +5,7 @@ import { pullRequestCases } from "./pullRequests.ts";
 import { orchestrationCases } from "./orchestration.ts";
 import { forgeCases } from "./forge.ts";
 import { deviceCases } from "./devices.ts";
+import { terminalCases } from "./terminals.ts";
 import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts";
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { messageCases } from "./messages.ts";
@@ -79,6 +80,7 @@ const chart = {
 
 export const mcpCases = [
   ...deviceCases,
+  ...terminalCases,
   ...forgeCases,
   ...orchestrationCases,
   ...pullRequestCases,

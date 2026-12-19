@@ -1,0 +1,29 @@
+{
+  "name": "@supaterm/terminal-vt",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./runtime": {
+      "types": "./src/runtime.ts",
+      "import": "./src/runtime.ts"
+    },
+    "./headless": {
+      "types": "./src/headless.ts",
+      "import": "./src/headless.ts"
+    },
+    "./nodeWasm": {
+      "types": "./src/nodeWasm.ts",
+      "import": "./src/nodeWasm.ts"
+    },
+    "./ghostty-vt.wasm": "./vendor/ghostty-vt.wasm",
+    "./ghostty-write-pty.wasm": "./vendor/ghostty-write-pty.wasm"
+  },
+  "scripts": {
+    "test": "vp test run --config ../../vite.config.ts --dir ."
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

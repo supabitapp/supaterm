@@ -1,4 +1,6 @@
 import "vite-plus/test/config";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown reads the wasm bytes when it loads this config.
+import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
@@ -19,6 +21,8 @@ import {
 export { shouldBundleCliDependency };
 
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
+const terminalVtDir = NodePath.join(import.meta.dirname, "../../packages/terminal-vt");
+const ghosttyNodeWasmPath = NodePath.join(terminalVtDir, "src/nodeWasm.ts");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =
   process.env.APP_VERSION?.trim() ||
@@ -95,6 +99,22 @@ export default mergeConfig(
               code: JSON.stringify({ ...packageJson, version: buildVersion }),
               moduleType: "json",
             };
+          },
+        },
+        {
+          // Packed executables serve only .mjs assets, so the emulator's wasm rides in a lazy chunk.
+          name: "supaterm:inline-ghostty-wasm",
+          load(id) {
+            if (NodePath.resolve(id) !== ghosttyNodeWasmPath) return;
+            const base64 = (name: string) =>
+              NodeFS.readFileSync(NodePath.join(terminalVtDir, "vendor", name)).toString("base64");
+            return [
+              'const decode = (value) => Uint8Array.from(Buffer.from(value, "base64"));',
+              "export const loadGhosttyWasm = async () => ({",
+              `  vt: decode(${JSON.stringify(base64("ghostty-vt.wasm"))}),`,
+              `  writePty: decode(${JSON.stringify(base64("ghostty-write-pty.wasm"))}),`,
+              "});",
+            ].join("\n");
           },
         },
       ],
