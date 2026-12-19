@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { relayName } from "@supaterm/shared/relay/name";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
 import { type ReactNode, type ComponentProps, memo, useId, useState } from "react";
@@ -801,7 +802,6 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
   const canDisableTailscaleServe =
     isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
   const shouldShowEndpointUrl = !needsTailscaleSetup && relayName(endpoint.httpBaseUrl) === null;
-  const endpointAddress = endpoint.httpBaseUrl;
   // These rows belong to this desktop's own backend, whose policy the primary environment reports.
   const remoteDenial = managedCapabilityDenial(
     usePrimaryManagedPolicy(),
@@ -822,10 +822,10 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
             <SharedTooltipTrigger
               render={
                 <p className="min-w-0 truncate text-xs leading-5 text-muted-foreground">
-                  {endpointAddress}
+                  {endpoint.httpBaseUrl}
                 </p>
               }
-              label={endpointAddress}
+              label={endpoint.httpBaseUrl}
             />
           ) : null}
           {!isAvailable ? (
@@ -893,9 +893,7 @@ export function NetworkAccessDescription({
 
   const summary = (
     <>
-      <span className="min-w-0 truncate">
-        {relayName(endpoint.httpBaseUrl) ? endpoint.label : endpoint.httpBaseUrl}
-      </span>
+      <span className="min-w-0 truncate">{connectionAddressLabel(endpoint.httpBaseUrl)}</span>
       {hiddenEndpointCount > 0 ? (
         <span className="shrink-0 text-xs font-medium">
           {expanded ? gt`Hide` : `+${hiddenEndpointCount}`}
