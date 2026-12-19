@@ -196,6 +196,7 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadStatus, StatusLabel>> = {
 };
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
+const BACKGROUND_RUN_STYLE = { opacity: 0.55 } as const;
 const READY_STATUS_LABEL: StatusLabel = {
   icon: "checkmark.circle",
   className: "text-adaptive-emerald-700-300",
@@ -379,8 +380,8 @@ function ThreadListSection(props: {
       {props.icon}
       <Text
         className={cn(
-          "flex-1 text-sm font-supaterm-semibold",
-          sidebarPane ? "text-drawer-foreground" : "text-foreground",
+          "flex-1 text-xs font-supaterm-medium",
+          sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
         numberOfLines={1}
       >
@@ -1288,10 +1289,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
     m,
   );
-  const durationStartedAt =
-    status === "working" || status === "waiting"
-      ? resolveThreadListDurationStartedAt(thread)
-      : null;
+  const running = status === "working" || status === "waiting";
+  const backgroundRun = running && !selected;
+  const durationStartedAt = running ? resolveThreadListDurationStartedAt(thread) : null;
   const statusAppearance =
     STATUS_LABEL_BY_STATUS[status] ?? (showsUnread ? READY_STATUS_LABEL : undefined);
   const statusLabel =
@@ -1950,13 +1950,18 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     !syncing &&
     !pendingSync &&
     !isRegeneratingTitle;
+  const titleColor = selected
+    ? selectedThreadRowColors.foregroundClassName
+    : muteTitle
+      ? rowAppearance.mutedForegroundClassName
+      : rowAppearance.foregroundClassName;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
     title: thread.title,
     titleClassName: cn(
-      "text-base font-supaterm-medium",
-      selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
-      muteTitle && "opacity-80",
+      "text-base",
+      !backgroundRun && "font-supaterm-medium",
+      titleColor,
       isRegeneratingTitle && "opacity-55",
     ),
     project: iconProject,
@@ -2114,18 +2119,20 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     />
   );
 
-  const syncedCardContent = (
-    <View style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}>{cardContent}</View>
+  const dimmedCardContent = (
+    <View style={backgroundRun ? BACKGROUND_RUN_STYLE : syncDimmed ? SYNC_DIMMED_STYLE : undefined}>
+      {cardContent}
+    </View>
   );
   const groupedCardContent = grouped ? (
     <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
-      {syncedCardContent}
+      {dimmedCardContent}
       {snoozedRow && snoozeWakeLabelText ? (
         <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
       ) : null}
     </View>
   ) : (
-    syncedCardContent
+    dimmedCardContent
   );
 
   const selectableCardContent =
