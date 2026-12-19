@@ -20,7 +20,7 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))("163_ThreadMessageCjk
           ${JSON.stringify({ text })}, ${searchText}
         )
       `;
-      yield* insertMessage("han", "明天部署到生产环境", null);
+      yield* insertMessage("han", "明天部\u0301署到生产环境", null);
       yield* insertMessage("kana", "がんばって検索します", null);
       yield* insertMessage("latin", "plain résumé text", null);
 

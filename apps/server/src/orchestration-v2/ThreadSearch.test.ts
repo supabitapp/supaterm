@@ -659,7 +659,7 @@ it.layer(layerTest)("ThreadSearch across scripts and without the index", (it) =>
             thread(threadId, project),
             message(threadId, "korean", "user", "검색 기능을 고쳐 주세요"),
             message(threadId, "japanese", "user", "がんばって検索します"),
-            message(threadId, "chinese", "user", "明天部署到生产环境"),
+            message(threadId, "chinese", "user", "明天部\u0301署到生产环境"),
             message(threadId, "fts", "assistant", "the FTS index is ready"),
             thread(drafts, project),
             message(drafts, "drafts", "assistant", "saved two drafts and shifts"),
