@@ -35,6 +35,7 @@ import {
   linkTroubleRank,
 } from "./environmentsMap.logic";
 import { peerLinkAddresses, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { useForgetPeerLink } from "./LinkedEnvironmentsSettings";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
@@ -491,7 +492,7 @@ function MemberButton({
       <span className="truncate font-medium text-foreground">{member.label}</span>
       <span className="truncate text-foreground/80">{member.detail}</span>
       <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
-        {member.address}
+        {member.address !== null && !isRelayAddress(member.address) ? member.address : null}
       </span>
       {worst === null ? (
         <span />

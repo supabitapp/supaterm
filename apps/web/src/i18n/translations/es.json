@@ -15888,7 +15888,7 @@
     ["environment"],
     " de este dispositivo?\nEsto olvida aquí su emparejamiento, sus credenciales y sus hilos en caché. Desactívalo en su lugar para mantenerlo guardado."
   ],
-  "b06e695e450afc70": "Hosts remotos con Supaterm, como un servidor u otro ordenador. Los proyectos y agentes se quedan en el host.",
+  "f61e27980912f816": "Hosts remotos con Supaterm, como un servidor u otro ordenador.",
   "f9c7065f2fcf5c40": "Activar el acceso a la red",
   "22bc67cd349cb76e": "No se pudo actualizar el backend de WSL.",
   "51ea846864fce77a": "No se pudo cambiar el backend de WSL",

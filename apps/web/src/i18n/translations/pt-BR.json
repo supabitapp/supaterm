@@ -15921,7 +15921,7 @@
     ["environment"],
     " deste dispositivo?\nIsso esquece o pareamento, as credenciais e as threads em cache dele aqui. Desative-o em vez disso para mantê-lo salvo."
   ],
-  "b06e695e450afc70": "Hosts remotos executando o Supaterm, como um servidor ou outro computador. Projetos e agentes ficam no host.",
+  "f61e27980912f816": "Hosts remotos executando o Supaterm, como um servidor ou outro computador.",
   "f9c7065f2fcf5c40": "Ativar o acesso à rede",
   "22bc67cd349cb76e": "Falha ao atualizar o backend do WSL.",
   "51ea846864fce77a": "Não foi possível alterar o backend do WSL",

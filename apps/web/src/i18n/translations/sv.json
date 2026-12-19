@@ -15844,7 +15844,7 @@
     ["environment"],
     " från den här enheten?\nDet här glömmer dess parkoppling, autentiseringsuppgifter och cachade trådar här. Stäng av den i stället för att behålla den sparad."
   ],
-  "b06e695e450afc70": "Fjärrvärdar som kör Supaterm, till exempel en server eller en annan dator. Projekt och agenter stannar på värden.",
+  "f61e27980912f816": "Fjärrvärdar som kör Supaterm, till exempel en server eller en annan dator.",
   "f9c7065f2fcf5c40": "Aktivera nätverksåtkomst",
   "22bc67cd349cb76e": "Det gick inte att uppdatera WSL-backenden.",
   "51ea846864fce77a": "Kunde inte ändra WSL-backenden",

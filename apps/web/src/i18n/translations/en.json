@@ -15743,7 +15743,7 @@
     ["environment"],
     " from this device?\nThis forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved."
   ],
-  "b06e695e450afc70": "Remote hosts running Supaterm, such as a server or another computer. Projects and agents stay on the host.",
+  "f61e27980912f816": "Remote hosts running Supaterm, such as a server or another computer.",
   "f9c7065f2fcf5c40": "Enable network access",
   "22bc67cd349cb76e": "Failed to update WSL backend.",
   "51ea846864fce77a": "Could not change WSL backend",

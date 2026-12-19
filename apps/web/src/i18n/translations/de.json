@@ -15933,7 +15933,7 @@
     ["environment"],
     " von diesem Gerät entfernen?\nDadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen. Schalte es stattdessen aus, um es gespeichert zu lassen."
   ],
-  "b06e695e450afc70": "Entfernte Hosts mit Supaterm, etwa ein Server oder ein anderer Computer. Projekte und Agenten bleiben auf dem Host.",
+  "f61e27980912f816": "Entfernte Hosts mit Supaterm, etwa ein Server oder ein anderer Computer.",
   "f9c7065f2fcf5c40": "Netzwerkzugriff aktivieren",
   "22bc67cd349cb76e": "Das WSL-Backend konnte nicht aktualisiert werden.",
   "51ea846864fce77a": "WSL-Backend konnte nicht geändert werden",

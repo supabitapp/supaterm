@@ -15954,7 +15954,7 @@
     ["environment"],
     " de cet appareil ?\nCela oublie ici son appairage, ses identifiants et ses fils en cache. Désactivez-le plutôt pour le garder enregistré."
   ],
-  "b06e695e450afc70": "Hôtes distants exécutant Supaterm, comme un serveur ou un autre ordinateur. Les projets et les agents restent sur l’hôte.",
+  "f61e27980912f816": "Hôtes distants exécutant Supaterm, comme un serveur ou un autre ordinateur.",
   "f9c7065f2fcf5c40": "Activer l’accès réseau",
   "22bc67cd349cb76e": "Échec de la mise à jour du backend WSL.",
   "51ea846864fce77a": "Impossible de changer le backend WSL",
