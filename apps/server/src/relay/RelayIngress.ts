@@ -48,7 +48,9 @@ const PEER_LINK_PATHS = new Set([
 export const isRelayPath = (pathname: string) =>
   pathname === "/ws" ||
   pathname === SPEECH_STREAM_PATH ||
-  pathname.startsWith("/api/") ||
+  // Guests come through the guest address only: a redeem here would spend the link and lose
+  // its session cookie, which this ingress strips.
+  (pathname.startsWith("/api/") && !pathname.startsWith("/api/guest/")) ||
   pathname === "/oauth/token" ||
   pathname === "/.well-known/supaterm/environment" ||
   PEER_LINK_PATHS.has(pathname);

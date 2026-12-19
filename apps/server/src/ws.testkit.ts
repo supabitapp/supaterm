@@ -29,6 +29,7 @@ import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
+import * as GuestShareService from "./guest/GuestShareService.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
@@ -113,6 +114,7 @@ import * as SecretCheck from "./secrets/SecretCheck.ts";
 
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 export const layerUnusedConfigRpcServices = Layer.mergeAll(
+  Layer.mock(GuestShareService.GuestShareService)({}),
   Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.succeed(ShellSyncGeneration.ShellSyncGeneration, { id: "generation:config-test" }),

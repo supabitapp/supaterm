@@ -32,6 +32,7 @@ import { htmlRenderFileName } from "@supaterm/shared/htmlRender";
 import { eventStreamResponse } from "../eventStreamResponse.ts";
 import { assetFileResponse, downloadContentDisposition } from "../http.ts";
 import type { GuestUpload } from "./guestAttachments.ts";
+import * as GuestFront from "./guestFront.ts";
 import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
@@ -92,7 +93,7 @@ const itemParam = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
   new URLSearchParams(request.url.split("?", 2)[1] ?? "").get("item"),
 );
 
-// Guest JSON bodies are a name or one message; anyone who can reach the tunnel can post them.
+// Guest JSON bodies are a name or one message; anyone who can reach the guest address can post them.
 const JSON_MAX_BODY_BYTES = 64 * 1024;
 const readJson = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
@@ -361,7 +362,8 @@ const mediaRoute = HttpRouter.add(
   }),
 );
 
-export const layer = Layer.mergeAll(
+/** The routes without the transport guard, for wire tests that have no socket. */
+export const layerRoutes = Layer.mergeAll(
   redeemRoute,
   sessionRoute,
   submitRoute,
@@ -373,3 +375,5 @@ export const layer = Layer.mergeAll(
   attachmentRoute,
   mediaRoute,
 );
+
+export const layer = layerRoutes.pipe(Layer.provide(GuestFront.layer));
