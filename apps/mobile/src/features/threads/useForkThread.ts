@@ -9,6 +9,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { getQueuedRunEdit } from "../../state/queued-run-edit";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -19,6 +20,11 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { waitForThreadShellReady, watchShownPage } from "./threadForkNavigation";
 
 const pendingForks = new Set<string>();
+
+interface ForkCommand {
+  readonly isCurrent: () => boolean;
+  readonly consume: () => boolean;
+}
 
 async function forkOnce(threadRef: ScopedThreadRef, fork: () => Promise<void>) {
   const key = scopedThreadKey(threadRef.environmentId, threadRef.threadId);
@@ -36,11 +42,11 @@ export function useForkThread() {
   const messages = useMessages();
   const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork thread");
   const selectDetail = useSelectWorkspaceDetail();
-  return (threadRef: ScopedThreadRef, title: string, consumeCommand?: () => boolean) =>
+  return (threadRef: ScopedThreadRef, title: string, command?: ForkCommand) =>
     forkOnce(threadRef, async () => {
       const stillOnSourcePage = watchShownPage();
       const projection = appAtomRegistry.get(environmentThreadDetails.threadAtom(threadRef));
-      const source = consumeCommand
+      const source = command
         ? await resolveLatestForkTarget(
             appAtomRegistry,
             environmentThreadDetails.latestForkTargetAtom(threadRef),
@@ -48,16 +54,19 @@ export function useForkThread() {
           )
         : projection && resolveThreadForkSource(projection.projection);
       if (!stillOnSourcePage()) return;
-      if (!source) {
-        if (consumeCommand) Dialog.alert(messages(FORK_UNAVAILABLE));
-        return;
-      }
-      if (consumeCommand) {
+      if (command) {
+        const key = scopedThreadKey(threadRef.environmentId, threadRef.threadId);
+        if (getQueuedRunEdit(key) !== null || !command.isCurrent()) return;
         const current = appAtomRegistry.get(
           environmentThreadDetails.pendingRequestsAtom(threadRef),
         );
-        if (current?.approvals.length || current?.userInputs.length || !consumeCommand()) return;
+        if (current?.approvals.length || current?.userInputs.length) return;
       }
+      if (!source) {
+        if (command) Dialog.alert(messages(FORK_UNAVAILABLE));
+        return;
+      }
+      if (command && !command.consume()) return;
       const { environmentId } = threadRef;
       const targetThreadId = ThreadId.make(uuidv4());
       const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);

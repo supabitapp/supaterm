@@ -11,7 +11,6 @@ import type { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
 
 import {
-  canForkFromRun,
   canForkProjectedAssistantItem,
   deriveThreadQueueWorkflowState,
   getUserQueuedThreadRuns,
@@ -775,38 +774,46 @@ export function createEnvironmentThreadDetailAtoms<E>(
   const latestForkTargetAtomFamily = Atom.family((key: string) => {
     const { environmentId, threadId } = parseThreadKey(key);
     return Atom.make((get) => {
-      const projectedItem = get(quietVisibleTurnItemsAtomFamily(key)).findLast(
-        ({ item }) => item.type === "assistant_message" && item.status === "completed",
-      );
+      const projection = get(quietThreadAtomFamily(key))?.projection;
+      if (projection === undefined) return null;
       // A jump can leave an older reply on screen with newer history still missing above the seam.
       const history = get(historyAtomFamily(key));
       const gap = history.gaps?.at(-1);
-      if (!projectedItem || (gap && projectedItem.item.ordinal < gap.ordinal)) {
-        const cursor = gap?.cursor ?? (history.hasMoreHistory ? history.historyCursor : null);
-        return cursor
-          ? {
-              cursor,
-              environmentId,
-              input: { threadId, ...(gap ? { gapSeamItemId: gap.seamItemId } : {}) },
-            }
-          : null;
+      const projectedItem = get(quietVisibleTurnItemsAtomFamily(key)).findLast((projectedItem) => {
+        const { sourceThreadId, visibility, item } = projectedItem;
+        if (
+          item.type !== "assistant_message" ||
+          item.status !== "completed" ||
+          item.runId === null ||
+          (gap && item.ordinal < gap.ordinal) ||
+          (projection.thread.lineage.sideChat === true &&
+            (visibility !== "local" || sourceThreadId !== threadId))
+        )
+          return false;
+        const source =
+          sourceThreadId === threadId
+            ? projection
+            : get(quietThreadAtomFamily(threadKey({ environmentId, threadId: sourceThreadId })))
+                ?.projection;
+        const provider = source?.providerThreads.find(
+          (thread) => thread.id === item.providerThreadId,
+        );
+        const capabilities = source?.providerSessions.find(
+          (session) => session.id === provider?.providerSessionId,
+        )?.capabilities;
+        const run = source?.runs.find((candidate) => candidate.id === item.runId);
+        return canForkProjectedAssistantItem({ projectedItem, capabilities, run });
+      });
+      if (projectedItem && projectedItem.item.runId !== null) {
+        return { sourceThreadId: projectedItem.sourceThreadId, runId: projectedItem.item.runId };
       }
-      if (projectedItem.item.runId === null) return null;
-      // An inherited reply belongs to the original thread, including its provider session.
-      const { sourceThreadId, item } = projectedItem;
-      const source = get(
-        quietThreadAtomFamily(threadKey({ environmentId, threadId: sourceThreadId })),
-      )?.projection;
-      const provider = source?.providerThreads.find(
-        (thread) => thread.id === item.providerThreadId,
-      );
-      const capabilities = source?.providerSessions.find(
-        (session) => session.id === provider?.providerSessionId,
-      )?.capabilities;
-      const run = source?.runs.find((candidate) => candidate.id === item.runId);
-      if (run && !canForkFromRun(run)) return null;
-      return canForkProjectedAssistantItem({ projectedItem, capabilities })
-        ? { sourceThreadId, runId: projectedItem.item.runId }
+      const cursor = gap?.cursor ?? (history.hasMoreHistory ? history.historyCursor : null);
+      return cursor
+        ? {
+            cursor,
+            environmentId,
+            input: { threadId, ...(gap ? { gapSeamItemId: gap.seamItemId } : {}) },
+          }
         : null;
     }).pipe(
       Atom.withEquality(sameData),

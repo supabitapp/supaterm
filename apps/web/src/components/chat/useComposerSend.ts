@@ -78,6 +78,7 @@ import {
   submitCodexFeedback,
 } from "@supaterm/client-runtime/state/threads";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
+import { hasPendingKeys } from "./pendingKeys";
 import { readEnvironmentScope } from "../../state/session";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { runMobileComposerTransition } from "./draftHeroTransition";
@@ -134,6 +135,7 @@ function readEnvironmentPresentation(environmentId: EnvironmentId) {
 }
 
 function draftHasNonPromptContent(target: ComposerThreadTarget) {
+  if (hasPendingKeys(composerTargetKey(target))) return true;
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
 }
@@ -442,6 +444,7 @@ export function useComposerSend(input: ComposerSendInput) {
     };
     if (
       !readCanQueueComposerMessage(environmentId) ||
+      (!queuedRunEdit.isEditing && hasPendingKeys(composerTargetKey(composerDraftTarget))) ||
       !activeThread ||
       // Saving a queued edit is fine; steering or restarting with it starts a turn.
       (input.workspaceMissing &&

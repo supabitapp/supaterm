@@ -2,10 +2,11 @@ import {
   type ChatAttachment,
   isCompactionCommandMessage,
   type OrchestrationV2ProviderCapabilities,
+  isForkableSourceRunStatus,
   isOrchestrationV2RunInProgress,
   isOrchestrationV2RunInterruptible,
+  latestForkableRun,
 } from "@supaterm/contracts";
-import { latestForkableRun } from "@supaterm/contracts";
 import { copySorted } from "@supaterm/shared/Array";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 
@@ -24,14 +25,6 @@ type Message = Projection["messages"][number];
 type ProviderSession = Projection["providerSessions"][number];
 
 const MERGE_BACK_RUN_STATUSES = new Set<Run["status"]>(["waiting", "completed"]);
-/** The server forks only from a run in one of these; `waiting` is provider-finished. */
-const FORKABLE_RUN_STATUSES = new Set<Run["status"]>([
-  "waiting",
-  "completed",
-  "interrupted",
-  "failed",
-  "cancelled",
-]);
 
 export interface QueuedThreadRun {
   readonly run: Run;
@@ -64,15 +57,14 @@ export function resolveActiveThreadRun(projection: Pick<Projection, "runs">): Ru
 /** Newer work does not prevent forking the last provider-finished conversation. */
 export function resolveThreadForkSource(projection: {
   readonly thread: Pick<Projection["thread"], "id" | "forkedFrom" | "lineage">;
-  readonly runs: ReadonlyArray<Pick<Run, "id" | "ordinal" | "status">>;
+  readonly runs: ReadonlyArray<Pick<Run, "id" | "threadId" | "ordinal" | "status">>;
 }) {
-  // A fork of a side chat would keep its parent's history only on providers that fork natively.
-  if (projection.thread.lineage.sideChat === true) return null;
-  const run = latestForkableRun(projection.runs);
-  if (run !== null) return { sourceThreadId: projection.thread.id, runId: run.id };
+  const { thread, runs } = projection;
+  const run = latestForkableRun(runs.filter((run) => run.threadId === thread.id));
+  if (run !== null) return { sourceThreadId: thread.id, runId: run.id };
 
   // A fresh fork can still fork its inherited history before finishing a local turn.
-  const inheritedSource = projection.thread.forkedFrom;
+  const inheritedSource = thread.lineage.sideChat === true ? null : thread.forkedFrom;
   return inheritedSource?.type === "run"
     ? { sourceThreadId: inheritedSource.threadId, runId: inheritedSource.runId }
     : null;
@@ -307,16 +299,20 @@ export function queuedRunMoves(
   ] as const;
 }
 
-export function canForkFromRun(run: Pick<Run, "status">): boolean {
-  return FORKABLE_RUN_STATUSES.has(run.status);
-}
-
 export function canForkProjectedAssistantItem(input: {
   readonly projectedItem: Projection["visibleTurnItems"][number];
+  readonly run?: Pick<Run, "status"> | undefined;
   readonly capabilities?: OrchestrationV2ProviderCapabilities | undefined;
 }): boolean {
-  const item = input.projectedItem.item;
-  if (item.type !== "assistant_message" || item.runId === null || item.status !== "completed") {
+  const { item, sourceThreadId, visibility } = input.projectedItem;
+  if (
+    visibility === "synthetic" ||
+    item.threadId !== sourceThreadId ||
+    item.type !== "assistant_message" ||
+    item.runId === null ||
+    item.status !== "completed" ||
+    (input.run !== undefined && !isForkableSourceRunStatus(input.run.status))
+  ) {
     return false;
   }
   if (input.capabilities === undefined) {

@@ -1,14 +1,93 @@
+import { translatableError } from "@supaterm/client-runtime/errors";
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { supportsThreadHandoff } from "@supaterm/client-runtime/link-request";
+import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import { createThreadHandoffEnvironmentAtoms } from "@supaterm/client-runtime/state/peerLinks";
+import { awaitAtomResult } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { Atom } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import { Atom, type AtomRegistry } from "effect/reactivity";
+import { msg } from "gt-react";
 
 import { createThreadDialog } from "../components/chat/threadOverlayRetention";
+import {
+  canMoveComposerDraft,
+  restoreComposerHandoffFiles,
+  type UploadedComposerDraftFile,
+} from "../composerDraftStore";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { assetEnvironment } from "./assets";
 import { environmentPresentations } from "./presentation";
+import { readPreparedConnection } from "./session";
 
-export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
+export const REMOVE_PASTED_KEYS_BEFORE_HANDOFF = msg(
+  "Remove pasted keys from the draft before moving this thread.",
+);
+
+const commands = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
+
+async function readHandoffFile(
+  registry: AtomRegistry.AtomRegistry,
+  file: UploadedComposerDraftFile,
+  signal: AbortSignal,
+): Promise<File> {
+  const environmentId = file.uploadEnvironmentId;
+  const failure = translatableError(msg`Could not restore attachment: ${{ name: file.name }}`);
+  const connection = readPreparedConnection(environmentId);
+  if (!connection) throw failure;
+
+  const asset = await Effect.runPromise(
+    awaitAtomResult(
+      registry,
+      assetEnvironment.createUrl({
+        environmentId,
+        input: { resource: { _tag: "attachment", attachmentId: file.uploadedAttachmentId } },
+      }),
+    ),
+    { signal },
+  ).catch(() => null);
+  const url = asset && resolveAssetUrl(connection.httpBaseUrl, asset.relativeUrl);
+  if (!url) throw failure;
+
+  const blob = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+  })
+    .then((response) => (response.ok ? response.blob() : null))
+    .catch(() => null);
+  if (!blob || blob.size !== file.sizeBytes) throw failure;
+  return new File([blob], file.name, { type: file.mimeType });
+}
+
+export const threadHandoffEnvironment = {
+  ...commands,
+  start: {
+    ...commands.start,
+    run: Effect.fn("WebThreadHandoff.start")(function* (
+      registry: Parameters<typeof commands.start.run>[0],
+      target: Parameters<typeof commands.start.run>[1],
+    ) {
+      const from = scopeThreadRef(target.environmentId, target.input.threadId);
+      if (!canMoveComposerDraft(from)) {
+        return yield* Effect.fail(translatableError(REMOVE_PASTED_KEYS_BEFORE_HANDOFF));
+      }
+      yield* Effect.tryPromise({
+        try: (signal) =>
+          restoreComposerHandoffFiles(
+            from,
+            target.input.environmentId,
+            (file) => readHandoffFile(registry, file, signal),
+            signal,
+          ),
+        catch: (failure) => failure,
+      });
+      if (!canMoveComposerDraft(from)) {
+        return yield* Effect.fail(translatableError(REMOVE_PASTED_KEYS_BEFORE_HANDOFF));
+      }
+      return yield* commands.start.run(registry, target);
+    }),
+  },
+};
 
 export const canMoveThreadsAtom = Atom.family((environmentId: EnvironmentId | null) =>
   Atom.make(

@@ -4010,11 +4010,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return true;
     }
     if (!canStorePastedSecrets) return false;
+    const moveToDraft = requiresSelections || isChoiceOnlyPendingQuestion;
     setPendingKeys(
       (current) => appendPendingKeys(current, paste.secrets),
-      requiresSelections ? composerDraftTargetKey : attachmentTargetKey,
+      moveToDraft ? composerDraftTargetKey : attachmentTargetKey,
     );
-    if (requiresSelections) {
+    if (moveToDraft) {
       toastManager.add({
         type: "info",
         title: gt`This answer requires a selection. Review the pasted keys in your draft after answering.`,

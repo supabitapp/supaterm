@@ -16,6 +16,7 @@ import { setWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import { useComposerSend } from "./useComposerSend";
+import { hasPendingKeys, usePendingKeys, clearPendingKeysWhere } from "./pendingKeys";
 
 const send = vi.hoisted(() => ({
   events: [] as string[],
@@ -294,6 +295,50 @@ describe("useComposerSend with /clear", () => {
     expect(send.enqueued[1]).not.toHaveProperty("input.freshContext");
     expect(readFreshSessionArm(routeThreadKey)).toBeUndefined();
   });
+});
+
+it("keeps the draft with a pending key when a preview annotation requests Send", async () => {
+  send.events = [];
+  send.enqueued = [];
+  let onSend: ReturnType<typeof useComposerSend>["onSend"] | undefined;
+  function Probe() {
+    const [, setKeys] = usePendingKeys(routeThreadKey, routeThreadKey);
+    const current = useComposerSend({
+      ...sendInput(async () => AsyncResult.success({ sequence: 1 })),
+      pendingApprovals: [],
+    });
+    useLayoutEffect(() => {
+      onSend = current.onSend;
+      if (!hasPendingKeys(routeThreadKey)) {
+        setKeys(() => [{ id: 1, name: "KEY", text: "KEY=test", value: "test" }]);
+      }
+    });
+    return null;
+  }
+  try {
+    await using _screen = await render(<Probe />);
+    await act(async () => {
+      await onSend?.(undefined, "auto", "foreground", {
+        annotation: {
+          id: "note",
+          pageTitle: null,
+          pageUrl: "https://example.test/",
+          comment: "Review",
+          elements: [],
+          regions: [],
+          strokes: [],
+          styleChanges: [],
+          screenshot: null,
+          createdAt: "2026-10-24T00:00:00.000Z",
+        },
+        image: null,
+      });
+    });
+    expect(send.enqueued).toEqual([]);
+    expect(hasPendingKeys(routeThreadKey)).toBe(true);
+  } finally {
+    clearPendingKeysWhere((draft) => draft === routeThreadKey);
+  }
 });
 
 describe("useComposerSend with /fork", () => {

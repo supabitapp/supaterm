@@ -75,6 +75,7 @@ import {
   markPromotedDraftThreadByRef,
   resolveDraftPromotionNavigationTarget,
   restoreFailedBackgroundDraftThread,
+  restoreComposerHandoffFiles,
   subscribeDraftThreadPromotion,
   subscribeMovedComposerDrafts,
   type ComposerFileAttachment,
@@ -96,6 +97,12 @@ import {
 import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
 import { createDeferredStorage } from "./lib/storage";
 import { questionAttachmentDraftId } from "./questionAttachments";
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+  getPreparingComposerImages,
+  movedPreparingImageThread,
+} from "./components/chat/preparingComposerImages";
 
 function makeImage(input: {
   id: string;
@@ -1393,8 +1400,7 @@ function draftPromotionHarness() {
   };
 }
 
-it("takes an unsent draft along when its thread moves to another machine", () => {
-  resetComposerDraftStore();
+function movedDraftHarness() {
   const here = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("thread-moving"));
   const there = scopeThreadRef(EnvironmentId.make("environment-there"), ThreadId.make("moved"));
   type Shell = Pick<EnvironmentThreadShell, "handoff">;
@@ -1415,16 +1421,37 @@ it("takes an unsent draft along when its thread moves to another machine", () =>
       catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
     }),
   );
+  return {
+    here,
+    there,
+    depart() {
+      registry.set(shellAtom, {
+        handoff: { ...move, state: "departed", threadId: there.threadId },
+      });
+    },
+  };
+}
+
+it("takes an unsent draft and its preparing images along when its thread moves", () => {
+  resetComposerDraftStore();
+  const { here, there, depart } = movedDraftHarness();
   const store = useComposerDraftStore.getState();
+  const image = { ...makeImage({ id: "preparing", previewUrl: "blob:preparing" }), hidden: false };
+  addPreparingComposerImages(composerTargetKey(here), [image]);
+  onTestFinished(() => {
+    cancelPreparingComposerImages(composerTargetKey(here));
+    cancelPreparingComposerImages(composerTargetKey(there));
+  });
   store.setPrompt(here, "Half-written message");
   expect(store.getComposerDraft(here)?.prompt).toBe("Half-written message");
 
-  registry.set(shellAtom, {
-    handoff: { ...move, state: "departed", threadId: there.threadId },
-  });
+  depart();
 
   expect(store.getComposerDraft(there)?.prompt).toBe("Half-written message");
   expect(store.getComposerDraft(here)).toBeNull();
+  expect(getPreparingComposerImages(composerTargetKey(here))).toEqual([]);
+  expect(getPreparingComposerImages(composerTargetKey(there))).toEqual([image]);
+  expect(movedPreparingImageThread(image)).toEqual(there);
 
   store.clearComposerPromptAndImages(there);
   const reference = pastedSecretReference(
@@ -1436,6 +1463,53 @@ it("takes an unsent draft along when its thread moves to another machine", () =>
   expect(store.getComposerDraft(there)?.prompt ?? "").toBe("");
   store.setPrompt(here, "Ready to move");
   expect(store.getComposerDraft(there)?.prompt).toBe("Ready to move");
+});
+
+it("preserves reference-only draft files on failure and carries their restored bytes on handoff", async () => {
+  resetComposerDraftStore();
+  const { here, there, depart } = movedDraftHarness();
+  const store = useComposerDraftStore.getState();
+  const file = makeFile("report");
+  const uploaded = {
+    ...file,
+    file: null,
+    uploadEnvironmentId: here.environmentId,
+    uploadedAttachmentId: "source-report",
+  };
+  store.setPrompt(here, "Review this report");
+  store.addFiles(here, [uploaded]);
+  const original = store.getComposerDraft(here);
+  const signal = new AbortController().signal;
+
+  await expect(
+    restoreComposerHandoffFiles(
+      here,
+      there.environmentId,
+      async () => {
+        throw new Error("Download unavailable");
+      },
+      signal,
+    ),
+  ).rejects.toThrow("Download unavailable");
+  expect(store.getComposerDraft(here)).toEqual(original);
+
+  depart();
+  expect(store.getComposerDraft(here)).toEqual(original);
+  expect(store.getComposerDraft(there)).toBeNull();
+
+  await restoreComposerHandoffFiles(
+    here,
+    there.environmentId,
+    async (source) => {
+      expect(source).toEqual(uploaded);
+      return file.file!;
+    },
+    signal,
+  );
+
+  expect(store.getComposerDraft(here)).toBeNull();
+  expect(store.getComposerDraft(there)?.files).toEqual([file]);
+  expect(store.getComposerDraft(there)?.prompt).toBe(original?.prompt);
 });
 
 describe("composerDraftStore draft promotion", () => {

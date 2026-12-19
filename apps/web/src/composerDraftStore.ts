@@ -16,6 +16,11 @@ import {
   rememberComposerImageBytes,
 } from "./components/chat/composerAttachmentFiles";
 import {
+  movePreparingComposerImagesToThread,
+  readPreparingComposerImageTargetKeys,
+  subscribePreparingComposerImages,
+} from "./components/chat/preparingComposerImages";
+import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
@@ -4135,33 +4140,105 @@ export function subscribeComposerDraftModelReconciliation(input: {
 }
 
 export function canMoveComposerDraft(ref: ScopedThreadRef) {
-  if (hasPendingKeys(composerTargetKey(ref))) return false;
-  const draft = composerDraftStore.getState().getComposerDraft(ref);
+  const state = composerDraftStore.getState();
+  const key = resolveComposerDraftKey(state, ref);
+  if (hasPendingKeys(composerTargetKey(ref)) || (key !== null && hasPendingKeys(key))) return false;
+  const draft = state.getComposerDraft(ref);
   return !draft || pastedSecretReferenceFiles(draft.prompt).length === 0;
+}
+
+export type UploadedComposerDraftFile = ComposerFileAttachment & {
+  readonly uploadedAttachmentId: string;
+  readonly uploadEnvironmentId: EnvironmentId;
+};
+
+function needsHandoffFileBytes(
+  file: ComposerFileAttachment,
+  destination: EnvironmentId,
+): file is UploadedComposerDraftFile {
+  return (
+    file.file === null &&
+    file.uploadedAttachmentId !== undefined &&
+    file.uploadEnvironmentId !== undefined &&
+    file.uploadEnvironmentId !== destination
+  );
+}
+
+export async function restoreComposerHandoffFiles(
+  from: ScopedThreadRef,
+  destination: EnvironmentId,
+  readFile: (file: UploadedComposerDraftFile) => Promise<File>,
+  signal: AbortSignal,
+): Promise<void> {
+  const restored = new Map<ComposerFileAttachment, File>();
+  for (;;) {
+    signal.throwIfAborted();
+    const state = composerDraftStore.getState();
+    const key = resolveComposerDraftKey(state, from);
+    const draft = key === null ? undefined : state.draftsByThreadKey[key];
+    if (key === null || !draft) return;
+    const uploads = draft.files.filter((file): file is UploadedComposerDraftFile =>
+      needsHandoffFileBytes(file, destination),
+    );
+    const unread = uploads.filter((file) => !restored.has(file));
+    if (unread.length > 0) {
+      await Promise.all(unread.map(async (file) => restored.set(file, await readFile(file))));
+      continue;
+    }
+    if (uploads.length > 0) {
+      composerDraftStore.setState({
+        draftsByThreadKey: {
+          ...state.draftsByThreadKey,
+          [key]: {
+            ...draft,
+            files: draft.files.map((file) => {
+              const loaded = restored.get(file);
+              return loaded ? { ...file, file: loaded } : file;
+            }),
+          },
+        },
+      });
+    }
+    return;
+  }
 }
 
 /** Moves unsent drafts to the thread a move continues as; see `subscribeMovedThreadDrafts`. */
 export function subscribeMovedComposerDrafts(
   input: Omit<Parameters<typeof subscribeMovedThreadDrafts>[0], "draftKeysAtom" | "move">,
 ): () => void {
-  const draftKeysOf = (drafts: ComposerDraftStoreState["draftsByThreadKey"]) =>
-    Object.entries(drafts).flatMap(([key, draft]) =>
-      composerDraftHasUserContent(draft) ? [key] : [],
-    );
-  const draftKeysAtom = Atom.make(draftKeysOf(composerDraftStore.getState().draftsByThreadKey));
-  const unsubscribeDrafts = composerDraftStore.subscribe((state) =>
-    input.registry.set(draftKeysAtom, draftKeysOf(state.draftsByThreadKey)),
-  );
+  const readDraftKeys = () => [
+    ...new Set([
+      ...Object.entries(composerDraftStore.getState().draftsByThreadKey).flatMap(([key, draft]) =>
+        composerDraftHasUserContent(draft) ? [key] : [],
+      ),
+      ...readPreparingComposerImageTargetKeys(),
+    ]),
+  ];
+  const draftKeysAtom = Atom.make(readDraftKeys());
+  const updateDraftKeys = () => input.registry.set(draftKeysAtom, readDraftKeys());
+  const unsubscribeDrafts = composerDraftStore.subscribe(updateDraftKeys);
+  const unsubscribePreparing = subscribePreparingComposerImages(updateDraftKeys);
   const unsubscribeMoves = subscribeMovedThreadDrafts({
     ...input,
     draftKeysAtom,
     move: (from, to) => {
       if (!canMoveComposerDraft(from) || hasPendingKeys(composerTargetKey(to))) return;
-      composerDraftStore.getState().moveComposerContent(from, to);
+      const state = composerDraftStore.getState();
+      if (
+        composerDraftHasUserContent(state.getComposerDraft(to)) ||
+        state
+          .getComposerDraft(from)
+          ?.files.some((file) => needsHandoffFileBytes(file, to.environmentId))
+      )
+        return;
+      state.moveComposerContent(from, to);
+      movePreparingComposerImagesToThread(composerTargetKey(from), to);
     },
   });
   return () => {
     unsubscribeMoves();
+    unsubscribePreparing();
     unsubscribeDrafts();
   };
 }

@@ -18,6 +18,7 @@ import {
   type ScopedThreadRef,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
@@ -32,6 +33,7 @@ import type { ThreadStructureVisibleTurnItem } from "./models.ts";
 import {
   createEnvironmentThreadDetailAtoms,
   deriveWorkspaceMutationId,
+  resolveLatestForkTarget,
   sameThreadStructure,
 } from "./threadDetail.ts";
 import { mergeOlderHistoryIntoProjection } from "./threadHistoryMerge.ts";
@@ -378,6 +380,134 @@ function withItem(
     updatedAt,
   };
 }
+
+function forkReply(ordinal: number, threadId = v2ThreadId) {
+  const id = TurnItemId.make(`fork-reply-${ordinal}`);
+  const runId = RunId.make(`fork-run-${ordinal}`);
+  return {
+    position: ordinal - 1,
+    visibility: "local" as const,
+    sourceThreadId: threadId,
+    sourceItemId: id,
+    item: {
+      ...assistant,
+      id,
+      threadId,
+      runId,
+      ordinal,
+      status: "completed" as const,
+      streaming: false,
+      completedAt: v2Now,
+    },
+  };
+}
+
+it("forks the latest finished reply even when a newer running turn has completed a progress message", async () => {
+  const older = forkReply(1);
+  const paged = forkReply(2);
+  const progress = forkReply(3);
+  const activeRun: OrchestrationV2Run = {
+    id: progress.item.runId,
+    threadId: ref.threadId,
+    ordinal: 3,
+    providerInstanceId: v2Projection.thread.providerInstanceId,
+    modelSelection: v2Projection.thread.modelSelection,
+    providerThreadId: null,
+    userMessageId: MessageId.make("latest-prompt"),
+    rootNodeId: null,
+    activeAttemptId: null,
+    status: "running",
+    requestedAt: v2Now,
+    startedAt: v2Now,
+    completedAt: null,
+    checkpointId: null,
+    contextHandoffId: null,
+  };
+  const projection = {
+    ...v2Projection,
+    runs: [activeRun],
+    visibleTurnItems: [older, progress],
+  };
+  const live = (projection: OrchestrationV2ThreadProjection, history = EMPTY_THREAD_HISTORY_META) =>
+    AsyncResult.success(
+      threadState({ data: Option.some(projection), status: "live", error: Option.none(), history }),
+    );
+  const source = Atom.make(live(projection));
+  const target = createEnvironmentThreadDetailAtoms(() => source).latestForkTargetAtom(ref);
+  const registry = AtomRegistry.make();
+  expect(registry.get(target)).toEqual({ sourceThreadId: ref.threadId, runId: older.item.runId });
+
+  registry.set(
+    source,
+    live(projection, {
+      ...EMPTY_THREAD_HISTORY_META,
+      gaps: [
+        {
+          ordinal: progress.item.ordinal,
+          seamItemId: progress.sourceItemId,
+          afterOrdinal: older.item.ordinal,
+          cursor: "missing-middle",
+        },
+      ],
+    }),
+  );
+  expect(
+    await resolveLatestForkTarget(registry, target, {
+      label: "load earlier history",
+      run: (_registry, input) =>
+        Effect.sync(() => {
+          expect(input).toEqual({
+            environmentId: ref.environmentId,
+            input: { threadId: ref.threadId, gapSeamItemId: progress.sourceItemId },
+          });
+          registry.set(
+            source,
+            live(mergeOlderHistoryIntoProjection(projection, [paged], undefined, true)),
+          );
+          return { _tag: "loaded" } as const;
+        }),
+    }),
+  ).toEqual({ sourceThreadId: ref.threadId, runId: paged.item.runId });
+  registry.dispose();
+});
+
+it("forks inherited replies from their owner and side-chat replies from their local run", () => {
+  const parentThreadId = ThreadId.make("thread:parent");
+  const reply = forkReply(1, parentThreadId);
+  const thread: OrchestrationV2ThreadProjection["thread"] = {
+    ...v2Projection.thread,
+    forkedFrom: { type: "run", threadId: parentThreadId, runId: reply.item.runId },
+    lineage: {
+      parentThreadId,
+      relationshipToParent: "fork",
+      rootThreadId: parentThreadId,
+    },
+  };
+  const inherited = { ...reply, visibility: "inherited" as const };
+  const live = (projection: OrchestrationV2ThreadProjection) =>
+    AsyncResult.success(
+      threadState({ data: Option.some(projection), status: "live", error: Option.none() }),
+    );
+  const child = Atom.make(live({ ...v2Projection, thread, visibleTurnItems: [inherited] }));
+  const parent = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE));
+  const details = createEnvironmentThreadDetailAtoms((_, id) =>
+    id === parentThreadId ? parent : child,
+  );
+  const target = details.latestForkTargetAtom(ref);
+  const registry = AtomRegistry.make();
+  expect(registry.get(target)).toEqual({ sourceThreadId: parentThreadId, runId: reply.item.runId });
+  const sideChat = {
+    ...v2Projection,
+    thread: { ...thread, lineage: { ...thread.lineage, sideChat: true } },
+    visibleTurnItems: [inherited],
+  };
+  registry.set(child, live(sideChat));
+  expect(registry.get(target)).toBeNull();
+  const local = forkReply(2);
+  registry.set(child, live(mergeOlderHistoryIntoProjection(sideChat, [local], undefined, true)));
+  expect(registry.get(target)).toEqual({ sourceThreadId: ref.threadId, runId: local.item.runId });
+  registry.dispose();
+});
 
 function withOpens(
   projection: OrchestrationV2ThreadProjection,

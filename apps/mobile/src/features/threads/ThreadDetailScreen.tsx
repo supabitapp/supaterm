@@ -166,6 +166,7 @@ import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { useStableCallback } from "../../lib/useStableCallback";
 import {
   clearThreadComposerError,
   threadComposerErrorsAtom,
@@ -1258,6 +1259,11 @@ function ThreadDetailBody(
     ),
   );
   const forkCommandRef = forkTarget ? selectedThreadDetailRef : null;
+  const forkDraftKey = props.composerDraftKey ?? selectedThreadKey;
+  const canStillFork = useStableCallback(
+    (draftKey: string) =>
+      composerTakesCommands && selectedThreadDetailRef !== null && forkDraftKey === draftKey,
+  );
   const hasCompactableConversation =
     (selectedThreadFeed !== undefined
       ? selectedThreadFeed.some(
@@ -2419,11 +2425,10 @@ function ThreadDetailBody(
                           ? {}
                           : {
                               onForkLatest: (consumeCommand) =>
-                                forkThread(
-                                  forkCommandRef,
-                                  props.selectedThread.title,
-                                  consumeCommand,
-                                ),
+                                forkThread(forkCommandRef, props.selectedThread.title, {
+                                  isCurrent: () => canStillFork(forkDraftKey),
+                                  consume: consumeCommand,
+                                }),
                             })}
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
