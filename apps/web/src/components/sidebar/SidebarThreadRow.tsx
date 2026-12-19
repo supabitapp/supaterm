@@ -988,6 +988,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isPendingCreation = !props.preview && liveThread === null;
   const markDoneSupported = props.markDoneSupported && !isPendingCreation;
   const snoozeSupported = props.snoozeSupported && !isPendingCreation;
+  const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
     AuthOrchestrationOperateScope,
@@ -1534,6 +1535,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ) : null;
 
   if (isParked) {
+    const pinIndicator =
+      props.isPinned && !sortable?.isDragging ? (
+        props.pinningSupported && canOperateThread ? (
+          <SidebarPinButton
+            pinned
+            shortcut={props.pinShortcut}
+            onPin={handlePin}
+            onUnpin={handleUnpin}
+          />
+        ) : (
+          <PinIcon
+            aria-label={gt`Pinned`}
+            role="img"
+            className="size-3 shrink-0 text-muted-foreground/65"
+          />
+        )
+      ) : null;
     return (
       <li
         data-thread-item={threadKey}
@@ -1593,6 +1611,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </span>
           {draftIndicator}
           {title}
+          {pinIndicator}
           <span className={cn("contents", jumpHintIndicatorsClassName)}>{terminalStatusIcon}</span>
           {isRegeneratingTitle ? (
             <span role="status" className="sr-only">
