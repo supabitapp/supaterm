@@ -210,7 +210,7 @@ import {
   decideGuestShareCommand,
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
-import { GuestDispatch, type GuestDispatchValue } from "./GuestDispatch.ts";
+import { GuestDispatch } from "./GuestDispatch.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
 import type { OrchestrationEffectRequestV2, PendingOrchestrationEffectV2 } from "./EffectOutbox.ts";
@@ -1179,6 +1179,21 @@ function worktreeSetupPending(
         run.startedAt === null &&
         run.workspacePreparation?.type === "worktree",
     )
+  );
+}
+
+// A link can expire while its guest's message waits; nothing else cancels that message.
+function isEndedGuestSend(
+  projection: Pick<OrchestrationV2ThreadProjection, "thread" | "messages">,
+  run: OrchestrationV2Run,
+  now: DateTime.Utc,
+): boolean {
+  const guest = projection.messages.find((message) => message.id === run.userMessageId)?.context
+    ?.guest;
+  return (
+    guest?.direct === true &&
+    guest.shareId !== undefined &&
+    !guestMaySend(projection.thread, guest.shareId, now)
   );
 }
 
@@ -2847,9 +2862,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : projection.runs.find(
               (run) => run.id === options.queuedRunId && run.status === "queued",
             );
+      const startedAt = yield* DateTime.now;
       while (
         storedQueuedRun !== undefined &&
-        isStalePullRequestWatchWake(projection, storedQueuedRun)
+        (isStalePullRequestWatchWake(projection, storedQueuedRun) ||
+          isEndedGuestSend(projection, storedQueuedRun, startedAt))
       ) {
         yield* writeSystemEvents(
           queuedRunCancellationEvents(projection, storedQueuedRun, yield* DateTime.now),
@@ -4867,7 +4884,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ]);
   };
 
-  // The messages a share's guest sent directly that still wait behind running work.
   const guestQueuedSends = Effect.fn("orchestrationV2.dispatch.guestQueuedSends")(function* (
     command: DispatchCommand & { readonly threadId: ThreadId },
     shareId: GuestShareId,
@@ -4889,7 +4905,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
-  // A link that ends takes the messages its guest sent directly and that have not started.
   const cancelEndedGuestSends = Effect.fn("orchestrationV2.dispatch.cancelEndedGuestSends")(
     function* (
       command: OrchestrationV2ServerCommand & { readonly threadId: ThreadId },
@@ -4993,7 +5008,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const emitGuestDirectSend = Effect.fn("orchestrationV2.dispatch.guestDirectSend")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     shareId: GuestShareId,
-    send: NonNullable<GuestDispatchValue["send"]>,
+    guestMessageId: GuestMessageId,
     thread: OrchestrationV2AppThread,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
   ) {
@@ -5002,8 +5017,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const decided = decideGuestDirectSend({
       thread,
       shareId,
-      guestMessageId: send.guestMessageId,
-      text: send.text,
+      guestMessageId,
+      text: command.text,
       attachments: command.attachments,
       queuedDirectMessages: queued.length,
       now,
@@ -6556,7 +6571,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     // Archiving ends the guest share, so its waiting files go too.
     yield* releaseGuestAttachments(command, thread.guestShare, updatedThread.guestShare, effects);
-    yield* cancelEndedGuestSends(command, events, thread.guestShare, updatedThread.guestShare);
+    // Archiving cancels every queued run itself, below.
+    if (command.type === "thread.runtime-mode.set") {
+      yield* cancelEndedGuestSends(command, events, thread.guestShare, updatedThread.guestShare);
+    }
     if (
       command.type === "thread.mark-done" ||
       (command.type === "thread.reopen" && thread.doneOverride === "done")
@@ -18817,8 +18835,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const guestSend =
           command.guestMessageId === undefined
             ? undefined
-            : guest?.send !== undefined && guest.send.guestMessageId === command.guestMessageId
-              ? yield* emitGuestDirectSend(command, guest.shareId, guest.send, thread, events)
+            : guest !== undefined
+              ? yield* emitGuestDirectSend(
+                  command,
+                  guest.shareId,
+                  command.guestMessageId,
+                  thread,
+                  events,
+                )
               : yield* emitGuestMessageSent(command, command.guestMessageId, thread, events);
         const dispatched =
           guestSend === undefined

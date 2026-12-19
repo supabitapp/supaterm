@@ -366,7 +366,7 @@ export function guestShareAfterCancelledSend(
   };
 }
 
-/** Guest attribution comes only from `decideGuestMessageSend`; a client cannot claim it. */
+/** Guest attribution comes only from the two send deciders above; a client cannot claim it. */
 export function withoutGuestAttribution<
   C extends { readonly context?: OrchestrationMessageContext | undefined },
 >(command: C): C {
