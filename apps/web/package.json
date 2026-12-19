@@ -13,6 +13,7 @@
     "i18n:generate": "gt generate"
   },
   "dependencies": {
+    "@anaarsonist/ruido": "0.1.0",
     "@base-ui/react": "^1.9.0",
     "@betteroffice/docx": "0.6.1",
     "@betteroffice/fonts": "0.5.0",
@@ -59,7 +60,6 @@
     "@tiptap/starter-kit": "^3.31.3",
     "allo-font": "1.0.0",
     "class-variance-authority": "^0.7.1",
-    "cuelume": "0.2.8",
     "culori": "^4.0.2",
     "diff": "9.0.0",
     "dompurify": "^3.4.17",

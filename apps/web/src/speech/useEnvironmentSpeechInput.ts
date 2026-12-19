@@ -1,3 +1,4 @@
+import { unlock } from "@anaarsonist/ruido";
 import {
   cancelEnvironmentSpeechModelDownload,
   downloadEnvironmentSpeechModel,
@@ -22,7 +23,6 @@ import type {
   SpeechBenchmarkTier,
 } from "@supaterm/contracts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
-import { unlock } from "cuelume";
 import { chooseSetupSpeechModel } from "@supaterm/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
