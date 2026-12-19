@@ -2050,6 +2050,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
           childReq.responseCapability.type === "live" &&
             childReq.responseCapability.supportsFeedback,
         );
+        assert.deepEqual([parentReq.ownerOnly, childReq.ownerOnly], [undefined, true]);
         yield* h.runtime.respondToRuntimeRequest({
           requestId: childReq.id,
           decision: "decline",

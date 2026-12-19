@@ -68,6 +68,7 @@ describe("guestRequestAction", () => {
       request({ responseCapability: { type: "not_resumable", reason: "gone" } }),
       request({ nativeRequestRef: ref("opencode") }),
       request({ nativeRequestRef: null }),
+      request({ ownerOnly: true }),
       request({ nodeId: NodeId.make("node:inside") }),
       request({ nodeId: NodeId.make("node:unknown") }),
     ]) {

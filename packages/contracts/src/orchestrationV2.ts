@@ -1686,6 +1686,11 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
   createdAt: Schema.DateTimeUtc,
   resolvedAt: Schema.NullOr(Schema.DateTimeUtc),
   autoDismissPaused: Schema.optionalKey(Schema.Boolean),
+  /**
+   * An answer reaches past one action of the thread's own agent: a subagent asked, or accepting
+   * grants more than the action shown. Only the thread's owner answers it.
+   */
+  ownerOnly: Schema.optional(Schema.Literal(true)),
   decision: Schema.optional(ProviderApprovalDecision),
   feedback: Schema.optional(Schema.String),
   answers: Schema.optional(ProviderUserInputAnswers),

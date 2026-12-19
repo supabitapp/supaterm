@@ -79,11 +79,12 @@ function raisedBySubagent(nodeId: NodeId, nodeOf: NodeLookup): boolean {
 export function guestRequestAction(
   request: Pick<
     OrchestrationV2RuntimeRequest,
-    "status" | "kind" | "responseCapability" | "nativeRequestRef" | "nodeId"
+    "status" | "kind" | "responseCapability" | "nativeRequestRef" | "nodeId" | "ownerOnly"
   >,
   nodeOf: NodeLookup,
 ): "approval" | "questions" | null {
   if (request.status !== "pending" || request.responseCapability.type !== "live") return null;
+  if (request.ownerOnly === true) return null;
   const driver = request.nativeRequestRef?.driver;
   if (driver === undefined || !GUEST_ANSWERABLE_DRIVERS.has(driver)) return null;
   if (raisedBySubagent(request.nodeId, nodeOf)) return null;

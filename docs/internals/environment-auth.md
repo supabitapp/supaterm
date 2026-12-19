@@ -90,7 +90,10 @@ What a guest may answer is one function,
 server to decide and by the guest page to show buttons. It allows accept and
 decline on a single action and answers to questions, only where the provider
 is known to treat a decline as refusing that one action (on others a decline
-can end the run), and never for a request a subagent raised.
+can end the run), and never for a request a subagent raised. A provider adapter
+marks a request `ownerOnly` when it knows more than the request's node shows:
+a subagent asked before its tool call was known, or an accept grants more than
+the action shown, as a Codex permissions request does for the rest of the turn.
 
 A guest receives the owner's thread stream with file change text removed.
 [guestItems](../../apps/server/src/guest/guestItems.ts) sends secret, link and
