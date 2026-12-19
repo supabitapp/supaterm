@@ -31,7 +31,6 @@ describe("progressive composer controls", () => {
   const measurement = {
     gap: 4,
     naturalFixedWidth: 140,
-    minimumFixedWidth: 80,
     blockWidths: [80, 140],
     iconOnlyBlockWidths: [40, 60],
     overflowWidth: 24,

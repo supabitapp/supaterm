@@ -2164,9 +2164,7 @@ export default function ChatView(props: ChatViewProps) {
           reportedModelSelection,
         );
   const showDraftProjectPicker = isDraftHeroState && !showProviderSubagentBar && !isSideChat;
-  const mountComposerModelStrip =
-    routeKind === "server" && !showDraftProjectPicker && !showProviderSubagentBar;
-  const showComposerModelStrip = mountComposerModelStrip && restingComposerControlsVisible;
+  const showComposerModelStrip = composerMounted && restingComposerControlsVisible;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -4043,7 +4041,6 @@ export default function ChatView(props: ChatViewProps) {
           : undefined
       }
       availableEnvironments={logicalProjectEnvironments}
-      composerControlsHostRef={setRestingComposerControlsHost}
       projectPicker={
         <DraftProjectPicker
           draftId={draftId}
@@ -4618,7 +4615,6 @@ export default function ChatView(props: ChatViewProps) {
                                     (activeThreadShell ?? activeThread)?.pullRequests
                                   }
                                   restingControlsHost={restingComposerControlsHost}
-                                  restingControlsHaveLeadingContext={showDraftProjectPicker}
                                   onRestingControlsVisibilityChange={
                                     setRestingComposerControlsVisible
                                   }
@@ -4687,7 +4683,7 @@ export default function ChatView(props: ChatViewProps) {
                               data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                               className="relative z-0"
                             >
-                              {mountComposerModelStrip ? (
+                              {composerMounted ? (
                                 <ComposerSurface.ContextStrip
                                   data-composer-model-strip="true"
                                   aria-hidden={showComposerModelStrip ? undefined : true}

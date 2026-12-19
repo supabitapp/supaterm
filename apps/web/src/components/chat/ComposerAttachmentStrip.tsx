@@ -12,8 +12,8 @@ import {
   FileIcon,
   FolderIcon,
   ImageIcon,
-  PaperclipIcon,
   PlayIcon,
+  PlusIcon,
   XIcon,
 } from "@supaterm/icons";
 import type { Ref } from "react";
@@ -662,7 +662,7 @@ export function ComposerAttachButton({
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const icon = <PaperclipIcon />;
+  const icon = <PlusIcon />;
   if (onPickFolder === undefined) {
     return (
       <SharedTooltipTrigger

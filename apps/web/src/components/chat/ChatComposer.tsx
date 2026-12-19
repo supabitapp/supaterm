@@ -571,7 +571,6 @@ export interface ChatComposerProps {
   pullRequestRepository: string | null;
   threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
   restingControlsHost: HTMLDivElement | null;
-  restingControlsHaveLeadingContext: boolean;
   onRestingControlsVisibilityChange: (visible: boolean) => void;
   getTimelineScrollableNode: () => HTMLElement | null;
   isTimelineAtLogicalEnd: (pendingScrollPx?: number) => boolean;
@@ -784,7 +783,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pullRequestRepository,
     threadPullRequests,
     restingControlsHost,
-    restingControlsHaveLeadingContext,
     onRestingControlsVisibilityChange,
     getTimelineScrollableNode,
     isTimelineAtLogicalEnd,
@@ -1571,13 +1569,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     attachControls: attachRestingComposerControls,
     hiddenBlockCount: restingControlsHiddenBlockCount,
     iconOnlyBlockCount: restingControlsIconOnlyBlockCount,
-    controlsVisible: restingControlsVisible,
   } = useRestingComposerControlsLayout(restingControlsHost ?? inlineRestingControlsHost);
-  const {
-    attachControls: attachExpandedComposerControls,
-    hiddenBlockCount: expandedControlsHiddenBlockCount,
-    iconOnlyBlockCount: expandedControlsIconOnlyBlockCount,
-  } = useRestingComposerControlsLayout(null, true);
   const pendingPrimaryAction = activePendingProgress
     ? ({
         questionIndex: activePendingProgress.questionIndex,
@@ -3152,15 +3144,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const videoExits = useAttachmentExits(attachmentTray, composerVideos, (file) => file.id);
   const otherFileExits = useAttachmentExits(attachmentTray, composerOtherFiles, (file) => file.id);
   const composerControlsCollapsed = isComposerResting || isComposerCollapsedMobile;
-  // A scroll-collapsed desktop composer is a bare input. Only the phone layout keeps its controls,
-  // in the context strip when there is one and otherwise in a compact row inside the input.
-  const showInlineRestingControls = isComposerCollapsedMobile && restingControlsHost === null;
-  const composerControlsVisibleInStrip =
-    isComposerCollapsedMobile && restingControlsHost !== null && restingControlsVisible;
-  const composerControlsHidden =
-    isComposerResting || (isComposerCollapsedMobile && !restingControlsVisible);
+  // A scroll-collapsed desktop composer is a bare input. Every other layout keeps its controls
+  // out of the input: in the context strip when there is one, otherwise in a row under the prompt.
+  const showInlineRestingControls = !isComposerResting && restingControlsHost === null;
+  const composerControlsVisibleInStrip = !isComposerResting && restingControlsHost !== null;
   // Popovers and menus stack above app modals, so one left open would cover Settings or Usage.
-  const composerMenusClosed = composerControlsHidden || backgroundThread;
+  const composerMenusClosed = isComposerResting || backgroundThread;
   if (composerMenusClosed && isComposerModelPickerOpen) {
     setIsComposerModelPickerOpen(false);
   }
@@ -3334,12 +3323,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     view,
   ]);
 
-  const restingHiddenBlockCount = composerControlsCollapsed
-    ? restingControlsHiddenBlockCount
-    : expandedControlsHiddenBlockCount;
-  const iconOnlyBlockCount = composerControlsCollapsed
-    ? restingControlsIconOnlyBlockCount
-    : expandedControlsIconOnlyBlockCount;
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
@@ -3359,16 +3342,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         compatibleRuntimeMode={compatibleRuntimeMode}
         compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
         handleRuntimeModeChange={handleRuntimeModeChange}
-        composerControlsCollapsed={composerControlsCollapsed}
         composerControlsHidden={composerMenusClosed}
-        restingHiddenBlockCount={restingHiddenBlockCount}
-        iconOnlyBlockCount={iconOnlyBlockCount}
-        showInlineRestingControls={showInlineRestingControls}
-        showLeadingSeparator={
-          composerControlsCollapsed &&
-          restingControlsHost !== null &&
-          restingControlsHaveLeadingContext
-        }
+        restingHiddenBlockCount={restingControlsHiddenBlockCount}
+        iconOnlyBlockCount={restingControlsIconOnlyBlockCount}
         onOpenProviderSetup={onOpenProviderSetup}
         onAddProvider={canAddProvider ? openAddProvider : undefined}
         providerCatalogPending={providerCatalogPending}
@@ -3392,6 +3368,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         getModelDisabledReason={getModelDisabledReason}
       />
     </RuntimeModeLimitsTargetContext>
+  );
+  const composerControlsStrip = isComposerResting ? null : (
+    <div
+      ref={attachRestingComposerControls}
+      data-chat-composer-resting-controls="true"
+      className="relative flex w-full min-w-0 items-center gap-1 font-normal text-muted-foreground [&_button]:text-xs!"
+    >
+      {composerControls}
+    </div>
   );
   const voiceBannerItem = composerVoiceBannerItem(
     speechInput.state,
@@ -4124,7 +4109,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   }, []);
 
   const openModelPicker = () => {
-    if (composerControlsHidden) {
+    if (isComposerResting) {
       if (composerBlurFrameRef.current !== null) {
         window.cancelAnimationFrame(composerBlurFrameRef.current);
         composerBlurFrameRef.current = null;
@@ -4524,7 +4509,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (isInteractive) return;
 
         setIsComposerScrollCollapsed(false);
-        if (isComposerResting && !target.closest('[data-testid="composer-editor"]')) {
+        if (
+          (isComposerResting || target.closest('[data-chat-composer-footer="true"]')) &&
+          !target.closest('[data-testid="composer-editor"]')
+        ) {
           event.preventDefault();
           setIsComposerFocused(true);
           scheduleComposerFocus();
@@ -4587,22 +4575,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       {...threadContextDropTargetProps()}
     >
-      {isComposerCollapsedMobile && restingControlsHost
-        ? createPortal(
-            <div
-              ref={attachRestingComposerControls}
-              data-chat-composer-resting-controls="true"
-              aria-hidden={restingControlsVisible ? undefined : true}
-              inert={restingControlsVisible ? undefined : true}
-              className={cn(
-                "relative flex w-max min-w-0 max-w-full items-center gap-1 font-normal text-muted-foreground/70 [&_button]:text-xs!",
-                !restingControlsVisible && "invisible",
-              )}
-            >
-              {composerControls}
-            </div>,
-            restingControlsHost,
-          )
+      {composerControlsStrip && restingControlsHost
+        ? createPortal(composerControlsStrip, restingControlsHost)
         : null}
       <ComposerBanner.Dock className={isComposerResting ? "hidden" : undefined}>
         <ComposerBanner.Column>
@@ -4713,10 +4687,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           data-chat-composer-main-surface="true"
           className={composerMainSurfaceClassName(composerProviderState.composerFrameClassName)}
           ref={composerMainSurfaceRef}
-          data-inline-resting-controls={restingControlsHost === null ? "true" : undefined}
-          data-model-only-strip={
-            restingControlsHost?.closest("[data-composer-model-strip]") ? "true" : undefined
-          }
         >
           <div
             ref={composerSurfaceRef}
@@ -4952,7 +4922,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     skills={selectedProviderSkills}
                     containerClassName={cn(isComposerResting && "min-w-0 flex-1")}
                     className={cn(
-                      !isComposerResting && "sm:min-h-14",
+                      !isComposerResting && "sm:min-h-0",
                       showMobilePendingAnswerActions && "max-sm:pb-12",
                       isComposerResting &&
                         "my-0 max-h-8 min-h-8 overflow-hidden py-0 whitespace-pre! leading-8",
@@ -5041,21 +5011,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   isComposerFooterCompact ? "gap-1.5" : "gap-2 sm:gap-0",
                   showMobilePendingAnswerActions && "hidden sm:flex",
                   isComposerResting &&
-                    "absolute right-px z-10 h-12 w-auto gap-0 py-0 sm:gap-0 sm:py-0",
-                  isComposerResting &&
-                    (showInlineRestingControls ? "bottom-[calc(2rem+1px)]" : "bottom-px"),
+                    "absolute right-px bottom-px z-10 h-12 w-auto gap-0 py-0 sm:gap-0 sm:py-0",
                 )}
               >
                 <div
-                  ref={attachExpandedComposerControls}
-                  data-chat-composer-controls="left"
-                  data-chat-composer-footer-controls="true"
                   className={cn(
-                    "relative -m-1 -ms-3.5 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 ps-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                    "-ms-1.5 flex shrink-0 items-center",
                     isComposerResting && "hidden",
                   )}
                 >
-                  {composerControlsCollapsed ? null : composerControls}
+                  {voiceInputActive ? null : composerAttachButton}
                 </div>
 
                 <div
@@ -5089,7 +5054,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           onClick={() => void stashDraft()}
                         />
                       ) : null}
-                      {composerAttachButton}
                       {showComposerAttachAction &&
                       (speechInput.available || speechInput.unavailable) ? (
                         <ComposerSpeechButton
@@ -5146,18 +5110,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   ref={setInlineRestingControlsHost}
                   className="absolute bottom-2 inset-x-4 min-w-0"
                 >
-                  <div
-                    ref={restingComposerControlsRef}
-                    data-chat-composer-resting-controls="true"
-                    aria-hidden={restingControlsVisible ? undefined : true}
-                    inert={restingControlsVisible ? undefined : true}
-                    className={cn(
-                      "relative flex w-max min-w-0 max-w-full items-center gap-1 text-muted-foreground/70 [&_button]:text-xs!",
-                      !restingControlsVisible && "invisible",
-                    )}
-                  >
-                    {composerControls}
-                  </div>
+                  {composerControlsStrip}
                 </div>
               </div>
             ) : null}

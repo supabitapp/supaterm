@@ -35,8 +35,6 @@ import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { ComposerSurface } from "./chat/ComposerSurface";
-import { measureRestingComposerControls } from "./chat/restingComposerControlsMeasurement";
-import { resolveRestingComposerControlsNaturalWidth } from "./composerFooterLayout";
 import { EASE_DRAWER } from "~/lib/motion";
 import { observeResize } from "~/lib/observeResize";
 import { useMessages, msg } from "gt-react";
@@ -104,7 +102,6 @@ interface BranchToolbarProps {
   onComposerFocusRequest?: () => void;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
-  composerControlsHostRef?: (element: HTMLDivElement | null) => void;
   showEnvironmentIndicator?: boolean;
   canAddToMachine?: boolean;
   /**
@@ -115,7 +112,7 @@ interface BranchToolbarProps {
 }
 
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
-const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground/70";
+const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
 // Labels truncate, so they collapse to icons only when each cannot keep this much.
 const COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX = 96;
@@ -219,17 +216,7 @@ function useLabelsOverflow(): readonly [
       let groups = 0;
       for (const child of current.children) {
         if (!(child instanceof HTMLElement)) continue;
-        // Reserve the natural width of the hosted controls, overflowed ones included, so Git labels
-        // compact first. Reserving only visible controls lets the labels re-expand and hide them.
-        const hostedControls = child.matches('[data-chat-resting-composer-controls-host="true"]')
-          ? child.querySelector<HTMLElement>('[data-chat-composer-resting-controls="true"]')
-          : null;
-        const hostedMeasurement = hostedControls
-          ? measureRestingComposerControls(hostedControls)
-          : null;
-        const width = hostedMeasurement
-          ? resolveRestingComposerControlsNaturalWidth(hostedMeasurement)
-          : contentWidth(hostedControls ?? child);
+        const width = contentWidth(child);
         if (width <= 1) continue;
         groups += 1;
         needed += width;
@@ -263,7 +250,6 @@ function useLabelsOverflow(): readonly [
         [
           current,
           ...Array.from(current.children),
-          ...Array.from(current.querySelectorAll("[data-chat-composer-resting-controls='true']")),
           ...Array.from(current.querySelectorAll(COMPOSER_CONTEXT_LABEL_SELECTOR)),
         ],
         measure,
@@ -319,7 +305,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   onComposerFocusRequest,
   availableEnvironments,
   onEnvironmentChange,
-  composerControlsHostRef,
   showEnvironmentIndicator = false,
   canAddToMachine = false,
   projectPicker,
@@ -520,15 +505,6 @@ export const BranchToolbar = memo(function BranchToolbar({
           previousWorktreeLabel={previousWorktreeLabel}
           previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
           onUsePreviousWorktree={onUsePreviousWorktree}
-        />
-      ) : null}
-
-      {composerControlsHostRef ? (
-        <div
-          ref={composerControlsHostRef}
-          data-composer-context-control
-          data-chat-resting-composer-controls-host="true"
-          className="flex min-w-0 flex-1 items-center justify-start overflow-x-clip overflow-y-visible"
         />
       ) : null}
     </ComposerSurface.ContextStrip>

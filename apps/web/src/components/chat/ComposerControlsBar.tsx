@@ -13,7 +13,6 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { cn } from "~/lib/utils";
 import type { ChatComposerProps } from "./ChatComposer";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
-import { ComposerControlSeparator } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
   ComposerModelPicker,
@@ -29,8 +28,8 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 
 /**
- * The composer footer controls: model picker, traits, mode controls and the overflow menu for
- * blocks that do not fit. Rendered in the expanded footer or the resting controls host.
+ * The composer's run settings: model picker, traits, mode controls and the overflow menu for
+ * blocks that do not fit. Rendered in the strip beside the composer, never inside its footer.
  */
 export function ComposerControlsBar(props: {
   environmentId: EnvironmentId;
@@ -49,12 +48,9 @@ export function ComposerControlsBar(props: {
   compatibleRuntimeMode: RuntimeMode;
   compatibleRuntimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
-  composerControlsCollapsed: boolean;
   composerControlsHidden: boolean;
   restingHiddenBlockCount: number;
   iconOnlyBlockCount: number;
-  showInlineRestingControls: boolean;
-  showLeadingSeparator: boolean;
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
   onAddProvider: (() => void) | undefined;
   providerCatalogPending: boolean;
@@ -93,12 +89,9 @@ export function ComposerControlsBar(props: {
     compatibleRuntimeMode,
     compatibleRuntimeModeOptions,
     handleRuntimeModeChange,
-    composerControlsCollapsed,
     composerControlsHidden,
     restingHiddenBlockCount,
     iconOnlyBlockCount,
-    showInlineRestingControls,
-    showLeadingSeparator,
     onOpenProviderSetup,
     onAddProvider,
     providerCatalogPending,
@@ -142,7 +135,7 @@ export function ComposerControlsBar(props: {
     isComposerOwned: true,
     shortcutLabel: shortcutLabelForCommand(keybindings, "composer.effort"),
     speedShortcutLabel: shortcutLabelForCommand(keybindings, "composer.toggleFastMode"),
-    size: composerControlsCollapsed ? "xs" : "sm",
+    size: "xs",
     hidden: composerControlsHidden || restingHiddenBlockCount > 1,
   });
   const restingBlockDefs = [
@@ -154,7 +147,7 @@ export function ComposerControlsBar(props: {
           keybindings={keybindings}
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
-          size={composerControlsCollapsed ? "xs" : "sm"}
+          size="xs"
           hidden={composerControlsHidden || restingHiddenBlockCount > 0}
           onRuntimeModeChange={handleRuntimeModeChange}
         />
@@ -192,32 +185,15 @@ export function ComposerControlsBar(props: {
       instanceEntries={providerInstanceEntries}
       keybindings={keybindings}
       modelOptionsByInstance={modelOptionsByInstance}
-      size={composerControlsCollapsed ? "xs" : "sm"}
-      triggerClassName={
-        composerControlsCollapsed
-          ? cn(
-              "min-w-13 shrink text-xs!",
-              !showInlineRestingControls &&
-                "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
-            )
-          : "-ms-2 min-w-13 px-2 text-foreground"
-      }
+      size="xs"
+      triggerClassName="min-w-13 shrink text-xs!"
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
-      instanceIndicatorBackground={
-        composerControlsCollapsed
-          ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
-          : "var(--contrast-input)"
-      }
-      {...(modelPickerIconClassName || composerControlsCollapsed
-        ? {
-            activeProviderIconClassName: cn(
-              modelPickerIconClassName,
-              composerControlsCollapsed &&
-                "fill-muted-foreground/70! text-muted-foreground/70! [&_path]:fill-muted-foreground/70! [&_rect]:fill-muted-foreground/70! [&_[data-icon-detail]]:fill-transparent! [&[data-provider-package-icon]]:opacity-70 [&[data-provider-package-icon]_path:not([data-icon-detail])]:fill-muted-foreground!",
-            ),
-          }
-        : {})}
+      instanceIndicatorBackground="color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
+      activeProviderIconClassName={cn(
+        modelPickerIconClassName,
+        "fill-muted-foreground! text-muted-foreground! [&_path]:fill-muted-foreground! [&_rect]:fill-muted-foreground! [&_[data-icon-detail]]:fill-transparent! [&[data-provider-package-icon]_path:not([data-icon-detail])]:fill-muted-foreground!",
+      )}
       onOpenChange={onModelPickerOpenChange}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
@@ -226,13 +202,6 @@ export function ComposerControlsBar(props: {
   );
   return (
     <>
-      {showLeadingSeparator ? (
-        <ComposerControlSeparator
-          size="xs"
-          className="@max-[400px]/composer-surface:hidden"
-          data-resting-controls-separator="true"
-        />
-      ) : null}
       {composerModelPicker}
 
       <>
@@ -249,6 +218,7 @@ export function ComposerControlsBar(props: {
               inert={hidden || undefined}
               className={cn(
                 "flex w-max min-w-max shrink-0 items-center gap-1",
+                def.id === "mode" && "ms-auto",
                 hidden && "pointer-events-none invisible absolute",
                 index >= restingBlockDefs.length - iconOnlyBlockCount &&
                   "[&_[data-composer-control-label]]:pointer-events-none [&_[data-composer-control-label]]:invisible [&_[data-composer-control-label]]:absolute [&_[data-composer-control-label]]:w-max [&_[data-composer-control-label]]:max-w-none [&_[data-composer-control-compact-icon]]:[visibility:inherit] [&_[data-composer-control-compact-icon]]:relative",
@@ -263,14 +233,14 @@ export function ComposerControlsBar(props: {
           aria-hidden={hiddenRestingBlockIds.length === 0 || undefined}
           inert={hiddenRestingBlockIds.length === 0 || undefined}
           className={cn(
-            "min-w-0 shrink-0",
+            "ms-auto min-w-0 shrink-0",
             hiddenRestingBlockIds.length === 0 && "pointer-events-none invisible absolute",
           )}
         >
           <CompactComposerControlsMenu
             runtimeMode={compatibleRuntimeMode}
             runtimeModeOptions={compatibleRuntimeModeOptions}
-            size={composerControlsCollapsed ? "xs" : "sm"}
+            size="xs"
             hidden={composerControlsHidden || hiddenRestingBlockIds.length === 0}
             keybindings={keybindings}
             traitsMenuContent={

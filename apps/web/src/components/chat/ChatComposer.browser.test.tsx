@@ -96,7 +96,6 @@ function composerProps(
     pullRequestRepository: null,
     threadPullRequests: undefined,
     restingControlsHost: null,
-    restingControlsHaveLeadingContext: false,
     onRestingControlsVisibilityChange: noop,
     getTimelineScrollableNode: () => null,
     isTimelineAtLogicalEnd: () => true,

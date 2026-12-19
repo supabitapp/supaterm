@@ -46,11 +46,11 @@ export function shouldUseRestingComposerLayout(input: {
 
 /**
  * How much taller the empty expanded composer is than its resting row on
- * desktop widths, from the layout classes in ChatComposer: the body loses
- * 8px of top padding, the prompt clamps from min-h-17.5 (70px) to 32px, and
- * the 48px footer leaves flow.
+ * desktop widths, from the layout classes in ChatComposer: the body gains
+ * 8px of top padding, the 48px footer and the 32px of strip below the input
+ * join flow, and the prompt drops from its 32px resting row to one 23px line.
  */
-const COMPOSER_RESTING_EXPANSION_MIN_PX = 94;
+const COMPOSER_RESTING_EXPANSION_MIN_PX = 79;
 
 /** Reserve expansion height because the timeline does not move when footer growth covers its last rows. */
 export function resolveComposerTimelineInset(input: {
@@ -96,7 +96,6 @@ export function shouldUseCompactComposerPrimaryActions(
 export interface RestingComposerControlsMeasurement {
   gap: number;
   naturalFixedWidth: number;
-  minimumFixedWidth: number;
   blockWidths: readonly number[];
   overflowWidth: number;
   iconOnlyBlockWidths?: readonly number[];
@@ -105,13 +104,12 @@ export interface RestingComposerControlsMeasurement {
 function restingComposerControlsWidth(
   input: RestingComposerControlsMeasurement,
   hiddenCount: number,
-  fixedWidth = input.naturalFixedWidth,
-  iconOnlyCount = 0,
+  iconOnlyCount: number,
 ): number {
   const { blockWidths, gap } = input;
   const visibleCount = blockWidths.length - hiddenCount;
   return (
-    fixedWidth +
+    input.naturalFixedWidth +
     blockWidths
       .slice(0, visibleCount)
       .reduce(
@@ -127,22 +125,14 @@ function restingComposerControlsWidth(
   );
 }
 
-/** Reserve natural composer width to prevent strip labels from repeatedly expanding into space vacated by
- * hidden controls. */
-export function resolveRestingComposerControlsNaturalWidth(
-  input: RestingComposerControlsMeasurement,
-): number {
-  return restingComposerControlsWidth(input, 0);
-}
-
 const RESTING_CONTROLS_SLACK_PX = 1;
 
 export function resolveRestingComposerControlsLayout(
   input: RestingComposerControlsMeasurement & {
     hostWidth: number;
-    previous?: { hiddenCount: number; iconOnlyCount?: number; visible: boolean };
+    previous?: { hiddenCount: number; iconOnlyCount?: number };
   },
-): { hiddenCount: number; iconOnlyCount?: number; visible: boolean } {
+): { hiddenCount: number; iconOnlyCount?: number } {
   const { blockWidths, hostWidth, previous } = input;
   const iconSteps = input.iconOnlyBlockWidths ? blockWidths.length : 0;
   const previousStep = previous
@@ -151,11 +141,10 @@ export function resolveRestingComposerControlsLayout(
       : Math.min(previous.iconOnlyCount ?? 0, iconSteps)
     : 0;
   let step = 0;
-  const widthAtStep = (candidate: number, fixedWidth = input.naturalFixedWidth) =>
+  const widthAtStep = (candidate: number) =>
     restingComposerControlsWidth(
       input,
       Math.max(0, candidate - iconSteps),
-      fixedWidth,
       Math.min(candidate, iconSteps),
     );
   // Use 1px slack for natural-width jitter on promotion; demote immediately to avoid clipping or layout
@@ -168,12 +157,7 @@ export function resolveRestingComposerControlsLayout(
   }
   const hiddenCount = Math.max(0, step - iconSteps);
   const iconOnlyCount = Math.min(step, iconSteps);
-  const minimumWidth = widthAtStep(step, input.minimumFixedWidth);
-  const visible =
-    previous && !previous.visible
-      ? minimumWidth <= hostWidth - RESTING_CONTROLS_SLACK_PX
-      : minimumWidth <= hostWidth;
-  return { hiddenCount, ...(input.iconOnlyBlockWidths ? { iconOnlyCount } : {}), visible };
+  return { hiddenCount, ...(input.iconOnlyBlockWidths ? { iconOnlyCount } : {}) };
 }
 
 export function resolveScrollToEndClearance(input: {

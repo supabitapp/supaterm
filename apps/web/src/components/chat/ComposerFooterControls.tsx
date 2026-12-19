@@ -11,11 +11,7 @@ import { type ComponentProps, memo, use } from "react";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { Select, SelectItem, SelectPopup, SelectValue } from "../ui/select";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import {
-  ComposerControlIcon,
-  ComposerControlSeparator,
-  ComposerSelectControl,
-} from "./ComposerControl";
+import { ComposerControlIcon, ComposerSelectControl } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { ProviderModelPicker } from "./ProviderModelPicker";
@@ -54,8 +50,6 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   const runtimeModeShortcut = shortcutLabelForCommand(props.keybindings, "composer.mode");
   return (
     <>
-      <ComposerControlSeparator size={size} />
-
       <Tooltip>
         <Select
           open={open}
@@ -75,7 +69,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
             <ComposerControlIcon icon={RuntimeModeIcon} size={size} />
             <SelectValue data-composer-control-label>{m(runtimeModeOption.label)}</SelectValue>
           </TooltipTrigger>
-          <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
+          <SelectPopup align="end" alignItemWithTrigger={false} {...composerFloatingLayerProps}>
             <RuntimeModeLimitsPickerRefresh />
             {props.runtimeModeOptions.map((option) => {
               const OptionIcon = option.icon;
