@@ -93,10 +93,15 @@ is known to treat a decline as refusing that one action (on others a decline
 can end the run), and never for a request a subagent raised.
 
 A guest receives the owner's thread stream with file change text removed.
-Items that carry addresses, machine ids or forms are reduced to their type and
-status by [guestItems](../../apps/server/src/guest/guestItems.ts). Its table is
-keyed by every turn item type, so a new type does not compile until someone
-decides what a guest sees.
+[guestItems](../../apps/server/src/guest/guestItems.ts) sends secret, link and
+handoff request cards without the addresses, machine ids, machine labels and
+form fields they name. Its switch names every turn item type and has no
+default, so a new type does not compile until someone decides what a guest
+sees.
+
+A link's expiry changes no record, so nothing cancels a guest's queued message
+when the link runs out. The queue checks the link again when that message's
+turn comes and drops it then.
 
 ### MCP clients are a separate audience
 
