@@ -6,6 +6,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   EnvironmentHttpApi,
+  GUEST_ROUTE_PREFIX,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@supaterm/contracts";
 import { isDevProxiedPath } from "@supaterm/shared/devProxy";
@@ -592,7 +593,11 @@ export const layerBrowserApiCors = Layer.unwrap(
         const withWildcardCors = wildcardCors(httpEffect);
         const withDevCors = devCors ? devCors(httpEffect) : undefined;
         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-          if (request.url.split("?", 1)[0] === MCP_HTTP_PATH) return httpEffect;
+          const path = request.url.split("?", 1)[0] ?? "";
+          // The guest page is served from the address its routes answer on, so no other origin reads them.
+          if (path === MCP_HTTP_PATH || path.startsWith(`${GUEST_ROUTE_PREFIX}/`)) {
+            return httpEffect;
+          }
           if (!withDevCors) return withWildcardCors;
           if (request.headers.origin !== undefined) return withDevCors;
           if (request.method === "OPTIONS") {

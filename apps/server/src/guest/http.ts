@@ -9,8 +9,15 @@ import {
   GUEST_SHARE_PARAM,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
+  GUEST_MESSAGE_MAX_LENGTH,
+  GUEST_VOICE_MAX_BYTES,
+  type GuestTranscription,
   GUEST_SHARE_TTL_MS,
+  GuestHoldRequest,
   GuestRedeemRequest,
+  GuestRespondRequest,
+  GuestStopRequest,
+  GuestWithdrawRequest,
   GuestStreamEvent,
   GuestSubmitRequest,
   guestSessionCookieName,
@@ -67,7 +74,9 @@ const errorResponse = (error: GuestShareAccessError) =>
               error.reason === "too_large" ||
               error.reason === "unsupported_file"
             ? 400
-            : 409,
+            : error.reason === "too_fast"
+              ? 429
+              : 409,
       headers: NO_STORE,
     },
   );
@@ -93,18 +102,22 @@ const itemParam = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
   new URLSearchParams(request.url.split("?", 2)[1] ?? "").get("item"),
 );
 
-// Guest JSON bodies are a name or one message; anyone who can reach the guest address can post them.
+// Guest JSON bodies are a name or one action; anyone who can reach the guest address can post them.
 const JSON_MAX_BODY_BYTES = 64 * 1024;
-const readJson = Effect.gen(function* () {
+// A message's text in UTF-8, and as JSON, where one character can take a six-byte escape.
+const MESSAGE_TEXT_MAX_BYTES = GUEST_MESSAGE_MAX_LENGTH * 4;
+const MESSAGE_JSON_MAX_BODY_BYTES = GUEST_MESSAGE_MAX_LENGTH * 6 + JSON_MAX_BODY_BYTES;
+const readJsonWithin = Effect.fn("GuestHttp.readJson")(function* (maxBytes: number) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   // A declared length over the cap is refused before reading; chunked bodies hit the reader cap.
-  if (Number(request.headers["content-length"] ?? "0") > JSON_MAX_BODY_BYTES) {
+  if (Number(request.headers["content-length"] ?? "0") > maxBytes) {
     return yield* new GuestShareAccessError({ reason: "too_large" });
   }
   return yield* request.json.pipe(
-    Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(JSON_MAX_BODY_BYTES)),
+    Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxBytes)),
   );
 });
+const readJson = readJsonWithin(JSON_MAX_BODY_BYTES);
 
 const redeemRoute = HttpRouter.add(
   "POST",
@@ -135,7 +148,8 @@ const redeemRoute = HttpRouter.add(
 const UPLOAD_LIMITS = Multipart.limitsServices({
   maxParts: GUEST_MESSAGE_MAX_ATTACHMENTS + 4,
   maxFileSize: GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
-  maxTotalSize: GUEST_MESSAGE_MAX_ATTACHMENT_BYTES + 64 * 1024,
+  maxFieldSize: MESSAGE_TEXT_MAX_BYTES,
+  maxTotalSize: GUEST_MESSAGE_MAX_ATTACHMENT_BYTES + MESSAGE_TEXT_MAX_BYTES + 64 * 1024,
   // By default a JSON part is read as a field, which would drop a guest's `.json` file.
   fieldMimeTypes: [],
 });
@@ -144,7 +158,10 @@ const UPLOAD_LIMITS = Multipart.limitsServices({
 const readSubmission = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (!request.headers["content-type"]?.startsWith("multipart/form-data")) {
-    const body = yield* readJson.pipe(Effect.flatMap(decodeSubmit), Effect.option);
+    const body = yield* readJsonWithin(MESSAGE_JSON_MAX_BODY_BYTES).pipe(
+      Effect.flatMap(decodeSubmit),
+      Effect.option,
+    );
     return body._tag === "None" ? null : { fields: body.value, uploads: [] };
   }
   const parts = yield* request.multipart.pipe(
@@ -164,6 +181,7 @@ const readSubmission = Effect.gen(function* () {
   const text = parts.text ?? "";
   const fields = yield* decodeSubmit({
     shareId: parts.shareId,
+    ...(parts.submissionId === undefined ? {} : { submissionId: parts.submissionId }),
     // Form data sends every line break as CRLF; the textarea gave the guest LF.
     text: typeof text === "string" ? text.replaceAll("\r\n", "\n") : text,
   }).pipe(Effect.option);
@@ -199,6 +217,73 @@ const submitRoute = HttpRouter.add(
     // The parser's temporary files are removed once the response is ready.
     Effect.scoped,
   ),
+);
+
+const transcribeRoute = HttpRouter.add(
+  "POST",
+  `${GUEST_ROUTE_PREFIX}/transcribe`,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const guestShares = yield* GuestShareService;
+    // The session is checked before the recording is read into memory.
+    const session = sessionFor(request, requestedShareId(request));
+    yield* guestShares.check(session);
+    const tooLarge = new GuestShareAccessError({ reason: "voice_unavailable" });
+    if (Number(request.headers["content-length"] ?? "0") > GUEST_VOICE_MAX_BYTES) {
+      return yield* tooLarge;
+    }
+    const audio = yield* request.arrayBuffer.pipe(
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(GUEST_VOICE_MAX_BYTES)),
+      Effect.mapError(() => tooLarge),
+    );
+    const text = yield* guestShares.transcribe(session, new Uint8Array(audio));
+    return HttpServerResponse.jsonUnsafe({ text } satisfies GuestTranscription, {
+      headers: NO_STORE,
+    });
+  }).pipe(Effect.catchTags({ GuestShareAccessError: errorResponse })),
+);
+
+/**
+ * A guest's action on the shared thread: the body names the share the page shows, and the session
+ * is the one for the share the request names.
+ */
+const actionRoute = <Body extends { readonly shareId: string }>(
+  name: string,
+  schema: Schema.Codec<Body, unknown>,
+  act: (
+    guestShares: GuestShareService["Service"],
+    session: string,
+    body: Body,
+  ) => Effect.Effect<void, GuestShareAccessError>,
+) =>
+  HttpRouter.add(
+    "POST",
+    `${GUEST_ROUTE_PREFIX}/${name}`,
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const shareId = requestedShareId(request);
+      const body = yield* readJson.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+        Effect.option,
+      );
+      if (body._tag === "None" || body.value.shareId !== shareId) return yield* badRequest;
+      const guestShares = yield* GuestShareService;
+      yield* act(guestShares, sessionFor(request, shareId), body.value);
+      return HttpServerResponse.empty({ status: 204, headers: NO_STORE });
+    }).pipe(Effect.catchTags({ GuestShareAccessError: errorResponse })),
+  );
+
+const withdrawRoute = actionRoute("withdraw", GuestWithdrawRequest, (guestShares, session, body) =>
+  guestShares.withdraw(session, body),
+);
+const stopRoute = actionRoute("stop", GuestStopRequest, (guestShares, session, body) =>
+  guestShares.stop(session, body),
+);
+const respondRoute = actionRoute("respond", GuestRespondRequest, (guestShares, session, body) =>
+  guestShares.respond(session, body),
+);
+const holdRoute = actionRoute("hold", GuestHoldRequest, (guestShares, session, body) =>
+  guestShares.holdQuestion(session, body),
 );
 
 const streamRoute = HttpRouter.add(
@@ -367,6 +452,11 @@ export const layerRoutes = Layer.mergeAll(
   redeemRoute,
   sessionRoute,
   submitRoute,
+  transcribeRoute,
+  withdrawRoute,
+  stopRoute,
+  respondRoute,
+  holdRoute,
   streamRoute,
   renderRoute,
   itemRoute,

@@ -335,6 +335,8 @@ export const GuestMessageAttribution = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(GUEST_MESSAGE_MAX_LENGTH)),
   /** The link the guest used. Only that link's guest may load the message's files. */
   shareId: Schema.optional(GuestShareId),
+  /** The guest sent it without the owner, over a link that allows that. */
+  direct: Schema.optional(Schema.Literal(true)),
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 

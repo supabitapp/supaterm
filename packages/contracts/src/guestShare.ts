@@ -1,10 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { ChatAttachment } from "./chatAttachment.ts";
+import { ChatAttachment, PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "./chatAttachment.ts";
 import {
   GuestMessageId,
   GuestShareId,
   IsoDateTime,
+  RunId,
+  RuntimeRequestId,
   ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
@@ -16,7 +18,10 @@ import {
  * credentials are derived from the share id with a server key and never stored.
  */
 export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
-export const GUEST_MESSAGE_MAX_LENGTH = 4_000;
+/** The owner's limit, less room for the line that names the guest to the agent. */
+export const GUEST_MESSAGE_MAX_LENGTH = PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 200;
+/** How much of a sent or dismissed message's text the share keeps; the timeline holds a sent one. */
+export const GUEST_RESOLVED_TEXT_LENGTH = 2_000;
 export const GUEST_NAME_MAX_LENGTH = 40;
 export const GUEST_PENDING_MESSAGE_LIMIT = 3;
 /** Resolved messages kept so the guest can see what happened to what they sent. */
@@ -26,6 +31,17 @@ export const GUEST_MESSAGE_MAX_ATTACHMENTS = 4;
 export const GUEST_MESSAGE_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 /** Total size of the files in a share's waiting messages, so a guest cannot fill the disk. */
 export const GUEST_PENDING_ATTACHMENT_BYTES_LIMIT = 20 * 1024 * 1024;
+/** Messages a guest sent without the owner that have not started yet. */
+export const GUEST_QUEUED_DIRECT_MESSAGE_LIMIT = 3;
+/** Total size of the files a guest can send without the owner over one link. */
+export const GUEST_DIRECT_ATTACHMENT_BYTES_LIMIT = 100 * 1024 * 1024;
+
+/**
+ * What a link lets its guest do. `suggest`: propose messages the owner sends or dismisses.
+ * `send`: messages run at once, and the guest may stop the run and answer one-time requests.
+ */
+export const GuestShareAccess = Schema.Literals(["suggest", "send"]);
+export type GuestShareAccess = typeof GuestShareAccess.Type;
 
 export const ThreadGuestMessageStatus = Schema.Literals(["pending", "sent", "dismissed"]);
 export type ThreadGuestMessageStatus = typeof ThreadGuestMessageStatus.Type;
@@ -49,13 +65,24 @@ export const ThreadGuestShare = Schema.Struct({
   /** Set once, when the guest redeems the link. */
   guestName: Schema.NullOr(TrimmedNonEmptyString),
   messages: Schema.Array(ThreadGuestMessage),
+  /** Absent on a link made before access levels, which lets its guest suggest. */
+  access: Schema.optional(GuestShareAccess),
+  /** Bytes of files the guest sent without the owner. Sent messages are trimmed, so it is kept apart. */
+  directAttachmentBytes: Schema.optional(Schema.Number),
 });
 export type ThreadGuestShare = typeof ThreadGuestShare.Type;
+
+export const guestShareAccess = (
+  share: Pick<ThreadGuestShare, "access"> | null | undefined,
+): GuestShareAccess => share?.access ?? "suggest";
 
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
 
-export const GuestShareCreateInput = Schema.Struct({ threadId: ThreadId });
+export const GuestShareCreateInput = Schema.Struct({
+  threadId: ThreadId,
+  access: Schema.optional(GuestShareAccess),
+});
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 
 export const GuestShareCreateResult = Schema.Struct({
@@ -66,6 +93,7 @@ export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 
 const GUEST_SHARE_CREATE_MESSAGES = {
   disabled: "Guest links are off. Turn them on in Settings > Labs.",
+  policy: "Your organization does not allow this guest link.",
   connect_unavailable: "Guest links need Tailscale HTTPS. Turn it on in Settings > Connections.",
   thread_unavailable: "This thread cannot be shared.",
   read_failed: "Failed to read the shared thread.",
@@ -77,6 +105,7 @@ export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateEr
   {
     reason: Schema.Literals([
       "disabled",
+      "policy",
       "connect_unavailable",
       "thread_unavailable",
       "read_failed",
@@ -113,8 +142,51 @@ export const GuestSubmitRequest = Schema.Struct({
       of reaching the new one. */
   shareId: GuestShareId,
   text: TrimmedString.check(Schema.isMaxLength(GUEST_MESSAGE_MAX_LENGTH)),
+  /**
+   * The page's own id for this message. Sending the same one again, after a reply that never
+   * arrived, repeats nothing: the first send stands.
+   */
+  submissionId: Schema.optional(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{8,64}$/))),
 });
 export type GuestSubmitRequest = typeof GuestSubmitRequest.Type;
+
+/** Takes back one of the guest's own messages that waits for the owner or has not started. */
+export const GuestWithdrawRequest = Schema.Struct({
+  shareId: GuestShareId,
+  guestMessageId: GuestMessageId,
+});
+export type GuestWithdrawRequest = typeof GuestWithdrawRequest.Type;
+
+/** Stops the run the page shows as active. A run that already ended makes it a no-op. */
+export const GuestStopRequest = Schema.Struct({ shareId: GuestShareId, runId: RunId });
+export type GuestStopRequest = typeof GuestStopRequest.Type;
+
+/** The two answers a guest may give an approval: both cover this one action and nothing after it. */
+export const GuestApprovalDecision = Schema.Literals(["accept", "decline"]);
+export type GuestApprovalDecision = typeof GuestApprovalDecision.Type;
+
+/** A guest's answer to one request the agent waits on: a decision, or answers to its questions. */
+export const GuestRespondRequest = Schema.Struct({
+  shareId: GuestShareId,
+  requestId: RuntimeRequestId,
+  decision: Schema.optional(GuestApprovalDecision),
+  answers: Schema.optional(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+  ),
+});
+export type GuestRespondRequest = typeof GuestRespondRequest.Type;
+
+/** Keeps a question from lapsing while the guest writes an answer. */
+export const GuestHoldRequest = Schema.Struct({
+  shareId: GuestShareId,
+  requestId: RuntimeRequestId,
+});
+export type GuestHoldRequest = typeof GuestHoldRequest.Type;
+
+/** A guest's voice recording: 16 kHz mono 16-bit PCM, five minutes at most. */
+export const GUEST_VOICE_MAX_BYTES = 16_000 * 2 * 5 * 60;
+export const GuestTranscription = Schema.Struct({ text: Schema.String });
+export type GuestTranscription = typeof GuestTranscription.Type;
 
 export const GUEST_ROUTE_PREFIX = "/api/guest";
 /** The guest page and guest routes name the share they mean with this query parameter. */

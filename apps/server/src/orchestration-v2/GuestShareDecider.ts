@@ -1,9 +1,15 @@
 import {
+  type ChatAttachment,
+  GUEST_DIRECT_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
+  GUEST_QUEUED_DIRECT_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
+  GUEST_RESOLVED_TEXT_LENGTH,
   type GuestMessageAttribution,
   type GuestMessageId,
+  type GuestShareId,
+  guestShareAccess,
   type OrchestrationMessageContext,
   type OrchestrationV2AppThread,
   type OrchestrationV2ServerCommand,
@@ -31,6 +37,8 @@ export const GUEST_FAILURE = {
   used: "This guest link was already used.",
   busy: "Wait for the owner to answer your earlier messages.",
   filesBusy: "Wait for the owner to answer your earlier messages before you attach more files.",
+  queueFull: "Wait for your earlier messages to start.",
+  filesFull: "This link cannot take more files.",
 } as const;
 
 const isExpired = (share: ThreadGuestShare, now: DateTime.Utc) =>
@@ -77,6 +85,14 @@ function trimResolved(messages: ReadonlyArray<ThreadGuestMessage>): Array<Thread
   return kept.toReversed();
 }
 
+// Every share event stores the whole share, so a resolved message keeps only the start of a long text.
+function resolvedText(text: string): string {
+  if (text.length <= GUEST_RESOLVED_TEXT_LENGTH) return text;
+  const end = GUEST_RESOLVED_TEXT_LENGTH;
+  const splitsPair = /[\uD800-\uDBFF]/.test(text.charAt(end - 1));
+  return `${text.slice(0, splitsPair ? end - 1 : end)}…`;
+}
+
 const resolveMessage = (
   share: ThreadGuestShare,
   guestMessageId: GuestMessageId,
@@ -90,7 +106,9 @@ const resolveMessage = (
     ...share,
     messages: trimResolved(
       share.messages.map((candidate) =>
-        candidate.id === guestMessageId ? { ...candidate, status } : candidate,
+        candidate.id === guestMessageId
+          ? { ...candidate, status, text: resolvedText(candidate.text) }
+          : candidate,
       ),
     ),
   });
@@ -123,6 +141,7 @@ export function decideGuestShareCommand(input: {
         expiresAt: command.expiresAt,
         guestName: null,
         messages: [],
+        ...(command.access === "send" ? { access: "send" as const } : {}),
       });
     }
     case "thread.guest-share.close":
@@ -202,6 +221,100 @@ export function decideGuestShareCommand(input: {
 }
 
 /**
+ * What the agent reads for a guest's message. It names the guest so the agent does not mistake
+ * the words for the owner's, and so a guest cannot start a slash command.
+ */
+export const guestMessageForAgent = (
+  name: string,
+  text: string,
+  sent: "directly" | "by the owner",
+) => `Message from guest ${name}, sent ${sent}:\n\n${text}`;
+
+/** Whether `shareId` is the thread's live, joined link and lets its guest act without the owner. */
+export function guestMaySend(
+  thread: OrchestrationV2AppThread,
+  shareId: GuestShareId,
+  now: DateTime.Utc,
+): boolean {
+  const share = thread.guestShare ?? null;
+  return (
+    thread.archivedAt === null &&
+    thread.deletedAt === null &&
+    share !== null &&
+    share.id === shareId &&
+    share.guestName !== null &&
+    !isExpired(share, now) &&
+    guestShareAccess(share) === "send"
+  );
+}
+
+/**
+ * Records a message the guest sends without the owner, already sent, so it never waits as a
+ * request. `text` names the guest for the agent, as an approved message's does.
+ */
+export function decideGuestDirectSend(input: {
+  readonly thread: OrchestrationV2AppThread;
+  readonly shareId: GuestShareId;
+  readonly guestMessageId: GuestMessageId;
+  readonly text: string;
+  readonly attachments: ReadonlyArray<ChatAttachment>;
+  /** The guest's direct messages that have not started. */
+  readonly queuedDirectMessages: number;
+  readonly now: DateTime.Utc;
+}): Result.Result<
+  {
+    readonly thread: OrchestrationV2AppThread;
+    readonly text: string;
+    readonly guest: GuestMessageAttribution;
+  },
+  string
+> {
+  const { thread, now } = input;
+  const share = thread.guestShare ?? null;
+  if (share === null || !guestMaySend(thread, input.shareId, now)) {
+    return Result.fail(GUEST_FAILURE.inactive);
+  }
+  if (input.queuedDirectMessages >= GUEST_QUEUED_DIRECT_MESSAGE_LIMIT) {
+    return Result.fail(GUEST_FAILURE.queueFull);
+  }
+  const directAttachmentBytes =
+    (share.directAttachmentBytes ?? 0) +
+    input.attachments.reduce((total, attachment) => total + attachment.sizeBytes, 0);
+  if (input.attachments.length > 0 && directAttachmentBytes > GUEST_DIRECT_ATTACHMENT_BYTES_LIMIT) {
+    return Result.fail(GUEST_FAILURE.filesFull);
+  }
+  const name = share.guestName ?? "Guest";
+  return Result.succeed({
+    thread: {
+      ...thread,
+      guestShare: {
+        ...share,
+        directAttachmentBytes,
+        messages: trimResolved([
+          ...share.messages,
+          {
+            id: input.guestMessageId,
+            text: resolvedText(input.text),
+            status: "sent",
+            submittedAt: DateTime.formatIso(now),
+            ...(input.attachments.length === 0 ? {} : { attachments: input.attachments }),
+          },
+        ]),
+      },
+      updatedAt: now,
+    },
+    text: guestMessageForAgent(name, input.text, "directly"),
+    guest: {
+      guestMessageId: input.guestMessageId,
+      name,
+      text: input.text,
+      shareId: share.id,
+      direct: true,
+    },
+  });
+}
+
+/**
  * Marks a guest message sent. `text` is what the agent receives: it names the guest so the agent
  * does not mistake it for the owner's words, and so a guest cannot start a slash command.
  * `guest` lets clients show the guest's own text with their name beside it.
@@ -225,7 +338,7 @@ export function decideGuestMessageSend(input: {
   const guestText = message?.text ?? "";
   return Result.map(resolveMessage(share, input.guestMessageId, "sent"), (next) => ({
     thread: { ...input.thread, guestShare: next, updatedAt: input.now },
-    text: `Message from guest ${name}, sent by the owner:\n\n${guestText}`,
+    text: guestMessageForAgent(name, guestText, "by the owner"),
     guest: { guestMessageId: input.guestMessageId, name, text: guestText, shareId: share.id },
   }));
 }
