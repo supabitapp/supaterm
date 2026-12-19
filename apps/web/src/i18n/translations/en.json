@@ -18293,50 +18293,21 @@
   "589fd089a068b764": ["Accepted as ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Clear agent token",
   "5e2462b7cffbb1ec": "Gateway URL",
-  "421783b2de6419f4": [
-    "Leases, drives, and streams devices. Create one per environment with",
-    " ",
+  "b2dade6e5e526524": "Agent tokens",
+  "d35de2506ad585ef": "Create one per environment with this command, or leave it blank to add it later.",
+  "94db722de0f7822e": "Create one with this command, or leave it blank to add it later.",
+  "cac4f586efc0dbd7": [
+    "A blank token uses the machine's ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    ", or leave it blank to add it later. A blank token uses the machine's",
     " ",
+    "when its ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " when its",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " is this gateway."
-  ],
-  "74f3dd9df612bf6b": [
-    "Leases, drives, and streams devices. Create one with",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    ", or leave it blank to add it later. A blank token uses the machine's",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " when its",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " is this gateway."
@@ -18344,7 +18315,9 @@
   "ad7f012e7aa29f5f": ["This connection cannot change settings on ", ["environments"], "."],
   "45d907abe3f0b2b6": "Simlock host not removed everywhere",
   "5ddd836e07594051": "Simlock pool (alpha)",
+  "6e9feebdb0c3abf2": [["host"], " options"],
   "45a0bc211c695e67": "Simlock host not saved everywhere",
+  "451ec998f2528e9e": ["Only on ", ["environments"]],
   "693ea2b78c273b2a": "Installed",
   "fd75e79dc12ef8db": "Uninstalling…",
   "07b773573e17e28a": "Uninstall",

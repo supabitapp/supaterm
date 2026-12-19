@@ -18548,50 +18548,20 @@
   "589fd089a068b764": ["Accepté en tant que ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Effacer le jeton d’agent",
   "5e2462b7cffbb1ec": "URL de la passerelle",
-  "421783b2de6419f4": [
-    "Loue, pilote et diffuse les appareils. Créez-en un par environnement avec",
-    " ",
+  "b2dade6e5e526524": "Jetons d’agent",
+  "d35de2506ad585ef": "Créez-en un par environnement avec cette commande, ou laissez vide pour l’ajouter plus tard.",
+  "94db722de0f7822e": "Créez-en un avec cette commande, ou laissez vide pour l’ajouter plus tard.",
+  "cac4f586efc0dbd7": [
+    "Un jeton vide utilise la variable ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    ", ou laissez vide pour l’ajouter plus tard. Un jeton vide utilise la variable",
-    " ",
+    " de la machine quand sa variable ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " de la machine quand sa variable",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " pointe vers cette passerelle."
-  ],
-  "74f3dd9df612bf6b": [
-    "Loue, pilote et diffuse les appareils. Créez-en un avec",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    ", ou laissez vide pour l’ajouter plus tard. Un jeton vide utilise la variable",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " de la machine quand sa variable",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " pointe vers cette passerelle."
@@ -18603,7 +18573,9 @@
   ],
   "45d907abe3f0b2b6": "Hôte Simlock non supprimé partout",
   "5ddd836e07594051": "Pool Simlock (alpha)",
+  "6e9feebdb0c3abf2": ["Options de ", ["host"]],
   "45a0bc211c695e67": "Hôte Simlock non enregistré partout",
+  "451ec998f2528e9e": ["Uniquement sur ", ["environments"]],
   "693ea2b78c273b2a": "Installées",
   "fd75e79dc12ef8db": "Désinstallation…",
   "07b773573e17e28a": "Désinstaller",

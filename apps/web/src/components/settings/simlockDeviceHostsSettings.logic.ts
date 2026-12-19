@@ -1,6 +1,8 @@
 import {
   SimlockDeviceHostConfig,
   SimlockGatewayUrl,
+  type DevicePlatformAvailability,
+  type DeviceServiceState,
   type EnvironmentId,
   type SettingsSecretValue,
 } from "@supaterm/contracts";
@@ -47,6 +49,61 @@ export function simlockLeaseLimits(
       },
     )}`,
   );
+}
+
+export interface SimlockHostMember {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly state: DeviceServiceState | undefined;
+}
+
+export type SimlockPlatformReport = DevicePlatformAvailability &
+  Pick<SimlockHostMember, "environmentId" | "label">;
+
+export function simlockHostStanding(hostId: string, members: ReadonlyArray<SimlockHostMember>) {
+  const standings = members.map(({ state, ...member }) => {
+    const status = state?.hostStatuses[hostId];
+    const reported = state?.hosts.find((host) => host.id === hostId)?.platforms ?? [];
+    const reasons = reported.some((platform) => platform.available)
+      ? []
+      : [...new Set(reported.flatMap((platform) => platform.reason ?? []))];
+    if (status?.status === "failed") {
+      const detail = reasons.length === 1 ? reasons[0] : status.detail;
+      return {
+        member,
+        status,
+        platforms: reported.map(({ platform }) => ({ platform, available: false, reason: detail })),
+        problem: { tone: "error" as const, detail },
+      };
+    }
+    return {
+      member,
+      status,
+      platforms: reported,
+      problem:
+        reasons.length > 0
+          ? { tone: "error" as const, detail: reasons.join(" ") }
+          : status?.status === "ready" && status.detail
+            ? { tone: "warning" as const, detail: status.detail }
+            : undefined,
+    };
+  });
+  return {
+    platforms: (["ios", "android"] as const).flatMap((platform) => {
+      const reports = standings.flatMap(({ member, platforms }) =>
+        platforms.flatMap((candidate): ReadonlyArray<SimlockPlatformReport> =>
+          candidate.platform === platform ? [{ ...member, ...candidate }] : [],
+        ),
+      );
+      return reports.length > 0 ? [{ platform, reports }] : [];
+    }),
+    connecting: standings.some(
+      ({ status }) => status?.status === "installing" || status?.status === "starting",
+    ),
+    problems: standings.flatMap(({ member, problem }) =>
+      problem ? [{ ...member, ...problem }] : [],
+    ),
+  };
 }
 
 export interface SimlockHostEnvironment {

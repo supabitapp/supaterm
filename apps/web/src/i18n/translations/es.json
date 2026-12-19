@@ -18474,50 +18474,20 @@
   "589fd089a068b764": ["Aceptado como ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Borrar token de agente",
   "5e2462b7cffbb1ec": "URL del gateway",
-  "421783b2de6419f4": [
-    "Alquila, controla y transmite dispositivos. Crea uno por entorno con",
-    " ",
+  "b2dade6e5e526524": "Tokens de agente",
+  "d35de2506ad585ef": "Crea uno por entorno con este comando, o déjalo en blanco para añadirlo más tarde.",
+  "94db722de0f7822e": "Crea uno con este comando, o déjalo en blanco para añadirlo más tarde.",
+  "cac4f586efc0dbd7": [
+    "Un token en blanco usa el ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    ", o déjalo en blanco para añadirlo más tarde. Un token en blanco usa el",
-    " ",
+    " de la máquina cuando su ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " de la máquina cuando su",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " es este gateway."
-  ],
-  "74f3dd9df612bf6b": [
-    "Alquila, controla y transmite dispositivos. Crea uno con",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    ", o déjalo en blanco para añadirlo más tarde. Un token en blanco usa el",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " de la máquina cuando su",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " es este gateway."
@@ -18525,7 +18495,9 @@
   "ad7f012e7aa29f5f": ["Esta conexión no puede cambiar los ajustes de ", ["environments"], "."],
   "45d907abe3f0b2b6": "El host de Simlock no se quitó de todos los entornos",
   "5ddd836e07594051": "Pool de Simlock (alfa)",
+  "6e9feebdb0c3abf2": ["Opciones de ", ["host"]],
   "45a0bc211c695e67": "El host de Simlock no se guardó en todos los entornos",
+  "451ec998f2528e9e": ["Solo en ", ["environments"]],
   "693ea2b78c273b2a": "Instaladas",
   "fd75e79dc12ef8db": "Desinstalando…",
   "07b773573e17e28a": "Desinstalar",

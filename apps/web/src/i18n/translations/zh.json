@@ -17384,62 +17384,30 @@
   "589fd089a068b764": ["已接受，身份为 ", ["signedInAs"], "。"],
   "b4490fea03b670c8": "清空智能体 token",
   "5e2462b7cffbb1ec": "网关 URL",
-  "421783b2de6419f4": [
-    "用于租用、操控设备并传输画面。请使用",
-    " ",
+  "b2dade6e5e526524": "智能体 token",
+  "d35de2506ad585ef": "请使用此命令为每个环境创建一个，或留空稍后添加。",
+  "94db722de0f7822e": "请使用此命令创建一个，或留空稍后添加。",
+  "cac4f586efc0dbd7": [
+    "留空时，将使用机器的 ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    " ",
-    "为每个环境创建一个，或留空稍后添加。留空时，将使用机器的",
-    " ",
+    "（前提是其 ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    "（前提是其",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
-    " ",
-    "指向此网关）。"
-  ],
-  "74f3dd9df612bf6b": [
-    "用于租用、操控设备并传输画面。请使用",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    " ",
-    "创建一个，或留空稍后添加。留空时，将使用机器的",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    "（前提是其",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " ",
-    "指向此网关）。"
+    " 指向此网关）。"
   ],
   "ad7f012e7aa29f5f": ["此连接无法修改以下环境的设置：", ["environments"], "。"],
   "45d907abe3f0b2b6": "未能从所有环境移除 Simlock 主机",
   "5ddd836e07594051": "Simlock 池（早期测试）",
+  "6e9feebdb0c3abf2": [["host"], " 选项"],
   "45a0bc211c695e67": "未能在所有环境保存 Simlock 主机",
+  "451ec998f2528e9e": ["仅限 ", ["environments"]],
   "693ea2b78c273b2a": "已安装",
   "fd75e79dc12ef8db": "正在卸载…",
   "07b773573e17e28a": "卸载",
