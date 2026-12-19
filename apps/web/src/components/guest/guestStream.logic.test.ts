@@ -217,6 +217,24 @@ describe("applyGuestStreamEvent", () => {
     expect(placed.awaitingRowIds.size).toBe(0);
   });
 
+  it("keeps a message that arrives already sent waiting until its row arrives", () => {
+    const direct = GuestMessageId.make("direct");
+    const sent = {
+      id: direct,
+      text: "Go",
+      status: "sent" as const,
+      submittedAt: "2026-10-23T10:00:00.000Z",
+    };
+    const old = { ...sent, id: GuestMessageId.make("old") };
+    // Sent messages the page opens with are history; one that appears later is the guest's own.
+    const opened = apply([{ type: "view", view: { ...view, messages: [old] } }, snapshot(1)]);
+    expect([...opened.awaitingRowIds]).toEqual([]);
+    const queued = apply([{ type: "view", view: { ...view, messages: [old, sent] } }], opened);
+    expect([...queued.awaitingRowIds]).toEqual([direct]);
+    const started = apply([itemEvent(2, guestMessageRow("u1", direct))], queued);
+    expect([...started.awaitingRowIds]).toEqual([]);
+  });
+
   it("replaces the thread on a new snapshot, as after a reconnect", () => {
     const before = apply([snapshot(1), itemEvent(2, reply("a1", "Hi")), { type: "ended" }]);
     const after = apply([snapshot(1)], { ...before, ended: false });

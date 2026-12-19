@@ -59,13 +59,29 @@ export const initialGuestStreamState: GuestStreamState = {
 const guestMessageIdOf = (item: OrchestrationV2TurnItem) =>
   item.type === "user_message" ? item.context?.guest?.guestMessageId : undefined;
 
-function withPendingFrom(
+/**
+ * A view's pending messages, and a message that arrives already sent: a guest who may send has
+ * no waiting state, and their message has no row while it queues behind running work.
+ */
+function withWaitingFrom(
   awaiting: ReadonlySet<GuestMessageId>,
+  state: GuestStreamState,
   view: GuestShareView,
 ): ReadonlySet<GuestMessageId> {
-  const pending = view.messages.filter((message) => message.status === "pending");
-  if (pending.every((message) => awaiting.has(message.id))) return awaiting;
-  return new Set([...awaiting, ...pending.map((message) => message.id)]);
+  const known = new Set(state.view?.messages.map((message) => message.id));
+  const placed = new Set(
+    state.projection?.visibleTurnItems.flatMap((row) => guestMessageIdOf(row.item) ?? []),
+  );
+  const waiting = view.messages.filter(
+    (message) =>
+      message.status === "pending" ||
+      (state.view !== null &&
+        message.status === "sent" &&
+        !known.has(message.id) &&
+        !placed.has(message.id)),
+  );
+  if (waiting.every((message) => awaiting.has(message.id))) return awaiting;
+  return new Set([...awaiting, ...waiting.map((message) => message.id)]);
 }
 
 /** A snapshot keeps each queued run's message, so a page opened while one waits learns of it. */
@@ -146,7 +162,7 @@ export function applyGuestStreamEvent(
       return {
         ...state,
         view: event.view,
-        awaitingRowIds: withPendingFrom(state.awaitingRowIds, event.view),
+        awaitingRowIds: withWaitingFrom(state.awaitingRowIds, state, event.view),
       };
     case "thread": {
       const next = applyThreadStreamItem(state, event.item);
