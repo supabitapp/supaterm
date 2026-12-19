@@ -3,8 +3,8 @@
 /**
  * `vp run screenshots:marketing [--skip-build] [--keep] [--out <file.webp>]` regenerates
  * apps/marketing/src/assets/app-desktop.webp; all state lives in a temp dir, never ~/.supaterm.
- * Only the production build draws the release art behind the sidebar header. Projection rows skip
- * the event log, so payloads are schema-decoded first and a schema change fails here, not at boot.
+ * Projection rows skip the event log, so payloads are schema-decoded first and a schema change
+ * fails here, not at boot.
  */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -840,7 +840,7 @@ function installChromium(): Promise<void> {
     NodePath.dirname(require.resolve("playwright-core/package.json")),
     "cli.js",
   );
-  return run(NodeProcess.execPath, [cli, "install", "chromium"]);
+  return run(NodeProcess.execPath, [cli, "install", "--only-shell", "chromium"]);
 }
 
 async function capture(page: Page, pairingUrl: string, environmentId: string): Promise<Buffer> {
@@ -852,8 +852,10 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   const lastReplyLine = HERO_THREAD.turns.at(-1)!.reply.trim().split("\n").at(-1)!;
   await page.getByText(lastReplyLine, { exact: true }).waitFor();
 
-  await page.getByRole("button", { name: "Open diff" }).last().click();
-  await page.getByText("Latest turn", { exact: true }).waitFor();
+  await page.keyboard.press("ControlOrMeta+d");
+  await page.getByRole("button", { name: /^Diff scope:/ }).click();
+  await page.getByRole("menuitemradio", { name: "Latest turn" }).click();
+  await page.getByRole("button", { name: "Diff scope: Latest turn" }).waitFor();
   // Opening the panel narrows the chat, but the timeline keeps the turn rail it
   // measured for the wide layout until the window resizes, so nudge the window.
   // Each size must reach a frame, or the two resizes cancel out unobserved.
@@ -872,17 +874,6 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   });
   await fileHeader.locator(":scope > [slot=header-prefix] button").click();
   await fileHeader.locator("[data-line]").first().waitFor();
-
-  await page
-    .locator("button[aria-expanded=false]", {
-      hasText: NodePath.posix.dirname(HERO_THREAD.diffFile),
-    })
-    .last()
-    .click();
-  await page
-    .getByText(NodePath.posix.basename(HERO_THREAD.diffFile), { exact: true })
-    .last()
-    .waitFor();
 
   // Toasts (provider update notices, for one) depend on the capturing machine.
   await page.addStyleTag({ content: '[data-slot="toast-viewport"] { display: none !important; }' });
@@ -938,7 +929,13 @@ async function main(): Promise<void> {
       deviceScaleFactor: 2,
       colorScheme: "dark",
     });
-    const png = await capture(await context.newPage(), startupPairingUrl, environmentId);
+    const page = await context.newPage();
+    const png = await capture(page, startupPairingUrl, environmentId).catch(async (error) => {
+      const failurePath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero-failure.png");
+      await page.screenshot({ path: failurePath }).catch(() => {});
+      NodeProcess.stderr.write(`Capture failed; the page at that moment is in ${failurePath}\n`);
+      throw error;
+    });
     // The full-quality PNG outlives the temp directory for PR before/after evidence.
     const pngPath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero.png");
     await NodeFSP.writeFile(pngPath, png);
