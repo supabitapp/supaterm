@@ -262,6 +262,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   );
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   const canGoBack = questionIndex > 0 && !isResponding;
+  const skip = (event: SyntheticEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!responseDisabled) onDismiss(prompt.requestId);
+  };
   const goBack = (event: SyntheticEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -340,24 +345,20 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           ) : null}
           <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
           {prompt.dismissible ? (
-            <ComposerBanner.Dismiss
-              render={<span role="button" tabIndex={0} />}
-              aria-label={gt`Dismiss question without answering`}
+            <Button
+              variant="ghost"
+              size="xs"
+              render={<span role="button" tabIndex={responseDisabled ? -1 : 0} />}
               title={gt`Dismiss question without answering`}
-              disabled={isResponding}
+              aria-disabled={responseDisabled}
               data-pending-user-input-dismiss
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
-              }}
+              onClick={skip}
               onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
+                if (event.key === "Enter" || event.key === " ") skip(event);
               }}
-            />
+            >
+              {gt`Skip`}
+            </Button>
           ) : null}
         </ComposerBanner.Actions>
       </CollapsibleTrigger>

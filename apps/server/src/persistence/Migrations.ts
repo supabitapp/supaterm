@@ -9,7 +9,6 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
-import { retirePlanMode } from "./retirePlanMode.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
@@ -18,9 +17,8 @@ import {
 
 /**
  * Entries from 137 on carry upstream's id and name, and upstream skips keep an
- * empty entry. Fork-only schema goes in ensureUnrecordedSchema. Never
- * edit, renumber, or remove a shipped entry: the migrator skips every id up to
- * the highest one a database recorded.
+ * empty entry. Never edit, renumber, or remove a shipped entry. The migrator
+ * skips every id up to the highest one a database recorded.
  */
 const migrationEntries = [
   [1, "Baseline", () => import("./Migrations/001_Baseline.ts")],
@@ -190,7 +188,8 @@ const migrationEntries = [
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
 
-// Startup screens warn before steps that scan or rewrite every turn item, event, or message.
+// Each of these scans or rewrites every turn item, event, or message. Startup screens warn
+// before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161,
 ]);
@@ -291,58 +290,9 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
   );
 });
 
-/**
- * Fork-only schema, kept out of the ledger so migration ids stay aligned with
- * upstream. Every statement must be safe to rerun on each startup.
- */
-export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_provider_turns_codex_native_id_idx
-    ON orchestration_v2_projection_provider_turns (
-      json_extract(payload_json, '$.nativeTurnRef.nativeId')
-    )
-    WHERE json_extract(payload_json, '$.nativeTurnRef.driver') = 'codex'
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_failed_error_idx
-    ON orchestration_v2_projection_turn_items(
-      thread_id, run_id, node_id, updated_at DESC, ordinal DESC, turn_item_id DESC
-    )
-    WHERE type = 'error' AND status = 'failed'
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_run_interrupt_idx
-    ON orchestration_v2_projection_turn_items(thread_id, run_id)
-    WHERE type = 'run_interrupt_request'
-  `;
-  const indexesEvents =
-    (yield* sql`
-      SELECT 1 FROM sqlite_master
-      WHERE type = 'index' AND name = 'idx_orchestration_events_sequence_aggregate'
-    `).length === 0 && (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
-  // The first build reads every event once. The desktop extends its readiness wait only between
-  // the migration start and finish lines, so a large history must not build silently.
-  if (indexesEvents) {
-    yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
-    yield* Effect.log("Indexing orchestration events for shell resume; this runs once");
-  }
-  // Shell resume groups a sequence range by aggregate. Covering it, without a predicate on
-  // the columns stored after the payload, keeps both the query and the first build off
-  // payload overflow pages.
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS idx_orchestration_events_sequence_aggregate
-    ON orchestration_events(sequence, aggregate_kind, stream_id)
-  `;
-  if (indexesEvents) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
-  yield* retirePlanMode();
-});
-
 const run = Migrator.make({});
 
 /**
- * Run all pending migrations, then create the schema kept out of the ledger.
- *
  * Creates the migrations tracking table (effect_sql_migrations) if it doesn't exist,
  * then runs any migrations with ID greater than the latest recorded migration.
  *
@@ -395,6 +345,5 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
-  yield* ensureUnrecordedSchema();
   return executedMigrations;
 });

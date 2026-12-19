@@ -114,6 +114,7 @@ const runtimeRequest = (
   kind: OrchestrationV2RuntimeRequest["kind"],
   responseCapability: OrchestrationV2RuntimeRequest["responseCapability"],
   createdAt: DateTime.Utc,
+  expiry?: Pick<OrchestrationV2RuntimeRequest, "questionExpiry" | "autoDismissPaused">,
 ): ProviderAdapter.ProviderAdapterEvent => ({
   type: "runtime_request.updated",
   driver: turn.driver,
@@ -126,6 +127,7 @@ const runtimeRequest = (
     kind,
     status: "pending",
     responseCapability,
+    ...expiry,
     createdAt,
     resolvedAt: null,
   },
@@ -334,7 +336,11 @@ export const ProviderEvents = {
 
   userInputRequest: (
     threadId: ThreadId,
-    input: { readonly id: string; readonly responseMode?: "live" | "message" },
+    input: {
+      readonly id: string;
+      readonly responseMode?: "live" | "message";
+      readonly expiry?: Pick<OrchestrationV2RuntimeRequest, "questionExpiry" | "autoDismissPaused">;
+    },
   ) =>
     builder(
       threadId,
@@ -352,7 +358,7 @@ export const ProviderEvents = {
         const itemId = TurnItemId.make(`item:${input.id}`);
         return {
           events: [
-            runtimeRequest(turn, requestId, "user_input", { type: "message" }, now),
+            runtimeRequest(turn, requestId, "user_input", { type: "message" }, now, input.expiry),
             {
               type: "turn_item.updated",
               driver: turn.driver,

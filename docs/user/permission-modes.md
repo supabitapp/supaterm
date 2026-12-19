@@ -14,7 +14,9 @@ Configure the default for new threads in **Settings → Threads → New threads 
 ## Approvals and questions
 
 - **Respond**: Approve or reject requests in the conversation. On web and desktop each request shows the full command or file list where the agent is waiting; on mobile it appears above the composer. Sending a message instead declines the waiting requests and redirects the agent.
-- **Questions**: Permission modes never stop an agent from asking clarifying questions. Unanswered Codex and Claude questions close after two minutes, with a warning in the final 20 seconds. Typing or selecting an option pauses the countdown. A closed question gets no answer; permission approvals keep waiting.
+- **Questions**: Permission modes never stop an agent from asking clarifying questions. Choose **Skip** to close a Claude or Codex question without sending an answer. Typing or selecting an option stops automatic dismissal. Permission approvals keep waiting.
+  - Claude waits by default. For scheduled tasks and turns started by an agent, set **Skip unanswered questions** in the Claude provider's settings to 5, 15, 30, or 60 minutes. Choose **Never** to turn the timeout off.
+  - Codex waits when it requires an answer. Otherwise, live questions close after two minutes. [Async questions](./providers-codex.md) stay open while Codex works.
 - **Subagents**: Approval requests from [subagents](./subagents.md) appear in the parent conversation with the subagent's name, so you can approve without switching threads.
 
 ## Remembering Supaterm tool approvals

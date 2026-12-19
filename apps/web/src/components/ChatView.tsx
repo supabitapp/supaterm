@@ -1789,6 +1789,7 @@ export default function ChatView(props: ChatViewProps) {
     activePendingIsResponding,
     respondingRequestIds,
     supportsQuestionAutoDismiss,
+    onQuestionAttachment,
     onRespondToApproval: onRespondToApprovalStable,
     onDismissUserInput: onDismissUserInputStable,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,
@@ -4633,6 +4634,7 @@ export default function ChatView(props: ChatViewProps) {
                                     queuedRunEdit.outbox.isEditing ? [] : pendingUserInputs
                                   }
                                   supportsQuestionAutoDismiss={supportsQuestionAutoDismiss}
+                                  onQuestionAttachment={onQuestionAttachment}
                                   activePendingIsResponding={activePendingIsResponding}
                                   respondingRequestIds={respondingRequestIds}
                                   runtimeMode={runtimeMode}

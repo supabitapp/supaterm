@@ -558,6 +558,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             canGroupThreads={rowPermissions.canGroupThreads}
             threadGroups={listedThreadGroups}
             hasQueuedMessages={item.hasQueuedMessages}
+            inWorkingShelf={item.inWorkingShelf}
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
             wokeAt={item.item.wokeAt}

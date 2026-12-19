@@ -6870,7 +6870,8 @@
   "07c684feedd0abad": "Anslut miljön igen för att läsa in terminalen.",
   "b93991e0f6be998a": ["Appen fortsätter att försöka automatiskt. ", ["error"]],
   "54dc64ded641cab5": "Använd kompatibla versioner av appen och servern för att ansluta.",
-  "c9f816d7067918ca": "Länka flera datorer",
+  "a8407ad2baaf4575": "Länka",
+  "ab5c60589dac7af4": ["Från ", ["source"]],
   "9a6eb2d330e82178": ["Länka från ", ["environment"]],
   "9a39c49efb0558f8": [
     "Det gick inte att kontrollera vilka datorer som redan är länkade, så ingen kan väljas: ",
@@ -6912,13 +6913,14 @@
   "b550d04490078bda": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
+  "c1bca9ffd214ed5b": ["Den här appen får inte läsa länkarna som ", ["label"], " har."],
+  "a038d8260417dab9": ["Det gick inte att läsa in länkar från ", ["source"]],
   "1c1929d5704758d3": "Länkade miljöer",
   "a491e89734f0d7b4": "Länkar fungerar bara åt ett håll. Lägg till en länk genom att nämna en annan dator med @ i en tråd och godkänna begäran.",
-  "20fbfc4bcd6c8d30": "Inga utgående länkar",
   "e0817800dcff657b": "Läser in länkade miljöer…",
-  "0f3e0a572a88bb25": ["Länkad från ", ["environments"], "."],
-  "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
+  "bfb1bb1181bcf5fe": "Länka två datorer så att agenter på den ena kan arbeta på den andra.",
   "7c2c9cb4b937d487": ["Länkar till ", ["environments"]],
+  "9426460c8884b2c5": ["Glöm länken från ", ["source"], " till ", ["target"]],
   "0c2beb684fd0c722": [["label"], " svarade inte"],
   "8e8484ee04af60dc": [
     "Återkalla ”Supaterm · …” under Delning och åtkomst på ",
@@ -6926,7 +6928,6 @@
     " för att avsluta sessionen där också."
   ],
   "135dc50eb50cd920": "Kunde inte glömma länken",
-  "6519071b9b999d8c": ["Glöm länken från ", ["source"], " till ", ["label"]],
   "4c3a326123ea9638": ["Glömma ", ["label"], "?"],
   "bb2a89b261c25020": [
     "Agenter på ",
@@ -6934,6 +6935,13 @@
     " förlorar åtkomsten till ",
     ["label"],
     ". Om måldatorn svarar avslutas även deras session där."
+  ],
+  "341610777983f4a1": [
+    "Agenter på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "c22a5d130df5596a": "Glöm",
   "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
@@ -10788,7 +10796,7 @@
   "5df4ae7aee07f400": "Nästa fråga",
   "8670def046a114d1": "Fäller ihop användarinmatning",
   "8c11569d8dc73d24": [["index"], " av ", ["count"]],
-  "fab1b6c87b210073": "Stäng utan att svara",
+  "c9b52596d9e065c0": "Hoppa över",
   "d6b5637818cf8693": "Välj alla som stämmer",
   "545e67cafc32dc6b": "Den här anslutningen kan inte skicka svar.",
   "98aac825980d3341": "Kunde inte kasta meddelandet",

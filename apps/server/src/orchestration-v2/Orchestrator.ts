@@ -28,6 +28,7 @@ import {
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   canAutoDismissUserInput,
+  canDismissUserInput,
   userInputAutoDismissAt,
   type ChatAttachment,
   linkOriginIsFenced,
@@ -13597,13 +13598,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
         ),
       );
-    if (request === undefined || !canAutoDismissUserInput(request)) {
+    if (request === undefined || !canDismissUserInput(request)) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
         cause: "This question no longer has an automatic dismissal timer.",
       });
     }
+    if (!canAutoDismissUserInput(request) || request.autoDismissPaused) return;
     const now = yield* DateTime.now;
     yield* emit(
       events,
@@ -13747,7 +13749,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "This question has already been answered.",
         });
       }
-      if (request.kind !== "user_input" || request.responseCapability.type !== "message") {
+      if (!canDismissUserInput(request)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -13761,6 +13763,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           threadId: command.threadId,
           requestId: command.requestId,
           decision: "cancel",
+          ...(request.responseCapability.type === "live" ? { answers: {} } : {}),
         },
         events,
         effects,
@@ -19030,6 +19033,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           isUnobservedAcknowledgement(command) ||
           command.type === "thread.background-work.settle" ||
           command.type === "thread.user-input.auto-dismiss" ||
+          command.type === "thread.user-input.auto-dismiss.pause" ||
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.

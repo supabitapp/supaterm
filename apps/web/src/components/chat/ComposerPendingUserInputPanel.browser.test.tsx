@@ -16,7 +16,7 @@ const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId
 const prompt: PendingUserInput = {
   requestId: RuntimeRequestId.make("question-shortcuts"),
   createdAt: "2026-10-31T00:00:00.000Z",
-  dismissible: false,
+  dismissible: true,
   responseCapability: "live",
   questions: [
     {
@@ -29,7 +29,10 @@ const prompt: PendingUserInput = {
   ],
 };
 
-function panel(onToggleOption: (questionId: string, optionValue: string) => boolean) {
+function panel(
+  onToggleOption: (questionId: string, optionValue: string) => boolean,
+  onDismiss = vi.fn(),
+) {
   return (
     <ComposerPendingUserInputPanel
       pendingUserInputs={[prompt]}
@@ -41,10 +44,19 @@ function panel(onToggleOption: (questionId: string, optionValue: string) => bool
       onToggleOption={onToggleOption}
       onAdvance={vi.fn()}
       onPrevious={vi.fn()}
-      onDismiss={vi.fn()}
+      onDismiss={onDismiss}
     />
   );
 }
+
+it("skips a live question without selecting an option", async () => {
+  const onDismiss = vi.fn();
+  const toggle = vi.fn();
+  await using screen = await render(panel(toggle, onDismiss));
+  await userEvent.click(screen.getByRole("button", { name: "Skip" }));
+  expect(onDismiss).toHaveBeenCalledExactlyOnceWith(prompt.requestId);
+  expect(toggle).not.toHaveBeenCalled();
+});
 
 it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
   { focus: "a page button", control: <button type="button" aria-label="Focused" />, toggles: true },

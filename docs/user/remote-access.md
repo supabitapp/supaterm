@@ -104,9 +104,9 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 Link two machines, such as your laptop and a VPS, so agents on one can launch, message, wait on, and stop threads on the other, answer their questions, and manage its queues, projects, and scheduled tasks.
 
-1. On web and desktop, open **Settings → Environments**. Choose **Link** in the list, or switch to **Map** and drag from one machine's **+** to another. If prompted, pick the machine whose agents will send the work. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there. On mobile, expand the machine that will send the work under **Linked environments**, then choose **Link several machines**.
-2. Pick the access level. Choose **Also link back** if agents need access in both directions, or **Link several…** to link multiple machines from one source.
-3. From a terminal, run `supaterm environment link <address> --pairing-code <code> --access <mode>`, or `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
+- On **web and desktop**, open **Settings → Environments**. Choose **Link** in the list, or switch to **Map** and drag from one machine's **+** to another. If prompted, pick the machine whose agents will send the work. Pick the access level and choose **Also link back** for access in both directions. Use **Link several…** for multiple destinations. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there.
+- On **mobile**, open **Settings → Environments** and tap **Link** beside **Linked environments**. If prompted, choose the machine whose agents will send the work. Select one or more destinations, pick the access level, then confirm. For access in both directions, repeat with the other machine as the source.
+- From a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`, or `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
 
 Update both machines first: older versions refuse links unless **Labs → Linked environments** is on. The pairing code is the target machine's consent. Links go one way and expire after 30 days unused.
 

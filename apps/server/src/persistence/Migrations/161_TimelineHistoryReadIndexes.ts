@@ -1,11 +1,14 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { completeLegacyUpgrade } from "./completeLegacyUpgrade.ts";
+
 /**
  * Two-level ordinal bucket counts (`>> 10` fine, `>> 26` coarse, matching `ProjectionStore.ts`)
  * and a covering run-attempt index for bounded history pagination reads.
  */
 export default Effect.gen(function* () {
+  yield* completeLegacyUpgrade;
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`

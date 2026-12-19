@@ -772,6 +772,7 @@ export function HomeScreen(props: HomeScreenProps) {
         canGroupThreads={rowPermissions.canGroupThreads}
         threadGroups={listedThreadGroups}
         hasQueuedMessages={item.hasQueuedMessages}
+        inWorkingShelf={item.inWorkingShelf}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}

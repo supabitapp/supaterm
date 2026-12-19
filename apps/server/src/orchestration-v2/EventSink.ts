@@ -1,5 +1,6 @@
 import {
   CommandId,
+  survivesProviderTurn,
   type OrchestrationV2Run,
   OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderThread,
@@ -432,7 +433,7 @@ const layerBase: Layer.Layer<
             current?.status !== "pending" ||
             current.kind !== event.payload.kind ||
             current.providerTurnId !== event.payload.providerTurnId ||
-            current.responseCapability.type === "message"
+            survivesProviderTurn(current)
           ) {
             staleRequests.add(event.payload.id);
             staleNodes.add(event.payload.nodeId);

@@ -6906,7 +6906,8 @@
   "07c684feedd0abad": "Vuelve a conectar el entorno para cargar la terminal.",
   "b93991e0f6be998a": ["La app seguirá reintentándolo automáticamente. ", ["error"]],
   "54dc64ded641cab5": "Usa versiones compatibles de la app y el servidor para conectarte.",
-  "c9f816d7067918ca": "Vincular varias máquinas",
+  "a8407ad2baaf4575": "Vincular",
+  "ab5c60589dac7af4": ["Desde ", ["source"]],
   "9a6eb2d330e82178": ["Vincular desde ", ["environment"]],
   "9a39c49efb0558f8": [
     "No se pudo comprobar qué máquinas ya están vinculadas, así que no se puede elegir ninguna: ",
@@ -6948,13 +6949,14 @@
   "b550d04490078bda": "Así los agentes de aquí podrán iniciar hilos en cada máquina que elijas, enviarles mensajes y esperarlos. Cada vínculo aparece en Clientes autorizados, en Compartir y acceso de esa máquina, donde se puede revocar.",
   "c2553b323479499a": "Esta app no conoce otras máquinas. Añádelas primero en Entornos.",
   "03860d65c4052ab5": "Comprobando qué máquinas ya están vinculadas…",
+  "c1bca9ffd214ed5b": ["Esta app no tiene permiso para leer los vínculos de ", ["label"], "."],
+  "a038d8260417dab9": ["No se pudieron cargar los enlaces de ", ["source"]],
   "1c1929d5704758d3": "Entornos vinculados",
   "a491e89734f0d7b4": "Los vínculos son unidireccionales. Para añadir uno, menciona otra máquina con @ en un hilo y aprueba la solicitud.",
-  "20fbfc4bcd6c8d30": "Sin vínculos salientes",
   "e0817800dcff657b": "Cargando entornos vinculados…",
-  "0f3e0a572a88bb25": ["Vinculado desde ", ["environments"], "."],
-  "6ae265d3fb660da8": "No se pudieron cargar los entornos vinculados",
+  "bfb1bb1181bcf5fe": "Enlaza dos equipos para que los agentes de uno puedan trabajar en el otro.",
   "7c2c9cb4b937d487": ["Vínculos a ", ["environments"]],
+  "9426460c8884b2c5": ["Olvidar el enlace de ", ["source"], " a ", ["target"]],
   "0c2beb684fd0c722": [["label"], " no respondió"],
   "8e8484ee04af60dc": [
     "Revoca \"Supaterm · …\" en Compartir y acceso de ",
@@ -6962,7 +6964,6 @@
     " para terminar también allí la sesión."
   ],
   "135dc50eb50cd920": "No se pudo olvidar el vínculo",
-  "6519071b9b999d8c": ["Olvidar el vínculo de ", ["source"], " a ", ["label"]],
   "4c3a326123ea9638": ["¿Olvidar ", ["label"], "?"],
   "bb2a89b261c25020": [
     "Los agentes de ",
@@ -6970,6 +6971,13 @@
     " perderán el acceso a ",
     ["label"],
     ". Si la máquina de destino responde, también se cerrará la sesión allí."
+  ],
+  "341610777983f4a1": [
+    "Agentes en ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "c22a5d130df5596a": "Olvidar",
   "4c6b2d924da2c94d": "Aún no hay entornos conectados.",
@@ -10864,7 +10872,7 @@
   "5df4ae7aee07f400": "Siguiente pregunta",
   "8670def046a114d1": "Contrae la entrada del usuario",
   "8c11569d8dc73d24": [["index"], " de ", ["count"]],
-  "fab1b6c87b210073": "Descartar sin responder",
+  "c9b52596d9e065c0": "Omitir",
   "d6b5637818cf8693": "Selecciona todas las opciones que correspondan",
   "545e67cafc32dc6b": "Esta conexión no puede enviar respuestas.",
   "98aac825980d3341": "No se pudo descartar el mensaje",

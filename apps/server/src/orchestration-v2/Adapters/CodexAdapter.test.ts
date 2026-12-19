@@ -2187,7 +2187,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
   );
 
   it.effect(
-    "keeps an asynchronous Codex question actionable after completion and reports billed usage",
+    "marks an asynchronous Codex question for turn-end cleanup and reports billed usage",
     () =>
       Effect.gen(function* () {
         const usage = {
@@ -2228,6 +2228,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         assert.lengthOf(requests, 1);
         assert.equal(requests[0]?.status, "pending");
         assert.deepEqual(requests[0]?.responseCapability, { type: "message" });
+        assert.equal(requests[0]?.questionExpiry, "turnEnd");
         const questionItem = harness.turnItems().find((item) => item.type === "user_input_request");
         assert.equal(questionItem?.type, "user_input_request");
         if (questionItem?.type === "user_input_request") {
@@ -2263,42 +2264,48 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("returns a Codex question's answer under its native question id", () =>
-    Effect.gen(function* () {
-      let answerPayload: unknown;
-      const { harness, thread } = yield* openCodexHarness({
-        scenario: "question-native-id",
-        client: {
-          onTurnStart: ({ threadId, turnId, controller }) =>
-            Effect.gen(function* () {
-              answerPayload = yield* controller.sendServerRequest("item/tool/requestUserInput", {
-                threadId,
-                turnId,
-                itemId: "question-id-item",
-                isBlocking: true,
-                questions: [
-                  {
-                    id: " choice ",
-                    header: "Choice",
-                    question: "Which option?",
-                    options: [{ label: "A", description: "Option A" }],
-                  },
-                ],
-              });
-              yield* controller.completeTurn({ threadId, turnId, status: "completed" });
-            }),
-        },
-      });
-      const turn = yield* thread.startTurn("Pick one.");
-      const request = yield* turn.awaitRequest();
-      const questionItem = harness.turnItems().find((item) => item.type === "user_input_request");
-      assert.equal(questionItem?.type, "user_input_request");
-      const publishedId =
-        questionItem?.type === "user_input_request" ? questionItem.questions[0]!.id : "";
-      yield* turn.respond({ requestId: request.id, answers: { [publishedId]: ["A"] } });
-      yield* turn.awaitTerminal();
-      assert.deepEqual(answerPayload, { answers: { " choice ": { answers: ["A"] } } });
-    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  it.effect.each([true, false])(
+    "returns the native question id and respects isBlocking=%s",
+    (isBlocking) =>
+      Effect.gen(function* () {
+        let answerPayload: unknown;
+        const { harness, thread } = yield* openCodexHarness({
+          scenario: "question-native-id",
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                answerPayload = yield* controller.sendServerRequest("item/tool/requestUserInput", {
+                  threadId,
+                  turnId,
+                  itemId: "question-id-item",
+                  isBlocking,
+                  questions: [
+                    {
+                      id: " choice ",
+                      header: "Choice",
+                      question: "Which option?",
+                      options: [{ label: "A", description: "Option A" }],
+                    },
+                  ],
+                });
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+          },
+        });
+        const turn = yield* thread.startTurn("Pick one.");
+        const request = yield* turn.awaitRequest();
+        assert.deepEqual(
+          request.questionExpiry,
+          isBlocking ? "never" : { atMs: DateTime.toEpochMillis(request.createdAt) + 120_000 },
+        );
+        const questionItem = harness.turnItems().find((item) => item.type === "user_input_request");
+        assert.equal(questionItem?.type, "user_input_request");
+        const publishedId =
+          questionItem?.type === "user_input_request" ? questionItem.questions[0]!.id : "";
+        yield* turn.respond({ requestId: request.id, answers: { [publishedId]: ["A"] } });
+        yield* turn.awaitTerminal();
+        assert.deepEqual(answerPayload, { answers: { " choice ": { answers: ["A"] } } });
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("signs a Codex MCP server in only while it isn't connected in the thread", () =>

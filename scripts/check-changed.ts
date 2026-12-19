@@ -307,6 +307,14 @@ const nodeTests = [...tests].filter((file) =>
 );
 const vitestTests = [...tests].filter((file) => !nodeTests.includes(file));
 
+const { browser = [], other = [] } = Object.groupBy(vitestTests, (file) =>
+  NodePath.matchesGlob(file, "apps/web/src/**/*.browser.test.{ts,tsx}") ? "browser" : "other",
+);
+const otherTests = other.length > 0 && {
+  name: `test (${other.length} files)`,
+  args: ["test", "run", "--passWithNoTests", ...other],
+};
+
 // knip:check cannot be scoped to a package. Any code change can leave a file,
 // export, or dependency unused (removing the last import of a helper does), so
 // it runs whenever code or a manifest changes.
@@ -333,6 +341,10 @@ type StepResult = { readonly outcome: Outcome; readonly output: Buffer };
 // Its own process group, so a timeout kills every process the step started.
 const spawnStep = (command: string, args: ReadonlyArray<string>, cwd: string, deadline: number) =>
   new Promise<StepResult>((resolve) => {
+    if (performance.now() >= deadline) {
+      resolve({ outcome: "TIMEOUT", output: Buffer.alloc(0) });
+      return;
+    }
     const output: Array<Buffer> = [];
     const child = NodeChildProcess.spawn(command, args, { cwd, env, detached: true });
     const timer = setTimeout(
@@ -479,11 +491,13 @@ const steps = [
     name: "astro check",
     args: ["run", "--filter", "@supaterm/marketing", "typecheck"],
   },
-  // From the repo root, the root vite.config.ts hands each file to its package's config.
-  vitestTests.length > 0 && {
-    name: `test (${vitestTests.length} files)`,
-    args: ["test", "run", "--passWithNoTests", ...vitestTests],
-  },
+  browser.length > 0
+    ? {
+        name: `browser tests (${browser.length})`,
+        args: ["test", "run", "--passWithNoTests", ...browser],
+        next: otherTests,
+      }
+    : otherTests,
   nodeTests.length > 0 && {
     name: `test (${nodeTests.length} node:test files)`,
     command: "node",
@@ -492,9 +506,8 @@ const steps = [
   compilerCoverage,
 ].filter((step) => step !== false);
 
-const runStep = async (step: (typeof steps)[number]) => {
+const runStep = async (step: (typeof steps)[number], deadline: number) => {
   const started = performance.now();
-  const deadline = started + timeoutSeconds * 1000;
   const { outcome, output } =
     "run" in step
       ? await step.run(deadline)
@@ -507,7 +520,7 @@ const runStep = async (step: (typeof steps)[number]) => {
         );
   const time =
     outcome === "TIMEOUT"
-      ? `killed after ${timeoutSeconds}s`
+      ? `reached ${timeoutSeconds}s limit`
       : `${((performance.now() - started) / 1000).toFixed(1)}s`;
   console.log(`\n> vp ${step.name}  ${outcome}  ${time}`);
   if (output.length > 0) process.stdout.write(output);
@@ -531,7 +544,12 @@ const runWithinBudget = (step: (typeof steps)[number]) => {
     waiting.push({ slots, start });
     admit();
   })
-    .then(() => runStep(step))
+    .then(async () => {
+      const deadline = performance.now() + timeoutSeconds * 1000;
+      const first = await runStep(step, deadline);
+      if (!("next" in step) || !step.next || first.outcome === "TIMEOUT") return [first];
+      return [first, await runStep(step.next, deadline)];
+    })
     .finally(() => {
       freeSlots += slots;
       admit();
@@ -541,7 +559,7 @@ const runWithinBudget = (step: (typeof steps)[number]) => {
 // Vitest runs started together race to rebuild node_modules/.vitest-cache after
 // an install (ENOTEMPTY), so they run one after another.
 let previousVitest: Promise<unknown> = Promise.resolve();
-const results = await Promise.all(
+const groups = await Promise.all(
   steps.map((step) => {
     if (!("args" in step) || step.args[0] !== "test") return runWithinBudget(step);
     const result = previousVitest.then(() => runWithinBudget(step));
@@ -550,14 +568,14 @@ const results = await Promise.all(
   }),
 );
 
+const results = groups.flat();
 const summary = ["check:changed summary"];
 for (const result of results) {
   summary.push(`  ${result.outcome}  ${result.name}  ${result.time}`);
 }
 if (results.some((result) => result.outcome === "TIMEOUT")) {
   summary.push(
-    `  TIMEOUT: ran past ${timeoutSeconds}s and was killed; this is not a check failure. ` +
-      "Raise --timeout or lower --concurrency.",
+    `  TIMEOUT: reached the ${timeoutSeconds}s limit. Raise --timeout or lower --concurrency.`,
   );
 }
 const ciOnly = [

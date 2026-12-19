@@ -6891,7 +6891,8 @@
   "07c684feedd0abad": "Reconecte o ambiente para carregar o terminal.",
   "b93991e0f6be998a": ["O app continuará tentando automaticamente. ", ["error"]],
   "54dc64ded641cab5": "Use versões compatíveis do app e do servidor para conectar.",
-  "c9f816d7067918ca": "Vincular várias máquinas",
+  "a8407ad2baaf4575": "Vincular",
+  "ab5c60589dac7af4": ["A partir de ", ["source"]],
   "9a6eb2d330e82178": ["Vincular a partir de ", ["environment"]],
   "9a39c49efb0558f8": [
     "Não foi possível verificar quais máquinas já estão vinculadas, então nenhuma pode ser escolhida: ",
@@ -6932,13 +6933,14 @@
   "b550d04490078bda": "Os agentes daqui poderão então iniciar threads em cada máquina escolhida, enviar mensagens e aguardá-las. Cada vínculo aparece em Clientes autorizados em Compartilhamento e acesso da respectiva máquina, onde pode ser revogado.",
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
+  "c1bca9ffd214ed5b": ["Este app não tem permissão para ler os vínculos de ", ["label"], "."],
+  "a038d8260417dab9": ["Não foi possível carregar os vínculos de ", ["source"]],
   "1c1929d5704758d3": "Ambientes vinculados",
   "a491e89734f0d7b4": "Os vínculos funcionam em uma só direção. Para adicionar um, mencione outra máquina com @ em uma conversa e aprove a solicitação.",
-  "20fbfc4bcd6c8d30": "Nenhum vínculo de saída",
   "e0817800dcff657b": "Carregando ambientes vinculados…",
-  "0f3e0a572a88bb25": ["Vinculado a partir de ", ["environments"], "."],
-  "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
+  "bfb1bb1181bcf5fe": "Vincule duas máquinas para que os agentes de uma possam trabalhar na outra.",
   "7c2c9cb4b937d487": ["Vínculos para ", ["environments"]],
+  "9426460c8884b2c5": ["Esquecer vínculo de ", ["source"], " para ", ["target"]],
   "0c2beb684fd0c722": [["label"], " não respondeu"],
   "8e8484ee04af60dc": [
     "Revogue \"Supaterm · …\" em Compartilhamento e acesso de ",
@@ -6946,7 +6948,6 @@
     " para encerrar a sessão lá também."
   ],
   "135dc50eb50cd920": "Não foi possível esquecer o vínculo",
-  "6519071b9b999d8c": ["Esquecer vínculo de ", ["source"], " para ", ["label"]],
   "4c3a326123ea9638": ["Esquecer ", ["label"], "?"],
   "bb2a89b261c25020": [
     "Os agentes em ",
@@ -6954,6 +6955,13 @@
     " perderão o acesso a ",
     ["label"],
     ". Se a máquina de destino responder, a sessão deles lá também será encerrada."
+  ],
+  "341610777983f4a1": [
+    "Agentes em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "c22a5d130df5596a": "Esquecer",
   "4c6b2d924da2c94d": "Nenhum ambiente conectado ainda.",
@@ -10853,7 +10861,7 @@
   "5df4ae7aee07f400": "Próxima pergunta",
   "8670def046a114d1": "Recolhe a entrada do usuário",
   "8c11569d8dc73d24": [["index"], " de ", ["count"]],
-  "fab1b6c87b210073": "Dispensar sem responder",
+  "c9b52596d9e065c0": "Pular",
   "d6b5637818cf8693": "Selecione todas as opções aplicáveis",
   "545e67cafc32dc6b": "Esta conexão não pode enviar respostas.",
   "98aac825980d3341": "Não foi possível descartar a mensagem",

@@ -1,3 +1,5 @@
+import { useFocusEffect } from "@react-navigation/native";
+import { AppState } from "react-native";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
@@ -5,8 +7,11 @@ import {
   supportsLinkedThreadReads,
   supportsPeerLinks,
 } from "@supaterm/client-runtime/link-request";
-import { createPeerLinkEnvironmentAtoms } from "@supaterm/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@supaterm/contracts";
+import {
+  createPeerLinkEnvironmentAtoms,
+  peerLinkListState,
+} from "@supaterm/client-runtime/state/peerLinks";
+import { AuthAccessReadScope, type EnvironmentId } from "@supaterm/contracts";
 import { hasThreadLinks, threadLinkRefs } from "@supaterm/shared/threadLinks";
 import { Atom } from "effect/reactivity";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
@@ -15,12 +20,55 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironments } from "./environments";
 import {
   connectedEnvironmentIdsAtom,
+  environmentActionLabelsAtom,
   environmentIdentitiesAtom,
   environmentPresentations,
 } from "./presentation";
 import { useEnvironmentQuery } from "./query";
+import { environmentSession, sessionHasScope } from "./session";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
+
+const linkListsAtom = Atom.make((get) => {
+  const presentationById = get(environmentPresentations.presentationsAtom);
+  const actionLabels = get(environmentActionLabelsAtom);
+  const labels = new Map<EnvironmentId, string>();
+  const hosts = [...presentationById].flatMap(([environmentId, host]) => {
+    const label = actionLabels.get(environmentId) ?? host.entry.target.label;
+    labels.set(environmentId, label);
+    if (host.connection.phase !== "connected" || !supportsPeerLinks(host.serverConfig)) return [];
+    const session = get(environmentSession.sessionStateAtom(environmentId));
+    const list = sessionHasScope(session, AuthAccessReadScope)
+      ? peerLinkEnvironment.list({ environmentId, input: {} })
+      : undefined;
+    return [
+      {
+        source: { environmentId, label, serverConfig: host.serverConfig },
+        canLink: get(peerLinkEnvironment.link.permissionAtom(environmentId)),
+        list,
+        outgoing: peerLinkListState(session, list && get(list)),
+      },
+    ];
+  });
+  return { hosts, labels };
+}).pipe(Atom.withLabel("mobile-peer-links:lists"));
+
+export function usePeerLinkLists() {
+  const registry = useContext(RegistryContext);
+  useFocusEffect(() => {
+    const refresh = () => {
+      for (const { list } of registry.get(linkListsAtom).hosts) {
+        if (list && !registry.get(list).waiting) registry.refresh(list);
+      }
+    };
+    refresh();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => subscription.remove();
+  });
+  return useAtomValue(linkListsAtom);
+}
 
 type PeerLinkSupport = "none" | "list" | "names";
 

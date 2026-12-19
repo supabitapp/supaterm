@@ -1,4 +1,4 @@
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkBatchBlockLabel,
   linkBatchCandidates,
@@ -24,12 +24,13 @@ import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSym
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
-import { ListRowSeparator } from "../../components/ui/ListSection";
+import { Menu } from "../../components/ui/Menu";
 import { Sheet } from "../../components/ui/Sheet";
+import type { EnvironmentPresentation } from "../../state/environments";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
+import { environmentActionLabelsAtom } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -39,22 +40,64 @@ import { LINK_ACCESS_CHOICES } from "../threads/thread-settings-options";
 const NO_MACHINES: ReadonlySet<EnvironmentId> = new Set();
 const NO_OUTCOMES: ReadonlyMap<EnvironmentId, LinkBatchOutcome> = new Map();
 
-export function LinkSeveralEnvironmentsAction(props: {
-  readonly environmentId: EnvironmentId;
-  readonly environmentLabel: string;
+export function LinkEnvironmentsAction({
+  sources,
+}: {
+  readonly sources: ReadonlyArray<Pick<EnvironmentPresentation, "environmentId" | "label">>;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  const [sourceId, setSourceId] = useState<EnvironmentId | null>(null);
+  const source = sources.find((host) => host.environmentId === sourceId);
+  if (sourceId !== null && !source) setSourceId(null);
+  const only = sources.length === 1 ? sources[0] : undefined;
+  const label = gt({ context: "verb, links an environment" })`Link`;
+  const button = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      pointerEvents={only ? "auto" : "none"}
+      onPress={() => {
+        if (only) setSourceId(only.environmentId);
+      }}
+      className="min-h-[48px] min-w-[48px] flex-row items-center justify-center gap-1 px-4 active:opacity-60"
+    >
+      <SymbolView name="plus" size={14} weight="medium" tintColorClassName="accent-primary-text" />
+      <Text textRole="footnote" className="font-supaterm-medium text-primary-text">
+        {label}
+      </Text>
+    </Pressable>
+  );
   return (
     <>
-      <ListRowSeparator hasLeading />
-      <ListActionRow
-        icon="plus"
-        label={gt`Link several machines`}
-        accessibilityHint={gt`Link from ${{ environment: props.environmentLabel }}`}
-        onPress={() => setOpen(true)}
-      />
-      {open ? <LinkSeveralSheet {...props} onClose={() => setOpen(false)} /> : null}
+      {only ? (
+        button
+      ) : (
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          actions={sources.map((host) => ({
+            id: host.environmentId,
+            title: gt({
+              context: "menu item: choose the source of an environment link",
+            })`From ${{ source: host.label }}`,
+          }))}
+          onPressAction={({ nativeEvent }) => {
+            const picked = sources.find((host) => host.environmentId === nativeEvent.event);
+            if (picked) setSourceId(picked.environmentId);
+          }}
+        >
+          {button}
+        </Menu>
+      )}
+      {source ? (
+        <LinkSeveralSheet
+          key={source.environmentId}
+          environmentId={source.environmentId}
+          environmentLabel={source.label}
+          onClose={() => setSourceId(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -68,6 +111,7 @@ function LinkSeveralSheet(props: {
   const m = useMessages();
   const registry = useContext(RegistryContext);
   const insets = useSafeAreaInsets();
+  const actionLabels = useAtomValue(environmentActionLabelsAtom);
   const machines = useLinkableMachines(props.environmentId, true);
   const links = useEnvironmentQuery(
     peerLinkEnvironment.list({ environmentId: props.environmentId, input: {} }),
@@ -137,9 +181,11 @@ function LinkSeveralSheet(props: {
     setSelected(new Set(linkBatchSummary(results).failed));
   };
 
+  const sourceTitle = gt`Link from ${{ environment: props.environmentLabel }}`;
+  const showSourceInBody = actionLabels.has(props.environmentId);
   return (
     <Sheet
-      title={gt`Link from ${{ environment: props.environmentLabel }}`}
+      title={showSourceInBody ? gt`Linked environments` : sourceTitle}
       onClose={props.onClose}
       dismissDisabled={busy}
     >
@@ -150,6 +196,11 @@ function LinkSeveralSheet(props: {
         contentContainerClassName="gap-5 p-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
+        {showSourceInBody ? (
+          <Text textRole="body" className="font-supaterm-semibold">
+            {sourceTitle}
+          </Text>
+        ) : null}
         <Text className="font-sans text-sm leading-5 text-foreground-muted">
           <T>
             Agents here can then launch, message and wait on threads on each machine you pick. Each
@@ -189,6 +240,7 @@ function LinkSeveralSheet(props: {
             <SettingsSection title={gt`Machines`}>
               {candidates.map(({ machine, blocked }, index) => {
                 const id = machine.environmentId;
+                const label = actionLabels.get(id) ?? machine.label;
                 const outcome = outcomes.get(id);
                 const available = blocked === null && outcome?.kind !== "linked";
                 const checked = available && selected.has(id);
@@ -205,7 +257,7 @@ function LinkSeveralSheet(props: {
                   <Pressable
                     key={id}
                     accessibilityRole="checkbox"
-                    accessibilityLabel={machine.label}
+                    accessibilityLabel={label}
                     accessibilityHint={status ?? undefined}
                     accessibilityState={{ checked, disabled: busy || !available }}
                     className={
@@ -228,9 +280,8 @@ function LinkSeveralSheet(props: {
                             ? "text-lg text-foreground android:text-base"
                             : "text-lg text-foreground-muted android:text-base"
                         }
-                        numberOfLines={1}
                       >
-                        {machine.label}
+                        {label}
                       </Text>
                       {status === null ? null : (
                         <Text
