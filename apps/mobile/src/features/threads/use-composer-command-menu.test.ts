@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { composerMenuLayout } from "./composerMenuLayout";
 import { ProviderDriverKind, type ServerConfig } from "@supaterm/contracts";
 
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
@@ -30,6 +31,15 @@ import {
   detectComposerMenuTrigger,
   resolveComposerCommandSelection,
 } from "./use-composer-command-menu";
+
+it("makes room for three command rows and restores the image strip when the menu closes", () => {
+  const cramped = composerMenuLayout(134, "images");
+  expect(cramped.stackImages).toBe(true);
+  expect(cramped.editorMaxHeight).toBe(74);
+  expect(composerMenuLayout(214, "images").stackImages).toBe(false);
+  expect(composerMenuLayout(134, "strip").stackImages).toBe(false);
+  expect(composerMenuLayout(null, "images")).toEqual({ stackImages: false, editorMaxHeight: 160 });
+});
 
 describe("detectComposerMenuTrigger", () => {
   it.each([

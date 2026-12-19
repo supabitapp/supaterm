@@ -79,6 +79,7 @@ import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
+  ComposerImageStack,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ComposerSurface, useCompactComposerMetrics } from "../../components/ComposerSurface";
@@ -87,6 +88,7 @@ import { fileRoutePathSegments } from "../files/filePath";
 import { ComposerActionButton, ComposerToolbarRow } from "../../components/ComposerToolbar";
 import {
   composerStripAttachments,
+  isComposerImageAttachment,
   type DraftComposerFileAttachment,
   type ComposerMediaSource,
 } from "../../lib/composerImages";
@@ -113,7 +115,13 @@ import {
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
-import { COMMAND_MENU_MIN_HEIGHT, ComposerCommandPopover } from "./ComposerCommandPopover";
+import { ComposerCommandPopover } from "./ComposerCommandPopover";
+import {
+  ATTACHMENT_GAP,
+  ATTACHMENT_SIZE,
+  EDITOR_MIN_HEIGHT,
+  composerMenuLayout,
+} from "./composerMenuLayout";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -158,11 +166,6 @@ function collapsedEditorInset(text: ScaledTextRole): number {
   return Math.max(0, Math.round(COLLAPSED_EDITOR_DEFAULT_INSET - shift));
 }
 
-const EDITOR_MIN_HEIGHT = 72;
-const EDITOR_MAX_HEIGHT = 160;
-const ATTACHMENT_SIZE = 72;
-const ATTACHMENT_GAP = 10;
-const ATTACHMENT_STRIP_HEIGHT = ATTACHMENT_SIZE + ATTACHMENT_GAP;
 const EXPANDED_VERTICAL_PADDING = 40;
 export const COMPOSER_EXPANDED_CHROME =
   EDITOR_MIN_HEIGHT + composerDictationToolbarHeight(false) + EXPANDED_VERTICAL_PADDING;
@@ -625,18 +628,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
-  const extraHeight =
-    props.composerViewportHeight - COMPOSER_EXPANDED_CHROME - COMMAND_MENU_MIN_HEIGHT;
   const hasAttachments = stripAttachments.length > 0 || pendingNativeImageCount > 0;
-  const showAttachmentStrip =
-    isExpanded && hasAttachments && (!isCommandMenuOpen || extraHeight >= ATTACHMENT_STRIP_HEIGHT);
-  const editorGrowth = Math.max(
-    0,
-    extraHeight - (showAttachmentStrip ? ATTACHMENT_STRIP_HEIGHT : 0),
+  const { stackImages, editorMaxHeight } = composerMenuLayout(
+    isCommandMenuOpen && isExpanded
+      ? props.composerViewportHeight - COMPOSER_EXPANDED_CHROME
+      : null,
+    !hasAttachments
+      ? "none"
+      : pendingNativeImageCount === 0 &&
+          attachmentBlockReason === null &&
+          stripAttachments.every(isComposerImageAttachment)
+        ? "images"
+        : "strip",
   );
-  const editorMaxHeight = isCommandMenuOpen
-    ? Math.min(EDITOR_MAX_HEIGHT, EDITOR_MIN_HEIGHT + editorGrowth)
-    : EDITOR_MAX_HEIGHT;
   const dictationError =
     voiceInput.state.phase === "error" &&
     (!isCommandMenuOpen || voiceInput.state.errorCode !== "no-speech") ? (
@@ -894,7 +898,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         className={
           Platform.OS === "android"
             ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+            : isCommandMenuOpen
+              ? "absolute inset-0 bg-screen"
+              : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
         }
         pointerEvents="none"
       />
@@ -999,7 +1005,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               />
             </Animated.View>
           ) : null}
-          {showAttachmentStrip ? (
+          {isExpanded && hasAttachments && !stackImages ? (
             <Animated.View
               className="px-[14px]"
               style={{ paddingBottom: ATTACHMENT_GAP }}
@@ -1202,7 +1208,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }}
               />
             </Animated.View>
-            {!showAttachmentStrip && stripAttachments.length > 0 ? (
+            {stackImages ? (
+              <ComposerImageStack
+                environmentId={props.environmentId}
+                attachments={stripAttachments}
+                onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
+              />
+            ) : !isExpanded && stripAttachments.length > 0 ? (
               <View className="flex-row gap-1 pl-1">
                 {stripAttachments.slice(0, 3).map((attachment) => (
                   <ComposerAttachmentThumbnail

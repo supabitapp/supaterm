@@ -16,6 +16,7 @@ import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
 
+import { COMMAND_ROW_HEIGHT } from "./composerMenuLayout";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { PROVIDER_CHIP_ICONS } from "../../lib/providerChipIcons.generated";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -157,9 +158,6 @@ function emptyText(
   }
 }
 
-const ROW_HEIGHT = 44;
-export const COMMAND_MENU_MIN_HEIGHT = 3 * ROW_HEIGHT;
-
 const CommandRow = memo(function CommandRow(props: {
   readonly item: ComposerCommandItem;
   readonly onPress: () => void;
@@ -175,7 +173,7 @@ const CommandRow = memo(function CommandRow(props: {
       onPress={props.onPress}
       className="flex-row items-center gap-2.5 border-border px-3.5 py-2 active:opacity-60"
       style={{
-        minHeight: ROW_HEIGHT,
+        minHeight: COMMAND_ROW_HEIGHT,
         borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth,
       }}
     >
@@ -223,8 +221,8 @@ const CommandRow = memo(function CommandRow(props: {
 });
 
 const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
-const LIST_MAX_HEIGHT = 6 * ROW_HEIGHT;
-const MENU_HEIGHT_WITH_HEADING = 4 * ROW_HEIGHT + 30;
+const LIST_MAX_HEIGHT = 6 * COMMAND_ROW_HEIGHT;
+const MENU_HEIGHT_WITH_HEADING = 4 * COMMAND_ROW_HEIGHT + 30;
 
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
