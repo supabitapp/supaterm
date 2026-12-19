@@ -252,7 +252,8 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
   const tables = (yield* sql<{ name: string }>`
     SELECT name FROM pragma_table_list()
     WHERE schema = 'main' AND type = 'table'
-      AND name NOT LIKE 'sqlite_%' AND name <> 'effect_sql_migrations'`)
+      AND name NOT LIKE 'sqlite_%' AND name <> 'effect_sql_migrations'
+      AND name <> 'orchestration_v2_projection_turn_item_ordinal_buckets'`)
     .map((row) => row.name)
     .filter((name) => sourceTables.has(name) && !CLEARED_TABLES.includes(name));
   const filtered = sourceTables.has("orchestration_v2_projection_threads");

@@ -24,7 +24,6 @@ import Migration0007 from "./Migrations/007_DropOrchestrationEventCorrelationInd
 import Migration0008 from "./Migrations/008_DelegatedRecoveryIndexes.ts";
 import Migration0009 from "./Migrations/009_ScheduledTaskThreadMode.ts";
 import Migration0010 from "./Migrations/010_ProjectionMessageSearchText.ts";
-import { planModeRetirementPending } from "./retirePlanMode.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
 const makeRecordingSqliteClientLayer = () => {
@@ -118,13 +117,9 @@ const ownSupatermHome = Effect.fn(function* () {
 const migrateTo = (toMigrationInclusive?: number) =>
   Effect.gen(function* () {
     const { dbPath } = yield* ServerConfig.ServerConfig;
-    yield* Effect.gen(function* () {
-      yield* runMigrations();
-      if (toMigrationInclusive === undefined) return;
-      // The ledger alone decides what is pending, so forgetting later ids leaves them to run.
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id > ${toMigrationInclusive}`;
-    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+    yield* runMigrations(toMigrationInclusive === undefined ? {} : { toMigrationInclusive }).pipe(
+      Effect.provide(NodeSqliteClient.layer({ filename: dbPath })),
+    );
   });
 
 const latestRecordedMigrationId = Effect.gen(function* () {
@@ -144,32 +139,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
   it.effect("does not migrate a Supaterm home a running server owns", () =>
     Effect.gen(function* () {
       const recorded = BUILD_MIGRATION_HEAD - 1;
-      yield* migrateTo(recorded);
-      yield* ownSupatermHome();
-
-      const opened = yield* Effect.void.pipe(
-        Effect.provide(SqlitePersistence.layerCliConfig),
-        Effect.result,
-      );
-
-      assert.equal(yield* latestRecordedMigrationId, recorded);
-      assert.equal(opened._tag, "Failure");
-      if (opened._tag === "Failure") {
-        assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
-      }
-    }).pipe(Effect.scoped, Effect.provide(layerSupatermHome)),
-  );
-
-  it.effect("does not retire plan mode in a Supaterm home a running server owns", () =>
-    Effect.gen(function* () {
       const { dbPath } = yield* ServerConfig.ServerConfig;
-      const onDatabase = Effect.provide(NodeSqliteClient.layer({ filename: dbPath }));
-      yield* migrateTo();
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* sql`ALTER TABLE orchestration_v2_projection_threads DROP COLUMN interaction_mode`;
-        yield* sql`ALTER TABLE orchestration_v2_projection_threads ADD COLUMN interaction_mode TEXT`;
-      }).pipe(onDatabase);
+      const fs = yield* FileSystem.FileSystem;
+      yield* migrateTo(recorded);
+      const before = yield* fs.readFile(dbPath);
       yield* ownSupatermHome();
 
       const opened = yield* Effect.void.pipe(
@@ -177,7 +150,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
         Effect.result,
       );
 
-      assert.isTrue(yield* planModeRetirementPending.pipe(onDatabase));
+      assert.deepEqual(yield* fs.readFile(dbPath), before);
+      assert.equal(yield* latestRecordedMigrationId, recorded);
       assert.equal(opened._tag, "Failure");
       if (opened._tag === "Failure") {
         assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
@@ -238,12 +212,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
     }).pipe(Effect.provide(layerSupatermHome)),
   );
 
-  it.effect("opens a current Supaterm home while a running server owns it", () =>
+  it.effect("leaves a current database unchanged while the server owns it", () =>
     Effect.gen(function* () {
+      const { dbPath } = yield* ServerConfig.ServerConfig;
       yield* migrateTo();
       yield* ownSupatermHome();
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`PRAGMA journal_mode = WAL`;
+        yield* sql`ANALYZE effect_sql_migrations`;
 
-      yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
+        const before = yield* sql`PRAGMA data_version`;
+        yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
+        assert.deepEqual(yield* sql`PRAGMA data_version`, before);
+
+        yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerConfig));
+        assert.notDeepEqual(yield* sql`PRAGMA data_version`, before);
+        assert.isEmpty(yield* sql`SELECT 1 FROM sqlite_stat1`);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
     }).pipe(Effect.scoped, Effect.provide(layerSupatermHome)),
   );
 });

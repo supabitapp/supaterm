@@ -168,11 +168,11 @@ it.effect.each(["message", "thread"])(
       const timestamp = "2026-09-01T00:00:00.000Z";
       yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
-          thread_id, project_id, title, default_provider, runtime_mode,
+          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
           created_at, updated_at, payload_json
         )
         VALUES (
-          'thread-1', 'project-1', 'Thread', 'codex', 'full-access',
+          'thread-1', 'project-1', 'Thread', 'codex', 'full-access', 'default',
           ${timestamp}, ${timestamp}, ${corrupt === "thread" ? "{not json" : "{}"}
         )
       `;
@@ -195,9 +195,6 @@ it.effect.each(["message", "thread"])(
             ('corrupt-user', 'thread-1', 'user', 0, ${timestamp}, ${timestamp}, '{not json')
         `;
       }
-      yield* runMigrations({ toMigrationInclusive: 26 });
-      // Migration 027's index still stops on a damaged user message, a separate fix.
-      yield* sql`DELETE FROM orchestration_v2_projection_messages WHERE message_id = 'corrupt-user'`;
       yield* runMigrations();
       const indexed = () =>
         sql<{ readonly messageId: string }>`

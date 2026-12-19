@@ -329,6 +329,10 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
           yield* sql`CREATE TABLE projection_threads (thread_id TEXT PRIMARY KEY)`;
           yield* sql`INSERT INTO projection_threads (thread_id) VALUES ('stopped-thread')`;
           yield* sql`ALTER TABLE projection_projects ADD COLUMN retired_column TEXT`;
+          yield* sql`INSERT INTO orchestration_v2_projection_turn_items
+            (turn_item_id, thread_id, ordinal, type, status, updated_at, payload_json)
+            VALUES ('old-plan', 'stopped-thread', 1, 'proposed_plan', 'completed',
+              '2026-08-01', '{"markdown":"Plan to publish"}')`;
         }),
       );
 
@@ -345,6 +349,17 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
             SELECT migration_id, name FROM effect_sql_migrations`;
           const retired = yield* sql<{ name: string }>`
             SELECT name FROM sqlite_master WHERE name = 'projection_threads'`;
+          assert.deepEqual(
+            yield* sql`SELECT message_id FROM orchestration_v2_message_search AS search
+              JOIN orchestration_v2_projection_messages AS message ON message.rowid = search.rowid
+              WHERE orchestration_v2_message_search MATCH '"Plan to publish"'`,
+            [{ message_id: "old-plan" }],
+          );
+          assert.deepEqual(
+            yield* sql`SELECT item_count FROM orchestration_v2_projection_turn_item_ordinal_buckets
+              WHERE thread_id = 'stopped-thread' AND level = 1`,
+            [{ item_count: 1 }],
+          );
           const threads = yield* sql<{ thread_id: string }>`
             SELECT thread_id FROM orchestration_v2_projection_threads ORDER BY thread_id`;
           return { history, retired, threads };

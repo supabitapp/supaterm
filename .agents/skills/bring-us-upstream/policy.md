@@ -102,6 +102,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ## Fork designs
 
+### sqlite-history
+
+- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger.
+- revisit: A later migration rebuilds the affected tables or changes these reads.
+
 ### done-not-settled
 
 - reason: Threads are Done, Mark done and Reopen, not settled and unsettled. `scripts/rename_rules.py` maps known names and adjacent `settledOverride` comparisons, and reports every remaining `settled` string literal on stderr. Resolve each one by hand: SQL and persisted values compare at runtime, so typecheck misses them.

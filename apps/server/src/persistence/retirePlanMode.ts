@@ -1,8 +1,5 @@
-import {
-  DATABASE_MIGRATIONS_FINISHED_MESSAGE,
-  DATABASE_MIGRATIONS_STARTED_MESSAGE,
-} from "@supaterm/shared/databaseMigrationLog";
 import * as Effect from "effect/Effect";
+import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { readableSearchText } from "../orchestration-v2/messageSearchIndex.ts";
@@ -10,30 +7,6 @@ import { ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION } from "../orchestration-v2/
 import { EVENT_LOG_PRUNED_THROUGH } from "./OrchestrationEventStore.ts";
 
 const PAGE_SIZE = 200;
-
-const interactionModeColumn = Effect.fnUntraced(function* (table: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ readonly dflt_value: string | null }>`
-    SELECT dflt_value FROM pragma_table_info(${table}) WHERE name = 'interaction_mode'
-  `;
-  return rows[0];
-});
-
-/** The thread column is rebuilt last, in the same transaction, so it marks a database not yet retired. */
-export const planModeRetirementPending = interactionModeColumn(
-  "orchestration_v2_projection_threads",
-).pipe(Effect.map((column) => column?.dflt_value == null));
-
-// Older builds, which a downgrade can start on this database, still write and read the column.
-const keepInteractionModeForOlderBuilds = Effect.fnUntraced(function* (table: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const column = yield* interactionModeColumn(table);
-  if (column?.dflt_value != null) return;
-  if (column !== undefined) yield* sql.unsafe(`ALTER TABLE ${table} DROP COLUMN interaction_mode`);
-  yield* sql.unsafe(
-    `ALTER TABLE ${table} ADD COLUMN interaction_mode TEXT NOT NULL DEFAULT 'default'`,
-  );
-});
 
 const keepProposedPlansAsMessages = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -65,8 +38,8 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
       threadIds.add(row.thread_id);
       // Older clients cited a plan by its item id.
       const messageId = row.turn_item_id;
-      yield* sql`
-        INSERT INTO orchestration_v2_projection_messages (
+      const saved = yield* sql`
+        INSERT INTO orchestration_v2_projection_messages AS message (
           message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at,
           payload_json, search_text
         ) VALUES (
@@ -88,7 +61,31 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
           ),
           ${readableSearchText(row.markdown)}
         )
+        ON CONFLICT(message_id) DO UPDATE SET
+          payload_json = json_set(message.payload_json, '$.text', ${row.markdown}, '$.updatedAt', excluded.updated_at),
+          search_text = excluded.search_text,
+          updated_at = excluded.updated_at
+        WHERE message.thread_id = excluded.thread_id
+          AND message.run_id IS excluded.run_id
+          AND message.node_id IS excluded.node_id
+          AND message.role = 'assistant'
+          AND message.streaming = 0
+          AND json_extract(message.payload_json, '$.createdBy') = 'agent'
+          AND json_extract(message.payload_json, '$.creationSource') = 'provider'
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_turn_items
+            WHERE thread_id = message.thread_id
+              AND type IN ('user_message', 'assistant_message') AND json_valid(payload_json)
+              AND json_extract(payload_json, '$.messageId') = message.message_id
+          )
+        RETURNING message_id
       `;
+      if (saved.length === 0) {
+        return yield* new Migrator.MigrationError({
+          kind: "BadState",
+          message: `Cannot convert proposed plan ${messageId} because its ID belongs to another message.`,
+        });
+      }
       yield* sql`
         UPDATE orchestration_v2_projection_turn_items
         SET type = 'assistant_message',
@@ -193,31 +190,4 @@ export const retireProposedPlans = Effect.gen(function* () {
   `;
   yield* sql`DELETE FROM orchestration_events WHERE ${isProposedPlanEvent(sql)}`;
   yield* resyncThreads(convertedThreadIds);
-});
-
-/** Plan mode is gone. Also reruns when a downgraded build stored proposed plans again. */
-export const retirePlanMode = Effect.fn("retirePlanMode")(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const pending = yield* planModeRetirementPending;
-  if (
-    !pending &&
-    (yield* sql`SELECT 1 FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan' LIMIT 1`)
-      .length === 0
-  ) {
-    return;
-  }
-  // The desktop extends its readiness wait only between the migration start and finish lines.
-  const announced = (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
-  if (announced) {
-    yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
-    yield* Effect.log("Retiring plan mode");
-  }
-  yield* sql.withTransaction(
-    Effect.gen(function* () {
-      yield* retireProposedPlans;
-      yield* keepInteractionModeForOlderBuilds("scheduled_tasks");
-      yield* keepInteractionModeForOlderBuilds("orchestration_v2_projection_threads");
-    }),
-  );
-  if (announced) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
 });

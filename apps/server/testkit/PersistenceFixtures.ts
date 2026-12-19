@@ -41,8 +41,7 @@ export const TEST_MODEL_SELECTION = {
   model: "gpt-5.4",
 } satisfies ModelSelection;
 
-export function makePersistenceLayers() {
-  const layerDatabase = SqlitePersistence.layerMemory;
+export function makePersistenceLayers(layerDatabase = SqlitePersistence.layerMemory) {
   const layerEventStore = EventStore.layer.pipe(Layer.provideMerge(layerDatabase));
   const layerProjectionStore = ProjectionStore.layer.pipe(
     Layer.provide(NodeCrypto.layerDigest),
