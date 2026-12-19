@@ -1,3 +1,6 @@
+import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";
+import * as ConnectionLayer from "../connection/layer.ts";
+import { BearerConnectionCredential, BearerConnectionRegistration } from "../connection/catalog.ts";
 import {
   type AuthSessionState,
   EnvironmentId,
@@ -23,7 +26,6 @@ import * as TestClock from "effect/testing/TestClock";
 import { BearerConnectionProfile, type ConnectionRoute } from "../connection/catalog.ts";
 import { connectionRouteLatencyLabel } from "../connection/routeLatency.ts";
 import {
-  AVAILABLE_CONNECTION_STATE,
   BearerConnectionTarget,
   SshConnectionTarget,
   type PreparedConnection,
@@ -88,27 +90,6 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
     closed: Effect.never,
   };
   let probes = 0;
-  const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-    target: options?.activeRoute?.target ?? directRoute("lan").target,
-    state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
-    session: yield* SubscriptionRef.make<Option.Option<RpcSession>>(
-      options?.activeRoute === undefined ? Option.none() : Option.some(session),
-    ),
-    prepared: yield* SubscriptionRef.make<Option.Option<PreparedConnection>>(
-      options?.activeRoute === undefined
-        ? Option.none()
-        : Option.some(prepared(options.activeRoute)),
-    ),
-    connect: Effect.die("Latency checks must not connect an environment"),
-    disconnect: Effect.die("Latency checks must not disconnect an environment"),
-    retryNow: Effect.die("Latency checks must not reconnect an environment"),
-  });
-  const environments = EnvironmentRegistry.EnvironmentRegistry.of({
-    run: (_environmentId, effect) =>
-      Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-    followStream: (_environmentId, stream) =>
-      Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-  } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
   const httpClient = HttpClient.make((request) =>
     (options?.reply?.(request.url) ?? Effect.succeed(Response.json(descriptor))).pipe(
       Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
@@ -120,6 +101,43 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
       ),
     ),
   );
+  const platform = yield* makeFakePlatform({ initialNetworkStatus: "offline" });
+  const layers = ConnectionLayer.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        platform.makeLayer(),
+        layerWithoutSockets,
+        Layer.succeed(HttpClient.HttpClient, httpClient),
+      ),
+    ),
+  );
+  const environments = Context.get(
+    yield* Layer.build(layers),
+    EnvironmentRegistry.EnvironmentRegistry,
+  );
+  const profile = new BearerConnectionProfile({
+    environmentId,
+    connectionId: "lan",
+    label: "Test",
+    httpBaseUrl: "https://lan.example.test/",
+    wsBaseUrl: "wss://lan.example.test/",
+  });
+  yield* environments.register(
+    new BearerConnectionRegistration({
+      target: new BearerConnectionTarget({ environmentId, connectionId: "lan", label: "Test" }),
+      profile,
+      credential: new BearerConnectionCredential({ token: "token" }),
+    }),
+  );
+  const supervisor = yield* environments.run(
+    environmentId,
+    EnvironmentSupervisor.EnvironmentSupervisor,
+  );
+  yield* TestClock.adjust(0);
+  if (options?.activeRoute !== undefined) {
+    yield* SubscriptionRef.set(supervisor.prepared, Option.some(prepared(options.activeRoute)));
+    yield* SubscriptionRef.set(supervisor.session, Option.some(session));
+  }
   const runtime = Atom.runtime(
     Layer.mergeAll(
       Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
@@ -181,6 +199,10 @@ describe("route latency state", () => {
             return Response.json(descriptor);
           }),
       });
+      yield* AtomRegistry.toStream(registry, atoms.preparedConnectionValueAtom(environmentId)).pipe(
+        Stream.filter(Option.isSome),
+        Stream.runHead,
+      );
       const latency = atoms.routeLatencyAtoms(route, true);
       registry.mount(latency.latencyAtom);
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
@@ -394,7 +416,7 @@ describe("session state", () => {
       yield* AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }).pipe(Effect.flip);
 
       yield* SubscriptionRef.set(supervisor.session, Option.some({ ...session }));
-
+      yield* TestClock.adjust(0);
       expect(
         yield* AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
       ).toMatchObject({ scopes: grantedSession.scopes });

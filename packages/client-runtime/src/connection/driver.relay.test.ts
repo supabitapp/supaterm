@@ -1,3 +1,4 @@
+import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
 import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -6,7 +7,6 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
-import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RelayGateway from "../relay/gateway.ts";
 import { layerRemoteHttpClient } from "../rpc/http.ts";
 import * as RpcSession from "../rpc/session.ts";
@@ -15,10 +15,8 @@ import {
   BearerConnectionProfile,
   type ConnectionRoute,
 } from "./catalog.ts";
-import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionDriver from "./driver.ts";
 import { BearerConnectionTarget } from "./model.ts";
-import * as ConnectionProfileStore from "./profileStore.ts";
 import * as ConnectionResolver from "./resolver.ts";
 
 const environmentId = EnvironmentId.make("relay-driver-test");
@@ -67,7 +65,13 @@ const connectWithRealResolver = Effect.fnUntraced(function* (
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     capabilities: {},
   };
+  const platform = yield* makeFakePlatform({
+    clientMetadata: { label: "Test", deviceType: "mobile" },
+  });
+  for (const connectionId of ["lan", "relay"])
+    platform.storage.credentials.set(connectionId, new BearerConnectionCredential({ token: "t" }));
   const dependencies = Layer.mergeAll(
+    platform.makeLayer(),
     layerRemoteHttpClient(async (request) => {
       if (String(request).startsWith(tunnelOrigin)) return Response.json(descriptor);
       if (await lanAnswered) return Response.json(descriptor);
@@ -85,40 +89,6 @@ const connectWithRealResolver = Effect.fnUntraced(function* (
         };
       },
     }),
-    Layer.succeed(
-      ConnectionCredentialStore.ConnectionCredentialStore,
-      ConnectionCredentialStore.ConnectionCredentialStore.of({
-        get: () => Effect.succeedSome(new BearerConnectionCredential({ token: "t" })),
-        put: () => Effect.void,
-        remove: () => Effect.void,
-      }),
-    ),
-    Layer.succeed(
-      ConnectionProfileStore.ConnectionProfileStore,
-      ConnectionProfileStore.ConnectionProfileStore.of({
-        get: () => Effect.succeedNone,
-        put: () => Effect.void,
-        remove: () => Effect.void,
-      }),
-    ),
-    Layer.succeed(
-      ClientCapabilities.PrimaryEnvironmentAuth,
-      ClientCapabilities.PrimaryEnvironmentAuth.of({ bearerToken: Effect.succeedNone }),
-    ),
-    Layer.succeed(
-      ClientCapabilities.ClientPresentation,
-      ClientCapabilities.ClientPresentation.of({
-        metadata: { label: "Test", deviceType: "mobile" },
-      }),
-    ),
-    Layer.succeed(
-      ClientCapabilities.SshEnvironmentGateway,
-      ClientCapabilities.SshEnvironmentGateway.of({
-        provision: () => Effect.die("unused"),
-        prepare: () => Effect.die("unused"),
-        disconnect: () => Effect.void,
-      }),
-    ),
     Layer.succeed(
       RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
       RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({

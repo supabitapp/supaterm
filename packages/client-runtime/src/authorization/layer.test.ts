@@ -1,3 +1,4 @@
+import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -14,9 +15,7 @@ import { layerRemoteHttpClient } from "../rpc/http.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RemoteEnvironmentAuthorization from "./service.ts";
 import { BearerConnectionCredential, BearerConnectionProfile } from "../connection/catalog.ts";
-import * as ConnectionCredentialStore from "../connection/credentialStore.ts";
 import { BearerConnectionTarget } from "../connection/model.ts";
-import * as ConnectionProfileStore from "../connection/profileStore.ts";
 import * as ConnectionResolver from "../connection/resolver.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
@@ -104,31 +103,19 @@ const prepareDirectBearer = Effect.fn("TestRemoteAuthorization.prepareDirectBear
     ),
     enabled: true,
   };
-  const unused = () => Effect.die("unused");
+  const platform = yield* makeFakePlatform({
+    clientMetadata: { label: "Supaterm Test", deviceType: "mobile", os: "test" },
+  });
+  platform.storage.credentials.set(
+    target.connectionId,
+    new BearerConnectionCredential({ token: "bearer-token" }),
+  );
   const layer = ConnectionResolver.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         harness.layer,
-        presentation,
+        platform.makeLayer(),
         layerRemoteHttpClient(harness.fetch.fetchFn),
-        Layer.succeed(ConnectionProfileStore.ConnectionProfileStore, {
-          get: unused,
-          put: unused,
-          remove: unused,
-        }),
-        Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, {
-          get: () => Effect.succeedSome(new BearerConnectionCredential({ token: "bearer-token" })),
-          put: unused,
-          remove: unused,
-        }),
-        Layer.succeed(ClientCapabilities.PrimaryEnvironmentAuth, {
-          bearerToken: Effect.succeedNone,
-        }),
-        Layer.succeed(ClientCapabilities.SshEnvironmentGateway, {
-          provision: unused,
-          prepare: unused,
-          disconnect: unused,
-        }),
       ),
     ),
   );

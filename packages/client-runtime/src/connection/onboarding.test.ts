@@ -1,3 +1,6 @@
+import * as ConnectionLayer from "./layer.ts";
+import * as Socket from "effect/socket/Socket";
+import { makeFakePlatform, type FakePlatform } from "../../testkit/FakePlatform.ts";
 import {
   AuthStandardClientScopes,
   DEFAULT_IROH_RELAY_URLS,
@@ -11,7 +14,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import { buildPairingUrl } from "@supaterm/shared/remote";
@@ -19,7 +21,6 @@ import { buildPairingUrl } from "@supaterm/shared/remote";
 import { RelayGateway, layer as layerRelayGateway } from "../relay/gateway.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as Persistence from "../platform/persistence.ts";
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import {
   BearerConnectionCredential,
@@ -27,13 +28,8 @@ import {
   BearerConnectionRegistration,
   PrimaryConnectionRegistration,
   type ConnectionCatalogEntry,
-  type ConnectionCredential,
-  type ConnectionRegistration,
   type ConnectionRoute,
 } from "./catalog.ts";
-import * as Connectivity from "./connectivity.ts";
-import * as CredentialStore from "./credentialStore.ts";
-import * as ConnectionDriver from "./driver.ts";
 import {
   BearerConnectionTarget,
   ConnectionBlockedError,
@@ -41,15 +37,12 @@ import {
 } from "./model.ts";
 import {
   ConnectionOnboarding,
-  layer as layerConnectionOnboarding,
   prepareBearerConnectionUpdate,
   preparePairingRegistration,
 } from "./onboarding.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import { ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
-import * as ConnectionProfileStore from "./profileStore.ts";
 import { connectionRoutes, entryWithRoutes, routeHttpBaseUrl } from "./routes.ts";
-import * as ConnectionWakeups from "./wakeups.ts";
 import * as Fiber from "effect/Fiber";
 
 const layerClientPresentation = Layer.succeed(
@@ -241,117 +234,87 @@ const PAIRED_OVER_TAILNET = savedEnvironment(
 const urls = (calls: ReadonlyArray<Call>) => calls.map((call) => call.url);
 
 /** Runs `registerPairing` against a registry holding `entries`, recording what it persists. */
-const registerPairing = Effect.fnUntraced(function* (options: {
+const registerPairing = Effect.fn("PairingTest.registerPairing")(function* (options: {
   readonly pairingUrl: string;
   readonly expectedEnvironmentId?: EnvironmentId;
   readonly entries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>;
+  readonly expectBlocked?: boolean;
   readonly credentials: ReadonlyArray<readonly [string, string]>;
   readonly servers: Record<string, Server | "silent">;
 }) {
   const calls: Array<Call> = [];
   const events: Array<string> = [];
-  const stored = new Map<string, ConnectionCredential>(
-    options.credentials.map(([connectionId, token]) => [
-      connectionId,
-      new BearerConnectionCredential({ token }),
-    ]),
-  );
-  const entries = yield* SubscriptionRef.make(options.entries);
-  const registry = EnvironmentRegistry.EnvironmentRegistry.of({
-    entries,
-    register: (registration: ConnectionRegistration) =>
-      Effect.sync(() => {
-        events.push(`register:${registration.target.connectionId}`);
-        return true;
-      }),
-    assertKnownAddress: () => Effect.void,
-    setCompatibility: () => Effect.void,
-    setEnabled: () => Effect.void,
-  } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-  const credentialStore = CredentialStore.make({
-    get: (connectionId) => Effect.sync(() => Option.fromUndefinedOr(stored.get(connectionId))),
-    put: (connectionId, credential) =>
-      Effect.sync(() => {
-        events.push(`put:${connectionId}`);
-        stored.set(connectionId, credential);
-      }),
-    remove: (connectionId) => Effect.sync(() => stored.delete(connectionId)),
+  const platform = yield* makePairingPlatform();
+  const { storage } = platform;
+  for (const [environmentId, entry] of options.entries) {
+    const targets = connectionRoutes(entry).flatMap(({ target, profile }) => {
+      if (target._tag === "PrimaryConnectionTarget") return [];
+      if (Option.isSome(profile)) storage.profiles.set(target.connectionId, profile.value);
+      return [target];
+    });
+    storage.targetsByEnv.set(environmentId, targets);
+  }
+  for (const [connectionId, token] of options.credentials) {
+    storage.credentials.set(connectionId, new BearerConnectionCredential({ token }));
+  }
+  storage.beforeCredentialPut = (id) => Effect.sync(() => void events.push(`put:${id}`));
+  storage.beforeRegister = ({ target }) =>
+    Effect.sync(() => void events.push(`register:${target.connectionId}`));
+  const pair = ConnectionOnboarding.use((onboarding) =>
+    onboarding.registerPairing({
+      pairingUrl: options.pairingUrl,
+      ...(options.expectedEnvironmentId === undefined
+        ? {}
+        : { expectedEnvironmentId: options.expectedEnvironmentId }),
+    }),
+  ).pipe(Effect.provide(pairingLayer(platform, calls, options.servers)));
+  if (options.expectBlocked)
+    expect(yield* Effect.flip(pair)).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "configuration",
+    });
+  else yield* pair;
+  return {
+    calls,
+    events,
+    token: (connectionId: string) => storage.credentials.get(connectionId)?.token,
+  };
+});
+
+const makePairingPlatform = () =>
+  makeFakePlatform({
+    initialNetworkStatus: "offline",
+    clientMetadata: { label: "Supaterm Test", deviceType: "desktop", os: "Test OS" },
   });
-  const onboarding = yield* ConnectionOnboarding.pipe(
-    Effect.provide(
-      layerConnectionOnboarding.pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry),
-            Layer.succeed(CredentialStore.ConnectionCredentialStore, credentialStore),
-            layerClientPresentation,
-            layerRoutedHttp(calls, options.servers),
-            Layer.succeed(
-              ClientCapabilities.SshEnvironmentGateway,
-              {} as ClientCapabilities.SshEnvironmentGateway["Service"],
-            ),
-          ),
-        ),
+
+function pairingLayer(
+  platform: FakePlatform,
+  calls: Array<Call>,
+  servers: Record<string, Server | "silent">,
+) {
+  return ConnectionLayer.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        platform.makeLayer(),
+        layerRoutedHttp(calls, servers),
+        Socket.layerWebSocketConstructorGlobal,
       ),
     ),
   );
-  yield* onboarding.registerPairing({
-    pairingUrl: options.pairingUrl,
-    ...(options.expectedEnvironmentId === undefined
-      ? {}
-      : { expectedEnvironmentId: options.expectedEnvironmentId }),
-  });
-  return { calls, events, token: (connectionId: string) => stored.get(connectionId)?.token };
-});
+}
 
 function layerPairingOnboarding(
   options?: Parameters<typeof pairingServer>[0],
   calls: Array<Call> = [],
   servers: Record<string, Server> = { [REMOTE]: pairingServer(options) },
   provision?: ClientCapabilities.SshEnvironmentGateway["Service"]["provision"],
-  savedCredential?: BearerConnectionCredential,
 ) {
-  const dependencies = Layer.mergeAll(
-    layerClientPresentation,
-    layerRoutedHttp(calls, servers),
-    Layer.mock(Persistence.ConnectionTargetStore)({
-      list: Effect.succeed([]),
-      listDisabled: Effect.succeed([]),
-      listPinned: Effect.succeed([]),
+  return Layer.unwrap(
+    Effect.gen(function* () {
+      const platform = yield* makePairingPlatform();
+      if (provision) platform.ssh.setProvisionHandler(provision);
+      return pairingLayer(platform, calls, servers);
     }),
-    Layer.mock(Persistence.ConnectionRegistrationStore)({
-      register: () => Effect.void,
-      setEnabled: () => Effect.void,
-      setPinned: () => Effect.void,
-      setLabel: () => Effect.void,
-    }),
-    Layer.mock(Persistence.EnvironmentCacheStore)({}),
-    Layer.mock(ConnectionProfileStore.ConnectionProfileStore)({}),
-    Layer.succeed(
-      CredentialStore.ConnectionCredentialStore,
-      CredentialStore.make({
-        get: () => Effect.succeed(Option.fromUndefinedOr(savedCredential)),
-        put: () => Effect.void,
-        remove: () => Effect.void,
-      }),
-    ),
-    Layer.mock(ClientCapabilities.SshEnvironmentGateway)(provision ? { provision } : {}),
-    Layer.succeed(
-      Connectivity.Connectivity,
-      Connectivity.Connectivity.of({ status: Effect.succeed("online"), changes: Stream.never }),
-    ),
-    Layer.mock(ConnectionDriver.ConnectionDriver)({
-      checkRoute: () => Effect.succeed("unchecked"),
-      preflight: () => Effect.succeed("unchecked" as const),
-      connect: () => Effect.never,
-    }),
-    Layer.succeed(
-      ConnectionWakeups.ConnectionWakeups,
-      ConnectionWakeups.ConnectionWakeups.of({ changes: Stream.never }),
-    ),
-  );
-  return layerConnectionOnboarding.pipe(
-    Layer.provideMerge(EnvironmentRegistry.layer.pipe(Layer.provideMerge(dependencies))),
   );
 }
 
@@ -1663,6 +1626,7 @@ describe("connection onboarding", () => {
       const impostor = "http://203.0.113.9:3773";
       const { calls, token } = yield* registerPairing({
         pairingUrl: `${impostor}/#token=pairing-token`,
+        expectBlocked: true,
         entries: PAIRED_OVER_TAILNET,
         credentials: [[TAILNET_CONNECTION, "saved-token"]],
         servers: { [impostor]: pairingServer() },
