@@ -6,6 +6,8 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { readableSearchText } from "../orchestration-v2/messageSearchIndex.ts";
+import { ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION } from "../orchestration-v2/ProjectionStore.ts";
+import { EVENT_LOG_PRUNED_THROUGH } from "./OrchestrationEventStore.ts";
 
 const PAGE_SIZE = 200;
 
@@ -35,6 +37,7 @@ const keepInteractionModeForOlderBuilds = Effect.fnUntraced(function* (table: st
 
 const keepProposedPlansAsMessages = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const threadIds = new Set<string>();
   let afterRowid = 0;
   while (true) {
     const rows = yield* sql<{
@@ -59,6 +62,7 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
       LIMIT ${PAGE_SIZE}
     `;
     for (const row of rows) {
+      threadIds.add(row.thread_id);
       // Older clients cited a plan by its item id.
       const messageId = row.turn_item_id;
       yield* sql`
@@ -101,6 +105,46 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
     if (rows.length < PAGE_SIZE) break;
     afterRowid = rows.at(-1)!.rowid;
   }
+  return threadIds;
+});
+
+/**
+ * A client resumes a thread from its cursor, which would never deliver the converted items. A new
+ * head behind the replay boundary sends each converted thread's clients a fresh snapshot instead.
+ */
+const resyncThreads = Effect.fnUntraced(function* (threadIds: ReadonlySet<string>) {
+  if (threadIds.size === 0) return;
+  const sql = yield* SqlClient.SqlClient;
+  for (const threadId of threadIds) {
+    yield* sql`
+      INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at, actor_kind,
+        payload_json, metadata_json, application_event_version
+      )
+      SELECT
+        'event:retire-plan-mode:' || lower(hex(randomblob(16))), 'thread', thread.thread_id,
+        COALESCE((
+          SELECT MAX(stream_version) + 1 FROM orchestration_events
+          WHERE aggregate_kind = 'thread' AND stream_id = thread.thread_id
+        ), 0),
+        'thread.interaction-mode-updated', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'server',
+        thread.payload_json, '{}', 2
+      FROM orchestration_v2_projection_threads AS thread
+      WHERE thread.thread_id = ${threadId}
+    `;
+  }
+  yield* sql`
+    INSERT INTO orchestration_v2_projection_metadata (
+      projection_name, schema_version, last_sequence, updated_at
+    )
+    VALUES (
+      ${EVENT_LOG_PRUNED_THROUGH}, ${ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION},
+      (SELECT MAX(sequence) FROM orchestration_events), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    )
+    ON CONFLICT(projection_name) DO UPDATE SET
+      last_sequence = MAX(last_sequence, excluded.last_sequence),
+      updated_at = excluded.updated_at
+  `;
 });
 
 const isProposedPlanEvent = (sql: SqlClient.SqlClient) => sql`
@@ -122,7 +166,7 @@ const isProposedPlanEvent = (sql: SqlClient.SqlClient) => sql`
  */
 export const retireProposedPlans = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  yield* keepProposedPlansAsMessages;
+  const convertedThreadIds = yield* keepProposedPlansAsMessages;
   yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE type = 'proposed_plan'`;
   yield* sql`DELETE FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan'`;
   yield* sql`
@@ -148,6 +192,7 @@ export const retireProposedPlans = Effect.gen(function* () {
       AND stream_id IN (SELECT thread_id FROM orchestration_v2_projection_threads)
   `;
   yield* sql`DELETE FROM orchestration_events WHERE ${isProposedPlanEvent(sql)}`;
+  yield* resyncThreads(convertedThreadIds);
 });
 
 /** Plan mode is gone. Also reruns when a downgraded build stored proposed plans again. */

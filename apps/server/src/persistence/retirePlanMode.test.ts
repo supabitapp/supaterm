@@ -147,7 +147,15 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
         "turn-item.updated",
         "plan.updated",
         "thread.interaction-mode-updated",
+        "thread.interaction-mode-updated",
       ]);
+      const [boundary] = yield* sql<{ readonly pruned: number; readonly head: number }>`
+        SELECT
+          (SELECT last_sequence FROM orchestration_v2_projection_metadata
+            WHERE projection_name = 'event-log-pruned-through') AS pruned,
+          (SELECT MAX(sequence) FROM orchestration_events WHERE stream_id = ${threadId}) AS head
+      `;
+      assert.equal(boundary!.pruned, boundary!.head);
       const columns = yield* sql`
         SELECT dflt_value FROM pragma_table_info('orchestration_v2_projection_threads')
         WHERE name = 'interaction_mode'

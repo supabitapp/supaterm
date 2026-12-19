@@ -620,6 +620,14 @@ it.effect("rejects arguments a tool does not declare instead of dropping them", 
   }).pipe(Effect.provide(layerRecordingTools(calls)));
 });
 
+it.effect("accepts and drops the interactionMode older linked environments still send", () => {
+  const calls: Array<unknown> = [];
+  return Effect.gen(function* () {
+    yield* callTool("delegate_task", { task: "Inspect it.", interactionMode: "default" });
+    expect(calls).toEqual([{ task: "Inspect it." }]);
+  }).pipe(Effect.provide(layerRecordingTools(calls)));
+});
+
 it.effect(
   "clamps supaterm_thread_read page sizes above their maximum instead of rejecting the call",
   () => {
