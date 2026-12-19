@@ -1511,6 +1511,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
+  dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   /** The name earlier versions read and write; servers keep it equal to `promptSuggestionsEnabled`. */
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
@@ -2053,6 +2057,9 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
+  /** Per-server changes, applied under the settings write lock so concurrent ones compose. */
+  dismissMcpSignIn: Schema.optionalKey(Schema.String),
+  restoreMcpSignIn: Schema.optionalKey(Schema.String),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),
   branchNamePrefix: Schema.optionalKey(TrimmedString),

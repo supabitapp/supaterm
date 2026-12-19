@@ -3093,6 +3093,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           shownMcpStartupFailures.set(nativeThreadId, shown);
           for (const [name, failure] of failures) {
             if (shown.get(name) === failure.message) continue;
+            // Only a sign-in stands between this server and starting: the user turned that off.
+            if (
+              failure.signIn &&
+              (yield* ServerSettings.mcpSignInNoticeDismissed(Option.some(serverSettings), name))
+            ) {
+              continue;
+            }
             shown.set(name, failure.message);
             const nativeItemId = `mcp-startup-failed:${context.providerTurnId}:${name}`;
             const { ordinal, startedAt } = yield* resolveItemPosition(context, nativeItemId);

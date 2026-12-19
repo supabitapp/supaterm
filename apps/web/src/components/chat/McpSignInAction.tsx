@@ -1,4 +1,9 @@
-import type { EnvironmentId, ProviderThreadId, ThreadId } from "@supaterm/contracts";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type ProviderThreadId,
+  type ThreadId,
+} from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "@supaterm/icons";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
@@ -6,6 +11,8 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { formatEnvironmentQueryError } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button, InlineButton } from "../ui/button";
@@ -55,6 +62,9 @@ export function McpSignInAction({
   const signedIn = useAtomValue(
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
   );
+  const canDismiss = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const dismissedServers = useAtomValue(serverEnvironment.mcpSignInDismissalsAtom(environmentId));
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const start = useAtomCommand(threadEnvironment.mcpSignInStart, { reportFailure: false });
   const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
   const { copyToClipboard, isCopied } = useCopyToClipboard();
@@ -115,16 +125,33 @@ export function McpSignInAction({
           <T>Signed in</T>
         </span>
       ) : (
-        <InlineButton
-          aria-label={gt`Sign in to ${{ server }}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            void begin();
-          }}
-          onKeyDown={stopRowToggle}
-        >
-          <T>Sign in</T>
-        </InlineButton>
+        <>
+          <InlineButton
+            aria-label={gt`Sign in to ${{ server }}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              void begin();
+            }}
+            onKeyDown={stopRowToggle}
+          >
+            <T>Sign in</T>
+          </InlineButton>
+          {canDismiss && dismissedServers !== null && !dismissedServers.includes(server) ? (
+            <InlineButton
+              aria-label={gt`Don't ask to sign in to ${{ server }} again`}
+              onClick={(event) => {
+                event.stopPropagation();
+                void updateSettings({
+                  environmentId,
+                  input: { patch: { dismissMcpSignIn: server } },
+                });
+              }}
+              onKeyDown={stopRowToggle}
+            >
+              <T>Don't ask again</T>
+            </InlineButton>
+          ) : null}
+        </>
       )}
       <Dialog
         open={signIn !== null}

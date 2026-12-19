@@ -9,6 +9,7 @@ import {
 import {
   type DesktopUpdateChannel,
   type EnvironmentId,
+  isManagedSettingPath,
   type ProviderInstanceId,
   type SecretProviderKind,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
@@ -1656,6 +1657,16 @@ export function createServerEnvironmentAtoms<R, E>(
       );
     }).pipe(Atom.withLabel(`environment-data:server:thread-groups-enabled:${environmentId}`)),
   );
+  /** Servers this environment won't ask to sign in to, or null when the user can't add one. */
+  const mcpSignInDismissalsAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const config = get(configValueAtom(environmentId));
+      return config?.environment.capabilities.mcpSignInDismissal === true &&
+        !isManagedSettingPath(config.managedPolicy, "dismissedMcpSignIns")
+        ? config.settings.dismissedMcpSignIns
+        : null;
+    }).pipe(Atom.withLabel(`environment-data:server:mcp-sign-in-dismissals:${environmentId}`)),
+  );
   const usagePricesAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const overrides = get(settingsValueAtom(environmentId))?.usagePriceOverrides ?? {};
@@ -1889,6 +1900,7 @@ export function createServerEnvironmentAtoms<R, E>(
     settingsValueAtom,
     hiddenThreadTagsAtom,
     threadGroupsEnabledAtom,
+    mcpSignInDismissalsAtom,
     usageModelFilterAtom,
     providersValueAtom,
     prepareRelay: createEnvironmentRpcCommand(runtime, {

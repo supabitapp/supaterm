@@ -72,7 +72,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### mcp-gateway
 
-- reason: MCP gateway, MCP sign-in notices and background sign-in refresh. Port fixes together with the gateway.
+- reason: MCP gateway, MCP sign-in notices and background sign-in refresh. Port fixes together with the gateway. `dismissedMcpSignIns` ("Don't ask again", upstream a39ddcb5df) is already ported.
 - decided: #993
 - revisit: The gateway is ported.
 

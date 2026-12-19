@@ -147,6 +147,17 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("applies MCP sign-in dismissals per server, so concurrent ones both stick", () => {
+    const dismissed = [{ dismissMcpSignIn: "notion" }, { dismissMcpSignIn: "slack" }].reduce(
+      applyServerSettingsPatch,
+      DEFAULT_SERVER_SETTINGS,
+    );
+    expect(dismissed.dismissedMcpSignIns).toEqual(["notion", "slack"]);
+    expect(
+      applyServerSettingsPatch(dismissed, { restoreMcpSignIn: "notion" }).dismissedMcpSignIns,
+    ).toEqual(["slack"]);
+  });
+
   it("changes a cleanup rule without replacing the machine's other rules", () => {
     const enabled = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       storageCleanup: { worktreeAfterDays: 8, worktreeOnMerge: true, logsAfterDays: 30 },
