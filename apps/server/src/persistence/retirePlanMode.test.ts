@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { EventId, MessageId, NodeId, PlanId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
+import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -15,7 +17,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { runMigrations } from "./Migrations.ts";
 import * as OrchestrationEventStore from "./OrchestrationEventStore.ts";
-import { planModeRetirementPending } from "./retirePlanMode.ts";
+import { retireProposedPlans } from "./retirePlanMode.ts";
 
 const now = DateTime.makeUnsafe("2026-12-01T00:00:00.000Z");
 const nodeId = NodeId.make("node:plan-mode");
@@ -100,15 +102,22 @@ const replayedEventTypes = Effect.gen(function* () {
   );
 }).pipe(Effect.provide(OrchestrationEventStore.layer));
 
-it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
+const previousDatabase = Layer.effectDiscard(
+  Effect.gen(function* () {
+    yield* runMigrations({ toMigrationInclusive: 160 });
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`ALTER TABLE orchestration_v2_projection_threads DROP COLUMN interaction_mode`;
+    yield* sql`ALTER TABLE orchestration_v2_projection_threads ADD COLUMN interaction_mode TEXT NOT NULL DEFAULT 'default'`;
+  }),
+).pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })));
+
+const previousBuild = makePersistenceLayers(previousDatabase).layerAll;
+
+it.layer(previousBuild)("retirePlanMode", (it) => {
   it.effect("keeps proposed plans as assistant messages and drops what only plan mode read", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
-      for (const table of ["orchestration_v2_projection_threads", "scheduled_tasks"]) {
-        yield* sql.unsafe(`ALTER TABLE ${table} DROP COLUMN interaction_mode`);
-        yield* sql.unsafe(`ALTER TABLE ${table} ADD COLUMN interaction_mode TEXT`);
-      }
       const threadId = ThreadId.make("thread:plan-mode");
       const itemId = yield* storeProposedPlan(threadId);
 
@@ -162,8 +171,8 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
         UNION ALL
         SELECT dflt_value FROM pragma_table_info('scheduled_tasks') WHERE name = 'interaction_mode'
       `;
-      assert.deepEqual(columns, [{ dflt_value: "'default'" }, { dflt_value: "'default'" }]);
-      assert.isFalse(yield* planModeRetirementPending);
+      assert.isEmpty(columns);
+      assert.deepEqual(yield* runMigrations(), []);
 
       const revised = "Publish the annual report";
       yield* sql`INSERT INTO orchestration_v2_projection_plans
@@ -174,7 +183,7 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
           json_remove(payload_json, '$.messageId', '$.text'),
           '$.type', 'proposed_plan', '$.markdown', ${revised}
         ) WHERE turn_item_id = ${itemId}`;
-      yield* runMigrations();
+      yield* sql.withTransaction(retireProposedPlans);
       const reopened = yield* projections.getThreadProjection(threadId);
       assert.deepEqual(
         reopened.messages.map(({ id, text }) => ({ id, text })),
@@ -223,5 +232,14 @@ it.effect("rolls back earlier conversions when an unrelated message owns the pla
         WHERE type = 'proposed_plan' ORDER BY rowid`,
       [{ turn_item_id: first }, { turn_item_id: second }],
     );
-  }).pipe(Effect.provide(makePersistenceLayers().layerAll)),
+    assert.deepEqual(yield* sql`SELECT MAX(migration_id) AS id FROM effect_sql_migrations`, [
+      { id: 160 },
+    ]);
+    yield* sql`DELETE FROM orchestration_v2_projection_messages WHERE message_id = ${second}`;
+    yield* runMigrations();
+    assert.isEmpty(
+      yield* sql`SELECT 1 FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan'`,
+    );
+    assert.deepEqual(yield* runMigrations(), []);
+  }).pipe(Effect.provide(previousBuild)),
 );

@@ -17,7 +17,6 @@ import {
   runMigrations,
 } from "./Migrations.ts";
 import { missingDatabaseError } from "./databaseMigrationHead.ts";
-import { planModeRetirementPending } from "./retirePlanMode.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
@@ -84,7 +83,7 @@ const setupOwnedDatabase = Effect.gen(function* () {
 // CLI commands open the server's database from another process; migrating behind its owner changes the schema it runs on.
 const setupCliDatabase = Effect.fn("SqlitePersistence.setupCliDatabase")(function* () {
   const { latest } = yield* checkMigrations();
-  if (latest === BUILD_MIGRATION_HEAD && !(yield* planModeRetirementPending)) return;
+  if (latest === BUILD_MIGRATION_HEAD) return;
 
   const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
   yield* ServerOwnership.holdServerOwnershipLock(serverRuntimeStatePath).pipe(

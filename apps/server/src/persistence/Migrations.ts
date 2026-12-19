@@ -6,7 +6,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
-import { retirePlanMode } from "./retirePlanMode.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
@@ -76,6 +75,18 @@ import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
 import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
 import Migration0148 from "./Migrations/148_HomeWidgets.ts";
 import Migration0149 from "./Migrations/149_HomeWidgetInlineWorkOutput.ts";
+import Migration0150 from "./Migrations/150_ActiveThreadGroupIndex.ts";
+import Migration0151 from "./Migrations/151_WebhookTaskDueIndex.ts";
+import Migration0152 from "./Migrations/152_GuestShareLookupIndex.ts";
+import Migration0153 from "./Migrations/153_RunUpdatedEventIndex.ts";
+import Migration0154 from "./Migrations/154_WorkflowRunsByWorkflowIndex.ts";
+import Migration0155 from "./Migrations/155_WorkflowExpiryIndexes.ts";
+import Migration0156 from "./Migrations/156_WorkflowRunningStepIndex.ts";
+import Migration0157 from "./Migrations/157_FreshContextRunIndex.ts";
+import Migration0158 from "./Migrations/158_WorkflowRunsParentWaitIndex.ts";
+import Migration0159 from "./Migrations/159_LiveRunForkIndex.ts";
+import Migration0160 from "./Migrations/160_ProjectSettledThreadsIndex.ts";
+import Migration0161 from "./Migrations/161_TimelineHistoryReadIndexes.ts";
 
 /**
  * Entries from 137 on carry upstream's id and name, and upstream skips keep an
@@ -146,6 +157,18 @@ const migrationEntries = [
   [147, "WorkflowStepThreadIndex", Migration0147],
   [148, "HomeWidgets", Migration0148],
   [149, "HomeWidgetInlineWorkOutput", Migration0149],
+  [150, "ActiveThreadGroupIndex", Migration0150],
+  [151, "WebhookTaskDueIndex", Migration0151],
+  [152, "GuestShareLookupIndex", Migration0152],
+  [153, "RunUpdatedEventIndex", Migration0153],
+  [154, "WorkflowRunsByWorkflowIndex", Migration0154],
+  [155, "WorkflowExpiryIndexes", Migration0155],
+  [156, "WorkflowRunningStepIndex", Migration0156],
+  [157, "FreshContextRunIndex", Migration0157],
+  [158, "WorkflowRunsParentWaitIndex", Migration0158],
+  [159, "LiveRunForkIndex", Migration0159],
+  [160, "ProjectSettledThreadsIndex", Migration0160],
+  [161, "TimelineHistoryReadIndexes", Migration0161],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -153,7 +176,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Each of these scans or rewrites every turn item, event, or message. Startup screens warn
 // before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
-  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139,
+  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161,
 ]);
 
 const loaderThrough = (lastId: number) =>
@@ -228,53 +251,9 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
   );
 });
 
-const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_provider_turns_codex_native_id_idx
-    ON orchestration_v2_projection_provider_turns (
-      json_extract(payload_json, '$.nativeTurnRef.nativeId')
-    )
-    WHERE json_extract(payload_json, '$.nativeTurnRef.driver') = 'codex'
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_failed_error_idx
-    ON orchestration_v2_projection_turn_items(
-      thread_id, run_id, node_id, updated_at DESC, ordinal DESC, turn_item_id DESC
-    )
-    WHERE type = 'error' AND status = 'failed'
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_run_interrupt_idx
-    ON orchestration_v2_projection_turn_items(thread_id, run_id)
-    WHERE type = 'run_interrupt_request'
-  `;
-  const indexesEvents =
-    (yield* sql`
-      SELECT 1 FROM sqlite_master
-      WHERE type = 'index' AND name = 'idx_orchestration_events_sequence_aggregate'
-    `).length === 0 && (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
-  // The first build reads every event once. The desktop extends its readiness wait only between
-  // the migration start and finish lines, so a large history must not build silently.
-  if (indexesEvents) {
-    yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
-    yield* Effect.log("Indexing orchestration events for shell resume; this runs once");
-  }
-  // Shell resume groups a sequence range by aggregate. Covering it, without a predicate on
-  // the columns stored after the payload, keeps both the query and the first build off
-  // payload overflow pages.
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS idx_orchestration_events_sequence_aggregate
-    ON orchestration_events(sequence, aggregate_kind, stream_id)
-  `;
-  if (indexesEvents) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
-});
-
 const run = Migrator.make({});
 
 /**
- * Run all pending migrations, then create the schema kept out of the ledger.
- *
  * Creates the migrations tracking table (effect_sql_migrations) if it doesn't exist,
  * then runs any migrations with ID greater than the latest recorded migration.
  *
@@ -323,7 +302,5 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
-  yield* ensureUnrecordedSchema();
-  yield* retirePlanMode();
   return executedMigrations;
 });
