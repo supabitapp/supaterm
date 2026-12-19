@@ -425,6 +425,26 @@ const checkPaths = everything
       ...affectedDirs,
       ...code.filter((file) => !affectedDirs.some((dir) => file.startsWith(`${dir}/`))),
     ];
+const vitestStep = vitestTests.length > 0 && {
+  name: `test (${vitestTests.length} files)`,
+  run: async (deadline: number): Promise<StepResult> => {
+    const { browser, other } = Object.groupBy(vitestTests, (file) =>
+      NodePath.matchesGlob(file, "apps/web/src/**/*.browser.test.{ts,tsx}") ? "browser" : "other",
+    );
+    const run = (files: Array<string>) =>
+      spawnStep(...vitePlusCommand(["test", "run", "--passWithNoTests", ...files]), root, deadline);
+    if (!browser || !other) return run(vitestTests);
+
+    const first = await run(browser);
+    if (first.outcome === "TIMEOUT") return first;
+    if (performance.now() >= deadline) return { outcome: "TIMEOUT", output: first.output };
+    const second = await run(other);
+    return {
+      outcome: second.outcome === "pass" ? first.outcome : second.outcome,
+      output: Buffer.concat([first.output, second.output]),
+    };
+  },
+};
 const steps = [
   // Runs first; it takes about a second.
   runPatchCheck && { name: "unused patches", run: checkPatches },
@@ -460,11 +480,7 @@ const steps = [
     name: "astro check",
     args: ["run", "--filter", "@supaterm/marketing", "typecheck"],
   },
-  // From the repo root, the root vite.config.ts hands each file to its package's config.
-  vitestTests.length > 0 && {
-    name: `test (${vitestTests.length} files)`,
-    args: ["test", "run", "--passWithNoTests", ...vitestTests],
-  },
+  vitestStep,
   nodeTests.length > 0 && {
     name: `test (${nodeTests.length} node:test files)`,
     command: "node",
@@ -524,7 +540,7 @@ const runWithinBudget = (step: (typeof steps)[number]) => {
 let previousVitest: Promise<unknown> = Promise.resolve();
 const results = await Promise.all(
   steps.map((step) => {
-    if (!("args" in step) || step.args[0] !== "test") return runWithinBudget(step);
+    if (step !== vitestStep && step !== compilerCoverage) return runWithinBudget(step);
     const result = previousVitest.then(() => runWithinBudget(step));
     previousVitest = result;
     return result;
