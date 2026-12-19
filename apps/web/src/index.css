@@ -1726,14 +1726,6 @@ code,
   );
 }
 
-.chat-markdown > :first-child {
-  margin-top: 0;
-}
-
-.chat-markdown > :last-child {
-  margin-bottom: 0;
-}
-
 .chat-markdown p,
 .chat-markdown ul,
 .chat-markdown ol,
@@ -1742,8 +1734,22 @@ code,
 .chat-markdown [data-markdown-alert],
 .chat-markdown .chat-markdown-table-container,
 .composer-tiptap ul,
-.composer-tiptap ol {
+.composer-tiptap ol,
+.composer-tiptap blockquote,
+.composer-tiptap hr {
   margin: 0.65rem 0;
+}
+
+/* Must follow the block margins, which tie on specificity. A message's first and last
+   block sit flush, and a quote or alert does not leak its inner margins. */
+.chat-markdown > :first-child,
+.chat-markdown :is(blockquote, [data-markdown-alert]) > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown > :last-child,
+.chat-markdown :is(blockquote, [data-markdown-alert]) > :last-child {
+  margin-bottom: 0;
 }
 
 .chat-markdown-math-display .katex-display {
@@ -1758,21 +1764,21 @@ code,
 
 :is(.chat-markdown, .composer-tiptap) h1 {
   margin: 1.2em 0 0.45em;
-  font-size: 1.4286em;
+  font-size: calc(20em / 14);
   line-height: 1.25;
   letter-spacing: -0.015em;
 }
 
 :is(.chat-markdown, .composer-tiptap) h2 {
   margin: 1.3em 0 0.47em;
-  font-size: 1.2143em;
+  font-size: calc(17em / 14);
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
 
 :is(.chat-markdown, .composer-tiptap) h3 {
   margin: 1.35em 0 0.4em;
-  font-size: 1.0714em;
+  font-size: calc(15em / 14);
   line-height: 1.4;
 }
 
@@ -1782,13 +1788,13 @@ code,
 
 :is(.chat-markdown, .composer-tiptap) h5 {
   margin: 1.25em 0 0.3em;
-  font-size: 0.9286em;
+  font-size: calc(13em / 14);
   color: var(--markdown-muted);
 }
 
 :is(.chat-markdown, .composer-tiptap) h6 {
   margin: 1.35em 0 0.33em;
-  font-size: 0.8571em;
+  font-size: calc(12em / 14);
   color: var(--markdown-muted);
 }
 
@@ -2015,10 +2021,6 @@ code,
   color: inherit;
 }
 
-.composer-tiptap blockquote {
-  margin: 0.65rem 0;
-}
-
 .chat-markdown [data-markdown-alert-label] {
   margin: 0 0 0.15rem;
 }
@@ -2031,10 +2033,6 @@ code,
   margin: 1.25rem 0;
 }
 
-.composer-tiptap hr {
-  margin: 0.65rem 0;
-}
-
 .chat-markdown kbd {
   border: 1px solid var(--markdown-hairline);
   border-bottom-width: 2px;
@@ -2042,7 +2040,6 @@ code,
   padding: 0.05em 0.4em;
   font-family: var(--font-sans);
   font-size: 0.85em;
-  white-space: nowrap;
 }
 
 /* Block spacing separates blocks, not the draft from the composer edge. A
@@ -2066,7 +2063,7 @@ code,
   border-top: 1px solid var(--markdown-hairline);
   padding-top: 0.75rem;
   color: var(--markdown-muted);
-  font-size: 0.8571em;
+  font-size: calc(12em / 14);
 }
 
 .chat-markdown section[data-footnotes] ol {
@@ -2223,9 +2220,7 @@ code,
   border-collapse: collapse;
   overflow-wrap: normal;
   word-break: normal;
-  /* One step under the prose. */
-  font-size: 0.9286em;
-  font-variant-numeric: tabular-nums;
+  font-size: calc(13em / 14);
 }
 
 /* Top-aligned so wrapped rows share a first line, and the outer columns sit
