@@ -1,4 +1,5 @@
 import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
+import { splitTransferredFiles } from "./workspaceFileDrop";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 
 // Type-to-focus: printable keys and pastes that land on no editable target go to
@@ -135,7 +136,7 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
 }
 
 export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
-  if (event.isComposing) return false;
+  if (event.isComposing || event.keyCode === 229) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.key.length !== 1) return false;
   if (!shouldRedirectInputToComposer(event)) return false;
@@ -146,9 +147,11 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   return true;
 }
 
-export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
-  if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  if (!shouldRedirectInputToComposer(event)) return null;
-  const text = event.clipboardData.getData("text/plain");
-  return text.length > 0 ? text : null;
+export function shouldPasteToFocusComposer(event: ClipboardEvent): boolean {
+  const clipboardData = event.clipboardData;
+  if (!clipboardData) return false;
+  if (!shouldRedirectInputToComposer(event)) return false;
+  if (clipboardData.getData("text/plain").length > 0) return true;
+  const { files, folders, unreadyImages } = splitTransferredFiles(clipboardData);
+  return files.length > 0 || folders.length > 0 || unreadyImages > 0;
 }

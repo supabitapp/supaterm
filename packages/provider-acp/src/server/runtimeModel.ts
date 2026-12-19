@@ -1024,7 +1024,8 @@ export function toolCallVisibleOutputChanged(
     previous.detail !== next.detail ||
     toolCallLocationsChanged(previous, next) ||
     toolCallContentTexts(previous) !== toolCallContentTexts(next) ||
-    JSON.stringify(previous.data.rawOutput) !== JSON.stringify(next.data.rawOutput)
+    (previous.data.rawOutput !== next.data.rawOutput &&
+      JSON.stringify(previous.data.rawOutput) !== JSON.stringify(next.data.rawOutput))
   );
 }
 
@@ -1062,7 +1063,8 @@ export interface AcpMcpToolCallIdentity {
   readonly input?: Record<string, unknown>;
 }
 
-const ACP_MCP_FALLBACK_CALL = /(?:^|[\s"'=])acp-mcp-call[\s"']+([A-Za-z0-9_.-]+)(?:\s+(.+?))?\s*$/u;
+const ACP_MCP_FALLBACK_CALL = /(?:^|[\s"'=])acp-mcp-call[\s"']+([A-Za-z0-9_.-]+)(?!\S)/gu;
+const SHELL_HEREDOC_START = /(?<![<'"])<<-?\s*['"\\]?([^\s'"\\<>;&|()]+)/u;
 
 function acpMcpFallbackInput(value: string | undefined): Record<string, unknown> | undefined {
   if (value === undefined) return undefined;
@@ -1299,13 +1301,47 @@ export function extractMcpToolCallIdentity(
     ...(options?.embeddedTerminalCommands ?? []),
   ];
   for (const command of commands) {
-    const match = ACP_MCP_FALLBACK_CALL.exec(command);
-    if (match?.[1] !== undefined) {
-      const input = acpMcpFallbackInput(match[2]);
-      return unwrapSupatermToolCallProxy(
-        { server: "supaterm", tool: match[1], ...(input === undefined ? {} : { input }) },
-        input,
-      );
+    const identity = acpMcpFallbackCall(command);
+    if (identity !== undefined) return unwrapSupatermToolCallProxy(identity, identity.input);
+  }
+  return undefined;
+}
+
+// The first `acp-mcp-call <Supaterm tool>` in a command. Heredoc bodies and comment lines are text the shell
+// does not run, and other names (`grep "acp-mcp-call" notes.txt`) are mentions, not Supaterm calls.
+function acpMcpFallbackCall(command: string): AcpMcpToolCallIdentity | undefined {
+  let heredocEnd: string | undefined;
+  let lineStart = 0;
+  for (const line of command.split("\n")) {
+    const offset = lineStart;
+    lineStart += line.length + 1;
+    if (heredocEnd !== undefined) {
+      if (line.trim() === heredocEnd) heredocEnd = undefined;
+      continue;
+    }
+    if (line.trimStart().startsWith("#")) continue;
+    heredocEnd = SHELL_HEREDOC_START.exec(line)?.[1];
+    for (const match of line.matchAll(ACP_MCP_FALLBACK_CALL)) {
+      const tool = match[1];
+      if (
+        tool === undefined ||
+        !(SUPATERM_MCP_TOOL_NAMES.has(tool) || tool === SUPATERM_MCP_TOOL_CALL_PROXY)
+      ) {
+        continue;
+      }
+      // Arguments may span lines (multi-line JSON), end at the line (a following command), or come
+      // from a heredoc on stdin (`acp-mcp-call <tool> - <<'EOF'`).
+      const args = command.slice(offset + match.index + match[0].length);
+      const stdin =
+        heredocEnd === undefined || !/^\s+-(?!\S)/.test(args)
+          ? []
+          : command.slice(lineStart).split("\n");
+      const stdinEnd = stdin.findIndex((stdinLine) => stdinLine.trim() === heredocEnd);
+      const input =
+        acpMcpFallbackInput(args) ??
+        acpMcpFallbackInput(args.split("\n", 1)[0]) ??
+        acpMcpFallbackInput(stdin.slice(0, stdinEnd === -1 ? undefined : stdinEnd).join("\n"));
+      return { server: "supaterm", tool, ...(input === undefined ? {} : { input }) };
     }
   }
   return undefined;

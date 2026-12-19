@@ -201,6 +201,11 @@ export function resolveLocalVersionStatusLabel(
       ? resolve(msg`Update ${{ version: state.availableVersion }} available`)
       : resolve(msg("Update available"));
   }
+  if (state.status === "error") {
+    return state.errorContext === "check"
+      ? resolve(msg("Could not check for updates"))
+      : resolve(msg("Update failed"));
+  }
   return resolve(msg("Up to date"));
 }
 
@@ -252,6 +257,14 @@ export function formatAccessTimestamp(value: string, timestampFormat: TimestampF
   return formatDateTimeTimestamp(value, timestampFormat) || value;
 }
 
+function decodeSshUriUsername(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function parseManualDesktopSshTarget(input: {
   readonly host: string;
   readonly username: string;
@@ -262,7 +275,9 @@ export function parseManualDesktopSshTarget(input: {
     throw new Error("SSH host or alias is required.");
   }
 
-  let hostname = rawHost;
+  // `ssh` also accepts its URI form, ssh://[user@]host[:port][/], with a percent-encoded user.
+  const sshUri = /^ssh:\/\/(.*?)\/?$/iu.exec(rawHost);
+  let hostname = sshUri ? sshUri[1]! : rawHost;
   let username = input.username.trim() || null;
   let port: number | null = null;
 
@@ -271,7 +286,7 @@ export function parseManualDesktopSshTarget(input: {
     const inlineUsername = hostname.slice(0, atIndex).trim();
     hostname = hostname.slice(atIndex + 1).trim();
     if (!username && inlineUsername.length > 0) {
-      username = inlineUsername;
+      username = sshUri ? decodeSshUriUsername(inlineUsername) : inlineUsername;
     }
   }
 
@@ -466,6 +481,8 @@ export function resolveCurrentOriginPairingUrl(
   if ((url.protocol !== "http:" && url.protocol !== "https:") || isLoopbackHostname(url.hostname)) {
     return null;
   }
+  // Every `.localhost` name resolves to loopback (RFC 6761), so it names the scanning device.
+  if (/(?:^|\.)localhost\.?$/u.test(url.hostname)) return null;
   return setPairingTokenOnUrl(url, credential, hints).toString();
 }
 

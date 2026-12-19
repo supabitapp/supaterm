@@ -3,6 +3,7 @@ import {
   isPrivateNetworkHost,
   isSharedAddressSpaceHost,
   isTailnetHost,
+  normalizeHostname,
 } from "@supaterm/shared/hostClassification";
 import {
   DEFAULT_PUBLIC_RELAY_URL,
@@ -223,7 +224,10 @@ export function directAddressKind(hostname: string, tailscale = false): Connecti
   if (isLocalLoopbackHost(hostname)) return "loopback";
   if (isTailnetHost(hostname) || (tailscale && isTailnetAddress(hostname))) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";
-  return isPrivateNetworkHost(hostname) ? "lan" : "public";
+  // OpenWrt and many home routers name LAN hosts under `.lan`.
+  return isPrivateNetworkHost(hostname) || normalizeHostname(hostname).endsWith(".lan")
+    ? "lan"
+    : "public";
 }
 
 export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind {

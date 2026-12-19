@@ -206,7 +206,7 @@ function previewRecord(body: string, index: number): PreviewAnnotationContextRec
       elements.push(details);
     }
   }
-  return {
+  const record = {
     version: 1,
     contextId: legacyId("preview-annotation", index),
     kind: "preview-annotation",
@@ -218,7 +218,9 @@ function previewRecord(body: string, index: number): PreviewAnnotationContextRec
     targetSummary: read("Targets: "),
     styleChanges,
     ...(elements.length > 0 ? { elements } : {}),
-  };
+  } satisfies PreviewAnnotationContextRecord;
+  const hasFields = page || record.annotationId || record.comment || record.targetSummary;
+  return hasFields || styleChanges.length > 0 || elements.length > 0 ? record : null;
 }
 
 function unescapeAttribute(value: string): string {

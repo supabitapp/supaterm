@@ -206,7 +206,8 @@ export function resolveSidebarScope(input: {
       .map((group) => group.projectKey),
   );
   const keys = resolveSidebarProjectScopeKeys(input).filter((key) => !excludedKeys.has(key));
-  const groups = input.groups.filter((group) => keys.includes(group.projectKey));
+  const groups =
+    keys.length === 0 ? [] : input.groups.filter((group) => keys.includes(group.projectKey));
   return {
     environmentId,
     keys,

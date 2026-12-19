@@ -85,6 +85,7 @@ import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryServic
 import * as EventStore from "./EventStore.ts";
 import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { resolveAutoMarkDoneAt } from "./ThreadDoneService.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
@@ -3218,13 +3219,35 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.instanceOf(overriddenAutoMarkDone, Orchestrator.OrchestratorDispatchError);
 
       yield* orchestrator.dispatch({
-        type: "thread.mark-done",
+        type: "thread.snooze",
+        commandId: CommandId.make("snooze-reopened-group-member"),
+        threadId,
+        snoozedUntil: "2099-07-25T09:00:00.000Z",
+      });
+      const [thread] = yield* (yield* ProjectionStore.ProjectionStoreV2).getDoneCandidates(
+        threadId,
+      );
+      assert.isDefined(thread);
+      const mergedAt = yield* DateTime.now;
+      const doneAt = resolveAutoMarkDoneAt({
+        thread,
+        pullRequest: { state: "merged", mergedAt: DateTime.formatIso(mergedAt) },
+        nowMs: DateTime.toEpochMillis(mergedAt),
+        autoMarkDoneOnMerge: true,
+        autoMarkDoneAfterDays: null,
+      });
+      assert.isNotNull(doneAt);
+      yield* orchestrator.dispatch({
+        type: "thread.auto-mark-done",
         commandId: CommandId.make("runtime-layer-lifecycle-mark-done"),
         threadId,
+        snapshotAt: thread.updatedAt,
+        doneAt,
       });
       const doneProjection = yield* orchestrator.getThreadProjection(threadId);
       assert.equal(doneProjection.thread.doneOverride, "done");
       assert.isNotNull(doneProjection.thread.doneAt);
+      assert.isNull(doneProjection.thread.snoozedUntil);
 
       yield* orchestrator.dispatch({
         type: "thread.reopen",

@@ -440,6 +440,7 @@ const issueScrollPositions = new LRUCache<number>(128, 64 * 1024);
 export function IssueDetailPanel({
   environmentId,
   reference,
+  url,
   threadRef = null,
   listEntry = null,
   onSelectPullRequest,
@@ -447,6 +448,8 @@ export function IssueDetailPanel({
 }: {
   environmentId: EnvironmentId;
   reference: IssueRef;
+  /** The link this issue was opened from, kept with any comment fragment for a failed load. */
+  url?: string | undefined;
   /** The list row this issue was opened from, shown until the detail arrives. */
   listEntry?: IssueListEntry | null;
   threadRef?: ScopedThreadRef | null;
@@ -507,12 +510,22 @@ export function IssueDetailPanel({
   }, [scrollKey]);
 
   if (detail === null) {
+    const hostUrl = url ?? listEntry?.url;
     if (detailQuery.error !== null && !detailQuery.isPending) {
       return (
         <PullRequestsUnavailableState
           title={gt`Could not load this issue`}
           error={detailQuery.error}
           onRetry={detailQuery.refresh}
+          {...(hostUrl
+            ? {
+                host: {
+                  url: hostUrl,
+                  threadRef,
+                  openLabel: gt`Open on ${{ provider: issueTrackerPresentation(reference.tracker).providerName }}`,
+                },
+              }
+            : {})}
         />
       );
     }

@@ -6,6 +6,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   CheckpointId,
   EnvironmentId,
+  McpServerName,
   type ModelSelection,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2TurnItem,
@@ -69,6 +70,7 @@ import * as AdapterHarness from "@supaterm/provider-testing/adapterHarness";
 import { writeFakeCli } from "@supaterm/provider-testing/fakeCli";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";
+import { SpawnExecutableResolution } from "@supaterm/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -5061,6 +5063,76 @@ describe("AcpAdapter", () => {
         yield* acp.thread.turn("Start native turn 4", { appContext: ctx("Note D") });
         assert.notInclude(prompts.at(-1) ?? "", "external_mcp_app_item-1");
       }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("looks up each stdio MCP command once per session open, not for terminal env", () =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("acp-mcp-paths");
+      const threadId = ThreadId.make("thread-acp-mcp-paths");
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* mcpSessions.set({
+        environmentId: EnvironmentId.make("env-acp-mcp-paths"),
+        threadId,
+        providerSessionId: "mcp-session-acp-mcp-paths",
+        providerInstanceId: instanceId,
+        endpoint: "http://127.0.0.1:43123/mcp",
+        authorizationHeader: "Bearer paths-token",
+        browserToolsAvailable: true,
+        tools: {
+          servers: [
+            {
+              name: McpServerName.make("srv-1"),
+              transport: { type: "stdio", command: "srv1-bin", args: [], env: [] },
+            },
+            {
+              name: McpServerName.make("srv-missing"),
+              transport: { type: "stdio", command: "missing-bin", args: [], env: [] },
+            },
+          ],
+          disabledSkills: [],
+          fingerprint: "two-stdio-servers",
+        },
+      });
+      let lookups = 0;
+      const opened = yield* openAcpHarness({
+        instanceId,
+        threadId,
+        clientTerminals: {},
+      }).pipe(
+        Effect.provideService(SpawnExecutableResolution, (command) => {
+          lookups += 1;
+          return command === "missing-bin" ? undefined : `/resolved/${command}`;
+        }),
+      );
+
+      assert.equal(lookups, 2);
+      assert.deepEqual(
+        opened.runtimeInputs[0]?.mcpServers?.flatMap((server) =>
+          "command" in server && server.name !== "supaterm" ? [server.command] : [],
+        ),
+        ["/resolved/srv1-bin", "missing-bin"],
+      );
+      const controller = opened.controller();
+      const terminal = yield* controller.createTerminal({
+        sessionId: SESSION_ID,
+        command: process.execPath,
+        args: [
+          "-e",
+          "process.stdout.write(`${process.env.SUPATERM_THREAD_ID}|${process.env.SUPATERM_ACP_MCP_AUTHORIZATION}`)",
+        ],
+      });
+      yield* controller.terminalWaitForExit({
+        sessionId: SESSION_ID,
+        terminalId: terminal.terminalId,
+      });
+      assert.equal(
+        (yield* controller.terminalOutput({
+          sessionId: SESSION_ID,
+          terminalId: terminal.terminalId,
+        })).output,
+        `${threadId}|Bearer paths-token`,
+      );
+    }).pipe(Effect.provide(layerTest)),
   );
 });
 

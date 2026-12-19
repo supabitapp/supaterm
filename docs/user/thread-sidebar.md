@@ -14,7 +14,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 - Deleting a scratch thread leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your Supaterm data directory itself is inside a Git repo).
-- Choose **Turn into project** from the thread menu to promote the folder into a real project in place, then **Initialize Git** if needed.
+- Choose **Turn into project** from the thread menu to make the folder a project in place. To start a repository, choose **Initialize Git** in [Git actions](./source-control.md#show-git-actions).
 
 ### Start in the background and multi-model runs
 
@@ -118,7 +118,7 @@ Pin messages you want to return to, such as an agreed plan. On web and desktop, 
 - **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
 - **Subagents**: Expand the work duration to follow delegated work. On mobile, tap the agent count to open **Agents**. Stopping a parent thread also stops its delegated subagents. See [Subagents and delegation](./subagents.md).
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (not on Windows).
-- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show, hide, or reorder rows. Turn on **Agent tasks** to see the agent's current step.
+- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show, hide, or reorder rows. [Git actions](./source-control.md#show-git-actions) is hidden by default on web and desktop. Turn on **Agent tasks** to see the agent's current step.
 
 ## Hide tagged threads while recording
 

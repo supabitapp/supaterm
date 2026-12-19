@@ -968,7 +968,7 @@ export const OrchestrationV2Run = Schema.Struct({
   status: OrchestrationV2RunStatus,
   queuePosition: Schema.optional(Schema.NullOr(PositiveInt)),
   queueHeld: Schema.optional(Schema.Boolean),
-  /** The sender asked for a separate turn; it is not an ordering barrier for a later auto send. */
+  /** The sender asked for a separate turn; it holds back later auto sends only once it has waited a while. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
   requestedAt: Schema.DateTimeUtc,
@@ -1537,6 +1537,8 @@ export const OrchestrationV2HistoricalMessage = Schema.Struct({
   text: Schema.String,
   runStatus: Schema.optional(Schema.String),
   usageLimitResume: Schema.optional(Schema.Boolean),
+  /** Set when the text is a compaction command: false when it was sent with attachments. */
+  compactionCommand: Schema.optional(Schema.Boolean),
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
   itemId: TurnItemId,
@@ -3706,8 +3708,7 @@ export const OrchestrationV2Command = Schema.Union([
   /**
    * Server-internal completion: dispatched by the automatic completion sweep,
    * never by clients. Rejected when the thread changed after `snapshotAt` or
-   * carries any explicit done override, so automatic completion can never
-   * race a user action or clobber an explicit reopen.
+   * has an explicit override, except a snoozed reopen followed by a merge or close.
    */
   Schema.Struct({
     type: Schema.Literal("thread.auto-mark-done"),

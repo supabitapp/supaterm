@@ -21,7 +21,12 @@ type ConfirmationCopy = {
   readonly description: string | null;
 };
 
-function resolveConfirmDialogCopy(message: string, resolve: MessageResolver): ConfirmationCopy {
+const SENTENCE_QUESTION_MARK = /？|\?(?=\s|$)/;
+
+export function resolveConfirmDialogCopy(
+  message: string,
+  resolve: MessageResolver,
+): ConfirmationCopy {
   const normalizedMessage = message.trim();
   const lines = normalizedMessage.split("\n");
   const questionLineIndex = lines.findIndex((line) => line.trim().endsWith("?"));
@@ -35,7 +40,7 @@ function resolveConfirmDialogCopy(message: string, resolve: MessageResolver): Co
     return { title, description: description || null };
   }
 
-  const questionMarkIndex = normalizedMessage.indexOf("?");
+  const questionMarkIndex = normalizedMessage.search(SENTENCE_QUESTION_MARK);
   if (questionMarkIndex >= 0) {
     return {
       title: normalizedMessage.slice(0, questionMarkIndex + 1).trim(),

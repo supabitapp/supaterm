@@ -152,7 +152,7 @@ export const buildInitialFxProviderSnapshot = (
 ): Effect.Effect<ServerProviderDraft> =>
   Effect.map(DateTime.now, (now) =>
     snapshot(settings, DateTime.formatIso(now), {
-      installed: settings.enabled,
+      installed: false,
       version: null,
       status: "warning",
       auth: { status: "unknown" },

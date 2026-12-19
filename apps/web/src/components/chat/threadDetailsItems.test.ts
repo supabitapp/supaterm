@@ -11,19 +11,21 @@ import {
 
 describe("thread details items", () => {
   it.each([
-    { items: { usage: true, repositories: false }, usage: true, gitActions: true },
+    { items: { usage: true }, usage: true, repositories: true },
     {
       items: { usage: true, retired: false, gitActions: false },
       usage: true,
-      gitActions: false,
+      repositories: false,
     },
   ])("resolves items from sparse overrides: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({ threadDetailsItems: row.items });
     expect(visibility.usage).toBe(row.usage);
     expect(visibility.servers).toBe(true);
     expect(visibility.context).toBe(true);
-    expect(visibility.gitActions).toBe(row.gitActions);
-    expect(visibility.repositories).toBe(false);
+    expect(visibility.gitActions).toBe(false);
+    expect(visibility.branch).toBe(true);
+    expect(visibility.changes).toBe(true);
+    expect(visibility.repositories).toBe(row.repositories);
   });
 
   it("leaves the parent checkout's controls out of a side chat's card", () => {
@@ -34,7 +36,7 @@ describe("thread details items", () => {
     expect(visibility).toMatchObject({ openIn: true, context: true, sideChats: true });
   });
 
-  it.each([{}, { gitActions: false }])(
+  it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(
     "keeps Repositories where it was when Git actions changes: %o",
     (items) => {
       const settings = { threadDetailsItems: items };

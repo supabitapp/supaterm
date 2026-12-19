@@ -508,9 +508,16 @@ export interface AntigravityResolvedSnapshot {
   readonly existingDirs: ReadonlySet<string>;
 }
 
+interface AntigravityProvisionalResolution {
+  readonly inputs: readonly NonNullable<AntigravityDatabaseData>[];
+  readonly records: readonly (readonly UsageRecord[])[];
+}
+
 export interface AntigravityUsageCache {
   readonly databases: Map<string, CachedDatabase>;
   resolved: AntigravityResolvedSnapshot | undefined;
+  /** Transient warm-restart resolution staged until the next exact scan; never persisted or treated as fresh. */
+  provisional: AntigravityProvisionalResolution | undefined;
   lastScannedAtMs: number;
   dirty: boolean;
 }
@@ -518,6 +525,7 @@ export interface AntigravityUsageCache {
 export const makeAntigravityUsageCache = (): AntigravityUsageCache => ({
   databases: new Map(),
   resolved: undefined,
+  provisional: undefined,
   lastScannedAtMs: 0,
   dirty: false,
 });
@@ -823,6 +831,26 @@ const resolveCandidates = Effect.fn("readAntigravityUsage.resolveCandidates")(fu
   return files as readonly AntigravityUsageFile[];
 });
 
+// `resolveCandidates` computes records solely from the ordered `data` objects; only root/path vary.
+function reuseProvisionalResolution(
+  provisional: AntigravityProvisionalResolution | undefined,
+  pending: ReadonlyArray<{
+    readonly root: string;
+    readonly path: string;
+    readonly data: NonNullable<AntigravityDatabaseData>;
+  }>,
+): readonly AntigravityUsageFile[] | undefined {
+  if (provisional === undefined || provisional.inputs.length !== pending.length) return undefined;
+  for (let index = 0; index < pending.length; index += 1) {
+    if (provisional.inputs[index] !== pending[index]!.data) return undefined;
+  }
+  return pending.map(({ root, path }, index) => ({
+    root,
+    path,
+    records: provisional.records[index]!,
+  }));
+}
+
 function filterFilesBySinceMs(
   files: readonly AntigravityUsageFile[],
   sinceMs: number,
@@ -933,7 +961,14 @@ export const readAntigravityUsageFromCache = Effect.fn("readAntigravityUsageFrom
       }
     }
   }
-  const files = yield* resolveCandidates(pending);
+  const reused = reuseProvisionalResolution(cache.provisional, pending);
+  const files = reused ?? (yield* resolveCandidates(pending));
+  if (reused === undefined && cache.resolved === undefined) {
+    cache.provisional = {
+      inputs: pending.map(({ data }) => data),
+      records: files.map((file) => file.records),
+    };
+  }
   return {
     files: filterFilesBySinceMs(files, sinceMs),
     errors: [] as readonly string[],
@@ -1130,6 +1165,9 @@ export const readAntigravityUsage = Effect.fn("readAntigravityUsage")(function* 
           .map((item) => `${item.root}\0${item.canonical}\0${item.fingerprint}`)
           .join("\u0002")}`;
 
+  const provisional = cache?.provisional;
+  if (cache !== undefined) cache.provisional = undefined;
+
   if (allCacheHit && cache?.resolved !== undefined && cache.resolved.signature === signature) {
     cache.resolved = { ...cache.resolved, rootsKey, existingDirs };
     return {
@@ -1139,7 +1177,8 @@ export const readAntigravityUsage = Effect.fn("readAntigravityUsage")(function* 
     };
   }
 
-  const allFiles = yield* resolveCandidates(pending);
+  const allFiles =
+    reuseProvisionalResolution(provisional, pending) ?? (yield* resolveCandidates(pending));
   if (cache !== undefined) {
     cache.resolved = {
       rootsKey,

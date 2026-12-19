@@ -329,12 +329,16 @@ import { filesystemEnvironment } from "../state/filesystem";
 import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
 import { usePaginatedBranches } from "../state/queries";
 import { useEnvironmentScope } from "~/state/session";
-import { primaryServerKeybindingsAtom, providersIgnoringCheckedAtAtom } from "../state/server";
+import {
+  primaryServerKeybindingsAtom,
+  providersIgnoringCheckedAtAtom,
+  serverEnvironment,
+} from "../state/server";
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import {
-  resolveProviderSkillsForCwd,
+  resolveProviderMentionSkillsForCwd,
   resolveProvidersForCwd,
 } from "@supaterm/client-runtime/providerSkills";
 import { chatGitStatusAtom, NO_CHAT_GIT_STATUS_ATOM, vcsEnvironment } from "../state/vcs";
@@ -3400,8 +3404,9 @@ export default function ChatView(props: ChatViewProps) {
     };
   };
   const getShortcutContextStable = useStableCallback(getShortcutContext);
+  const retainedSkillMentions = useAtomValue(serverEnvironment.skillMentionsAtom(environmentId));
   const timelineSkills = activeProviderStatus
-    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
+    ? resolveProviderMentionSkillsForCwd(activeProviderStatus, gitCwd, retainedSkillMentions)
     : EMPTY_PROVIDER_SKILLS;
   const threadFindEnabled = isServerThread && serverConfig?.threadFind === true;
   const isThreadFindActive = useThreadFindOpen(activeThreadRef, threadFindEnabled);
@@ -3892,6 +3897,15 @@ export default function ChatView(props: ChatViewProps) {
     pendingSidebarFileDrops,
   ]);
 
+  const handleUnreadyDroppedImages = () => {
+    if (activeThreadId) {
+      setThreadError(
+        activeThreadId,
+        messages(msg("The pasted image has not finished copying. Paste again in a moment.")),
+      );
+    }
+  };
+  const handleUnreadyDroppedImagesStable = useStableCallback(handleUnreadyDroppedImages);
   if (!activeThread) {
     return <NoActiveThreadState />;
   }
@@ -4009,6 +4023,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const workspaceFileDropHost: WorkspaceFileDropHost = {
     setDragActive: setIsWorkspaceFileDragActive,
+    onUnreadyImages: handleUnreadyDroppedImagesStable,
     addFiles: (files) => composerRef.current?.addDroppedFiles(files),
     addFolders: (folders) => composerRef.current?.addDroppedFolders(folders),
   };

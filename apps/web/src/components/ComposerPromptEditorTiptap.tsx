@@ -1336,6 +1336,8 @@ function ComposerPromptEditorTiptapInner(
     contextIds: literalText ? [] : collectInlineContextIds(value),
   });
   const selectionRangeRef = useRef({ start: initialExpandedCursor, end: initialExpandedCursor });
+  const suggestionHintMousePressRef = useRef(false);
+  const suggestionHintMousePressRef = useRef(false);
   const isApplyingControlledUpdateRef = useRef(false);
   const hasAppliedControlledSelectionRef = useRef(false);
   const requestedRangeRef = useRef<{ value: string; start: number; end: number } | null>(null);
@@ -2620,8 +2622,20 @@ function ComposerPromptEditorTiptapInner(
                     type="button"
                     aria-label={placeholderAction.label}
                     className="pointer-events-auto relative ms-2 inline-flex cursor-pointer align-middle pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={placeholderAction.onSelect}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      suggestionHintMousePressRef.current =
+                        event.pointerType === "mouse" &&
+                        !event.currentTarget.ownerDocument.defaultView?.matchMedia(
+                          "(pointer: coarse)",
+                        ).matches;
+                      if (suggestionHintMousePressRef.current) focusAt(0);
+                    }}
+                    onClick={(event) => {
+                      const focusOnly = suggestionHintMousePressRef.current;
+                      suggestionHintMousePressRef.current = false;
+                      if (!focusOnly || event.detail === 0) placeholderAction.onSelect();
+                    }}
                   >
                     <span className="pointer-coarse:hidden">
                       <Kbd dir="ltr">{placeholderAction.shortcut}</Kbd>

@@ -25,12 +25,18 @@ Install Git and sign in on the machine running your Supaterm server (for a remot
 
 > Note: With several `gt` servers and no `fj` login, `owner/repo` and newly published repositories go to `gt`'s default server (`gt config set default_host https://your-server`). With several `gt` accounts on one server, pick one with `gt auth switch <user> --host https://your-server`. If an SSH remote uses a different host name than the server's web address, run `gt config set ssh_host <ssh-host> --host https://your-server`.
 
+## Show Git actions
+
+Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
+
+Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
+
 ## Start, clone, or publish a project
 
 - **New project**: Choose **New project** in the command palette (`Cmd/Ctrl+K`) or under **Add Project** and type a name. Supaterm creates a Git repository in `~/.supaterm/projects` with a README, an icon, and a first commit, then opens a thread in it. Turn on **Create private repository** to also publish it to a host you are signed in to.
 - **Clone**: Use **Add Project** to pick a hosting provider or paste a Git URL. A branch or file page copied from GitHub, GitLab, GitCafe, Codeberg, or Bitbucket also works. The project opens right away while the clone runs in the background, so you can draft your first prompt. When the host refuses the machine's SSH key, Supaterm clones over HTTPS instead; when GitHub refuses HTTPS credentials, it retries over SSH.
 - **Clone into host folders**: Turn this on in **Settings → Threads** (or **Source control & issues** on mobile) for [ghq](https://github.com/x-motemen/ghq)-style `<host>/<owner>/<repo>` paths under **Add project starts in**.
-- **Publish**: For a local repository without a remote, **Publish repository** creates the hosted repository, adds it as `origin`, and pushes your commits.
+- **Publish**: For a local repository without a remote, **Publish repository** in [Git actions](#show-git-actions) creates the hosted repository, adds it as `origin`, and pushes your commits.
 
 ## Review turn changes
 
@@ -38,7 +44,7 @@ The Diff pane shows each turn's own edits, the uncommitted changes, the whole br
 
 ## Create, review, and merge pull requests
 
-- **Create**: Commit, push, and open pull requests from a thread's Git actions. Supaterm can write commit messages, titles, and descriptions; choose **Repository conventions** or **Custom instructions** in **Settings → Source control & issues → Commits & pull requests**.
+- **Create**: Commit, push, and open pull requests from a thread's [Git actions](#show-git-actions). Supaterm can write commit messages, titles, and descriptions; choose **Repository conventions** or **Custom instructions** in **Settings → Source control & issues → Commits & pull requests**.
 - **Review**: Open **Pull requests** to read changes, comments, checks, and commits, request reviewers, check out a branch, or merge. GitLab calls these merge requests. Line comments stay as drafts until you submit the review. If someone pushes while you review, choose **Load new commits** before merging or submitting.
 - On web and desktop, choose **Approve** in the pull request header and confirm to submit an approval. If you have draft comments, finish the review to submit them together.
 - When a GitHub branch requires a merge queue, merging a ready pull request adds it to the queue. Open the pull request to check its position or choose **Remove from queue**.

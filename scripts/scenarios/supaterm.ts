@@ -6,6 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { test as base, type Cookie } from "@e2e-dev/web";
 import {
+  type ClientSettings,
   CommandId,
   EnvironmentHttpApi,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -70,7 +71,10 @@ export interface Supaterm extends SupatermState {
    * Opens the app, signed in, at a path or on a thread `supaterm.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
    */
-  readonly open: (target?: string | SupatermThread) => Promise<void>;
+  readonly open: (
+    target?: string | SupatermThread,
+    settings?: Partial<ClientSettings>,
+  ) => Promise<void>;
 }
 
 /** e2e's fixtures are promise functions; this is the one place an Effect becomes a promise. */
@@ -366,7 +370,13 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
-      open: async (target = "/") => {
+      open: async (target = "/", settings) => {
+        if (settings) {
+          await browser.addInitScript(
+            (value) => localStorage.setItem("supaterm:client-settings:v1", value),
+            JSON.stringify(settings),
+          );
+        }
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));
         await app.open(

@@ -32,7 +32,7 @@ export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 /** An agent open never counts as a user action; a quiet one adds the tab without showing the panel. */
 export type PanelOpenOrigin = "user" | "agent" | "agent-quiet";
 
-export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code";
+export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code" | "artifacts";
 
 export type FileTabMode = "preview" | "kept";
 

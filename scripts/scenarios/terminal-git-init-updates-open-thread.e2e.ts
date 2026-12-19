@@ -24,6 +24,7 @@ test(
       // Thread details show only for a started thread, not a draft.
       await supaterm.open(
         await supaterm.thread({ project, title: "Git init", messages: ["Start"] }),
+        { threadDetailsItems: { gitActions: true } },
       );
       const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();

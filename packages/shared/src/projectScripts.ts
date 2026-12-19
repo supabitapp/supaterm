@@ -61,5 +61,5 @@ export function doneProjectScript(scripts: readonly ProjectScript[]): ProjectScr
 }
 
 export function projectScriptTerminalInput(command: string): string {
-  return ` ${command}\r`;
+  return ` ${command.replace(/\r?\n/g, "\r")}\r`;
 }

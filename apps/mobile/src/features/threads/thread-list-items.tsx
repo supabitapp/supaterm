@@ -48,6 +48,9 @@ import {
   type SnoozePreset,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
+import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
+import { canSnooze, type SnoozePreset } from "@supaterm/client-runtime/state/thread-settled";
+import { shouldRecedeThreadListRow } from "@supaterm/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import {
@@ -1538,9 +1541,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ...(hasGroup ? [remove] : []),
     ];
   }, [gt, props.canGroupThreads, props.threadGroups, thread.group]);
+  const canMarkUnread = canMarkThreadUnread(thread);
   const secondaryMetaItems = useMemo<MenuAction[]>(
     () => [
-      ...(thread.latestRun?.completedAt != null && threadCanArchive(thread.runtime)
+      ...(canMarkUnread
         ? [{ id: "mark-unread", title: gt`Mark unread`, image: "envelope.badge" }]
         : []),
       ...buildThreadTitleRegenerationMenuItems(
@@ -1552,6 +1556,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ),
     ],
     [
+      canMarkUnread,
       props.titleRegenerationSupported,
       thread.latestRun,
       thread.runtime,

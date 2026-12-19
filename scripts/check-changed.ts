@@ -149,18 +149,29 @@ const inputKey = () => {
   const hash = NodeCrypto.createHash("sha256");
   // CI changes test behavior (vite.config.ts rejects .only under CI).
   hash.update(`${process.version}\0${base}\0${process.env.CI ?? ""}\0`);
-  hash.update(
-    NodeChildProcess.execFileSync(
-      "git",
-      ["diff", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", base, "--"],
-      { cwd: root, maxBuffer: 1024 * 1024 * 1024 },
-    ),
-  );
+  const flags = ["--no-renames", "--no-ext-diff", "--no-textconv", base, "--"];
+  const diff = (...args: string[]) =>
+    NodeChildProcess.execFileSync("git", ["diff", ...args, ...flags], {
+      cwd: root,
+      maxBuffer: 1024 * 1024 * 1024,
+    });
+  const raw = diff("--raw", "-z", "--no-abbrev");
+  const records = raw.toString().split("\0");
+  const trailing = records.pop();
+  const regular = /^:(?:100644|100755|000000) (?:100644|100755|000000) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
+  const needsPatch =
+    trailing !== "" ||
+    records.length % 2 !== 0 ||
+    records.some((value, i) => (i % 2 ? value.includes("\uFFFD") : !regular.test(value)));
+  hash.update(needsPatch ? diff("--binary") : raw);
+  const tracked = needsPatch
+    ? gitPaths("diff", "--name-only", "--no-renames", base, "--")
+    : records.filter((_, index) => index % 2 === 1);
   const ignored = ignoredCheckInputs();
   for (const file of [
     // Raw bytes of changed files too: .gitattributes normalizes line endings in
     // the diff, but the formatter reads the file as it is on disk.
-    ...gitPaths("diff", "--name-only", "--no-renames", base, "--"),
+    ...tracked,
     ...gitPaths("ls-files", "--others", "--exclude-standard"),
     ...ignored,
     "node_modules/.modules.yaml",
@@ -170,7 +181,8 @@ const inputKey = () => {
     const path = NodePath.join(root, file);
     // Untracked nested repositories are listed as directories.
     if (NodeFS.statSync(path, { throwIfNoEntry: false })?.isFile()) {
-      hash.update(NodeFS.readFileSync(path));
+      const bytes = NodeFS.readFileSync(path);
+      hash.update(`${bytes.length}\0`).update(bytes);
     }
   }
   return hash.digest("hex");
@@ -225,10 +237,13 @@ if (code.some((file) => file.startsWith("packages/client-runtime/testkit/") && !
     NodeFS.readFileSync(NodePath.join(root, file), "utf8").includes("/testkit/"),
   );
 }
+const listings = new Map<string, ReadonlyArray<string>>();
 for (const file of code) {
   const dir = NodePath.dirname(file);
   const prefix = `${NodePath.basename(file).replace(CODE, "")}.`;
-  for (const entry of NodeFS.readdirSync(NodePath.join(root, dir))) {
+  const entries = listings.get(dir) ?? NodeFS.readdirSync(NodePath.join(root, dir));
+  listings.set(dir, entries);
+  for (const entry of entries) {
     if (entry.startsWith(prefix) && TEST.test(entry)) {
       tests.add(NodePath.join(dir, entry).replaceAll("\\", "/"));
     }

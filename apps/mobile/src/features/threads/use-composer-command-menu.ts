@@ -175,6 +175,7 @@ export function buildComposerSlashCommandItems(
       : []),
   ] satisfies ComposerCommandItem[];
   const items: ComposerCommandItem[] = builtIn.filter((item) => item.command.includes(query));
+  const nfcQuery = query.normalize("NFC");
 
   if (input.offersFreshSession && "clear".includes(query)) {
     items.push({
@@ -195,7 +196,8 @@ export function buildComposerSlashCommandItems(
     });
   }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
-    if (!command.name.toLowerCase().includes(query)) continue;
+    const name = command.name.toLowerCase();
+    if (!name.includes(query) && !name.normalize("NFC").includes(nfcQuery)) continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
     if (command.name === "fork" && input.offersFork) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;

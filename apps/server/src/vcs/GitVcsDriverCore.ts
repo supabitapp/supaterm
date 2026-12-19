@@ -2887,7 +2887,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       cwd,
       ["rev-parse", "--git-common-dir"],
       {
-        timeoutMs: 5_000,
         allowNonZeroExit: true,
       },
     );
@@ -2923,7 +2922,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       cwd,
       ["rev-parse", "--show-toplevel"],
       {
-        timeoutMs: 5_000,
         allowNonZeroExit: true,
       },
     );
@@ -2945,11 +2943,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const resolveRepositoryPathsUncached = Effect.fn("resolveRepositoryPathsUncached")(function* (
     cwd: string,
   ) {
+    // Git startup can take several seconds under load, especially on managed Windows hosts.
     const layout = yield* executeGitWithStableDiagnostics(
       "GitVcsDriver.resolveRepositoryPaths.layout",
       cwd,
       ["rev-parse", "--git-common-dir", "--show-toplevel"],
-      { timeoutMs: 5_000, allowNonZeroExit: true },
+      { allowNonZeroExit: true },
     );
     // --show-toplevel fails outside a work tree (a bare repository), and a newline in either
     // path splits the output further; both fall back to separate reads.
@@ -9462,23 +9461,24 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const localNames = new Set(localBranches.map((ref) => ref.name));
       // A mixed list follows checkout's precedence for ambiguous short names.
       const remoteBranches =
-        input.includeMatchingRemoteRefs || input.refKind === "remote"
-          ? snapshot.remoteBranches
-          : snapshot.remoteBranches.filter((ref) => !localNames.has(ref.name));
-      const combinedBranches = input.includeMatchingRemoteRefs
-        ? [...localBranches, ...remoteBranches]
-        : dedupeRemoteBranchesWithLocalMatches([...localBranches, ...remoteBranches]);
+        input.refKind === "local"
+          ? []
+          : input.includeMatchingRemoteRefs || input.refKind === "remote"
+            ? snapshot.remoteBranches
+            : snapshot.remoteBranches.filter((ref) => !localNames.has(ref.name));
+      const combinedBranches =
+        remoteBranches.length === 0
+          ? localBranches
+          : input.includeMatchingRemoteRefs
+            ? [...localBranches, ...remoteBranches]
+            : dedupeRemoteBranchesWithLocalMatches([...localBranches, ...remoteBranches]);
       const allBranches = combinedBranches.toSorted((left, right) => {
         const leftPriority = left.current ? 0 : left.isDefault ? 1 : 2;
         const rightPriority = right.current ? 0 : right.isDefault ? 1 : 2;
         return leftPriority - rightPriority;
       });
       const branchesForKind =
-        input.refKind === "local"
-          ? allBranches.filter((ref) => !ref.isRemote)
-          : input.refKind === "remote"
-            ? allBranches.filter((ref) => ref.isRemote)
-            : allBranches;
+        input.refKind === "remote" ? allBranches.filter((ref) => ref.isRemote) : allBranches;
       const refs = paginateBranches({
         refs: filterBranchesForListQuery(branchesForKind, input.query),
         cursor: input.cursor,
@@ -9928,12 +9928,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     yield* refuseOptionLikeRefName("GitVcsDriver.createWorktree", input.cwd, input.refName);
     yield* refuseOptionLikeRefName("GitVcsDriver.createWorktree", input.cwd, input.newRefName);
     // Git reports the prefix from its physical cwd, so aliases and 8.3 names need no comparison.
-    const prefix = yield* executeGit(
-      "GitVcsDriver.createWorktree.checkRoot",
-      input.cwd,
-      ["rev-parse", "--show-prefix"],
-      { timeoutMs: 5_000 },
-    );
+    const prefix = yield* executeGit("GitVcsDriver.createWorktree.checkRoot", input.cwd, [
+      "rev-parse",
+      "--show-prefix",
+    ]);
     // A tracked subfolder is a monorepo package; an untracked one only sits inside the repository.
     if (
       prefix.stdout.trim() !== "" &&
@@ -9941,7 +9939,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         "GitVcsDriver.createWorktree.checkTracked",
         input.cwd,
         ["rev-parse", "--verify", "--quiet", "HEAD:./"],
-        { timeoutMs: 5_000, allowNonZeroExit: true },
+        { allowNonZeroExit: true },
       )).exitCode !== 0
     ) {
       const repositoryRoot = yield* readWorktreeRoot(input.cwd);

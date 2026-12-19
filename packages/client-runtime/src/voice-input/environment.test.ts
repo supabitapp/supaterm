@@ -11,7 +11,12 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { BearerConnectionTarget, type PreparedConnection } from "../connection/model.ts";
 import * as RpcHttp from "../rpc/http.ts";
-import { installEnvironmentSpeechModel, transcribeEnvironmentPcm } from "./environment.ts";
+import {
+  getCloudSpeechKeys,
+  requireCloudSpeechKey,
+  installEnvironmentSpeechModel,
+  transcribeEnvironmentPcm,
+} from "./environment.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const PREPARED: PreparedConnection = {
@@ -115,6 +120,31 @@ describe("transcribeEnvironmentPcm", () => {
           DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
         ),
       );
+    }),
+  );
+});
+
+describe("requireCloudSpeechKey", () => {
+  it.effect("asks the server to warm the OpenRouter catalog only when starting OpenRouter", () =>
+    Effect.gen(function* () {
+      const urls: string[] = [];
+      const httpLayer = RpcHttp.layerRemoteHttpClient((input) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        urls.push(`${url.pathname}${url.search}`);
+        return Promise.resolve(
+          Response.json({ openai: true, xai: false, openrouter: true, elevenlabs: false }),
+        );
+      });
+
+      yield* getCloudSpeechKeys(SPEECH_PREPARED).pipe(Effect.provide(httpLayer));
+      yield* requireCloudSpeechKey(SPEECH_PREPARED, "openai").pipe(Effect.provide(httpLayer));
+      yield* requireCloudSpeechKey(SPEECH_PREPARED, "openrouter").pipe(Effect.provide(httpLayer));
+
+      expect(urls).toEqual([
+        "/api/voice/cloud/keys",
+        "/api/voice/cloud/keys",
+        "/api/voice/cloud/keys?warm=openrouter",
+      ]);
     }),
   );
 });

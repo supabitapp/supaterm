@@ -143,6 +143,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (
       (resolveShortcutCommand(event, input.keybindings, { context }) === "chat.citeSelection" &&
         view.document.querySelector('[data-assistant-cite-action="enabled"]') !== null) ||
+      context.previewFocus ||
       context.terminalFocus ||
       context.modelPickerOpen ||
       input.composerRef.current?.insertTextAtEnd(event.key) !== true

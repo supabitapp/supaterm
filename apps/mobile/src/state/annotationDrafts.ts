@@ -79,7 +79,8 @@ export function replaceDraftQuote(
   const rejection = draftLengthRejection(next.length, m);
   if (rejection !== null) return rejection;
   setComposerDraftText(key, next);
-  const caret = start + text.length;
+  const end = start + text.length;
+  const caret = next[end] === " " ? end + 1 : end;
   rememberComposerDraftSelection(key, next, { start: caret, end: caret });
   return null;
 }

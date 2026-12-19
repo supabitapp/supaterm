@@ -330,18 +330,23 @@ describe("resolveAutoMarkDoneAt", () => {
     ).toBeNull();
   });
 
-  it("keeps an idle thread whose persisted link was never synced", () => {
+  it("marks an idle thread done whose link was never synced only while retention is off", () => {
+    const input = {
+      thread: shell({
+        latestUserMessageAt: at(-4 * DAY_MS),
+        pullRequests: [persistedLink(null, at(-5 * DAY_MS))],
+      }),
+      pullRequest: null,
+      nowMs: NOW_MS,
+      autoMarkDoneAfterDays: 3,
+      autoMarkDoneOnMerge: true,
+      autoMarkDoneKeepPullRequests: false,
+    };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toEqual(at(-4 * DAY_MS));
     expect(
       ThreadDoneService.resolveAutoMarkDoneAt({
-        thread: shell({
-          latestUserMessageAt: at(-4 * DAY_MS),
-          pullRequests: [persistedLink(null, at(-5 * DAY_MS))],
-        }),
-        pullRequest: null,
-        nowMs: NOW_MS,
-        autoMarkDoneAfterDays: 3,
-        autoMarkDoneOnMerge: true,
-        autoMarkDoneKeepPullRequests: false,
+        ...input,
+        autoMarkDoneKeepPullRequests: true,
       }),
     ).toBeNull();
   });
@@ -3455,6 +3460,17 @@ describe("isSnoozed", () => {
     };
     expect(ProjectionStore.isSnoozed(thread, NOW_MS)).toBe(true);
     expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toEqual(at(-DAY_MS));
+    const reopened = { ...thread, doneOverride: "active" as const };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, thread: reopened })).toEqual(
+      at(-DAY_MS),
+    );
+    expect(
+      ThreadDoneService.resolveAutoMarkDoneAt({
+        ...input,
+        thread: reopened,
+        pullRequest: { state: "merged", mergedAt: DateTime.formatIso(at(-3 * DAY_MS)) },
+      }),
+    ).toBeNull();
     expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, pullRequest: null })).toBeNull();
   });
 });

@@ -979,6 +979,7 @@ export function IssuesPage() {
                       key={`${panelEnvironmentId}:${renderedSurface.id}`}
                       environmentId={panelEnvironmentId}
                       listEntry={panelListEntry}
+                      url={renderedSurface.url}
                       reference={issuePanelReference({
                         projectId: renderedSurface.projectId as ProjectId,
                         tracker: renderedSurface.tracker as IssueTrackerKind,

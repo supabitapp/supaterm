@@ -228,13 +228,8 @@ function snoozeTimeOfDayLabel(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-// Calendar-day advance instead of adding DAY_MS: fixed millisecond offsets
-// land on the wrong local day across DST transitions (a spring-forward day
-// is 23 hours, so 23:30 + 24h skips the whole next day).
-function addSnoozeDays(base: Date, days: number): Date {
-  const next = DateTime.toDate(DateTime.makeUnsafe(base));
-  next.setDate(next.getDate() + days);
-  return next;
+function snoozeDateAt(base: Date, daysAhead: number, hour: number, minute: number): Date {
+  return new Date(base.getFullYear(), base.getMonth(), base.getDate() + daysAhead, hour, minute);
 }
 
 /** "3 hours", "90 minutes", "2 days": the largest unit that divides evenly. */
@@ -309,8 +304,12 @@ export function resolveSnoozePreset(
     wake = DateTime.toDate(DateTime.makeUnsafe(now.getTime() + setting.minutes * 60_000));
   } else {
     daysAhead = snoozePresetDaysAhead(setting, now);
-    wake = addSnoozeDays(now, daysAhead);
-    wake.setHours(Number(setting.time.slice(0, 2)), Number(setting.time.slice(3)), 0, 0);
+    wake = snoozeDateAt(
+      now,
+      daysAhead,
+      Number(setting.time.slice(0, 2)),
+      Number(setting.time.slice(3)),
+    );
     // A today option whose time has passed is left out until tomorrow.
     if (wake.getTime() <= now.getTime()) return null;
   }
@@ -318,8 +317,7 @@ export function resolveSnoozePreset(
   // Durations and "Next week" don't name the wake day, so a wake on another day shows it.
   const labelNamesDay = setting.kind === "at" && (daysAhead <= 1 || !isNextWeekPreset(setting));
   const time = formatTime(wake);
-  const weekOut = addSnoozeDays(now, 7);
-  weekOut.setHours(0, 0, 0, 0);
+  const weekOut = snoozeDateAt(now, 7, 0, 0);
   const day: Intl.DateTimeFormatOptions =
     wake < weekOut
       ? { weekday: "short" }

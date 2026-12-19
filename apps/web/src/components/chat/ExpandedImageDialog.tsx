@@ -65,13 +65,13 @@ function AttachPreviewFileButton(props: {
             setAttaching(true);
             void props.onAttach(readAttachmentFile).finally(() => setAttaching(false));
           }}
-          size="icon-micro"
-          variant="overlay"
+          size="icon"
+          variant="media-action"
         />
       }
       label={label}
     >
-      <MessageSquarePlusIcon className="size-3" aria-hidden="true" />
+      <MessageSquarePlusIcon aria-hidden="true" />
     </SharedTooltipTrigger>
   );
 }
@@ -292,7 +292,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             <Button
               type="button"
               size="icon"
-              variant="media-close"
+              variant="media-action"
               onClick={cancelEdit}
               aria-label={gt`Cancel drawing`}
             >
@@ -348,7 +348,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                       disabled={imageUnavailable}
                       onClick={() => setEditing(true)}
                       size="icon"
-                      variant="media-close"
+                      variant="media-action"
                     />
                   }
                   label={gt`Draw on image`}
@@ -360,7 +360,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 type="button"
                 ref={closeButtonRef}
                 size="icon"
-                variant="media-close"
+                variant="media-action"
                 onClick={close}
                 aria-label={isVideo ? gt`Close video preview` : gt`Close image preview`}
               >

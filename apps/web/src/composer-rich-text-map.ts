@@ -171,13 +171,11 @@ export function serializedMarkdownOffset(
   return target < 0 ? mapped + (offset - index) : target;
 }
 
-function appendInlineRuns(
-  container: ProseMirrorNode,
-  contentStart: number,
-  acc: RichAccumulator,
-): void {
+const normalizedInlineContents = new WeakMap<Fragment, ReturnType<typeof normalizeInlineContent>>();
+
+function normalizeInlineContent(content: Fragment) {
   const children: ProseMirrorNode[] = [];
-  container.forEach((child) => {
+  content.forEach((child) => {
     if (!child.isText || child.marks.some((mark) => mark.type.name === "code")) {
       children.push(child);
       return;
@@ -254,6 +252,20 @@ function appendInlineRuns(
     }
     orderedMarks[index] = [...retained, ...marks.filter((mark) => !retained.includes(mark))];
   }
+  return { children, orderedMarks };
+}
+
+function appendInlineRuns(
+  container: ProseMirrorNode,
+  contentStart: number,
+  acc: RichAccumulator,
+): void {
+  const content = container.content;
+  const cacheable = content.childCount > 1 || Boolean(content.firstChild?.marks.length);
+  const cached = cacheable ? normalizedInlineContents.get(content) : undefined;
+  const normalized = cached ?? normalizeInlineContent(content);
+  if (cacheable && !cached) normalizedInlineContents.set(content, normalized);
+  const { children, orderedMarks } = normalized;
   const commonLength = (left: RichTextMark[], right: RichTextMark[]) => {
     let index = 0;
     while (index < left.length && left[index] === right[index]) index += 1;

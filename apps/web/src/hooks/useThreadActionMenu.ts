@@ -414,7 +414,7 @@ export function useThreadActionMenu(input: {
           isRegeneratingTitle: thread.titleRegeneration != null,
           isRunning: !threadRuntimeCanArchive(thread.runtime),
           runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
-          hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
+          hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
           snoozePresets,
           canMoveWorkspace: canMoveThreadWorkspace(thread),
           canContinueElsewhere:

@@ -4,6 +4,9 @@ import {
   canHideHostPressureUntilClear,
   type HostPressureHide,
   hideHostPressure,
+  hostPressureExplanation,
+  hostPressureSummary,
+  hostPressureTitle,
   macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
@@ -35,7 +38,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { hostPressureAgentUsage } from "./hostPressureAgentUsage";
 
-type GT = ReturnType<typeof useGT>;
 export type OpenThread = (target: {
   readonly environmentId: string;
   readonly threadId: string;
@@ -52,7 +54,7 @@ export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
   readonly onCollapsedHeightChange: (height: number | null) => void;
 }) {
-  const gt = useGT();
+  const m = useMessages();
   const configs = useServerConfigs();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
@@ -90,8 +92,9 @@ export function HostPressurePill(props: {
   }, [shown]);
   if (!shown) return null;
   const only = strained.length === 1 ? strained[0]! : null;
-  const title =
-    only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);
+  const title = m(
+    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
+  );
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   const hide = (choice: HostPressureHide) => {
     setExpanded(false);
@@ -148,7 +151,7 @@ function Details(props: {
   const { height } = useWindowDimensions();
   const only = props.strained.length === 1 ? props.strained[0]! : null;
   const sections =
-    only === null ? [] : kindSections(gt, m, only.kinds, only.pressure, props.machineName);
+    only === null ? [] : kindSections(m, only.kinds, only.pressure, props.machineName);
   const hasBody = only === null || only.pressure.heaviestAgents.length > 0 || sections.length > 0;
   return (
     <View className="gap-3">
@@ -194,55 +197,6 @@ function HideOption(props: { readonly label: string; readonly onPress: () => voi
   );
 }
 
-const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
-const titleGroups = (kinds: ReadonlyArray<HostPressureKind>) => [...new Set(kinds.map(titleGroup))];
-
-function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
-  const count = strained.length;
-  const groups = new Set(strained.map((entry) => titleGroup(entry.kinds[0]!)));
-  if (groups.size > 1) return gt`${{ count }} machines need attention`;
-  switch ([...groups][0]!) {
-    case "memory":
-      return gt`${{ count }} machines are low on memory`;
-    case "disk":
-      return gt`${{ count }} machines are almost out of disk space`;
-    default:
-      return gt`${{ count }} machines are overloaded`;
-  }
-}
-
-function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
-  switch (kind) {
-    case "memory":
-      return name === null ? gt`Low on memory` : gt`${{ name }} is low on memory`;
-    case "disk":
-      return name === null
-        ? gt`Almost out of disk space`
-        : gt`${{ name }} is almost out of disk space`;
-    case "cpu":
-    case "io":
-      return name === null ? gt`Machine overloaded` : gt`${{ name }} is overloaded`;
-  }
-}
-
-function kindExplanation(
-  gt: GT,
-  kind: HostPressureKind,
-  pressure: HostPressure | null,
-): string | null {
-  switch (kind) {
-    case "memory":
-      return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
-    case "disk":
-      return pressure === null || pressure.diskFreeBytes === null
-        ? gt`Agents fail once the disk is full. Remove worktrees you no longer need.`
-        : gt`${{ free: formatBytes(pressure.diskFreeBytes) }} left where Supaterm keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
-    case "cpu":
-    case "io":
-      return null;
-  }
-}
-
 type KindSection = {
   readonly kind: HostPressureKind;
   readonly title: string | null;
@@ -250,21 +204,16 @@ type KindSection = {
 };
 
 function kindSections(
-  gt: GT,
   m: ReturnType<typeof useMessages>,
   kinds: ReadonlyArray<HostPressureKind>,
   pressure: HostPressure | null,
   machineName: string | null,
 ): ReadonlyArray<KindSection> {
-  const groups = titleGroups(kinds);
-  return groups.flatMap((kind) => {
-    const title = groups.length > 1 ? kindTitle(gt, kind, machineName) : null;
-    const explanation =
-      kind === "memory" && pressure?.macOSMemory
-        ? m(macOSMemoryMessage(pressure.macOSMemory, formatBytes))
-        : kindExplanation(gt, kind, pressure);
-    return title === null && explanation === null ? [] : [{ kind, title, explanation }];
-  });
+  return kinds.map((kind) => ({
+    kind,
+    title: kinds.length > 1 ? m(hostPressureTitle(kind, machineName)) : null,
+    explanation: m(hostPressureExplanation(kind, pressure, formatBytes)),
+  }));
 }
 
 function KindSections(props: {
@@ -307,7 +256,6 @@ function MachinesDetails(props: {
   readonly strained: ReadonlyArray<Strained>;
   readonly onOpenThread: OpenThread;
 }) {
-  const gt = useGT();
   const m = useMessages();
   const kinds = HOST_PRESSURE_KINDS.filter((kind) =>
     props.strained.some((entry) => entry.kinds.includes(kind)),
@@ -315,7 +263,7 @@ function MachinesDetails(props: {
   return (
     <>
       <KindSections
-        sections={kindSections(gt, m, kinds, null, null)}
+        sections={kindSections(m, kinds, null, null)}
         titleClassName="text-foreground"
       />
       {props.strained.map((entry) => (
@@ -324,9 +272,9 @@ function MachinesDetails(props: {
             <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
               {entry.label}
             </AppText>
-            {titleGroups(kinds).length > 1 ? (
+            {kinds.length > 1 ? (
               <AppText textRole="caption" className="text-foreground-muted">
-                {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
+                {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
               </AppText>
             ) : null}
           </View>

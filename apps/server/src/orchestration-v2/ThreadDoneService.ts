@@ -204,7 +204,10 @@ export function threadHasQueuedTurnStart(
  * started do not count, so they cannot hold a merged thread open.
  */
 function pullRequestMarksDone(
-  thread: Pick<ProjectionStore.ProjectionDoneCandidate, "createdAt" | "latestResumingMessageAt">,
+  thread: Pick<
+    ProjectionStore.ProjectionDoneCandidate,
+    "createdAt" | "latestResumingMessageAt" | "doneOverride" | "snoozedAt"
+  >,
   pullRequest: DonePullRequest,
   autoMarkDoneOnMerge: boolean,
 ): boolean {
@@ -216,6 +219,7 @@ function pullRequestMarksDone(
   const userAnchorMs = latestMillis([
     toMillis(thread.createdAt),
     toMillis(thread.latestResumingMessageAt),
+    thread.doneOverride === "active" ? toMillis(thread.snoozedAt) : null,
   ]);
   if (userAnchorMs === null) return false;
   const pullRequestAtMs = Date.parse(terminalAt);
@@ -227,7 +231,10 @@ export function isAutoMarkDoneCandidate(
   thread: Omit<ProjectionStore.ProjectionDoneCandidate, "latestResumingMessageAt">,
   nowMs: number,
 ): boolean {
-  if (thread.archivedAt !== null || thread.doneOverride !== null) return false;
+  if (thread.archivedAt !== null || thread.doneOverride === "done") return false;
+  if (thread.doneOverride === "active" && (thread.snoozedAt == null || !isSnoozed(thread, nowMs))) {
+    return false;
+  }
   if (thread.pinnedAt != null || thread.autoMarkDoneDisabledAt != null) return false;
   // Blocked-on-you work must never park behind a done override.
   if (thread.pendingRuntimeRequest !== null) return false;
@@ -273,11 +280,12 @@ export function resolveAutoMarkDoneAt(input: {
   const { thread } = input;
   let pullRequest = input.pullRequest;
   const links = donePullRequestLinks(thread.pullRequests ?? []);
-  if (links.some((link) => link.snapshot === null)) return null;
-  // An open link means the pull request has not finished, so only inactivity
-  // can mark the thread done, never a merged or closed lookup.
-  const hasOpenLink = links.some((link) => link.snapshot?.state === "open");
-  if (hasOpenLink) {
+  // An open or never-synced link means the pull request may not have finished,
+  // so only inactivity can mark the thread done, never a merged or closed lookup.
+  const hasUnfinishedLink = links.some(
+    (link) => link.snapshot === null || link.snapshot.state === "open",
+  );
+  if (hasUnfinishedLink) {
     pullRequest = null;
   } else if (links.length > 0) {
     pullRequest = latestOwnedPullRequest(thread, links) ?? input.pullRequest;

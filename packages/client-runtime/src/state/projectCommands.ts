@@ -30,7 +30,7 @@ import {
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
-import { resolveWorkspaceFilePath } from "@supaterm/shared/path";
+import { normalizeProjectPathForComparison, resolveWorkspaceFilePath } from "@supaterm/shared/path";
 import { findExistingAddProject } from "../operations/projects.ts";
 
 export type {
@@ -81,6 +81,12 @@ export class ScratchProjectNotLoadedError extends Schema.TaggedError<ScratchProj
 }
 
 const FILE_CACHE_IDLE_TTL_MS = 5 * 60_000;
+
+// Kept alive so a swept node does not reset the count and fake a refresh. Only directories a
+// diff preview has read are ever created.
+const fileWriteRevisions = Atom.family((_key: string) => Atom.make(0).pipe(Atom.keepAlive));
+export const projectFileWriteRevision = (environmentId: EnvironmentId, cwd: string) =>
+  fileWriteRevisions(JSON.stringify([environmentId, normalizeProjectPathForComparison(cwd)]));
 
 export function createProjectEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | SecureRandom.SecureRandom | R, E>,
@@ -277,6 +283,13 @@ export function createProjectEnvironmentAtoms<R, E>(
         ),
       onSuccess: ({ environmentId, input }, registry, result) =>
         Effect.sync(() => {
+          // A diff can be rooted at a nested repository inside the editor's workspace.
+          let directory = input.cwd;
+          for (const segment of result.relativePath.split("/")) {
+            const revision = projectFileWriteRevision(environmentId, directory);
+            if (registry.getNodes().has(revision)) registry.update(revision, (count) => count + 1);
+            directory = resolveWorkspaceFilePath(segment, directory);
+          }
           for (const path of writtenFilePaths(input, result))
             fileMetadata.refreshPath(environmentId, path, registry);
         }),
