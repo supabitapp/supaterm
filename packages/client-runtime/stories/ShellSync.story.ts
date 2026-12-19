@@ -392,6 +392,19 @@ describe("Spec: Environment Shell Synchronization", () => {
     );
   });
 
+  it.effect("keeps the live relay stream when the prepared descriptor is refreshed", () => {
+    const relay = Shell.familyBox("env-promoted-relay");
+    return Story.make({ name: "shell-promoted-relay", hosts: [relay] })(
+      Shell.open(relay, { transport: "relay", http: "snapshot" }),
+      Shell.acceptSub(relay, { match: { afterSequence: HTTP_SEQUENCE } }),
+      Shell.refreshPreparedDescriptor(relay),
+      Story.advance(0),
+      Shell.expectCounts(relay, { http: 1, subs: 1 }),
+      Shell.push(relay, Shell.snapshot(HTTP_SEQUENCE + 1), Shell.synced()),
+      Shell.expectLive(relay, { sequence: HTTP_SEQUENCE + 1 }),
+    );
+  });
+
   it.effect("reloads over HTTP when a valid cache crosses 6h expiry mid-handshake", () => {
     const remote = Shell.familyBox("env-early-expiring");
     return Story.make({

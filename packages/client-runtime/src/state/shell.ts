@@ -35,6 +35,7 @@ import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import { subscribeDynamicWithSession, subscriptionRetryDelay } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
+import { sameData } from "./sameData.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import type { DeferredShellSnapshot } from "./shellPullRequests.ts";
 import {
@@ -222,7 +223,12 @@ function originMayResume(
 
 function sameConnection(left: PreparedConnection, right: PreparedConnection): boolean {
   const keys = Object.keys({ ...left, ...right }) as Array<keyof PreparedConnection>;
-  return keys.every((key) => key === "httpAuthorization" || left[key] === right[key]);
+  return keys.every(
+    (key) =>
+      key === "httpAuthorization" ||
+      left[key] === right[key] ||
+      (key === "descriptor" && sameData(left.descriptor, right.descriptor)),
+  );
 }
 
 type HttpShellOutcome =
