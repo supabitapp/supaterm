@@ -6709,7 +6709,8 @@
   "07c684feedd0abad": "Reconnect the environment to load the terminal.",
   "b93991e0f6be998a": ["The app will keep retrying automatically. ", ["error"]],
   "54dc64ded641cab5": "Use compatible versions of the app and server to connect.",
-  "c9f816d7067918ca": "Link several machines",
+  "a8407ad2baaf4575": "Link",
+  "ab5c60589dac7af4": ["From ", ["source"]],
   "9a6eb2d330e82178": ["Link from ", ["environment"]],
   "9a39c49efb0558f8": [
     "Could not check which machines are already linked, so none can be picked: ",
@@ -6751,13 +6752,14 @@
   "b550d04490078bda": "Agents here can then launch, message and wait on threads on each machine you pick. Each appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
   "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
   "03860d65c4052ab5": "Checking which machines are already linked…",
+  "c1bca9ffd214ed5b": ["This app may not read the links ", ["label"], " holds."],
+  "a038d8260417dab9": ["Could not load links from ", ["source"]],
   "1c1929d5704758d3": "Linked environments",
   "a491e89734f0d7b4": "Links go one way. To add a link, @mention another machine in a thread and approve the request.",
-  "20fbfc4bcd6c8d30": "No outgoing links",
   "e0817800dcff657b": "Loading linked environments…",
-  "0f3e0a572a88bb25": ["Linked from ", ["environments"], "."],
-  "6ae265d3fb660da8": "Could not load linked environments",
+  "bfb1bb1181bcf5fe": "Link two machines so agents on one can work on the other.",
   "7c2c9cb4b937d487": ["Links to ", ["environments"]],
+  "9426460c8884b2c5": ["Forget link from ", ["source"], " to ", ["target"]],
   "0c2beb684fd0c722": [["label"], " did not answer"],
   "8e8484ee04af60dc": [
     "Revoke \"Supaterm · …\" in ",
@@ -6765,7 +6767,6 @@
     "'s Sharing & access to end the session there too."
   ],
   "135dc50eb50cd920": "Could not forget the link",
-  "6519071b9b999d8c": ["Forget link from ", ["source"], " to ", ["label"]],
   "4c3a326123ea9638": ["Forget ", ["label"], "?"],
   "bb2a89b261c25020": [
     "Agents on ",
@@ -6773,6 +6774,13 @@
     " will lose access to ",
     ["label"],
     ". If it responds, their session there will end too."
+  ],
+  "341610777983f4a1": [
+    "Agents on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "c22a5d130df5596a": "Forget",
   "4c6b2d924da2c94d": "No environments connected yet.",

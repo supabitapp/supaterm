@@ -24,7 +24,6 @@ import type { RpcSession } from "../rpc/session.ts";
 import { v2MessageRow, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 import {
   createPeerLinkEnvironmentAtoms,
-  incomingLinkNames,
   linkIntermediaries,
   linkThroughRoutes,
 } from "./peerLinks.ts";
@@ -163,25 +162,6 @@ const link = (overrides: Partial<PeerLinkSummary>): PeerLinkSummary => ({
   lastError: null,
   status: "reachable",
   ...overrides,
-});
-
-describe("incomingLinkNames", () => {
-  it("names each machine that links to an environment, leaving out expired links", () => {
-    expect(
-      incomingLinkNames({
-        sources: [
-          { label: "laptop", links: [link({})] },
-          { label: "desktop", links: [link({ status: "unreachable" })] },
-          { label: "old", links: [link({ status: "expired" })] },
-          {
-            label: "stale",
-            links: [link({ expiresAt: DateTime.makeUnsafe("2026-11-20T00:00:00.000Z") })],
-          },
-        ],
-        now,
-      }),
-    ).toEqual(new Map([[vps, ["laptop", "desktop"]]]));
-  });
 });
 
 describe("linkIntermediaries", () => {

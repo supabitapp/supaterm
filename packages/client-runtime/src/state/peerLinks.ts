@@ -1,4 +1,6 @@
 import {
+  AuthAccessReadScope,
+  type AuthSessionState,
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
@@ -25,6 +27,7 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
+import { sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -274,6 +277,19 @@ export const threadHandoffClosesComposer = (
 ): handoff is Extract<ThreadHandoff, { state: "departing" | "departed" }> =>
   handoff?.state === "departing" || handoff?.state === "departed";
 
+export function peerLinkListState(
+  session: AsyncResult.AsyncResult<AuthSessionState, unknown>,
+  result:
+    | AsyncResult.AsyncResult<{ readonly links: ReadonlyArray<PeerLinkSummary> }, unknown>
+    | undefined,
+) {
+  if (sessionDeniesScope(session, AuthAccessReadScope)) return { state: "unknown" } as const;
+  const list = session._tag === "Failure" ? session : result;
+  if (list?._tag === "Success") return { state: "loaded", links: list.value.links } as const;
+  if (list?._tag === "Failure") return { state: "error", cause: list.cause } as const;
+  return { state: "loading" } as const;
+}
+
 const EXPIRY_WARNING_DAYS = 5;
 
 export type PeerLinkHealth =
@@ -317,27 +333,6 @@ export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mSource)
             msg`${plural({ days: health.expiresInDays }, { one: part`Expires in ${{ days: health.expiresInDays }} day. Link it again to renew.`, other: part`Expires in ${{ days: health.expiresInDays }} days. Link it again to renew.` })}`,
           );
   }
-}
-
-/**
- * For each environment, the names of the given sources whose unexpired links reach it,
- * so a machine can show which others may work on it.
- */
-export function incomingLinkNames(input: {
-  readonly sources: ReadonlyArray<{
-    readonly label: string;
-    readonly links: ReadonlyArray<PeerLinkSummary>;
-  }>;
-  readonly now: DateTime.Utc;
-}): ReadonlyMap<EnvironmentId, ReadonlyArray<string>> {
-  const incoming = new Map<EnvironmentId, ReadonlyArray<string>>();
-  for (const source of input.sources) {
-    for (const link of source.links) {
-      if (peerLinkHealth(link, input.now).kind === "expired") continue;
-      incoming.set(link.environmentId, [...(incoming.get(link.environmentId) ?? []), source.label]);
-    }
-  }
-  return incoming;
 }
 
 /** A connected environment that links to a machine at full access, so it can get a pairing code there. */
