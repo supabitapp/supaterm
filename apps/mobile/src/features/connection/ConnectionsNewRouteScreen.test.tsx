@@ -351,7 +351,7 @@ describe("pairing words", () => {
   });
 
   it.each(["words", "linked", "app link"] as const)(
-    "shows a pasted relay invitation by name and preserves its routes from %s",
+    "shows a pasted relay invitation as Encrypted Relay and preserves its routes from %s",
     async (source) => {
       state.irohClient = () => "client";
       state.onConnectPress.mockResolvedValue(PAIRED);
@@ -371,7 +371,7 @@ describe("pairing words", () => {
           .findByProps({ accessibilityLabel: linked ? "Address" : "Words" })
           .props.onChangeText(source === "app link" ? buildPairingAppLink(url) : url),
       );
-      expect(shown("cello-owl-wind")).toBe(true);
+      expect(shown("Encrypted Relay")).toBe(true);
       expect(renderer!.root.findAllByProps({ accessibilityLabel: "Address" })).toHaveLength(0);
       if (linked) {
         await act(() =>
@@ -381,7 +381,7 @@ describe("pairing words", () => {
         expect(fieldValue("Code")).toBe("");
         state.onConnectPress.mockResolvedValueOnce({ ok: false, error: "Pairing failed" });
         await act(() => scanner()({ data: url }));
-        expect(shown("cello-owl-wind")).toBe(true);
+        expect(shown("Encrypted Relay")).toBe(true);
         expect(shown("Pairing failed")).toBe(true);
       }
       await act(() => connectAction().onPress());

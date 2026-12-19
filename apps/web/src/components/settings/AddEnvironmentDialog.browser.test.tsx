@@ -202,18 +202,18 @@ describe("AddEnvironmentDialog", () => {
       paste(buildPairingAppLink(value));
       await expect
         .element(page.getByRole("textbox", { name: "Invitation" }))
-        .toHaveValue("cello-owl-wind");
+        .toHaveValue("Encrypted Relay");
       if (target === "new") {
         await userEvent.click(page.getByRole("button", { name: "Clear invitation" }));
         await expect.element(input).toHaveValue("");
         await userEvent.click(manualOrSsh());
         await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "OLD");
         await userEvent.fill(page.getByPlaceholder("http://192.168.1.100:7007"), value);
-        await expect.element(input).toHaveValue("cello-owl-wind");
+        await expect.element(input).toHaveValue("Encrypted Relay");
         await expect.element(manualOrSsh()).not.toBeInTheDocument();
       } else {
         await userEvent.type(input, "x");
-        await expect.element(input).toHaveValue("cello-owl-wind");
+        await expect.element(input).toHaveValue("Encrypted Relay");
       }
       await userEvent.click(
         page.getByRole("dialog").getByRole("button", {

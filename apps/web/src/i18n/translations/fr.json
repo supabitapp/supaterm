@@ -2733,7 +2733,6 @@
   "783fe8721ae775b4": ["Échec de la connexion. Raison : ", ["error"]],
   "9dbe8b76006179c9": "Échec de la connexion",
   "1519e7e4a83d00bb": "Échec de la connexion. Reconnexion...",
-  "ca966291dfe0de61": ["Relais · ", ["name"]],
   "93abc30e73aba4af": "Directe",
   "69533e20b6a348d0": "Via un relais",
   "279a88b41264b2ee": "Les préférences de routage des pull requests ne sont pas disponibles sur ce client.",

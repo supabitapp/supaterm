@@ -1,3 +1,4 @@
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -130,7 +131,9 @@ export function DesktopWebLinkCoordinator() {
     // The origin keeps the scheme visible, so a plain HTTP backend is not mistaken for HTTPS.
     let origin: string;
     try {
-      origin = new URL(resolveRemotePairingTarget({ pairingUrl }).httpBaseUrl).origin;
+      origin = connectionAddressLabel(
+        new URL(resolveRemotePairingTarget({ pairingUrl }).httpBaseUrl).origin,
+      );
     } catch (error) {
       reportPairingFailure(error);
       return;

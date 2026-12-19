@@ -2716,7 +2716,6 @@
   "783fe8721ae775b4": ["Falló la conexión. Motivo: ", ["error"]],
   "9dbe8b76006179c9": "Falló la conexión",
   "1519e7e4a83d00bb": "No se pudo conectar. Reconectando...",
-  "ca966291dfe0de61": ["Relay · ", ["name"]],
   "93abc30e73aba4af": "Directo",
   "69533e20b6a348d0": "Por relé",
   "279a88b41264b2ee": "Las preferencias de enrutamiento de pull requests no están disponibles en este cliente.",

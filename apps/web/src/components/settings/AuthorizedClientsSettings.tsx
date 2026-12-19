@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { relayName } from "@supaterm/shared/relay/name";
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
 import { type ReactNode, type ComponentProps, memo, useId, useState } from "react";
 import {
@@ -45,7 +45,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
-import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
+import { isRelayAddress, parseRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { DeviceInvitation } from "./pairingUrls";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
@@ -800,8 +800,7 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
   const needsTailscaleSetup = isTailscaleHttpsEndpoint(endpoint) && endpoint.status !== "available";
   const canDisableTailscaleServe =
     isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
-  const shouldShowEndpointUrl = !needsTailscaleSetup;
-  const endpointAddress = relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl;
+  const shouldShowEndpointUrl = !needsTailscaleSetup && !isRelayAddress(endpoint.httpBaseUrl);
   // These rows belong to this desktop's own backend, whose policy the primary environment reports.
   const remoteDenial = managedCapabilityDenial(
     usePrimaryManagedPolicy(),
@@ -822,10 +821,10 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
             <SharedTooltipTrigger
               render={
                 <p className="min-w-0 truncate text-xs leading-5 text-muted-foreground">
-                  {endpointAddress}
+                  {endpoint.httpBaseUrl}
                 </p>
               }
-              label={endpointAddress}
+              label={endpoint.httpBaseUrl}
             />
           ) : null}
           {!isAvailable ? (
@@ -893,9 +892,7 @@ export function NetworkAccessDescription({
 
   const summary = (
     <>
-      <span className="min-w-0 truncate">
-        {relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl}
-      </span>
+      <span className="min-w-0 truncate">{connectionAddressLabel(endpoint.httpBaseUrl)}</span>
       {hiddenEndpointCount > 0 ? (
         <span className="shrink-0 text-xs font-medium">
           {expanded ? gt`Hide` : `+${hiddenEndpointCount}`}

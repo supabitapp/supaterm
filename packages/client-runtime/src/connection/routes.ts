@@ -346,6 +346,8 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
+export const ENCRYPTED_RELAY_LABEL = "Encrypted Relay";
+
 export function connectionRouteLabel(route: ConnectionRoute): string {
   switch (connectionRouteKind(route)) {
     case "loopback":
@@ -357,8 +359,7 @@ export function connectionRouteLabel(route: ConnectionRoute): string {
     case "vpn":
       return "VPN";
     case "relay":
-      // oxlint-disable-next-line supaterm/no-untranslated-copy -- product name of the relay
-      return "Encrypted Relay";
+      return ENCRYPTED_RELAY_LABEL;
     case "ssh": {
       const profile = Option.getOrNull(route.profile);
       return profile?._tag === "SshConnectionProfile"

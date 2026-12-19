@@ -28,7 +28,8 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { readPairingAppLink } from "@supaterm/shared/remote";
-import { relayName } from "@supaterm/shared/relay/name";
+import { ENCRYPTED_RELAY_LABEL } from "@supaterm/client-runtime/connection";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { irohClient } from "../../lib/irohClient";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -68,9 +69,8 @@ export function ConnectionsNewRouteScreen({
 
 function pairingAddress(url: string) {
   const { host, code } = parsePairingUrl(url);
-  const name = code && relayName(host);
-  return name
-    ? { kind: "relay" as const, name, url }
+  return code && isRelayAddress(host)
+    ? { kind: "relay" as const, url }
     : { kind: "manual" as const, host, code, url };
 }
 
@@ -333,7 +333,7 @@ function PairingForm({
             >
               {address.kind === "relay" ? (
                 <View className="flex-row items-center gap-3 px-4">
-                  <Text className="flex-1 text-base">{address.name}</Text>
+                  <Text className="flex-1 text-base">{ENCRYPTED_RELAY_LABEL}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={gt`Clear`}

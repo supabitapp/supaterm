@@ -1,9 +1,9 @@
 import type { DesktopBridge } from "@supaterm/contracts";
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
 import { XIcon } from "@supaterm/icons";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
-import { relayName } from "@supaterm/shared/relay/name";
 import { useGT, useMessages } from "gt-react";
 import { type KeyboardEventHandler, useId, useRef, useState } from "react";
 import { Button } from "../ui/button";
@@ -93,7 +93,7 @@ export function PairingInvitationField({
           placeholder={
             wordsSupported ? gt`Enter four words or paste an invitation` : gt`Paste an invitation`
           }
-          value={pasted ? (relayName(value.host) ?? value.host) : value}
+          value={pasted ? connectionAddressLabel(value.host) : value}
           onPaste={(event) => {
             const text = event.clipboardData.getData("text/plain");
             const invitation = parsePairingUrlFields(text, window.location.origin);

@@ -1,3 +1,4 @@
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { Alert, AlertDescription } from "../ui/alert";
 import type { AuthSessionState } from "@supaterm/contracts";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
@@ -157,9 +158,12 @@ export function HostedPairingRouteSurface() {
   const [origin] = useState(() => {
     if (!request) return null;
     try {
-      return new URL(
-        resolveRemotePairingTarget({ host: request.host, pairingCode: request.token }).httpBaseUrl,
-      ).origin;
+      return connectionAddressLabel(
+        new URL(
+          resolveRemotePairingTarget({ host: request.host, pairingCode: request.token })
+            .httpBaseUrl,
+        ).origin,
+      );
     } catch {
       return null;
     }

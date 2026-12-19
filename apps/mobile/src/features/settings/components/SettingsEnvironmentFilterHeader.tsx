@@ -4,12 +4,14 @@ import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
 import type { AppBarMenu } from "../../../components/ui/AppBar.types";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMachineSymbol";
 import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
-import { useGT, useMessages, plural, part } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
+import { useAtomValue } from "@effect/atom-react";
+import { relayLabelsAtom } from "../../../state/presentation";
 
 /** The settings scope filter, as an `AppBar` menu. */
 export function useSettingsEnvironmentMenu(): AppBarMenu {
-  const messages = useMessages();
   const gt = useGT();
+  const relayLabels = useAtomValue(relayLabelsAtom);
   const {
     availableTargets,
     selectedTargets,
@@ -43,11 +45,9 @@ export function useSettingsEnvironmentMenu(): AppBarMenu {
           },
           ...availableTargets.map((entry) => ({
             id: `environment:${entry.environmentId}`,
-            title: entry.label,
+            title: relayLabels.get(entry.environmentId) ?? entry.label,
             icon: ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(entry.serverConfig)],
-            subtitle: entry.displayUrl
-              ? connectionAddressLabel(entry.displayUrl, messages)
-              : undefined,
+            subtitle: entry.displayUrl ? connectionAddressLabel(entry.displayUrl) : undefined,
             selected: selectedIds === null || selectedIds.has(entry.environmentId),
             onPress: () => toggleEnvironment(entry.environmentId),
           })),
