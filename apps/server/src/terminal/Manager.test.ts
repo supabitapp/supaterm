@@ -2601,6 +2601,7 @@ it.layer(
           TerminalManager.resolveProviderInstanceTerminalEnvironment({
             deriveProviderInstanceConfigMap,
             serverSettings,
+            secretResolver: secretResolverReading(undefined),
             path,
             rawProviderInstanceId,
             env,
@@ -2641,6 +2642,7 @@ it.layer(
           TerminalManager.resolveProviderInstanceTerminalEnvironment({
             deriveProviderInstanceConfigMap,
             serverSettings,
+            secretResolver: secretResolverReading(undefined),
             path,
             rawProviderInstanceId,
             env,

@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import type * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
@@ -17,6 +18,7 @@ import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
+import * as DesktopState from "./DesktopState.ts";
 import * as DesktopOpenEvents from "./DesktopOpenEvents.ts";
 import * as DesktopDeepLinks from "./DesktopDeepLinks.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -98,6 +100,7 @@ const makeDesktopDeepLinksLayer = ({
     ),
     Layer.provideMerge(Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment)),
     Layer.provideMerge(Layer.succeed(ElectronDialog.ElectronDialog, dialog)),
+    Layer.provideMerge(DesktopState.layer),
   );
 };
 
@@ -204,6 +207,45 @@ describe("DesktopDeepLinks", () => {
         ElectronWindow.ElectronWindow,
         {} as ElectronWindow.ElectronWindow["Service"],
       ),
+    );
+  });
+
+  it.effect("reopens once on a launch after quit closes the windows", () => {
+    const listeners = new Map<string, (...args: unknown[]) => void>();
+    const relaunched = Promise.withResolvers<Electron.RelaunchOptions>();
+    const relaunch = vi.fn((options: Electron.RelaunchOptions) =>
+      Effect.sync(() => relaunched.resolve(options)),
+    );
+    const electronWindow = {
+      currentMainOrFirst: Effect.succeedNone,
+    } as unknown as ElectronWindow.ElectronWindow["Service"];
+    return Effect.gen(function* () {
+      const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
+      yield* deepLinks
+        .configure()
+        .pipe(
+          Effect.provide(earlyEventsLayer),
+          Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+        );
+      const state = yield* DesktopState.DesktopState;
+      const secondInstance = listeners.get("second-instance")!;
+      yield* Ref.set(state.quitting, true);
+      secondInstance({}, ["supaterm", "--restart"]);
+      assert.isEmpty(relaunch.mock.calls);
+      yield* Ref.set(state.quitClosedWindows, true);
+      secondInstance({}, ["supaterm", "--supaterm-dev-supervised"]);
+      secondInstance({}, ["supaterm", "--flag"], { stageLabel: "Nightly", execPath: "/opt/Other" });
+      secondInstance({}, ["supaterm", "--again"]);
+      assert.deepEqual(yield* Effect.promise(() => relaunched.promise), {
+        execPath: "/opt/Supaterm.AppImage",
+        args: ["--flag"],
+      });
+      assert.lengthOf(relaunch.mock.calls, 1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(makeDesktopDeepLinksLayer({ platform: "linux" })),
+      Effect.provideService(ElectronApp.ElectronApp, { ...makeListenerApp(listeners), relaunch }),
+      Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
     );
   });
 

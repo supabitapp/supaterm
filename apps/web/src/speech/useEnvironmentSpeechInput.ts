@@ -41,10 +41,12 @@ import { toastManager } from "../components/ui/toast";
 
 import {
   getClientSettings,
+  useClientSettings,
   readEnvironmentSettings,
   useClientSettingsHydrated,
 } from "../hooks/useSettings";
-import { useClientHostEnvironmentId, useEnvironment } from "../state/environments";
+import { useClientHostEnvironmentId } from "../state/environments";
+import { environmentPresentations } from "../state/presentation";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
@@ -164,7 +166,14 @@ export function useVoiceTranscriptionDestination() {
   const hostId = useClientHostEnvironmentId();
   const localHost = hydrated && unset ? hostId : null;
   const candidateId = localHost ?? environmentId;
-  const environment = useEnvironment(candidateId);
+  const environmentPresentationAtom =
+    candidateId === null
+      ? NULL_PRESENTATION_ATOM
+      : environmentPresentations.presentationAtom(candidateId);
+  const environmentLabel = useAtomValue(
+    environmentPresentationAtom,
+    (presentation) => presentation?.entry.target.label ?? null,
+  );
   const connection = Option.getOrNull(usePreparedConnection(candidateId));
   const canDictate = useEnvironmentScope(candidateId, AuthOrchestrationOperateScope);
   const localDenied = useEnvironmentScopeDenied(localHost, AuthOrchestrationOperateScope);
@@ -197,9 +206,9 @@ export function useVoiceTranscriptionDestination() {
       ? null
       : device
         ? APPLE_SPEECH_LABEL
-        : provider && environment
-          ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
-          : (environment?.label ?? null),
+        : provider && environmentLabel
+          ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environmentLabel }}`
+          : environmentLabel,
     prepared: grant ? prepared : null,
   };
 }
@@ -264,10 +273,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
 
   const startRequestRef = useRef(0);
-  const latestRef = useRef({ input, clientSettings, cleanupPrepared, projectWords, session });
+  const latestRef = useRef({ input, cleanupPrepared, session });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes committed props before an async completion can read them through the session
   useLayoutEffect(() => {
-    latestRef.current = { input, clientSettings, cleanupPrepared, projectWords, session };
+    latestRef.current = { input, cleanupPrepared, session };
   });
   const mountedRef = useRef(false);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- abandons this editor's pending work, and a recording that cannot outlive it, on unmount or a destination change
@@ -631,7 +640,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       (cloudProvider !== undefined ||
         (currentStatus?.supported === true && currentStatus.state !== "missing-model")));
   const keepMicrophoneWarm =
-    microphoneWarmth(clientSettings) !== "off" &&
+    useClientSettings(microphoneWarmth) !== "off" &&
     grantId !== null &&
     transcriberReady &&
     recordable &&

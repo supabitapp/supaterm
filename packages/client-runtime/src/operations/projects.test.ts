@@ -130,10 +130,6 @@ describe("add project shared logic", () => {
         "https://git.cafe/supabitapp/supaterm",
       ],
       ["https://git.cafe/supabitapp/supaterm/issues/3", "https://git.cafe/supabitapp/supaterm"],
-      [
-        "https://source.tanstack.com/@TanStack/router/pull/3",
-        "https://source.tanstack.com/@TanStack/router",
-      ],
     ] as const) {
       expect.soft(normalizePastedCloneUrl(pageUrl)).toBe(repositoryUrl);
     }

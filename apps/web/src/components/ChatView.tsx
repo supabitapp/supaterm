@@ -13,7 +13,6 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import { useNowAfterDeadlines } from "../hooks/useDeadline";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import { ThreadSideChatsRow } from "./chat/ThreadSideChatsRow";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
@@ -299,7 +298,7 @@ import {
   useClientSettingsHydrated,
   useEnvironmentSettings,
 } from "../hooks/useSettings";
-import { useDeadlinePassed, useNowAfter, useNowAfterDeadlines } from "../hooks/useDeadline";
+import { useNowAfter, useNowAfterDeadlines } from "../hooks/useDeadline";
 import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
@@ -3394,8 +3393,7 @@ export default function ChatView(props: ChatViewProps) {
     sideChat: isSideChat,
   });
   // A fork in flight keeps `/fork` recognized so a repeat is absorbed, not sent to the agent.
-  const forkEnabled =
-    isServerThread && !isSideChat && forkAvailable && !forkDisabled && composerTakesCommands;
+  const forkEnabled = isServerThread && forkAvailable && !forkDisabled && composerTakesCommands;
   const forkTargetAtom = environmentThreadDetails.latestForkTargetAtom(
     forkEnabled ? routeThreadDetailRef : null,
   );
@@ -4432,7 +4430,6 @@ export default function ChatView(props: ChatViewProps) {
                       onOpenThread={onOpenRelatedThreadStable}
                       parentThreadLink={parentThreadLink}
                       workflowOpening={workflowOpening}
-                      // Forking a side chat would drop its parent's history on portable providers.
                       onForkFromRun={onForkFromRunStable}
                       subagentRequests={subagentRequests}
                       supportsConversationRollback={supportsConversationRollback}
@@ -4877,7 +4874,7 @@ export default function ChatView(props: ChatViewProps) {
                           }
                         : null
                     }
-                    forkSource={isSideChat ? null : forkSource}
+                    forkSource={forkSource}
                     forkDisabled={forkDisabled}
                     onForkFromRun={onForkFromRunStable}
                     taskList={detailsTaskList}

@@ -333,7 +333,7 @@ describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
         Rpc.expectPings(host, 1),
         Story.advance("1 second"),
         Rpc.expectPings(host, 2),
-        Story.advance("9999 millis"),
+        Story.advance("4999 millis"),
         Rpc.expectDirectOpen(host),
         Story.advance("1 millis"),
         Rpc.expectDirectClosed(host, { tag: "ConnectionTransientError", reason: "transport" }),

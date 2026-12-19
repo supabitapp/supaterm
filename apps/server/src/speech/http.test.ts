@@ -427,7 +427,7 @@ effectIt.effect(
             }),
           ),
         ),
-        Layer.provide(serverSettingsLayer),
+        Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
         Layer.provide(NodeServices.layer),
         Layer.orDie,
       );

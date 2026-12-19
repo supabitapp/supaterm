@@ -2812,7 +2812,7 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
     pin: null,
   }));
   const position = createTimelineMinimapPosition();
-  await using screen = await render(
+  await using _screen = await render(
     <div style={{ position: "relative", height: "240px", width: "200px" }}>
       <TimelineMinimap
         gutter={56}

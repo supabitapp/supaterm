@@ -103,6 +103,7 @@ vi.mock(import("../../state/vcs"), async (original) => {
   const Effect = await import("effect/Effect");
   return {
     ...vcs,
+    vcsEnvironment: { ...vcs.vcsEnvironment, listRefs: resources.listRefs },
     fetchVcsRefs: {
       ...vcs.fetchVcsRefs,
       run: (

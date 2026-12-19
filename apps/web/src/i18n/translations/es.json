@@ -7001,6 +7001,7 @@
   "f1f3d81d2a97f0ed": "Inicializando...",
   "463a465f7da99e88": "Inicializar Git",
   "f138b297bd462725": "Opciones de acciones de Git",
+  "2f138fe15b316411": "Cargando totales",
   "52a49c91029053f0": "Carpeta",
   "49ab62abc64e7594": "Rama predeterminada",
   "105f99a4e5b6c362": "Archivos",
@@ -9842,28 +9843,9 @@
   "70267e0b78c1df51": "Envía un mensaje para empezar la conversación.",
   "c0d48615f949d20c": "Cargando la actividad anterior…",
   "1382fb890bd09119": "Reintentar cargar la actividad anterior",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Contexto compactado ",
+  "34cd7ecdba15034c": "Contexto compactado",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -9876,7 +9858,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens"
+    " tokens)"
   ],
   "5e304d3afa0b58f1": "Cortado por una redirección",
   "a060187e70ab99ff": "Modelo nuevo",
@@ -10553,6 +10535,7 @@
   "be370e07948a1bd6": ["Abrir en ", ["machine"]],
   "8b89c0dbe806dc05": ["No se pudo mover a ", ["machine"]],
   "54aa046892677e0e": "Volver a intentar",
+  "c0e9fd86385c81bd": "Quita las claves pegadas del borrador antes de mover este hilo.",
   "ad21c43bec138cbf": ["No se pudo mover el hilo a ", ["machine"]],
   "eb1ec0903b8ed338": "Esta máquina no tiene máquinas vinculadas.",
   "36b67972144524cb": "Vincula una en Ajustes",
@@ -10912,6 +10895,7 @@
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Modo Ultrafast activado",
   "79c3a186139f8c86": "Modo rápido activado",
+  "08e4f118ba567126": "Esperando para volver a intentarlo",
   "46119b67f9a0235a": ["Se reanuda ", ["time"]],
   "d476966d0432c477": ["Se restableció ", ["time"]],
   "48ccf4190b671dc7": ["Se restablece ", ["time"]],
@@ -12259,6 +12243,7 @@
   "6040bfe66c32b5d2": "Falló la consulta al espacio de trabajo.",
   "ba30c99f384b47e2": ["'", ["path"], "' no existe."],
   "889dc706634b035f": "No se puede cargar la carpeta.",
+  "fd0322cdd77dacec": "Preparando la descarga del archivo…",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
   "bbb158c9f8808458": "No se pudo publicar el comentario",
   "c0a2d58ea50122a3": "El gestor de issues lo rechazó.",
@@ -12384,6 +12369,7 @@
   "b09ad1ea73a1d76c": "Más recientes",
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
   "d1e2a4e443e39c86": "Selecciona primero una issue",
+  "8077d6efcae6cf94": "Cargando issues",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -12928,7 +12914,6 @@
   "fd70fd2901ce4695": "Adjuntar al chat",
   "f5c8b08a9b00899b": "No se puede copiar la ruta de la captura de pantalla",
   "a46a40ee11ab130e": "No se puede copiar la ruta de la grabación",
-  "b0f0eb1ac68d5dc8": "La API del portapapeles no está disponible.",
   "18e5707fbb0bbd10": "No se puede copiar la captura de pantalla",
   "409b7b3fddc75973": "No se puede detener la grabación",
   "cb25da6e6a0ee47f": "No se puede iniciar la grabación",
@@ -17023,6 +17008,7 @@
   "7654e172ff3b2511": "No se pudo quitar el atajo de teclado",
   "f8c163a469780599": "No se quitó el atajo de teclado.",
   "0d1271defa812dae": "Abrir keybindings.json",
+  "7baeba88b961ec4c": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
   "ba861fd9cbf4595e": "Conecta un entorno para cambiar los atajos de teclado.",
   "d2579ef5c9a5da83": "Esta conexión puede ver los atajos de teclado, pero no cambiarlos.",
   "c1997c9f49f13a31": "Supaterm aún no reconoce esta condición. Se puede guardar, pero puede que no coincida a menos que el runtime la proporcione.",

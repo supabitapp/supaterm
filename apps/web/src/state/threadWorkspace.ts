@@ -88,8 +88,7 @@ export function canMoveThreadWorkspace(
   thread: Pick<EnvironmentThreadShell, "environmentId" | "lineage" | "handoff">,
 ) {
   return (
-    thread.lineage.relationshipToParent !== "subagent" &&
-    threadCanStartHandoff(thread.handoff) &&
+    threadCanChangeProject(thread) &&
     appAtomRegistry.get(canMoveThreadWorkspaceAtom(thread.environmentId))
   );
 }

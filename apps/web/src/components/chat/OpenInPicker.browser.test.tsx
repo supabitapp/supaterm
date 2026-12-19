@@ -1,5 +1,4 @@
 import { AuthOrchestrationOperateScope, EnvironmentId, type EditorId } from "@supaterm/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 

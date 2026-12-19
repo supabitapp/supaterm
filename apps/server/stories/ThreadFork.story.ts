@@ -213,7 +213,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
         ),
         Story.projection(side, ({ thread }) => assert.equal(thread.runtimeMode, "auto")),
         Story.when(Thread.fork(side, Thread.ref("early-fork"))),
-        Story.rejected("OrchestratorDispatchError", /Promote it to a full thread/),
+        Story.rejected("OrchestratorDispatchError", /No stable source run/),
         Story.when(Thread.promoteSideChat(side)),
         Story.projection(side, ({ thread }) => {
           assert.isUndefined(thread.lineage.sideChat);

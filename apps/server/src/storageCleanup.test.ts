@@ -246,7 +246,7 @@ describe("V2 storage cleanup eligibility", () => {
       snooze?: boolean;
       armed?: boolean;
       autoResumeSetting?: boolean;
-      settled?: boolean;
+      done?: boolean;
       settingsOff?: boolean;
       providerReset?: "missing" | "expired";
       resetIn: number;

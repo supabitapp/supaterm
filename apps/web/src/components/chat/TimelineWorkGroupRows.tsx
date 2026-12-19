@@ -540,7 +540,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const activity = (
     <LiveActivityRow
       label={providerStartingLabel ?? row.label ?? liveAnswerPreview ?? gt`Thinking`}
-      iconName="thinking"
+      iconName={row.label === undefined ? "thinking" : "bot"}
       iconNode={
         providerStarting === null ? undefined : (
           <ProviderStartingIcon

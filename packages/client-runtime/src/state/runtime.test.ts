@@ -51,7 +51,6 @@ import {
   createRuntimeCommand,
   squashAtomCommandFailure,
   type QueryAnswerHandler,
-  squashAtomCommandFailure,
 } from "./runtime.ts";
 
 const QUERY_ENVIRONMENT = new PrimaryConnectionTarget({

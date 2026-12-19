@@ -4352,6 +4352,52 @@ const decodeServerSettingsUpdateResultJson = Schema.decodeUnknownSync(
   serverSettingsUpdateResultJsonCodec,
 );
 
+const layerDigestConfigServices = (providers: ReadonlyArray<ServerProvider>) =>
+  Layer.mergeAll(
+    layerUnusedConfigRpcServices,
+    Layer.mock(ExternalLauncher.ExternalLauncher)({
+      resolveAvailableEditors: () => Effect.succeed([]),
+      resolveSettledAvailableEditors: () => Effect.succeed([]),
+      resolveFileManagerRevealKind: () => Effect.undefined,
+      resolveSettledFileManagerRevealKind: () => Effect.undefined,
+    }),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({
+      getProviders: Effect.succeed(providers),
+      streamChanges: Stream.never,
+    }),
+    Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+      resolveTargets: () => Effect.succeed([]),
+      resolveSettledTargets: () => Effect.succeed([]),
+    }),
+    Layer.mock(DirectEndpoints.DirectEndpoints)({
+      resolve: () => Effect.succeed([]),
+    }),
+    Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+      scratchRoot: Effect.succeedNone,
+      namedProjectsRoot: process.cwd(),
+    }),
+    Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+    Layer.mock(ServerEnvironment.ServerEnvironment)({
+      getDescriptor: Effect.succeed({
+        environmentId: EnvironmentId.make("digest-mismatch-test"),
+        label: "Digest Mismatch Test",
+        platform: { os: "linux", arch: "x64" },
+        serverVersion: "1.0.0",
+        orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+        capabilities: {},
+      }),
+    }),
+    Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+      getDescriptor: () =>
+        Effect.succeed({
+          policy: "loopback-browser",
+          bootstrapMethods: [],
+          sessionMethods: ["browser-session-cookie"],
+          sessionCookieName: "digest-mismatch-session",
+        }),
+    }),
+  );
+
 const compactConfigTags = [
   WS_METHODS.subscribeServerConfig,
   WS_METHODS.serverUpdateSettings,
@@ -4926,50 +4972,7 @@ it.effect(
         [mismatchedRequestId, mismatchedEvents],
       ]);
       const scopes = [AuthOrchestrationReadScope, AuthSettingsWriteScope];
-      const services = Layer.mergeAll(
-        layerUnusedConfigRpcServices,
-        Layer.mock(ExternalLauncher.ExternalLauncher)({
-          resolveAvailableEditors: () => Effect.succeed([]),
-          resolveSettledAvailableEditors: () => Effect.succeed([]),
-          resolveFileManagerRevealKind: () => Effect.undefined,
-          resolveSettledFileManagerRevealKind: () => Effect.undefined,
-        }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed(providers),
-          streamChanges: Stream.never,
-        }),
-        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
-          resolveTargets: () => Effect.succeed([]),
-          resolveSettledTargets: () => Effect.succeed([]),
-        }),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({
-          resolve: () => Effect.succeed([]),
-        }),
-        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          scratchRoot: Effect.succeedNone,
-          namedProjectsRoot: process.cwd(),
-        }),
-        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-        Layer.mock(ServerEnvironment.ServerEnvironment)({
-          getDescriptor: Effect.succeed({
-            environmentId: EnvironmentId.make("digest-mismatch-test"),
-            label: "Digest Mismatch Test",
-            platform: { os: "linux", arch: "x64" },
-            serverVersion: "1.0.0",
-            orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-            capabilities: {},
-          }),
-        }),
-        Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-          getDescriptor: () =>
-            Effect.succeed({
-              policy: "loopback-browser",
-              bootstrapMethods: [],
-              sessionMethods: ["browser-session-cookie"],
-              sessionCookieName: "digest-mismatch-session",
-            }),
-        }),
-      );
+      const services = layerDigestConfigServices(providers);
       const server = yield* RpcServer.makeNoSerialization(compactConfigRpcs, {
         ...WS_RPC_SERVER_OPTIONS,
         onFromServer: makeCompactConfigResponseHandler(streamQueues, unaryReplies),
@@ -5140,13 +5143,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const scopes = [AuthOrchestrationReadScope, AuthSettingsWriteScope];
-      const services = Layer.mergeAll(
-        layerServerConfigRpcServices("known-config-digest-test"),
-        overrideService(ProviderRegistry.ProviderRegistry, {
-          getProviders: Effect.succeed([]),
-          streamChanges: Stream.never,
-        }),
-      );
+      const services = layerDigestConfigServices([]);
       const coldId = RpcMessage.RequestId("config-cold");
       const unchangedId = RpcMessage.RequestId("config-unchanged");
       const changedId = RpcMessage.RequestId("config-changed");
@@ -5157,7 +5154,7 @@ it.effect(
         makeEvents(),
       ]);
       const unaryReplies = yield* Queue.unbounded<
-        readonly [string, CompactConfigRpcSuccess],
+        readonly [string, unknown],
         CompactConfigRpcError
       >();
       const streamQueues = new Map([
@@ -5170,10 +5167,17 @@ it.effect(
         onFromServer: makeCompactConfigResponseHandler(streamQueues, unaryReplies),
       }).pipe(
         Effect.provide(
-          makeServerConfigRpcLayer("known-config-digest", scopes).pipe(
-            Layer.provide(services),
-            Layer.merge(RpcAuthorization.layer(scopes)),
-          ),
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("known-config-digest"),
+              subject: "known-config-digest",
+              method: "browser-session-cookie",
+              scopes,
+            },
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true, gitRefNames: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
         ),
       );
       const compactOptions = {
@@ -5217,17 +5221,17 @@ it.effect(
         id: RpcMessage.RequestId("update-after-unchanged"),
         tag: WS_METHODS.serverUpdateSettings,
         payload: {
-          patch: { defaultAutoPull: true },
+          patch: { defaultAutoPull: false },
           sparseResult: true,
           settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
         },
         headers: Headers.empty,
       });
-      yield* takeSettingsUpdateReply(unaryReplies);
+      yield* Queue.take(unaryReplies);
       const liveSettingsEvent = yield* Queue.take(unchangedEvents);
       assert.equal(liveSettingsEvent.type, "settingsPatched");
       if (liveSettingsEvent.type === "settingsPatched") {
-        assert.isTrue(
+        assert.isFalse(
           applyServerSettingsWirePatch(heldConfig.settings, liveSettingsEvent.payload)
             .defaultAutoPull,
         );
@@ -5238,9 +5242,17 @@ it.effect(
       const changedBootstrap = yield* Queue.take(changedEvents);
       assert.equal(changedBootstrap.type, "compactSnapshot");
       if (changedBootstrap.type !== "compactSnapshot") return;
-      assert.isTrue(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
+      assert.isFalse(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
       yield* server.write(0, { _tag: "Interrupt", requestId: changedId, interruptors: [] });
-    }).pipe(Effect.provide(Layer.fresh(layerConfigSources)), Effect.scoped),
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.fresh(layerConfigSources),
+          Layer.mock(ServerBrowser.ServerBrowser)({}),
+        ),
+      ),
+      Effect.scoped,
+    ),
 );
 
 const txCleanupTags = [

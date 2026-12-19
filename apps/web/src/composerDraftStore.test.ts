@@ -1,3 +1,4 @@
+import { pastedSecretReference } from "@supaterm/client-runtime/secret-request";
 const COMPOSER_DRAFT_STORAGE_KEY = "supaterm:composer-drafts:v1";
 import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
 import { createEnvironmentThreadShellAtoms } from "@supaterm/client-runtime/state/threads";
@@ -1424,6 +1425,17 @@ it("takes an unsent draft along when its thread moves to another machine", () =>
 
   expect(store.getComposerDraft(there)?.prompt).toBe("Half-written message");
   expect(store.getComposerDraft(here)).toBeNull();
+
+  store.clearComposerPromptAndImages(there);
+  const reference = pastedSecretReference(
+    "EXAMPLE_KEY",
+    "/home/me/.supaterm/userdata/secrets/files/0439a05833b753350439a05833b75335",
+  );
+  store.setPrompt(here, reference);
+  expect(store.getComposerDraft(here)?.prompt).toBe(reference);
+  expect(store.getComposerDraft(there)?.prompt ?? "").toBe("");
+  store.setPrompt(here, "Ready to move");
+  expect(store.getComposerDraft(there)?.prompt).toBe("Ready to move");
 });
 
 describe("composerDraftStore draft promotion", () => {

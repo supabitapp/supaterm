@@ -2,12 +2,14 @@ import * as NodeURL from "node:url";
 import { promptLinkAppPath } from "@supaterm/shared/promptLinks";
 import { readPairingAppLink } from "@supaterm/shared/remote";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
+import * as DesktopState from "./DesktopState.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
@@ -47,6 +49,7 @@ export class DesktopDeepLinks extends Context.Service<
       | DesktopWebLinks.DesktopWebLinks
       | Scope.Scope
       | DesktopOpenEvents.DesktopOpenEvents
+      | DesktopState.DesktopState
     >;
   }
 >()("@supaterm/desktop/app/DesktopDeepLinks") {}
@@ -232,6 +235,8 @@ export const make = Effect.gen(function* () {
       }
       const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
       const openEvents = yield* DesktopOpenEvents.DesktopOpenEvents;
+      const { quitClosedWindows } = yield* DesktopState.DesktopState;
+      let relaunchAfterQuit = false;
       yield* openEvents.subscribe((event) => {
         if (event.type === "url") {
           if (
@@ -248,6 +253,12 @@ export const make = Effect.gen(function* () {
           return;
         }
         if (event.argv.includes("--supaterm-dev-supervised")) return;
+        if (Ref.getUnsafe(quitClosedWindows)) {
+          if (relaunchAfterQuit) return;
+          relaunchAfterQuit = true;
+          void runPromise(electronApp.relaunch({ execPath, args: event.argv.slice(1) }));
+          return;
+        }
         if (
           event.argv.some(
             (value) =>

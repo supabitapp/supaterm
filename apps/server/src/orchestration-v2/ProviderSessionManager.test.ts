@@ -263,7 +263,33 @@ function unimplemented(detail: string) {
   );
 }
 
+const layerReleaseRecordedEventSink = (recorded: Deferred.Deferred<void>) =>
+  Layer.effect(
+    EventSink.EventSinkV2,
+    Effect.gen(function* () {
+      const delegate = yield* EventSink.EventSinkV2;
+      return EventSink.EventSinkV2.of({
+        ...delegate,
+        write: (input) =>
+          delegate
+            .write(input)
+            .pipe(
+              Effect.tap(() =>
+                input.events.some(
+                  (event) =>
+                    event.type === "provider-session.updated" &&
+                    (event.payload.status === "stopped" || event.payload.status === "error"),
+                )
+                  ? Deferred.succeed(recorded, undefined)
+                  : Effect.void,
+              ),
+            ),
+      });
+    }),
+  ).pipe(Layer.provide(layerTestEventSink));
+
 interface TestLayerOptions {
+  readonly releaseRecorded?: Deferred.Deferred<void>;
   readonly state: Ref.Ref<TestProviderRuntimeState>;
   readonly idleTimeoutMs?: number;
   readonly maxIdlePinMs?: number;
@@ -542,7 +568,9 @@ function layerTest(input: TestLayerOptions) {
           layerRegistry.pipe(Layer.provideMerge(McpProviderSessions.layer)),
           layerCommandOutputHub,
           layerPromptSuggestionHub,
-          layerTestEventSink,
+          input.releaseRecorded
+            ? layerReleaseRecordedEventSink(input.releaseRecorded)
+            : layerTestEventSink,
           IdAllocator.layer,
           layerProviderEventIngestorTest,
           layerTestMcpRegistry,

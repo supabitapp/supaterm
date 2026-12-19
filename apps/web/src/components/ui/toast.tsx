@@ -1,9 +1,11 @@
 import { Spinner } from "~/components/ui/spinner";
 
 import { Toast } from "@base-ui/react/toast";
-import { type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useState, type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { type ScopedThreadRef, type ThreadId } from "@supaterm/contracts";
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   InfoIcon,
@@ -101,16 +103,6 @@ const TOAST_ICONS = {
   warning: TriangleAlertIcon,
 } as const;
 
-function errorDescriptionClampClass(
-  type: unknown,
-  description: unknown,
-  fullDescription: boolean | undefined,
-): string | undefined {
-  return !fullDescription && isLongErrorToastDescription(type, description)
-    ? "line-clamp-4"
-    : undefined;
-}
-
 const toastCornerDismissClass = "absolute z-20 -top-1.5 -right-1.5";
 const toastCornerOrbClass = cn(
   "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-popover/92 text-muted-foreground shadow-sm outline-none backdrop-blur-sm",
@@ -182,6 +174,29 @@ function ToastExpandToggle({
       )}
       {open ? collapseLabel : expandLabel}
     </button>
+  );
+}
+
+function ToastLongErrorDescription() {
+  const [open, setOpen] = useState(false);
+  const gt = useGT();
+
+  return (
+    <div className="min-w-0">
+      <Toast.Description
+        className={cn(
+          "min-w-0 select-text wrap-break-word whitespace-pre-line text-muted-foreground",
+          open ? "max-h-48 overflow-y-auto overscroll-contain pr-0.5" : "line-clamp-4",
+        )}
+        data-slot="toast-description"
+      />
+      <ToastExpandToggle
+        collapseLabel={gt`Show less`}
+        expandLabel={gt`Show more`}
+        onToggle={() => setOpen((prev) => !prev)}
+        open={open}
+      />
+    </div>
   );
 }
 
@@ -284,13 +299,14 @@ function ToastBodyContent({
           ) : null}
           <Toast.Title className="min-w-0 wrap-break-word font-medium" data-slot="toast-title" />
         </div>
-        <Toast.Description
-          className={cn(
-            "min-w-0 select-text wrap-break-word whitespace-pre-line text-muted-foreground",
-            errorDescriptionClampClass(toastType, toastDescription, toastData?.fullDescription),
-          )}
-          data-slot="toast-description"
-        />
+        {!toastData?.fullDescription && isLongErrorToastDescription(toastType, toastDescription) ? (
+          <ToastLongErrorDescription />
+        ) : (
+          <Toast.Description
+            className="min-w-0 select-text wrap-break-word whitespace-pre-line text-muted-foreground"
+            data-slot="toast-description"
+          />
+        )}
       </div>
       {hasTrailingControls ? (
         <div

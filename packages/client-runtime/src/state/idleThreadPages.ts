@@ -4,13 +4,14 @@ import type { Atom, AtomRegistry } from "effect/reactivity";
 import { threadKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { isThreadWorking } from "./threadInbox.ts";
-import { effectiveSnoozed } from "./threadSettled.ts";
+import { effectiveSnoozed } from "./threadSnooze.ts";
 
 // A reconnect after a long absence can report many finished threads at once.
 const MAX_IDLE_PAGES_PER_UPDATE = 8;
 
-type ListedThread = Pick<EnvironmentThreadShell, "environmentId" | "id" | "doneOverride"> &
-  Parameters<typeof isThreadWorking>[0] &
+type ListedThread = Pick<EnvironmentThreadShell, "environmentId" | "id" | "doneOverride"> & {
+  readonly latestRun?: { readonly runId: string } | null;
+} & Parameters<typeof isThreadWorking>[0] &
   Parameters<typeof effectiveSnoozed>[0];
 
 interface SeenThread {

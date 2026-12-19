@@ -1177,7 +1177,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         event.type === "compactSnapshot";
 
       let sawConfigSnapshot = false;
-      let sawUsageSources = false;
       let latestHeldConfig: ServerConfigType | undefined;
       const coldConfigEvents = yield* collectUntil(configQueue, (event) => {
         if (isCompactSnapshotEvent(event)) {
@@ -1188,8 +1187,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
               ? { ...expanded, keybindings: mergeWithDefaultKeybindings(expanded.keybindings) }
               : expanded;
         }
-        if (event.type === "usageLimitSourcesUpdated") sawUsageSources = true;
-        return sawConfigSnapshot && sawUsageSources;
+        return sawConfigSnapshot;
       });
       assert.isAbove(coldConfigEvents.length, 0);
       if (latestHeldConfig === undefined) {
@@ -2026,7 +2024,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
       let sawConfigInitial = false;
       let sawConfigUnchanged = false;
-      let sawReconnectUsageSources = false;
       const reconnectConfigEvents = yield* collectUntil(configReconnectQueue, (event) => {
         if (event.type === "snapshotUnchanged") {
           sawConfigUnchanged = true;
@@ -2034,8 +2031,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         } else if (event.type === "snapshot" || event.type === "compactSnapshot") {
           sawConfigInitial = true;
         }
-        if (event.type === "usageLimitSourcesUpdated") sawReconnectUsageSources = true;
-        return sawConfigInitial && sawReconnectUsageSources;
+        return sawConfigInitial;
       });
       assert.isTrue(sawConfigUnchanged);
       assert.isFalse(

@@ -7045,6 +7045,7 @@
   "f1f3d81d2a97f0ed": "Wird initialisiert...",
   "463a465f7da99e88": "Git initialisieren",
   "f138b297bd462725": "Optionen für Git-Aktionen",
+  "2f138fe15b316411": "Summen werden geladen",
   "52a49c91029053f0": "Ordner",
   "49ab62abc64e7594": "Standard-Branch",
   "105f99a4e5b6c362": "Dateien",
@@ -9909,28 +9910,9 @@
   "70267e0b78c1df51": "Sende eine Nachricht, um die Unterhaltung zu beginnen.",
   "c0d48615f949d20c": "Frühere Aktivität wird geladen…",
   "1382fb890bd09119": "Frühere Aktivität erneut laden",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " Tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Kontext komprimiert: ",
+  "34cd7ecdba15034c": "Kontext komprimiert",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -9943,7 +9925,7 @@
       "i": 3,
       "v": "v"
     },
-    " Tokens"
+    " Tokens)"
   ],
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
   "a060187e70ab99ff": "Neues Modell",
@@ -10649,6 +10631,7 @@
   "be370e07948a1bd6": ["Auf ", ["machine"], " öffnen"],
   "8b89c0dbe806dc05": ["Verschieben nach ", ["machine"], " fehlgeschlagen"],
   "54aa046892677e0e": "Erneut versuchen",
+  "c0e9fd86385c81bd": "Entferne eingefügte Schlüssel aus dem Entwurf, bevor du diesen Thread verschiebst.",
   "ad21c43bec138cbf": ["Der Thread konnte nicht nach ", ["machine"], " verschoben werden"],
   "eb1ec0903b8ed338": "Dieser Rechner hat keine verknüpften Rechner.",
   "36b67972144524cb": "Verknüpfe einen in den Einstellungen",
@@ -11012,6 +10995,7 @@
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Ultrafast-Modus an",
   "79c3a186139f8c86": "Fast-Modus an",
+  "08e4f118ba567126": "Warten auf den nächsten Versuch",
   "46119b67f9a0235a": ["Wird ", ["time"], " fortgesetzt"],
   "d476966d0432c477": ["Wurde ", ["time"], " zurückgesetzt"],
   "48ccf4190b671dc7": ["Wird ", ["time"], " zurückgesetzt"],
@@ -12359,6 +12343,7 @@
   "6040bfe66c32b5d2": "Abfrage des Arbeitsbereichs fehlgeschlagen.",
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
+  "fd0322cdd77dacec": "Dateidownload wird vorbereitet…",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
   "bbb158c9f8808458": "Der Kommentar konnte nicht gepostet werden",
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
@@ -12484,6 +12469,7 @@
   "b09ad1ea73a1d76c": "Neueste",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
   "d1e2a4e443e39c86": "Wähle zuerst ein Issue aus",
+  "8077d6efcae6cf94": "Issues werden geladen",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -13030,7 +13016,6 @@
   "fd70fd2901ce4695": "An Chat anhängen",
   "f5c8b08a9b00899b": "Screenshot-Pfad kann nicht kopiert werden",
   "a46a40ee11ab130e": "Aufnahmepfad kann nicht kopiert werden",
-  "b0f0eb1ac68d5dc8": "Zwischenablage-API nicht verfügbar.",
   "18e5707fbb0bbd10": "Screenshot kann nicht kopiert werden",
   "409b7b3fddc75973": "Aufnahme kann nicht gestoppt werden",
   "cb25da6e6a0ee47f": "Aufnahme kann nicht gestartet werden",
@@ -17070,6 +17055,7 @@
   "7654e172ff3b2511": "Tastenkürzel konnte nicht entfernt werden",
   "f8c163a469780599": "Das Tastenkürzel wurde nicht entfernt.",
   "0d1271defa812dae": "keybindings.json öffnen",
+  "7baeba88b961ec4c": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
   "ba861fd9cbf4595e": "Verbinde eine Umgebung, um Tastenkürzel zu ändern.",
   "d2579ef5c9a5da83": "Diese Verbindung kann Tastenkürzel anzeigen, aber nicht ändern.",
   "c1997c9f49f13a31": "Supaterm erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",

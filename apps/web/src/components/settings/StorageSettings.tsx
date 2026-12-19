@@ -50,7 +50,7 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { msg, T, useGT, useMessages, plural, part, mSource } from "gt-react";
+import { getMessages, msg, T, useGT, useMessages, plural, part, mSource } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 
 export function WorktreesDirectoryRow() {

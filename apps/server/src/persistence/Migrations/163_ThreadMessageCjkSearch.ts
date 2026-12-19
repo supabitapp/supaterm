@@ -16,7 +16,7 @@ export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`ALTER TABLE orchestration_v2_projection_messages ADD COLUMN cjk_bigrams TEXT`;
 
-  // As in migration 69: only SQLITE_ERROR means FTS5 lacks these options, and search then scans.
+  // Only SQLITE_ERROR means FTS5 lacks these options, and search then scans.
   const created = yield* sql`
     CREATE VIRTUAL TABLE orchestration_v2_message_cjk_search USING fts5(
       text,

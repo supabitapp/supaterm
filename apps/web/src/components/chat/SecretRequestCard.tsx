@@ -144,8 +144,7 @@ function useSecretRequestSources(environmentId: EnvironmentId) {
   const configAtom = serverEnvironment.configValueAtom(environmentId);
   const supportsReferences = useAtomValue(
     configAtom,
-    (config) =>
-      hasFeatureFlag(config, "secretProviders") && config?.secretProviderSettings === true,
+    (config) => config?.secretProviderSettings === true,
   );
   const secretProviders = useAtomValue(
     configAtom,

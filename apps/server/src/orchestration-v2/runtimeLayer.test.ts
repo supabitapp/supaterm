@@ -7212,7 +7212,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         title: "Limited thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",

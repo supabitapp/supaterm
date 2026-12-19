@@ -1,7 +1,6 @@
 import { readHtmlRenderContentHeight } from "@supaterm/shared/htmlRender";
 
 import { isElementOfAnyWindow } from "../../lib/ownerWindow";
-import { isElementOfAnyWindow } from "../../lib/ownerWindow";
 import { observeKeyDown } from "../../shortcuts/dispatcher";
 import {
   eventPathContainsSelector,

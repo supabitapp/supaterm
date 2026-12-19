@@ -2458,7 +2458,7 @@ function renderFeedEntry(
         {entry.text.trim().length > 0 ? (
           <View className="mt-1 flex-row items-center gap-1">
             <CopyTextButton
-              accessibilityLabel={m(msg("Copy message"))}
+              accessibilityLabel={props.resolve(msg("Copy message"))}
               text={entry.text}
               onBeforeCopy={props.onCancelPendingWorkRowCopy}
               tintColor={iconSubtleColor}

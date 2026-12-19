@@ -11,7 +11,6 @@ import {
   UsageDay,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
-  UsageLimitSourceId,
   UsageTokenTotals,
   ServerConfig,
   type UsageSummary,
@@ -91,7 +90,8 @@ const config: ServerConfig = {
     label: "Test",
     platform: { os: "linux", arch: "x64" },
     serverVersion: "test",
-    capabilities: { repositoryIdentity: true, connectionProbe: true, usageLimitSources: true },
+    orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+    capabilities: {},
   },
   auth: {
     policy: "loopback-browser",
@@ -111,23 +111,7 @@ const config: ServerConfig = {
     otlpMetricsEnabled: false,
     otlpLogsEnabled: false,
   },
-  settings: {
-    ...DEFAULT_SERVER_SETTINGS,
-    usageLimitSources: {
-      [UsageLimitSourceId.make("budget")]: {
-        kind: "http",
-        enabled: true,
-        url: "http://localhost:9999/budget",
-        managementKey: "",
-      },
-      [UsageLimitSourceId.make("hub")]: {
-        kind: "cliproxy",
-        enabled: true,
-        url: "http://localhost:9999",
-        managementKey: "",
-      },
-    },
-  },
+  settings: DEFAULT_SERVER_SETTINGS,
   providers: [
     {
       instanceId: ProviderInstanceId.make("codex"),
@@ -145,27 +129,6 @@ const config: ServerConfig = {
     },
   ],
 };
-const sources = [
-  {
-    id: UsageLimitSourceId.make("budget"),
-    kind: "http",
-    label: "Budget",
-    checkedAt: summary.readAt,
-    accounts: [],
-    quotaAccounts: [{ id: "plan", label: "My plan", windows: limits.windows }],
-  },
-  {
-    id: UsageLimitSourceId.make("hub"),
-    kind: "cliproxy",
-    label: "Test hub",
-    checkedAt: summary.readAt,
-    accounts: [
-      { id: "duplicate", driver: "codex", email: "test@example.test", usageLimits: limits },
-      { id: "hub-only", driver: "claude", usageLimits: limits },
-    ],
-  },
-];
-
 const runCli = (args: ReadonlyArray<string>) =>
   runCliWith(args, { version: "0.0.0" }).pipe(
     Effect.provide(
@@ -244,11 +207,7 @@ const setupServer = Effect.fn(function* (streamConfig: boolean | "empty" | "fail
           encodeJson({
             _tag: "Chunk",
             requestId: request.id,
-            values: [
-              { version: 1, type: "snapshot", config: encodeConfig(config) },
-              { version: 1, type: "usageLimitSourcesUpdated", payload: { sources: [] } },
-              { version: 1, type: "usageLimitSourcesUpdated", payload: { sources } },
-            ],
+            values: [{ version: 1, type: "snapshot", config: encodeConfig(config) }],
           }),
         );
       } else {
@@ -287,15 +246,6 @@ const decodeLimits = Schema.decodeUnknownEffect(
             windows: Schema.Array(Schema.Struct({ remainingPercent: Schema.Number })),
             resetCredits: Schema.Struct({ availableCount: Schema.Number }),
           }),
-        }),
-      ),
-      quotaSources: Schema.Array(
-        Schema.Struct({
-          accounts: Schema.Array(
-            Schema.Struct({
-              windows: Schema.Array(Schema.Struct({ remainingPercent: Schema.Number })),
-            }),
-          ),
         }),
       ),
       notices: Schema.Array(Schema.String),
@@ -366,29 +316,26 @@ describe("supaterm usage", () => {
       assert.deepEqual(yield* fs.readDirectory(baseDir), []);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
-  it.effect(
-    "reads cached limits including hubs, deduplicates accounts and omits redemption actions",
-    () =>
-      Effect.gen(function* () {
-        const { baseDir, requests, sessions } = yield* setupServer(true);
-        yield* runCli(["usage", "limits", "--base-dir", baseDir]);
-        const text = (yield* TestConsole.logLines).join("\n");
-        const output = yield* decodeLimits(text);
-        assert.deepEqual(
-          sessions.map((session) => session.scopes),
-          [[AuthOrchestrationReadScope]],
-        );
-        assert.equal(output.quotaSources[0]?.accounts[0]?.windows[0]?.remainingPercent, 20);
-        assert.equal(output.accounts.length, 2);
-        assert.equal(output.accounts[0]?.limits.windows[0]?.remainingPercent, 20);
-        assert.equal(output.accounts[0]?.limits.resetCredits.availableCount, 2);
-        assert.notInclude(text, "redeem");
-        assert.notInclude(text, "test-credit");
-        assert.deepEqual(
-          requests.filter((r) => r._tag === "Request").map((r) => r.tag),
-          ["subscribeServerConfig"],
-        );
-      }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  it.effect("reads cached provider limits and omits redemption actions", () =>
+    Effect.gen(function* () {
+      const { baseDir, requests, sessions } = yield* setupServer(true);
+      yield* runCli(["usage", "limits", "--base-dir", baseDir]);
+      const text = (yield* TestConsole.logLines).join("\n");
+      const output = yield* decodeLimits(text);
+      assert.deepEqual(
+        sessions.map((session) => session.scopes),
+        [[AuthOrchestrationReadScope]],
+      );
+      assert.equal(output.accounts.length, 1);
+      assert.equal(output.accounts[0]?.limits.windows[0]?.remainingPercent, 20);
+      assert.equal(output.accounts[0]?.limits.resetCredits.availableCount, 2);
+      assert.notInclude(text, "redeem");
+      assert.notInclude(text, "test-credit");
+      assert.deepEqual(
+        requests.filter((r) => r._tag === "Request").map((r) => r.tag),
+        ["subscribeServerConfig"],
+      );
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
   it.effect("reads token totals over RPC without double-counting reasoning", () =>
     Effect.gen(function* () {

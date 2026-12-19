@@ -48,7 +48,7 @@ function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void })
 function SettingsScopeBoundary({ pathname, children }: { pathname: string; children: ReactNode }) {
   const gt = useGT();
   const m = useMessages();
-  const { scope, connectedEnvironments } = useSettingsScope();
+  const { scope, connectedEnvironments, configPending } = useSettingsScope();
   const { environments } = useEnvironments();
   // A pending navigation's hash targets the page still loading, not the one on screen.
   const hash = useLocation({

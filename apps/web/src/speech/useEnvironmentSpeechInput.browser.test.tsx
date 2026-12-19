@@ -87,6 +87,7 @@ vi.mock("../state/session", () => ({
 }));
 vi.mock("../state/environments", () => ({
   useClientHostEnvironmentId: () => mocks.clientHostId,
+  useEnvironment: (id: string | null) => (id === null ? null : { label: id }),
 }));
 vi.mock("../state/presentation", async () => {
   const { Atom } = await import("effect/reactivity");

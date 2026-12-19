@@ -1,5 +1,6 @@
+import { PreviewPanelGroup, PreviewPanelInline, PreviewPanelSibling } from "./PreviewPanelLayout";
 import type { CSSProperties, ReactNode } from "react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import stylesheet from "~/index.css?inline";
@@ -77,15 +78,25 @@ describe("resizable panel width", () => {
     const clientWidthSpy = vi.spyOn(Element.prototype, "clientWidth", "get");
     const panel = (rowWidth: number) => (
       <div style={{ width: rowWidth }}>
-        <PreviewPanelShell mode="inline" defaultWidth={600} widthStorageKey={storageKey} open>
-          <div role="region" aria-label="Clamped panel" />
-        </PreviewPanelShell>
+        <PreviewPanelGroup maximized={false} style={{ height: 320 }}>
+          <PreviewPanelSibling>
+            <div>Chat</div>
+          </PreviewPanelSibling>
+          <PreviewPanelInline
+            defaultWidth={600}
+            widthStorageKey={storageKey}
+            open
+            onCollapse={() => undefined}
+          >
+            <div role="region" aria-label="Clamped panel" />
+          </PreviewPanelInline>
+        </PreviewPanelGroup>
       </div>
     );
     try {
-      using _width = stubGlobal("innerWidth", 1280);
+      vi.stubGlobal("innerWidth", 1280);
       await using screen = await render(panel(800));
-      const host = screen.getByRole("separator").element().parentElement!;
+      const host = screen.container.querySelector<HTMLElement>("[data-preview-panel-inline]")!;
 
       // 800 - 360 (sibling column min width) = 440px cap delivered by ResizeObserver.
       await vi.waitFor(() => {
@@ -98,6 +109,7 @@ describe("resizable panel width", () => {
         expect(host.getBoundingClientRect().width).toBe(400);
       });
     } finally {
+      vi.unstubAllGlobals();
       clientWidthSpy.mockRestore();
       styles.remove();
       localStorage.removeItem(storageKey);

@@ -132,8 +132,17 @@ export function startsWithSupatermPromptInstructions(text: string): boolean {
 export function stripSupatermPromptInstructions(text: string): string {
   if (SUPATERM_RUNTIME_INSTRUCTIONS.test(text)) return "";
   const match = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
-  if (match === null) return text;
-  return match[1] ?? match[2] ?? "";
+  if (match !== null) return match[1] ?? match[2] ?? "";
+  const tail = text.lastIndexOf("\n<runtime_info>");
+  if (
+    tail !== -1 &&
+    SUPATERM_RUNTIME_INSTRUCTIONS.test(text.slice(tail + 1)) &&
+    (text.endsWith("</runtime_info>") ||
+      text.endsWith("</pull_request_linking>") ||
+      text.endsWith("</workspace_folders>"))
+  )
+    return text.slice(0, tail).replace(/\r$/, "");
+  return text;
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

@@ -1,3 +1,4 @@
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import {
   clearComposerDraftHistory,
   clearComposerDraftHistoryWhere,
@@ -4133,6 +4134,12 @@ export function subscribeComposerDraftModelReconciliation(input: {
   };
 }
 
+export function canMoveComposerDraft(ref: ScopedThreadRef) {
+  if (hasPendingKeys(composerTargetKey(ref))) return false;
+  const draft = composerDraftStore.getState().getComposerDraft(ref);
+  return !draft || pastedSecretReferenceFiles(draft.prompt).length === 0;
+}
+
 /** Moves unsent drafts to the thread a move continues as; see `subscribeMovedThreadDrafts`. */
 export function subscribeMovedComposerDrafts(
   input: Omit<Parameters<typeof subscribeMovedThreadDrafts>[0], "draftKeysAtom" | "move">,
@@ -4148,7 +4155,10 @@ export function subscribeMovedComposerDrafts(
   const unsubscribeMoves = subscribeMovedThreadDrafts({
     ...input,
     draftKeysAtom,
-    move: (from, to) => composerDraftStore.getState().moveComposerContent(from, to),
+    move: (from, to) => {
+      if (!canMoveComposerDraft(from) || hasPendingKeys(composerTargetKey(to))) return;
+      composerDraftStore.getState().moveComposerContent(from, to);
+    },
   });
   return () => {
     unsubscribeMoves();

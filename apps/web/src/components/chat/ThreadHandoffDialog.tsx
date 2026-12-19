@@ -1,3 +1,4 @@
+import { canMoveComposerDraft } from "~/composerDraftStore";
 import { useAtomValue } from "@effect/atom-react";
 import { defaultHandoffTarget } from "@supaterm/client-runtime/state/peerLinks";
 import {
@@ -73,6 +74,15 @@ function ThreadHandoffDialog({
 
   const move = (projectId?: ProjectId) => {
     if (chosen === undefined) return;
+    if (!canMoveComposerDraft(threadRef)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: gt`Remove pasted keys from the draft before moving this thread.`,
+        }),
+      );
+      return;
+    }
     onClose();
     void start({
       environmentId: threadRef.environmentId,

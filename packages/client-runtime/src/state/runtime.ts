@@ -1,5 +1,5 @@
-import { mSource, msg, type M } from "gt-i18n";
-import { errorDisplayMessage, translatableMessage } from "../errors/translatable.ts";
+import { mSource, type M } from "gt-i18n";
+import { errorDisplayMessage } from "../errors/translatable.ts";
 import type { QueryPersistence } from "./queryPersistence.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { followStreamInEnvironment } from "./environmentStreams.ts";

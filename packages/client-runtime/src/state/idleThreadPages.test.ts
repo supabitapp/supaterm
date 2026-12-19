@@ -11,7 +11,7 @@ function thread(
   state: "working" | "idle",
   options: {
     readonly run?: string;
-    readonly settled?: boolean;
+    readonly done?: boolean;
     readonly snoozedUntil?: string;
   } = {},
 ) {
@@ -20,11 +20,9 @@ function thread(
   return {
     id: ThreadId.make(id),
     environmentId,
-    hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
-    interactionMode: "default" as const,
-    doneOverride: options.settled ? ("settled" as const) : null,
+    doneOverride: options.done ? ("done" as const) : null,
     snoozedUntil: options.snoozedUntil ?? null,
     latestRun: {
       runId,
@@ -74,16 +72,16 @@ describe("threadsThatWentIdle", () => {
     ).toEqual(["a"]);
   });
 
-  it("skips settled and snoozed threads", () => {
+  it("skips done and snoozed threads", () => {
     const first = threadsThatWentIdle(
       new Map(),
-      [thread("settled", "working"), thread("snoozed", "working"), thread("listed", "working")],
+      [thread("done", "working"), thread("snoozed", "working"), thread("listed", "working")],
       now,
     );
     const second = threadsThatWentIdle(
       first.seen,
       [
-        thread("settled", "idle", { settled: true }),
+        thread("done", "idle", { done: true }),
         thread("snoozed", "idle", { snoozedUntil: "2026-06-02T00:00:00.000Z" }),
         thread("listed", "idle"),
       ],

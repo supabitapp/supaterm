@@ -182,8 +182,8 @@ it("shows a shortcut stop as Stopping without guarding the action that replaces 
 });
 
 it("previews the action the held modifier selects after paste resets shortcut state", async () => {
-  const props = setup();
-  await using screen = await render(<ComposerPrimaryActions {...props} hasSendableContent />);
+  await using _test = await setupTest();
+  await render({ isRunning: true, canInterrupt: true, hasSendableContent: true });
   const send = () => screen.getByRole("button", { name: /(Steer|Queue) message/ }).element();
   const modifier = navigator.platform.toLowerCase().includes("mac") ? "metaKey" : "ctrlKey";
   const key = modifier === "metaKey" ? "Meta" : "Control";

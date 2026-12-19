@@ -186,7 +186,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         isActionsOnly={false}
         keybindings={keybindings}
         onExecuteItem={(item) => {
-          if (item.kind !== "action") return;
+          if (result.isPending || item.kind !== "action") return;
           props.setOpen(false);
           void item.run();
         }}

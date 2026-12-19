@@ -1308,7 +1308,6 @@ export function serverConfigSnapshotDigest(config: ServerConfig): string {
     serverTime: _serverTime,
     lastEventLoopStall: _lastEventLoopStall,
     environmentThemes: _environmentThemes,
-    usageLimitSources: _usageLimitSources,
     hostPressure: _hostPressure,
     providers,
     settings,
@@ -1359,7 +1358,6 @@ export function expandSnapshotUnchangedConfig(
 ): ServerConfig {
   const {
     environmentThemes: _themes,
-    usageLimitSources: _sources,
     hostPressure: _pressure,
     lastEventLoopStall: _stall,
     serverTime: _serverTime,

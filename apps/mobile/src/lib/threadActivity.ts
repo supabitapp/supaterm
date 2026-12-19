@@ -2775,6 +2775,7 @@ export function deriveThreadFeedPresentation(
       expanded: false,
     });
   }
+  result.push(...pendingSteers);
   for (let index = tailStart; index < result.length; index += 1) {
     result[index] = presentWorkLogRow(result[index]!, result[index + 1]);
   }

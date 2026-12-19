@@ -1,3 +1,4 @@
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useRef, useSyncExternalStore, use } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";

@@ -119,10 +119,10 @@ describe("useProjectFilePickerQuery", () => {
     expect(setOpen).toHaveBeenCalledWith(false);
   });
 
-  it("opens a kept file when clicked while a narrower search loads, but Enter waits", async () => {
+  it("ignores a click on a kept result until the first narrower search completes", async () => {
     const registry = resetSearches();
     const initial = searchAtom("");
-    searchAtom("b");
+    const narrowed = searchAtom("b");
     const setOpen = vi.fn();
 
     // Isolated picker test; no router navigation is exercised.
@@ -146,7 +146,13 @@ describe("useProjectFilePickerQuery", () => {
     expect(openFile).not.toHaveBeenCalled();
 
     await screen.getByRole("option", { name: /beta\.ts/ }).click();
-    expect(openFile).toHaveBeenCalledWith(activeThreadRef, "src/beta.ts");
+    expect(openFile).not.toHaveBeenCalled();
+    expect(setOpen).not.toHaveBeenCalled();
+
+    registry.set(narrowed, fileResults("src/beta.ts"));
+    await expect.element(screen.getByRole("option", { name: /alpha\.ts/ })).not.toBeInTheDocument();
+    await screen.getByRole("option", { name: /beta\.ts/ }).click();
+    expect(openFile).toHaveBeenCalledExactlyOnceWith(activeThreadRef, "src/beta.ts");
     expect(setOpen).toHaveBeenCalledWith(false);
   });
 });

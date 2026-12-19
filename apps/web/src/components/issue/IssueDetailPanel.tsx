@@ -1037,10 +1037,12 @@ export function IssueDetailPanel({
                             void openLink(item.comment.url!, { event }).catch(console.error);
                           }}
                         >
-                          {formatRelativeTimeLabel(item.comment.createdAt)}
+                          <RelativeTime timestamp={item.comment.createdAt} />
                         </InlineButton>
                       ) : (
-                        <span>{formatRelativeTimeLabel(item.comment.createdAt)}</span>
+                        <span>
+                          <RelativeTime timestamp={item.comment.createdAt} />
+                        </span>
                       )}
                     </PullRequestMetaLine>
                   </h3>
@@ -1072,7 +1074,9 @@ export function IssueDetailPanel({
                     sentence={issueEventSentence(item.event, messages)}
                     onOpen={openEventSource}
                   />
-                  <span>{formatRelativeTimeLabel(item.event.createdAt)}</span>
+                  <span>
+                    <RelativeTime timestamp={item.event.createdAt} />
+                  </span>
                 </PullRequestMetaLine>
               ),
             )}

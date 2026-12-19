@@ -2960,8 +2960,7 @@ describe("AcpAdapter", () => {
               const envelope = supatermAcpPromptWithInstructions({
                 prompt,
                 state: {
-                  interactionMode: "default",
-                  hasSupatermMcp: false,
+                  hasSupatermMcp: true,
                   hasDeviceTools: false,
                   hasBrowserTools: false,
                 },
@@ -2986,8 +2985,7 @@ describe("AcpAdapter", () => {
   it.effect("unwraps long Supaterm prompts replayed in chunks and echoed live", () =>
     Effect.gen(function* () {
       const state = {
-        interactionMode: "default",
-        hasSupatermMcp: false,
+        hasSupatermMcp: true,
         hasDeviceTools: false,
         hasBrowserTools: false,
       } as const;

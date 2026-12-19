@@ -1,3 +1,4 @@
+import { shortcutLabelForCommand } from "../../keybindings";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -1968,7 +1969,7 @@ function FilePreviewPanelContent({
   const openIn = (presentation: "toolbar" | "menu") => (
     <OpenInPicker
       environmentId={environmentId}
-      keybindings={keybindings}
+      openFavoriteEditorShortcutLabel={shortcutLabelForCommand(keybindings, "editor.openFavorite")}
       availableEditors={availableEditors}
       enableShortcut={openInShortcutEnabled}
       openInCwd={absolutePath}
@@ -2131,15 +2132,13 @@ function FilePreviewPanelContent({
                   refreshRevision={fileRefreshRevision}
                 >
                   {(revision) => (
-                    <WorkspaceDocumentPreview
+                    <WorkspaceBinaryFilePreview
                       key={`${environmentId}:${threadRef.threadId}:${resolvePathLinkTarget(path, cwd)}`}
                       environmentId={environmentId}
                       threadRef={threadRef}
-                      draft={draft}
+                      draftCwd={draft ? cwd : null}
                       document
-                      sourceOnly={false}
                       absolutePath={resolvePathLinkTarget(path, cwd)}
-                      workspaceRoot={cwd}
                       name={path.split(/[\\/]/).at(-1) || path}
                       workspaceMutationId={revision.workspaceMutationId}
                       refreshRevision={revision.refreshRevision}

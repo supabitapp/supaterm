@@ -84,7 +84,7 @@ import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMa
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
-import { T, useGT, Var, useMessages } from "gt-react";
+import { T, useGT, Var, useMessages, getMessages } from "gt-react";
 
 // Console log labels for the atom commands.
 const UNLINK_COMMAND_LABEL = "unlink environment";
@@ -105,7 +105,7 @@ export const failureToast = (title: string, failure: unknown, fullDescription?: 
 const linkFailureToast = (title: string, failure: unknown, message: string) =>
   failureToast(
     title,
-    failure,
+    message,
     typeof failure === "object" &&
       failure !== null &&
       "_tag" in failure &&

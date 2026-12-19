@@ -1283,7 +1283,11 @@ function AccessSettingsContent({
                   ) : isLoadingDesktopAccessManagement ? (
                     gt`Loading…`
                   ) : canReadAccess && authAccessChanges.data?.type === "snapshot" ? (
-                    summarizeAuthorizedClients(desktopClientSessions, visibleDesktopPairingLinks, m)
+                    summarizeAuthorizedClients(
+                      { sessions: desktopClientSessions, links: visibleDesktopPairingLinks },
+                      false,
+                      m,
+                    )
                   ) : null
                 }
               >

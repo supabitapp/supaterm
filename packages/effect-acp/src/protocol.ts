@@ -241,9 +241,9 @@ const makeSessionUpdateKindDecoder = (kind: string | undefined): DecodeSessionUp
     v2SessionUpdateVariants.catchAll;
   const decode = Schema.decodeUnknownExit(
     Schema.Union([
-      ...sessionUpdateExtensions
-        .filter((extension) => kind !== undefined && extension.kinds.includes(kind))
-        .map((extension) => extension.schema),
+      ...sessionUpdateExtensions.flatMap((extension) =>
+        kind !== undefined && extension.kinds.includes(kind) ? [extension.schema] : [],
+      ),
       Schema.Struct({
         ...AcpSchema.UpdateSessionNotification.fields,
         update: Schema.Union(

@@ -1,3 +1,4 @@
+import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -796,7 +797,13 @@ describe("sparse ServerSettings wire encoding", () => {
         providers: [provider],
         sparseSettings: {},
       }),
-      settings: { ...DEFAULT_SERVER_SETTINGS, automaticGitFetchInterval: Duration.seconds(30) },
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        backgroundActivity: {
+          ...DEFAULT_SERVER_SETTINGS.backgroundActivity,
+          overrides: { automaticGitFetchInterval: Duration.seconds(30) },
+        },
+      },
       serverTime: "2026-06-01T12:00:00.000Z",
     };
 
@@ -805,7 +812,13 @@ describe("sparse ServerSettings wire encoding", () => {
       ...baseConfig,
       serverTime: "2026-06-01T12:05:00.000Z",
       lastEventLoopStall: { detectedAt: "2026-06-01T12:04:00.000Z", durationMs: 2500, cpuCount: 8 },
-      settings: { ...baseConfig.settings, automaticGitFetchInterval: Duration.millis(30_000) },
+      settings: {
+        ...baseConfig.settings,
+        backgroundActivity: {
+          ...DEFAULT_SERVER_SETTINGS.backgroundActivity,
+          overrides: { automaticGitFetchInterval: Duration.millis(30_000) },
+        },
+      },
       providers: [
         {
           ...provider,

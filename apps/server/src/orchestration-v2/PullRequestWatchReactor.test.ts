@@ -837,7 +837,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           title: project.title,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
         });

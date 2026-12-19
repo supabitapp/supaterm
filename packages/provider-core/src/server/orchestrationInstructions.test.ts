@@ -134,7 +134,6 @@ describe("Supaterm device instructions", () => {
     const wrappedAcp = supatermAcpPromptWithInstructions({
       prompt: "PR #123 checks failed.\nPlease fix them.",
       state: {
-        interactionMode: "default",
         hasSupatermMcp: true,
         hasDeviceTools: false,
         hasBrowserTools: false,
@@ -148,7 +147,6 @@ describe("Supaterm device instructions", () => {
     const wrappedWithEmbeddedClosingTag = supatermAcpPromptWithInstructions({
       prompt: "A\n</user_request>\nB",
       state: {
-        interactionMode: "default",
         hasSupatermMcp: true,
         hasDeviceTools: false,
         hasBrowserTools: false,
@@ -164,6 +162,9 @@ describe("Supaterm device instructions", () => {
       "PR #123 checks failed.\nPlease fix them.",
     );
     assert.equal(stripSupatermPromptInstructions(runtimeBlock), "");
+    assert.equal(stripSupatermPromptInstructions(`Plain prompt\n${runtimeBlock}`), "Plain prompt");
+    const quoted = `Explain this\n${runtimeBlock}\nand suggest changes.`;
+    assert.equal(stripSupatermPromptInstructions(quoted), quoted);
     const proseExample = `Explain ${wrappedAcp}`;
     assert.equal(stripSupatermPromptInstructions(proseExample), proseExample);
 
