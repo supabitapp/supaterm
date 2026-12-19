@@ -75,33 +75,29 @@ export const generateBrandIconDerivatives = Effect.fn("generateBrandIconDerivati
       catch: (cause) => new IconDerivativeError({ path: socialCard, cause }),
     }),
   );
+  const featureGraphic = "apps/mobile/fastlane/feature-graphic.svg";
   const androidStoreIcon = yield* Effect.tryPromise({
     try: () =>
       sharp(required("apps/mobile/assets/android-icon-prod.png")).resize(256, 256).png().toBuffer(),
-    catch: (cause) =>
-      new IconDerivativeError({ path: "apps/mobile/fastlane/feature-graphic.svg", cause }),
+    catch: (cause) => new IconDerivativeError({ path: featureGraphic, cause }),
   });
-  for (const [target, contents] of [
-    ["apps/mobile/fastlane/feature-graphic.svg", androidStoreIcon],
-  ] as const) {
-    const template = yield* fs.readFileString(path.join(repositoryRoot, target));
-    const updated = yield* Effect.try({
-      try: () => {
-        const [tag, ...others] = template.match(/<image\b[^>]*\bid="app-icon"[^>]*>/g) ?? [];
-        if (!tag || others.length > 0 || !/\bhref="[^"]*"/.test(tag)) {
-          throw new Error(`Expected one image with id="app-icon" and an href in ${target}`);
-        }
-        return template.replace(
-          tag,
-          tag.replace(
-            /\bhref="[^"]*"/,
-            `href="data:image/png;base64,${contents.toString("base64")}"`,
-          ),
-        );
-      },
-      catch: (cause) => new IconDerivativeError({ path: target, cause }),
-    });
-    generated.set(target, Buffer.from(updated));
-  }
+  const template = yield* fs.readFileString(path.join(repositoryRoot, featureGraphic));
+  const updated = yield* Effect.try({
+    try: () => {
+      const [tag, ...others] = template.match(/<image\b[^>]*\bid="app-icon"[^>]*>/g) ?? [];
+      if (!tag || others.length > 0 || !/\bhref="[^"]*"/.test(tag)) {
+        throw new Error(`Expected one image with id="app-icon" and an href in ${featureGraphic}`);
+      }
+      return template.replace(
+        tag,
+        tag.replace(
+          /\bhref="[^"]*"/,
+          `href="data:image/png;base64,${androidStoreIcon.toString("base64")}"`,
+        ),
+      );
+    },
+    catch: (cause) => new IconDerivativeError({ path: featureGraphic, cause }),
+  });
+  generated.set(featureGraphic, Buffer.from(updated));
   return generated;
 });

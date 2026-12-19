@@ -17,7 +17,6 @@ try {
       pitch,
       centerX: viewport.width / 2 - pitch,
       centerY: viewport.height / 2 + 8,
-      trail: 1,
       vignette: 0.72,
     },
     "prod",

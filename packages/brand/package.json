@@ -26,6 +26,11 @@
       "import": "./src/channels.ts",
       "default": "./src/channels.ts"
     },
+    "./colour": {
+      "types": "./src/colour.ts",
+      "import": "./src/colour.ts",
+      "default": "./src/colour.ts"
+    },
     "./dock": {
       "types": "./src/dock.ts",
       "import": "./src/dock.ts",

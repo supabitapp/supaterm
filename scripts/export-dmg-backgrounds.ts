@@ -8,13 +8,17 @@ import { chromium } from "playwright-core";
 import { paintWake } from "./lib/wake-art.ts";
 
 const outputDirectory = new URL("../apps/desktop/resources/dmg/", import.meta.url);
-// Twice the 640 x 432 Finder window. Its last 32 points sit under Finder's path bar.
 const viewport = { width: 1280, height: 864 };
 const pitch = 12;
-// The field's cells sit at -4 + 12k across and 12k down, so the arrow's cells land on them.
-const arrow = { left: 548, y: 408 };
-const cells = [6, 11, 16].flatMap((tip, index) => {
-  const alpha = [0.3, 0.6, 1][index] ?? 1;
+const scene = { ...viewport, pitch, centerX: 1040, centerY: 480, vignette: 0.6 };
+const arrow = { left: scene.centerX - 41 * pitch, y: scene.centerY - 6 * pitch };
+const cells = (
+  [
+    [6, 0.3],
+    [11, 0.6],
+    [16, 1],
+  ] as const
+).flatMap(([tip, alpha]) => {
   return [
     { column: tip, row: 0, alpha },
     { column: tip - 1, row: 0, alpha },
@@ -34,11 +38,7 @@ try {
     ["nightly", "nightly"],
   ] as const) {
     const page = await browser.newPage({ viewport });
-    await paintWake(
-      page,
-      { ...viewport, pitch, centerX: 1040, centerY: 480, trail: 1, vignette: 0.6 },
-      channel,
-    );
+    await paintWake(page, scene, channel);
     const palette = inChannel(ICON, channel);
     await page.evaluate(
       ({ width, height, pitch, arrow, side, ink, glow, cells }) => {

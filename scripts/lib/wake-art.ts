@@ -1,23 +1,18 @@
 /// <reference lib="dom" />
 import { BOLT_GRID } from "@supaterm/brand/bolt";
 import { recolorCoreHex, recolorHex, type Channel } from "@supaterm/brand/channels";
+import { parseHex } from "@supaterm/brand/colour";
 import { ICON, inChannel } from "@supaterm/brand/palette";
 import type { Page } from "playwright-core";
 
-export interface WakeScene {
+interface WakeScene {
   readonly width: number;
   readonly height: number;
   readonly pitch: number;
   readonly centerX: number;
   readonly centerY: number;
-  readonly trail: number;
   readonly vignette: number;
 }
-
-const parseHex = (hex: string) => {
-  const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-  return [red ?? 0, green ?? 0, blue ?? 0] as const;
-};
 
 const wakeColours = (channel: Channel) => {
   const palette = inChannel(ICON, channel);
@@ -36,12 +31,12 @@ const wakeColours = (channel: Channel) => {
   };
 };
 
-/** Paints Wake, B streaking across an LED field, onto a canvas appended to `page`'s body. */
 export const paintWake = (page: Page, scene: WakeScene, channel: Channel) =>
   page.evaluate(
     ({ scene, grid, colours }) => {
       const { width, height, pitch, centerX, centerY } = scene;
-      const scale = pitch / 18;
+      const headerPitch = 18;
+      const scale = pitch / headerPitch;
       const size = (grid.square * pitch) / grid.pitch;
       const midRow = (grid.rows.length - 1) / 2;
       const midColumn = (grid.rows[0].length - 1) / 2;
@@ -114,9 +109,9 @@ export const paintWake = (page: Page, scene: WakeScene, channel: Channel) =>
           if (line[col] === "#") pixels.push({ x: x + (col - first) * pitch, y });
         }
         const strength = trail();
-        const length = (0.3 + 0.7 * trail()) * (82 - Math.abs(offset) * 1.18) * scene.trail;
+        const length = (0.3 + 0.7 * trail()) * (82 - Math.abs(offset) * 1.18);
         const streak = [-13, -5, 2, 11, 18].includes(offset);
-        const count = Math.round(streak ? (86 - Math.abs(offset) * 1.25) * scene.trail : length);
+        const count = Math.round(streak ? 86 - Math.abs(offset) * 1.25 : length);
         const intensity =
           strength < 0.32 ? 0.08 : strength < 0.7 ? 0.25 : strength < 0.89 ? 0.5 : 0.93;
         for (let i = 1; i <= count; i++) {
