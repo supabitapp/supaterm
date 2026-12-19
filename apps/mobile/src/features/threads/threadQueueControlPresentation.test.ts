@@ -80,6 +80,21 @@ describe("threadQueueControlPresentation", () => {
     expect(editing.canDismiss).toBe(true);
   });
 
+  it("lets the owner cancel a guest's queued message but not rewrite it", () => {
+    const guest = resolveThreadQueueRowControls({
+      canOperate: true,
+      busy: false,
+      canPromoteToSteer: true,
+      canSendNow: false,
+      isGuestMessage: true,
+      text: "Why?",
+    });
+
+    expect(guest.canEdit).toBe(false);
+    expect(guest.canOpen).toBe(false);
+    expect(guest.canDismiss).toBe(true);
+  });
+
   it("disables every queue mutation on a read-only connection", () => {
     const controls = resolveThreadQueueRowControls({
       canOperate: false,

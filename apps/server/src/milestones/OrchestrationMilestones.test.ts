@@ -2,7 +2,10 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
+  GuestMessageId,
+  GuestShareId,
   MessageId,
+  type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   ProjectId,
@@ -10,6 +13,7 @@ import {
   ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
+  type ThreadGuestMessage,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -143,6 +147,37 @@ it.effect("tells each thread transition once, with its lineage", () =>
           resolvedAt: status === "pending" ? null : now,
         },
       }) satisfies OrchestrationV2DomainEvent;
+    const shareId = GuestShareId.make("share:milestone");
+    const guestMessage = (id: string, status: ThreadGuestMessage["status"]) => ({
+      id: GuestMessageId.make(id),
+      text: "Can you also check the docs?",
+      status,
+      submittedAt: DateTime.formatIso(now),
+    });
+    const shared = (
+      id: string,
+      messages: ReadonlyArray<ThreadGuestMessage> | null,
+      type:
+        | "thread.guest-share-updated"
+        | "thread.archived"
+        | "thread.deleted" = "thread.guest-share-updated",
+    ): OrchestrationV2DomainEvent => {
+      const payload: OrchestrationV2AppThread = {
+        ...parent,
+        guestShare:
+          messages === null
+            ? null
+            : {
+                id: shareId,
+                host: "tunnel.example",
+                createdAt: DateTime.formatIso(now),
+                expiresAt: DateTime.formatIso(now),
+                guestName: "Sam",
+                messages,
+              },
+      };
+      return { ...base(id, parentThreadId), type, payload };
+    };
     const wake = {
       ...base("event:wake", parentThreadId),
       type: "message.updated",
@@ -185,6 +220,18 @@ it.effect("tells each thread transition once, with its lineage", () =>
       ended("event:child-failed", childRun, "failed"),
       request("event:asked", "pending"),
       request("event:answered", "resolved"),
+      shared("event:guest-asked", [guestMessage("guest:one", "pending")]),
+      shared("event:guest-sent", [guestMessage("guest:one", "sent")]),
+      shared("event:guest-asked-again", [
+        guestMessage("guest:one", "sent"),
+        guestMessage("guest:two", "pending"),
+      ]),
+      shared("event:guest-closed", null),
+      // Archiving clears the share; deleting keeps it on the final snapshot. Both end the link.
+      shared("event:guest-asked-before-archive", [guestMessage("guest:three", "pending")]),
+      shared("event:guest-archived", null, "thread.archived"),
+      shared("event:guest-asked-before-delete", [guestMessage("guest:four", "pending")]),
+      shared("event:guest-deleted", [guestMessage("guest:four", "pending")], "thread.deleted"),
       wake,
       wake,
     ]) {
@@ -206,14 +253,26 @@ it.effect("tells each thread transition once, with its lineage", () =>
         [`thread.run_settled:${childRun.id}:${at(now)}`, childThreadId, parentThreadId, true],
         ["thread.needs_input:request:milestone", parentThreadId, null, false],
         ["thread.input_resolved:request:milestone", parentThreadId, null, false],
+        ["thread.guest_request:guest:one", parentThreadId, null, false],
+        ["thread.guest_request_resolved:guest:one", parentThreadId, null, false],
+        ["thread.guest_request:guest:two", parentThreadId, null, false],
+        ["thread.guest_request_resolved:guest:two", parentThreadId, null, false],
+        ["thread.guest_request:guest:three", parentThreadId, null, false],
+        ["thread.guest_request_resolved:guest:three", parentThreadId, null, false],
+        ["thread.guest_request:guest:four", parentThreadId, null, false],
+        ["thread.guest_request_resolved:guest:four", parentThreadId, null, false],
         ["pr.watch_wake:message:pr-wake", parentThreadId, null, false],
       ],
     );
-    const [setup, , child, asked, answered, woke] = events;
+    const [setup, , child, asked, answered, , sent, , closed, , archived, , deleted, woke] = events;
     assert.deepInclude(setup, { outcome: "failed" });
     assert.deepInclude(child, { outcome: "failed", projectId: parent.projectId });
     assert.deepInclude(asked, { kind: "approval" });
     assert.deepInclude(answered, { resolution: "resolved", actor: { type: "user" } });
+    assert.deepInclude(sent, { resolution: "sent" });
+    assert.deepInclude(closed, { resolution: "closed" });
+    assert.deepInclude(archived, { resolution: "closed" });
+    assert.deepInclude(deleted, { resolution: "closed" });
     assert.deepInclude(woke, {
       pullRequests: [{ host: "github.com", repository: "me/app", number: 7 }],
       watchEnded: true,

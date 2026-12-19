@@ -35,7 +35,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### hosted-services
 
 - paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`
-- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account.
+- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account. Guest links are ported on a fork design, see `guest-links`.
 - revisit: never
 
 ### read-aloud
@@ -166,3 +166,9 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Thread group icons use Supaterm's Phosphor set (kind `icon`, `@supaterm/icons`), never Lucide. The thread group MCP tool text names that kind, so it differs from upstream there.
 - decided: sweep through 663346de11
 - revisit: never
+
+### guest-links
+
+- reason: Guest links reach the host over Tailscale HTTPS, not the hosted tunnel. `GuestAddress` answers where upstream asks its tunnel for a hostname, and guest routes answer only requests that came through that address. A share carries an access level: `suggest` is upstream's behavior, `send` runs guest messages at once and lets the guest stop the run and answer one-time approvals and questions. Supaterm also adds guest presence, voice input, the owner's message length for guests, and a managed `maxGuestAccess` limit. Hosted feature analytics are left out.
+- decided: selective port at d1fdac1c23
+- revisit: Supaterm gains a public guest address.

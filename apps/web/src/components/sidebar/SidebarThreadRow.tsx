@@ -68,6 +68,7 @@ import {
   TerminalIcon,
   TimerIcon,
   UndoIcon,
+  UserCircleIcon,
   UserIcon,
   XIcon,
   ZapIcon,
@@ -665,6 +666,7 @@ const TOP_STATUS_ICONS = {
   working: CircleDashedIcon,
   input: MessageCircleQuestionIcon,
   action: UserIcon,
+  request: UserCircleIcon,
   approval: ShieldAlertIcon,
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
@@ -730,31 +732,37 @@ export function resolveThreadStatusPresentation(
                 icon: "action" as const,
                 className: "text-indigo-600 dark:text-indigo-300",
               }
-            : input.kind === "limited"
+            : input.kind === "request"
               ? {
-                  label: gt({ context: "thread status: usage limited" })`Limited`,
-                  icon: "failed" as const,
-                  className: "text-warning-foreground",
+                  label: gt({ context: "thread status: guest request" })`Request`,
+                  icon: "request" as const,
+                  className: "text-guest-foreground",
                 }
-              : input.kind === "failed"
+              : input.kind === "limited"
                 ? {
-                    label: gt({ context: "thread status" })`Failed`,
+                    label: gt({ context: "thread status: usage limited" })`Limited`,
                     icon: "failed" as const,
-                    className: "text-error-foreground",
+                    className: "text-warning-foreground",
                   }
-                : input.kind === "woke"
+                : input.kind === "failed"
                   ? {
-                      label: gt({ context: "thread status: woke from snooze" })`Woke`,
-                      icon: "woke" as const,
-                      className: "text-info-foreground",
+                      label: gt({ context: "thread status" })`Failed`,
+                      icon: "failed" as const,
+                      className: "text-error-foreground",
                     }
-                  : input.kind === "ready"
+                  : input.kind === "woke"
                     ? {
-                        label: gt({ context: "thread status" })`Ready`,
-                        icon: "done" as const,
-                        className: "text-success-foreground",
+                        label: gt({ context: "thread status: woke from snooze" })`Woke`,
+                        icon: "woke" as const,
+                        className: "text-info-foreground",
                       }
-                    : null;
+                    : input.kind === "ready"
+                      ? {
+                          label: gt({ context: "thread status" })`Ready`,
+                          icon: "done" as const,
+                          className: "text-success-foreground",
+                        }
+                      : null;
 }
 
 /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
@@ -1377,7 +1385,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "truncate",
                 shouldRecede
                   ? "text-secondary-label"
-                  : isUnread || isWoke || status === "input" || status === "action"
+                  : isUnread ||
+                      isWoke ||
+                      status === "input" ||
+                      status === "action" ||
+                      status === "request"
                     ? "text-sidebar-foreground"
                     : status === "failed"
                       ? "text-sidebar-foreground/95"
@@ -1387,7 +1399,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "truncate group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
                 shouldRecede
                   ? "text-secondary-label/70"
-                  : props.isActive || isWoke || status === "input" || status === "action"
+                  : props.isActive ||
+                      isWoke ||
+                      status === "input" ||
+                      status === "action" ||
+                      status === "request"
                     ? "text-foreground"
                     : isUnread
                       ? "text-muted-foreground"

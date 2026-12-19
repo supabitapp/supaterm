@@ -20,6 +20,8 @@ import type {
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import { type MouseEvent, type ReactNode, createContext } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
+import type { AsyncResult, Atom } from "effect/reactivity";
+import type { CommandOutputView } from "@supaterm/client-runtime/state/command-output";
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
 import type { ChatFileAttachment } from "../../types";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -31,20 +33,35 @@ import type { HtmlRenderSelectionReport } from "./HtmlRenderFrame";
 import type { TurnItemDetailSource } from "../../state/queries";
 import type { PendingApproval } from "../../session-logic";
 
+/**
+ * Where an expanded row reads an item's detail and a command's output. The owner's rows read them
+ * from the environment; the guest page reads them through its own routes.
+ */
+export interface TurnItemSource {
+  readonly detail: TurnItemDetailSource;
+  /** Unset where output does not stream: a command row then shows the output its detail holds. */
+  readonly commandOutput?: (target: {
+    readonly threadId: ThreadId;
+    readonly itemId: TurnItemId;
+  }) => Atom.Atom<AsyncResult.AsyncResult<CommandOutputView, unknown>>;
+}
+
 export interface TimelineRowSharedState {
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
+  /** Why a request's last answer did not go through, shown beside its buttons. */
+  approvalErrors?: ReadonlyMap<RuntimeRequestId, string> | undefined;
   canOperateThread: boolean;
   onRespondToApproval:
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
     | undefined;
   /**
-   * Draws a published HTML visual. Unset, the row loads it from the environment; a linked
-   * environment's thread has no way to ask for it.
+   * Draws a published HTML visual. Unset, the row loads it from the environment; the guest page
+   * loads it through its own route.
    */
   renderHtmlRender: ((row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode) | undefined;
-  /** Where expanded rows read an item's detail when not from the environment. */
-  turnItemSource: TurnItemDetailSource | undefined;
+  /** Unset, expanded rows read detail and command output from the environment. */
+  turnItemSource: TurnItemSource | undefined;
   citationRequest: AssistantCitationTarget | null;
   /** Absent hides "Reply", as in the guest view. */
   onReplyToResponse: ((response: ResponseContextRecord) => boolean) | undefined;

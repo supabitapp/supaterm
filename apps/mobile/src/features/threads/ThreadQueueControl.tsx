@@ -141,6 +141,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       }
       if (editBlockedReason !== null) return;
       const entry = queuedRuns[index]!;
+      if (entry.context?.guest !== undefined) return;
       void Haptics.selectionAsync();
       beginQueuedRunEdit(
         threadKey,
@@ -258,7 +259,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           </Text>
         </View>
       ) : null}
-      {queuedRuns.map(({ run, text, attachments, message }, index) => {
+      {queuedRuns.map(({ run, text, attachments, context, message }, index) => {
         // The server decides on the agent's text, and a goal command can stop the turn.
         const sentText = { text: message?.text ?? text, attachments };
         const movesCommandFirst = isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
@@ -273,6 +274,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           canSendNow,
           editBlocked: editBlockedReason !== null,
           isEditing: editing?.runId === run.id,
+          isGuestMessage: context?.guest !== undefined,
           text,
         });
         const title =

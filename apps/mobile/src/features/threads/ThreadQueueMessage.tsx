@@ -40,6 +40,7 @@ export function ThreadQueueMessage(props: {
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
+  const context = props.message?.context;
   const touchRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const actions = [
     ...(props.canPromoteToSteer || props.canSendNow
@@ -74,7 +75,9 @@ export function ThreadQueueMessage(props: {
   const accessibilityProps = {
     accessibilityRole: "button" as const,
     accessibilityLabel: props.title,
-    accessibilityHint: gt`Opens this message in the composer. Touch and hold for more actions.`,
+    accessibilityHint: props.controls.canOpen
+      ? gt`Opens this message in the composer. Touch and hold for more actions.`
+      : undefined,
     accessibilityState: { disabled: !props.controls.canOpen },
     accessibilityActions: actions.flatMap((action) =>
       action.attributes.disabled ? [] : [{ name: action.id, label: action.title }],
@@ -126,6 +129,11 @@ export function ThreadQueueMessage(props: {
           <QueuedRunSender environmentId={props.environmentId} message={props.message} />
         ) : null}
         <Text className="text-base text-foreground" numberOfLines={3}>
+          {context?.guest === undefined ? null : (
+            <Text className="font-supaterm-medium text-adaptive-fuchsia-600-300">
+              {`${context.guest.name}  `}
+            </Text>
+          )}
           {props.title}
         </Text>
         <QueueAttachmentThumbnails

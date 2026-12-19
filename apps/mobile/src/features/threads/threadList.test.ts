@@ -116,6 +116,7 @@ describe("layoutThreadListRowMenuActions", () => {
       organize: actions("move-workspace", "new-thread-on-branch", "arrange"),
       trailing: actions(
         "continue-elsewhere",
+        "share-guest",
         "copy-thread",
         "copy-thread-id",
         "auto-mark-done",

@@ -294,7 +294,7 @@ function ReasoningTraceEntry({
           revision: turnItemDetailRevision(projected.item),
         }
       : null,
-    ctx.turnItemSource,
+    ctx.turnItemSource?.detail,
   );
   const fetchedItem = detail.data?.item;
   const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;

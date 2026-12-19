@@ -12,6 +12,7 @@ it.each([
   ["waiting", "Waiting"],
   ["approval", "Approval"],
   ["input", "Input"],
+  ["request", "Request"],
   ["failed", "Failed"],
   ["limited", "Limited"],
   ["ready", undefined],

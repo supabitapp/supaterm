@@ -69,6 +69,7 @@ import { AssistantAnnotationOverlay } from "./features/threads/AssistantAnnotati
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
+import { ThreadGuestShareSheet } from "./features/threads/ThreadGuestShareSheet";
 import { ThreadWorkspaceSheet } from "./features/threads/ThreadWorkspaceSheet";
 import { ThreadHandoffSheet } from "./features/threads/ThreadHandoffSheet";
 import { ThreadBackgroundWorkSheet } from "./features/threads/ThreadBackgroundWorkSheet";
@@ -824,6 +825,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     LinkedThread: createNativeStackScreen({
       screen: LinkedThreadSheet,
       options: sheetRoute({ detent: 0.9, android: "fullScreen" }),
+    }),
+    ThreadGuestShare: createNativeStackScreen({
+      screen: ThreadGuestShareSheet,
+      options: sheetRoute({ detent: 0.65 }),
     }),
     ThreadWorkspaceFolder: createNativeStackScreen({
       screen: ThreadWorkspaceFolderRoute,

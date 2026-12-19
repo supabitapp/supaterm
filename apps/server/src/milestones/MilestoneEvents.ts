@@ -32,6 +32,8 @@ const DESCRIPTIONS: Record<MilestoneEventValue["type"], string> = {
   "thread.run_settled": "A thread's turn ended: completed, failed, interrupted or cancelled.",
   "thread.needs_input": "An agent waits on a person to answer a question or approve an action.",
   "thread.input_resolved": "A question or approval an agent waited on was answered, or lapsed.",
+  "thread.guest_request": "A guest on a shared thread asked for something.",
+  "thread.guest_request_resolved": "A guest's request was sent, dismissed, or its link closed.",
   "pr.watch_wake": "A watched pull request changed and woke its thread.",
 };
 

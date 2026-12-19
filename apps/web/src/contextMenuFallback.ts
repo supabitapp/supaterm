@@ -32,6 +32,7 @@ import {
   Timer,
   Trash,
   Unlink,
+  UserPlus,
 } from "@supaterm/icons/nodes";
 import { msg, type M, mSource } from "gt-react";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
@@ -71,6 +72,7 @@ const ICONS: Readonly<Record<string, IconNode>> = {
   "text-search": TextSearch,
   trash: Trash,
   ungroup: Unlink,
+  "user-plus": UserPlus,
 };
 
 function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSVGElement | null {

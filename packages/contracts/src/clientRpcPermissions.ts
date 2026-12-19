@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./git.ts";
+import { GuestShareCreateInput } from "./guestShare.ts";
 import {
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
@@ -93,6 +94,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
+  // A guest link hands thread access to someone outside, like a pairing link.
+  [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   // A link lets every agent here reach the other environment: Settings' bar.
@@ -111,6 +114,7 @@ const isQuestionTimerCommand = Schema.is(
 );
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
+const decodeGuestShareCreate = Schema.decodeUnknownSync(GuestShareCreateInput);
 
 export function clientRpcRequiredScopes(
   method: string,
@@ -141,6 +145,11 @@ export function clientRpcRequiredScopes(
   // As pairing here, a code minted through a link never grants what the client lacks here.
   if (method === WS_METHODS.peerLinksPairLink && input !== undefined)
     return [AuthAccessWriteScope, ...mcpClientScopes(decodeLinkPairing(input).access)];
+  // A link hands out what it lets its guest do: reading the thread, or also driving it.
+  if (method === WS_METHODS.guestShareCreate)
+    return input !== undefined && decodeGuestShareCreate(input).access === "send"
+      ? [AuthAccessWriteScope, AuthOrchestrationReadScope, AuthOrchestrationOperateScope]
+      : [AuthAccessWriteScope, AuthOrchestrationReadScope];
   return Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)
     ? [CLIENT_GUARDED_RPC_SCOPES[method as ClientGuardedRpcTag]]
     : [];

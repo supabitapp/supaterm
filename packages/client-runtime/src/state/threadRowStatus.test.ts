@@ -18,6 +18,18 @@ const environmentId = EnvironmentId.make("environment-1");
 const decodeThreadShell = Schema.decodeUnknownSync(OrchestrationV2ThreadShell);
 
 describe("resolveThreadRowStatus", () => {
+  it("shows a waiting guest message as Request, after the agent's own requests", () => {
+    const thread = presentThreadShell(
+      environmentId,
+      decodeThreadShell({ ...v2ThreadShell, status: "running" }),
+    );
+    const guest = { ...thread, pendingGuestMessageCount: 1 };
+
+    expect(resolveThreadRowStatus(guest)).toBe("request");
+    expect(resolveThreadRowStatus({ ...guest, hasPendingUserInput: true })).toBe("input");
+    expect(resolveThreadRowStatus({ ...guest, hasPendingApprovals: true })).toBe("approval");
+  });
+
   const runtime = {
     status: "running" as const,
     activeRunId: null,

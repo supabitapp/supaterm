@@ -1,10 +1,14 @@
 import {
+  type GuestMessageId,
+  type GuestShareId,
   type MilestoneActor,
+  type MilestoneEvent,
   MilestoneId,
   type MilestoneInputKind,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
+  type ThreadId,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -46,7 +50,10 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const hub = yield* MilestoneHub.MilestoneHub;
   const since = yield* DateTime.now;
-  const isNew = (at: DateTime.Utc) => DateTime.isGreaterThanOrEqualTo(at, since);
+  const isNew = (at: DateTime.Utc | string) =>
+    DateTime.isGreaterThanOrEqualTo(typeof at === "string" ? DateTime.makeUnsafe(at) : at, since);
+  /** Each thread's waiting guest messages, so a resolution is told once and a closed link is seen. */
+  const guestPending = new Map<ThreadId, Map<GuestMessageId, GuestShareId>>();
 
   const envelope = (
     id: string,
@@ -62,6 +69,60 @@ const make = Effect.gen(function* () {
     actor,
     isSubagentChild: thread.lineage.relationshipToParent === "subagent",
   });
+
+  const guestMilestones = (
+    thread: OrchestrationV2AppThread,
+    occurredAt: DateTime.Utc,
+  ): ReadonlyArray<MilestoneEvent> => {
+    const share = thread.guestShare ?? null;
+    const before = guestPending.get(thread.id) ?? new Map<GuestMessageId, GuestShareId>();
+    const pending = new Map<GuestMessageId, GuestShareId>();
+    const out: Array<MilestoneEvent> = [];
+    const resolved = (
+      shareId: GuestShareId,
+      guestMessageId: GuestMessageId,
+      resolution: "sent" | "dismissed" | "closed",
+    ) =>
+      out.push({
+        ...envelope(`thread.guest_request_resolved:${guestMessageId}`, thread, occurredAt, {
+          type: "user",
+        }),
+        type: "thread.guest_request_resolved",
+        shareId,
+        guestMessageId,
+        resolution,
+      });
+    if (share !== null) {
+      const guest: MilestoneActor = {
+        type: "guest",
+        id: share.id,
+        ...(share.guestName === null ? {} : { label: share.guestName }),
+      };
+      for (const message of share.messages) {
+        if (message.status !== "pending") {
+          if (before.has(message.id)) resolved(share.id, message.id, message.status);
+          continue;
+        }
+        pending.set(message.id, share.id);
+        if (before.has(message.id) || !isNew(message.submittedAt)) continue;
+        out.push({
+          ...envelope(`thread.guest_request:${message.id}`, thread, occurredAt, guest),
+          type: "thread.guest_request",
+          shareId: share.id,
+          guestMessageId: message.id,
+        });
+      }
+    }
+    // Gone from the share without an answer: the link was closed or replaced.
+    for (const [guestMessageId, shareId] of before) {
+      if (share?.messages.some((message) => message.id === guestMessageId) !== true) {
+        resolved(shareId, guestMessageId, "closed");
+      }
+    }
+    if (pending.size === 0) guestPending.delete(thread.id);
+    else guestPending.set(thread.id, pending);
+    return out;
+  };
 
   const handle: OrchestrationMilestones["Service"]["handle"] = Effect.fnUntraced(
     function* (event) {
@@ -124,6 +185,20 @@ const make = Effect.gen(function* () {
             });
           }
         }
+        case "thread.guest-share-updated":
+          return yield* Effect.forEach(
+            guestMilestones(event.payload, event.occurredAt),
+            (milestone) => hub.publish(milestone),
+            { discard: true },
+          );
+        // Archiving and deleting end the link without a guest-share update.
+        case "thread.archived":
+        case "thread.deleted":
+          return yield* Effect.forEach(
+            guestMilestones({ ...event.payload, guestShare: null }, event.occurredAt),
+            (milestone) => hub.publish(milestone),
+            { discard: true },
+          );
         case "message.updated": {
           const message = event.payload;
           const source = message.notification?.source;

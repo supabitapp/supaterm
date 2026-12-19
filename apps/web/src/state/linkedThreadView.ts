@@ -12,6 +12,7 @@ import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contrac
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import type { TurnItemSource } from "../components/chat/timelineRowContext";
 import {
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
@@ -28,7 +29,6 @@ import {
   useSupportsLinkedThreadReads,
 } from "./peerLinks";
 import { useEnvironmentQuery } from "./query";
-import type { TurnItemDetailSource } from "./queries";
 import { useAtomCommand } from "./use-atom-command";
 
 /**
@@ -296,10 +296,12 @@ export function useConnectLinkedEnvironment(
 }
 
 /** Where a linked thread's expanded rows read an item in full: through the linking environment. */
-export const linkedThreadItemSource =
-  (target: Pick<LinkedThreadSurface, "viaEnvironmentId" | "environmentId">): TurnItemDetailSource =>
-  (input) =>
+export const linkedThreadItemSource = (
+  target: Pick<LinkedThreadSurface, "viaEnvironmentId" | "environmentId">,
+): TurnItemSource => ({
+  detail: (input) =>
     peerLinkEnvironment.threadItem({
       environmentId: target.viaEnvironmentId,
       input: { environmentId: target.environmentId, ...input },
-    });
+    }),
+});

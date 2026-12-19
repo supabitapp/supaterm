@@ -10873,6 +10873,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
           readonly presentation?: ReturnType<typeof claudeApprovalPresentation>;
           readonly questions?: ReadonlyArray<OrchestrationV2UserInputQuestion>;
+          /** A subagent asked. The request's node cannot say so when its tool call is not known yet. */
+          readonly ownerOnly?: boolean;
         }) {
           const createdAt = yield* DateTime.now;
           const requestId = yield* idAllocator.allocate.runtimeRequest({
@@ -10939,6 +10941,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             },
             createdAt,
             resolvedAt: null,
+            ...(input.ownerOnly === true ? { ownerOnly: true as const } : {}),
           };
           const turnItem: OrchestrationV2TurnItem = {
             id: idAllocator.derive.approvalTurnItem({ requestId }),
@@ -14763,6 +14766,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               context,
               nativeItemId: nativeRequestId,
               nativeRequestId,
+              ownerOnly: callbackOptions.agentID !== undefined,
               // No tool node exists for a control request to hang under.
               ...(options?.startToolCall === false
                 ? { parentNodeId: context.input.rootNodeId }
@@ -14888,6 +14892,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             context,
             nativeItemId: nativeRequestId,
             nativeRequestId,
+            ownerOnly: callbackOptions.agentID !== undefined,
             requestKind,
             prompt,
             presentation: claudeApprovalPresentation({

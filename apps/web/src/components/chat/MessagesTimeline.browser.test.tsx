@@ -1259,7 +1259,7 @@ describe("MessagesTimeline messages", () => {
         {...(inline
           ? {}
           : {
-              turnItemSource: () => detail(),
+              turnItemSource: { detail: () => detail() },
             })}
         contentInsetEndAdjustment={composerOverlayHeight}
         timelineEntries={[
