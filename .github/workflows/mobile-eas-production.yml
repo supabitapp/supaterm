@@ -443,6 +443,7 @@ jobs:
       actions: read
       contents: read
       deployments: write
+      pull-requests: read
     uses: ./.github/workflows/mobile-store-review.yml
     with:
       platform: ios
