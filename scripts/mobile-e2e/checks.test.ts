@@ -130,7 +130,7 @@ describe("workspace and connection layout", () => {
       environmentChecks({
         viewport,
         nodes: [
-          control(0, "Add environment", 48, 314, 44),
+          control(0, "Connect an environment", 48, 314, 44),
           control(1, "Manage Studio Laptop", 148, 16, 200),
           control(2, "Unpin Studio Laptop", 148, 240, 44),
           { ...toggle, parentIndex: 7 },

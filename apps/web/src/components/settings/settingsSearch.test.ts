@@ -146,7 +146,8 @@ describe("searchSettings", () => {
       "pair a phone",
       "pairing a phone",
       "pair my phone",
-      "Add device",
+      "Pair a device",
+      "add device",
     ]) {
       expect(searchSettings(query)[0]).toMatchObject({
         id: "add-device",
@@ -154,7 +155,7 @@ describe("searchSettings", () => {
       });
     }
     expect(searchSettings("mic")[0]?.id).toBe("voice-microphone");
-    expect(searchSettings("Add environment")[0]).toMatchObject({
+    expect(searchSettings("Connect an environment")[0]).toMatchObject({
       id: "remote-environments",
       to: "/settings/connections",
     });

@@ -206,11 +206,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         variant={
           environmentsView === "list" && listedEnvironments.length === 0 ? "plain" : "grouped"
         }
-        description={
-          window.desktopBridge
-            ? gt`Use an invitation, a server address, or SSH.`
-            : gt`Use an invitation or a server address and pairing code.`
-        }
+        description={gt`Remote hosts running Supaterm, such as a server or another computer.`}
         headerAction={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {roomForMap ? (

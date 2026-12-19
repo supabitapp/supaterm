@@ -50,12 +50,12 @@ test(
       });
 
       await supaterm.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
-      const dialog = screen.getByRole("dialog", "Add environment", { exact: true });
+      await screen.getByRole("button", "Connect an environment").tap();
+      const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });
       await dialog.getByRole("button", "Address and code", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
+      await dialog.getByRole("button", "Connect an environment").tap();
       await dialog.waitFor({ state: "hidden" });
       await screen
         .getByRole("dialog", "Settings", { exact: true })

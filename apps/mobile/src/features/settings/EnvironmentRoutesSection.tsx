@@ -298,7 +298,7 @@ function RouteRow(props: {
   const { route, lifted, offset } = props;
   const label = connectionRouteLabelText(route, messages);
   const via = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
-  const address = connectionRouteAddress(route, via);
+  const address = connectionRouteAddress(route);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     props.unused
@@ -307,10 +307,17 @@ function RouteRow(props: {
   );
   const latency = props.unused ? "" : connectionRouteLatencyLabel(measured, messages);
   const direct = relayPathIsDirect(via);
-  const refusedHint =
-    props.refused && address !== null
-      ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
-      : null;
+  const detail =
+    address === null
+      ? isLearned(route)
+        ? gt`Found automatically`
+        : null
+      : isLearned(route)
+        ? gt`${{ address }} · found automatically`
+        : address;
+  const refusedHint = props.refused
+    ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
+    : null;
   const style = useAnimatedStyle(() => ({
     transform: [
       {
@@ -362,7 +369,7 @@ function RouteRow(props: {
           .join(", ")}
         className={cn(
           "min-w-0 flex-1 flex-row items-center gap-3 py-3",
-          address !== null ? "android:min-h-18" : "android:min-h-14",
+          detail !== null ? "android:min-h-18" : "android:min-h-14",
           !props.editing && "pr-4",
         )}
       >
@@ -418,9 +425,9 @@ function RouteRow(props: {
               </Text>
             )}
           </View>
-          {address !== null ? (
+          {detail !== null ? (
             <Text textRole="footnote" className="text-foreground-muted">
-              {isLearned(route) ? gt`${{ address }} · found automatically` : address}
+              {detail}
             </Text>
           ) : null}
           {refusedHint !== null ? (

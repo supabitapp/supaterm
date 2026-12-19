@@ -5718,7 +5718,6 @@
   "c77fb2068a5a56ec": "Anbieter",
   "bc8eac5a8919c85d": "Wartung",
   "b9048fe222bb7936": "Info",
-  "92d06a062c5b5236": "Umgebung hinzufügen",
   "816a5b426cba009e": "Archiv",
   "b8bb7c3bbe8631d1": "Tableiste",
   "0e3278a840d97202": "Thread-Zeilen",
@@ -6810,7 +6809,6 @@
   "67fd501fd7aa6a46": "Der gescannte QR-Code wurde nicht erkannt.",
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
   "b7839c9072cf0aa7": "Route hinzufügen",
-  "151bdbc3fd1566aa": "Umgebung hinzufügen",
   "9f6b439458af058c": "Wird verbunden",
   "3ec5fb24a1d31358": "Löschen",
   "103ab94470ba427c": "Wörter",
@@ -6823,7 +6821,7 @@
     ["environment"],
     " einen Kopplungscode, in dessen Einstellungen → Verbindungen oder mit `supaterm auth pairing create`, und gib ihn hier ein."
   ],
-  "aa963ce260218c4f": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät hinzufügen.",
+  "1c14543cbcd16d8b": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät koppeln.",
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
   "caba0d2991f8a230": "Erweitert",
   "7faad0b047fe4aa9": "QR-Code scannen",
@@ -10480,14 +10478,14 @@
     },
     " verknüpft. Der Agent kann diese Verknüpfung so verwenden. Um ihren Zugriff zu ändern, entferne sie unter Einstellungen → Umgebungen und verknüpfe sie erneut."
   ],
-  "f4ff25e02e8b29da": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät hinzufügen.",
-  "2e76bcac39a70f98": [
+  "d27310b1e15bfff7": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät koppeln.",
+  "8afab39e02fbeb9e": [
     "Öffne auf ",
     {
       "i": 1,
       "v": "v"
     },
-    " Einstellungen → Verbindungen → Gerät hinzufügen. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
+    " Einstellungen → Verbindungen → Gerät koppeln. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
   ],
   "f4df93b2da86737f": "Ein Agent von hier bekommt dort ebenfalls nie mehr als seinen eigenen Modus hier. Threads, die er dort startet, können die eigenen Threads, Projekte oder Einstellungen dieser Umgebung nicht ändern.",
   "ea7d559887bee188": "warte auf Host-Status",

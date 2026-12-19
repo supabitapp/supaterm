@@ -65,8 +65,10 @@ export const test = base.extend<{ supaterm: MobileSupaterm }>({
         // Setup waits with waitFor, not expect: a proof reads only a failed expectation as the bug.
         if (paired.has(platform)) return;
         // Welcome's action, or Home's on a base from before Welcome. The pairing sheet's own
-        // action is also named Add environment, so both are gone only once pairing has closed it.
-        const firstRun = screen.getByRole("button", /^(Pair a computer|Add environment)$/).first();
+        // action is also named Connect an environment, so both are gone only once pairing has closed it.
+        const firstRun = screen
+          .getByRole("button", /^(Pair a computer|Connect an environment)$/)
+          .first();
         await firstRun.waitFor({ timeout: 240_000 });
         const query = new URLSearchParams({
           pairingUrl: await runPromise(pairingUrl),

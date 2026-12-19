@@ -122,12 +122,12 @@ test(
       }, new URL(host).host);
 
       await supaterm.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "Connect an environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByRole("button", "Address and code", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
+      await dialog.getByRole("button", "Connect an environment").tap();
       await screen.getByRole("heading", "Backend added", { exact: true }).waitFor();
       await app.open("/pull-requests");
 

@@ -34,7 +34,7 @@ import {
   linkNeedsAttention,
   linkTroubleRank,
 } from "./environmentsMap.logic";
-import { peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
+import { peerLinkAddresses, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { useForgetPeerLink } from "./LinkedEnvironmentsSettings";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
@@ -261,7 +261,7 @@ function LinkButton({
           {m(accessConfig[edge.link.access].label)}
         </span>
         <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
-          {edge.link.urls[0]}
+          {peerLinkAddresses(edge.link)[0]}
         </span>
         <span
           className={cn(
@@ -349,7 +349,7 @@ function StackDetails({
                     other: part`${n} links in`,
                   },
                 )}`,
-          address: node.address,
+          address: into.flatMap((edge) => peerLinkAddresses(edge.link))[0] ?? null,
           worst: worst ?? null,
         },
       ];
@@ -663,7 +663,7 @@ function NodeDetails({
             }
           >
             <PlusIcon className="size-3" />
-            {gt`Add environment`}
+            {gt`Connect an environment`}
           </Button>
         </div>
 
@@ -829,7 +829,7 @@ function LinkDetails({
         <dd className="text-foreground">{when(link.expiresAt)}</dd>
         <dt className={term}>{gt`Addresses`}</dt>
         <dd className="min-w-0 font-mono text-2xs break-all text-foreground">
-          {link.urls.map((url) => (
+          {peerLinkAddresses(link).map((url) => (
             <span key={url} className="block">
               {url}
             </span>

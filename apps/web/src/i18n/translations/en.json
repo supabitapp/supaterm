@@ -8770,12 +8770,12 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
+  "8cab8172c4899793": [
     "Pairing the Supaterm mobile app? Open ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Add environment"
+      "c": "Connect an environment"
     },
     " in the app and scan the QR code or paste this link there instead."
   ],
@@ -9508,6 +9508,14 @@
       "v": "v"
     },
     " cannot create pairing codes."
+  ],
+  "8afab39e02fbeb9e": [
+    "On ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", open Settings → Connections → Pair a device. Create an invitation, then copy its code from Authorized clients."
   ],
   "00a83051d77b8461": [
     "This environment is already linked to ",
@@ -12607,7 +12615,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Pair",
   "98045d469f0a9baa": "Where do I get an invitation?",
-  "f4ff25e02e8b29da": "On the other computer, open Settings → Connections → Add device.",
+  "d27310b1e15bfff7": "On the other computer, open Settings → Connections → Pair a device.",
   "4f5fd40a778ea875": [
     "Start Supaterm or run ",
     {
@@ -14997,7 +15005,6 @@
   "ae5c66e687051e93": "The environment is saved and will reconnect on app startup. To let agents on your other machines work there, pick a level in its Permissions.",
   "51b74d20061e5f02": "PAIRCODE",
   "f4a7346fa861118f": "Search hosts or type devbox",
-  "151bdbc3fd1566aa": "Add environment",
   "c1870c996d00a8f9": ["Add a route to ", ["environment"]],
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
@@ -15008,12 +15015,11 @@
   ],
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
-  "aa963ce260218c4f": "On the other computer, open Settings → Connections → Add device.",
+  "1c14543cbcd16d8b": "On the other computer, open Settings → Connections → Pair a device.",
   "f99ae64efd13a6f4": "Paste an invitation from Supaterm or enter an address and code.",
   "60adb9ac8a8e147c": "Connection method",
   "b1e9f89276e44442": "Address or SSH",
   "516af95b9d8c63b1": "Address and code",
-  "26f1c8878ff5e122": "Adding…",
   "b7839c9072cf0aa7": "Add route",
   "e147ee6a5a38e6cd": "Host",
   "5cb52026e1ff75f1": "SSH host or alias",
@@ -15028,7 +15034,7 @@
   ],
   "6498bf7f6fb1554a": "Username",
   "f625bc5e4ff61842": "Port",
-  "c062521c475d6cf9": "Add environment",
+  "a33622b911f05719": "Connect an environment",
   "a0b1adbda94aa7f0": "Address and code",
   "bbf9afbf758968c0": "Back to pairing",
   "1b623443ebf74d30": "Provider",
@@ -15240,7 +15246,7 @@
   "5adbfd44f824ee4e": "Reach this machine via",
   "ee9a4237b04b3cf5": "No QR for this endpoint. Another device scanning a loopback link would dial itself; copy the URL for use on this machine instead.",
   "415be9664d98e332": "This device",
-  "da544f4e9f22555d": "Add device",
+  "772fd689e339f971": "Pair a device",
   "d7b3a54919b1e460": "No pairing links or client sessions.",
   "cbff27b770de81c2": "Setup required",
   "1c5879d287821457": "Set as default",
@@ -15737,6 +15743,7 @@
     ["environment"],
     " from this device?\nThis forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved."
   ],
+  "f61e27980912f816": "Remote hosts running Supaterm, such as a server or another computer.",
   "f9c7065f2fcf5c40": "Enable network access",
   "22bc67cd349cb76e": "Failed to update WSL backend.",
   "51ea846864fce77a": "Could not change WSL backend",
@@ -15778,6 +15785,7 @@
   "78901263cee625c0": "Your permissions",
   "1b951aae7e7cf78b": "Network & server",
   "13358be809b1ba8a": "Use in another app (MCP)",
+  "52f0d2475fc74194": "add environment pair backend host code ssh config agent tunnel saved",
   "320abbac2c297ca3": "Enable network access?",
   "e3f8e8aa11137a18": "Disable network access?",
   "c6997c6cdd6c6096": "Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. Supaterm will restart.",
@@ -15807,8 +15815,6 @@
   "26562aa6a47c090c": "Show environments as",
   "32ba54fde0d97929": "Map",
   "b11c890761d84354": "List",
-  "200babd6e7536152": "Use an invitation, a server address, or SSH.",
-  "a94086e5f9391fd9": "Use an invitation or a server address and pairing code.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Switch to Windows",
   "afc05571f465a89b": [
@@ -15864,7 +15870,6 @@
   "7a561a33e7334fdb": "e.g. Living room iPad",
   "d185b61fc841ad89": "Creating invitation…",
   "118dc1b44f122df1": "Create invitation",
-  "c95176c531427327": "Add a device",
   "fc8505c639a69692": "This one-time invitation replaces the previous QR code and four words.",
   "d13cb383fec671e5": "Choose what this device can access. The invitation works once.",
   "aa2ce9df34ac4c58": "Device name",
@@ -16973,14 +16978,6 @@
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
-  "2e76bcac39a70f98": [
-    "On ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", open Settings → Connections → Add device. Create an invitation, then copy its code from Authorized clients."
-  ],
   "9920fdb274a59504": "Prefer",
   "ca272a649715dd4d": "Normal",
   "796905c02c52d80b": "Less often",
@@ -17067,8 +17064,8 @@
   "a648ff3ea5ccb1f3": "Could not copy",
   "517c97a25807d0b8": "Select and copy the value shown above.",
   "f78ac1888fec8caa": "This invitation has been used or closed.",
-  "d643ce1d5d203975": "In Add environment, scan the QR code, paste the link, or enter the four words.",
-  "daf1f3a32596162e": "In Supaterm, open Add environment and scan the QR code or paste the invitation.",
+  "2fa79b6b3f25d7dd": "In Connect an environment, scan the QR code, paste the link, or enter the four words.",
+  "023bfed88e302cbe": "In Supaterm, open Connect an environment and scan the QR code or paste the invitation.",
   "693b6c261a2241cf": "Use this one-time link or code on a device that can reach this environment.",
   "376bf9d73ad033aa": "Invitation closed",
   "afd9fb58fc7351b1": "Connect a device",
@@ -17638,7 +17635,7 @@
   "b66d68c080ce9070": "Cancel installation",
   "b539d9ac22f1d10e": "Retry setup status",
   "47707c446d5d4f6b": "Skip for now",
-  "d8fc7dc8a42d15c4": "Ready to connect. Choose Add device to create an invitation.",
+  "f2937a3a4348a614": "Ready to connect. Choose Pair a device to create an invitation.",
   "970392f91a87732b": "Preparing your connection…",
   "6151cc7a298e94ad": "Connected. Paired clients can reach this host from anywhere.",
   "3ab018121968dcd9": "Another host is using this relay identity. Turn Encrypted Relay off and on to reconnect here.",
@@ -19443,6 +19440,7 @@
     " account login user host switch multiple accounts disable sign in token personal access token pat api key credential"
   ],
   "694cc249a6c8a731": [["names"], " ", ["fields"], " token credentials sign in"],
+  "25b93acb997e0268": "Pair a device",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
   "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
@@ -19637,11 +19635,9 @@
   "918229b38ab2c831": "Preview tunnel",
   "f3ad6fb1c4a347e5": "localhost loopback port forwarding open on this device browser tabs stream security",
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
-  "9d13d5e6e4b955c8": "Add device",
   "2bfd80524ac02619": "pairing words add device",
   "921b6adacedf20a1": "pair a phone mobile tablet browser invitation QR code",
   "f764cc5535170883": "pairing my phone iPhone Android",
-  "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved",
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "27c0cd860622936f": "Pull request sharing",

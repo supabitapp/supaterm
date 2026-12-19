@@ -77,12 +77,12 @@ test(
       await runPromise(markDone(SECOND_HOME, host, threadIds));
 
       await supaterm.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "Connect an environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByRole("button", "Address and code", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
+      await dialog.getByRole("button", "Connect an environment").tap();
       await screen.getByRole("button", "List", { exact: true }).tap();
       await expect(screen.getByRole("button", "More actions for Scenario")).toBeVisible({
         timeout: 60_000,

@@ -190,7 +190,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsThreads: msg("Threads"),
   SettingsAbout: msg("About"),
-  SettingsEnvironmentNew: msg("Add Environment"),
+  SettingsEnvironmentNew: msg("Connect an environment"),
   SettingsArchive: msg({ context: "noun, settings page of archived threads" })`Archive`,
   SettingsNavigation: msg("Navigation tabs"),
   SettingsThreadRows: msg("Thread rows"),
@@ -225,7 +225,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   SettingsLegal: msg("Legal"),
   Connections: msg("Environments"),
-  ConnectionsNew: msg("Add Environment"),
+  ConnectionsNew: msg("Connect an environment"),
 };
 
 // Thread settings keep the Duo's vertical bar so close, search and filter sit in the rail.

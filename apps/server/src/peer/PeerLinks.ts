@@ -40,7 +40,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@supaterm/shared/hostClassification";
-import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
+import { isRelayAddress, relayAddressOf } from "@supaterm/shared/relay/protocol";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -103,17 +103,6 @@ export const LINK_CLIENT_NAME_PREFIX = "Supaterm · ";
 
 /** One owner holds every link's relay tunnel, so a tunnel outlives the client that asked for the link. */
 const RELAY_LEASE_OWNER = "peer-links";
-
-/** The relay address `url` names, or null for any other address, a malformed relay one included. */
-const relayAddressOf = (url: string) => {
-  try {
-    return canonicalRelayAddress(url);
-  } catch {
-    return null;
-  }
-};
-
-const isRelayAddress = (address: string) => relayAddressOf(address) !== null;
 
 /**
  * Links from this environment to others. Linking signs this environment in to

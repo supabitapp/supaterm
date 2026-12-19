@@ -34,12 +34,12 @@ test(
       await screen.getByRole("textbox").fill("Plan the next change");
       const draftPath = new URL(await browser.url()).pathname;
       await app.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "Connect an environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByRole("button", "Address and code", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
+      await dialog.getByRole("button", "Connect an environment").tap();
 
       await screen.getByRole("switch", "Automatically balance load").tap();
       await screen.getByRole("button", /^Load balancing/).tap();

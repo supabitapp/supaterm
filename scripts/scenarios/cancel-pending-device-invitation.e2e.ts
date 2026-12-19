@@ -13,7 +13,7 @@ test(
     const enabled = (await relay.getAttribute("aria-checked")) === "true";
     if (enabled) await relay.tap();
     await expect(relay).toHaveAttribute("aria-checked", "false");
-    const dialog = screen.getByRole("dialog", "Add a device", { exact: true });
+    const dialog = screen.getByRole("dialog", "Pair a device", { exact: true });
     const name = dialog.getByPlaceholder("e.g. Living room iPad");
 
     const pairingToken = "**/api/auth/pairing-token";
@@ -31,7 +31,7 @@ test(
       await route.continue();
     });
 
-    const addDevice = screen.getByRole("button", "Add device", { exact: true });
+    const addDevice = screen.getByRole("button", "Pair a device", { exact: true });
     const create = dialog.getByRole("button", "Create invitation");
     try {
       await addDevice.tap();

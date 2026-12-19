@@ -5643,7 +5643,6 @@
   "c77fb2068a5a56ec": "Leverantörer",
   "bc8eac5a8919c85d": "Underhåll",
   "b9048fe222bb7936": "Om",
-  "92d06a062c5b5236": "Lägg till miljö",
   "816a5b426cba009e": "Arkiv",
   "b8bb7c3bbe8631d1": "Navigeringsflikar",
   "0e3278a840d97202": "Trådrader",
@@ -6739,7 +6738,6 @@
   "67fd501fd7aa6a46": "Den skannade QR-koden kändes inte igen.",
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "b7839c9072cf0aa7": "Lägg till rutt",
-  "151bdbc3fd1566aa": "Lägg till miljö",
   "9f6b439458af058c": "Ansluter",
   "3ec5fb24a1d31358": "Rensa",
   "103ab94470ba427c": "Ord",
@@ -6752,7 +6750,7 @@
     ["environment"],
     ", i dess Inställningar → Anslutningar eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "aa963ce260218c4f": "Öppna Inställningar → Anslutningar → Lägg till enhet på den andra datorn.",
+  "1c14543cbcd16d8b": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "caba0d2991f8a230": "Avancerat",
   "7faad0b047fe4aa9": "Skanna QR-kod",
@@ -10401,9 +10399,9 @@
     },
     ". Agenten kan använda den länken som den är. För att ändra dess åtkomst glömmer du den i Inställningar → Miljöer och länkar igen."
   ],
-  "f4ff25e02e8b29da": "Öppna Inställningar → Anslutningar → Lägg till enhet på den andra datorn.",
-  "2e76bcac39a70f98": [
-    "Öppna Inställningar → Anslutningar → Lägg till enhet på ",
+  "d27310b1e15bfff7": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
+  "8afab39e02fbeb9e": [
+    "Öppna Inställningar → Anslutningar → Parkoppla en enhet på ",
     {
       "i": 1,
       "v": "v"

@@ -167,7 +167,7 @@ it("switches between the narrow section list and page without focusing search on
   expect(documentEscapes).toBe(1);
 });
 
-it("reveals the current page when navigating into a collapsed group", async () => {
+it("expands every group by default and reveals the current page in a group the user collapsed", async () => {
   setup();
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await using _viewport = {
@@ -181,21 +181,25 @@ it("reveals the current page when navigating into a collapsed group", async () =
     { router: "/settings/general" },
   );
   const code = page.getByRole("button", { name: "Projects & code" });
+  const updates = page.getByRole("button", { name: "App & updates" });
+  await expect.element(code).toHaveAttribute("aria-expanded", "true");
+  await expect.element(updates).toHaveAttribute("aria-expanded", "true");
+  await code.click();
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
   await act(() => screen.router!.navigate({ to: "/settings/worktrees" }));
+  await expect.element(code).toHaveAttribute("aria-expanded", "true");
   await expect
     .element(page.getByRole("button", { name: "Worktrees" }))
     .toHaveAttribute("aria-current", "page");
   await code.click();
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
   await userEvent.keyboard("{ArrowDown}");
-  const updates = page.getByRole("button", { name: "App & updates" });
   await expect.element(updates).toHaveFocus();
   await updates.click();
   const search = page.getByRole("combobox", { name: "Search settings" });
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme/ })).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await expect.element(updates).toHaveAttribute("aria-expanded", "true");
+  await expect.element(updates).toHaveAttribute("aria-expanded", "false");
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
 });

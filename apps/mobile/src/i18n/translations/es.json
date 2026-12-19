@@ -5672,7 +5672,6 @@
   "c77fb2068a5a56ec": "Proveedores",
   "bc8eac5a8919c85d": "Mantenimiento",
   "b9048fe222bb7936": "Acerca de",
-  "92d06a062c5b5236": "Añadir entorno",
   "816a5b426cba009e": "Archivados",
   "b8bb7c3bbe8631d1": "Pestañas de navegación",
   "0e3278a840d97202": "Filas de hilos",
@@ -6771,7 +6770,6 @@
   "67fd501fd7aa6a46": "No se reconoció el código QR escaneado.",
   "5cfe84c84ebab779": ["Conectar con ", ["environment"]],
   "b7839c9072cf0aa7": "Añadir ruta",
-  "151bdbc3fd1566aa": "Añadir entorno",
   "9f6b439458af058c": "Conectando",
   "3ec5fb24a1d31358": "Borrar",
   "103ab94470ba427c": "Palabras",
@@ -6784,7 +6782,7 @@
     ["environment"],
     ", en sus Ajustes → Conexiones o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
-  "aa963ce260218c4f": "En el otro equipo, abre Ajustes → Conexiones → Añadir dispositivo.",
+  "1c14543cbcd16d8b": "En el otro equipo, abre Ajustes → Conexiones → Vincular un dispositivo.",
   "db241d2806290873": "Para máquinas de tu red local o tailnet. La máquina conserva sus propias credenciales de proveedores.",
   "caba0d2991f8a230": "Opciones avanzadas",
   "7faad0b047fe4aa9": "Escanear código QR",
@@ -10474,14 +10472,14 @@
     },
     ". El agente puede usar ese vínculo tal cual. Para cambiar su acceso, olvídalo en Ajustes → Entornos y vuelve a vincularlo."
   ],
-  "f4ff25e02e8b29da": "En el otro equipo, abre Ajustes → Conexiones → Añadir dispositivo.",
-  "2e76bcac39a70f98": [
+  "d27310b1e15bfff7": "En el otro equipo, abre Ajustes → Conexiones → Vincular un dispositivo.",
+  "8afab39e02fbeb9e": [
     "En ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abre Ajustes → Conexiones → Añadir dispositivo. Crea una invitación y copia su código desde Clientes autorizados."
+    ", abre Ajustes → Conexiones → Vincular un dispositivo. Crea una invitación y copia su código desde Clientes autorizados."
   ],
   "f4df93b2da86737f": "Un agente de aquí tampoco tiene allí nunca más acceso que su propio modo aquí. Los hilos que inicia allí no pueden cambiar los hilos, proyectos ni ajustes propios de ese entorno.",
   "ea7d559887bee188": "esperando el estado del host",

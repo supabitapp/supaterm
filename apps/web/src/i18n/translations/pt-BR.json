@@ -8919,12 +8919,12 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
+  "8cab8172c4899793": [
     "Pareando o app móvel do Supaterm? Abra ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Adicionar ambiente"
+      "c": "Conectar um ambiente"
     },
     " no app e, em vez disso, leia o código QR ou cole este link lá."
   ],
@@ -9661,6 +9661,14 @@
       "v": "v"
     },
     " não pode criar códigos de pareamento."
+  ],
+  "8afab39e02fbeb9e": [
+    "Em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", abra Configurações → Conexões → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
   "00a83051d77b8461": [
     "Este ambiente já está vinculado a ",
@@ -12802,7 +12810,7 @@
   "354737c4fb2ad54c": "Computador",
   "a840fd2c23913882": "Parear",
   "98045d469f0a9baa": "Onde consigo um convite?",
-  "f4ff25e02e8b29da": "No outro computador, abra Configurações → Conexões → Adicionar dispositivo.",
+  "d27310b1e15bfff7": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
   "4f5fd40a778ea875": [
     "Primeiro, inicie o Supaterm ou execute ",
     {
@@ -15171,7 +15179,6 @@
   "ae5c66e687051e93": "O ambiente foi salvo e se reconectará ao iniciar o app. Para que agentes nas suas outras máquinas trabalhem nele, escolha um nível em Permissões.",
   "51b74d20061e5f02": "CODIGO",
   "f4a7346fa861118f": "Pesquise hosts ou digite devbox",
-  "151bdbc3fd1566aa": "Adicionar ambiente",
   "c1870c996d00a8f9": ["Adicionar uma rota para ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
   "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
@@ -15182,12 +15189,11 @@
   ],
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
   "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
-  "aa963ce260218c4f": "No outro computador, abra Configurações → Conexões → Adicionar dispositivo.",
+  "1c14543cbcd16d8b": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
   "f99ae64efd13a6f4": "Cole um convite do Supaterm ou insira um endereço e um código.",
   "60adb9ac8a8e147c": "Método de conexão",
   "b1e9f89276e44442": "Endereço ou SSH",
   "516af95b9d8c63b1": "Endereço e código",
-  "26f1c8878ff5e122": "Adicionando…",
   "b7839c9072cf0aa7": "Adicionar rota",
   "e147ee6a5a38e6cd": "Host",
   "5cb52026e1ff75f1": "Host ou alias SSH",
@@ -15202,7 +15208,7 @@
   ],
   "6498bf7f6fb1554a": "Nome de usuário",
   "f625bc5e4ff61842": "Porta",
-  "c062521c475d6cf9": "Adicionar ambiente",
+  "a33622b911f05719": "Conectar um ambiente",
   "a0b1adbda94aa7f0": "Endereço e código",
   "bbf9afbf758968c0": "Voltar ao pareamento",
   "1b623443ebf74d30": "Provedor",
@@ -15414,7 +15420,7 @@
   "5adbfd44f824ee4e": "Acessar esta máquina via",
   "ee9a4237b04b3cf5": "Sem QR code para este endpoint. Outro dispositivo que escaneasse um link de loopback chamaria a si mesmo; copie a URL para usar nesta máquina.",
   "415be9664d98e332": "Este dispositivo",
-  "da544f4e9f22555d": "Adicionar dispositivo",
+  "772fd689e339f971": "Parear um dispositivo",
   "d7b3a54919b1e460": "Nenhum link de pareamento ou sessão de cliente.",
   "cbff27b770de81c2": "Configuração necessária",
   "1c5879d287821457": "Definir como padrão",
@@ -15915,6 +15921,7 @@
     ["environment"],
     " deste dispositivo?\nIsso esquece o pareamento, as credenciais e as threads em cache dele aqui. Desative-o em vez disso para mantê-lo salvo."
   ],
+  "f61e27980912f816": "Hosts remotos executando o Supaterm, como um servidor ou outro computador.",
   "f9c7065f2fcf5c40": "Ativar o acesso à rede",
   "22bc67cd349cb76e": "Falha ao atualizar o backend do WSL.",
   "51ea846864fce77a": "Não foi possível alterar o backend do WSL",
@@ -15960,6 +15967,7 @@
   "78901263cee625c0": "Suas permissões",
   "1b951aae7e7cf78b": "Rede e servidor",
   "13358be809b1ba8a": "Usar em outro aplicativo (MCP)",
+  "52f0d2475fc74194": "adicionar ambiente adicionar parear backend host código ssh configuração agente túnel salvo",
   "320abbac2c297ca3": "Ativar o acesso à rede?",
   "e3f8e8aa11137a18": "Desativar o acesso à rede?",
   "c6997c6cdd6c6096": "Os dispositivos conectados pela sua rede local serão desconectados. Túneis existentes, como o HTTPS do Tailscale, continuam funcionando. O Supaterm será reiniciado.",
@@ -15989,8 +15997,6 @@
   "26562aa6a47c090c": "Mostrar ambientes como",
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
-  "200babd6e7536152": "Use um convite, um endereço de servidor ou SSH.",
-  "a94086e5f9391fd9": "Use um convite ou um endereço de servidor e um código de pareamento.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Mudar para o Windows",
   "afc05571f465a89b": [
@@ -16046,7 +16052,6 @@
   "7a561a33e7334fdb": "ex.: iPad da sala",
   "d185b61fc841ad89": "Criando convite…",
   "118dc1b44f122df1": "Criar convite",
-  "c95176c531427327": "Adicionar um dispositivo",
   "fc8505c639a69692": "Este convite de uso único substitui o código QR e as quatro palavras anteriores.",
   "d13cb383fec671e5": "Escolha o que este dispositivo pode acessar. O convite só pode ser usado uma vez.",
   "aa2ce9df34ac4c58": "Nome do dispositivo",
@@ -17164,14 +17169,6 @@
   "130e51beb6cf5aad": "Vincular um ambiente",
   "122c3e355699e69d": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquele ambiente, onde pode ser revogado.",
   "dc9a0b68d101e904": "Já vinculado. Vincular novamente renova o vínculo com o acesso escolhido.",
-  "2e76bcac39a70f98": [
-    "Em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", abra Configurações → Conexões → Adicionar dispositivo. Crie um convite e copie o código em Clientes autorizados."
-  ],
   "9920fdb274a59504": "Preferir",
   "ca272a649715dd4d": "Normal",
   "796905c02c52d80b": "Menos vezes",
@@ -17262,8 +17259,8 @@
   "a648ff3ea5ccb1f3": "Não foi possível copiar",
   "517c97a25807d0b8": "Selecione e copie o valor mostrado acima.",
   "f78ac1888fec8caa": "Este convite já foi usado ou encerrado.",
-  "d643ce1d5d203975": "Em Adicionar ambiente, leia o código QR, cole o link ou digite as quatro palavras.",
-  "daf1f3a32596162e": "No Supaterm, abra Adicionar ambiente e leia o código QR ou cole o convite.",
+  "2fa79b6b3f25d7dd": "Em Conectar um ambiente, leia o código QR, cole o link ou digite as quatro palavras.",
+  "023bfed88e302cbe": "No Supaterm, abra Conectar um ambiente e leia o código QR ou cole o convite.",
   "693b6c261a2241cf": "Use este link ou código de uso único em um dispositivo que consiga acessar este ambiente.",
   "376bf9d73ad033aa": "Convite encerrado",
   "afd9fb58fc7351b1": "Conectar um dispositivo",
@@ -17836,7 +17833,7 @@
   "b66d68c080ce9070": "Cancelar instalação",
   "b539d9ac22f1d10e": "Verificar status da configuração novamente",
   "47707c446d5d4f6b": "Pular por enquanto",
-  "d8fc7dc8a42d15c4": "Pronto para conectar. Selecione Adicionar dispositivo para criar um convite.",
+  "f2937a3a4348a614": "Pronto para conectar. Selecione Parear um dispositivo para criar um convite.",
   "970392f91a87732b": "Preparando sua conexão…",
   "6151cc7a298e94ad": "Conectado. Clientes pareados podem acessar este host de qualquer lugar.",
   "3ab018121968dcd9": "Outro host está usando esta identidade de relay. Desative e ative o Encrypted Relay para reconectar aqui.",
@@ -19669,6 +19666,7 @@
     " conta login usuário host trocar várias contas desativar entrar token token de acesso pessoal pat chave de api credencial"
   ],
   "694cc249a6c8a731": [["names"], " ", ["fields"], " token credenciais entrar"],
+  "25b93acb997e0268": "Parear um dispositivo",
   "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
   "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
   "4a235d1b7925d25e": "OTel OTLP telemetria exportar endpoints logs traces métricas Grafana",
@@ -19863,11 +19861,9 @@
   "918229b38ab2c831": "Túnel de pré-visualização",
   "f3ad6fb1c4a347e5": "localhost loopback encaminhamento de portas abrir neste dispositivo abas navegador transmitir segurança port forwarding",
   "c9830652a255727f": "conexões servidor backend local remoto acesso administrativo permissões escopo links de pareamento código qr clientes autorizados sessões revogar endpoint",
-  "9d13d5e6e4b955c8": "Adicionar dispositivo",
   "2bfd80524ac02619": "palavras de pareamento adicionar dispositivo pairing words",
   "921b6adacedf20a1": "parear um telefone celular tablet navegador convite código QR",
   "f764cc5535170883": "parear meu celular iPhone Android",
-  "51a915c9766bd28c": "adicionar parear backend host código ssh configuração agente túnel salvo",
   "4bfcc5874edbfbc4": "Balanceamento de carga",
   "71d313d6073a3f20": "automático máquina ambiente recursos cpu memória capacidade preferência peso projetos compartilhados",
   "27c0cd860622936f": "Compartilhamento de pull requests",

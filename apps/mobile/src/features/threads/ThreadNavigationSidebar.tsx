@@ -797,7 +797,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             tone="primary"
             size="compact"
             icon="plus"
-            label={gt`Add environment`}
+            label={gt`Connect an environment`}
             onPress={props.onOpenEnvironmentSettings}
           />
         </View>

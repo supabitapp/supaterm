@@ -370,7 +370,7 @@ it("withdraws phone pairing when the session loses access management", async () 
   );
   await using _screen = await mountWelcome({ findProjects: false });
   await click("Set up");
-  await click("Add device");
+  await click("Pair a device");
   await vi.waitFor(() => button("Create invitation"));
   const providers = state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>;
   await act(async () => appAtomRegistry.set(providers, []));

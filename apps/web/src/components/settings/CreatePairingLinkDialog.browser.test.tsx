@@ -36,7 +36,7 @@ it("creates an invitation on Enter and revokes it if the dialog unmounts before 
       onCreated={onCreated}
     />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Add device" }));
+  await userEvent.click(screen.getByRole("button", { name: "Pair a device" }));
   await userEvent.type(page.getByPlaceholder("e.g. Living room iPad"), "iPad{Enter}");
 
   await vi.waitFor(() => expect(state.createPairingCredential).toHaveBeenCalledOnce());

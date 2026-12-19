@@ -25,6 +25,7 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -295,6 +296,10 @@ export function peerLinkHealth(link: PeerLinkSummary, now: DateTime.Utc): PeerLi
   const days = Math.ceil(Duration.toDays(DateTime.distance(now, link.expiresAt)));
   return { kind: "reachable", expiresInDays: days <= EXPIRY_WARNING_DAYS ? days : null };
 }
+
+/** The addresses worth showing for a link; relay addresses identify keys, not places. */
+export const peerLinkAddresses = (link: PeerLinkSummary) =>
+  link.urls.filter((url) => !isRelayAddress(url));
 
 /** How a link's health reads in settings. */
 export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mSource): string {

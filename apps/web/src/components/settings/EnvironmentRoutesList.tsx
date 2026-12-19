@@ -195,7 +195,7 @@ function SortableRouteRow({
   const id = connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, messages);
   const transport = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
-  const address = connectionRouteAddress(route, transport);
+  const address = connectionRouteAddress(route);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
     unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route, inUse).latencyAtom,
@@ -272,14 +272,16 @@ function SortableRouteRow({
             </span>
           ) : null}
         </p>
-        {address !== null ? (
+        {address !== null || isLearned(route) ? (
           <p className="flex min-w-0 items-baseline gap-2 text-2xs text-muted-foreground">
-            <Tooltip>
-              <TooltipTrigger render={<span className="truncate font-mono" />}>
-                {address}
-              </TooltipTrigger>
-              <TooltipPopup side="top">{address}</TooltipPopup>
-            </Tooltip>
+            {address !== null ? (
+              <Tooltip>
+                <TooltipTrigger render={<span className="truncate font-mono" />}>
+                  {address}
+                </TooltipTrigger>
+                <TooltipPopup side="top">{address}</TooltipPopup>
+              </Tooltip>
+            ) : null}
             {isLearned(route) ? (
               <span className="shrink-0">
                 <T>Discovered</T>
@@ -287,7 +289,7 @@ function SortableRouteRow({
             ) : null}
           </p>
         ) : null}
-        {refused && address !== null ? (
+        {refused ? (
           <p className="text-2xs text-muted-foreground sm:col-span-2">
             <T>The host refused this device's sign-in. Pair this address again with Add route.</T>
           </p>

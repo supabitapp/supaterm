@@ -5586,7 +5586,6 @@
   "c77fb2068a5a56ec": "Providers",
   "bc8eac5a8919c85d": "Maintenance",
   "b9048fe222bb7936": "About",
-  "92d06a062c5b5236": "Add Environment",
   "816a5b426cba009e": "Archive",
   "b8bb7c3bbe8631d1": "Navigation tabs",
   "0e3278a840d97202": "Thread rows",
@@ -6674,7 +6673,6 @@
   "67fd501fd7aa6a46": "Scanned QR code was not recognized.",
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "b7839c9072cf0aa7": "Add route",
-  "151bdbc3fd1566aa": "Add environment",
   "9f6b439458af058c": "Connecting",
   "3ec5fb24a1d31358": "Clear",
   "103ab94470ba427c": "Words",
@@ -6687,7 +6685,7 @@
     ["environment"],
     ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
   ],
-  "aa963ce260218c4f": "On the other computer, open Settings → Connections → Add device.",
+  "1c14543cbcd16d8b": "On the other computer, open Settings → Connections → Pair a device.",
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
   "caba0d2991f8a230": "Advanced",
   "7faad0b047fe4aa9": "Scan QR code",
@@ -10351,14 +10349,14 @@
     },
     ". The agent can use that link as it is. To change its access, forget it in Settings → Environments and link again."
   ],
-  "f4ff25e02e8b29da": "On the other computer, open Settings → Connections → Add device.",
-  "2e76bcac39a70f98": [
+  "d27310b1e15bfff7": "On the other computer, open Settings → Connections → Pair a device.",
+  "8afab39e02fbeb9e": [
     "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ", open Settings → Connections → Add device. Create an invitation, then copy its code from Authorized clients."
+    ", open Settings → Connections → Pair a device. Create an invitation, then copy its code from Authorized clients."
   ],
   "f4df93b2da86737f": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that environment's own threads, projects or settings.",
   "ea7d559887bee188": "waiting for host state",

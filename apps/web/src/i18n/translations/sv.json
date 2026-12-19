@@ -8855,12 +8855,12 @@
       }
     }
   ],
-  "71918f306bca2ad9": [
+  "8cab8172c4899793": [
     "Parkopplar du Supaterms mobilapp? Öppna ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Lägg till miljö"
+      "c": "Anslut en miljö"
     },
     " i appen och skanna QR-koden eller klistra in den här länken där i stället."
   ],
@@ -9593,6 +9593,14 @@
       "v": "v"
     },
     " kan inte skapa parkopplingskoder."
+  ],
+  "8afab39e02fbeb9e": [
+    "Öppna Inställningar → Anslutningar → Parkoppla en enhet på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Skapa en inbjudan och kopiera koden från Auktoriserade klienter."
   ],
   "00a83051d77b8461": [
     "Den här miljön är redan länkad till ",
@@ -12724,7 +12732,7 @@
   "354737c4fb2ad54c": "Dator",
   "a840fd2c23913882": "Parkoppla",
   "98045d469f0a9baa": "Var får jag en inbjudan?",
-  "f4ff25e02e8b29da": "Öppna Inställningar → Anslutningar → Lägg till enhet på den andra datorn.",
+  "d27310b1e15bfff7": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
   "4f5fd40a778ea875": [
     "Starta Supaterm eller kör ",
     {
@@ -15094,7 +15102,6 @@
   "ae5c66e687051e93": "Miljön är sparad och återansluter när appen startar. Välj en nivå under dess Behörigheter för att låta agenter på dina andra datorer arbeta där.",
   "51b74d20061e5f02": "PARKOPPLINGSKOD",
   "f4a7346fa861118f": "Sök värdar eller skriv devbox",
-  "151bdbc3fd1566aa": "Lägg till miljö",
   "c1870c996d00a8f9": ["Lägg till en rutt till ", ["environment"]],
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
@@ -15105,12 +15112,11 @@
   ],
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
   "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
-  "aa963ce260218c4f": "Öppna Inställningar → Anslutningar → Lägg till enhet på den andra datorn.",
+  "1c14543cbcd16d8b": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
   "f99ae64efd13a6f4": "Klistra in en inbjudan från Supaterm eller ange en adress och en kod.",
   "60adb9ac8a8e147c": "Anslutningsmetod",
   "b1e9f89276e44442": "Adress eller SSH",
   "516af95b9d8c63b1": "Adress och kod",
-  "26f1c8878ff5e122": "Lägger till…",
   "b7839c9072cf0aa7": "Lägg till rutt",
   "e147ee6a5a38e6cd": "Värd",
   "5cb52026e1ff75f1": "SSH-värd eller alias",
@@ -15125,7 +15131,7 @@
   ],
   "6498bf7f6fb1554a": "Användarnamn",
   "f625bc5e4ff61842": "Port",
-  "c062521c475d6cf9": "Lägg till miljö",
+  "a33622b911f05719": "Anslut en miljö",
   "a0b1adbda94aa7f0": "Adress och kod",
   "bbf9afbf758968c0": "Tillbaka till parkoppling",
   "1b623443ebf74d30": "Leverantör",
@@ -15337,7 +15343,7 @@
   "5adbfd44f824ee4e": "Nå den här datorn via",
   "ee9a4237b04b3cf5": "Ingen QR-kod för den här slutpunkten. En annan enhet som skannar en loopback-länk skulle ringa upp sig själv; kopiera URL:en för att använda den på den här datorn i stället.",
   "415be9664d98e332": "Den här enheten",
-  "da544f4e9f22555d": "Lägg till enhet",
+  "772fd689e339f971": "Parkoppla en enhet",
   "d7b3a54919b1e460": "Inga parkopplingslänkar eller klientsessioner.",
   "cbff27b770de81c2": "Konfiguration krävs",
   "1c5879d287821457": "Ange som standard",
@@ -15838,6 +15844,7 @@
     ["environment"],
     " från den här enheten?\nDet här glömmer dess parkoppling, autentiseringsuppgifter och cachade trådar här. Stäng av den i stället för att behålla den sparad."
   ],
+  "f61e27980912f816": "Fjärrvärdar som kör Supaterm, till exempel en server eller en annan dator.",
   "f9c7065f2fcf5c40": "Aktivera nätverksåtkomst",
   "22bc67cd349cb76e": "Det gick inte att uppdatera WSL-backenden.",
   "51ea846864fce77a": "Kunde inte ändra WSL-backenden",
@@ -15879,6 +15886,7 @@
   "78901263cee625c0": "Dina behörigheter",
   "1b951aae7e7cf78b": "Nätverk och server",
   "13358be809b1ba8a": "Använd i en annan app (MCP)",
+  "52f0d2475fc74194": "lägg till miljö lägg till parkoppla backend värd kod ssh konfiguration agent tunnel sparad",
   "320abbac2c297ca3": "Aktivera nätverksåtkomst?",
   "e3f8e8aa11137a18": "Inaktivera nätverksåtkomst?",
   "c6997c6cdd6c6096": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som Tailscale HTTPS, fortsätter att fungera. Supaterm startas om.",
@@ -15908,8 +15916,6 @@
   "26562aa6a47c090c": "Visa miljöer som",
   "32ba54fde0d97929": "Karta",
   "b11c890761d84354": "Lista",
-  "200babd6e7536152": "Använd en inbjudan, en serveradress eller SSH.",
-  "a94086e5f9391fd9": "Använd en inbjudan eller en serveradress och en parkopplingskod.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Byt till Windows",
   "afc05571f465a89b": [
@@ -15965,7 +15971,6 @@
   "7a561a33e7334fdb": "t.ex. iPad i vardagsrummet",
   "d185b61fc841ad89": "Skapar inbjudan…",
   "118dc1b44f122df1": "Skapa inbjudan",
-  "c95176c531427327": "Lägg till en enhet",
   "fc8505c639a69692": "Den här engångsinbjudan ersätter den tidigare QR-koden och de fyra orden.",
   "d13cb383fec671e5": "Välj vad enheten ska ha åtkomst till. Inbjudan kan bara användas en gång.",
   "aa2ce9df34ac4c58": "Enhetsnamn",
@@ -17065,14 +17070,6 @@
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
-  "2e76bcac39a70f98": [
-    "Öppna Inställningar → Anslutningar → Lägg till enhet på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Skapa en inbjudan och kopiera koden från Auktoriserade klienter."
-  ],
   "9920fdb274a59504": "Föredra",
   "ca272a649715dd4d": "Normal",
   "796905c02c52d80b": "Mer sällan",
@@ -17159,8 +17156,8 @@
   "a648ff3ea5ccb1f3": "Kunde inte kopiera",
   "517c97a25807d0b8": "Markera och kopiera värdet som visas ovan.",
   "f78ac1888fec8caa": "Den här inbjudan har använts eller stängts.",
-  "d643ce1d5d203975": "Under Lägg till miljö kan du skanna QR-koden, klistra in länken eller ange de fyra orden.",
-  "daf1f3a32596162e": "Öppna Lägg till miljö i Supaterm och skanna QR-koden eller klistra in inbjudan.",
+  "2fa79b6b3f25d7dd": "Under Anslut en miljö kan du skanna QR-koden, klistra in länken eller ange de fyra orden.",
+  "023bfed88e302cbe": "Öppna Anslut en miljö i Supaterm och skanna QR-koden eller klistra in inbjudan.",
   "693b6c261a2241cf": "Använd den här engångslänken eller koden på en enhet som kan nå den här miljön.",
   "376bf9d73ad033aa": "Inbjudan stängd",
   "afd9fb58fc7351b1": "Anslut en enhet",
@@ -17736,7 +17733,7 @@
   "b66d68c080ce9070": "Avbryt installationen",
   "b539d9ac22f1d10e": "Försök hämta konfigurationsstatus igen",
   "47707c446d5d4f6b": "Hoppa över nu",
-  "d8fc7dc8a42d15c4": "Redo att ansluta. Välj Lägg till enhet för att skapa en inbjudan.",
+  "f2937a3a4348a614": "Redo att ansluta. Välj Parkoppla en enhet för att skapa en inbjudan.",
   "970392f91a87732b": "Förbereder din anslutning…",
   "6151cc7a298e94ad": "Ansluten. Parkopplade klienter kan nå den här värden var som helst ifrån.",
   "3ab018121968dcd9": "En annan värd använder den här reläidentiteten. Stäng av och slå på Encrypted Relay för att återansluta här.",
@@ -19564,6 +19561,7 @@
     " konto inloggning användare värd byt flera konton inaktivera logga in token personlig åtkomsttoken pat api-nyckel inloggningsuppgift"
   ],
   "694cc249a6c8a731": [["names"], " ", ["fields"], " token inloggningsuppgifter logga in"],
+  "25b93acb997e0268": "Parkoppla en enhet",
   "4a586e2689f2d497": "om sök efter uppdateringar ladda ner installera uppgradera version",
   "44d8a71d6a8af6ff": "versionskanal stabil latest nightly förhandsversion",
   "4a235d1b7925d25e": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
@@ -19758,11 +19756,9 @@
   "918229b38ab2c831": "Förhandsgranskningstunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portvidarebefordran öppna på den här enheten webbläsarflikar strömma säkerhet port forwarding",
   "c9830652a255727f": "anslutningar server backend lokal fjärråtkomst administrativa behörigheter omfång parkopplingslänkar qr-kod auktoriserade klienter sessioner återkalla slutpunkt",
-  "9d13d5e6e4b955c8": "Lägg till enhet",
   "2bfd80524ac02619": "parkopplingsord ord lägg till enhet pairing words",
   "921b6adacedf20a1": "parkoppla en telefon mobil surfplatta webbläsare inbjudan QR-kod",
   "f764cc5535170883": "anslut min telefon iPhone Android",
-  "51a915c9766bd28c": "lägg till parkoppla backend värd kod ssh konfiguration agent tunnel sparad",
   "4bfcc5874edbfbc4": "Lastbalansering",
   "71d313d6073a3f20": "automatisk dator miljö resurser cpu minne kapacitet preferens vikt delade projekt",
   "27c0cd860622936f": "Delning av pull requests",

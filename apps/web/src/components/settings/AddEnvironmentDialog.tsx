@@ -570,7 +570,7 @@ export function AddEnvironmentDialog({
         render={
           <Button size="sm" variant="outline">
             <PlusIcon aria-hidden />
-            <T>Add environment</T>
+            <T>Connect an environment</T>
           </Button>
         }
       />
@@ -581,7 +581,7 @@ export function AddEnvironmentDialog({
               ? gt`Add a route to ${{ environment: routeTarget.label }}`
               : prefill
                 ? gt`Connect to ${{ environment: prefill.label }}`
-                : gt`Add environment`}
+                : gt`Connect an environment`}
           </DialogTitle>
           <DialogDescription>
             {routeTarget
@@ -593,7 +593,7 @@ export function AddEnvironmentDialog({
                   : mode === "manual"
                     ? gt`Enter a backend host and pairing code.`
                     : desktopBridge
-                      ? gt`On the other computer, open Settings → Connections → Add device.`
+                      ? gt`On the other computer, open Settings → Connections → Pair a device.`
                       : gt`Paste an invitation from Supaterm or enter an address and code.`}
           </DialogDescription>
         </DialogHeader>
@@ -660,7 +660,11 @@ export function AddEnvironmentDialog({
             </Button>
           ) : null}
           <Button disabled={submitDisabled} onClick={() => void handleAddSavedBackend()}>
-            {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
+            {isAddingSavedBackend
+              ? gt`Connecting…`
+              : routeTarget
+                ? gt`Add route`
+                : gt`Connect an environment`}
           </Button>
         </DialogFooter>
       </DialogPopup>

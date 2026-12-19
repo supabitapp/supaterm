@@ -440,13 +440,13 @@ function SettingsNavGroup({
   const current = group.paths.find(
     (path) => activePath === path || activePath.startsWith(`${path}/`),
   );
-  const [expanded, setExpanded] = useState(group.fold === "open" || current !== undefined);
+  const [expanded, setExpanded] = useState(true);
   const [lastSection, setLastSection] = useState(current);
   if (lastSection !== current) {
     setLastSection(current);
     if (current !== undefined) setExpanded(true);
   }
-  const foldable = group.fold !== undefined;
+  const foldable = group.foldable === true;
   const label = messages(group.heading);
   return (
     <div className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-2 max-md:first:border-t-0 max-md:first:pt-0">
@@ -472,7 +472,7 @@ function SettingsNavGroup({
           label
         )}
       </h3>
-      {!foldable || expanded ? (
+      {expanded ? (
         <div role="group" aria-labelledby={headingId}>
           <SidebarMenu size={narrow ? "flush" : "compact"}>
             {group.paths.map((to) => {
