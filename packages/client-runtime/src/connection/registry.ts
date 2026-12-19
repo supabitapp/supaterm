@@ -742,6 +742,7 @@ export const make = Effect.gen(function* () {
   const replaceRoutesLocked = Effect.fn("EnvironmentRegistry.replaceRoutesLocked")(function* (
     previous: ConnectionCatalogEntry,
     routes: ReadonlyArray<ConnectionRoute>,
+    preferredRouteId?: string,
   ) {
     const next = withRoutes(previous, routes);
     if (next.addressesChanged) {
@@ -755,8 +756,18 @@ export const make = Effect.gen(function* () {
         ),
       );
     }
-    yield* registrations.setRoutes(previous.target.environmentId, persistedRoutes(next.entry));
     const environmentId = previous.target.environmentId;
+    yield* registrations.setRoutes(
+      environmentId,
+      persistedRoutes(next.entry),
+      undefined,
+      preferredRouteId,
+    );
+    if (preferredRouteId !== undefined) {
+      yield* Ref.update(lastConnectedRoutes, (current) =>
+        new Map(current).set(environmentId, preferredRouteId),
+      );
+    }
     const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
     if (lease === undefined) {
       yield* installEntryLocked(next.entry);
@@ -1194,9 +1205,7 @@ export const make = Effect.gen(function* () {
           });
         }
         if (reordered.every((route, index) => route === routes[index])) return;
-        yield* forgetLastConnectedRoute(environmentId);
-        yield* registrations.setLastConnectedRoute(environmentId, null);
-        yield* replaceRoutesLocked(entry, reordered);
+        yield* replaceRoutesLocked(entry, reordered, routeIds[0]);
       }),
     );
   });

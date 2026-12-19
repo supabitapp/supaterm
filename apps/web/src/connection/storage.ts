@@ -753,9 +753,11 @@ export const layer = Layer.effectContext(
         },
       ),
       setRoutes: Effect.fn("Persistence.ConnectionRegistrationStore.setRoutes")(
-        function (environmentId, routes, profiles) {
+        function (environmentId, routes, profiles, preferredRouteId) {
           return catalog
-            .update((document) => setRoutesInCatalog(document, environmentId, routes, profiles))
+            .update((document) =>
+              setRoutesInCatalog(document, environmentId, routes, profiles, preferredRouteId),
+            )
             .pipe(Effect.mapError((cause) => persistenceError("set-connection-routes", cause)));
         },
       ),

@@ -465,6 +465,9 @@ describe("EnvironmentRegistry", () => {
             alternateTarget.connectionId,
             BEARER_TARGET.connectionId,
           ]);
+          expect(harness.storage.lastConnectedRoutes.get(BEARER_TARGET.environmentId)).toBe(
+            alternateTarget.connectionId,
+          );
           yield* Effect.yieldNow;
           expect(yield* Ref.get(starts)).toBe(1);
           expect(yield* registry.state(BEARER_TARGET.environmentId)).toEqual(originalState);

@@ -253,7 +253,6 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
 ) {
   const allRoutes = usableRoutes(entry);
   const tiers = routeTiers(allRoutes, options?.cooledDownRouteIds);
-  const prioritizedRouteId = options?.prioritizedRouteId ?? connectionRouteId(entry.target);
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   const attemptedRouteIds: Array<string> = [];
@@ -363,7 +362,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     const slowInTier: Array<number> = [];
     for (let start = 0; start < routes.length;) {
       const kind = connectionRouteKind(routes[start]!);
-      const prioritized = prioritizedRouteId === connectionRouteId(routes[start]!.target);
+      const prioritized = options?.prioritizedRouteId === connectionRouteId(routes[start]!.target);
       const pending = [start++];
       if (!prioritized) {
         while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {

@@ -263,12 +263,13 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
             environmentId,
             routes,
             updates = [],
+            preferredRouteId,
           ) {
             if (storage.beforeSetRoutes !== undefined) {
               yield* storage.beforeSetRoutes(environmentId, routes);
             }
             updateCatalog((document) =>
-              setRoutesInCatalog(document, environmentId, routes, updates),
+              setRoutesInCatalog(document, environmentId, routes, updates, preferredRouteId),
             );
           }),
           remove: Effect.fn("InMemoryRegistrationStore.remove")(function* (

@@ -78,6 +78,7 @@ export class ConnectionRegistrationStore extends Context.Service<
       environmentId: EnvironmentId,
       routes: ReadonlyArray<PersistedConnectionTarget>,
       profiles?: ReadonlyArray<ConnectionProfile>,
+      preferredRouteId?: string,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
     readonly remove: (
       target: ConnectionTarget,

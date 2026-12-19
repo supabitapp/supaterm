@@ -110,10 +110,7 @@ describe("direct route connection attempts", () => {
     }),
   );
 
-  it.effect.each([
-    { name: "first saved", options: undefined },
-    { name: "remembered", options: { prioritizedRouteId: "lan" } },
-  ])("gives the $name LAN address a head start over a faster LAN peer", ({ options }) =>
+  it.effect("gives the remembered LAN address a head start over a faster LAN peer", () =>
     Effect.gen(function* () {
       const home = route("home", "192.168.1.9:4389");
       const checking = yield* Deferred.make<void>();
@@ -128,7 +125,7 @@ describe("direct route connection attempts", () => {
             : Effect.succeed("answered"),
         (candidate) => Effect.succeed(lease(candidate)),
         undefined,
-        options,
+        { prioritizedRouteId: "lan" },
       ).pipe(Effect.forkChild);
       yield* Deferred.await(checking);
       yield* TestClock.adjust(100);
@@ -147,6 +144,8 @@ describe("direct route connection attempts", () => {
           return Effect.succeed(candidate === fast ? "answered" : "silent");
         },
         (candidate) => Effect.succeed(lease(candidate)),
+        undefined,
+        { prioritizedRouteId: "lan" },
       ).pipe(Effect.forkChild);
       yield* TestClock.adjust(0);
       const exit = fiber.pollUnsafe();

@@ -110,6 +110,7 @@ export function setRoutesInCatalog(
   environmentId: EnvironmentId,
   routes: ReadonlyArray<PersistedConnectionTarget>,
   profiles: ReadonlyArray<ConnectionProfile> = [],
+  preferredRouteId?: string,
 ): ConnectionCatalogDocument {
   const kept = new Set(routes.map(routeKey));
   const dropped = catalogRoutes(document, environmentId).filter(
@@ -131,7 +132,7 @@ export function setRoutesInCatalog(
       : document.lastConnectedRoutes.filter(
           (entry) => entry.environmentId !== environmentId || keptRouteIds.has(entry.routeId),
         );
-  return {
+  const next = {
     ...saved,
     profiles: profiles.reduce(
       (current, profile) => replaceCatalogValue(current, (value) => value.connectionId, profile),
@@ -140,6 +141,9 @@ export function setRoutesInCatalog(
     targets: [...others.slice(0, insertAt), ...routes, ...others.slice(insertAt)],
     ...(lastConnectedRoutes === undefined ? {} : { lastConnectedRoutes }),
   };
+  return preferredRouteId === undefined
+    ? next
+    : setLastConnectedRouteInCatalog(next, environmentId, preferredRouteId);
 }
 
 export function registerConnectionInCatalog(
