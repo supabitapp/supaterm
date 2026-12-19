@@ -119,6 +119,25 @@ it.layer(NodeServices.layer)("removeAntigravitySessionFiles", (it) => {
       }),
   );
 
+  it.effect("resumes a legacy session through another path to the same checkout", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const fixture = yield* makeNativeSessionFixture({ workspacePaths: [] });
+      const cwd = path.join(fixture.root, "checkout");
+      const alias = path.join(fixture.root, "alias");
+      yield* fs.makeDirectory(cwd);
+      yield* fs.symlink(cwd, alias);
+      yield* fs.writeFileString(`${fixture.base}.meta`, JSON.stringify({ cwd }));
+      expect(yield* antigravitySessionBelongsToOtherWorkspace({ ...fixture, cwd: alias })).toBe(
+        false,
+      );
+      expect(
+        yield* antigravitySessionBelongsToOtherWorkspace({ ...fixture, cwd: fixture.root }),
+      ).toBe(true);
+    }),
+  );
+
   it.effect("keeps a 1.5+ session DB whose metadata belongs to a different workspace", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

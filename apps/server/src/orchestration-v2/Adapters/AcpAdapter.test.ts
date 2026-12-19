@@ -2982,6 +2982,49 @@ describe("AcpAdapter", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("unwraps each user block when importing a snapshot with an image", () =>
+    Effect.gen(function* () {
+      const acp = yield* openAcpHarness({
+        initialNativeThreadId: "persisted-session",
+        runtime: {
+          sessionId: "persisted-session",
+          onStart: Effect.fn("imageReplay.onStart")(function* (ctrl) {
+            const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
+            const envelope = supatermAcpPromptWithInstructions({
+              prompt: "Read this image.",
+              state: { hasSupatermMcp: true, hasDeviceTools: false, hasBrowserTools: false },
+            });
+            yield* ctrl.emitSessionUpdate(
+              {
+                sessionUpdate: "user_message",
+                messageId: "user-1",
+                content: [
+                  { type: "text", text: envelope },
+                  { type: "image", data: "AA==", mimeType: "image/png" },
+                  {
+                    type: "text",
+                    text: buildRuntimeInstructions({ harness: "acp", model: "default" }),
+                  },
+                ],
+              },
+              target,
+              { isReplay: true },
+            );
+            return acpStartResult(target);
+          }),
+          onResumeSession: (id) => Effect.succeed(acpStartResult(id)),
+        },
+      });
+      const loaded = yield* acp.harness.session.readThreadSnapshot({
+        providerThread: acp.thread.currentProviderThread(),
+      });
+      assert.deepEqual(
+        loaded.messages.map((message) => message.text),
+        ["Read this image.\n[ACP image (image/png)]"],
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("unwraps long Supaterm prompts replayed in chunks and echoed live", () =>
     Effect.gen(function* () {
       const state = {

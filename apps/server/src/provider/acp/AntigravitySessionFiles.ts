@@ -135,7 +135,7 @@ const sessionWorkspaceMatches = Effect.fnUntraced(function* (input: {
     const metadata = yield* fs
       .readFileString(`${base}.meta`)
       .pipe(Effect.flatMap(decodeSessionMetadata));
-    return metadata.cwd === input.cwd;
+    return (yield* pathKey(fs, path, metadata.cwd)) === (yield* pathKey(fs, path, input.cwd));
   }
   // Antigravity CLI 1.5+ writes no `.meta` sidecar; workspace URIs live in the session DB.
   const workspacePaths = yield* Effect.promise(() =>

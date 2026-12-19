@@ -1975,6 +1975,29 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
+  it.effect("does not hold a resumed thread after permanently rejected script discovery", () =>
+    Effect.gen(function* () {
+      const query = { sessionID: SESSION, kind: "codemode", status: "running" };
+      const harness = yield* openHarness(
+        [
+          ...opening,
+          ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+          ...openRequests(),
+          ...req("rpc.call", "<any>", { output: null }),
+          ...reqData("job.list", { kind: "shell" }, []),
+          ...req("job.list", query, { status: 404, body: {} }),
+        ],
+        { version: "2.3.1" },
+      );
+      const thread = yield* harness.ensureThread({
+        existingProviderThread: baseProviderThread(yield* DateTime.now),
+      });
+      const providerThread = thread.currentProviderThread();
+      yield* harness.session.unloadThread!({ providerThread });
+      assert.isFalse(yield* harness.session.hasPendingBackgroundWorkForThread!(providerThread));
+    }),
+  );
+
   it.effect("retains a thread across failed script discovery on resume and reconnect", () =>
     Effect.gen(function* () {
       const query = { sessionID: SESSION, kind: "codemode", status: "running" };

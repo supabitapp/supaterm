@@ -57,6 +57,7 @@ import * as Fiber from "effect/Fiber";
 import * as P from "effect/Predicate";
 import * as FileSystem from "effect/FileSystem";
 import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
@@ -4089,17 +4090,18 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const inventory = yield* connection.runningScripts(state.sessionId).pipe(
         Effect.timeout(INVENTORY_TIMEOUT),
         Effect.retry({ times: 1, while: (error) => !isPermanentRecoveryError(error) }),
-        Effect.catch((cause) =>
-          Effect.logWarning("Could not list OpenCode scripts.", cause).pipe(Effect.as(undefined)),
-        ),
+        Effect.tapError((cause) => Effect.logWarning("Could not list OpenCode scripts.", cause)),
+        Effect.result,
       );
       yield* lock.withPermit(
         Effect.gen(function* () {
           if (threads.get(state.sessionId) !== state || state.pendingScriptDiscovery !== discovery)
             return;
-          if (inventory !== undefined) {
+          if (Result.isFailure(inventory)) {
+            if (isPermanentRecoveryError(inventory.failure)) delete state.pendingScriptDiscovery;
+          } else {
             const running = new Set(
-              inventory.data
+              inventory.success.data
                 .filter((job) => job.sessionID === state.sessionId)
                 .map((job) => job.id),
             );
