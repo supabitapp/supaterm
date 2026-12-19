@@ -877,6 +877,12 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
 
   // Toasts (provider update notices, for one) depend on the capturing machine.
   await page.addStyleTag({ content: '[data-slot="toast-viewport"] { display: none !important; }' });
+  // So does the provider setup banner, which names the machine when a provider CLI is missing.
+  const dismissSetup = page.getByRole("button", { name: /^Dismiss .+ setup$/ });
+  if ((await dismissSetup.count()) > 0) {
+    await dismissSetup.click();
+    await dismissSetup.waitFor({ state: "detached" });
+  }
   // Park the pointer on the empty header so no row shows a hover state.
   await page.mouse.move(700, 25);
   await page.waitForTimeout(500);
