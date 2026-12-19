@@ -31,6 +31,7 @@ import {
   type MergedPullRequestList,
 } from "@supaterm/client-runtime/pull-request-list-merge";
 import { toSortableTimestamp } from "@supaterm/client-runtime/state/thread-sort";
+import { resolveEventKeys, type ShortcutEventLike } from "@supaterm/shared/keybindingMatching";
 import { foldPullRequestCompletionSearch } from "@supaterm/shared/pullRequestComposerTrigger";
 import type { PullRequestListSort } from "./pullRequestListPreferences";
 import { msg } from "gt-react";
@@ -1062,4 +1063,13 @@ export function linkedPullRequestRowDetails(
         ? summary.updatedAt
         : snapshot?.updatedAt,
   };
+}
+
+export function isPullRequestSearchShortcut(event: ShortcutEventLike): boolean {
+  return (
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    resolveEventKeys(event).has("f")
+  );
 }

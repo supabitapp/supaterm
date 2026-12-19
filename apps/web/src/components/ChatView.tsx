@@ -119,6 +119,7 @@ import {
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
   missingWorkspacePath,
+  sideChatContextThreadId,
   WORKSPACE_MISSING_ERROR_CODE,
   type AssistantCitation,
   type ResponseContextRecord,
@@ -153,6 +154,7 @@ import {
   deriveThreadPendingBackgroundTasks,
   deriveThreadStructureRuntime,
   limitRecoveryOwnsSnooze,
+  threadLimitNoticeResetAt,
 } from "@supaterm/client-runtime/state/thread-execution";
 import {
   resolveWorkflowOpening,
@@ -297,6 +299,7 @@ import {
   useClientSettingsHydrated,
   useEnvironmentSettings,
 } from "../hooks/useSettings";
+import { useDeadlinePassed, useNowAfter, useNowAfterDeadlines } from "../hooks/useDeadline";
 import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
@@ -364,6 +367,7 @@ import {
   useThreadStatus,
   useThreadHistory,
   useDescendantSubagentShells,
+  useSubagentChildShellsComplete,
   useQuietThreadShell,
   useQuietThreadShellSelector,
   useReopenedRemoteTasks,
@@ -1138,8 +1142,8 @@ export default function ChatView(props: ChatViewProps) {
   // A side chat's parent: its lineage parent once forked, or the thread its draft will fork.
   const sideChatParentRef = (() => {
     const parentThreadId =
-      activeThread?.lineage.sideChat === true
-        ? activeThread.lineage.parentThreadId
+      activeThread && sideChatContextThreadId(activeThread.lineage) !== null
+        ? sideChatContextThreadId(activeThread.lineage)
         : isServerThread
           ? null
           : (draftThread?.sideChatOf ?? null);
@@ -1147,7 +1151,9 @@ export default function ChatView(props: ChatViewProps) {
       ? scopeThreadRef(activeThread.environmentId, parentThreadId)
       : null;
   })();
-  const isSideChat = sideChatParentRef !== null;
+  const isSideChat = activeThread
+    ? activeThread.lineage.sideChat === true
+    : sideChatParentRef !== null;
   const sideChatParentTitle = useQuietThreadShellSelector(sideChatParentRef, selectShellTitle);
   const serverLatestRun =
     serverProjection === null ? null : deriveLatestThreadRun(serverProjection);
@@ -1350,10 +1356,18 @@ export default function ChatView(props: ChatViewProps) {
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
       ? (activeThreadShell?.latestRun ?? null)
       : null;
+  const snoozedUntilMs = activeThreadShell?.snoozedUntil
+    ? Date.parse(activeThreadShell.snoozedUntil)
+    : null;
+  const limitRecoveryNowMs = useNowAfter(snoozedUntilMs);
+  const limitRecoveryResetAt =
+    limitRecoveryRun === null || activeThreadShell === null
+      ? null
+      : threadLimitNoticeResetAt(activeThreadShell, limitRecoveryNowMs);
   // The recovery banner offers Wake now for a snooze it set.
   const limitRecoveryHoldsSnooze = limitRecoveryOwnsSnooze({
     runId: limitRecoveryRun?.runId,
-    resetAt: serverRuntime?.usageLimitResetAt,
+    resetAt: limitRecoveryResetAt,
     recovery: activeThreadShell?.limitRecovery,
     snoozedUntil: activeThreadShell?.snoozedUntil,
   });
@@ -1476,6 +1490,7 @@ export default function ChatView(props: ChatViewProps) {
     workspaceRecovery.data?.entries[0]?.kind !== "directory"
       ? {
           path: workspacePath,
+          canLeaveProject: activeThreadShell?.lineage.sideChat !== true,
           changeProject: !activeThread?.worktreePath && activeProject?.isScratch !== true,
           canMove:
             canMoveWorkspace &&
@@ -2454,6 +2469,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const subagentsOwnerRef = isServerThread ? activeThreadRef : null;
   const rawChildSubagentShells = useDescendantSubagentShells(subagentsOwnerRef);
+  const subagentChildShellsComplete = useSubagentChildShellsComplete(subagentsOwnerRef);
   const childSubagentShells = filterNonRolledBackSubagentShells(
     rawChildSubagentShells,
     rolledBackOnlyChildThreadIds,
@@ -2475,6 +2491,7 @@ export default function ChatView(props: ChatViewProps) {
         currentThreadId: activeThreadId,
         projection: serverProjection,
         shells: childSubagentShells,
+        childShellsComplete: subagentChildShellsComplete,
       }));
   // Built only from hook outputs that keep their identity, so the compiler reuses the map and
   // timeline rows skip a render each time this view does.
@@ -3159,8 +3176,12 @@ export default function ChatView(props: ChatViewProps) {
       ? {
           runId: limitRecoveryRun.runId,
           errorCode: serverRuntime?.lastErrorCode ?? null,
-          resetAt: serverRuntime?.usageLimitResetAt ?? null,
-          stoppedAt: limitRecoveryRun.completedAt ?? activeThreadShell.updatedAt,
+          resetAt: limitRecoveryResetAt,
+          isRetry: limitRecoveryResetAt !== (activeThreadShell.runtime?.usageLimitResetAt ?? null),
+          stoppedAt:
+            limitRecoveryRun.completedAt ??
+            limitRecoveryRun.requestedAt ??
+            activeThreadShell.updatedAt,
           done: activeThreadShell.doneOverride === "done",
           requestPending: pendingApprovals.length > 0 || pendingUserInputs.length > 0,
           recovery: activeThreadShell.limitRecovery ?? null,
@@ -3941,6 +3962,7 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelContent = activeThreadRef ? (
     <RightPanelSurfaceContent
       surface={renderedRightPanelSurface}
+      surfaces={renderedRightPanelSurfaces}
       activeSurfaceId={activeRightPanelSurface?.id ?? null}
       threadRef={activeThreadRef}
       serverThreadRef={routeKind === "server" ? routeThreadRef : null}
@@ -4411,7 +4433,7 @@ export default function ChatView(props: ChatViewProps) {
                       parentThreadLink={parentThreadLink}
                       workflowOpening={workflowOpening}
                       // Forking a side chat would drop its parent's history on portable providers.
-                      {...(isSideChat ? {} : { onForkFromRun: onForkFromRunStable })}
+                      onForkFromRun={onForkFromRunStable}
                       subagentRequests={subagentRequests}
                       supportsConversationRollback={supportsConversationRollback}
                       threadStartCheckpointAvailable={threadStartCheckpointAvailable}

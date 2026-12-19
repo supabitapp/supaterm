@@ -899,6 +899,8 @@ export interface ProviderAdapterSessionRuntime {
    */
   readonly prefersMessageReferences?: boolean;
   readonly supportsRestartSteerReceipts?: () => boolean;
+  /** Native steers stay pending from submission until this session reports a receipt. */
+  readonly reportsSteerAcceptance?: boolean;
   readonly steerTurn: (
     input: ProviderAdapterSteerInput,
   ) => Effect.Effect<void, ProviderAdapterError>;

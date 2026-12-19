@@ -41,6 +41,7 @@ export function MissingWorkspaceWarning({
   path,
   changeProject,
   canMove,
+  canLeaveProject,
   checking,
   onCheck,
 }: {
@@ -48,6 +49,7 @@ export function MissingWorkspaceWarning({
   readonly path: string;
   readonly changeProject: boolean;
   readonly canMove: boolean;
+  readonly canLeaveProject: boolean;
   readonly checking: boolean;
   readonly onCheck: () => void;
 }) {
@@ -77,13 +79,15 @@ export function MissingWorkspaceWarning({
                 >
                   {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
                 </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => openThreadWorkspaceDialog(thread, "scratch")}
-                >
-                  <T>Continue without project</T>
-                </Button>
+                {canLeaveProject ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => openThreadWorkspaceDialog(thread, "scratch")}
+                  >
+                    <T>Continue without project</T>
+                  </Button>
+                ) : null}
               </>
             ) : null}
             <Button size="xs" variant="ghost" disabled={checking} onClick={onCheck}>

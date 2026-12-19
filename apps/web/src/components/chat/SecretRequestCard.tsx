@@ -9,7 +9,7 @@ import {
   SECRET_REQUEST_PRIVACY_NOTE,
   secretRequestReasonParts,
   secretRequestReference,
-  secretRequestSources,
+  configuredSecretSources,
   secretRequestValue,
   type SecretRequestInput,
   type SecretRequestItem,
@@ -25,6 +25,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
+  type ServerSettings,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
@@ -112,6 +113,7 @@ export function fillPendingSecretRequest(
 }
 
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
 const VARIABLE_NAME = /^[A-Z_][A-Z0-9_]{0,47}$/;
 
@@ -139,12 +141,21 @@ function HostLink(props: { readonly href: string; readonly host: string }) {
 }
 
 function useSecretRequestSources(environmentId: EnvironmentId) {
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const configAtom = serverEnvironment.configValueAtom(environmentId);
+  const supportsReferences = useAtomValue(
+    configAtom,
+    (config) =>
+      hasFeatureFlag(config, "secretProviders") && config?.secretProviderSettings === true,
+  );
+  const secretProviders = useAtomValue(
+    configAtom,
+    (config) => config?.settings.secretProviders ?? EMPTY_SECRET_PROVIDERS,
+  );
   const messages = useMessages();
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  return canUseReferences && config?.secretProviderSettings === true
-    ? secretRequestSources(config, config.settings.secretProviders, messages)
+  return canUseReferences && supportsReferences
+    ? configuredSecretSources(secretProviders, messages)
     : NO_SOURCES;
 }
 

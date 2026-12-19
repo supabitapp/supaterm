@@ -113,6 +113,7 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly message: ChatMessage;
       readonly projectedItem?: OrchestrationV2ProjectedTurnItem;
+      readonly optimistic?: true;
     }
   | {
       readonly id: string;

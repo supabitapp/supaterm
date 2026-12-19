@@ -1089,7 +1089,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 itemLayoutAnimation={listMotion.layout}
                 extraData={extraData}
                 ListHeaderComponent={Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />}
-                ListEmptyComponent={listEmpty}
+                ListEmptyComponent={
+                  <View className={sidebarSurface ? "px-3" : "px-5"}>{listEmpty}</View>
+                }
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
                 contentInsetAdjustmentBehavior="never"

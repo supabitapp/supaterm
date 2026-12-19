@@ -1,9 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { resolveProviderInstanceDisplayName } from "@supaterm/client-runtime/state/provider-instance-display";
+import { Atom } from "effect/reactivity";
 import { CircleAlertIcon, GitBranchIcon } from "@supaterm/icons";
 
 import { useQuietThreadShell, type useProject } from "~/state/entities";
-import { useEnvironmentProviders } from "~/state/environments";
+import { EMPTY_SERVER_PROVIDERS, providersIgnoringCheckedAtAtom } from "~/state/server";
 import { textDirection } from "~/textDirection";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
@@ -15,6 +17,10 @@ import { T, useGT } from "gt-react";
 
 type ChipProject = NonNullable<ReturnType<typeof useProject>>;
 
+const EMPTY_PROVIDERS_ATOM = Atom.make(EMPTY_SERVER_PROVIDERS).pipe(
+  Atom.withLabel("web-thread-chip-hover-card-empty-providers"),
+);
+
 export function ThreadChipHoverCard(props: {
   threadRef: ScopedThreadRef;
   title: string;
@@ -25,15 +31,16 @@ export function ThreadChipHoverCard(props: {
 }) {
   const gt = useGT();
   const shell = useQuietThreadShell(props.threadRef);
-  const providers = useEnvironmentProviders();
   const instanceId = shell
     ? (shell.runtime?.providerInstanceId ?? shell.modelSelection.instanceId)
     : null;
-  const provider =
+  const provider = useAtomValue(
     shell && instanceId
-      ? (providers.get(shell.environmentId)?.find((entry) => entry.instanceId === instanceId) ??
-        null)
-      : null;
+      ? providersIgnoringCheckedAtAtom(shell.environmentId)
+      : EMPTY_PROVIDERS_ATOM,
+    (providers) =>
+      instanceId ? (providers.find((entry) => entry.instanceId === instanceId) ?? null) : null,
+  );
   const model = shell
     ? provider?.models.find((entry) => entry.slug === shell.modelSelection.model)
     : undefined;

@@ -22,8 +22,10 @@ import { isElectron } from "./env";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
+  subscribeMovedComposerDrafts,
   useComposerDraftStore,
 } from "./composerDraftStore";
+import { environmentCatalog } from "./connection/catalog";
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
@@ -51,7 +53,11 @@ import { environmentShell } from "./state/shell";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
-import { environmentThreadShells, threadEnvironment } from "./state/threads";
+import {
+  environmentThreadShells,
+  installIdleThreadPages,
+  threadEnvironment,
+} from "./state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
@@ -283,6 +289,13 @@ export function startAppServices(): AppRouter {
     shellStateAtom: environmentShell.stateAtom,
     pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
   });
+  subscribeMovedComposerDrafts({
+    registry: appAtomRegistry,
+    threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+    threadRefsAtom: environmentThreadShells.threadRefsAtom,
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+  });
+  installIdleThreadPages();
   startMainAppLocationTracking(router);
   startWorkspaceFocus(router);
   startSshPasswordPromptQueue();

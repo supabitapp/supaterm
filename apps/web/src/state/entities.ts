@@ -4,7 +4,7 @@ import {
   delegatedChildIsWorking,
   threadRuntimeBlocksDone,
 } from "@supaterm/client-runtime/state/models";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
   EnvironmentThread,
@@ -59,8 +59,11 @@ import {
 import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import { msg } from "gt-react";
 import { translatableError } from "@supaterm/client-runtime/errors";
-import { hasAnyThreadSubagents } from "@supaterm/client-runtime/state/thread-subagents";
-import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";
+import {
+  hasAnyThreadSubagents,
+  hasSettledDelegatedChild,
+} from "@supaterm/client-runtime/state/thread-subagents";
+import { quietThreadShellList, threadFamilyRead } from "@supaterm/client-runtime/state/threads";
 import * as Equal from "effect/Equal";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
@@ -721,6 +724,41 @@ export function useDescendantSubagentShells(
 }
 
 const NO_SUBAGENTS_ATOM = Atom.make(false);
+const NO_FAMILY_MOUNT_ATOM = Atom.make(null);
+
+const threadNeedsFamilyAtomFamily = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  return Atom.make((get) =>
+    hasSettledDelegatedChild(get(environmentThreadDetails.quietThreadAtom(ref))?.projection),
+  ).pipe(Atom.withLabel(`web-thread-subagents-needs-family:${key}`));
+});
+
+const threadSubagentFamilyDoneAtomFamily = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  return Atom.make(
+    (get) =>
+      get(threadNeedsFamilyAtomFamily(key)) &&
+      threadFamilyRead(get(threadFamilies.familyAtom(ref.environmentId, ref.threadId))) ===
+        "settled",
+  ).pipe(Atom.withLabel(`web-thread-subagents-family-settled:${key}`));
+});
+
+/**
+ * Whether `ref`'s descendant shells are backed by a settled family read, so a settled delegated
+ * child missing from them was archived or deleted. Mounts the family only while such a child exists.
+ */
+export function useSubagentChildShellsComplete(ref: ScopedThreadRef | null): boolean {
+  const key = ref === null ? null : threadKey(ref);
+  const needsFamily = useAtomValue(
+    key === null ? NO_SUBAGENTS_ATOM : threadNeedsFamilyAtomFamily(key),
+  );
+  useAtomMount(
+    ref === null || !needsFamily
+      ? NO_FAMILY_MOUNT_ATOM
+      : threadFamilies.mountAtom(ref.environmentId, ref.threadId, "subagents"),
+  );
+  return useAtomValue(key === null ? NO_SUBAGENTS_ATOM : threadSubagentFamilyDoneAtomFamily(key));
+}
 
 const threadHasSubagentsAtomFamily = Atom.family((key: string) => {
   const ref = parseThreadKey(key);
@@ -729,12 +767,14 @@ const threadHasSubagentsAtomFamily = Atom.family((key: string) => {
       currentThreadId: ref.threadId,
       projection: get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
       shells: get(environmentThreadShells.descendantSubagentsAtom(ref)),
+      childShellsComplete: get(threadSubagentFamilyDoneAtomFamily(key)),
     }),
   ).pipe(Atom.withLabel(`web-thread-has-subagents:${key}`));
 });
 
 /** Whether the thread's projection or child shells show a subagent; holds while that answer does. */
 export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
+  useSubagentChildShellsComplete(ref);
   return useAtomValue(
     ref === null ? NO_SUBAGENTS_ATOM : threadHasSubagentsAtomFamily(threadKey(ref)),
   );

@@ -216,8 +216,13 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
+  /** On a regular fork of a side chat, the thread that supplied the side chat's context. */
+  sideChatContextThreadId: Schema.optional(ThreadId),
 });
 export type OrchestrationV2AppThreadLineage = typeof OrchestrationV2AppThreadLineage.Type;
+
+export const sideChatContextThreadId = (lineage: OrchestrationV2AppThreadLineage) =>
+  lineage.sideChat === true ? lineage.parentThreadId : (lineage.sideChatContextThreadId ?? null);
 
 /** Subagents and side chats live inside their parent's view, never in thread lists. */
 export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage): boolean =>
@@ -3667,6 +3672,12 @@ export const OrchestrationV2Command = Schema.Union([
     branch: Schema.NullOr(GitRefName),
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
+    reviewPullRequest: Schema.optional(
+      Schema.Struct({
+        ...ThreadPullRequestKey.fields,
+        url: TrimmedNonEmptyString,
+      }),
+    ),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */

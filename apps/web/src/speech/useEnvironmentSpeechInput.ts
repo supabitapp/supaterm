@@ -1,4 +1,5 @@
 import { unlock } from "@anaarsonist/ruido";
+import { useAtomValue } from "@effect/atom-react";
 import {
   cancelEnvironmentSpeechModelDownload,
   downloadEnvironmentSpeechModel,
@@ -7,9 +8,13 @@ import {
   getSpeechModelDownloadOutcome,
   prewarmEnvironmentSpeech,
   selectEnvironmentSpeechModel,
+  speechModelDownloadErrorDetail,
   voiceInputBlocksSubmission,
 } from "@supaterm/client-runtime/voice-input";
-import type { PreparedConnection } from "@supaterm/client-runtime/connection";
+import type {
+  EnvironmentPresentation as BaseEnvironmentPresentation,
+  PreparedConnection,
+} from "@supaterm/client-runtime/connection";
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
@@ -26,6 +31,7 @@ import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { chooseSetupSpeechModel } from "@supaterm/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -34,9 +40,9 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { toastManager } from "../components/ui/toast";
 
 import {
-  useClientSettings,
+  getClientSettings,
+  readEnvironmentSettings,
   useClientSettingsHydrated,
-  useEnvironmentSettings,
 } from "../hooks/useSettings";
 import { useClientHostEnvironmentId, useEnvironment } from "../state/environments";
 import {
@@ -63,6 +69,8 @@ import {
 
 /** A product name, shown untranslated. */
 export const APPLE_SPEECH_LABEL = "Apple Speech";
+
+const NULL_PRESENTATION_ATOM = Atom.make<BaseEnvironmentPresentation | null>(null);
 
 const INITIAL_SETUP = {
   checking: false,
@@ -163,10 +171,13 @@ export function useVoiceTranscriptionDestination() {
   const cloud = grant?.destination.kind === "cloud" ? grant.destination : undefined;
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
-  const supported =
-    environment?.serverConfig?.environment.capabilities[
-      provider ? "cloudVoiceTranscription" : "voiceTranscription"
-    ] === true;
+  const supported = useAtomValue(
+    environmentPresentationAtom,
+    (presentation) =>
+      presentation?.serverConfig?.environment.capabilities[
+        provider ? "cloudVoiceTranscription" : "voiceTranscription"
+      ] === true,
+  );
   const prepared = supported && canDictate ? connection : null;
   const firstRunSetup =
     localHost && connection && supported && !localDenied
@@ -204,21 +215,16 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const grantId = destination.grantId;
   const cloudProvider = destination.cloudProvider;
   const cloudModel = destination.cloudModel;
-  const draftCapabilities = useEnvironment(input.environmentId)?.serverConfig?.environment
-    .capabilities;
+  const draftSupportsCleanup = useAtomValue(
+    environmentPresentations.presentationAtom(input.environmentId),
+    (presentation) => {
+      const capabilities = presentation?.serverConfig?.environment.capabilities;
+      return Boolean(capabilities?.voiceTranscription || capabilities?.cloudVoiceTranscription);
+    },
+  );
   const originatingConnection = Option.getOrNull(usePreparedConnection(input.environmentId));
   const canCleanUp = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
-  const cleanupPrepared =
-    canCleanUp &&
-    (draftCapabilities?.voiceTranscription || draftCapabilities?.cloudVoiceTranscription)
-      ? originatingConnection
-      : null;
-  const clientSettings = useClientSettings();
-  const projectId = input.projectId ?? null;
-  const projectWords = useEnvironmentSettings(
-    input.environmentId,
-    (settings) => resolveProjectSettings(settings, projectId).settings.speechProjectCustomWords,
-  );
+  const cleanupPrepared = canCleanUp && draftSupportsCleanup ? originatingConnection : null;
   const [status, setStatus] = useState<{
     readonly prepared: PreparedConnection;
     readonly value: EnvironmentSpeechStatus | null;
@@ -353,8 +359,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       return {
         environmentId: current.input.environmentId,
         projectName: current.input.projectName ?? null,
-        projectWords: current.projectWords,
-        clientSettings: current.clientSettings,
+        projectWords: resolveProjectSettings(
+          readEnvironmentSettings(current.input.environmentId),
+          current.input.projectId ?? null,
+        ).settings.speechProjectCustomWords,
+        clientSettings: getClientSettings(),
         cleanup: current.input.cleanup !== false,
         cleanupPrepared: current.cleanupPrepared,
         partialText: current.input.partialText !== false,
@@ -436,14 +445,16 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         step: ready ? 1 : current.step,
         error: ready ? null : m(msg("The model is not ready. Try downloading it again.")),
       }));
-    } catch {
+    } catch (error) {
       if (request !== startRequestRef.current) return;
       setSetup((current) => ({
         ...current,
         downloading: false,
-        error: m(
-          msg("Could not download the model. Check this environment's connection and try again."),
-        ),
+        error:
+          speechModelDownloadErrorDetail(error) ??
+          m(
+            msg("Could not download the model. Check this environment's connection and try again."),
+          ),
       }));
     }
   });
@@ -462,7 +473,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       if (request !== startRequestRef.current) return;
       const choice = chooseSetupSpeechModel(catalog?.models ?? [], {
         selectedModelId,
-        intent: latestRef.current.clientSettings.speechLanguage,
+        intent: getClientSettings().speechLanguage,
         preferred: preferredSpeechLanguages(),
         benchmarkTier,
       });

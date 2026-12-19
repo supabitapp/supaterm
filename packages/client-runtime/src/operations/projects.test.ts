@@ -110,6 +110,33 @@ describe("add project shared logic", () => {
     expect(
       normalizePastedCloneUrl("https://alice:example@bitbucket.org/workspace/repo/src/master/"),
     ).toBe("https://alice:example@bitbucket.org/workspace/repo");
+
+    for (const [pageUrl, repositoryUrl] of [
+      [
+        "https://bitbucket.org/workspace/repo/pull-requests/5",
+        "https://bitbucket.org/workspace/repo",
+      ],
+      [
+        "https://bitbucket.org/workspace/repo/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "https://bitbucket.org/workspace/repo",
+      ],
+      [
+        "https://bitbucket.org/workspace/pull-requests",
+        "https://bitbucket.org/workspace/pull-requests",
+      ],
+      ["https://git.cafe/supabitapp/supaterm/pull/3", "https://git.cafe/supabitapp/supaterm"],
+      [
+        "https://git.cafe/supabitapp/supaterm/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "https://git.cafe/supabitapp/supaterm",
+      ],
+      ["https://git.cafe/supabitapp/supaterm/issues/3", "https://git.cafe/supabitapp/supaterm"],
+      [
+        "https://source.tanstack.com/@TanStack/router/pull/3",
+        "https://source.tanstack.com/@TanStack/router",
+      ],
+    ] as const) {
+      expect.soft(normalizePastedCloneUrl(pageUrl)).toBe(repositoryUrl);
+    }
   });
 
   it("derives the clone folder name from any pasted clone URL", () => {

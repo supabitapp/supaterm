@@ -13,6 +13,7 @@ import { CheckIcon, CornerUpRightIcon, ListPlusIcon, PlayIcon } from "@supaterm/
 import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { useSoftwareKeyboardOpen } from "~/hooks/useSoftwareKeyboardOpen";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { composerSendShortcutLabels, type ComposerSendAction } from "../../composer-logic";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -355,14 +356,42 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     ? { onPointerDown: preventPointerFocus }
     : undefined;
   const stop = useComposerStop({ runId, canInterrupt, canOperateThread, onInterrupt, stopRef });
-  const shortcutModifiers = useShortcutModifierState();
+  const isMac = isMacPlatform(navigator.platform);
+  const key = isMac ? "metaKey" : "ctrlKey";
+  const keyboard = useShortcutModifierState()[key];
+  const [pointer, setPointer] = useState<boolean | null>(null);
+
+  // Paste clears shortcut hints for dictation. Over Send, preview what a click would do.
+  const syncPointer: PointerEventHandler<HTMLButtonElement> = (event) => {
+    const override = event[key] === keyboard ? null : event[key];
+    if (override !== pointer) setPointer(override);
+  };
+
+  // Send can be replaced by Stop without a pointerleave or a change to the keyboard snapshot.
+  const watchModifier = useStableCallback((button: HTMLButtonElement | null) => {
+    const view = button?.ownerDocument.defaultView;
+    if (!view) return;
+    const controller = new AbortController();
+    const capture = { capture: true, signal: controller.signal };
+    const clear = () => setPointer(null);
+    const onKey = (event: KeyboardEvent) => {
+      setPointer((current) => (event[key] === current ? current : null));
+    };
+    view.addEventListener("keydown", onKey, capture);
+    view.addEventListener("keyup", onKey, capture);
+    view.addEventListener("paste", clear, capture);
+    view.addEventListener("blur", clear, { signal: controller.signal });
+    return () => {
+      controller.abort();
+      clear();
+    };
+  });
+
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const action = resolveComposerPrimaryAction({
     ...facts,
     stopPhase: stop.phase,
-    alternateModifier: isMacPlatform(navigator.platform)
-      ? shortcutModifiers.metaKey
-      : shortcutModifiers.ctrlKey,
+    alternateModifier: pointer ?? keyboard,
   });
   const disabled = action.busy || action.blocked !== null;
   const stopping = action.stop === "stopping";
@@ -452,6 +481,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     <ComposerSendButton
       type={showResume ? "button" : "submit"}
       {...pointerFocusProps}
+      ref={pointer === null ? undefined : watchModifier}
+      onPointerEnter={syncPointer}
+      onPointerMove={syncPointer}
+      onPointerDownCapture={syncPointer}
+      onPointerLeave={() => setPointer(null)}
       onClick={(event) => {
         if (action.guarded) {
           event.preventDefault();

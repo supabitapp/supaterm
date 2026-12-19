@@ -180,3 +180,21 @@ it("shows a shortcut stop as Stopping without guarding the action that replaces 
   );
   expect(props.onResume).toHaveBeenCalledTimes(1);
 });
+
+it("previews the action the held modifier selects after paste resets shortcut state", async () => {
+  const props = setup();
+  await using screen = await render(<ComposerPrimaryActions {...props} hasSendableContent />);
+  const send = () => screen.getByRole("button", { name: /(Steer|Queue) message/ }).element();
+  const modifier = navigator.platform.toLowerCase().includes("mac") ? "metaKey" : "ctrlKey";
+  const key = modifier === "metaKey" ? "Meta" : "Control";
+
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, [modifier]: true }));
+    window.dispatchEvent(new Event("paste"));
+    send().dispatchEvent(new PointerEvent("pointermove", { bubbles: true, [modifier]: true }));
+  });
+  expect(send()).toHaveAccessibleName("Queue message");
+
+  await act(() => window.dispatchEvent(new KeyboardEvent("keyup", { key })));
+  expect(send()).toHaveAccessibleName("Steer message");
+});

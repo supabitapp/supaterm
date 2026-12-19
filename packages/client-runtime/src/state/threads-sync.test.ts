@@ -21,10 +21,12 @@ import {
 } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -47,6 +49,7 @@ import {
 } from "../connection/model.ts";
 import { recordServerClock, toServerClock } from "../clock.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
+import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
 import {
@@ -58,7 +61,9 @@ import { v2Now, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.t
 import { onThreadRequestsResolved, type ThreadRequestsResolved } from "./threadRequests.ts";
 import { MAX_AUTO_CONTINUE_HISTORY_PAGES } from "./threadHistoryMerge.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
-import { makeEnvironmentThreadState } from "./environmentThreads.ts";
+import * as EnvironmentThreads from "./environmentThreads.ts";
+import { makeEnvironmentThreadState, saveLatestThreadPage } from "./environmentThreads.ts";
+import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "./threadRetention.ts";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
@@ -162,6 +167,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
   const lastAcceptCompactTurnItems = yield* Ref.make<true | undefined>(undefined);
   const wakeups = yield* PubSub.unbounded<ConnectionWakeups.ConnectionWakeup>();
   const savedThreads = yield* Ref.make<ReadonlyArray<OrchestrationV2ThreadDetailSnapshot>>([]);
+  const backgroundSaves = yield* Ref.make<ReadonlyArray<OrchestrationV2ThreadDetailSnapshot>>([]);
   const removedThreads = yield* Ref.make<ReadonlyArray<ThreadId>>([]);
   const supervisorState = yield* SubscriptionRef.make<SupervisorConnectionState>(
     AVAILABLE_CONNECTION_STATE,
@@ -262,6 +268,10 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
       Ref.update(savedThreads, (current) => [...current, thread]).pipe(
         Effect.andThen(options?.saveThread?.(environmentId, thread) ?? Effect.void),
       ),
+    saveThreadIfNewer: (_environmentId, thread, wanted) =>
+      wanted()
+        ? Ref.update(backgroundSaves, (current) => [...current, thread]).pipe(Effect.as(true))
+        : Effect.succeed(false),
     removeThread: (environmentId, threadId) =>
       Ref.update(removedThreads, (current) => [...current, threadId]).pipe(
         Effect.andThen(options?.removeThread?.(environmentId, threadId) ?? Effect.void),
@@ -324,6 +334,35 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
         range,
       ),
     reconcilePendingWork: historyController.reconcilePendingWork(TARGET.environmentId, THREAD_ID),
+    saveLatestThreadPage: (unheld: () => boolean) =>
+      saveLatestThreadPage(THREAD_ID, unheld, { cache, snapshotLoader, historyGap: false }).pipe(
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      ),
+    /** The service over this harness's connection, as the one registered environment. */
+    threads: Effect.gen(function* () {
+      const entries = yield* SubscriptionRef.make(new Map([[TARGET.environmentId, {}]]));
+      const registry = {
+        entries,
+        run: (_environmentId: EnvironmentId, effect: Effect.Effect<unknown>) =>
+          Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+        followStream: (_environmentId: EnvironmentId, stream: Stream.Stream<unknown>) =>
+          Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"];
+      const context = yield* Layer.build(
+        EnvironmentThreads.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry),
+              Layer.succeed(Persistence.EnvironmentCacheStore, cache),
+              Layer.succeed(ThreadSnapshotLoader.ThreadSnapshotLoader, snapshotLoader),
+              Layer.succeed(ThreadHistoryController.ThreadHistoryController, historyController),
+            ),
+          ),
+        ),
+      );
+      return Context.get(context, EnvironmentThreads.EnvironmentThreads);
+    }),
+    backgroundSaves,
     inputs,
     observed,
     latest,
@@ -2238,6 +2277,59 @@ describe("EnvironmentThreads", () => {
         expect(yield* Ref.get(resumed.loaderCalls)).toBe(1);
         expect(yield* SubscriptionRef.get(resumed.subscriptionCount)).toBe(expectedSubscriptions);
       }),
+  );
+
+  it.effect("saves a finished thread's latest page only while nothing holds the thread", () =>
+    Effect.gen(function* () {
+      const latestPage: ThreadSnapshotLoadResult = {
+        _tag: "present",
+        snapshot: {
+          snapshotSequence: 11,
+          projection: {
+            ...BASE_PROJECTION,
+            thread: { ...BASE_PROJECTION.thread, title: "Latest page" },
+          },
+        },
+        history: { historyCursor: "opaque-cursor", hasMoreHistory: true },
+      };
+      const harness = yield* makeHarness({ socketSnapshots: true, httpSnapshot: latestPage });
+      yield* awaitSubscriptionCount(harness, 1);
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      const threads = yield* harness.threads;
+
+      // Reading the thread leaves a resume snapshot that the next open paints from.
+      yield* threads.changes(ref).pipe(
+        Stream.filter((value) => value.status === "live"),
+        Stream.runHead,
+      );
+      const subscriptions = yield* SubscriptionRef.get(harness.subscriptionCount);
+      const loads = yield* Ref.get(harness.loaderCalls);
+      yield* threads.saveLatestPage(ref);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(loads);
+
+      yield* TestClock.adjust(THREAD_SNAPSHOT_IDLE_TTL_MS + 1);
+      yield* threads.saveLatestPage(ref);
+      expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(subscriptions);
+      expect(yield* Ref.get(harness.backgroundSaves)).toMatchObject([
+        {
+          snapshotSequence: 11,
+          historyCursor: "opaque-cursor",
+          hasMoreHistory: true,
+          projection: { thread: { title: "Latest page" } },
+        },
+      ]);
+
+      // A reader that opens while the page is on its way keeps the saved copy to itself.
+      yield* harness.saveLatestThreadPage(() => false);
+      expect(yield* Ref.get(harness.backgroundSaves)).toHaveLength(1);
+
+      // A server that does not page snapshots would answer with the whole thread.
+      const unpaged = yield* makeHarness({ httpSnapshot: latestPage, completionMarker: true });
+      yield* awaitSubscriptionCount(unpaged, 1);
+      const unpagedLoads = yield* Ref.get(unpaged.loaderCalls);
+      yield* unpaged.saveLatestThreadPage(() => true);
+      expect(yield* Ref.get(unpaged.loaderCalls)).toBe(unpagedLoads);
+    }),
   );
 
   it.effect("falls back to the socket when the HTTP snapshot is only unavailable", () =>

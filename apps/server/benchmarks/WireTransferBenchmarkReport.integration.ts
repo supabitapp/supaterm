@@ -47,6 +47,7 @@ const WIRE_SCENARIO_IDS = [
   "command-output-stream",
   "ws-control-and-activity-tx",
   "shell-resume-check",
+  "config-reconnect-unchanged",
   "resume-idle-thread",
   "resume-short-turn",
   "terminal-burst-and-reattach",

@@ -43,7 +43,7 @@ import {
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 import { projectForPullRequest } from "../../../pullRequest/pullRequestSyncKey.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
-import { reviewPositionInPatch } from "../../../pullRequest/pullRequestReviewPosition.ts";
+import { reviewPositionsInPatch } from "../../../pullRequest/pullRequestReviewPosition.ts";
 import {
   normalizeThreadPullRequestKey,
   resolveThreadPullRequestChains,
@@ -186,6 +186,8 @@ function conversationPage(
 
 function checksSummary(checks: ReadonlyArray<PullRequestCheck>) {
   let passed = 0;
+  let skipped = 0;
+  let neutral = 0;
   let pending = 0;
   let incomplete = false;
   const failed: Array<string> = [];
@@ -193,9 +195,18 @@ function checksSummary(checks: ReadonlyArray<PullRequestCheck>) {
     if (check.placeholder === true) incomplete = true;
     else if (check.status === "failure" || check.status === "cancelled") failed.push(check.name);
     else if (check.status === "pending" || check.status === "action-required") pending += 1;
-    else passed += 1;
+    else if (check.status === "skipped") skipped += 1;
+    else if (check.status === "neutral") neutral += 1;
+    else if (check.status === "success") passed += 1;
   }
-  return { passed, pending, failed, ...(incomplete ? { incomplete: true as const } : {}) };
+  return {
+    passed,
+    pending,
+    failed,
+    ...(skipped > 0 ? { skipped } : {}),
+    ...(neutral > 0 ? { neutral } : {}),
+    ...(incomplete ? { incomplete: true as const } : {}),
+  };
 }
 
 function entryOf(
@@ -384,11 +395,12 @@ const make = Effect.gen(function* () {
       | typeof PullRequestListFailedError
       | typeof PullRequestForgeError,
     requested: ThreadId | undefined,
+    acceptsThreadId = true,
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
     const threadId = requested ?? scope.thread?.threadId;
     if (threadId === undefined) {
-      return yield* new PullRequestThreadRequiredError();
+      return yield* new PullRequestThreadRequiredError({ acceptsThreadId });
     }
     const thread = yield* engine.getThreadShell(threadId).pipe(
       Effect.map(Option.fromNullishOr),
@@ -452,7 +464,9 @@ const make = Effect.gen(function* () {
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
     const threadId = input.threadId ?? scope.thread?.threadId;
-    if (threadId === undefined) return yield* new PullRequestThreadRequiredError();
+    if (threadId === undefined) {
+      return yield* new PullRequestThreadRequiredError({ acceptsThreadId: true });
+    }
     return yield* watches
       .setWatching({ threadId, target: input, watching, until: input.until })
       .pipe(
@@ -616,13 +630,15 @@ const make = Effect.gen(function* () {
       const diff = yield* pullRequests
         .diff({ ...ref, ...(cursor === undefined ? {} : { cursor }) })
         .pipe(Effect.mapError(forgeFailure));
-      for (const comment of unplaced()) {
+      const pending = unplaced();
+      const locate = reviewPositionsInPatch(diff.patch, pending);
+      for (const comment of pending) {
         const side = comment.side ?? "new";
-        const end = reviewPositionInPatch(diff.patch, comment.path, comment.line, side);
+        const end = locate(comment.path, comment.line, side);
         const start =
           comment.startLine === undefined
             ? undefined
-            : reviewPositionInPatch(diff.patch, comment.path, comment.startLine, side);
+            : locate(comment.path, comment.startLine, side);
         if (end !== null) lineShown.add(comment);
         if (end === null || start === null) continue;
         placed.set(comment, {
@@ -651,7 +667,7 @@ const make = Effect.gen(function* () {
 
   /** The thread's checkout, its project, and the PR the input names (default: the branch's). */
   const locate = Effect.fn("PullRequestsToolkit.locate")(function* (input: ThreadPullRequestInput) {
-    const thread = yield* requireThread(PullRequestForgeError, undefined);
+    const thread = yield* requireThread(PullRequestForgeError, undefined, false);
     const project = yield* projectOf(thread, PullRequestForgeError);
     if (project === undefined) {
       return yield* new PullRequestProjectNotFoundError({ repository: input.repository ?? "" });
@@ -1238,7 +1254,7 @@ const make = Effect.gen(function* () {
     ),
     pull_request_list: McpToolAccess.reads((input) =>
       Effect.gen(function* () {
-        const thread = yield* requireThread(PullRequestForgeError, undefined);
+        const thread = yield* requireThread(PullRequestForgeError, undefined, false);
         const listed = yield* pullRequests
           .list({
             projectId: thread.projectId,
@@ -1279,7 +1295,7 @@ const make = Effect.gen(function* () {
     ),
     pull_request_create: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
-        const thread = yield* requireThread(PullRequestForgeError, undefined);
+        const thread = yield* requireThread(PullRequestForgeError, undefined, false);
         const project = yield* projectOf(thread, PullRequestForgeError);
         if (project === undefined) {
           return yield* new PullRequestProjectNotFoundError({ repository: "" });

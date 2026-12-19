@@ -238,8 +238,16 @@ if (code.some((file) => file.startsWith("packages/client-runtime/testkit/") && !
   );
 }
 const listings = new Map<string, ReadonlyArray<string>>();
-for (const file of code) {
+const presentCode = new Set(code);
+const deletedSources = files.filter(
+  (file) => CODE.test(file) && !TEST.test(file) && !presentCode.has(file),
+);
+for (const file of [...code, ...deletedSources]) {
   const dir = NodePath.dirname(file);
+  if (!presentCode.has(file) && !listings.has(dir)) {
+    if (!NodeFS.statSync(NodePath.join(root, dir), { throwIfNoEntry: false })?.isDirectory())
+      continue;
+  }
   const prefix = `${NodePath.basename(file).replace(CODE, "")}.`;
   const entries = listings.get(dir) ?? NodeFS.readdirSync(NodePath.join(root, dir));
   listings.set(dir, entries);

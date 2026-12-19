@@ -173,7 +173,6 @@ import {
 } from "./timelineDisclosure";
 import type { HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
-import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
 import { useClientSettings } from "../../hooks/useSettings";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -1046,6 +1045,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const turnFoldRunIdOf = (entryId: string) =>
     (findFoldRunIds ?? timelineTurnFoldRunIdsByEntryId(foldLookupInput, m)).get(entryId);
+  const [timelineScrollNode, setTimelineScrollNode] = useState<HTMLElement | null>(null);
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,
@@ -1470,6 +1470,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     listRef.current = list;
     const scrollNode: HTMLElement | null = list?.getScrollableNode() ?? null;
     registerTimeline?.(scrollNode);
+    setTimelineScrollNode(scrollNode);
     const viewport = scrollNode
       ? attachTimelineViewport(scrollNode, {
           isInputOwner: isPaneInputOwner,
@@ -1513,6 +1514,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       resizePin.reset();
       listRef.current = null;
       registerTimeline?.(null);
+      setTimelineScrollNode(null);
     };
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mirrors end-follow permission into a ref read by the disclosure settle callback
@@ -1729,11 +1731,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     },
   }));
 
-  const forwardMinimapWheel = (event: WheelEvent) => {
-    const scrollNode = listRef.current?.getScrollableNode();
-    if (scrollNode) forwardWheelToTimeline(event, scrollNode);
-  };
-
   if (loadingTimeline && !listMounted) {
     return <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />;
   }
@@ -1782,7 +1779,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           <TimelineDisclosureContext value={onDisclosureToggle}>
             <TooltipScrollDismissArea
               ref={attachTimelineViewportElement}
-              className="relative h-full min-h-0"
+              className="relative h-full min-h-0 @container-size"
               data-assistant-citation-viewport="true"
               // Scopes the find ::highlight rules in index.css to a timeline that is searching.
               data-thread-find-highlights={findActive ? "" : undefined}
@@ -1854,21 +1851,23 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />
                 </div>
               ) : null}
-              <TimelineMinimap
-                items={minimapItems}
-                gutter={minimapGutter}
-                position={minimapPosition}
-                stripMap={minimapStripMap}
-                onWheel={forwardMinimapWheel}
-                onSelect={(item) => {
-                  if (item.pin) {
-                    onJumpToPinnedMessage(item.pin);
-                  } else {
-                    scrollToMinimapTurn(item);
-                  }
-                }}
-                onStep={scrollToMinimapTurn}
-              />
+              {timelineScrollNode ? (
+                <TimelineMinimap
+                  items={minimapItems}
+                  gutter={minimapGutter}
+                  position={minimapPosition}
+                  stripMap={minimapStripMap}
+                  scrollNode={timelineScrollNode}
+                  onSelect={(item) => {
+                    if (item.pin) {
+                      onJumpToPinnedMessage(item.pin);
+                    } else {
+                      scrollToMinimapTurn(item);
+                    }
+                  }}
+                  onStep={scrollToMinimapTurn}
+                />
+              ) : null}
             </TooltipScrollDismissArea>
           </TimelineDisclosureContext>
         </TimelineRowActivityCtx>
@@ -2153,19 +2152,17 @@ function ContextCompactionTimelineRow({
     <>
       {row.tokenCounts ? (
         <>
-          {row.title ? (
+          {row.title ?? <T>Context compacted</T>}{" "}
+          <span className="ml-1 text-muted-foreground text-xs tabular-nums">
             <T>
-              <Var>{row.title}</Var> <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="mx-1 inline size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
+              (<Var>{row.tokenCounts.before}</Var>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="mx-0.5 inline size-3 align-[-0.125em]"
+              />
+              <Var>{row.tokenCounts.after}</Var> tokens)
             </T>
-          ) : (
-            <T>
-              Context compacted <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="mx-1 inline size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
-            </T>
-          )}
+          </span>
         </>
       ) : (
         label

@@ -6,7 +6,11 @@ import {
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { CloudSpeechError, SPEECH_STREAM_PATH } from "@supaterm/contracts";
+import {
+  CloudSpeechError,
+  EnvironmentInternalError,
+  SPEECH_STREAM_PATH,
+} from "@supaterm/contracts";
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
@@ -27,6 +31,7 @@ import { executeAuthenticatedEnvironmentHttpRequest } from "../state/environment
 import { VoiceTranscriptionError } from "./transcription.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
+const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
 const isCloudSpeechError = Schema.is(CloudSpeechError);
 type EnvironmentApiClient<G extends "voice" | "auth"> = Effect.Success<
   ReturnType<typeof makeEnvironmentHttpApiGroupClient<G>>
@@ -401,3 +406,9 @@ export const unloadEnvironmentSpeechModel = (prepared: PreparedConnection) =>
       return client.unloadModel({ headers });
     },
   });
+
+/** A server-supplied reason a model download failed, when safe to show directly. */
+export const speechModelDownloadErrorDetail = (error: unknown) => {
+  const detail = isEnvironmentInternalError(error) ? error.detail?.trim() : undefined;
+  return detail || undefined;
+};

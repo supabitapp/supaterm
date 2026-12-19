@@ -10,6 +10,7 @@ import {
   linkEnvironmentSpeechModels,
   removeEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
+  speechModelDownloadErrorDetail,
   unloadEnvironmentSpeechModel,
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
@@ -154,10 +155,12 @@ import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
 import { AdvancedSettings } from "./AdvancedSettings";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingsInertControl,
   SettingsPageContainer,
   SettingsRow,
   SettingsSearchTarget,
   SettingsSection,
+  useSettingsControlLock,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
@@ -522,6 +525,17 @@ function DictionaryEditor(props: {
   );
 }
 
+/** Device-saved editor content, locked with the reason its row shows while a project is selected. */
+function DeviceEditorLock({ children }: { children: ReactNode }) {
+  const { reason } = useSettingsControlLock({ devicePreference: true });
+  if (reason === undefined) return children;
+  return (
+    <SettingsInertControl reason={reason} className="block w-full">
+      {children}
+    </SettingsInertControl>
+  );
+}
+
 /** Vocabulary stored on the environment with the project, read by everyone who dictates there. */
 function ProjectDictionaryRow() {
   const setting = useSearchableSetting();
@@ -773,6 +787,9 @@ function useVoiceModels(prepared: PreparedConnection | null) {
             error instanceof Error
               ? (thrownErrorMessage(error, m) ?? error.message)
               : String(error),
+          ...(speechModelDownloadErrorDetail(error) !== undefined
+            ? { data: { fullDescription: true } }
+            : {}),
         });
     }
     if (current === epoch.current) {
@@ -1724,6 +1741,7 @@ export function VoiceSettingsPanel() {
         {languageAvailable && (
           <SettingsRow
             {...setting("speech-language")}
+            devicePreference
             title={gt`Language`}
             control={
               <SpeechLanguageSelect
@@ -1887,11 +1905,13 @@ export function VoiceSettingsPanel() {
       <SettingsSection id="voice-dictionary" title={gt`Dictionary`}>
         <SettingsRow {...setting("speech-dictionary")} title={gt`Your dictionary`}>
           <div className="mt-3 pb-2">
-            <DictionaryEditor
-              label={gt`dictionary`}
-              words={settings.speechCustomWords}
-              onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
-            />
+            <DeviceEditorLock>
+              <DictionaryEditor
+                label={gt`dictionary`}
+                words={settings.speechCustomWords}
+                onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
+              />
+            </DeviceEditorLock>
           </div>
         </SettingsRow>
         <ProjectDictionaryRow />
@@ -1900,6 +1920,7 @@ export function VoiceSettingsPanel() {
       <SettingsSection id={setting("speech-post-processing").id} title={gt`Cleanup`}>
         <SettingsRow
           title={gt`Clean up transcripts`}
+          devicePreference
           control={
             <SettingsSwitch
               aria-label={gt`Clean up transcripts`}

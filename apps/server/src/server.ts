@@ -1088,7 +1088,9 @@ const layerMakeServer = Layer.unwrap(
           }),
         ).pipe(Layer.provide([DatabaseMaintenance.layer, layerLauncher])),
       ),
-      Layer.provideMerge(layerHttpServer),
+      Layer.provideMerge(
+        Layer.merge(layerHttpServer, ServiceLauncherClient.layerReportTrialMigrations),
+      ),
       Layer.provide(DatabaseMigrationProgress.layer),
       Layer.provide(layerApplicationObservability),
       Layer.provideMerge(FetchHttpClient.layer),

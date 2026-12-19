@@ -24,6 +24,7 @@ import { openMovedThread } from "../lib/sideThreadNavigation";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { ThreadTimelineLoading } from "./chat/ThreadTimelineLoading";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
+import { WorkspacePageHeader } from "./WorkspacePageHeader";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { isPaneInputOwner } from "../chatPanes/paneScope";
@@ -32,6 +33,7 @@ import {
   resolveDraftPromotionNavigationTarget,
   useComposerDraftStore,
 } from "../composerDraftStore";
+import { isElectron } from "../env";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -337,7 +339,12 @@ export function ThreadRouteView({
       );
     }
   } else if (poppedOut) {
-    view = <PoppedOutThreadState threadRef={target.threadRef} />;
+    view = (
+      <>
+        {isElectron ? <WorkspacePageHeader electron /> : null}
+        <PoppedOutThreadState threadRef={target.threadRef} />
+      </>
+    );
   } else if (showServerThread) {
     view = (
       <ChatView

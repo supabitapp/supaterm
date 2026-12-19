@@ -117,6 +117,25 @@ export function supatermAcpPromptWithInstructions(input: {
   return `<supaterm_instructions>\n${instructions.join("\n\n")}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
+const SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE =
+  /^<supaterm(?:_orchestration)?_instructions>[\s\S]*?<\/supaterm(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
+// buildRuntimeInstructions' block always opens with this and is always the prompt's last block.
+const SUPATERM_RUNTIME_INSTRUCTIONS =
+  /^\s*<runtime_info>In case you're asked: you are running in Supaterm/;
+
+/** Whether text opens like Supaterm's prompt envelope, before its end has been seen. */
+export function startsWithSupatermPromptInstructions(text: string): boolean {
+  return /^<supaterm(?:_orchestration)?_instructions>/.test(text);
+}
+
+/** Unwraps Supaterm's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
+export function stripSupatermPromptInstructions(text: string): string {
+  if (SUPATERM_RUNTIME_INSTRUCTIONS.test(text)) return "";
+  const match = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
+  if (match === null) return text;
+  return match[1] ?? match[2] ?? "";
+}
+
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>
   SUPATERM_ORCHESTRATION_INSTRUCTIONS +
   (hasBrowserTools ? `\n${SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : "") +

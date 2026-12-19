@@ -616,6 +616,10 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             h.profileDirectory,
             "--app-data-dir",
             "antigravity-acp",
+            "--log-file",
+            expect.stringMatching(
+              /[/\\]antigravity-acp[/\\]log[/\\]acp-server-supaterm-[^/\\]+\.log$/,
+            ),
           ]);
           expect(
             (yield* h.readRequests)

@@ -15,6 +15,7 @@ import {
   PullRequestRoutingResult,
   PullRequestStack,
   PullRequestSummary,
+  PullRequestUnavailableError,
   SourceControlProviderKind,
   WS_METHODS,
   type EnvironmentId,
@@ -110,6 +111,7 @@ const enc = {
   issueLinkedThreads: Schema.encodeSync(IssueLinkedThreadsResult),
   refreshSignal: Schema.encodeSync(PullRequestRefreshSignal),
   prError: Schema.encodeSync(PullRequestOperationError),
+  prUnavailable: Schema.encodeSync(PullRequestUnavailableError),
 };
 const decodeSubmitReview = Schema.decodeUnknownSync(PullRequestSubmitReviewInput);
 const decodeJsonUnknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -321,6 +323,7 @@ const defaultHostConfig = (traceLabel: string) => {
     stack: null as PullRequestStack | null,
     labelCandidates: { candidates: [], truncated: false } as PullRequestLabelCandidateList,
     unsupportedRouting: false,
+    providerUnsupportedRouting: false,
     failSummary: null as PullRequestOperationError | null,
     failMutation: null as PullRequestOperationError | null,
     failRunActionOnExpectedAccountId: null as {
@@ -647,6 +650,15 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
             socket.sendExitDie(
               request.id,
               `Unknown request tag: ${WS_METHODS.pullRequestsRouting}`,
+            );
+            return;
+          }
+          if (cfg.providerUnsupportedRouting) {
+            socket.sendExitFail(
+              request.id,
+              enc.prUnavailable(
+                new PullRequestUnavailableError({ reason: "provider-unsupported" }),
+              ),
             );
             return;
           }

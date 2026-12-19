@@ -30,6 +30,7 @@ export {
   getEnvironmentSpeechStreamUrl,
   getSpeechModelDownloadOutcome,
   installEnvironmentSpeechModel,
+  speechModelDownloadErrorDetail,
   linkEnvironmentSpeechModels,
   postProcessEnvironmentTranscript,
   removeEnvironmentSpeechModel,

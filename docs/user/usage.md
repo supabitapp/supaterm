@@ -17,6 +17,20 @@ Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and 
 - **Host identity**: The server saves its usage identity in `<Supaterm home>/usage-host-id`, so a recreated container keeps it when Supaterm home is persisted. Set `SUPATERM_HOST_ID` to choose it explicitly.
 - **Exclusions**: Text generation (thread titles, branch names, commit messages, pull request text, and review guides) is not counted for Codex or Claude Code 2.0.63 and newer, because those runs save no session history.
 
+## Read usage from the CLI
+
+Run these commands on the machine hosting your Supaterm server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/supaterm-home` or `SUPATERM_HOME` to select another local server.
+
+```sh
+supaterm usage limits
+supaterm usage tokens
+supaterm usage cost --since 2026-09-01 --until 2026-09-26
+```
+
+`limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
+
+`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. Check `unpricedRecords` for records with no known price and `accessRequests` for providers awaiting usage access in the app.
+
 ## Custom model prices and filtering
 
 - **Custom prices and model mapping**: On web or desktop, open the environment dropdown on **Usage** and choose **Model prices**, or select an unpriced model under **Breakdown** and choose **Set price**. Enter USD per million input and output tokens; cache read and write rates use the input rate when blank. Set **Map to** to count a preview or alias model ID under a target model. **Apply to** chooses which environments get the change, and **Retry failed saves** finishes it on environments that were offline.

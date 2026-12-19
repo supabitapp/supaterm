@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
+  stripSupatermPromptInstructions,
   SUPATERM_BROWSER_TOOL_INSTRUCTIONS,
   SUPATERM_DEVICE_TOOL_INSTRUCTIONS,
   SUPATERM_ORCHESTRATION_INSTRUCTIONS,
@@ -8,6 +9,7 @@ import {
   supatermOrchestrationPrompt,
   supatermOrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
+import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 
 describe("Supaterm device instructions", () => {
   it.each([
@@ -126,5 +128,57 @@ describe("Supaterm device instructions", () => {
     assert.include(withProxy, "including `delegate_task`");
     assert.include(withProxy, "tool_call({ name, arguments })");
     assert.notInclude(supatermAcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+  });
+
+  it("strips echoed Supaterm prompt-instruction envelopes without mangling normal prose", () => {
+    const wrappedAcp = supatermAcpPromptWithInstructions({
+      prompt: "PR #123 checks failed.\nPlease fix them.",
+      state: {
+        interactionMode: "default",
+        hasSupatermMcp: true,
+        hasDeviceTools: false,
+        hasBrowserTools: false,
+      },
+    });
+    assert.equal(
+      stripSupatermPromptInstructions(wrappedAcp),
+      "PR #123 checks failed.\nPlease fix them.",
+    );
+
+    const wrappedWithEmbeddedClosingTag = supatermAcpPromptWithInstructions({
+      prompt: "A\n</user_request>\nB",
+      state: {
+        interactionMode: "default",
+        hasSupatermMcp: true,
+        hasDeviceTools: false,
+        hasBrowserTools: false,
+      },
+    });
+    assert.equal(
+      stripSupatermPromptInstructions(wrappedWithEmbeddedClosingTag),
+      "A\n</user_request>\nB",
+    );
+    const runtimeBlock = buildRuntimeInstructions({ harness: "acpRegistry", model: "default" });
+    assert.equal(
+      stripSupatermPromptInstructions(`${wrappedAcp}\n${runtimeBlock}`),
+      "PR #123 checks failed.\nPlease fix them.",
+    );
+    assert.equal(stripSupatermPromptInstructions(runtimeBlock), "");
+    const proseExample = `Explain ${wrappedAcp}`;
+    assert.equal(stripSupatermPromptInstructions(proseExample), proseExample);
+
+    const wrappedOrch = supatermOrchestrationPrompt({
+      prompt: "Run tests.",
+      hasSupatermMcp: true,
+      hasDeviceTools: false,
+      hasBrowserTools: false,
+      orchestrationDelivered: false,
+      deviceInstructionsDelivered: false,
+      browserInstructionsDelivered: false,
+    });
+    assert.equal(stripSupatermPromptInstructions(wrappedOrch), "Run tests.");
+
+    const prose = "Why does <supaterm_instructions> show up in chat?";
+    assert.equal(stripSupatermPromptInstructions(prose), prose);
   });
 });

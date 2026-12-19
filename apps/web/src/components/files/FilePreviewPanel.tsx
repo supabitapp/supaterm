@@ -71,6 +71,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -186,6 +187,11 @@ interface FilePreviewPanelProps {
   projectName: string;
   relativePath: string | null;
   attachment?: ChatFileAttachment;
+  /**
+   * Workspace documents whose previews stay mounted while the panel shows another file, in a
+   * stable order. The right panel keeps the Office documents of its recent tabs this way.
+   */
+  keptDocumentPaths?: ReadonlyArray<string> | undefined;
   onAttachFile?: AttachPreviewFile | undefined;
   threadRef: ScopedThreadRef;
   composerDraftTarget: ScopedThreadRef | DraftId;
@@ -632,6 +638,45 @@ function WorkspaceBinaryFilePreview(props: {
       origin={gt({ context: "label for a file opened from the workspace" })`File`}
       actionsTarget={props.actionsTarget}
     />
+  );
+}
+
+/**
+ * A document preview that stays mounted, at the size it had, while the panel shows another
+ * file. Hidden, it keeps the revision it last showed, so it reloads only once it is read again.
+ */
+function KeptWorkspaceDocument(props: {
+  readonly shown: boolean;
+  readonly workspaceMutationId: string | null;
+  readonly refreshRevision: number;
+  readonly children: (revision: {
+    readonly workspaceMutationId: string | null;
+    readonly refreshRevision: number;
+  }) => ReactNode;
+}) {
+  const live = {
+    workspaceMutationId: props.workspaceMutationId,
+    refreshRevision: props.refreshRevision,
+  };
+  const [latest, setLatest] = useState(live);
+  if (
+    props.shown &&
+    (latest.workspaceMutationId !== live.workspaceMutationId ||
+      latest.refreshRevision !== live.refreshRevision)
+  ) {
+    setLatest(live);
+  }
+  return (
+    <div
+      inert={!props.shown}
+      className={
+        props.shown
+          ? "contents"
+          : "pointer-events-none invisible absolute inset-0 flex flex-col overflow-hidden"
+      }
+    >
+      {props.children(props.shown ? live : latest)}
+    </div>
   );
 }
 
@@ -1490,6 +1535,7 @@ function FilePreviewPanelContent({
   projectName,
   relativePath: requestedPath,
   attachment,
+  keptDocumentPaths,
   onAttachFile,
   threadRef,
   composerDraftTarget,
@@ -1976,6 +2022,8 @@ function FilePreviewPanelContent({
         ]
       : []),
   ];
+  const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
+  const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
@@ -2073,6 +2121,35 @@ function FilePreviewPanelContent({
         showExplorer={showExplorer}
         content={
           <>
+            {keptDocuments.map((path) => {
+              const shown = path === previewPath;
+              return (
+                <KeptWorkspaceDocument
+                  key={path}
+                  shown={shown}
+                  workspaceMutationId={workspaceMutationId}
+                  refreshRevision={fileRefreshRevision}
+                >
+                  {(revision) => (
+                    <WorkspaceDocumentPreview
+                      key={`${environmentId}:${threadRef.threadId}:${resolvePathLinkTarget(path, cwd)}`}
+                      environmentId={environmentId}
+                      threadRef={threadRef}
+                      draft={draft}
+                      document
+                      sourceOnly={false}
+                      absolutePath={resolvePathLinkTarget(path, cwd)}
+                      workspaceRoot={cwd}
+                      name={path.split(/[\\/]/).at(-1) || path}
+                      workspaceMutationId={revision.workspaceMutationId}
+                      refreshRevision={revision.refreshRevision}
+                      // Only the shown document draws its actions in the panel's header.
+                      actionsTarget={showsHeader ? (shown ? documentActionsSlot : null) : undefined}
+                    />
+                  )}
+                </KeptWorkspaceDocument>
+              );
+            })}
             {mayOpenEditor ? (
               // Panel focus lands here and passes to the editor once it attaches. sr-only keeps the
               // 1px box workspace focus needs, and clips it so clicks in the file never reach it.
@@ -2087,7 +2164,7 @@ function FilePreviewPanelContent({
                 onFocus={() => queueMicrotask(focusEditorFromContent)}
               />
             ) : null}
-            {isFolder ? null : relativePath && attachment ? (
+            {isFolder || showsKeptDocument ? null : relativePath && attachment ? (
               <AttachmentFilePreview
                 key={`${environmentId}:${attachment.id}`}
                 name={attachment.name}

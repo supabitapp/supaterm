@@ -1,6 +1,9 @@
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
-import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import {
+  threadCanChangeProject,
+  threadCanStartHandoff,
+} from "@supaterm/client-runtime/state/peerLinks";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 
@@ -496,8 +499,7 @@ function PaletteContent(
       if (
         canMoveWorkspace &&
         activeThread != null &&
-        activeThread.lineage.relationshipToParent !== "subagent" &&
-        threadCanStartHandoff(activeThread.handoff) &&
+        threadCanChangeProject(activeThread) &&
         threadRuntimeCanArchive(activeThread.runtime)
       ) {
         actions.push({

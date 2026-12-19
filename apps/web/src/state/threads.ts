@@ -9,17 +9,20 @@ import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
+  startIdleThreadPageSaver,
   createOptimisticMessagePins,
   createRunningThreadKeepAliveAtom,
   createOlderDoneThreadAtoms,
 } from "@supaterm/client-runtime/state/threads";
 import { isBranchPullRequestLinkedElsewhere } from "@supaterm/client-runtime/thread-pull-requests";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { withOptimisticThreadCreations } from "@supaterm/client-runtime/state/thread-creation";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { directThreadEnvironment, threadFamilies } from "./threadCommands";
@@ -139,3 +142,17 @@ export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
 });
+
+/** Saves each listed thread's latest page as it stops working, whatever screen shows. */
+export const installIdleThreadPages = () =>
+  startIdleThreadPageSaver({
+    registry: appAtomRegistry,
+    threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
+    save: ({ environmentId, threadId }) =>
+      void runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.saveLatestPage,
+        { environmentId, input: { threadId } },
+        { reportFailure: false },
+      ),
+  });

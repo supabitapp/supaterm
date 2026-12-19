@@ -140,6 +140,7 @@ function threadOwnsPullRequest(thread: ProjectionStore.ProjectionDoneCandidate) 
   return (link: DonePullRequestLink) =>
     link.source === "created" ||
     link.source === "manual" ||
+    link.reviewTarget === true ||
     (branch != null && threadPullRequestKeysEqual(link, branch));
 }
 

@@ -28,6 +28,7 @@ import type { serveCommand, startCommand } from "./cli/serverCommand.ts";
 import { sharedServerCommandFlags } from "./cli/serverFlags.ts";
 import type { serviceCommand } from "./cli/service.ts";
 import type { servicePreflightCommand } from "./cli/servicePreflight.ts";
+import type { usageCommand } from "./cli/usage.ts";
 import type { settingsCommand } from "./cli/settings.ts";
 import type { speechWorkerCommand } from "./cli/speechWorker.ts";
 import type { sshHelperCommand } from "./cli/sshHelper.ts";
@@ -111,6 +112,7 @@ type LoadedCliSubcommand =
   | typeof policyCommand
   | typeof triageCommand
   | typeof relayClientCommand
+  | typeof usageCommand
   | typeof settingsCommand;
 
 type CliSubcommand = LoadedCliSubcommand | ReturnType<typeof makeSubcommandStub>;
@@ -264,6 +266,11 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
     name: "relay-client",
     description: "Open the browser client with an encrypted relay companion.",
     load: () => import("./cli/relayClient.ts").then((m) => m.relayClientCommand),
+  },
+  {
+    name: "usage",
+    description: "Read usage and subscription limits as JSON from the running local server.",
+    load: () => import("./cli/usage.ts").then((m) => m.usageCommand),
   },
   {
     name: "settings",

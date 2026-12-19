@@ -110,6 +110,8 @@ The server automatically links the open PR for each thread's branch, even while 
 
 Merging or closing a PR can mark the thread Done if you opened it there, checked it out there, or linked it yourself. This also applies to other PRs in the same stack. If the agent links an unrelated PR, you can track its status without its merge or closure marking the thread Done. While any linked PR is open, merging or closing another PR cannot mark the thread Done.
 
+An agent can also designate a PR for review when it launches a dedicated thread. That PR can mark the review thread Done even in a separate worktree. A fork keeps the PR link but loses the review designation. Asking for a review in an existing thread or having the agent link a PR for context doesn’t give it that designation.
+
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, and project. Threads whose messages contain your words appear under **In messages** and open at the match (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
@@ -121,7 +123,7 @@ Pin messages you want to return to, such as an agreed plan. On web and desktop, 
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
+- **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). If the provider refuses a scheduled resume without giving a new reset time, Supaterm retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
 - **Subagents**: Expand the work duration to follow delegated work. On mobile, tap the agent count to open **Agents**. Stopping a parent thread also stops its delegated subagents. See [Subagents and delegation](./subagents.md).
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (not on Windows).
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show, hide, or reorder rows. [Git actions](./source-control.md#show-git-actions) is hidden by default on web and desktop. Turn on **Agent tasks** to see the agent's current step.
@@ -158,5 +160,6 @@ Ask a quick side question about a thread without adding to its history. A side c
 - **Ask about a passage** (web/desktop): Select text in an assistant message and choose **Ask in side chat**. A new side chat opens with the selection quoted in its composer; nothing is sent until you send it.
 - **Find later**: Listed above the thread's composer, and under **Side chats** in thread details on web and desktop. Side chats are hidden from the sidebar and search.
 - **Bring results back**: Choose **Bring back** in the side chat to pass its context to the thread's next message; it's available once the side chat has a finished reply and the thread is idle. To link it instead, choose **Add to chat** (web/desktop) or `@`-mention its title in the thread's composer (not readable by external OpenCode servers).
-- **Promote** makes a side chat a full thread that shows in the sidebar and can be forked.
+- **Promote** makes a side chat a full thread that shows in the sidebar.
+- Side chats stay in their original project. To continue in another project, choose **Fork from this response** under a reply, then move the new thread. On web and desktop, **Context from** links back to the thread that supplied the side chat's context.
 - **Lifecycle**: Side chats stay until you delete or promote them. Deleting or archiving the thread deletes or archives its side chats.

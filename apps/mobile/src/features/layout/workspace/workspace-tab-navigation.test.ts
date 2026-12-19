@@ -61,14 +61,14 @@ describe("opening a workspace tab", () => {
     onTestFinished(() => registerPresentedRoutes([]));
 
     const routes = [home, draft, picker, sheet];
-    const { workspace, overlays } = workspaceTabRoutesOf(routes, "ios");
+    const { workspace, overlays } = workspaceTabRoutesOf(routes, false);
     const state = { routes: workspace };
     const next = workspaceTabNavigationState(state, "settings", {}, { ...columns, overlays });
     expect(names(next)).toEqual(["Home", "Settings", "SettingsEnvironments", sheet.name]);
-    expect(workspaceTabRoutesOf(routes, "android").overlays).toEqual([picker, sheet]);
+    expect(workspaceTabRoutesOf(routes, true).overlays).toEqual([picker, sheet]);
 
     const choosingProject = [home, { key: "project", name: "NewTaskProject" }];
-    expect(workspaceTabRoutesOf(choosingProject, "ios").workspace).toEqual(choosingProject);
+    expect(workspaceTabRoutesOf(choosingProject, false).workspace).toEqual(choosingProject);
   });
 
   it("opens the remembered page beside the list with columns, and the list without", () => {

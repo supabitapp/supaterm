@@ -54,7 +54,11 @@ import { mcpToolPresentation } from "@supaterm/provider-core/server/mcpToolPrese
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import * as McpProviderSession from "@supaterm/provider-core/server/mcpSession";
 import { CursorTransportFailure } from "./transportFailure.ts";
-import { cursorContextWindowTokens, cursorSdkModelSelection } from "./sdkModel.ts";
+import {
+  cursorContextWindowTokens,
+  cursorSdkModelSelection,
+  cursorSdkReasoningEffort,
+} from "./sdkModel.ts";
 import {
   appendCursorInvokedSkills,
   cursorSlashSkillNames,
@@ -2877,6 +2881,9 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           const runtimeInstructions = buildRuntimeInstructions({
             harness: "Cursor",
             model: turnInput.modelSelection.model,
+            reasoningEffort: cursorSdkReasoningEffort(
+              cursorSdkModelSelection(turnInput.modelSelection, adapterOptions.getModels?.() ?? []),
+            ),
             runtimePolicy: turnInput.runtimePolicy,
           });
           // Resend only on a new/compacted/rewound conversation or when the model changes.

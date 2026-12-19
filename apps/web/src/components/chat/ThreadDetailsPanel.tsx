@@ -54,6 +54,7 @@ import { Atom } from "effect/reactivity";
 import { useClientSettings } from "../../hooks/useSettings";
 import { SlidersHorizontalIcon } from "@supaterm/icons";
 import { serverEnvironment } from "../../state/server";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
@@ -251,7 +252,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           openIn: show.openIn ? (
             <OpenInPicker
-              keybindings={props.keybindings}
+              openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                props.keybindings,
+                "editor.openFavorite",
+              )}
               environmentId={props.environmentId}
               availableEditors={props.availableEditors}
               openInCwd={props.gitCwd}

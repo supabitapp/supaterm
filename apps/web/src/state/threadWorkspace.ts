@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
-import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { threadCanChangeProject } from "@supaterm/client-runtime/state/peerLinks";
 import type {
   EnvironmentId,
   ProjectId,

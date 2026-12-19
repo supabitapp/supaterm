@@ -2,6 +2,7 @@ import { Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react
 import { useState, type ReactNode } from "react";
 import { RotateCcwIcon } from "@supaterm/icons";
 import { Button } from "../components/ui/button";
+import { Spinner } from "../components/ui/spinner";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
@@ -59,6 +60,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
     : null;
   if (
     scope.kind !== "unavailable" &&
+    !configPending &&
     searchTarget &&
     autoMarkDoneAvailability &&
     !autoMarkDoneAvailability.isTargetAvailable
@@ -101,6 +103,16 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
         <p className="text-sm text-muted-foreground">{scope.message}</p>
       </SettingsPageContainer>
     );
+  if (scope.kind === "environment" && configPending) {
+    return (
+      <SettingsPageContainer>
+        <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner size="sm" tone="muted" aria-hidden />
+          <T>Loading…</T>
+        </p>
+      </SettingsPageContainer>
+    );
+  }
   if (scope.kind === "environment" && connectedEnvironments.length === 0) {
     return (
       <SettingsPageContainer>

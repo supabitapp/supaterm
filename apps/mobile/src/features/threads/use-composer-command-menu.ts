@@ -60,6 +60,7 @@ import {
   scoreQueryMatch,
 } from "@supaterm/shared/searchRanking";
 import {
+  providerSkillHasFile,
   providerSkillInstructions,
   dedupeProviderSkillsByName,
   dedupeSlashMenuItems,
@@ -476,9 +477,7 @@ export function useComposerCommandMenu({
     if (trigger.kind === "skill" || (trigger.kind === "slash-skill" && showSkillsInSlashMenu)) {
       const enabledSkills = dedupeProviderSkillsByName(
         skills.filter(isProviderSkillUserInvocable),
-      ).filter(
-        (skill) => draftMessage[trigger.rangeStart] !== ":" || !skill.path.startsWith("acp://"),
-      );
+      ).filter((skill) => draftMessage[trigger.rangeStart] !== ":" || providerSkillHasFile(skill));
       const normalizedQuery = providerSkillSearchText(
         normalizeSearchQuery(trigger.query, { trimLeadingPattern: /^\p{Sc}+/u }),
       );

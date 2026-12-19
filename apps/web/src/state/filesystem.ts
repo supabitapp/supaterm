@@ -5,7 +5,7 @@ import {
 import type { EnvironmentId } from "@supaterm/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { useEnvironmentPresentation } from "./presentation";
+import { useEnvironmentConnection } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 import { environmentSession } from "./session";
 import { type MessageResolver } from "../i18n/messages";
@@ -23,11 +23,11 @@ export function useFilesystemReadAccess(
     environmentId === null ? null : environmentSession.sessionStateAtom(environmentId),
     resolve,
   );
-  const environment = useEnvironmentPresentation(environmentId);
+  const environment = useEnvironmentConnection(environmentId);
   return resolveFilesystemReadAccess(
     {
       isCatalogReady: environment.isReady,
-      connection: environment.presentation?.connection ?? null,
+      connection: environment.connection,
       session: session.data,
       sessionError: session.error,
     },

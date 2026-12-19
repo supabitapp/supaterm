@@ -24,8 +24,8 @@ restarts never depend on npm cache eviction or a moving tag.
    published snapshot on retry. Files outside SQLite (such as attachments) are outside rollback.
 3. Start the new runtime as a trial. It must finish migrations, acquire fallible dependencies, bind
    HTTP, and hold long-running roots at the activation gate before reporting `prepared`.
-   Migrations scale with the database and the trial reports nothing while they run, so the
-   prepared deadline is long. A missed deadline rolls back, and the retry pays the same cost again.
+   Migrations scale with the database, so the trial reports `migrating` while they run and the
+   launcher restarts its deadline on each report. Launchers that predate the report ignore it.
 4. Only after the launcher commits the new version durably and replies `committed` may the child
    release activation gates and accept work. A failed or timed-out trial stops and restores the
    snapshot before booting the old version. A durable restore marker makes an interrupted restore finish before either version boots. Another process (a CLI command, a duplicate server, a

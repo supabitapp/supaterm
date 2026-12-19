@@ -171,6 +171,19 @@ it.effect("resets a fork's pin, snooze, done and delegation state but keeps its 
         label: "Linked laptop",
         threadId: ThreadId.make("linked-moved-source"),
       },
+      pullRequests: [
+        {
+          host: "github.com",
+          repository: "acme/app",
+          number: 42,
+          url: "https://github.com/acme/app/pull/42",
+          source: "agent",
+          reviewTarget: true,
+          linkedAt: "2026-06-10T12:00:00.000Z",
+          snapshot: null,
+          stack: null,
+        },
+      ],
       historyOrigin: "v1_import",
       linkOrigin,
       tags: ["private"],
@@ -185,6 +198,8 @@ it.effect("resets a fork's pin, snooze, done and delegation state but keeps its 
     assert.isNull(result.targetThread.pinOrderKey);
     assert.isNull(result.targetThread.activeOrderKey);
     assert.isNull(result.targetThread.autoMarkDoneDisabledAt);
+    assert.equal(result.targetThread.pullRequests?.[0]?.number, 42);
+    assert.isUndefined(result.targetThread.pullRequests?.[0]?.reviewTarget);
     assert.isUndefined(result.targetThread.delegatedFrom);
     assert.isUndefined(result.targetThread.handoff);
     assert.equal(result.targetThread.historyOrigin, "v1_import");
@@ -282,6 +297,20 @@ it.effect("marks only requested forks as side chats, which keep the parent's mod
     assert.deepEqual(sideChat.targetThread.pinnedMessages, []);
 
     const sideChatSource = { ...source, lineage: { ...source.lineage, sideChat: true } };
+    const contextThreadId = ThreadId.make("thread:context-source");
+    const forkOfSideChat = yield* planFork(sourceRun, {
+      ...sideChatSource,
+      lineage: {
+        rootThreadId: ThreadId.make("thread:family-root"),
+        parentThreadId: contextThreadId,
+        relationshipToParent: "fork",
+        sideChat: true,
+      },
+    });
+    assert.isUndefined(forkOfSideChat.targetThread.lineage.sideChat);
+    assert.equal(forkOfSideChat.targetThread.lineage.sideChatContextThreadId, contextThreadId);
+    assert.equal(forkOfSideChat.targetThread.lineage.parentThreadId, sourceThreadId);
+    assert.equal(forkOfSideChat.targetThread.runtimeMode, source.runtimeMode);
     const plainFork = yield* planFork(sourceRun, source);
     assert.isUndefined(plainFork.targetThread.lineage.sideChat);
 

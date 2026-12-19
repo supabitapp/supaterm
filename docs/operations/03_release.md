@@ -10,6 +10,10 @@ Unified release workflow: `.github/workflows/release.yml`. Channels are `stable`
 - **PR macOS previews:** Trusted authors get a build on open, reopen, and push; the `preview:mac` label requests another. `desktop-macos-preview.yml` builds the untrusted JS bundle; `desktop-macos-preview-publish.yml` rechecks author trust against `main`'s `.github/VOUCHED.td`, packages and signs using `main`, and publishes to the rolling `desktop-preview` release.
 - **`[skip publish]`:** In a PR title, it skips automatic macOS previews. In the head commit of a push to `main` (keep it in the squash message), it skips that push's Mobile Production run and push gateway deploys.
 
+## Managed policy compatibility
+
+At each stable release, copy `apps/server/src/policy/fixtures/current.json` to `vX.Y.Z.json` in the same directory. Keep released snapshots unchanged when the schema evolves. Freeze any new Windows Group Policy names in `apps/server/src/policy/policyTemplates.test.ts`.
+
 ## Holds and signing teams
 
 Set these repository variables to pause automation, for example before switching credentials, and clear them to resume. Cancel queued publisher jobs as well. Start fresh runs afterward: older branches, tags, and reruns can bypass a hold.
