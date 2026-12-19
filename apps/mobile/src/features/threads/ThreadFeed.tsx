@@ -1723,7 +1723,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
       nativeTextStyle: {
         color: markdownUserBodyColor,
         strongColor: markdownUserBodyColor,
-        mutedColor: userBubbleInk(0.78),
+        mutedColor: themeColorWithContrast(
+          flattenThemeColor(markdownUserInlineCodeText, theme["--color-user-bubble"]),
+          theme["--color-user-bubble"],
+        ),
         linkColor: themeColorWithContrast(markdownLinkColor, theme["--color-user-bubble"]),
         inlineCodeColor: markdownUserInlineCodeText,
         codeColor: markdownUserCodeText,

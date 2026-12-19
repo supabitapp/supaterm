@@ -49,20 +49,6 @@ import {
 } from "../lib/enrichedLinkPresentation";
 import { useGT } from "gt-react-native";
 
-// 16 above a heading or a rule on both platforms. iOS collapses a block's top margin into the
-// margin of the block above. Android adds the two, and applies it to a message's first block too.
-const SPACE_ABOVE = Platform.OS === "android" ? 8 : 16;
-
-// Leading, then the space below, for h1 to h6.
-const HEADING_RHYTHM = [
-  [1.25, 8],
-  [1.3, 8],
-  [1.35, 6],
-  [1.4, 4],
-  [1.4, 4],
-  [1.4, 4],
-] as const;
-
 function enrichedStyle(
   style: SelectableMarkdownTextProps["textStyle"],
   dark: boolean,
@@ -85,9 +71,8 @@ function enrichedStyle(
     marginTop: 0,
     marginBottom: 8,
   };
-  const heading = (level: number) => {
+  const heading = (level: number, leading: number, marginBottom: number) => {
     const fontSize = style.headingFontSizes?.[level - 1] ?? style.fontSize * (1.6 - level * 0.1);
-    const [leading, below] = HEADING_RHYTHM[level - 1]!;
     return {
       ...body,
       color: level > 4 ? style.mutedColor : style.strongColor,
@@ -95,8 +80,10 @@ function enrichedStyle(
       fontWeight: "bold",
       fontSize,
       lineHeight: fontSize * leading,
-      marginTop: SPACE_ABOVE,
-      marginBottom: below,
+      // No larger than the body's bottom margin: above it, the iOS renderer inserts a spacer
+      // after it records link ranges, which shifts every link in the heading by one character.
+      marginTop: 8,
+      marginBottom,
     };
   };
   return {
@@ -110,12 +97,12 @@ function enrichedStyle(
       marginBottom: 12,
     },
     inlineMath: { color: style.color },
-    h1: heading(1),
-    h2: heading(2),
-    h3: heading(3),
-    h4: heading(4),
-    h5: heading(5),
-    h6: heading(6),
+    h1: heading(1, 1.25, 6),
+    h2: heading(2, 1.3, 6),
+    h3: heading(3, 1.35, 4),
+    h4: heading(4, 1.4, 4),
+    h5: heading(5, 1.4, 4),
+    h6: heading(6, 1.4, 4),
     strong: { color: style.strongColor, fontFamily: style.boldFontFamily, fontWeight: "bold" },
     link: { color: style.linkColor, underline: true },
     code: {
@@ -174,12 +161,7 @@ function enrichedStyle(
       gapWidth: 12 * fontScale,
       itemSpacing: 4,
     },
-    thematicBreak: {
-      color: style.dividerColor,
-      height: 1,
-      marginTop: SPACE_ABOVE,
-      marginBottom: 16,
-    },
+    thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 16 },
     table: {
       ...body,
       ...block,
