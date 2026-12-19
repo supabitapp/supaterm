@@ -31,7 +31,7 @@ If you have multiple `gh` logins, choose one for an organization or repository o
 
 Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Agent commands keep their existing credentials, such as `GH_TOKEN` or the active `gh` login. Git pushes still use your Git credentials.
 
-Update the server and all connected clients before setting these rules. An older client can erase owner and repository choices when it changes the host account.
+To set owner and repository rules, update the server and the client you use to edit them. On an updated server, changing the host default from an older client keeps those rules in place.
 
 ## Show Git actions
 

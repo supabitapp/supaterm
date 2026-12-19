@@ -14,7 +14,6 @@ import {
   VcsProcessTimeoutError,
 } from "@supaterm/contracts";
 import type * as SourceControlHost from "@supaterm/source-control-core/server/SourceControlHost";
-import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import * as TestSourceControlHost from "@supaterm/source-control-testing/TestSourceControlHost";
 import * as GitHubCredentials from "./GitHubCredentials.ts";
 
@@ -113,9 +112,10 @@ function harness(
   const layer = GitHubCredentials.layer.pipe(
     Layer.provideMerge(
       TestSourceControlHost.layer({
-        settings: applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+        settings: {
+          ...DEFAULT_SERVER_SETTINGS,
           sourceControlHosts: { github: { hosts: hostSettings(hosts), tokens } },
-        }),
+        },
         process: { run },
       }),
     ),

@@ -257,6 +257,54 @@ describe("serverSettings helpers", () => {
       tokens,
     });
     expect(saved).not.toHaveProperty("updateGitHubHostAccount");
+
+    const legacyChange = applyServerSettingsPatch(saved, {
+      sourceControlHosts: {
+        github: {
+          hosts: {
+            ...otherHosts,
+            " GitHub.com ": { enabled: true, account: "legacy-login" },
+          },
+        },
+      },
+    });
+    const rules = { owners: { acme: "work-login" }, repositories: { "acme/docs": "docs-login" } };
+    expect(legacyChange.sourceControlHosts.github?.hosts).toEqual({
+      ...otherHosts,
+      [host]: { ...rules, enabled: true, account: "legacy-login" },
+    });
+    const reset = applyServerSettingsPatch(legacyChange, {
+      sourceControlHosts: { github: { hosts: {} } },
+    });
+    expect(reset.sourceControlHosts.github).toEqual({ hosts: { [host]: rules }, tokens });
+    const stale = applyServerSettingsPatch(reset, {
+      sourceControlHosts: {
+        github: {
+          hosts: {
+            [host]: {
+              enabled: false,
+              owners: { acme: "old-login" },
+              repositories: { "acme/web": "old-login" },
+            },
+          },
+        },
+      },
+    });
+    expect(stale.sourceControlHosts.github?.hosts).toEqual({
+      [host]: { ...rules, enabled: false },
+    });
+    const removed = applyServerSettingsPatch(stale, {
+      updateGitHubHostAccount: {
+        host,
+        rule: { kind: "owner", name: "acme", account: null },
+      },
+    });
+    const replayed = applyServerSettingsPatch(removed, {
+      sourceControlHosts: { github: { hosts: { [host]: rules } } },
+    });
+    expect(replayed.sourceControlHosts.github?.hosts).toEqual({
+      [host]: { repositories: rules.repositories },
+    });
   });
 
   it("inherits actions, preserves existing actions, and supports empty overrides and reset", () => {

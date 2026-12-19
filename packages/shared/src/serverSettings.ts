@@ -264,6 +264,21 @@ function mergeSettingsEntries<Value>(
   return Object.fromEntries(next);
 }
 
+function mergeLegacyGitHubHosts(saved: unknown, incoming: unknown) {
+  const hosts = new Map<string, Record<string, unknown>>();
+  for (const [host, choice] of Object.entries(normalizedEntries(incoming))) {
+    if (!Predicate.isObject(choice)) continue;
+    const defaults = Struct.omit(choice, ["owners", "repositories"]);
+    if (Object.keys(defaults).length > 0) hosts.set(host, defaults);
+  }
+  for (const [host, choice] of Object.entries(normalizedEntries(saved))) {
+    if (!Predicate.isObject(choice)) continue;
+    const rules = Struct.pick(choice, ["owners", "repositories"]);
+    if (Object.keys(rules).length > 0) hosts.set(host, { ...hosts.get(host), ...rules });
+  }
+  return Object.fromEntries(hosts);
+}
+
 function updateGitHubHostAccountSettings(
   sourceControlHosts: ServerSettings["sourceControlHosts"],
   { host, enabled, account, rule }: NonNullable<ServerSettingsPatch["updateGitHubHostAccount"]>,
@@ -578,6 +593,9 @@ export function applyServerSettingsPatch(
                   {
                     ...saved,
                     ...fields,
+                    ...(kind === "github" && Predicate.isObject(fields.hosts)
+                      ? { hosts: mergeLegacyGitHubHosts(saved?.hosts, fields.hosts) }
+                      : {}),
                     // Older clients send the whole token map; a host missing from it keeps its saved
                     // token. An empty map still clears them all.
                     ...(Predicate.isObject(fields.tokens) && Object.keys(fields.tokens).length > 0
