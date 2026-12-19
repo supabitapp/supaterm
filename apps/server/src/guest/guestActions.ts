@@ -220,6 +220,7 @@ export function makeGuestActions({
     request: GuestHoldRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);
+    yield* spendAllowance(share.id);
     if ((yield* pendingRequest(thread.id, request.requestId)) !== "questions") {
       return yield* unavailable;
     }
