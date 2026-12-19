@@ -365,6 +365,7 @@ const makeGates = () => ({
   detail: makeGate(),
   mutation: makeGate(),
   stackRead: makeGate(),
+  checksRead: makeGate(),
 });
 type HostGateName = keyof ReturnType<typeof makeGates>;
 
@@ -805,7 +806,9 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
   host.setRpcHandler(WS_METHODS.pullRequestsChecks, ({ socket, request, interrupted }) => {
     const readIndex = sim.counts.checks++;
     return cfg.hold === "checksAfterFirst" && readIndex > 0
-      ? Deferred.await(interrupted).pipe(Effect.ensuring(Effect.void))
+      ? Deferred.succeed(sim.gates.checksRead.started, undefined).pipe(
+          Effect.andThen(Deferred.await(interrupted)),
+        )
       : Effect.sync(() =>
           replyOk(socket, request.id, enc.checks({ state: "open", checks: [], observedAt: 100 })),
         );
@@ -845,7 +848,7 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
         return failPr(socket, request.id, rule.error);
       }
       if (cfg.failMutation !== null) return failPr(socket, request.id, cfg.failMutation);
-      if (cfg.runActionReply === "summary-reply") {
+      if (cfg.runActionReply === "summary-reply" && payload.replyWithSummary === true) {
         const reply = cfg.actionReply;
         cfg.detail = {
           ...cfg.detail,
@@ -1708,7 +1711,10 @@ export const PullRequests = {
           expectMapCounts(sim.counts.detailByNumber, checks.detailByNumber, Number);
         }
         if (checks.listByProject !== undefined) {
-          expectMapCounts(sim.counts.listByProject, checks.listByProject, (k) => k);
+          expect(Object.fromEntries(sim.counts.listByProject)).toEqual(checks.listByProject);
+          expect(sim.readLog.filter((entry) => entry.startsWith("list:"))).toHaveLength(
+            Object.values(checks.listByProject).reduce((total, n) => total + n, 0),
+          );
         }
         if (checks.refreshSubscriptions !== undefined) {
           expect(sim.refreshStream?.all.length).toBe(checks.refreshSubscriptions);
@@ -1813,7 +1819,6 @@ export const PullRequests = {
         readonly input: unknown;
         readonly match: Record<string, unknown>;
       };
-      readonly queryCacheExcludes?: string;
     },
     options?: { readonly client?: string },
   ): StoryStep {
@@ -1857,13 +1862,6 @@ export const PullRequests = {
           `${host.environmentId}::${queryPersistenceKey(keyPrefix, input)}`,
         );
         expect(decodeJsonUnknown(raw ?? "null")).toMatchObject(match);
-      }
-      if (checks.queryCacheExcludes !== undefined) {
-        expect(
-          [...state.storage.queryCache.values()].some((p) =>
-            p.includes(checks.queryCacheExcludes!),
-          ),
-        ).toBe(false);
       }
     });
   },

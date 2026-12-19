@@ -554,14 +554,15 @@ export const Rpc = {
     box: HostRef,
     name: string,
     chunks: ReadonlyArray<unknown>,
-    options?: { readonly awaitConsumed?: "each" | "first" | "none" },
+    options?: { readonly awaitConsumed?: "each" | "first" | "none"; readonly packed?: boolean },
   ): StoryStep {
     return doStep(`send ${chunks.length} chunk(s) on stream '${name}'`, (state) =>
       Effect.gen(function* () {
         const handle = requireStream(state, box, name);
         const mode = options?.awaitConsumed ?? "each";
+        if (options?.packed === true) handle.socket.sendChunk(handle.requestId, chunks);
         for (const chunk of chunks) {
-          handle.socket.sendChunk(handle.requestId, [chunk]);
+          if (options?.packed !== true) handle.socket.sendChunk(handle.requestId, [chunk]);
           if (mode === "each") yield* Queue.take(handle.received);
         }
         if (mode === "first") yield* Deferred.await(handle.firstConsumed);
@@ -615,46 +616,28 @@ export const Rpc = {
     });
   },
 
-  serveSplitConfig(
-    box: HostRef,
-    options: {
-      readonly cwd: string;
-      readonly partBytes: number;
-      readonly interval: Duration.Input;
-    },
-  ): StoryStep {
-    return doStep(`serve split-frame initial config on ${box.environmentId}`, (state) => {
-      const host = state.host(box);
-      const ctx = getBox(state, box);
-      const largeConfig = { ...host.serverConfig, cwd: options.cwd };
-      host.serverConfig = largeConfig;
-      host.setRpcHandler(WS_METHODS.subscribeServerConfig, ({ socket, request }) =>
-        Effect.gen(function* () {
-          const payload = encodeJson({
-            _tag: "Chunk",
-            requestId: request.id,
-            values: [snapshot(largeConfig)],
-          });
-          const parts = splitSocketFrame(payload, options.partBytes);
-          ctx.splitPartCount = parts.length;
-          for (const part of parts) {
-            yield* Effect.sleep(options.interval);
-            socket.serverMessage(part);
-          }
-        }),
-      );
-    });
-  },
-
-  advanceUntilConnected(box: HostRef, options: { readonly maxSeconds: number }): StoryStep {
-    return doStep(`advance clock until ${box.environmentId} connects`, (state) =>
+  deliverSplitConfig(box: HostRef, cwd: string, bytesPerSecond: number): StoryStep {
+    return doStep(`deliver split-frame initial config on ${box.environmentId}`, (state) =>
       Effect.gen(function* () {
-        yield* state.host(box).awaitSocket(0);
-        for (let i = 0; i < options.maxSeconds; i += 1) {
-          yield* TestClock.adjust("1 second");
-          if ((yield* state.currentState(box.environmentId))?.phase === "connected") break;
+        const host = state.host(box);
+        const socket = yield* host.awaitSocket(0);
+        const request = yield* awaitSocketRequest(socket);
+        expect(request.tag).toBe(WS_METHODS.subscribeServerConfig);
+        host.serverConfig = { ...host.serverConfig, cwd };
+        const payload = encodeJson({
+          _tag: "Chunk",
+          requestId: request.id,
+          values: [snapshot(host.serverConfig)],
+        });
+        const parts = splitSocketFrame(payload, bytesPerSecond);
+        getBox(state, box).splitPartCount = parts.length;
+        const encoder = new TextEncoder();
+        for (const part of parts) {
+          const bytes = encoder.encode(part);
+          yield* TestClock.adjust((bytes.length / bytesPerSecond) * 1000);
+          socket.serverMessage(new TextDecoder().decode(bytes));
         }
-        expect((yield* state.currentState(box.environmentId))?.phase).toBe("connected");
+        yield* TestClock.adjust(0);
       }),
     );
   },

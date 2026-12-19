@@ -112,6 +112,13 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
     it.effect.each([
       { originPins: true, alternatePins: undefined, head: "reviewed-head", destination: "origin" },
       {
+        originPins: "omitted",
+        alternatePins: undefined,
+        head: "reviewed-head",
+        destination: "blocked",
+      },
+      { originPins: true, alternatePins: "omitted", head: "reviewed-head", destination: "origin" },
+      {
         originPins: false,
         alternatePins: undefined,
         head: "reviewed-head",
@@ -125,11 +132,13 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
       ({ originPins, alternatePins, head, destination }) => {
         const origin = Story.Host.define(ORIGIN_HOST.environmentId, {
           ...ORIGIN_HOST.options,
-          capabilities: { pullRequestReviewHeadPin: originPins },
+          capabilities:
+            typeof originPins === "boolean" ? { pullRequestReviewHeadPin: originPins } : {},
         });
         const local = Story.Host.define(LOCAL_HOST.environmentId, {
           ...LOCAL_HOST.options,
-          capabilities: { pullRequestReviewHeadPin: alternatePins === true },
+          capabilities:
+            typeof alternatePins === "boolean" ? { pullRequestReviewHeadPin: alternatePins } : {},
         });
         return Story.make({ name: "pr-review-pins", hosts: [origin, local] })(
           ...(alternatePins === undefined ? connectOrigin() : connectRoutingPair()),
@@ -156,7 +165,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
         ...connectRoutingPair(),
         PullRequests.openClient(),
         PullRequests.route(ORIGIN_HOST, "checks", ROUTING_REF),
-        PullRequests.expectLastResult("success"),
+        PullRequests.expectLastResult({ successMatch: { state: "open" } }),
         PullRequests.expectHostStats(LOCAL_HOST, { checks: 1 }),
         PullRequests.expectHostStats(ORIGIN_HOST, { checks: 0 }),
       ),
@@ -950,6 +959,25 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
       },
     );
 
+    const expectOpenCache = () => [
+      PullRequests.expectClientState({
+        queryCacheEntry: {
+          host: ORIGIN_HOST,
+          keyPrefix: "environment-data:pull-requests:detail",
+          input: ACTION_REFERENCE,
+          match: { state: "open" },
+        },
+      }),
+      PullRequests.expectClientState({
+        queryCacheEntry: {
+          host: ORIGIN_HOST,
+          keyPrefix: "environment-data:pull-requests:list",
+          input: { state: "open" },
+          match: { entries: [{ state: "open" }] },
+        },
+      }),
+    ];
+
     it.effect("rolls back refused close actions without persisting optimistic state", () =>
       Story.make({
         name: "pr-optimistic-close-rollback",
@@ -971,6 +999,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
           { kind: "detail", as: "detail", input: ACTION_REFERENCE },
           { kind: "list", as: "list", input: { state: "open" } },
         ]),
+        ...expectOpenCache(),
         PullRequests.mutate(
           ORIGIN_HOST,
           "runAction",
@@ -988,6 +1017,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
             expected: [],
           },
         }),
+        ...expectOpenCache(),
         PullRequests.releaseHostGate(ORIGIN_HOST, "mutation"),
         PullRequests.joinFork("acting"),
         PullRequests.expectLastResult("failure"),
@@ -1001,8 +1031,8 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
             reference: ACTION_REFERENCE,
             expected: [{ state: "open" }],
           },
-          queryCacheExcludes: '"closed"',
         }),
+        ...expectOpenCache(),
       ),
     );
 
@@ -1190,6 +1220,9 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
         PullRequests.expectAtom("checks", { state: "closed" }),
         PullRequests.releaseHostGate(ORIGIN_HOST, "mutation"),
         PullRequests.joinFork("acting"),
+        PullRequests.refreshAtom("checks"),
+        PullRequests.awaitHostGate(ORIGIN_HOST, "checksRead"),
+        PullRequests.expectHostStats(ORIGIN_HOST, { checks: 2 }),
         PullRequests.expectAtom("checks", { state: "closed" }),
       ),
     );

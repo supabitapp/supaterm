@@ -138,11 +138,9 @@ describe("Spec: Project Commands and Optimistic File Overlays", () => {
     return run(
       ...setup,
       Commands.expectCachedScratch(target, SCRATCH_PROJECT),
-      Commands.gateSession(target, [AuthFilesystemWriteScope]),
       Story.Client.retryNow(target),
       Story.Client.awaitPhase(target, "connecting"),
       Commands.expectCachedScratch(target, SCRATCH_PROJECT),
-      Commands.releaseSessionGate(target),
       Story.Client.awaitConnected(target),
       Commands.expectCachedScratch(target, SCRATCH_PROJECT),
     );

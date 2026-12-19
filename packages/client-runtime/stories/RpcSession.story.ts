@@ -102,34 +102,46 @@ const terminalOutput = (data: string) => ({
 });
 
 describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
-  it.effect(
-    "reassembles a slow 4000 B/s split-frame handshake without sending initial config Acks",
-    () => {
+  it.effect.each(["session", "supervisor"] as const)(
+    "reassembles a 4000 B/s split-frame handshake and batches Acks from the snapshot through the %s",
+    (through) => {
       const wireHost = Rpc.box("rpc-split-host", {
         capabilities: { wsAckWindow: 4 },
       });
 
+      const direct = through === "session";
+      const cwd = `/workspace/${"é€😀x".repeat(direct ? 32 * 1024 : 3200)}`;
       return Story.make({ name: "rpc-split-handshake", hosts: [wireHost] })(
-        Rpc.serveSplitConfig(wireHost, {
-          cwd: `/workspace/${"🚀".repeat(8_000)}`,
-          partBytes: 4_000,
-          interval: "1 second",
-        }),
-        Story.Client.registerBearer(wireHost, { bearerToken: "wire-token" }),
-        Rpc.advanceUntilConnected(wireHost, { maxSeconds: 20 }),
+        Rpc.recordStream(wireHost, WS_METHODS.subscribeServerConfig),
+        direct
+          ? Rpc.openDirect(wireHost, { awaitReady: false })
+          : Story.Client.registerBearer(wireHost, { bearerToken: "wire-token" }),
+        Rpc.deliverSplitConfig(wireHost, cwd, 4000),
+        direct ? Rpc.expectDirectOpen(wireHost) : Story.Client.awaitConnected(wireHost),
         Rpc.expectSocket(
           wireHost,
           "negotiates frameParts/ackWindow, splits >4 parts, and sends 0 initial Acks",
           (socket, { splitPartCount }) => {
             expect(socket.url).toContain("frameParts=1");
             expect(socket.url).toContain("ackWindow=");
-            expect(splitPartCount).toBeGreaterThan(4);
+            expect(splitPartCount).toBeGreaterThan(direct ? 80 : 4);
             const configReq = socket.sentRequests(WS_METHODS.subscribeServerConfig)[0]!;
             expect(socket.sentAcks(configReq.id)).toHaveLength(0);
           },
         ),
-        Rpc.expectSession(wireHost, "preserves multi-byte emoji cwd", ({ initialConfig }) => {
-          expect(initialConfig.cwd).toContain("🚀");
+        Rpc.expectSession(wireHost, "preserves the full multi-byte path", ({ initialConfig }) => {
+          expect(initialConfig.cwd).toBe(cwd);
+        }),
+        Rpc.startConfigSub(wireHost, { count: 4 }),
+        ...Array.from({ length: 3 }, () =>
+          Rpc.sendConfig(wireHost, { chunks: [KEYBINDINGS_EMPTY_EVENT] }),
+        ),
+        Rpc.expectConfigSub(wireHost, "consumes the initial window", (events) =>
+          expect(events).toHaveLength(4),
+        ),
+        Rpc.expectSocket(wireHost, "counts the snapshot towards the first Ack", (socket) => {
+          const [request] = socket.sentRequests(WS_METHODS.subscribeServerConfig);
+          expect(socket.sentAcks(request!.id)).toHaveLength(1);
         }),
       );
     },
@@ -229,30 +241,33 @@ describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
     },
   );
 
-  it.effect("keeps session.probe responsive after interrupting a stalled 64-chunk burst", () => {
-    const wireHost = Rpc.box("rpc-burst-host", {
-      capabilities: { wsAckWindow: 4 },
-    });
+  it.effect.each([true, false])(
+    "keeps probes responsive after interrupting a stalled burst with packed=%s",
+    (packed) => {
+      const wireHost = Rpc.box("rpc-burst-host", {
+        capabilities: { wsAckWindow: 4 },
+      });
 
-    return Story.make({ name: "rpc-burst-interrupt", hosts: [wireHost] })(
-      Story.Client.registerBearer(wireHost, { bearerToken: "wire-token" }),
-      Story.Client.awaitConnected(wireHost, { minGeneration: 1 }),
-      Rpc.recordStream(wireHost, WS_METHODS.subscribeServerConfig),
-      Rpc.subscribeStream(wireHost, "burst", {
-        method: WS_METHODS.subscribeServerConfig,
-        input: { omitKeybindings: true },
-        stallOnFirst: true,
-      }),
-      Rpc.sendStreamChunks(
-        wireHost,
-        "burst",
-        Array.from({ length: 64 }, () => KEYBINDINGS_EMPTY_EVENT),
-        { awaitConsumed: "first" },
-      ),
-      Rpc.interruptStream(wireHost, "burst"),
-      Rpc.probe(wireHost),
-    );
-  });
+      return Story.make({ name: "rpc-burst-interrupt", hosts: [wireHost] })(
+        Story.Client.registerBearer(wireHost, { bearerToken: "wire-token" }),
+        Story.Client.awaitConnected(wireHost, { minGeneration: 1 }),
+        Rpc.recordStream(wireHost, WS_METHODS.subscribeServerConfig),
+        Rpc.subscribeStream(wireHost, "burst", {
+          method: WS_METHODS.subscribeServerConfig,
+          input: { omitKeybindings: true },
+          stallOnFirst: true,
+        }),
+        Rpc.sendStreamChunks(
+          wireHost,
+          "burst",
+          Array.from({ length: 64 }, () => KEYBINDINGS_EMPTY_EVENT),
+          { awaitConsumed: "first", packed },
+        ),
+        Rpc.interruptStream(wireHost, "burst"),
+        Rpc.probe(wireHost),
+      );
+    },
+  );
 
   it.effect(
     "suppresses keepalive pings during active traffic, pings when idle, and closes after 15s silence",
@@ -565,7 +580,7 @@ describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
           Rpc.serveConfig(edgeHost, ({ config, index }) =>
             index === 0
               ? Rpc.compactSnapshot(config, { providers: [] })
-              : Rpc.snapshot({ ...config, providers: [TEST_PROVIDER] }),
+              : Rpc.compactSnapshot(config, { providers: [TEST_PROVIDER] }),
           ),
           Rpc.openDirect(edgeHost, { sessionOptions: DELTA_OPTS }),
           Rpc.startConfigSub(edgeHost, {
@@ -590,7 +605,14 @@ describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
             "single fallback disables delta flags",
             (reqs) => {
               expect(reqs).toHaveLength(2);
-              expect(reqs[1]!.payload).toMatchObject({ modelCapabilityProfiles: true });
+              expect(reqs[1]!.payload).toMatchObject({
+                modelCapabilityProfiles: true,
+                keybindingsOverridesOnly: true,
+                sparseSettings: true,
+                workspaceSnapshotsOnDemand: true,
+                keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST,
+                settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
+              });
               expect(reqs[1]!.payload).not.toHaveProperty("providerStatusDeltas");
               expect(reqs[1]!.payload).not.toHaveProperty("checkStampDeltas");
             },

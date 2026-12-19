@@ -242,7 +242,7 @@ const makeBoxContext = Effect.fn("VcsStory.makeBoxContext")(function* () {
     restartInterrupted: Deferred.makeUnsafe<void>(),
     restartCalls: 0,
     restartInterruptions: 0,
-    refsDigest: "refs-a",
+    refsDigest: undefined as string | undefined,
     refreshFails: false,
     refreshInputs: [] as Array<RefreshStatusInput>,
     cachedRefsPulls: new Map<
@@ -519,12 +519,11 @@ export const Vcs = {
                 );
                 return;
               }
+              const digest = ctx.refsDigest === undefined ? {} : { refsDigest: ctx.refsDigest };
               socket.sendExitSuccess(
                 request.id,
                 encodeVcsRefreshStatusResponse(
-                  input.omitResult
-                    ? { omitted: true, refsDigest: ctx.refsDigest }
-                    : { ...statusFull(), refsDigest: ctx.refsDigest },
+                  input.omitResult ? { omitted: true, ...digest } : { ...statusFull(), ...digest },
                 ),
               );
             }),

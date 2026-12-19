@@ -755,6 +755,11 @@ export const Commands = {
         if (fiber === undefined) throw new Error("No pending openScratch fiber");
         ctx.pendingScratch = undefined;
         expect(yield* Fiber.join(fiber)).toMatchObject({ _tag: "Success", value: project });
+        expect(
+          state
+            .host(hostRef)
+            .sockets.flatMap((socket) => socket.sentRequests(WS_METHODS.projectsEnsureScratch)),
+        ).toHaveLength(1);
       }),
     ),
 };

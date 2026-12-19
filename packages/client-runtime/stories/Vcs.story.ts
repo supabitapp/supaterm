@@ -284,19 +284,26 @@ describe("Spec: VCS Subscriptions, Cached Refs, and Stacked Actions", () => {
     },
   );
 
-  it.effect("retains cached refs after both successful and failed remote status refreshes", () => {
-    const box = Vcs.box("vcs-status-preserves-cache");
-    const cacheEntry = { cwd: "/repo", refs: Vcs.CACHED_REFS };
-    return Story.make({ name: "vcs-status-preserves-cache", hosts: [box] })(
-      Vcs.open(box, { refsServer: { initialDigest: "refs-a" } }),
-      Vcs.configureRefs(box, { cache: cacheEntry }),
-      Vcs.run(box, "refreshStatus", { cwd: "/repo" }),
-      Vcs.expectRefs(box, { revision: 1, clears: 0, cacheEntry }),
-      Vcs.configureRefs(box, { refreshFails: true }),
-      Vcs.run(box, "refreshStatus", { cwd: "/repo" }, { expect: "failure" }),
-      Vcs.expectRefs(box, { revision: 2, clears: 0, cacheEntry }),
-    );
-  });
+  it.effect.each([false, true])(
+    "retains cached refs across remote refreshes with omitResult=%s",
+    (omitResult) => {
+      const box = Vcs.box("vcs-status-preserves-cache");
+      const cacheEntry = { cwd: "/repo", refs: Vcs.CACHED_REFS };
+      return Story.make({ name: "vcs-status-preserves-cache", hosts: [box] })(
+        Vcs.open(box, { refsServer: omitResult ? { initialDigest: "refs-a" } : {} }),
+        Vcs.configureRefs(box, { cache: cacheEntry }),
+        Vcs.run(box, "refreshStatus", { cwd: "/repo", omitResult }),
+        Vcs.expectRefs(box, { revision: 1, clears: 0, cacheEntry }),
+        Vcs.configureRefs(box, { refreshFails: true }),
+        Vcs.run(box, "refreshStatus", { cwd: "/repo" }, { expect: "failure" }),
+        Vcs.expectRefs(box, { revision: 2, clears: 0, cacheEntry }),
+        Host.dropSockets(box, { code: 1012 }),
+        Client.awaitPhase(box, "backoff"),
+        Vcs.run(box, "refreshStatus", { cwd: "/repo" }, { expect: "failure" }),
+        Vcs.expectRefs(box, { revision: 3, clears: 0, cacheEntry }),
+      );
+    },
+  );
 
   it.effect(
     "invalidates refs cache across VCS commands on pull failure, digest changes, PR prep, and worktree pull",

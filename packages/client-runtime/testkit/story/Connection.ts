@@ -580,6 +580,7 @@ export const Connection = {
       readonly hasTargets?: boolean;
       readonly hasServerConfigCache?: boolean;
       readonly ownedDataCleared?: boolean;
+      readonly removedRoute?: string;
       readonly bearerCredential?: { readonly connectionId: string; readonly token: string };
       readonly learnedProfile?: { readonly httpBaseUrlPrefix: string; readonly network?: string };
     },
@@ -596,6 +597,13 @@ export const Connection = {
       }
       if (expected.ownedDataCleared === true)
         expect(state.storage.ownedDataCleared).toContain(box.environmentId);
+      if (expected.removedRoute !== undefined) {
+        expect(state.storage.profiles.has(expected.removedRoute)).toBe(false);
+        expect(state.storage.credentials.has(expected.removedRoute)).toBe(false);
+        expect(
+          state.storage.targetsByEnv.get(box.environmentId)?.map((route) => route.connectionId),
+        ).not.toContain(expected.removedRoute);
+      }
       if (expected.bearerCredential !== undefined) {
         expect(state.storage.credentials.get(expected.bearerCredential.connectionId)).toEqual(
           new BearerConnectionCredential({ token: expected.bearerCredential.token }),

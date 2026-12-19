@@ -114,41 +114,49 @@ it.effect("holds all detail readers until a pending creation can load", () =>
 );
 
 it.effect("recovers when pending creation is discovered after a missing snapshot", () =>
-  withReaders("missing-then-created", ({ registry, atom, canLoad, subscriptions, host, sync }) =>
-    Effect.gen(function* () {
-      host.setHttpPatternHandler(
-        "missing",
-        (path) => path.endsWith("/bounded"),
-        () =>
-          Effect.succeed(
-            Response.json(
-              {
-                _tag: "EnvironmentResourceNotFoundError",
-                code: "not_found",
-                reason: "thread_not_found",
-                traceId: "missing-thread",
-              },
-              { status: 404 },
+  withReaders(
+    "missing-then-created",
+    ({ registry, atom, canLoad, subscriptions, host, sync, counters }) =>
+      Effect.gen(function* () {
+        host.setHttpPatternHandler(
+          "missing",
+          (path) => path.endsWith("/bounded"),
+          () =>
+            Effect.succeed(
+              Response.json(
+                {
+                  _tag: "EnvironmentResourceNotFoundError",
+                  code: "not_found",
+                  reason: "thread_not_found",
+                  traceId: "missing-thread",
+                },
+                { status: 404 },
+              ),
             ),
-          ),
-      );
-      registry.mount(atom);
-      const first = yield* subscriptions.take();
-      first.socket.sendExitFail(
-        first.request.id,
-        new OrchestrationV2GetThreadProjectionError({
-          threadId: ref.threadId,
-          message: "Thread not found",
-        }),
-      );
-      yield* TestClock.adjust("250 millis");
-      yield* awaitAtom(registry, atom, (value) => value.status === "deleted");
-      registry.set(canLoad, false);
-      yield* awaitAtom(registry, atom, (value) => value.status === "empty");
-      registry.set(canLoad, true);
-      yield* sync;
-      expect(Option.getOrThrow(registry.get(atom).data)).toEqual(projection);
-    }),
+        );
+        registry.mount(atom);
+        const first = yield* subscriptions.take();
+        first.socket.sendExitFail(
+          first.request.id,
+          new OrchestrationV2GetThreadProjectionError({
+            threadId: ref.threadId,
+            message: "Thread not found",
+          }),
+        );
+        yield* TestClock.adjust("250 millis");
+        yield* awaitAtom(registry, atom, (value) => value.status === "deleted");
+        const boundedRequests = () =>
+          host.httpRequests.filter((request) => request.pathname.endsWith("/bounded"));
+        expect(boundedRequests()).toHaveLength(1);
+        registry.set(canLoad, false);
+        yield* awaitAtom(registry, atom, (value) => value.status === "empty");
+        registry.set(canLoad, true);
+        yield* sync;
+        expect(boundedRequests()).toHaveLength(1);
+        expect(counters.threadLoads).toBe(2);
+        expect(subscriptions.all).toHaveLength(2);
+        expect(Option.getOrThrow(registry.get(atom).data)).toEqual(projection);
+      }),
   ),
 );
 

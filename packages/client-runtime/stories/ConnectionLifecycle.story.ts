@@ -138,7 +138,6 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
 
         Connection.setEndpoint(direct, { failSocketOpen: false }),
         Story.Network.wakeup("network-changed"),
-        Story.advance("2 seconds"),
         Story.Client.awaitConnected(direct, { minGeneration: 1 }),
       );
     },
@@ -419,6 +418,13 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Connection.removeRoute(followBox, followRoute1),
         Story.Client.awaitConnected(followBox),
         Connection.expectFollowStreamObserved(followBox, "https://follow-2.example.test"),
+        Story.Client.restart(),
+        Story.Client.awaitConnected(followBox),
+        Connection.expectEntry(followBox, { alternateRouteCount: 0 }),
+        Connection.expectStorage(followBox, {
+          removedRoute: followRoute1,
+          bearerCredential: { connectionId: followRoute2, token: "tok-2" },
+        }),
       );
     },
   );

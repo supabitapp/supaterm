@@ -838,13 +838,11 @@ export const Thread = {
       ).pipe(Effect.asVoid),
     ),
 
-  flushMicrotasks: (): StoryStep =>
-    doStep("flush microtasks", () =>
+  awaitAcks: (box: HostRef, name: string, count: number): StoryStep =>
+    doStep(`await ${count} acknowledged batches on ${name}`, (state) =>
       Effect.gen(function* () {
-        for (let count = 0; count < 6; count += 1) {
-          yield* Effect.promise(() => Promise.resolve());
-          yield* Effect.yieldNow;
-        }
+        const { socket, request } = requireSub(state, box, name);
+        while (socket.sentAcks(request.id).length < count) yield* Queue.take(socket.sentChanges);
       }),
     ),
 

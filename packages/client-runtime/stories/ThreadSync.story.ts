@@ -384,9 +384,12 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
     },
   );
 
-  it.effect(
-    "reloads without deferTurns on a downgraded server, pages off-window folds, and omits deferTurns afterwards",
-    () => {
+  it.effect.each([
+    { location: "in", inWindow: true },
+    { location: "outside", inWindow: false },
+  ])(
+    "expands a fold $location the reloaded window after downgrading to legacy history",
+    ({ inWindow }) => {
       const box = Thread.box("env-downgrade-window");
       const windowThreadId = ThreadId.make("thread-downgrade-window");
       const deferredCursor = Thread.cursor(windowThreadId, {
@@ -425,11 +428,14 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
         messages: [windowRun.final.message, newerReply.message],
         turnItems: [windowRun.anchor, windowRun.final.item, newerItem, newerReply.item],
       });
+      const legacyItems = [windowRun.legacyAnchor!, windowRun.mid.item, windowRun.final.item];
+      const legacyMessages = [windowRun.mid.message, windowRun.final.message];
       const reloadedProjection = Thread.projection({
         threadId: windowThreadId,
-        messages: [newerReply.message],
-        turnItems: [newerItem, newerReply.item],
+        messages: [...(inWindow ? legacyMessages : []), newerReply.message],
+        turnItems: [...(inWindow ? legacyItems : []), newerItem, newerReply.item],
       });
+      const reloadCursor = inWindow ? "earlier-cursor" : olderCursor;
 
       return Story.make({ name: "downgrade-window-recovery", hosts: [box] })(
         Thread.open(box, {
@@ -440,7 +446,7 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
               withoutDeferTurns ? reloadedProjection : initialProjection,
               6,
               {
-                historyCursor: withoutDeferTurns ? olderCursor : null,
+                historyCursor: withoutDeferTurns ? reloadCursor : null,
                 hasMoreHistory: withoutDeferTurns,
               },
             );
@@ -453,16 +459,12 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
               });
             }
             if (cursor === olderCursor) {
-              return Thread.historyPage(
-                40,
-                [windowRun.legacyAnchor!, windowRun.mid.item, windowRun.final.item],
-                {
-                  threadId: windowThreadId,
-                  messages: [windowRun.mid.message, windowRun.final.message],
-                  nextCursor: "earlier-cursor",
-                  hasMoreHistory: true,
-                },
-              );
+              return Thread.historyPage(40, legacyItems, {
+                threadId: windowThreadId,
+                messages: legacyMessages,
+                nextCursor: "earlier-cursor",
+                hasMoreHistory: true,
+              });
             }
             return Thread.historyPage(40, [], { threadId: windowThreadId });
           },
@@ -475,7 +477,9 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
         }),
         Thread.expectHost(box, {
           boundedDeferTurns: ["1", null],
-          historyCursors: [deferredCursor, olderCursor, legacyCursor],
+          historyCursors: inWindow
+            ? [deferredCursor, legacyCursor]
+            : [deferredCursor, olderCursor, legacyCursor],
         }),
         Thread.expect(box, windowThreadId, {
           visibleItems: [
@@ -647,10 +651,9 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
         Thread.awaitGate(box, "lock"),
         Thread.loadEarlier(box, rewindThreadId, { as: "expand", workAnchorId: rewindRun.anchorId }),
         Thread.awaitGate(box, "reloadResolved"),
-        Thread.flushMicrotasks(),
-
-        Thread.pushOn(box, "first", event13!),
-        Thread.flushMicrotasks(),
+        Story.advance(0),
+        Thread.pushOn(box, "first", event13!, Thread.synced()),
+        Thread.awaitAcks(box, "first", 4),
 
         Thread.releaseGate(box, "lock"),
         Thread.awaitTask(box, "reconcile"),

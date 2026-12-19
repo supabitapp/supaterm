@@ -132,6 +132,7 @@ interface ShellStateExpectation {
   readonly sequence?: number;
   readonly projectTitle?: string;
   readonly threadTitle?: string;
+  readonly threadIds?: ReadonlyArray<string>;
   readonly threadStatus?: OrchestrationV2ThreadShell["status"];
   readonly threadPullRequests?: ReadonlyArray<ThreadPullRequestLink>;
   readonly generationPositive?: boolean;
@@ -365,6 +366,7 @@ const assertShellState = Effect.fn("ShellStory.assertShellState")(function* (
     options.sequence !== undefined ||
     options.projectTitle !== undefined ||
     options.threadTitle !== undefined ||
+    options.threadIds !== undefined ||
     options.threadStatus !== undefined ||
     options.threadPullRequests !== undefined;
   if (needsSnap) {
@@ -372,11 +374,13 @@ const assertShellState = Effect.fn("ShellStory.assertShellState")(function* (
     if (options.sequence !== undefined) expect(snap.snapshotSequence).toBe(options.sequence);
     if (options.projectTitle !== undefined)
       expect(snap.projects[0]?.title).toBe(options.projectTitle);
+    if (options.threadIds !== undefined)
+      expect(snap.threads.map((thread) => thread.id)).toEqual(options.threadIds);
     if (options.threadTitle !== undefined) expect(snap.threads[0]?.title).toBe(options.threadTitle);
     if (options.threadStatus !== undefined)
       expect(snap.threads[0]?.status).toBe(options.threadStatus);
     if (options.threadPullRequests !== undefined) {
-      expect(snap.threads[0]?.pullRequests).toEqual(options.threadPullRequests);
+      expect(snap.threads[0]!.pullRequests ?? []).toEqual(options.threadPullRequests);
     }
   }
   if (options.recordGeneration === true) ctx.lastGeneration = current.generation;
@@ -1061,7 +1065,7 @@ export const Shell = {
         expect(cached?.projects[0]?.title).toBe(options.projectTitle);
       }
       if (options.threadPullRequests !== undefined) {
-        expect(cached?.threads[0]?.pullRequests).toEqual(options.threadPullRequests);
+        expect(cached!.threads[0]!.pullRequests ?? []).toEqual(options.threadPullRequests);
       }
     });
   },

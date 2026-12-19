@@ -57,7 +57,7 @@ describe("Spec: Environment Shell Synchronization", () => {
         sequence: 2,
         project: { ...v2Project, title: "Renamed" },
       }),
-      Shell.expectLive(box, { sequence: 2 }),
+      Shell.expectLive(box, { sequence: 2, projectTitle: "Renamed" }),
       Shell.expectCounts(box, { subs: 1 }),
     );
   });
@@ -150,6 +150,7 @@ describe("Spec: Environment Shell Synchronization", () => {
           generationBumped: true,
           removedAt: [],
           threadTitle: "After completion",
+          threadIds: [resetRow.id],
         }),
 
         Shell.push(box, Shell.snapshot(2, { threads: [v2ThreadShell, renamed, linked] })),
@@ -475,6 +476,7 @@ describe("Spec: Environment Shell Synchronization", () => {
 
   it.effect("guards socket-confirmed rows from late deferred HTTP PR link fills", () => {
     const remote = Shell.familyBox("env-pr-race");
+    const { pullRequests: _links, ...socketRow } = v2ThreadShell;
     return Story.make({
       name: "shell-pr-fill-race",
       hosts: [remote],
@@ -495,14 +497,14 @@ describe("Spec: Environment Shell Synchronization", () => {
       Shell.acceptSub(remote, { match: { afterSequence: HTTP_SEQUENCE } }),
       Shell.push(
         remote,
-        Shell.snapshot(HTTP_SEQUENCE + 1, { threads: [{ ...v2ThreadShell, pullRequests: [] }] }),
+        Shell.snapshot(HTTP_SEQUENCE + 1, { threads: [socketRow] }),
         Shell.synced(),
       ),
       Shell.expectLive(remote, { sequence: HTTP_SEQUENCE + 1 }),
       Story.advance("1 millis"),
       Story.advance("500 millis"),
       Shell.expectSnapshot(remote, { threadPullRequests: [] }),
-      Shell.expectDiskCache(remote, { threadPullRequests: [] }),
+      Shell.expectDiskCache(remote, { sequence: HTTP_SEQUENCE + 1, threadPullRequests: [] }),
     );
   });
 

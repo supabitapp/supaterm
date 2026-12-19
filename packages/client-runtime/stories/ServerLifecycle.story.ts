@@ -279,7 +279,7 @@ describe("Spec: Server Self-Update Recovery", () => {
   );
 
   it.effect(
-    "fails a desktop-managed update on socket drop without entering resume observation",
+    "interrupts a desktop-managed update on socket drop without entering resume observation",
     () => {
       const host = Server.updateHost("env-update-desktop-socket", "desktop-managed");
 
@@ -287,7 +287,7 @@ describe("Spec: Server Self-Update Recovery", () => {
         Server.connect(host),
         Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "socket", awaitInstalling: true }),
         Server.releaseUpdateLoss(host),
-        Server.expectUpdateFailed(host, { assertNotObserving: true, allowInterruptIdle: true }),
+        Server.expectUpdateInterrupted(host),
       );
     },
   );
@@ -599,12 +599,7 @@ describe("Spec: Server Lifecycle Stream and Host Resources", () => {
 
         Server.reconnect(host, { awaitWelcomeReset: true }),
         Server.awaitLifecycleSub(host, 2),
-        Server.pushLifecycleEvent(host, 1, (environment) => ({
-          version: 1,
-          sequence: 4,
-          type: "welcome",
-          payload: { environment, cwd: "/stale", projectName: "first" },
-        })),
+        Server.expectWelcomeReset(host),
         Server.pushLifecycleEvent(host, 2, (environment) => ({
           version: 1,
           sequence: 1,
@@ -758,23 +753,27 @@ describe("Spec: Server Resource Telemetry Histories", () => {
 });
 
 describe("Server settings", () => {
-  it.effect.each([
-    { supported: true, enabled: true },
-    { supported: true, enabled: false },
-    { supported: false, enabled: true },
-  ])(
-    "applies the thread groups setting only on supported hosts (supported=$supported, enabled=$enabled)",
-    ({ supported, enabled }) => {
-      const host = Server.host("thread-groups", {
+  it.effect("applies thread groups per environment only when supported and enabled", () => {
+    const groupHost = (id: string, supported: boolean, enabled: boolean) =>
+      Server.host(id, {
         capabilities: supported ? { threadGroups: true } : {},
         serverConfig: { settings: { ...DEFAULT_SERVER_SETTINGS, threadGroupsEnabled: enabled } },
       });
-      return Story.make({ name: "server-thread-groups", hosts: [host] })(
-        Server.connect(host),
-        Server.expectThreadGroups(host, supported && enabled),
-      );
-    },
-  );
+    const enabled = groupHost("groups-enabled", true, true);
+    const disabled = groupHost("groups-disabled", true, false);
+    const unsupported = groupHost("groups-unsupported", false, true);
+    return Story.make({ name: "server-thread-groups", hosts: [enabled, disabled, unsupported] })(
+      Server.connect(enabled),
+      Story.Client.registerBearer(disabled),
+      Story.Client.registerBearer(unsupported),
+      Story.Client.awaitConnected(disabled),
+      Story.Client.awaitConnected(unsupported),
+      Server.expectThreadGroups(enabled, true),
+      Server.expectThreadGroups(disabled, false),
+      Server.expectThreadGroups(unsupported, false),
+      Server.expectThreadGroups(enabled, true),
+    );
+  });
 
   it.effect("refreshes the tools list only when its settings change", () => {
     const provider = (checkedAt: string, slashCommands: Array<{ name: string }>) =>

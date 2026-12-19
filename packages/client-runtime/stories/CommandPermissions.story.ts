@@ -100,6 +100,10 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
         Commands.expectAllowed(target, ORCHESTRATION_V2_WS_METHODS.dispatchCommand, {
           input: { type: "thread.user-input.auto-dismiss.pause" },
         }),
+        Commands.expectDenied(target, WS_METHODS.prepareRelay),
+        Commands.expectDenied(target, WS_METHODS.serverRefreshProviders),
+        Commands.grant(target, [AuthOrchestrationOperateScope, AuthPreviewOperateScope]),
+        Commands.expectDenied(target, WS_METHODS.previewStopLocalServer),
         ...staticCases.flatMap(({ method, scope }) => [
           Commands.grant(target, []),
           Commands.expectDenied(target, method, { requiredScope: scope }),
@@ -110,17 +114,35 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
           Commands.expectDenied(target, method),
         ]),
 
-        Commands.grant(target, [AuthOrchestrationOperateScope]),
-        Commands.expectDenied(target, WS_METHODS.serverCheckSecretSource),
-        ...secretScopes.flatMap((missing) => [
-          Commands.grant(
-            target,
-            secretScopes.filter((scope) => scope !== missing),
-          ),
-          Commands.expectDenied(target, WS_METHODS.serverCheckSecretSource),
+        ...[
+          { method: WS_METHODS.serverCheckSecretSource, input: undefined },
+          {
+            method: WS_METHODS.deviceSimlockIdentity,
+            input: {
+              gatewayUrl: "https://pool.test",
+              agentToken: { provider: "work", reference: "op://Work/Simlock/token" },
+            },
+          },
+          {
+            method: WS_METHODS.issueTrackersConnect,
+            input: {
+              tracker: "jira",
+              token: { provider: "work", reference: "op://Work/Jira/token" },
+            },
+          },
+        ].flatMap(({ method, input }) => [
+          Commands.grant(target, [AuthOrchestrationOperateScope]),
+          Commands.expectDenied(target, method, { input }),
+          ...secretScopes.flatMap((missing) => [
+            Commands.grant(
+              target,
+              secretScopes.filter((scope) => scope !== missing),
+            ),
+            Commands.expectDenied(target, method, { input, requiredScope: missing }),
+          ]),
+          Commands.grant(target, secretScopes),
+          Commands.expectAllowed(target, method, { input }),
         ]),
-        Commands.grant(target, secretScopes),
-        Commands.expectAllowed(target, WS_METHODS.serverCheckSecretSource),
       );
     },
   );

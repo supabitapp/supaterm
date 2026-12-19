@@ -873,11 +873,24 @@ export const Server = {
     );
   },
 
+  expectUpdateInterrupted(host: HostRef): StoryStep {
+    return expectStep(`${host.environmentId} update is interrupted without resuming`, (state) =>
+      Effect.gen(function* () {
+        const update = hostCtx(state, host).update!;
+        const result = yield* Fiber.join(update.fiber);
+        expect(AsyncResult.isFailure(result) && Cause.hasInterruptsOnly(result.cause)).toBe(true);
+        expect(yield* Deferred.isDone(update.observing)).toBe(false);
+        expect(booted(state).registry.get(serverUpdateStateAtom(host.environmentId))).toEqual({
+          status: "idle",
+        });
+      }),
+    );
+  },
+
   expectUpdateFailed(
     host: HostRef,
     options?: {
       readonly assertNotObserving?: boolean;
-      readonly allowInterruptIdle?: boolean;
       readonly trackMismatchMessage?: string;
       readonly exactState?: Record<string, unknown>;
     },
@@ -893,13 +906,6 @@ export const Server = {
         const failedState = booted(state).registry.get(serverUpdateStateAtom(host.environmentId));
         if (options?.exactState !== undefined)
           return expect(failedState).toEqual(options.exactState);
-        if (
-          options?.allowInterruptIdle === true &&
-          AsyncResult.isFailure(failure) &&
-          Cause.hasInterruptsOnly(failure.cause)
-        ) {
-          return expect(failedState).toEqual({ status: "idle" });
-        }
         expect(failedState).toMatchObject({ status: "failed" });
         if (
           options?.trackMismatchMessage !== undefined &&
@@ -998,10 +1004,17 @@ export const Server = {
   },
 
   expectThreadGroups(host: HostRef, enabled: boolean): StoryStep {
-    return expectStep(`thread groups enabled: ${enabled}`, (state) => {
-      const { registry, atoms } = booted(state);
-      expect(registry.get(atoms.threadGroupsEnabledAtom(host.environmentId))).toBe(enabled);
-    });
+    return expectStep(`thread groups enabled: ${enabled}`, (state) =>
+      Effect.gen(function* () {
+        const { registry, atoms } = booted(state);
+        yield* awaitAtom(
+          registry,
+          atoms.configValueAtom(host.environmentId),
+          (config) => config !== null,
+        );
+        expect(registry.get(atoms.threadGroupsEnabledAtom(host.environmentId))).toBe(enabled);
+      }),
+    );
   },
 
   expectConfig(
@@ -1050,6 +1063,24 @@ export const Server = {
         while (stream.all.length < subNumber) yield* stream.take();
         expect(stream.all.length).toBe(subNumber);
       }),
+    );
+  },
+
+  expectWelcomeReset(host: HostRef): StoryStep {
+    return expectStep(
+      `${host.environmentId} drops the previous welcome and subscription`,
+      (state) =>
+        Effect.gen(function* () {
+          const { stream } = hostCtx(state, host).lifecycle!;
+          yield* Deferred.await(stream.all[0]!.closed);
+          expect(stream.activeCount()).toBe(1);
+          const { registry, atoms } = booted(state);
+          expect(
+            AsyncResult.isInitial(
+              registry.get(atoms.welcome({ environmentId: host.environmentId, input: {} })),
+            ),
+          ).toBe(true);
+        }),
     );
   },
 
