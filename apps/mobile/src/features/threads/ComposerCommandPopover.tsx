@@ -157,6 +157,9 @@ function emptyText(
   }
 }
 
+const ROW_HEIGHT = 44;
+export const COMMAND_MENU_MIN_HEIGHT = 3 * ROW_HEIGHT;
+
 const CommandRow = memo(function CommandRow(props: {
   readonly item: ComposerCommandItem;
   readonly onPress: () => void;
@@ -170,8 +173,11 @@ const CommandRow = memo(function CommandRow(props: {
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      className="min-h-[44px] flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-      style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
+      className="flex-row items-center gap-2.5 border-border px-3.5 py-2 active:opacity-60"
+      style={{
+        minHeight: ROW_HEIGHT,
+        borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth,
+      }}
     >
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
@@ -217,8 +223,8 @@ const CommandRow = memo(function CommandRow(props: {
 });
 
 const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
-const LIST_MAX_HEIGHT = 180;
-const MENU_HEIGHT_WITH_HEADING = LIST_MAX_HEIGHT + 30;
+const LIST_MAX_HEIGHT = 6 * ROW_HEIGHT;
+const MENU_HEIGHT_WITH_HEADING = 4 * ROW_HEIGHT + 30;
 
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
