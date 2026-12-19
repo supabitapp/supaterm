@@ -311,13 +311,10 @@ export function inlineCodeFilePathCandidate(codeText: string): string | null {
       splitMarkdownLinkSearchAndHash(withoutPosition).path,
     );
     if (/[&',!#%?]/.test(decodedPath)) return null;
-    const firstSegment = withoutPosition.split("/")[0] ?? withoutPosition;
+    const firstSegment = withoutPosition.split("/", 1)[0] ?? withoutPosition;
     if (looksLikeHostname(firstSegment, hasPosition)) return null;
-    const basename =
-      withoutPosition
-        .replace(/[/\\]+$/, "")
-        .split(/[\\/]/)
-        .at(-1) ?? "";
+    const path = withoutPosition.replace(/[/\\]+$/, "");
+    const basename = path.slice(nameStart(path, true));
     if (VERSION_SUFFIX_PATTERN.test(basename)) return null;
     if (!FILE_EXTENSION_PATTERN.test(basename)) {
       if (!hasPosition) return EXTENSIONLESS_FILE_NAMES.has(basename) ? candidate : null;
@@ -788,7 +785,7 @@ export function extractInlineCodeSpans(text: string): string[] {
  * with that container. A full parse would be exact but costs about 100x this scan, which runs on
  * every streamed chunk.
  */
-function visitMarkdownLines(
+export function visitMarkdownLines(
   text: string,
   visit: (line: string, start: number, code: boolean, boundary?: "start" | "around") => void,
 ) {

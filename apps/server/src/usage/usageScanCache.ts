@@ -10,8 +10,8 @@ import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";
 import { mergeUsageCopies } from "./usageAggregation.ts";
 import { GUARD_LENGTH, type TranscriptParsePosition } from "./usageTranscriptReader.ts";
 
-// Bump when what a transcript parses to changes; entries from another version are dropped.
-const USAGE_SCAN_CACHE_VERSION = 20 as const;
+const USAGE_SCAN_CACHE_VERSION = 21 as const;
+const SPEED_COMPATIBLE_SINCE_VERSION = 4;
 
 /**
  * Each cache version writes its own file in the state directory. An older
@@ -19,8 +19,11 @@ const USAGE_SCAN_CACHE_VERSION = 20 as const;
  * it, dropping saved usage for deleted transcripts. Separate files keep the
  * newer one; older files are removed once it is saved.
  */
-export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v20.json";
+export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v21.json";
+/** Older versions that saved a `.changes` file next to their snapshot. */
+export const LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES = ["usage-scan-cache-v20.json"] as const;
 export const LEGACY_SCAN_CACHE_FILE_NAMES = [
+  ...LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES,
   "usage-scan-cache-v19.json",
   "usage-scan-cache-v18.json",
   "usage-scan-cache-v17.json",
@@ -231,7 +234,7 @@ export function decodeScanCache(
   if (
     typeof version !== "number" ||
     !Number.isInteger(version) ||
-    version < 4 ||
+    version < SPEED_COMPATIBLE_SINCE_VERSION ||
     version > USAGE_SCAN_CACHE_VERSION
   )
     return cache;
@@ -397,10 +400,11 @@ export function decodeScanCache(
     }
     // Keep history for deleted rollouts, but re-parse incompatible reducer state:
     // v13 1h cache writes, v14 Codex ledgers, v15 rewound Codex counters,
-    // v17 time-keyed Grok turns, v18 Grok modelCalls, v19 Claude thinking tokens.
+    // v17 time-keyed Grok turns, v18 Grok modelCalls, v19 Claude thinking tokens,
+    // v21 Grok negative model costs.
     const legacy =
       (entry.p === "claude" && version < 19) ||
-      (entry.p === "grok" && version < 18) ||
+      (entry.p === "grok" && version < 21) ||
       (format.state !== undefined &&
         (version < 6 ||
           (entry.p === "codex" && (version < 14 || (version < 15 && malformedCount > 0)))));

@@ -1577,6 +1577,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
                 DOCS_KEY: "${DOCS_KEY:-docs-fallback-key}",
                 DOCS_LOGIN: "docs-literal-key:${DOCS_USER}",
               },
+              disabled: true,
             },
           },
           projectSettingsOverrides: {

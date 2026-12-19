@@ -843,6 +843,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     [
       "provider_error",
       { type: "provider.quota", message: "Insufficient account funds", status: 402 },
+      undefined,
     ],
     [
       "usage_limit",
@@ -857,9 +858,28 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           }),
         },
       },
+      undefined,
     ],
-    ["usage_limit", { type: "provider.rate-limit", message: "Rate limit exceeded.", status: 429 }],
-  ] as const)("classifies quota/rate-limit failure as %s", ([failureClass, error]) =>
+    [
+      "usage_limit",
+      {
+        type: "provider.quota",
+        message: "The usage limit has been reached",
+        status: 429,
+        response: {
+          body: JSON.stringify({
+            error: { type: "usage_limit_reached", resets_at: 1793114741, resets_in_seconds: 222 },
+          }),
+        },
+      },
+      "2026-10-27T15:25:41.000Z",
+    ],
+    [
+      "usage_limit",
+      { type: "provider.rate-limit", message: "Rate limit exceeded.", status: 429 },
+      undefined,
+    ],
+  ] as const)("classifies quota/rate-limit failure as %s", ([failureClass, error, resetAt]) =>
     Effect.gen(function* () {
       const { harness, thread } = yield* openResumed([
         ...promptSeq(),
@@ -873,6 +893,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         message: error.message,
         code: error.type,
       });
+      assert.equal(terminal.failure?.resetAt, resetAt);
       assert.equal(errorItems(harness)[0]?.failure?.class, failureClass);
     }),
   );
@@ -2477,11 +2498,11 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it.effect.each(["html_preview", "mcp__acme__edit_document"])(
+  it.effect.each(["html_preview", "mcp__acme__edit_document", "stu-1a2b3c4d-github_search_issues"])(
     "keeps MCP %s as a dynamic tool through its lifecycle",
     (toolName) =>
       Effect.gen(function* () {
-        const name = toolName.startsWith("mcp__") ? toolName : `supaterm-web_${toolName}`;
+        const name = toolName === "html_preview" ? `supaterm-web_${toolName}` : toolName;
         const input = { html: "<p>Preview</p>" };
         const { harness, thread } = yield* openResumed([
           ...promptSeq(),

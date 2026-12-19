@@ -344,6 +344,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       </SharedTooltipTrigger>
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
+        aria-label={gt`Choose model`}
         ref={(popup) => {
           popupRef.current = popup;
           const unlock = lockBackgroundScroll(popup);

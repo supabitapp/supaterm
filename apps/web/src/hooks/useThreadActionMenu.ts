@@ -47,7 +47,7 @@ import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHand
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
-import { readThreadShell, useProjects } from "../state/entities";
+import { readThreadShell, readProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { markDoneAndAdvance, snoozeAndAdvance } from "../markDoneAndAdvance";
@@ -91,14 +91,8 @@ export function useThreadActionMenu(input: {
   const { threadRef, onStartRename, onFind } = input;
   const fromPopout = useOwnerWindow() !== window;
   const router = useRouter();
-  const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
-    projects,
-    settings: projectGroupingSettings,
-    primaryEnvironmentId,
-  });
   const {
     markThreadDone,
     reopenThread,
@@ -144,6 +138,7 @@ export function useThreadActionMenu(input: {
     const api = readLocalApi();
     if (!api) return;
     const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+    const projects = readProjects();
     const project = projects.find(
       (candidate) =>
         candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
@@ -208,6 +203,11 @@ export function useThreadActionMenu(input: {
         return;
       case "project-settings": {
         if (!project) return;
+        const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
+          projects,
+          settings: projectGroupingSettings,
+          primaryEnvironmentId,
+        });
         const projectKey =
           logicalProjectKeyByPhysicalKey.get(derivePhysicalProjectKey(project)) ??
           deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings);

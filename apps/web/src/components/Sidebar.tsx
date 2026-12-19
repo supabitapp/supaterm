@@ -129,10 +129,8 @@ import { readLocalApi } from "../localApi";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
 import {
-  buildProjectGroups,
   getProjectOrderKey,
   isSubfolderOfRepositoryGroup,
-  memberIconFallbacks,
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
@@ -169,7 +167,6 @@ import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { usePickerShortcuts } from "../hooks/usePickerShortcuts";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import { useNowMinute } from "../hooks/useNowMinute";
 import {
   useConnectedEnvironmentIds,
   useEnvironmentIdentities,
@@ -191,7 +188,7 @@ import {
 import { useSidebarThreadNavigation } from "../hooks/useSidebarThreadNavigation";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import { environmentProjects } from "../state/projects";
+import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../state/olderDoneShelf";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -265,12 +262,7 @@ import {
 import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
-import {
-  pickSnoozePreset,
-  resolveSnoozePresets,
-  snoozeWakeLabel,
-  type SnoozePreset,
-} from "./Sidebar.snooze";
+import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -427,12 +419,51 @@ interface SidebarThreadPartitionInput {
   readonly hiddenEnvironmentIds: ReadonlySet<EnvironmentId>;
   /** The open thread's row, set only while its environment is hidden. */
   readonly keptThreadKey: string | null;
-  // Snooze wakes and the Working shelf's exit grace depend on the clock, so the
-  // minute tick, the precise snooze-wake tick and the inbox tracker's expiry
-  // version are inputs: any one advancing repartitions.
-  readonly nowMinute: string;
   readonly snoozeWakeTickAt: number;
   readonly inboxReturnsVersion: number;
+}
+
+const EMPTY_ORDER_KEYS: ReadonlyMap<string, string | null> = new Map();
+const EMPTY_REORDERABLE_KEYS: ReadonlySet<string> = new Set();
+
+function deriveSidebarReorderKeys(input: {
+  readonly enabled: boolean;
+  readonly threads: readonly EnvironmentThreadShell[];
+  readonly activeThreads: readonly EnvironmentThreadShell[];
+  readonly visibleThreads: readonly EnvironmentThreadShell[];
+  readonly inboxReturnAt: (thread: EnvironmentThreadShell) => number | undefined;
+  readonly draggableThreadKeys: ReadonlySet<string>;
+  readonly threadByKey: ReadonlyMap<string, EnvironmentThreadShell>;
+  readonly operableEnvironments: ReadonlySet<EnvironmentId>;
+}) {
+  if (!input.enabled) {
+    return {
+      pinnedKeysById: EMPTY_ORDER_KEYS,
+      activeKeysById: EMPTY_ORDER_KEYS,
+      reorderableKeys: EMPTY_REORDERABLE_KEYS,
+    };
+  }
+  const pinnedKeysById = new Map(
+    input.threads.map((thread) => [threadShellKey(thread), thread.pinOrderKey ?? null] as const),
+  );
+  const activeKeysById = new Map<string, string | null>(
+    input.threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
+  );
+  for (const [thread, key] of activeSortKeys(
+    input.activeThreads,
+    inboxActiveOrder(input.inboxReturnAt),
+    input.visibleThreads,
+  )) {
+    activeKeysById.set(threadShellKey(thread), key);
+  }
+  const reorderableKeys = new Set<string>();
+  for (const key of input.draggableThreadKeys) {
+    const thread = input.threadByKey.get(key);
+    if (thread && input.operableEnvironments.has(thread.environmentId)) {
+      reorderableKeys.add(key);
+    }
+  }
+  return { pinnedKeysById, activeKeysById, reorderableKeys };
 }
 
 function scrollSidebarToTop(content: HTMLElement | null) {
@@ -505,10 +536,6 @@ function useSidebarThreads(input: {
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
   );
-  const nowMinute = useNowMinute();
-  // Snooze wake times are second-precise, so classifying with the quantized
-  // minute would hold a woken thread on the shelf for up to a minute. The
-  // partition never reads a clock earlier than the latest minute or wake.
   const snoozeWakeTickAt = useSnoozeWakeClock(threads);
   const [pinnedShelfExpanded, setPinnedShelfExpanded] = useLocalStorage(
     PINNED_SHELF_EXPANDED_KEY,
@@ -563,7 +590,6 @@ function useSidebarThreads(input: {
     optimisticDrop,
     hiddenEnvironmentIds,
     keptThreadKey,
-    nowMinute,
     snoozeWakeTickAt,
     inboxReturnsVersion,
   });
@@ -725,20 +751,7 @@ function useSidebarThreads(input: {
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
     pinnedKeys: pinnedThreads.map(threadShellKey),
-    pinnedKeysById: new Map(
-      threads.map((thread) => [threadShellKey(thread), thread.pinOrderKey ?? null] as const),
-    ),
     activeKeys: activeThreads.map(threadShellKey),
-    activeKeysById: new Map([
-      ...threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
-      ...[
-        ...activeSortKeys(
-          activeThreads,
-          inboxActiveOrder(partition.inboxReturnAt),
-          partition.visibleThreads,
-        ),
-      ].map(([thread, key]) => [threadShellKey(thread), key] as const),
-    ]),
   };
 }
 
@@ -769,9 +782,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   // Snooze classification uses a real clock, not the quantized minute: wake
   // times are second-precise and a woken thread must not linger on the
   // shelf for the rest of the minute.
-  const preciseNow = new Date(
-    Math.max(Date.now(), Date.parse(`${input.nowMinute}:00.000Z`), input.snoozeWakeTickAt),
-  ).toISOString();
+  const preciseNow = new Date(Math.max(Date.now(), input.snoozeWakeTickAt)).toISOString();
   const listed = filterSidebarV2VisibleThreads(threads, scope, input.delegatedUnderParent);
   const visible = withoutOfflineEnvironmentThreads(
     listed,
@@ -961,7 +972,7 @@ function useSidebarLookups() {
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const projectIconFallbacksByKey = useAtomValue(projectIconFallbacksByKeyAtom(groupingSettings));
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
@@ -984,24 +995,6 @@ function useSidebarLookups() {
   );
   const projectGroupByScopeKey = new Map(
     projectGroups.map((project) => [project.projectKey, project] as const),
-  );
-  // Built from projects alone, not the sidebar's groups, which are rebuilt on every thread update
-  // and would hand every row new arrays.
-  const projectIconFallbacksByKey = new Map(
-    buildProjectGroups({
-      projects,
-      settings: groupingSettings,
-      preferredEnvironmentId: primaryEnvironmentId,
-      groupScratchProjects: true,
-    }).flatMap((group) => {
-      const members = group.members.map((member) => member.project);
-      return members.flatMap((member) => {
-        const fallbacks = memberIconFallbacks(members, group.representative, member);
-        return fallbacks.length > 0
-          ? [[`${member.environmentId}:${member.id}`, fallbacks] as const]
-          : [];
-      });
-    }),
   );
   const projectScopeItems = [
     { value: "all", label: gt({ context: "project scope filter, every project" })`All` },
@@ -1522,6 +1515,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreads,
     doneThreads,
     hidesOfflineThreads,
+    visibleThreads,
+    inboxReturnAt,
     snoozeNow,
     doneVisibleCount,
     doneCount,
@@ -1554,9 +1549,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreadKeys,
     sectionByThreadKey,
     pinnedKeys,
-    pinnedKeysById,
     activeKeys,
-    activeKeysById,
   } = useSidebarThreads({
     grouping: threadGrouping,
     groupingProjects,
@@ -2416,12 +2409,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           routeThreadKey: routeRowThreadKey,
           snoozedThreadCount: snoozedThreads.length,
         });
-  const reorderableKeys = new Set(
-    [...draggableThreadKeys].filter((key) => {
-      const thread = threadByKey.get(key);
-      return thread && operableEnvironments.has(thread.environmentId);
-    }),
-  );
+  const { pinnedKeysById, activeKeysById, reorderableKeys } = deriveSidebarReorderKeys({
+    enabled: dragState !== null,
+    threads: listedThreads,
+    activeThreads,
+    visibleThreads,
+    inboxReturnAt,
+    draggableThreadKeys,
+    threadByKey,
+    operableEnvironments,
+  });
   const draggedKey = dragState?.activeKey;
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
@@ -3742,11 +3739,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             : null
                         }
                         sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
-                        snoozeWakeLabelText={
-                          section === "snoozed" &&
-                          !outline?.sharedWakeAt &&
-                          thread.snoozedUntil != null
-                            ? snoozeWakeLabel(thread.snoozedUntil, { now: snoozeNow }, messages)
+                        snoozedUntil={
+                          section === "snoozed" && !outline?.sharedWakeAt
+                            ? (thread.snoozedUntil ?? null)
                             : null
                         }
                         // All sections: a woken thread can classify straight
@@ -3859,7 +3854,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             optimisticDrop === null
                           }
                           timestampFormat={timestampFormat}
-                          snoozeNow={snoozeNow}
                           onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
                           onWake={() => {
                             if (!checkThreadOperations(outline.members, true, messages)) return;

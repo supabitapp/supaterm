@@ -34,7 +34,7 @@ import * as Stream from "effect/Stream";
 
 import { isBareGitConfig, parseOriginUrlFromGitConfig } from "@supaterm/shared/git";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import { normalizeProjectPathForComparison } from "@supaterm/shared/path";
+import { isAbsolutePath, normalizeProjectPathForComparison } from "@supaterm/shared/path";
 import { repositoryPathFromRemoteUrl } from "@supaterm/source-control-core/server/SourceControlProvider";
 
 import * as ServerConfig from "../config.ts";
@@ -542,9 +542,25 @@ const CLAUDE_TITLE_PREAMBLE =
 const PI_SKILL_BLOCK =
   /^<skill name="([^"]+)" location="[^"]+">\n[\s\S]*?\n<\/skill>(?:\n\n([\s\S]+))?$/;
 
+// Pi expands `@file` arguments ahead of the request: text as `<file name="/abs">\n…\n</file>\n`,
+// images with an empty body or `[Image …]` hints. Contents are unescaped, so a text file
+// ends at its first line that is exactly `</file>`.
+const PI_FILE_BLOCK = /<file name="([^"\n]+)">(?:\n[\s\S]*?\n|\[Image[^<]*)?<\/file>(?:\n|$)/y;
+
+function piFilesEnd(text: string): number {
+  let end = 0;
+  while (true) {
+    PI_FILE_BLOCK.lastIndex = end;
+    const path = PI_FILE_BLOCK.exec(text)?.[1];
+    if (!path || !isAbsolutePath(path)) return end;
+    end = PI_FILE_BLOCK.lastIndex;
+  }
+}
+
 function piRequestText(text: string): string {
-  const skill = PI_SKILL_BLOCK.exec(text);
-  return skill ? skill[2]?.trim() || `/skill:${skill[1]}` : text;
+  const request = text.slice(piFilesEnd(text));
+  const skill = PI_SKILL_BLOCK.exec(request);
+  return skill ? skill[2]?.trim() || `/skill:${skill[1]}` : request;
 }
 
 // Codex records each `!` shell run as a whole user message in this envelope, and

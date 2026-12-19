@@ -41,21 +41,26 @@ export function resolveProjectIconGlyph(
 
 export type ProjectChipIcon = { readonly kind: "favicon"; readonly uri: string } | ProjectIconGlyph;
 
-export function resolveProjectChipIcon(
-  project: {
-    readonly title: string;
-    readonly workspaceRoot: string;
-    readonly projectIcon?: ProjectIconOverride | null;
-  } | null,
+interface ProjectChipIconSource {
+  readonly title: string;
+  readonly workspaceRoot: string;
+  readonly projectIcon?: ProjectIconOverride | null;
+}
+
+export function resolveProjectChipIcon<Project extends ProjectChipIconSource>(
+  project: Project,
   scratchWorkspaceRoot: string | null | undefined,
-  faviconUrl: () => string | null,
+  faviconUrl: (source: Project) => string | null,
   monogramColor: (projectTitle: string) => ProjectIconColor,
+  fallbacks: ReadonlyArray<Project> = [],
 ): ProjectChipIcon | null {
-  if (!project || isScratchProject(project, scratchWorkspaceRoot)) return null;
-  const glyph = resolveProjectIconGlyph(project.projectIcon);
-  if (glyph) return glyph;
-  const url = faviconUrl();
-  if (url && !isProjectFaviconFallbackUrl(url)) return { kind: "favicon", uri: url };
+  if (isScratchProject(project, scratchWorkspaceRoot)) return null;
+  for (const source of [project, ...fallbacks]) {
+    const glyph = resolveProjectIconGlyph(source.projectIcon);
+    if (glyph) return glyph;
+    const url = faviconUrl(source);
+    if (url && !isProjectFaviconFallbackUrl(url)) return { kind: "favicon", uri: url };
+  }
   return projectAutoMonogram(project.title, monogramColor(project.title));
 }
 

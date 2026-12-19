@@ -7,6 +7,14 @@
       "types": "./src/mobileThreadTitle.ts",
       "default": "./src/mobileThreadTitle.ts"
     },
+    "./state/orchestration-projection": {
+      "types": "./src/state/orchestrationV2Projection.ts",
+      "default": "./src/state/orchestrationV2Projection.ts"
+    },
+    "./list-format": {
+      "types": "./src/listFormat.ts",
+      "default": "./src/listFormat.ts"
+    },
     "./state/thread-history-merge": {
       "types": "./src/state/threadHistoryMerge.ts",
       "default": "./src/state/threadHistoryMerge.ts"

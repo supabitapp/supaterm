@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly requiresToolApprovals?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
+  readonly keybindingCommand?: KeybindingCommand;
   readonly requiresThreadAutoMarkDone?: boolean;
 }
 
@@ -202,6 +203,7 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     id: keybindingSearchAnchorId(command),
     title: commandLabel(command, untranslated),
     to: "/settings/keybindings" as const,
+    keybindingCommand: command,
     searchTerms: [command, ...commandSearchTerms(command), ...defaultKeys],
     secondary: true,
   };

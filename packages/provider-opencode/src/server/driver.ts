@@ -38,7 +38,7 @@ import type { ProviderTextGeneration } from "@supaterm/provider-core/server/text
 import type * as TextGenerationOperations from "@supaterm/provider-core/server/textGenerationOperations";
 import { ProviderDriverError } from "@supaterm/provider-core/server/errors";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
-import { withUsageAccess } from "@supaterm/provider-core/server/usageLimits";
+import { withUsageAccess, workspaceUsage } from "@supaterm/provider-core/server/usageLimits";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
 import { loadOpenCode2Catalog, loadOpenCode2DirectoryCatalog } from "./openCode2Catalog.ts";
 import {
@@ -559,6 +559,10 @@ export const OpenCodeDriver: ProviderDriver<
       if (limits !== undefined && limits.unavailable?.reason !== "unsupported") return limits;
       // Without a Console workspace the server reports nothing, but a local Go key still has usage.
       const legacy = yield* legacyUsageLimits;
+      if (limits?.credentialFingerprint && legacy.windows.length)
+        workspaceUsage.set(legacy, limits);
+      if (limits?.credentialFingerprint && legacy.needsUsageAccess)
+        return { ...legacy, credentialFingerprint: limits.credentialFingerprint };
       return limits !== undefined && legacy.unavailable?.reason === "unsupported" ? limits : legacy;
     }).pipe(
       // Each inner stage (version probe, server startup/verify, usage HTTP reads) bounds itself,

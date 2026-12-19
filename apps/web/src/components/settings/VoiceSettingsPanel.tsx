@@ -374,6 +374,7 @@ function DictionaryEditor(props: {
   const gt = useGT();
   const { words, label, disabled = false, onChange } = props;
   const [termDraft, setTermDraft] = useState("");
+  const termInputRef = useRef<HTMLTextAreaElement>(null);
   const [aliasDraft, setAliasDraft] = useState<{ term: string; value: string } | null>(null);
   const spellings = spellingsOf(words);
   const seen = new Set(spellings);
@@ -395,6 +396,7 @@ function DictionaryEditor(props: {
     if (!canAddTerm) return;
     onChange([...words, ...newTerms.map((term) => ({ term, aliases: [] }))]);
     setTermDraft("");
+    termInputRef.current?.focus();
   };
   const addAlias = () => {
     if (!aliasDraft) return;
@@ -414,6 +416,7 @@ function DictionaryEditor(props: {
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
+            ref={termInputRef}
             dir="auto"
             value={termDraft}
             rows={1}

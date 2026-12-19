@@ -153,6 +153,7 @@ import {
   resolveVisibleSelectionPlacement,
 } from "./FileSelectionToolbar";
 import LargeFilePreview from "./LargeFilePreview";
+import { countLineBreaks } from "./fullFileText";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
@@ -1060,7 +1061,7 @@ function EditableFileSurface({
     // A reload from disk can remove the line a comment draft sits on; the draft would stay
     // hidden yet keep line selection and the comment button off for the whole file.
     // Lone CR breaks lines too, as the editor and resolveRevealLine count them.
-    const lineCount = contents.split(/\r\n|\r|\n/).length;
+    const lineCount = lineAnnotations.length ? countLineBreaks(contents) + 1 : 0;
     if (lineAnnotations.some((annotation) => annotation.lineNumber > lineCount)) {
       setLineAnnotations(
         lineAnnotations.flatMap((annotation) => {
@@ -1251,7 +1252,7 @@ function EditableFileSurface({
     if (!hasNonCollapsedEditorSelection(selections)) return null;
     const range = resolveEditorSelectedLineRange(
       selections,
-      editor.getEditState()?.document?.lineCount ?? currentContents().split(/\r\n|\r|\n/).length,
+      editor.getEditState()?.document?.lineCount ?? countLineBreaks(currentContents()) + 1,
     );
     if (!range) return null;
     const shadowRoot = scrollContainer.querySelector("diffs-container")?.shadowRoot;

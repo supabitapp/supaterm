@@ -431,8 +431,8 @@ const make = Effect.gen(function* () {
     );
 
     return rawConfig.map((entry) => {
-      const rule = decodeSavedRule(renameSavedCommand(entry));
-      return { value: rule ?? entry, rule };
+      const value = renameSavedCommand(entry);
+      return { value, rule: decodeSavedRule(value) };
     });
   });
 
@@ -440,11 +440,12 @@ const make = Effect.gen(function* () {
     {
       readonly keybindings: readonly KeybindingRule[];
       readonly issues: readonly ServerConfigIssue[];
+      readonly entries: ReadonlyArray<unknown>;
     },
     KeybindingsConfigError
   > {
     if (!(yield* readConfigExists)) {
-      return { keybindings: [], issues: [] };
+      return { keybindings: [], issues: [], entries: [] };
     }
 
     const rawConfig = yield* readRawConfig;
@@ -454,6 +455,7 @@ const make = Effect.gen(function* () {
       return {
         keybindings: [],
         issues: [malformedConfigIssue(detail)],
+        entries: [],
       };
     }
 
@@ -488,7 +490,7 @@ const make = Effect.gen(function* () {
       keybindings.push(decodedRule.value);
     }
 
-    return { keybindings, issues };
+    return { keybindings, issues, entries: decodedEntries.value };
   });
 
   const writeConfigAtomically = (entries: ReadonlyArray<unknown>) => {
@@ -659,7 +661,10 @@ const make = Effect.gen(function* () {
           ...movedAdditions,
           ...entries.map((entry, index) => {
             const rule = entryRules[index];
-            return rule ? (movedRules.get(rule) ?? rule) : entry;
+            const moved = rule && movedRules.get(rule);
+            return moved && moved !== rule && Predicate.isObject(entry)
+              ? { ...entry, ...moved }
+              : entry;
           }),
         ]);
       }

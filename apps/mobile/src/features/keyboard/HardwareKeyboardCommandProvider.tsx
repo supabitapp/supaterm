@@ -22,7 +22,7 @@ import {
   workspaceHasColumns,
 } from "../layout/workspace/workspace-selection-store";
 import { SupatermKeyboardCommands } from "../../native/SupatermKeyboardCommands";
-import { useThreadShell } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { uuidv4 } from "../../lib/uuid";
 import { useForkThread } from "../threads/useForkThread";
@@ -77,7 +77,7 @@ export function HardwareKeyboardCommandProvider({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
   const activeThreadRef = useMemo(() => parseActiveThreadPath(pathname), [pathname]);
-  const activeThread = useThreadShell(activeThreadRef);
+  const activeThread = useQuietThreadShell(activeThreadRef);
   const forkThread = useForkThread();
   const canFork = useEnvironmentScope(
     activeThreadRef?.environmentId ?? null,

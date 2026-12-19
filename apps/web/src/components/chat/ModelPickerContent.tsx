@@ -280,6 +280,7 @@ function ModelPickerList({
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
 }) {
+  const gt = useGT();
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
   const updateScrollFades = () => {
@@ -299,7 +300,7 @@ function ModelPickerList({
           : 0,
       }}
     >
-      <ComboboxListVirtualized flush>
+      <ComboboxListVirtualized aria-label={gt`Models`} flush>
         <LegendList<string>
           ref={scrollRef}
           data={itemKeys}

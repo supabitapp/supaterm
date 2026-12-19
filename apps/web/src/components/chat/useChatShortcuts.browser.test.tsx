@@ -55,10 +55,12 @@ function Chat(props: {
   launcher?: { keys: string; received: string[] };
   stops?: string[];
   findCloses?: string[];
+  steps?: number[];
   branchOpens?: string[];
   disabled?: boolean;
 }) {
-  useChatShortcuts({
+  const stepRef = useChatShortcuts({
+    threadFindKey: "env-1:thread-1",
     enabled: !props.disabled,
     isInputOwner: () => true,
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
@@ -89,6 +91,24 @@ function Chat(props: {
     },
     fallback: () => undefined,
   });
+  if (props.steps)
+    return (
+      <ThreadFindBar
+        open
+        query="clamp"
+        matchCount={4}
+        status={null}
+        onRetry={() => {}}
+        activeIndex={0}
+        navigationId={1}
+        settled
+        focusRequestId={0}
+        onQueryChange={() => {}}
+        stepRef={stepRef}
+        onStep={(step) => props.steps?.push(step)}
+        onClose={() => {}}
+      />
+    );
   return props.launcher ? <Launcher {...props.launcher} /> : null;
 }
 
@@ -251,29 +271,12 @@ it("consumes bare Escape when dismissing a live citation before stopping the run
   expect(stops).toEqual(["main"]);
 });
 
-it("steps matches from the find input and keeps the branch binding outside it", async () => {
+it("steps an open find before the branch picker even after focus leaves the input", async () => {
   const branchOpens: string[] = [];
   const steps: number[] = [];
   const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
   await using screen = await render(
-    <>
-      <Chat composerKeys={[]} findCloses={[]} branchOpens={branchOpens} />
-      <ThreadFindBar
-        open
-        query="clamp"
-        matchCount={4}
-        status={null}
-        onRetry={() => {}}
-        activeIndex={0}
-        navigationId={1}
-        settled
-        focusRequestId={0}
-        onQueryChange={() => {}}
-        onNext={() => steps.push(1)}
-        onPrevious={() => steps.push(-1)}
-        onClose={() => {}}
-      />
-    </>,
+    <Chat composerKeys={[]} findCloses={[]} branchOpens={branchOpens} steps={steps} />,
     options,
   );
   const previous = `{${mod}>}{Shift>}G{/Shift}{/${mod}}`;
@@ -284,6 +287,11 @@ it("steps matches from the find input and keeps the branch binding outside it", 
   expect(branchOpens).toEqual([]);
 
   await userEvent.click(screen.getByRole("button", { name: "Previous match" }));
+  expect(steps).toEqual([1, -1, -1]);
+  await userEvent.keyboard(previous);
+  expect(steps).toEqual([1, -1, -1, -1]);
+  expect(branchOpens).toEqual([]);
+  await screen.rerender(<Chat composerKeys={[]} branchOpens={branchOpens} />);
   await userEvent.keyboard(previous);
   expect(branchOpens).toEqual(["open"]);
 });

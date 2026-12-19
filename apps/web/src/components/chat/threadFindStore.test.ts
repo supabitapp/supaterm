@@ -6,6 +6,8 @@ import {
   attachThreadFindTimeline,
   findForMessageMatch,
   openThreadFind,
+  closeThreadFind,
+  setThreadFindSelection,
   setThreadFindQuery,
   useThreadFindStore,
 } from "./threadFindStore";
@@ -21,6 +23,24 @@ function setup() {
 }
 
 describe("thread find store", () => {
+  it("keeps a selection in its pane until Find opens and updates an open query without refocusing", () => {
+    const { timeline, readPosition } = setup();
+    const detach = attachThreadFindTimeline(timeline);
+    setThreadFindSelection(threadKey, "selected");
+    expect(findIn(threadKey)).toBeUndefined();
+    openThreadFind("env-1:thread-2");
+    closeThreadFind("env-1:thread-2");
+    openThreadFind(threadKey);
+    expect(findIn(threadKey)).toMatchObject({ query: "selected", focusRequestId: 1 });
+    expect(readPosition).toHaveBeenCalledWith("selected");
+    setThreadFindSelection(threadKey, "next");
+    expect(findIn(threadKey)).toMatchObject({ query: "next", focusRequestId: 1 });
+    closeThreadFind(threadKey);
+    openThreadFind(threadKey);
+    expect(findIn(threadKey)?.query).toBe("");
+    detach();
+  });
+
   it("restarts an open query from the viewport of the timeline showing the thread", () => {
     const { navigate, readPosition, timeline } = setup();
     const detach = attachThreadFindTimeline(timeline);

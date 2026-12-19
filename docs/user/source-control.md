@@ -98,3 +98,4 @@ Open **Issues** from the sidebar's utility row or **Open issues** in the command
 - **Push fails**: Check the Git remote's SSH or HTTPS credentials, which are separate from API access.
 - **Fork pull request badge missing**: Set the branch's upstream with `git branch --set-upstream-to=<remote>/<branch>`.
 - **A review cannot load**: Open it on the host's site while you resolve connectivity, permissions, or rate limits.
+- **Background fetch or start from origin cannot authenticate, but `git fetch` works**: These fetches never prompt, so Supaterm clears `GIT_ASKPASS` for them. If a helper that never opens a dialog or waits for input supplies your credentials, set `SUPATERM_GIT_PRESERVE_ASKPASS=1` in the server's environment (for the background service, in [`service.env`](./background-service.md#configure-the-service-environment)).

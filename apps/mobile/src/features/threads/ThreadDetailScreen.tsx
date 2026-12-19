@@ -100,7 +100,7 @@ import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@supaterm/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   AppState,
   Keyboard,
@@ -121,6 +121,8 @@ import Animated, {
   FadeInDown,
   FadeOut,
   ReduceMotion,
+  measure,
+  useAnimatedRef,
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
@@ -128,6 +130,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnUI } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBarOverlap } from "../../components/ui/useBarInset";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
@@ -175,6 +178,18 @@ import {
   environmentThreadShells,
   threadEnvironment,
 } from "../../state/threads";
+import { acknowledgedThreadMessagesAtom } from "../../state/acknowledged-thread-messages";
+import { pendingThreadCreationMessage } from "../../state/pending-thread-creation";
+import {
+  useQuietThreadStructure,
+  useQuietVisibleTurnItems,
+  useTimelineVisibleTurnItems,
+} from "../../state/use-thread-detail";
+import {
+  appendAcceptedThreadMessages,
+  retainPendingCreationAttachments,
+  selectPendingAcknowledgedMessages,
+} from "./pending-thread-feed";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadStreamHaptics } from "./threadStreamHaptics";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -184,6 +199,8 @@ import type { RunStopPresentation } from "@supaterm/client-runtime/state/thread-
 import type { PendingUserInputDraftAnswer } from "@supaterm/client-runtime/state/pending-user-input";
 import {
   threadFeedRunIsInProgress,
+  buildThreadFeed,
+  createThreadFeedCache,
   type PendingApproval,
   type PendingUserInput,
   type ThreadFeedEntry,
@@ -241,7 +258,7 @@ import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
 import type { OrchestrationV2ProviderSession } from "@supaterm/contracts";
-import { useGT, useMessages, plural, part } from "gt-react-native";
+import { useGT, useMessages, useLocale, plural, part } from "gt-react-native";
 import { threadOpens } from "../../state/threadOpens";
 
 export interface ThreadDetailScreenProps {
@@ -269,7 +286,8 @@ export interface ThreadDetailScreenProps {
   readonly environmentLabel: string | null;
   readonly feedbackSubmissions: ReadonlyArray<CodexFeedbackSubmission>;
   readonly onDismissFeedback: (id: MessageId) => void;
-  readonly selectedThreadFeed: ReadonlyArray<ThreadFeedEntry>;
+  readonly pendingCreationMessage?: QueuedThreadMessage | null;
+  readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
   readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
@@ -499,6 +517,76 @@ const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
 // Past the composer's height animation.
 const COMPOSER_HEIGHT_SETTLE_MS = COMPOSER_TRANSITION_DURATION_MS + 40;
 
+const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
+  Atom.withLabel("mobile-thread-timeline-sequence:empty"),
+);
+
+/**
+ * Isolated sibling that owns `isolatedTimelineVisibleTurnItemsAtom` and `buildThreadFeed` so
+ * tool updates stay inside the timeline instead of cascading through `ThreadDetailScreen`,
+ * its header, or `ThreadComposer`, while streamed assistant and reasoning deltas stay inside
+ * their individual rows.
+ */
+function ThreadTimelineFeed(
+  props: Omit<ComponentProps<typeof ThreadFeed>, "feed"> & {
+    readonly feed: ReadonlyArray<ThreadFeedEntry> | undefined;
+    readonly pendingCreationMessage: QueuedThreadMessage | null;
+  },
+) {
+  const { pendingCreationMessage, ...feedProps } = props;
+  const resolve = useMessages();
+  const locale = useLocale();
+  const timelineVisibleTurnItems = useTimelineVisibleTurnItems(
+    props.feed === undefined ? feedProps.detailRef : null,
+  );
+  const structure = useQuietThreadStructure(feedProps.detailRef);
+  const acknowledgedMessages = useAtomValue(acknowledgedThreadMessagesAtom);
+  const threadKey = scopedThreadKey(feedProps.environmentId, feedProps.threadId);
+  const hasAcknowledgedForThread = acknowledgedMessages.some(
+    (entry) =>
+      entry.environmentId === feedProps.environmentId && entry.threadId === feedProps.threadId,
+  );
+  const sequence = useAtomValue(
+    feedProps.detailRef === null || !hasAcknowledgedForThread
+      ? EMPTY_TIMELINE_SEQUENCE_ATOM
+      : environmentThreadDetails.sequenceAtom(feedProps.detailRef),
+  );
+  const [feedCache] = useState(createThreadFeedCache);
+  if (props.feed !== undefined) return <ThreadFeed {...feedProps} feed={props.feed} />;
+  const projectedMessages = structure?.projection.messages;
+  const pendingCreation =
+    pendingCreationMessage !== null &&
+    !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
+      ? [pendingThreadCreationMessage(pendingCreationMessage)]
+      : [];
+  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
+    anchoredMessages: pendingCreation,
+    attempts: structure?.projection.attempts,
+    nodes: structure?.projection.nodes,
+    cache: feedCache,
+    resolve,
+    locale,
+  });
+  const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
+    threadKey,
+    queuedMessages: feedProps.queuedMessages.filter((message) => message.creation === undefined),
+    sequence,
+    projectedMessages,
+  });
+  const feed = appendAcceptedThreadMessages(
+    retainPendingCreationAttachments(
+      baseFeed,
+      pendingCreation.length > 0 ? pendingCreationMessage : null,
+      feedProps.queuedMessages.some(
+        (message) => message.messageId === pendingCreationMessage?.messageId,
+      ),
+    ),
+    pendingAcknowledgments,
+    pendingCreation.length > 0 ? pendingCreationMessage : null,
+  );
+  return <ThreadFeed {...feedProps} feed={feed} />;
+}
+
 // Anchors, follow state and pending scrolls belong to one thread, so the body
 // remounts when the thread changes.
 export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
@@ -687,7 +775,7 @@ function ThreadDetailBody(
   const liveComposerHeight = useSharedValue(0);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   // The composer animates its height and reports a layout every frame. The feed follows those
-  // frames on the UI thread through onComposerLayout; this is only an estimate, so committing
+  // frames on the UI thread through measureComposerOverlay; this is only an estimate, so committing
   // each frame would re-render the whole screen for the length of the animation.
   const composerHeightSettle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleComposerHeightChange = (height: number) => {
@@ -1145,6 +1233,16 @@ function ThreadDetailBody(
     devicePreviewCount > 0 ||
     browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
+  const quietVisibleTurnItems = useQuietVisibleTurnItems(
+    selectedThreadFeed === undefined ? selectedThreadDetailRef : null,
+  );
+  const hasUserMessage =
+    selectedThreadFeed === undefined
+      ? props.pendingCreationMessage != null ||
+        quietVisibleTurnItems.some(({ item }) => item.type === "user_message")
+      : selectedThreadFeed.some(
+          (entry) => entry.type === "message" && entry.message.role === "user",
+        );
   // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
   const composerTakesCommands =
     props.canOperateThread &&
@@ -1159,13 +1257,19 @@ function ThreadDetailBody(
   const forkCommandRef =
     composerTakesCommands && threadHasForkSource ? selectedThreadDetailRef : null;
   const hasCompactableConversation =
-    selectedThreadFeed.some(
-      (entry) =>
-        entry.type === "message" &&
-        entry.message.role === "user" &&
-        ((entry.message.attachments?.length ?? 0) > 0 ||
-          entry.message.text.trim().toLowerCase() !== "/compact"),
-    ) ||
+    (selectedThreadFeed !== undefined
+      ? selectedThreadFeed.some(
+          (entry) =>
+            entry.type === "message" &&
+            entry.message.role === "user" &&
+            ((entry.message.attachments?.length ?? 0) > 0 ||
+              entry.message.text.trim().toLowerCase() !== "/compact"),
+        )
+      : quietVisibleTurnItems.some(
+          ({ item }) =>
+            item.type === "user_message" &&
+            ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
+        )) ||
     (props.historyControls?.hasMoreHistory === true &&
       props.selectedThread.latestUserMessageAt !== null);
   const composerChrome = composerExpanded
@@ -1251,13 +1355,7 @@ function ThreadDetailBody(
       : !keyboardStateSuspect;
   const estimatedOverlayHeight = composerOverlapHeight;
   const contentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
-  const onComposerLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      // The composer already animates its measured height on each layout.
-      contentInsetEndAdjustment.set(event.nativeEvent.layout.height);
-    },
-    [contentInsetEndAdjustment],
-  );
+  const composerOverlayRef = useAnimatedRef<Animated.View>();
   // Android lays the screen out below its opaque header and reports a zero
   // header height, so the window height overstates the room by the header.
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
@@ -1292,6 +1390,18 @@ function ThreadDetailBody(
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.
   const { height: keyboardTranslation } = useReanimatedKeyboardAnimation();
+  const measureComposerOverlay = () => {
+    "worklet";
+    const overlay = measure(composerOverlayRef);
+    if (overlay !== null) contentInsetEndAdjustment.set(overlay.height);
+  };
+  useAnimatedReaction(
+    () => keyboardTranslation.get(),
+    (height, previous) => {
+      if (!questionInFlow && previous !== null && height !== previous) measureComposerOverlay();
+    },
+    [questionInFlow],
+  );
   const pendingUserInputMaxHeight = useDerivedValue(() =>
     derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
@@ -1325,7 +1435,7 @@ function ThreadDetailBody(
   const usageLimitsOpen = usageLimitsReport !== null && activeUserInputRequestId === null;
   const [usageLimitsLayout, setUsageLimitsLayout] = useState({ overlay: 0, panel: 0 });
   const handleComposerOverlayLayout = (event: LayoutChangeEvent) => {
-    if (!questionInFlow) onComposerLayout(event);
+    if (!questionInFlow) scheduleOnUI(measureComposerOverlay);
     if (!usageLimitsOpen) return;
     const overlay = event.nativeEvent.layout.height;
     setUsageLimitsLayout((current) =>
@@ -1532,9 +1642,6 @@ function ThreadDetailBody(
   ) => {
     const scope = threadScope.current.signal;
     const targetThreadKey = selectedThreadKey;
-    const hasUserMessage = selectedThreadFeed.some(
-      (entry) => entry.type === "message" && entry.message.role === "user",
-    );
     // Runs only once the send path has validated the draft and is about to deliver it, so an
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
     const approvalsToDecline = props.activePendingApprovals;
@@ -1596,9 +1703,6 @@ function ThreadDetailBody(
       ? async (recording: VoiceMessageRecording) => {
           const scope = threadScope.current.signal;
           const targetThreadKey = selectedThreadKey;
-          const hasUserMessage = selectedThreadFeed.some(
-            (entry) => entry.type === "message" && entry.message.role === "user",
-          );
           const messageId = await onSendVoiceMessage(recording);
           if (messageId === null) throw new Error("The recording was not queued.");
           if (!scope.aborted) {
@@ -1823,7 +1927,9 @@ function ThreadDetailBody(
           >
             <WorkspaceMutationIdProvider threadRef={selectedThreadDetailRef}>
               <ColumnWidth width={columnWidth}>
-                <ThreadFeed
+                <ThreadTimelineFeed
+                  detailRef={selectedThreadDetailRef}
+                  pendingCreationMessage={props.pendingCreationMessage ?? null}
                   toolCallVisibility={toolCallVisibility}
                   windowsHost={props.serverConfig?.environment.platform.os === "windows"}
                   environmentId={props.environmentId}
@@ -1995,7 +2101,11 @@ function ThreadDetailBody(
               {/* No paddingTop here: the overlay's measured height becomes the
                 list's bottom inset, so any padding above the pill/composer
                 pushes the resting content floor up by the same amount. */}
-              <View onLayout={handleComposerOverlayLayout} className="w-full">
+              <Animated.View
+                ref={composerOverlayRef}
+                onLayout={handleComposerOverlayLayout}
+                className="w-full"
+              >
                 <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
                   <FloatingWorkingControl
                     colorScheme={isDarkMode ? "dark" : "light"}
@@ -2347,7 +2457,7 @@ function ThreadDetailBody(
                     </>
                   )}
                 </View>
-              </View>
+              </Animated.View>
             </Animated.View>
           </ComposerPopoverHost>
         </KeyboardStickyView>

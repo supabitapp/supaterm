@@ -801,7 +801,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 isPinned={sample.pinned}
                 dropVerb={null}
                 sweepAction={null}
-                snoozeWakeLabelText={null}
+                snoozedUntil={null}
                 wokeAt={sample.wokeAt}
                 isActive={sample.thread.id === selectedId}
                 isRouteThread={false}

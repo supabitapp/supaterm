@@ -9,6 +9,7 @@ import type {
 } from "@supaterm/contracts";
 import {
   isOrchestrationV2WorkActive,
+  RunId,
   isOrchestrationV2RunInterruptible,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -220,6 +221,7 @@ function pendingTaskFromTurnItem(
   const description = descriptionFromTurnItem(item);
   const named = {
     taskId,
+    ...(item.runId == null ? {} : { runId: RunId.make(item.runId) }),
     ...(description === undefined ? {} : { description }),
     // Clients find the turn item by this key when the task id is not the item's.
     ...(taskId === (item.nativeItemRef?.nativeId || String(item.id))

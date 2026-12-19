@@ -1,3 +1,4 @@
+import { workEntryFileAction } from "@supaterm/client-runtime/work-log/presentation";
 import type { RunId, ScreenReaderAnnouncements } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -49,7 +50,8 @@ function cutText(text: string, maxLength: number): string | null {
 
 // On screen these labels are a path or a query beside an icon.
 function withVerb(work: WorkLogEntry, label: string, m: M) {
-  if (work.itemType === "file_change") return m(msg`Editing ${{ label }}`);
+  if (work.itemType === "file_change" && !workEntryFileAction(work))
+    return m(msg`Editing ${{ label }}`);
   if (work.itemType !== "file_search" && work.itemType !== "web_search") return label;
   if (/^search(?:ed|ing)?\s/i.test(label)) return label;
   return work.itemType === "web_search"

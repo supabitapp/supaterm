@@ -3,6 +3,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
+import { commandDescription } from "@supaterm/shared/toolActivity";
 import { readToolOutputImage } from "@supaterm/shared/toolOutput";
 import { buildWorkspaceInstructions } from "@supaterm/provider-core/server/runtimeInstructions";
 import { viewedImagePreviewPath } from "@supaterm/shared/mediaPreview";
@@ -1531,6 +1532,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               title: toolName,
               type: "command_execution",
               input: recordString(args, "command") ?? "",
+              ...commandDescription(args),
               ...(outputText.length > 0 ? { output: outputText } : {}),
               ...(exitCode === undefined ? {} : { exitCode }),
             },
@@ -1556,6 +1558,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 ...shared,
                 title: toolName,
                 type: "file_change",
+                ...(toolName === "edit" ? { operation: "edit" } : {}),
                 fileName,
                 ...(diffStr === undefined ? {} : { diffStr }),
                 ...(newStr === undefined ? {} : { newStr }),
