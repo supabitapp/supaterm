@@ -18422,6 +18422,7 @@
   "c1645a1ac3027f29": [["cli"], " reports this login as invalid."],
   "ecc1823f3b7b99dc": [["label"], " account for ", ["owner"], " on ", ["host"]],
   "371d90deafc56de4": [["label"], " account for ", ["repository"], " on ", ["host"]],
+  "d4e2e7e2e99a84aa": "A saved token overrides the account selected here.",
   "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
   "54603e12d94d2b7d": [["label"], " account · ", ["environment"]],
   "d9d03bb9f1e156ab": [["label"], " account"],

@@ -189,6 +189,7 @@ export default function PullRequestArtifactsTab({
             {open && item.markdown !== null ? (
               <PullRequestMarkdown
                 text={item.markdown}
+                artifactUrl={url}
                 cwd={cwd}
                 environmentId={environmentId}
                 className="p-2"

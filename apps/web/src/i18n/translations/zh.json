@@ -17498,6 +17498,7 @@
   "c1645a1ac3027f29": [["cli"], " 报告此登录无效。"],
   "ecc1823f3b7b99dc": [["host"], " 上 ", ["owner"], " 使用的 ", ["label"], " 账户"],
   "371d90deafc56de4": [["host"], " 上 ", ["repository"], " 使用的 ", ["label"], " 账户"],
+  "d4e2e7e2e99a84aa": "已保存的令牌优先于此处选择的账户。",
   "a21254b9f28477f8": [["repository"], " 使用的 ", ["label"], " 账户"],
   "54603e12d94d2b7d": [["label"], " 账户 · ", ["environment"]],
   "d9d03bb9f1e156ab": [["label"], " 账户"],

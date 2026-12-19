@@ -501,6 +501,31 @@ layer("BitbucketPullRequestApi.layer", (it) => {
     }),
   );
 
+  it.effect(
+    "keeps a started rerun and stops the batch when the next pipeline is rate limited",
+    () =>
+      Effect.gen(function* () {
+        replyByUrl({
+          "/repositories/acme/web/pipelines/183": pipelineJson(),
+          "/repositories/acme/web/pipelines/184": 429,
+          "/repositories/acme/web/pipelines/185": pipelineJson(),
+          "/repositories/acme/web/pipelines/": "{}",
+        });
+        const api = yield* BitbucketPullRequestApi.BitbucketPullRequestApi;
+        const reruns = yield* api.rerunChecks({
+          repository: "acme/web",
+          checks: [pipelineCheck("A", 183), pipelineCheck("B", 184), pipelineCheck("C", 185)],
+        });
+        expect(reruns.map(({ name, rerun }) => [name, rerun])).toEqual([
+          ["A", true],
+          ["B", false],
+          ["C", false],
+        ]);
+        expect(reruns[1]?.detail).toBeTruthy();
+        expect(mockedRequest.mock.calls.filter(([call]) => call.method === "POST")).toHaveLength(1);
+      }),
+  );
+
   it.effect("re-runs a pull request's pipeline once, however many checks link to it", () =>
     Effect.gen(function* () {
       replyByUrl({

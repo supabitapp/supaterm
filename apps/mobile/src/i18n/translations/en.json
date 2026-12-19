@@ -8338,6 +8338,33 @@
   "39e15c4269cce207": ["Conflicts with ", ["branch"]],
   "d8e3daf46a53bee5": ["No conflicts with ", ["branch"]],
   "7e836a88206ce352": "Branch",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " not found"
+  ],
+  "5f9284ed52ff7256": [
+    "It may be an issue rather than a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    ", or this account can't see it."
+  ],
   "be656bbfc4ac900d": [
     "Couldn't load this ",
     [

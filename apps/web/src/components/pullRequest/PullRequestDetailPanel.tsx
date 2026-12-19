@@ -82,6 +82,7 @@ import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import {
+  isPullRequestNotFound,
   pullRequestAuthenticationSettingsProvider,
   sourceControlClients,
 } from "@supaterm/client-runtime/source-control-clients";
@@ -142,7 +143,6 @@ import {
   buildResolveConflictsPrompt,
   latestPullRequestReviewOutcomes,
   loadingPullRequestCheckoutCommand,
-  isPullRequestNotFound,
   isStackedPullRequestBase,
   pullRequestActionNeedsHostRefresh,
   pullRequestCheckoutCommand,

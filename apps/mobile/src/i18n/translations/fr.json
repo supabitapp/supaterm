@@ -8463,6 +8463,33 @@
   "39e15c4269cce207": ["En conflit avec ", ["branch"]],
   "d8e3daf46a53bee5": ["Aucun conflit avec ", ["branch"]],
   "7e836a88206ce352": "Branche",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Demande de modification",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " introuvable"
+  ],
+  "5f9284ed52ff7256": [
+    "Il s’agit peut-être d’un ticket plutôt que d’une ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    ", ou ce compte ne peut pas la voir."
+  ],
   "be656bbfc4ac900d": [
     "Impossible de charger cette ",
     [

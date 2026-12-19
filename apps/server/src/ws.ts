@@ -2271,6 +2271,7 @@ export const layerServerConfigWsRpc = (connection: {
           threadFind: true,
           threadFindProgressive: true,
           threadFindServerSkills: true,
+          githubAccountRules: true,
           secretProviderSettings: true,
           secretReferences: true,
           secretRequestReferences: true,

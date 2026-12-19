@@ -113,6 +113,7 @@ import { PullRequestStackCard } from "./PullRequestStackCard";
 import { usePullRequestStack, type PullRequestStackState } from "./usePullRequestStack";
 import { usePullRequestEnvironmentFallback } from "./usePullRequestEnvironmentFallback";
 import {
+  isPullRequestNotFound,
   pullRequestAuthenticationSettingsProvider,
   sourceControlClients,
 } from "@supaterm/client-runtime/source-control-clients";
@@ -1079,6 +1080,9 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                       <PullRequestReadStatus
                         pending={result.isPending && !identity}
                         error={result.error}
+                        notFoundNumber={
+                          isPullRequestNotFound(result.failure) ? params.number : undefined
+                        }
                         terminology={terminology}
                         {...(settingsProvider === undefined
                           ? {}

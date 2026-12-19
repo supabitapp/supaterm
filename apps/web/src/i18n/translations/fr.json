@@ -18684,6 +18684,7 @@
   "c1645a1ac3027f29": [["cli"], " signale cette connexion comme non valide."],
   "ecc1823f3b7b99dc": ["Compte ", ["label"], " pour ", ["owner"], " sur ", ["host"]],
   "371d90deafc56de4": ["Compte ", ["label"], " pour ", ["repository"], " sur ", ["host"]],
+  "d4e2e7e2e99a84aa": "Un jeton enregistré prévaut sur le compte sélectionné ici.",
   "a21254b9f28477f8": ["Compte ", ["label"], " pour ", ["repository"]],
   "54603e12d94d2b7d": ["Compte ", ["label"], " · ", ["environment"]],
   "d9d03bb9f1e156ab": ["Compte ", ["label"]],

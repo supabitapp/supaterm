@@ -8424,6 +8424,42 @@
   "39e15c4269cce207": ["Conflita com ", ["branch"]],
   "d8e3daf46a53bee5": ["Sem conflitos com ", ["branch"]],
   "7e836a88206ce352": "Branch",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitação de alteração",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " não ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "encontrada",
+        "mr": "encontrado",
+        "other": "encontrado"
+      }
+    ]
+  ],
+  "5f9284ed52ff7256": [
+    "Pode ser uma issue em vez de ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "uma solicitação de alteração",
+        "mr": "um merge request",
+        "other": "um pull request"
+      }
+    ],
+    ", ou esta conta não tem acesso a ela."
+  ],
   "be656bbfc4ac900d": [
     "Não foi possível carregar ",
     [

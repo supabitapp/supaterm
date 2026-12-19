@@ -4,6 +4,7 @@ import {
   readSourceControlHostSettings,
 } from "@supaterm/source-control-core/shared/definition";
 import {
+  PullRequestOperationError,
   PullRequestUnavailableError,
   type ServerSettings,
   type SourceControlProviderKind,
@@ -26,6 +27,12 @@ export {
 } from "@supaterm/source-control-core/shared/definition";
 
 export const sourceControlClients = builtInSourceControlDefinitions;
+
+const isPullRequestOperationError = Schema.is(PullRequestOperationError);
+
+export function isPullRequestNotFound(failure: unknown): boolean {
+  return isPullRequestOperationError(failure) && failure.reason === "not-found";
+}
 
 const isPullRequestUnavailable = Schema.is(PullRequestUnavailableError);
 

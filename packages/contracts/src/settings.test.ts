@@ -11,6 +11,7 @@ import {
   BRANCH_NAMING_CHOICES,
   branchNamingChoiceOf,
   branchNamingChoicePatch,
+  ClientServerSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -37,6 +38,20 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
+
+describe("GitHub account updates", () => {
+  it("round-trips a targeted rule removal through the client settings patch", () => {
+    const patch = {
+      updateGitHubHostAccount: {
+        host: "github.com",
+        rule: { kind: "repository" as const, name: "acme/docs", account: null },
+      },
+    };
+    const encoded = Schema.encodeSync(ClientServerSettingsPatch)(patch);
+    expect(decodeServerSettingsPatch(encoded)).toEqual(patch);
+    expect(decodeServerSettings(encoded)).toEqual(DEFAULT_SERVER_SETTINGS);
+  });
+});
 
 describe("automatic pull", () => {
   it("enables automatic pull when no preference is saved", () => {

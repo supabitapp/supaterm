@@ -18621,6 +18621,7 @@
   "c1645a1ac3027f29": [["cli"], " informa que este login é inválido."],
   "ecc1823f3b7b99dc": ["Conta do ", ["label"], " para ", ["owner"], " em ", ["host"]],
   "371d90deafc56de4": ["Conta do ", ["label"], " para ", ["repository"], " em ", ["host"]],
+  "d4e2e7e2e99a84aa": "Um token salvo tem prioridade sobre a conta selecionada aqui.",
   "a21254b9f28477f8": ["Conta do ", ["label"], " para ", ["repository"]],
   "54603e12d94d2b7d": ["Conta do ", ["label"], " · ", ["environment"]],
   "d9d03bb9f1e156ab": ["Conta do ", ["label"]],

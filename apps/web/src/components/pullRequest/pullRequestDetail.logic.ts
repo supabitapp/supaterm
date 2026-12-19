@@ -27,7 +27,6 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   GitCommandError,
   PullRequestDetail,
-  PullRequestOperationError,
   pullRequestActionAllowed,
   type PullRequestAction,
   type PullRequestActor,
@@ -1749,12 +1748,6 @@ export function buildAskAboutGuideStopHandoff(input: {
       },
     ],
   };
-}
-
-const isPullRequestOperationError = Schema.is(PullRequestOperationError);
-
-export function isPullRequestNotFound(failure: unknown): boolean {
-  return isPullRequestOperationError(failure) && failure.reason === "not-found";
 }
 
 const OPERATION_PREFIX = /^(?:Pull request|Issue) operation \w+ failed:\s*/iu;

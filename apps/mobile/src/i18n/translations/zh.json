@@ -7687,6 +7687,33 @@
   "39e15c4269cce207": ["与 ", ["branch"], " 冲突"],
   "d8e3daf46a53bee5": ["与 ", ["branch"], " 无冲突"],
   "7e836a88206ce352": "分支",
+  "23858658171de9af": [
+    "未找到 ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " #",
+    ["number"]
+  ],
+  "5f9284ed52ff7256": [
+    "它可能是 issue 而不是 ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "，或此账户无法查看它。"
+  ],
   "be656bbfc4ac900d": [
     "无法加载此 ",
     [

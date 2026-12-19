@@ -253,6 +253,7 @@ export const make = Effect.gen(function* () {
       scheduledTaskGateScripts: true,
       deferredSteering: true,
       pullRequestReviewHeadPin: true,
+      pullRequestArtifacts: true,
       draftFileDownloads: true,
       queuedRunModelEdit: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),

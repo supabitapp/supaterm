@@ -21,6 +21,7 @@ import { markdownImageSource } from "../chat/ChatMarkdownMedia";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import {
   pullRequestFootnotePlugins,
+  remarkArtifactLinks,
   splitPullRequestBody,
   type PullRequestBodySegment,
 } from "./pullRequestMarkdown.logic";
@@ -97,6 +98,7 @@ function PullRequestHostMedia({
 
 function PullRequestBodySegmentView({
   segment,
+  plugins,
   cwd,
   environmentId,
   threadRef,
@@ -104,6 +106,7 @@ function PullRequestBodySegmentView({
   onTaskListChange,
 }: {
   segment: PullRequestBodySegment;
+  plugins: PluggableList | undefined;
   cwd: string;
   environmentId: EnvironmentId;
   threadRef: ScopedThreadRef | undefined;
@@ -134,6 +137,7 @@ function PullRequestBodySegmentView({
                   <PullRequestBodySegmentView
                     key={cellSegment.id}
                     segment={cellSegment}
+                    plugins={plugins}
                     cwd={cwd}
                     environmentId={environmentId}
                     threadRef={threadRef}
@@ -164,13 +168,10 @@ function PullRequestBodySegmentView({
         environmentId={environmentId}
         {...(segment.kind === "markdown" && segment.footnotes
           ? {
-              extraRemarkPlugins: pullRequestFootnotePlugins(
-                context?.remarkPlugins,
-                segment.footnotes,
-              ),
+              extraRemarkPlugins: pullRequestFootnotePlugins(plugins, segment.footnotes),
             }
-          : context
-            ? { extraRemarkPlugins: context.remarkPlugins }
+          : plugins
+            ? { extraRemarkPlugins: plugins }
             : {})}
         lineBreaks={lineBreaks}
         sourceControlMedia
@@ -268,6 +269,7 @@ function PullRequestAttachmentLink({
 
 export function PullRequestMarkdown({
   text,
+  artifactUrl,
   cwd,
   environmentId,
   threadRef,
@@ -276,6 +278,7 @@ export function PullRequestMarkdown({
   onTaskListChange,
 }: {
   text: string;
+  artifactUrl?: string;
   cwd: string;
   environmentId: EnvironmentId;
   threadRef?: ScopedThreadRef | null;
@@ -287,6 +290,9 @@ export function PullRequestMarkdown({
   const segments = splitPullRequestBody(text);
   const context = useContext(PullRequestMarkdownContext);
   const resolvedThreadRef = threadRef ?? context?.threadRef ?? undefined;
+  const plugins: PluggableList | undefined = artifactUrl
+    ? [[remarkArtifactLinks, artifactUrl], ...(context?.remarkPlugins ?? [])]
+    : context?.remarkPlugins;
   return (
     <div
       className={cn(
@@ -299,6 +305,7 @@ export function PullRequestMarkdown({
         <PullRequestBodySegmentView
           key={segment.id}
           segment={segment}
+          plugins={plugins}
           cwd={cwd}
           environmentId={environmentId}
           threadRef={resolvedThreadRef}

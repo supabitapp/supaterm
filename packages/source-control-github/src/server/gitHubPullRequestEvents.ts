@@ -10,6 +10,7 @@ import * as Stream from "effect/Stream";
 import * as Sse from "effect/encoding/Sse";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
 /** Readers fetch the pull request on every event, so check suites' conclusions go unused. */
@@ -74,12 +75,14 @@ export const make = Effect.gen(function* () {
     input: PullRequestEventsInput,
   ) {
     const resourceUrl = `https://${input.host}/${input.repository}/pull/${input.number}`;
-    const account = yield* rest.credential(input.host, { repository: input.repository }).pipe(
-      Effect.map((held) => held.fingerprint),
-      Effect.orElseSucceed(() => ""),
-    );
-    const hostKey = `${input.host}\n${account}`;
-    const resourceKey = `${resourceUrl}\n${account}`;
+    const selected = yield* rest
+      .credential(input.host, { repository: input.repository })
+      .pipe(Effect.option);
+    if (Option.isNone(selected)) return Option.none();
+    const { fingerprint, ...account } = selected.value;
+    const credential = { ...account, host: input.host, credentialFingerprint: fingerprint };
+    const hostKey = `${input.host}\n${fingerprint}`;
+    const resourceKey = `${resourceUrl}\n${fingerprint}`;
     const now = yield* Clock.currentTimeMillis;
     if (Math.max(pausedUntil.get(hostKey) ?? 0, pausedUntil.get(resourceKey) ?? 0) > now) {
       return Option.none();
@@ -87,17 +90,15 @@ export const make = Effect.gen(function* () {
     const pause = (key: string, duration: Duration.Duration) =>
       Effect.sync(() => pausedUntil.set(key, now + Duration.toMillis(duration)));
     const response = yield* rest
-      .withRepositoryAccount(
-        input,
-        rest.rest({
-          host: input.host,
-          operation: "subscribePullRequestEvents",
-          method: "POST",
-          path: "event-subscriptions",
-          body: { resource_url: resourceUrl, event_types: EVENT_TYPES },
-        }),
-      )
+      .rest({
+        host: input.host,
+        operation: "subscribePullRequestEvents",
+        method: "POST",
+        path: "event-subscriptions",
+        body: { resource_url: resourceUrl, event_types: EVENT_TYPES },
+      })
       .pipe(
+        Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, credential),
         Effect.asSome,
         Effect.catchTags({
           GitHubApiNotFoundError: () =>
@@ -117,39 +118,32 @@ export const make = Effect.gen(function* () {
         ),
       );
     if (Option.isNone(response)) return Option.none();
-    // The stream request carries the token, so its URL must stay on GitHub's API.
     return decodeSubscription(response.value.body).pipe(
-      Option.filter(({ events_url }) => URL.parse(events_url)?.origin === API_ORIGIN),
+      Option.map((subscription) => ({ ...subscription, credential })),
     );
   });
 
-  // As the account that subscribed: another login's DELETE is refused and the slot leaks.
   const unsubscribe = Effect.fn("GitHubPullRequestEvents.unsubscribe")(function* (
-    input: PullRequestEventsInput,
+    host: string,
     id: string | number,
   ) {
     yield* rest
-      .withRepositoryAccount(
-        input,
-        rest.rest({
-          host: input.host,
-          operation: "unsubscribePullRequestEvents",
-          method: "DELETE",
-          path: `event-subscriptions/${encodeURIComponent(String(id))}`,
-        }),
-      )
+      .rest({
+        host,
+        operation: "unsubscribePullRequestEvents",
+        method: "DELETE",
+        path: `event-subscriptions/${encodeURIComponent(String(id))}`,
+      })
       .pipe(Effect.ignore);
   });
 
   /** One SSE connection: "changed" when it opens and per event, and last, how it ended. */
   const connection = (
-    host: string,
-    repository: string,
     eventsUrl: string,
+    token: Redacted.Redacted<string>,
   ): Stream.Stream<"changed" | Ending> =>
     Stream.unwrap(
       Effect.gen(function* () {
-        const held = yield* rest.credential(host, { repository });
         const response = yield* (
           httpClient
             .execute(
@@ -158,7 +152,7 @@ export const make = Effect.gen(function* () {
                   accept: "text/event-stream",
                   "x-github-api-version": "2022-11-28",
                   "user-agent": "supaterm",
-                  authorization: `Bearer ${Redacted.value(held.token)}`,
+                  authorization: `Bearer ${Redacted.value(token)}`,
                 }),
               ),
             )
@@ -206,7 +200,7 @@ export const make = Effect.gen(function* () {
     /** Follows one subscription; sets `session.renew` when it needs replacing. */
     const follow = (
       session: { renew: boolean },
-      eventsUrl: string,
+      stream: Stream.Stream<"changed" | Ending>,
       failuresSoFar: number,
     ): Stream.Stream<void> =>
       Stream.unwrap(
@@ -214,7 +208,7 @@ export const make = Effect.gen(function* () {
           Effect.map((openedAt) => {
             let ending: Ending = "reconnect";
             let changes = 0;
-            return connection(target.host, target.repository, eventsUrl).pipe(
+            return stream.pipe(
               Stream.flatMap((element) => {
                 if (element === "changed") {
                   changes += 1;
@@ -241,7 +235,7 @@ export const make = Effect.gen(function* () {
                           return failures > MAX_FAILURES
                             ? Stream.empty
                             : Stream.fromEffectDrain(backoff(failures)).pipe(
-                                Stream.concat(follow(session, eventsUrl, failures)),
+                                Stream.concat(follow(session, stream, failures)),
                               );
                       }
                     }),
@@ -257,12 +251,22 @@ export const make = Effect.gen(function* () {
     const subscription = (session: { renew: boolean }): Stream.Stream<void> =>
       Stream.unwrap(
         Effect.acquireRelease(subscribe(target), (held) =>
-          Option.isSome(held) ? unsubscribe(target, held.value.id) : Effect.void,
+          Option.match(held, {
+            onNone: () => Effect.void,
+            onSome: ({ id, credential }) =>
+              unsubscribe(target.host, id).pipe(
+                Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, credential),
+              ),
+          }),
         ).pipe(
           Effect.map(
             Option.match({
               onNone: () => Stream.empty,
-              onSome: ({ events_url }) => follow(session, events_url, 0),
+              onSome: ({ events_url, credential }) =>
+                // The stream request carries the token, so its URL must stay on GitHub's API.
+                URL.parse(events_url)?.origin === API_ORIGIN
+                  ? follow(session, connection(events_url, credential.token), 0)
+                  : Stream.empty,
             }),
           ),
         ),

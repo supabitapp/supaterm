@@ -955,6 +955,7 @@ const make = Effect.gen(function* () {
     }),
   );
   const linkedThreadRefreshes = yield* SubscriptionRef.make(0);
+  const accountRevision = yield* SubscriptionRef.make(0);
   const registry = yield* PullRequestProviderRegistry.PullRequestProviderRegistry;
   const requirementOf: UnavailableRequirementOf = (kind) =>
     registry.loaded().find((provider) => provider.kind === kind)?.unavailableRequirement;
@@ -1554,16 +1555,23 @@ const make = Effect.gen(function* () {
 
   const changes: PullRequestService["Service"]["changes"] = (input) =>
     requireProject(input).pipe(
-      Effect.map((project) =>
-        project.api.changeRequestEvents === undefined
-          ? Stream.empty
-          : project.api.changeRequestEvents({
-              cwd: project.project.workspaceRoot,
-              repository: project.repository,
-              host: project.host,
-              number: input.number,
-            }),
-      ),
+      Effect.map((project) => {
+        if (!project.api.changeRequestEvents) return Stream.empty;
+        const target = { repository: project.repository, host: project.host };
+        const events = project.api.changeRequestEvents({
+          ...target,
+          cwd: project.project.workspaceRoot,
+          number: input.number,
+        });
+        const credentialScope = project.api.credentialScope;
+        if (!credentialScope) return events;
+        const changed = SubscriptionRef.changes(accountRevision).pipe(
+          Stream.mapEffect(() => credentialScope(target)),
+          Stream.filter((current) => current !== project.credentialScope),
+          Stream.runHead,
+        );
+        return events.pipe(Stream.interruptWhen(changed));
+      }),
       Effect.orElseSucceed(() => Stream.empty),
     );
 
@@ -2260,7 +2268,7 @@ const make = Effect.gen(function* () {
     }
     const result = yield* api
       .withVerifiedCredential(
-        { cwd: project.project.workspaceRoot, host: project.host },
+        { cwd: project.project.workspaceRoot, host: project.host, repository: project.repository },
         (identity) =>
           identity.accountId === input.expectedAccountId
             ? operation.pipe(Effect.provideService(routingCredential, identity), Effect.result)
@@ -2859,7 +2867,11 @@ const make = Effect.gen(function* () {
         return input.action === "delete-branch" && project.api.withVerifiedCredential !== undefined
           ? project.api
               .withVerifiedCredential(
-                { cwd: project.project.workspaceRoot, host: project.host },
+                {
+                  cwd: project.project.workspaceRoot,
+                  host: project.host,
+                  repository: project.repository,
+                },
                 () => operation.pipe(Effect.result),
               )
               .pipe(
@@ -5239,7 +5251,11 @@ const make = Effect.gen(function* () {
       sourceControlHosts = next;
       return changed;
     }),
-    Stream.runForEach(() => invalidate({}, { notifyReaders: true })),
+    Stream.runForEach(() =>
+      invalidate({}, { notifyReaders: true }).pipe(
+        Effect.andThen(SubscriptionRef.update(accountRevision, (revision) => revision + 1)),
+      ),
+    ),
     Effect.forkIn(scope),
   );
 

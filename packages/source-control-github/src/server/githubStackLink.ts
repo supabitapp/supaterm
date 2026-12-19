@@ -96,11 +96,14 @@ export const linkGitHubPullRequestStack = Effect.fn("linkGitHubPullRequestStack"
       const above = [input.number];
       while (current.base.ref !== current.base.repo.default_branch) {
         const head = encodeURIComponent(`${owner}:${current.base.ref}`);
-        const [below] = yield* rest(`${endpoint}/pulls?state=open&head=${head}&per_page=1`).pipe(
+        const [below, alternative] = yield* rest(
+          `${endpoint}/pulls?state=open&head=${head}&per_page=2`,
+        ).pipe(
           Effect.flatMap((response) =>
             decodePullRequests(response.body).pipe(Effect.mapError(invalid)),
           ),
         );
+        if (alternative !== undefined) return null;
         if (below === undefined) break;
         const stack = yield* stackOf(below.number);
         if (stack !== null) {

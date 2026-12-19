@@ -748,9 +748,9 @@ describe("sparse ServerSettings wire encoding", () => {
     });
     expect(emptySparse.type).toBe("compactSnapshot");
     if (emptySparse.type === "compactSnapshot") {
-      expect(expandCompactServerConfig(emptySparse.config).settings).toEqual(
-        DEFAULT_SERVER_SETTINGS,
-      );
+      const config = expandCompactServerConfig(emptySparse.config);
+      expect(config.settings).toEqual(DEFAULT_SERVER_SETTINGS);
+      expect(config.githubAccountRules).toBeUndefined();
     }
 
     const fullSettings = decodeServerConfigStreamEvent({
@@ -758,6 +758,7 @@ describe("sparse ServerSettings wire encoding", () => {
       type: "compactSnapshot",
       config: {
         ...baseCompactConfig,
+        githubAccountRules: true,
         settings: encodeServerSettingsJson({
           ...DEFAULT_SERVER_SETTINGS,
           defaultAutoPull: false,
@@ -766,7 +767,9 @@ describe("sparse ServerSettings wire encoding", () => {
     });
     expect(fullSettings.type).toBe("compactSnapshot");
     if (fullSettings.type === "compactSnapshot") {
-      expect(expandCompactServerConfig(fullSettings.config).settings.defaultAutoPull).toBe(false);
+      const config = expandCompactServerConfig(fullSettings.config);
+      expect(config.settings.defaultAutoPull).toBe(false);
+      expect(config.githubAccountRules).toBe(true);
     }
   });
 

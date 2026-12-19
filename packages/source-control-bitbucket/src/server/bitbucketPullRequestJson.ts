@@ -18,7 +18,7 @@ import type {
   PullRequestReviewerCandidate,
   PullRequestState,
 } from "@supaterm/contracts";
-import { TrimmedNonEmptyString } from "@supaterm/contracts";
+import { GitRefName, TrimmedNonEmptyString } from "@supaterm/contracts";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 
 import { dedupeChecks } from "@supaterm/source-control-core/server/pullRequestChecks";
@@ -156,9 +156,9 @@ const RawPipelineSchema = Schema.Struct({
       Schema.Struct({
         type: Schema.optional(Schema.NullOr(Schema.String)),
         ref_type: Schema.optional(Schema.NullOr(Schema.String)),
-        ref_name: Schema.optional(Schema.NullOr(Schema.String)),
-        source: Schema.optional(Schema.NullOr(Schema.String)),
-        destination: Schema.optional(Schema.NullOr(Schema.String)),
+        ref_name: Schema.optional(Schema.NullOr(GitRefName)),
+        source: Schema.optional(Schema.NullOr(GitRefName)),
+        destination: Schema.optional(Schema.NullOr(GitRefName)),
         commit: Schema.optional(Schema.NullOr(RawCommitHashSchema)),
         destination_commit: Schema.optional(Schema.NullOr(RawCommitHashSchema)),
         pullrequest: Schema.optional(
@@ -624,8 +624,8 @@ function rerunTarget(
   const custom = selectorType === "custom" && pattern !== null ? { type: "custom", pattern } : null;
   switch (raw.type) {
     case "pipeline_pullrequest_target": {
-      const source = trimmed(raw.source);
-      const destination = trimmed(raw.destination);
+      const source = raw.source ?? null;
+      const destination = raw.destination ?? null;
       const destinationCommit = trimmed(raw.destination_commit?.hash);
       const pullRequest = raw.pullrequest?.id;
       if (
@@ -649,7 +649,7 @@ function rerunTarget(
     }
     case "pipeline_ref_target": {
       const refType = trimmed(raw.ref_type);
-      const refName = trimmed(raw.ref_name);
+      const refName = raw.ref_name ?? null;
       if (refType === null || refName === null) return null;
       return {
         type: raw.type,

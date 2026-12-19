@@ -8441,6 +8441,33 @@
   "39e15c4269cce207": ["Conflictos con ", ["branch"]],
   "d8e3daf46a53bee5": ["Sin conflictos con ", ["branch"]],
   "7e836a88206ce352": "Rama",
+  "23858658171de9af": [
+    "No se encontró la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " #",
+    ["number"]
+  ],
+  "5f9284ed52ff7256": [
+    "Puede que sea una issue y no una ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    ", o que esta cuenta no pueda verla."
+  ],
   "be656bbfc4ac900d": [
     "No se pudo cargar esta ",
     [

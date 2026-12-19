@@ -500,11 +500,19 @@ export function createPullRequestRouter(options?: PullRequestRouterOptions) {
         if (id !== origin.target.environmentId) {
           if (!(yield* routingAllowed(registry, origin.target.environmentId, id, writes.has(tag))))
             return yield* visit(index + 1);
+          const supported =
+            tag === WS_METHODS.pullRequestsArtifacts
+              ? getInitialServerConfig().pipe(
+                  Effect.map(
+                    (config) => config.environment.capabilities.pullRequestArtifacts === true,
+                  ),
+                )
+              : tag === WS_METHODS.pullRequestsSubmitReview
+                ? keepsReviewPin(input)
+                : null;
           if (
-            tag === WS_METHODS.pullRequestsSubmitReview &&
-            !(yield* registry
-              .run(id, keepsReviewPin(input))
-              .pipe(Effect.orElseSucceed(() => false)))
+            supported &&
+            !(yield* registry.run(id, supported).pipe(Effect.orElseSucceed(() => false)))
           )
             return yield* visit(index + 1);
           // Route only to an environment signed in to the same account on this host.

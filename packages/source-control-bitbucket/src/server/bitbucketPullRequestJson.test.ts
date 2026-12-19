@@ -231,6 +231,11 @@ describe("decodePipelineJson", () => {
       target: branch,
     },
     {
+      run: "the exact branch including trailing nonbreaking space",
+      pipeline: { target: { ...branch, ref_name: "release\u00a0" } },
+      target: { ...branch, ref_name: "release\u00a0" },
+    },
+    {
       run: "a custom pipeline by its name too",
       pipeline: { target: { ...branch, selector: custom } },
       target: { ...branch, selector: custom },

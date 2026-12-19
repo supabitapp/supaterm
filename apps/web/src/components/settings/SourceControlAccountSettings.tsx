@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ProjectId, SourceControlProviderAuth } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ServerSettingsPatch,
+  SourceControlProviderAuth,
+} from "@supaterm/contracts";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { BookOpenIcon, EyeIcon, EyeOffIcon, PlusIcon, UsersIcon, XIcon } from "@supaterm/icons";
 import { type ReactNode, useState } from "react";
@@ -11,6 +16,7 @@ import { environmentProjects } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { serverEnvironment } from "../../state/server";
+import { environmentSession } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -21,12 +27,10 @@ import {
   accountRuleCandidates,
   effectiveHostAccount,
   groupHostAccounts,
-  nextAccountRules,
   emptyHostAccountGroup,
   newOverrideAccount,
   nextHostAccountChoices,
   projectRepositoryOn,
-  withSavedRuleHosts,
 } from "./SourceControlAccountSettings.logic";
 import { SettingsInertControl, SettingsRow } from "./settingsLayout";
 import {
@@ -40,6 +44,19 @@ import * as Option from "effect/Option";
 
 /** Sentinel select value for "follow the CLI's active login"; logins never contain spaces. */
 const ACTIVE_ACCOUNT = "active cli account";
+
+function useGitHubAccountRules(
+  environmentId: EnvironmentId,
+  definition: SourceControlDefinition | undefined,
+) {
+  return useAtomValue(
+    environmentSession.initialConfigValueAtom(environmentId),
+    (config) =>
+      definition?.kind === "github" &&
+      definition.credentials?.accountRules === true &&
+      config?.githubAccountRules === true,
+  );
+}
 
 function RedactedLogin(props: {
   readonly account: string;
@@ -276,35 +293,43 @@ export function SourceControlAccountSettings({
   const [revealed, setRevealed] = useState(false);
   const writable = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const projects = useAtomValue(environmentProjects.projectsAtom);
-  const identities = credentials.accountRules
+  const accountRules = useGitHubAccountRules(environmentId, definition);
+  const identities = accountRules
     ? projects
         .filter((project) => project.environmentId === environmentId)
         .map((project) => project.repositoryIdentity)
     : [];
-  const groups = withSavedRuleHosts(
-    groupHostAccounts(auth.accounts ?? [], [
-      ...Object.keys(hosts),
-      ...Object.keys(tokens),
-      ...(Option.isSome(auth.host) ? [auth.host.value] : []),
-    ]),
-    hosts,
-  );
+  const groups = groupHostAccounts(auth.accounts ?? [], [
+    ...Object.keys(hosts),
+    ...Object.keys(tokens),
+    ...(Option.isSome(auth.host) ? [auth.host.value] : []),
+  ]);
 
-  const save = async (host: string, change: Parameters<typeof nextHostAccountChoices>[2]) => {
+  const save = async (patch: ServerSettingsPatch) => {
     setSaving(true);
-    const result = await updateSettings({
-      environmentId,
-      input: {
-        patch: {
-          sourceControlHosts: {
-            [definition.kind]: { hosts: nextHostAccountChoices(hosts, host, change) },
-          },
-        },
-      },
-    });
+    const result = await updateSettings({ environmentId, input: { patch } });
     setSaving(false);
     if (result._tag === "Success") onSaved();
   };
+  const saveHost = (host: string, change: Parameters<typeof nextHostAccountChoices>[2]) =>
+    save(
+      accountRules
+        ? { updateGitHubHostAccount: { host, ...change } }
+        : {
+            sourceControlHosts: {
+              [definition.kind]: { hosts: nextHostAccountChoices(hosts, host, change) },
+            },
+          },
+    );
+  const saveRule = (
+    host: string,
+    kind: "owner" | "repository",
+    name: string,
+    account: string | null,
+  ) =>
+    save({
+      updateGitHubHostAccount: { host, rule: { kind, name, account } },
+    });
 
   if (groups.length === 0) {
     return (
@@ -351,9 +376,7 @@ export function SourceControlAccountSettings({
         const disabled = saving || !enabled || !writable;
         const overrides = accountOverrides(choice);
         // Overrides only matter where there is more than one login; saved ones stay visible.
-        const showOverrides =
-          credentials.accountRules === true &&
-          (group.selectable.length > 1 || overrides.length > 0);
+        const showOverrides = accountRules && (group.selectable.length > 1 || overrides.length > 0);
         const candidates = accountRuleCandidates(definition.kind, group.host, identities, choice);
         return (
           <div key={group.host} className="grid grid-cols-1 gap-3">
@@ -379,7 +402,7 @@ export function SourceControlAccountSettings({
                 checked={enabled}
                 disabled={saving || !writable}
                 aria-label={gt`Use ${{ label }} on ${{ host: group.host }}`}
-                onCheckedChange={(checked) => void save(group.host, { enabled: checked })}
+                onCheckedChange={(checked) => void saveHost(group.host, { enabled: checked })}
               />
             </div>
             {group.selectable.length > 1 ? (
@@ -393,7 +416,7 @@ export function SourceControlAccountSettings({
                     disabled={disabled}
                     onValueChange={(value) => {
                       if (typeof value !== "string") return;
-                      void save(group.host, {
+                      void saveHost(group.host, {
                         account: value === ACTIVE_ACCOUNT ? null : value,
                       });
                     }}
@@ -468,7 +491,7 @@ export function SourceControlAccountSettings({
                   size="xs-multiline"
                   variant="outline"
                   disabled={saving || !writable}
-                  onClick={() => void save(group.host, { account: null })}
+                  onClick={() => void saveHost(group.host, { account: null })}
                 >
                   <T>Use active login</T>
                 </Button>
@@ -507,14 +530,7 @@ export function SourceControlAccountSettings({
                     onAdd={(kind, name) => {
                       const account = newOverrideAccount(group, choice, kind, name);
                       if (account === null) return;
-                      void save(
-                        group.host,
-                        kind === "owner"
-                          ? { owners: nextAccountRules(choice?.owners, name, account) }
-                          : {
-                              repositories: nextAccountRules(choice?.repositories, name, account),
-                            },
-                      );
+                      void saveRule(group.host, kind, name, account);
                     }}
                   />
                 </div>
@@ -535,18 +551,7 @@ export function SourceControlAccountSettings({
                             : gt`${{ label }} account for ${{ repository: override.name }} on ${{ host: group.host }}`
                         }
                         onChange={(account) =>
-                          void save(
-                            group.host,
-                            override.kind === "owner"
-                              ? { owners: nextAccountRules(choice?.owners, override.name, account) }
-                              : {
-                                  repositories: nextAccountRules(
-                                    choice?.repositories,
-                                    override.name,
-                                    account,
-                                  ),
-                                },
-                          )
+                          void saveRule(group.host, override.kind, override.name, account)
                         }
                       />
                     ))}
@@ -561,7 +566,11 @@ export function SourceControlAccountSettings({
                 )}
               </div>
             ) : null}
-            {group.environmentVariable ? (
+            {tokens[group.host] ? (
+              <p className="text-xs text-warning">
+                {gt`A saved token overrides the account selected here.`}
+              </p>
+            ) : group.environmentVariable ? (
               <p className="text-xs text-warning">
                 <T>
                   <Var>{group.environmentVariable}</Var> is set on the server, so it overrides the
@@ -594,7 +603,8 @@ export function ProjectSourceControlAccountRow({
     project?.repositoryIdentity?.provider === undefined
       ? undefined
       : sourceControlClients.find(project.repositoryIdentity.provider);
-  const ruled = definition?.credentials?.accountRules === true ? definition : undefined;
+  const accountRules = useGitHubAccountRules(environmentId, definition);
+  const ruled = accountRules ? definition : undefined;
   const discovery = useEnvironmentQuery(
     ruled === undefined ? null : sourceControlEnvironment.discovery({ environmentId, input: {} }),
   );
@@ -633,12 +643,9 @@ export function ProjectSourceControlAccountRow({
       environmentId,
       input: {
         patch: {
-          sourceControlHosts: {
-            [ruled.kind]: {
-              hosts: nextHostAccountChoices(settings.hosts, target.host, {
-                repositories: nextAccountRules(choice?.repositories, target.repository, account),
-              }),
-            },
+          updateGitHubHostAccount: {
+            host: target.host,
+            rule: { kind: "repository", name: target.repository, account },
           },
         },
       },
@@ -692,11 +699,13 @@ export function ProjectSourceControlAccountRow({
           : gt`${{ label }} account`
       }
       description={
-        group.environmentVariable
-          ? gt`${{ variable: group.environmentVariable }} is set on the server, so it overrides this choice until it is unset.`
-          : stale
-            ? gt`The chosen login is no longer signed in, so the default account is used.`
-            : gt`The login pull requests in ${{ repository: target.repository }} are read and written as. Default follows the ${{ owner }} owner in Source control settings.`
+        settings.tokens[target.host]
+          ? gt`A saved token overrides the account selected here.`
+          : group.environmentVariable
+            ? gt`${{ variable: group.environmentVariable }} is set on the server, so it overrides this choice until it is unset.`
+            : stale
+              ? gt`The chosen login is no longer signed in, so the default account is used.`
+              : gt`The login pull requests in ${{ repository: target.repository }} are read and written as. Default follows the ${{ owner }} owner in Source control settings.`
       }
       control={
         writable ? (

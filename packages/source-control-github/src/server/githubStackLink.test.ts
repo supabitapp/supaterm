@@ -74,7 +74,10 @@ const fakeRepository = (
     }
     if (route === "pulls") {
       const head = params.get("head")!.replace("acme:", "");
-      return pullRequests.flatMap((pr) => (pr.head === head ? [toPull(pr)] : []));
+      return pullRequests
+        .filter((pr) => pr.head === head)
+        .slice(0, Number(params.get("per_page") ?? 30))
+        .map(toPull);
     }
     return toPull(pullRequests.find((pr) => `pulls/${pr.number}` === route)!);
   };
@@ -123,6 +126,14 @@ it.effect("creates one stack, bottom to top, from a base-branch chain", () =>
     expect(repository.posts).toEqual([
       { path: "repos/acme/app/stacks", body: { pull_requests: [1, 2, 3] } },
     ]);
+  }),
+);
+
+it.effect("does not guess a parent when two open PRs share the base branch", () =>
+  Effect.gen(function* () {
+    const repository = fakeRepository([...chain, { number: 4, head: "one", base: "release" }], []);
+    expect(yield* link(3, repository)).toBeNull();
+    expect(repository.posts).toEqual([]);
   }),
 );
 

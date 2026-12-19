@@ -2123,6 +2123,20 @@ export const ServerSettingsPatch = Schema.Struct({
    * it omits; an empty map clears them all.
    */
   sourceControlHosts: Schema.optionalKey(Schema.Record(Schema.String, SourceControlHostSettings)),
+  updateGitHubHostAccount: Schema.optionalKey(
+    Schema.Struct({
+      host: TrimmedNonEmptyString,
+      enabled: Schema.optionalKey(Schema.Boolean),
+      account: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+      rule: Schema.optionalKey(
+        Schema.Struct({
+          kind: Schema.Literals(["owner", "repository"]),
+          name: TrimmedNonEmptyString,
+          account: Schema.NullOr(TrimmedNonEmptyString),
+        }),
+      ),
+    }),
+  ),
   // Whole-map replacement for the new instance config. Patching individual
   // entries is intentionally out of scope: the map is small, and partial
   // patches risk leaving driver-specific config in a half-merged state.

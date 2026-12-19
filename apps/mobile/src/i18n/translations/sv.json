@@ -8377,6 +8377,33 @@
   "39e15c4269cce207": ["Konflikter med ", ["branch"]],
   "d8e3daf46a53bee5": ["Inga konflikter med ", ["branch"]],
   "7e836a88206ce352": "Gren",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Ändringsbegäran",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " hittades inte"
+  ],
+  "5f9284ed52ff7256": [
+    "Det kan vara ett ärende och inte en ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    ", eller så kan det här kontot inte se den."
+  ],
   "be656bbfc4ac900d": [
     "Kunde inte läsa in den här ",
     [

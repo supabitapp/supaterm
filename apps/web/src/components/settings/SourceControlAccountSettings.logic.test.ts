@@ -4,13 +4,11 @@ import {
   groupHostAccounts,
   emptyHostAccountGroup,
   newOverrideAccount,
-  nextAccountRules,
   nextHostAccountChoices,
-  withSavedRuleHosts,
 } from "./SourceControlAccountSettings.logic";
 
 describe("groupHostAccounts", () => {
-  it("keeps token-only and disabled hosts available without CLI accounts", () => {
+  it("keeps hosts from settings available without CLI accounts", () => {
     expect(groupHostAccounts([], ["github.com", "ghe.acme.test", "github.com"])).toEqual([
       {
         host: "github.com",
@@ -46,30 +44,15 @@ describe("nextHostAccountChoices", () => {
 });
 
 describe("account rules", () => {
-  it("keeps owner and repository rules through a host change, and drops the host once all go", () => {
-    const owners = nextAccountRules(undefined, "Acme", "work");
-    const repositories = nextAccountRules(undefined, "Acme/Handbook", "docs");
-    const ruled = nextHostAccountChoices(
-      nextHostAccountChoices({}, "github.com", { owners }),
-      "github.com",
-      { repositories },
-    );
+  it("keeps saved owner and repository rules when pinning a host default on older servers", () => {
+    const rules = { owners: { acme: "work" }, repositories: { "acme/handbook": "docs" } };
+    const ruled = { "github.com": { enabled: true, ...rules } };
     const pinned = nextHostAccountChoices(ruled, "github.com", { account: "personal" });
     expect(pinned).toEqual({
-      "github.com": {
-        enabled: true,
-        account: "personal",
-        owners: { acme: "work" },
-        repositories: { "acme/handbook": "docs" },
-      },
+      "github.com": { enabled: true, account: "personal", ...rules },
     });
 
-    const cleared = nextHostAccountChoices(pinned, "github.com", {
-      account: null,
-      owners: nextAccountRules(owners, "acme", null),
-      repositories: nextAccountRules(repositories, "acme/handbook", null),
-    });
-    expect(cleared).toEqual({});
+    expect(nextHostAccountChoices(pinned, "github.com", { account: null })).toEqual(ruled);
   });
 
   it("starts a new override on a login other than the one it reads as now", () => {
@@ -81,18 +64,5 @@ describe("account rules", () => {
     const choice = { enabled: true, owners: { acme: "work" } };
     expect(newOverrideAccount(group, choice, "owner", "other")).toBe("work");
     expect(newOverrideAccount(group, choice, "repository", "acme/web")).toBe("personal");
-  });
-});
-
-describe("withSavedRuleHosts", () => {
-  it("keeps a host gh no longer lists while it has rules, so they can be cleared", () => {
-    const discovered = [{ ...emptyHostAccountGroup("github.com"), selectable: ["personal"] }];
-    expect(
-      withSavedRuleHosts(discovered, {
-        "github.com": { enabled: true, owners: { acme: "work" } },
-        "ghe.acme.test": { enabled: true, repositories: { "acme/web": "work" } },
-        "ghe.other.test": { enabled: true, account: "pinned" },
-      }).map((group) => group.host),
-    ).toEqual(["github.com", "ghe.acme.test"]);
   });
 });

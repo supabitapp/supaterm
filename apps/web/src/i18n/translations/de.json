@@ -18641,6 +18641,7 @@
   "c1645a1ac3027f29": [["cli"], " meldet diese Anmeldung als ungültig."],
   "ecc1823f3b7b99dc": [["label"], " Konto für ", ["owner"], " auf ", ["host"]],
   "371d90deafc56de4": [["label"], " Konto für ", ["repository"], " auf ", ["host"]],
+  "d4e2e7e2e99a84aa": "Ein gespeicherter Token hat Vorrang vor dem hier ausgewählten Konto.",
   "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
   "54603e12d94d2b7d": [["label"], " Konto · ", ["environment"]],
   "d9d03bb9f1e156ab": [["label"], " Konto"],

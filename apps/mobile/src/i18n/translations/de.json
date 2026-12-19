@@ -8467,6 +8467,28 @@
   "39e15c4269cce207": ["Konflikte mit ", ["branch"]],
   "d8e3daf46a53bee5": ["Keine Konflikte mit ", ["branch"]],
   "7e836a88206ce352": "Branch",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["Änderungsanfrage #", ["number"], " nicht gefunden"],
+        "mr": ["Merge Request #", ["number"], " nicht gefunden"],
+        "other": ["Pull Request #", ["number"], " nicht gefunden"]
+      }
+    ]
+  ],
+  "5f9284ed52ff7256": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Es ist möglicherweise ein Issue statt einer Änderungsanfrage, oder dieses Konto kann es nicht sehen.",
+        "mr": "Es ist möglicherweise ein Issue statt eines Merge Requests, oder dieses Konto kann es nicht sehen.",
+        "other": "Es ist möglicherweise ein Issue statt eines Pull Requests, oder dieses Konto kann es nicht sehen."
+      }
+    ]
+  ],
   "be656bbfc4ac900d": [
     [
       "term",

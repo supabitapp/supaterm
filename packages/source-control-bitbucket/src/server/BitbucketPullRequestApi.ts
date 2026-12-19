@@ -981,14 +981,23 @@ export const make = Effect.gen(function* () {
             located.flatMap(({ run }) => (run === null ? [] : [[run.key, run] as const])),
           );
           const outcomes = new Map<string, string | null>();
-          yield* Effect.forEach(
-            runs.values(),
-            (run) =>
-              rerunPipeline(path, run).pipe(
-                Effect.tap((detail) => Effect.sync(() => outcomes.set(run.key, detail))),
-              ),
-            { discard: true },
-          );
+          let started = false;
+          let stopped: string | undefined;
+          for (const run of runs.values()) {
+            if (stopped !== undefined) {
+              outcomes.set(run.key, stopped);
+              continue;
+            }
+            const result = yield* Effect.result(rerunPipeline(path, run));
+            if (Result.isFailure(result)) {
+              if (!started) return yield* result.failure;
+              stopped = "detail" in result.failure ? result.failure.detail : result.failure.message;
+              outcomes.set(run.key, stopped);
+            } else {
+              started ||= result.success === null;
+              outcomes.set(run.key, result.success);
+            }
+          }
           return located.map(({ check, run }) => {
             const detail = run === null ? NOT_A_PIPELINE : (outcomes.get(run.key) ?? null);
             return { name: check.name, rerun: detail === null, detail };

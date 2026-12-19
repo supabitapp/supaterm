@@ -2,6 +2,7 @@ import {
   changeRequestReferenceAutolinker,
   expandGithubEmojiAliases,
   resolveChangeRequestMediaUrl,
+  resolveRelativeArtifactLink,
   splitPullRequestBody as splitBody,
   type PullRequestBodySegment as BodySegment,
 } from "@supaterm/client-runtime/pull-request-markdown";
@@ -281,6 +282,16 @@ export function remarkPullRequestAutolinks(options: {
       children.splice(index, 1, ...replacements);
       index += replacements.length - 1;
     }
+  };
+  return (tree: MarkdownNode) => visit(tree);
+}
+
+export function remarkArtifactLinks(artifactUrl: string) {
+  const visit = (node: MarkdownNode): void => {
+    if ((node.type === "link" || node.type === "definition") && node.url !== undefined) {
+      node.url = resolveRelativeArtifactLink(node.url, artifactUrl) ?? node.url;
+    }
+    node.children?.forEach(visit);
   };
   return (tree: MarkdownNode) => visit(tree);
 }

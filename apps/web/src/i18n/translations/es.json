@@ -18606,6 +18606,7 @@
   "c1645a1ac3027f29": [["cli"], " indica que este inicio de sesión no es válido."],
   "ecc1823f3b7b99dc": ["Cuenta de ", ["label"], " para ", ["owner"], " en ", ["host"]],
   "371d90deafc56de4": ["Cuenta de ", ["label"], " para ", ["repository"], " en ", ["host"]],
+  "d4e2e7e2e99a84aa": "Un token guardado tiene prioridad sobre la cuenta seleccionada aquí.",
   "a21254b9f28477f8": ["Cuenta de ", ["label"], " para ", ["repository"]],
   "54603e12d94d2b7d": ["Cuenta de ", ["label"], " · ", ["environment"]],
   "d9d03bb9f1e156ab": ["Cuenta de ", ["label"]],

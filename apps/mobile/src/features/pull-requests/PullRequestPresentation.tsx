@@ -16,12 +16,25 @@ import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 export function PullRequestReadStatus(props: {
   readonly pending: boolean;
   readonly error: string | null;
+  readonly notFoundNumber?: number | undefined;
   readonly terminology: ChangeRequestTerminology;
   readonly onOpenSettings?: () => void;
 }) {
   const gt = useGT();
   return props.pending ? (
     <AppActivityIndicator className="my-12" colorClassName="accent-icon" />
+  ) : props.notFoundNumber !== undefined ? (
+    <EmptyState
+      title={gt`${select(
+        { term: changeRequestTermKind(props.terminology) },
+        { mr: "Merge request", cr: "Change request", other: "Pull request" },
+      )} #${{ number: props.notFoundNumber }} not found`}
+      detail={gt`It may be an issue rather than a ${select(
+        { term: changeRequestTermKind(props.terminology) },
+        { mr: "merge request", cr: "change request", other: "pull request" },
+      )}, or this account can't see it.`}
+      variant="plain"
+    />
   ) : props.error ? (
     <EmptyState
       title={gt`Couldn't load this ${select(

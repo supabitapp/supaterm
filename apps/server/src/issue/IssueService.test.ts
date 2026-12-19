@@ -475,6 +475,44 @@ describe("IssueService", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("shares issue viewer reads only across repositories using the same account", () =>
+    Effect.gen(function* () {
+      const filters = new Map<string, string>();
+      const viewers: string[] = [];
+      const account = (scope: string) => (scope === "work/api" ? "work" : "personal");
+      const service = yield* makeService({
+        projects: [
+          project({ id: "web", repository: "me/web" }),
+          project({ id: "api", repository: "work/api" }),
+          project({ id: "docs", repository: "me/docs" }),
+        ],
+        trackers: [
+          fakeTracker({
+            credentialScope: (_, scope) => Effect.succeed(`key-${account(scope)}`),
+            getViewer: ({ scope }) =>
+              Effect.sync(() => {
+                const login = account(scope ?? "");
+                viewers.push(login);
+                return login;
+              }),
+            listIssues: (input) =>
+              Effect.sync(() => {
+                if (input.involvement !== "all") filters.set(input.scope, input.viewer);
+                return { items: [], nextCursor: null };
+              }),
+          }),
+        ],
+      });
+      yield* service.list({ state: "open", involvement: "assigned" });
+      expect(viewers.sort()).toEqual(["personal", "work"]);
+      expect(Object.fromEntries(filters)).toEqual({
+        "me/web": "personal",
+        "work/api": "work",
+        "me/docs": "personal",
+      });
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("deduplicates and pages repositories despite partial failures", () =>
     Effect.gen(function* () {
       const listed: string[] = [];

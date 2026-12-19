@@ -44,22 +44,6 @@ export function emptyHostAccountGroup(host: string): HostAccountGroup {
   return { host, activeAccount: null, selectable: [], broken: [], environmentVariable: null };
 }
 
-/** The discovered hosts, then every other host that still has saved rules. */
-export function withSavedRuleHosts(
-  groups: ReadonlyArray<HostAccountGroup>,
-  hosts: HostCredentialSettings["hosts"],
-): ReadonlyArray<HostAccountGroup> {
-  const saved = Object.entries(hosts)
-    .filter(
-      ([host, choice]) =>
-        !groups.some((group) => group.host === host) &&
-        (Object.keys(choice.owners ?? {}).length > 0 ||
-          Object.keys(choice.repositories ?? {}).length > 0),
-    )
-    .map(([host]) => emptyHostAccountGroup(host));
-  return [...groups, ...saved];
-}
-
 type AccountRules = Readonly<Record<string, string>>;
 
 const hasRules = (rules: AccountRules | undefined): rules is AccountRules =>
@@ -71,15 +55,12 @@ export function nextHostAccountChoices(
   change: {
     readonly enabled?: boolean;
     readonly account?: string | null;
-    readonly owners?: AccountRules;
-    readonly repositories?: AccountRules;
   },
 ): HostCredentialSettings["hosts"] {
   const previous = current[host];
   const enabled = change.enabled ?? previous?.enabled ?? true;
   const account = change.account === undefined ? previous?.account : (change.account ?? undefined);
-  const owners = change.owners ?? previous?.owners;
-  const repositories = change.repositories ?? previous?.repositories;
+  const { owners, repositories } = previous ?? {};
   const { [host]: _replaced, ...rest } = current;
   if (enabled && account === undefined && !hasRules(owners) && !hasRules(repositories)) {
     return rest;
@@ -93,17 +74,6 @@ export function nextHostAccountChoices(
       ...(hasRules(repositories) ? { repositories } : {}),
     },
   };
-}
-
-/** Sets or, with `null`, clears the login for an owner or `owner/name` repository. */
-export function nextAccountRules(
-  current: AccountRules | undefined,
-  key: string,
-  account: string | null,
-): AccountRules {
-  const normalized = key.trim().toLowerCase();
-  const { [normalized]: _replaced, ...rest } = current ?? {};
-  return account === null ? rest : { ...rest, [normalized]: account };
 }
 
 /** A project's `owner/name` on its forge host, for a project on that forge. */

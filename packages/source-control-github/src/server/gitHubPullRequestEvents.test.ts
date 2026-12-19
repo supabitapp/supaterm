@@ -1,12 +1,16 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import * as SourceControlRateLimit from "@supaterm/source-control-core/server/SourceControlRateLimit";
 
+import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubPullRequestEvents from "./gitHubPullRequestEvents.ts";
+import * as GitHubQuota from "./GitHubQuota.ts";
 import { GitHubApiNotFoundError, GitHubApiResponseError } from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
@@ -59,10 +63,12 @@ const subscription = (id: number) =>
     JSON.stringify({ id, events_url: `https://api.github.com/event-subscriptions/${id}/events` }),
   );
 
-it.effect("follows a pull request across reconnects and renewals", () =>
+it.effect("keeps each subscription on its account across a login switch", () =>
   Effect.gen(function* () {
-    const { rest, posts, deletes } = fakeRest(subscription);
-    const connections: Array<string> = [];
+    const requests: Array<string> = [];
+    const posts: Array<unknown> = [];
+    let account = "first";
+    let connections = 0;
     const answers = [
       () =>
         new Response(
@@ -78,22 +84,61 @@ it.effect("follows a pull request across reconnects and renewals", () =>
       () => new Response(": heartbeat\n\n"),
     ];
     const httpClient = HttpClient.make((request) =>
-      Effect.sync(() => {
-        connections.push(`${request.url} ${request.headers.authorization}`);
-        return HttpClientResponse.fromWeb(request, answers[connections.length - 1]!());
+      Effect.gen(function* () {
+        requests.push(
+          `${request.method} ${new URL(request.url).pathname} ${request.headers.authorization}`,
+        );
+        if (request.method === "POST") {
+          if (request.body._tag !== "Uint8Array") return yield* Effect.die("Expected JSON");
+          posts.push(JSON.parse(new TextDecoder().decode(request.body.body)));
+          account = "second";
+          const body = yield* subscription(posts.length);
+          return HttpClientResponse.fromWeb(request, new Response(body, { status: 201 }));
+        }
+        return HttpClientResponse.fromWeb(
+          request,
+          request.method === "DELETE"
+            ? new Response(null, { status: 204 })
+            : answers[connections++]!(),
+        );
       }),
     );
+    const transport = GitHubRest.layer.pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Layer.succeed(HttpClient.HttpClient, httpClient),
+          Layer.succeed(
+            GitHubCredentials.GitHubCredentials,
+            GitHubCredentials.GitHubCredentials.of({
+              get: (host, repository) =>
+                Effect.sync(() => {
+                  const login = repository === target.repository ? account : "default";
+                  return { host, token: Redacted.make(login), fingerprint: login, source: "gh" };
+                }),
+              invalidate: () => Effect.void,
+              invalidateAll: Effect.void,
+            }),
+          ),
+          GitHubQuota.layer,
+          SourceControlRateLimit.layer,
+        ),
+      ),
+    );
 
-    const events = yield* eventsOf(rest, httpClient);
+    const events = yield* GitHubPullRequestEvents.make.pipe(Effect.provide(transport));
     const fiber = yield* events(target).pipe(Stream.take(4), Stream.runCount, Effect.forkChild);
     yield* TestClock.adjust("5 minutes");
     // An open per connection plus the head change.
     assert.equal(yield* Fiber.join(fiber), 4);
 
-    assert.deepEqual(connections, [
-      "https://api.github.com/event-subscriptions/1/events Bearer user-token",
-      "https://api.github.com/event-subscriptions/1/events Bearer user-token",
-      "https://api.github.com/event-subscriptions/2/events Bearer user-token",
+    assert.deepEqual(requests, [
+      "POST /event-subscriptions Bearer first",
+      "GET /event-subscriptions/1/events Bearer first",
+      "GET /event-subscriptions/1/events Bearer first",
+      "DELETE /event-subscriptions/1 Bearer first",
+      "POST /event-subscriptions Bearer second",
+      "GET /event-subscriptions/2/events Bearer second",
+      "DELETE /event-subscriptions/2 Bearer second",
     ]);
     assert.deepEqual(posts[0], {
       resource_url: "https://github.com/supabitapp/supaterm/pull/15",
@@ -105,7 +150,6 @@ it.effect("follows a pull request across reconnects and renewals", () =>
         "com.github.pull_request.check_suite.status.changed.v1",
       ],
     });
-    assert.deepEqual(deletes, ["event-subscriptions/1", "event-subscriptions/2"]);
   }),
 );
 

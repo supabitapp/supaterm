@@ -13,6 +13,7 @@ import {
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,
+  type IssueScopeTarget,
   type IssueTrackerApi,
 } from "@supaterm/source-control-core/server/IssueTracker";
 
@@ -141,6 +142,7 @@ const group = GraphQLGroup.merge(
 
 export const make = Effect.gen(function* () {
   const api = yield* GitHubRest.GitHubRest;
+  const policy = yield* GitHubRequestPolicy.GitHubRequestPolicy;
   const client = yield* GraphQLClient.make(group).pipe(Effect.provide(GitHubGraphQlClient.layer));
 
   const fail =
@@ -232,11 +234,12 @@ export const make = Effect.gen(function* () {
     );
   };
 
-  return {
+  const tracker = {
     kind: KIND,
     capabilities: CAPABILITIES,
+    credentialScope: policy.credentialScope,
 
-    getViewer: (input) =>
+    getViewer: (input: Omit<IssueScopeTarget, "scope"> & { readonly scope?: string | undefined }) =>
       client.IssueViewer({}).pipe(
         graphql(input.host, "getViewer"),
         Effect.map(({ viewer }) => viewer.login),
@@ -598,4 +601,32 @@ export const make = Effect.gen(function* () {
         ),
       ),
   } satisfies IssueTrackerApi;
+
+  const inRepository =
+    <I extends { readonly host: string; readonly scope?: string | undefined }, A>(
+      operation: (input: I) => Effect.Effect<A, IssueTrackerError>,
+    ) =>
+    (input: I) =>
+      api.withRepositoryAccount(
+        { host: input.host, repository: input.scope ?? null },
+        operation(input),
+      );
+
+  return {
+    kind: tracker.kind,
+    capabilities: tracker.capabilities,
+    credentialScope: tracker.credentialScope,
+    getViewer: inRepository(tracker.getViewer),
+    listIssues: inRepository(tracker.listIssues),
+    getIssue: inRepository(tracker.getIssue),
+    getIssueLink: inRepository(tracker.getIssueLink),
+    getComments: inRepository(tracker.getComments),
+    create: inRepository(tracker.create),
+    comment: inRepository(tracker.comment),
+    update: inRepository(tracker.update),
+    setState: inRepository(tracker.setState),
+    setReaction: inRepository(tracker.setReaction),
+    listTemplates: inRepository(tracker.listTemplates),
+    listCandidates: inRepository(tracker.listCandidates),
+  } satisfies typeof tracker;
 });

@@ -155,13 +155,15 @@ function transport(httpClient: HttpClient.HttpClient) {
         GitHubQuota.layer,
         SourceControlRateLimit.layer,
         Layer.mock(GitHubCredentials.GitHubCredentials)({
-          get: (host) =>
-            Effect.succeed({
+          get: (host, repository) => {
+            const account = repository === "acme/web" ? "julius" : "default";
+            return Effect.succeed({
               host,
-              token: Redacted.make("test-token"),
+              token: Redacted.make(account),
               source: "gh" as const,
-              fingerprint: "test",
-            }),
+              fingerprint: account,
+            });
+          },
         }),
         Layer.succeed(HttpClient.HttpClient, httpClient),
       ),
@@ -174,6 +176,7 @@ function tracker(onRequest: (variables: unknown) => void, templateRepository?: u
     Effect.provide(
       transport(
         HttpClient.make((request) => {
+          expect(request.headers.authorization).toBe("Bearer julius");
           if (request.body._tag !== "Uint8Array")
             return Effect.die("Expected a GraphQL JSON request.");
           const { query, variables } = decodeVariables(new TextDecoder().decode(request.body.body));
@@ -264,6 +267,7 @@ describe("GitHubIssueTracker", () => {
         stateReason: null,
       };
       const http = HttpClient.make((request) => {
+        expect(request.headers.authorization).toBe("Bearer julius");
         if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request.");
         const text = new TextDecoder().decode(request.body.body);
         let response: unknown = {};
@@ -464,6 +468,7 @@ describe("GitHubIssueTracker", () => {
       });
       const writes: unknown[] = [];
       const http = HttpClient.make((request) => {
+        expect(request.headers.authorization).toBe("Bearer julius");
         if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request.");
         const text = new TextDecoder().decode(request.body.body);
         let response: unknown = {};
@@ -546,6 +551,13 @@ describe("GitHubIssueTracker", () => {
         if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request.");
         const { query } = decodeVariables(new TextDecoder().decode(request.body.body));
         const operation = query.match(/query\s+(\w+)/)?.[1] ?? "";
+        if (operation === "IssueViewer") {
+          const login = request.headers.authorization?.replace("Bearer ", "");
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(request, Response.json({ data: { viewer: { login } } })),
+          );
+        }
+        expect(request.headers.authorization).toBe("Bearer julius");
         operations.push(operation);
         const page = { hasNextPage: false, endCursor: null };
         const detail = JSON.parse(DETAIL_RESPONSE);
@@ -559,7 +571,7 @@ describe("GitHubIssueTracker", () => {
                 data: null,
                 errors: [{ message: "Field 'status' doesn't exist on type 'Issue'" }],
               }
-            : operation === "IssueDetail"
+            : operation === "IssueDetail" || operation === "IssueComments"
               ? detail
               : { data: { search: { pageInfo: page, nodes: [] } } };
         return Effect.succeed(
@@ -572,28 +584,27 @@ describe("GitHubIssueTracker", () => {
         );
       });
       const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
+      const target = { cwd: "/w", host: "github.com", scope: "acme/web", key: "42" };
+      expect(yield* api.getViewer(target)).toBe("julius");
+      expect(yield* api.getViewer({ cwd: target.cwd, host: target.host })).toBe("default");
       const listing = yield* api.listIssues({
-        cwd: "/w",
-        host: "github.com",
-        scope: "acme/web",
+        ...target,
         state: "open",
         involvement: "all",
         sort: "updated",
         limit: 10,
       });
       expect(listing.items).toEqual([]);
-      const issue = yield* api.getIssue({
-        cwd: "/w",
-        host: "github.com",
-        scope: "acme/web",
-        key: "42",
-      });
+      const issue = yield* api.getIssue(target);
       expect(issue.key).toBe("42");
+      const comments = yield* api.getComments({ ...target, cursor: "Y3Vyc29y" });
+      expect(comments).toMatchObject({ comments: [{ body: "Repro attached." }] });
       expect(operations).toEqual([
         "IssueSearchWithStatus",
         "IssueSearch",
         "IssueDetailWithStatus",
         "IssueDetail",
+        "IssueComments",
       ]);
     }),
   );

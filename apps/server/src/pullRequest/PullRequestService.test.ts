@@ -1242,6 +1242,10 @@ it.effect("runs branch deletion only when the host and viewer support it, never 
               return supported;
             },
           },
+          withVerifiedCredential: (ref, use) => {
+            assert.strictEqual(ref.repository, "acme/web");
+            return use({ accountId: "101", viewer: "octocat", credentialFingerprint: "acme" });
+          },
           getViewerPermissions: () =>
             Effect.succeed({
               actions: [],
@@ -2262,6 +2266,38 @@ it.effect("isolates routed caches for two credentials belonging to the same acco
   }),
 );
 
+it.effect("ends a live feed when its repository changes accounts", () =>
+  Effect.gen(function* () {
+    let account = "personal";
+    const started = yield* Deferred.make<void>();
+    const { service, settings } = yield* makePullRequestServiceHarness({
+      projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          credentialScope: () => Effect.sync(() => account),
+          changeRequestEvents: () =>
+            Stream.fromEffect(Deferred.succeed(started, undefined)).pipe(
+              Stream.drain,
+              Stream.concat(Stream.never),
+            ),
+        }),
+      ],
+    });
+    const feed = yield* service.changes({
+      projectId: "p1" as ProjectId,
+      repository: "acme/web",
+      number: 1,
+    });
+    const running = yield* Stream.runDrain(feed).pipe(Effect.forkScoped);
+    yield* Deferred.await(started);
+    account = "work";
+    yield* settings.updateSettings({
+      sourceControlHosts: { github: { hosts: { "github.com": { account: "work" } } } },
+    });
+    yield* Fiber.join(running);
+  }),
+);
+
 it.effect("rejects mismatched routing credentials before use and preserves action errors", () =>
   Effect.gen(function* () {
     let operations = 0;
@@ -2270,12 +2306,12 @@ it.effect("rejects mismatched routing credentials before use and preserves actio
       providers: [
         fakePullRequestProvider(SourceControlProviderKind.make("github"), {
           getRoutingIdentity: () => Effect.succeed({ accountId: "101", viewer: "octocat" }),
-          withVerifiedCredential: (_, use) =>
-            use({
-              accountId: "101",
-              viewer: "octocat",
-              credentialFingerprint: "credential-a",
-            }),
+          withVerifiedCredential: ({ repository }, use) =>
+            use(
+              repository === "acme/web"
+                ? { accountId: "101", viewer: "octocat", credentialFingerprint: "credential-a" }
+                : { accountId: "202", viewer: "default", credentialFingerprint: "credential-b" },
+            ),
         }),
       ],
     });
