@@ -29,7 +29,7 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 `limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
 
-`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. Check `unpricedRecords` for records with no known price and `accessRequests` for providers awaiting usage access in the app.
+`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. Check `unpricedRecords` for records with no known price.
 
 ## Custom model prices and filtering
 

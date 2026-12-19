@@ -31,7 +31,12 @@ import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
-import { baseDirFlag, resolveCliAuthConfig, type CliAuthLocationFlags } from "./config.ts";
+import {
+  baseDirFlag,
+  resolveCliAuthConfig,
+  resolveCliWorktreeHome,
+  type CliAuthLocationFlags,
+} from "./config.ts";
 
 class UsageCommandError extends Schema.TaggedError<UsageCommandError>()("UsageCommandError", {
   message: Schema.String,
@@ -141,10 +146,12 @@ const runUsage = Effect.fn("cli.usage")(
     if (name !== "limits" && sinceDay > untilDay) {
       return yield* new UsageCommandError({ message: "--since must not be after --until." });
     }
-    const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
-      quietLogs: true,
-      prepareDirectories: false,
-    });
+    const worktreeHome = yield* resolveCliWorktreeHome(flags.baseDir);
+    const config = yield* resolveCliAuthConfig(
+      { ...flags, baseDir: worktreeHome === undefined ? flags.baseDir : Option.some(worktreeHome) },
+      yield* GlobalFlag.LogLevel,
+      { quietLogs: true, prepareDirectories: false },
+    );
     const state = yield* readLiveServerRuntimeState(config.serverRuntimeStatePath);
     if (Option.isNone(state)) {
       return yield* new UsageCommandError({
@@ -193,11 +200,11 @@ const runUsage = Effect.fn("cli.usage")(
                   });
                 return limitsReport(snapshot, DateTime.formatIso(yield* DateTime.now));
               }
-              const summary = yield* client[WS_METHODS.serverGetUsageSummary]({
-                sinceDay,
-                untilDay,
-                timeZone: "UTC",
-              });
+              const input = { sinceDay, untilDay, timeZone: "UTC" };
+              const initial = yield* client[WS_METHODS.serverGetUsageSummary](input);
+              const summary = initial.sources.some((source) => source.refreshing === true)
+                ? yield* client[WS_METHODS.serverGetUsageSummary]({ ...input, awaitRefresh: true })
+                : initial;
               return usageReport(name, summary);
             }).pipe(
               Effect.scoped,

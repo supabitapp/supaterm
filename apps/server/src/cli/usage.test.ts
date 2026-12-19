@@ -9,14 +9,17 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   UsageDay,
+  UsageSummaryInput,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
   UsageTokenTotals,
   ServerConfig,
   type UsageSummary,
 } from "@supaterm/contracts";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -71,6 +74,28 @@ const summary: UsageSummary = {
     },
   ],
 };
+const refreshingSummary: UsageSummary = {
+  ...summary,
+  buckets: [],
+  sources: [
+    {
+      fingerprint: {
+        hostId: "test-host",
+        provider: "codex",
+        resolvedHomePath: "/fixture/history",
+        volumeId: "fixture",
+      },
+      status: "ok",
+      scannedFiles: 0,
+      skippedFiles: 0,
+      malformedRecords: 0,
+      distinctSessions: 0,
+      refreshing: true,
+      message: null,
+    },
+  ],
+};
+const isUsageSummaryInput = Schema.is(UsageSummaryInput);
 const limits = {
   checkedAt: summary.readAt,
   windows: [
@@ -131,13 +156,16 @@ const config: ServerConfig = {
 };
 const runCli = (args: ReadonlyArray<string>) =>
   runCliWith(args, { version: "0.0.0" }).pipe(
+    Effect.provideService(FetchHttpClient.Fetch, async () => {
+      throw new Error("Unexpected HTTP request");
+    }),
     Effect.provide(
       Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
     ),
   );
 
 // A local RPC fixture, not provider data. All CLI parsing, transport and auth storage are real.
-const setupServer = Effect.fn(function* (streamConfig: boolean | "empty" | "failure" = false) {
+const setupServer = Effect.fn(function* (mode: boolean | "empty" | "failure" | "refresh" = false) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const baseDir = yield* fs.makeTempDirectoryScoped();
@@ -177,13 +205,13 @@ const setupServer = Effect.fn(function* (streamConfig: boolean | "empty" | "fail
       const request = decodeRequest(data.toString());
       requests.push(request);
       if (request._tag !== "Request") return;
-      if (streamConfig === "empty" || streamConfig === "failure") {
+      if (mode === "empty" || mode === "failure") {
         socket.send(
           encodeJson({
             _tag: "Exit",
             requestId: request.id,
             exit:
-              streamConfig === "empty"
+              mode === "empty"
                 ? { _tag: "Success", value: null }
                 : {
                     _tag: "Failure",
@@ -202,7 +230,7 @@ const setupServer = Effect.fn(function* (streamConfig: boolean | "empty" | "fail
         );
         return;
       }
-      if (streamConfig) {
+      if (mode === true) {
         socket.send(
           encodeJson({
             _tag: "Chunk",
@@ -211,11 +239,16 @@ const setupServer = Effect.fn(function* (streamConfig: boolean | "empty" | "fail
           }),
         );
       } else {
+        const awaitRefresh =
+          isUsageSummaryInput(request.payload) && request.payload.awaitRefresh === true;
         socket.send(
           encodeJson({
             _tag: "Exit",
             requestId: request.id,
-            exit: { _tag: "Success", value: summary },
+            exit: {
+              _tag: "Success",
+              value: mode === "refresh" && !awaitRefresh ? refreshingSummary : summary,
+            },
           }),
         );
       }
@@ -273,7 +306,11 @@ const decodeCost = Schema.decodeUnknownEffect(
   ),
 );
 
-const testLayer = Layer.mergeAll(NodeServices.layer, TestConsole.layer);
+const testLayer = Layer.mergeAll(
+  NodeServices.layer,
+  TestConsole.layer,
+  ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+);
 
 describe("supaterm usage", () => {
   it.effect("preserves domain errors and immediate RPC failure causes", () =>
@@ -382,6 +419,42 @@ describe("supaterm usage", () => {
         requests.filter((r) => r._tag === "Request").map((r) => r.tag),
         ["server.getUsageSummary"],
       );
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+  it.effect("waits for a refreshing source before printing totals", () =>
+    Effect.gen(function* () {
+      const { baseDir } = yield* setupServer("refresh");
+      yield* runCli(["usage", "tokens", "--base-dir", baseDir]);
+      const output = yield* decodeTokens((yield* TestConsole.logLines).join("\n"));
+      assert.equal(output.totalTokens, 43);
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+  it.effect("uses only the linked worktree home unless --base-dir overrides it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { baseDir, sessions } = yield* setupServer(true);
+      const worktree = yield* fs.makeTempDirectoryScoped();
+      const entry = path.join(worktree, "bin.ts");
+      yield* fs.writeFileString(path.join(worktree, ".git"), "gitdir: ../.git/worktrees/test\n");
+      yield* fs.writeFileString(entry, "");
+      const worktreeCli = (args: ReadonlyArray<string>) =>
+        runCli(["usage", "limits", ...args]).pipe(
+          Effect.provideService(HostProcess.WorkingDirectory, worktree),
+          Effect.provideService(HostProcess.Arguments, [process.execPath, entry]),
+          Effect.provide(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_HOME: baseDir } })),
+          ),
+        );
+
+      const error = yield* worktreeCli([]).pipe(Effect.flip);
+      assert.include(String(error), "running Supaterm server");
+      assert.deepEqual(sessions, []);
+      assert.deepEqual(yield* fs.readDirectory(path.join(baseDir, "userdata")), [
+        "server-runtime.json",
+      ]);
+      yield* worktreeCli(["--base-dir", baseDir]);
+      assert.lengthOf(sessions, 1);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
   it.effect("reports a stopped server without creating runtime state", () =>
