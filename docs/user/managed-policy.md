@@ -132,6 +132,7 @@ See [Remote access](./remote-access.md) for the relay and Tailscale.
 - `browserCookieImport: false`: Disables importing cookies from other browsers ([Import browser sessions](./browser-import.md)). Cookies imported earlier stay until cleared.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `linkedEnvironments: false`: Disables [linked environments](./remote-access.md), including existing links: Supaterm stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
+- `maxGuestAccess`: Limits [guest links](./guest-links.md). `"none"` turns them off and pauses existing links. `"suggest"` keeps guests from sending messages themselves; they can only suggest messages for the owner to send. A policy without `remote` in `clients` also turns guest links off. Users can still stop sharing.
 
 ### Providers
 

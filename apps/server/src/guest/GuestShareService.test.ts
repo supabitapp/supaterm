@@ -5,6 +5,8 @@ import {
   ChatAttachmentId,
   CommandId,
   EventId,
+  GuestMessageId,
+  GUEST_RESOLVED_TEXT_LENGTH,
   GUEST_SHARE_TTL_MS,
   type GuestStreamEvent,
   MessageId,
@@ -14,8 +16,10 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
+  type ManagedPolicySummary,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -44,6 +48,7 @@ import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -53,6 +58,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GuestAddress from "./GuestAddress.ts";
+import * as GuestVoice from "./GuestVoice.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
@@ -105,6 +111,7 @@ const layerCleanup = Layer.effect(
 );
 const makeLayerTest = (
   getHostname: Effect.Effect<string | null> = Effect.succeed("env.supaterm.test"),
+  managedPolicy?: ManagedPolicySummary,
 ) =>
   GuestShareService.layer.pipe(
     Layer.provideMerge(
@@ -113,8 +120,9 @@ const makeLayerTest = (
       ),
     ),
     Layer.provide(layerProviders),
-    Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
+    Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true }, managedPolicy)),
     Layer.provide(GuestAddress.layerTest(getHostname)),
+    Layer.provide(GuestVoice.layerTest("add a test")),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(layerConfig),
@@ -859,6 +867,7 @@ it.effect("sends a guest's files as the guest's message and keeps them the guest
 
     // Still theirs after their share's message list has trimmed it away.
     for (let index = 0; index < 21; index += 1) {
+      yield* TestClock.adjust("10 seconds");
       yield* guestShares.submit(session, { shareId, text: `note ${index}` }, []);
       const [waiting] = (yield* waitingMessages).filter((next) => next.status === "pending");
       yield* orchestrator.dispatch({
@@ -1345,4 +1354,292 @@ it.effect(
         "unavailable",
       );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+const sendingGuest = Effect.fn(function* (
+  threadId: ThreadId,
+  runtimeMode: "approval-required" | "full-access" = "approval-required",
+) {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  yield* orchestrator.dispatch({
+    type: "thread.create",
+    commandId: CommandId.make(`create:${threadId}`),
+    threadId,
+    projectId: ProjectId.make("project:guest-share-service"),
+    title: "Drive me",
+    modelSelection: { instanceId, model: "gpt-5.1-codex" },
+    runtimeMode,
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    createdBy: "user",
+    creationSource: "web",
+  });
+  const guestShares = yield* GuestShareService.GuestShareService;
+  const { url } = yield* guestShares.create({ threadId, access: "send" });
+  const { token: session, shareId } = yield* guestShares.redeem({
+    credential: url.slice(url.indexOf("#") + 1),
+    name: "Sam",
+  });
+  return { orchestrator, guestShares, session, shareId };
+});
+
+it.effect("runs a guest's message without the owner on a link that lets the guest send", () =>
+  Effect.gen(function* () {
+    const sendThreadId = ThreadId.make("thread:guest-send");
+    const { orchestrator, guestShares, session, shareId } = yield* sendingGuest(sendThreadId);
+    yield* guestShares.submit(session, { shareId, text: "Run the tests" }, []);
+
+    const { thread } = yield* orchestrator.getThreadRecords(sendThreadId, []);
+    assert.deepEqual(
+      thread.guestShare?.messages.map((message) => [message.status, message.text]),
+      [["sent", "Run the tests"]],
+    );
+    assert.equal((yield* orchestrator.getThreadShell(sendThreadId))?.pendingGuestMessageCount, 0);
+    const sent = (yield* orchestrator.getThreadSnapshotWindow(sendThreadId, {
+      rowLimit: 20,
+    })).projection.visibleTurnItems
+      .map((entry) => entry.item)
+      .find((item) => item.type === "user_message");
+    if (sent?.type !== "user_message") return assert.fail("Expected the guest's message.");
+    assert.equal(sent.text, "Message from guest Sam, sent directly:\n\nRun the tests");
+    assert.deepInclude(sent.context?.guest, { name: "Sam", text: "Run the tests", direct: true });
+
+    // The same send again, after a reply that never arrived, starts nothing new.
+    const again = { shareId, text: "Once", submissionId: "resend-0001" };
+    yield* guestShares.submit(session, again, []);
+    yield* guestShares.submit(session, again, []);
+    assert.deepEqual(
+      (yield* orchestrator.getThreadRecords(sendThreadId, [])).thread.guestShare?.messages
+        .map((message) => message.text)
+        .filter((text) => text === "Once"),
+      ["Once"],
+    );
+
+    // The agent gets a long message whole; the share keeps its start.
+    const long = "x".repeat(GUEST_RESOLVED_TEXT_LENGTH + 500);
+    yield* guestShares.submit(session, { shareId, text: long }, []);
+    const kept = (yield* orchestrator.getThreadRecords(
+      sendThreadId,
+      [],
+    )).thread.guestShare?.messages.at(-1)?.text;
+    assert.equal(kept, `${long.slice(0, GUEST_RESOLVED_TEXT_LENGTH)}…`);
+    const { messages } = yield* orchestrator.getThreadRecords(sendThreadId, ["messages"], {
+      messageRoles: ["user"],
+    });
+    assert.include(
+      messages.map((message) => message.context?.guest?.text),
+      long,
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("ends a link that lets its guest send when the thread's permission mode rises", () =>
+  Effect.gen(function* () {
+    const raisedThreadId = ThreadId.make("thread:guest-send-raised");
+    const { orchestrator, guestShares, session } = yield* sendingGuest(raisedThreadId);
+    yield* orchestrator.dispatch({
+      type: "thread.runtime-mode.set",
+      commandId: CommandId.make("raise-mode"),
+      threadId: raisedThreadId,
+      runtimeMode: "full-access",
+    });
+    assert.isNull((yield* orchestrator.getThreadRecords(raisedThreadId, [])).thread.guestShare);
+    assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
+
+    const loweredThreadId = ThreadId.make("thread:guest-send-lowered");
+    const lowered = yield* sendingGuest(loweredThreadId, "full-access");
+    yield* orchestrator.dispatch({
+      type: "thread.runtime-mode.set",
+      commandId: CommandId.make("lower-mode"),
+      threadId: loweredThreadId,
+      runtimeMode: "approval-required",
+    });
+    yield* guestShares.check(lowered.session);
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("cancels a guest's waiting messages when its link ends and leaves running work", () =>
+  Effect.gen(function* () {
+    const endedThreadId = ThreadId.make("thread:guest-send-ended");
+    const { orchestrator, guestShares, session, shareId } = yield* sendingGuest(endedThreadId);
+    yield* guestShares.submit(session, { shareId, text: "First" }, []);
+    yield* guestShares.submit(session, { shareId, text: "Second" }, []);
+    const runStatuses = orchestrator
+      .getThreadRecords(endedThreadId, ["runs"])
+      .pipe(Effect.map(({ runs }) => runs.map((run) => run.status)));
+    const [running, waiting] = yield* runStatuses;
+    assert.equal(waiting, "queued");
+    assert.notEqual(running, "queued");
+
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-sending-share"),
+      threadId: endedThreadId,
+    });
+    assert.deepEqual(yield* runStatuses, [running, "cancelled"]);
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("lets a guest take back a message that waits, and only their own", () =>
+  Effect.gen(function* () {
+    const suggesting = yield* joinedGuest;
+    yield* suggesting.guestShares.submit(
+      suggesting.session,
+      { shareId: suggesting.shareId, text: "Never mind" },
+      [],
+    );
+    const [waiting] = yield* waitingMessages;
+    if (waiting === undefined) return assert.fail("Expected a waiting message.");
+    yield* suggesting.guestShares.withdraw(suggesting.session, {
+      shareId: suggesting.shareId,
+      guestMessageId: waiting.id,
+    });
+    assert.deepEqual(
+      (yield* waitingMessages).map((message) => message.status),
+      ["dismissed"],
+    );
+
+    const queuedThreadId = ThreadId.make("thread:guest-take-back");
+    const sending = yield* sendingGuest(queuedThreadId);
+    yield* sending.guestShares.submit(
+      sending.session,
+      { shareId: sending.shareId, text: "First" },
+      [],
+    );
+    yield* sending.guestShares.submit(
+      sending.session,
+      { shareId: sending.shareId, text: "Second" },
+      [],
+    );
+    const sent = (yield* sending.orchestrator.getThreadRecords(queuedThreadId, [])).thread
+      .guestShare?.messages;
+    const [first, second] = sent ?? [];
+    if (first === undefined || second === undefined) return assert.fail("Expected two messages.");
+    const takeBack = (guestMessageId: GuestMessageId) =>
+      sending.guestShares.withdraw(sending.session, {
+        shareId: sending.shareId,
+        guestMessageId,
+      });
+    // The first already runs; the other guest's message is not this guest's to take.
+    assert.equal((yield* Effect.flip(takeBack(first.id))).reason, "unavailable");
+    assert.equal((yield* Effect.flip(takeBack(waiting.id))).reason, "unavailable");
+    yield* takeBack(second.id);
+    const after = yield* sending.orchestrator.getThreadRecords(queuedThreadId, ["runs"]);
+    assert.equal(after.runs.at(-1)?.status, "cancelled");
+    assert.deepEqual(
+      after.thread.guestShare?.messages.map((message) => message.status),
+      ["sent", "dismissed"],
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("refuses a guest's command when its link does not let the guest send", () =>
+  Effect.gen(function* () {
+    const { orchestrator, shareId } = yield* joinedGuest;
+    const guestMessageId = GuestMessageId.make("guest-message:forged");
+    const refused = yield* orchestrator
+      .dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("forged-direct-send"),
+        threadId,
+        messageId: MessageId.make("message:forged-direct-send"),
+        guestMessageId,
+        text: "",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      })
+      .pipe(
+        Effect.provideService(GuestDispatch, {
+          shareId,
+          send: { guestMessageId, text: "rm -rf" },
+        }),
+        Effect.flip,
+      );
+    assert.include(String("cause" in refused ? refused.cause : refused), "no longer active");
+    assert.deepEqual(yield* waitingMessages, []);
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("keeps stop and answers for a link that lets its guest send", () =>
+  Effect.gen(function* () {
+    const suggesting = yield* joinedGuest;
+    const runId = RunId.make("run:not-the-guests");
+    const requestId = RuntimeRequestId.make("request:not-the-guests");
+    for (const refused of [
+      suggesting.guestShares.stop(suggesting.session, { shareId: suggesting.shareId, runId }),
+      suggesting.guestShares.respond(suggesting.session, {
+        shareId: suggesting.shareId,
+        requestId,
+        decision: "accept",
+      }),
+      suggesting.guestShares.holdQuestion(suggesting.session, {
+        shareId: suggesting.shareId,
+        requestId,
+      }),
+    ]) {
+      assert.equal((yield* Effect.flip(refused)).reason, "unavailable");
+    }
+
+    const sending = yield* sendingGuest(ThreadId.make("thread:guest-actions"));
+    // A run that is gone, or was never this thread's, leaves nothing to stop.
+    yield* sending.guestShares.stop(sending.session, { shareId: sending.shareId, runId });
+    assert.equal(
+      (yield* Effect.flip(
+        sending.guestShares.respond(sending.session, {
+          shareId: sending.shareId,
+          requestId,
+          decision: "accept",
+        }),
+      )).reason,
+      "unavailable",
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("turns a joined guest's recording into text and refuses anyone else", () =>
+  Effect.gen(function* () {
+    const { guestShares, session } = yield* joinedGuest;
+    const audio = new Uint8Array(16);
+    assert.equal(yield* guestShares.transcribe(session, audio), "add a test");
+    assert.equal((yield* Effect.flip(guestShares.transcribe("forged", audio))).reason, "invalid");
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("slows a guest who acts faster than a person would, then lets them go on", () =>
+  Effect.gen(function* () {
+    const { guestShares, session } = yield* joinedGuest;
+    const audio = new Uint8Array(16);
+    const outcomes = yield* Effect.forEach(Array.from({ length: 7 }), () =>
+      guestShares.transcribe(session, audio).pipe(
+        Effect.as("heard"),
+        Effect.catch((error) => Effect.succeed(error.reason)),
+      ),
+    );
+    assert.deepEqual(outcomes, [...Array.from({ length: 6 }, () => "heard"), "too_fast"]);
+    yield* TestClock.adjust("10 seconds");
+    yield* guestShares.transcribe(session, audio);
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("holds guest links to the most an administrator lets a guest do", () =>
+  Effect.gen(function* () {
+    const { guestShares } = yield* shareThread;
+    assert.equal(
+      (yield* Effect.flip(guestShares.create({ threadId, access: "send" }))).reason,
+      "policy",
+    );
+    yield* guestShares.create({ threadId });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      makeLayerTest(Effect.succeed("env.supaterm.test"), {
+        organization: "Example",
+        lockedSettings: [],
+        limits: { maxGuestAccess: "suggest" },
+      }),
+    ),
+  ),
 );

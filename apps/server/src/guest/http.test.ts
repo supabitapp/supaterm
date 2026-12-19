@@ -41,6 +41,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GuestAddress from "./GuestAddress.ts";
+import * as GuestVoice from "./GuestVoice.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 import * as GuestHttp from "./http.ts";
 
@@ -78,6 +79,7 @@ const makeLayerGuest = () => {
     Layer.provide(ProviderRegistry.layerEmpty),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
     Layer.provide(GuestAddress.layerTest(Effect.succeed("env.supaterm.test"))),
+    Layer.provide(GuestVoice.layerTest(null)),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(layerConfig),

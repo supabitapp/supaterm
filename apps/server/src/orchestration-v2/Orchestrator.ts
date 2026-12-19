@@ -39,6 +39,7 @@ import {
   threadMoveMessageId,
   CommandId,
   type GuestMessageId,
+  guestShareAccess,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isDelegatedAppThread,
@@ -207,13 +208,17 @@ import {
 } from "./NotificationMailbox.ts";
 import { EventSinkV2 } from "./EventSink.ts";
 import {
+  decideGuestDirectSend,
   decideGuestMessageSend,
+  GUEST_FAILURE,
+  guestMaySend,
   guestShareAfterCancelledSend,
   releasedGuestAttachmentIds,
   withoutGuestAttribution,
   decideGuestShareCommand,
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
+import { GuestDispatch, type GuestDispatchValue } from "./GuestDispatch.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
 import type { OrchestrationEffectRequestV2, PendingOrchestrationEffectV2 } from "./EffectOutbox.ts";
@@ -4949,6 +4954,54 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ]);
   };
 
+  // The messages a share's guest sent directly that still wait behind running work.
+  const guestQueuedSends = Effect.fn("orchestrationV2.dispatch.guestQueuedSends")(function* (
+    command: DispatchCommand & { readonly threadId: ThreadId },
+    shareId: GuestShareId,
+  ) {
+    const { runs } = yield* projectionStore
+      .getThreadRecords(command.threadId, ["runs"], { runStatuses: ["queued"] })
+      .pipe(mapDispatchError(command));
+    const queuedRuns = runs.filter((run) => run.status === "queued");
+    if (queuedRuns.length === 0) return queuedRuns;
+    const messages = yield* projectionStore
+      .getMessagesById(
+        command.threadId,
+        queuedRuns.map((run) => run.userMessageId),
+      )
+      .pipe(mapDispatchError(command));
+    return queuedRuns.filter((run) => {
+      const attribution = messages.get(run.userMessageId)?.context?.guest;
+      return attribution?.direct === true && attribution.shareId === shareId;
+    });
+  });
+
+  // A link that ends takes the messages its guest sent directly and that have not started.
+  const cancelEndedGuestSends = Effect.fn("orchestrationV2.dispatch.cancelEndedGuestSends")(
+    function* (
+      command: OrchestrationV2ServerCommand & { readonly threadId: ThreadId },
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      before: OrchestrationV2AppThread["guestShare"],
+      after: OrchestrationV2AppThread["guestShare"],
+    ) {
+      if (before == null || before.id === after?.id || guestShareAccess(before) !== "send") return;
+      const queued = yield* guestQueuedSends(command, before.id);
+      if (queued.length === 0) return;
+      const projection = yield* projectionStore
+        .getThreadRecords(command.threadId, ["nodes", "attempts"], {
+          nodeIds: queued.flatMap((run) => (run.rootNodeId === null ? [] : [run.rootNodeId])),
+          attemptIds: queued.flatMap((run) =>
+            run.activeAttemptId === null ? [] : [run.activeAttemptId],
+          ),
+        })
+        .pipe(mapDispatchError(command));
+      const now = yield* DateTime.now;
+      for (const run of queued) {
+        yield* emitQueuedRunCancellation({ command, events, projection, run, now });
+      }
+    },
+  );
+
   const dispatchGuestShare = Effect.fn("orchestrationV2.dispatch.guestShare")(function* (
     command: GuestShareCommand,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -4990,6 +5043,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       payload: decided.success,
     });
     yield* releaseGuestAttachments(command, thread.guestShare, decided.success.guestShare, effects);
+    yield* cancelEndedGuestSends(command, events, thread.guestShare, decided.success.guestShare);
   });
 
   // Emitted before the message so the send and the status change commit together, and so
@@ -5021,6 +5075,61 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     return decided.success;
   });
+
+  // One share update with the message already sent, so a direct message is never a request.
+  const emitGuestDirectSend = Effect.fn("orchestrationV2.dispatch.guestDirectSend")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+    guest: GuestDispatchValue & { readonly send: NonNullable<GuestDispatchValue["send"]> },
+    thread: OrchestrationV2AppThread,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const queued = yield* guestQueuedSends(command, guest.shareId);
+    const now = yield* DateTime.now;
+    const decided = decideGuestDirectSend({
+      thread,
+      shareId: guest.shareId,
+      guestMessageId: guest.send.guestMessageId,
+      text: guest.send.text,
+      attachments: command.attachments,
+      queuedDirectMessages: queued.length,
+      now,
+    });
+    if (Result.isFailure(decided)) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: decided.failure,
+      });
+    }
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "thread.guest-share-updated",
+      threadId: command.threadId,
+      providerInstanceId: thread.providerInstanceId,
+      occurredAt: now,
+      payload: decided.success.thread,
+    });
+    return decided.success;
+  });
+
+  // A guest acts only through a live link that lets it; the owner may have ended it since.
+  const refuseEndedGuestShare = Effect.fn("orchestrationV2.dispatch.refuseEndedGuestShare")(
+    function* (command: DispatchCommand, shareId: GuestShareId) {
+      const threadId = commandThreadId(command);
+      const { thread } = yield* projectionStore
+        .getThreadRecords(threadId, [])
+        .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+      if (!guestMaySend(thread, shareId, yield* DateTime.now)) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: GUEST_FAILURE.inactive,
+        });
+      }
+    },
+  );
 
   const dispatchThreadMutation = Effect.fn("orchestrationV2.dispatch.threadMutation")(function* (
     command: Extract<
@@ -6425,7 +6534,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               }
             : thread;
         case "thread.runtime-mode.set":
-          return { ...thread, runtimeMode: command.runtimeMode, updatedAt: now };
+          return {
+            ...thread,
+            runtimeMode: command.runtimeMode,
+            // A link that lets its guest act never gains a higher mode: raising it ends the link.
+            ...(guestShareAccess(thread.guestShare) === "send" &&
+            isRuntimeModeAbove(command.runtimeMode, thread.runtimeMode)
+              ? { guestShare: null }
+              : {}),
+            updatedAt: now,
+          };
         case "thread.side-chat.promote": {
           const { sideChat: _sideChat, ...lineage } = thread.lineage;
           return { ...thread, lineage, sideChatPromotedAt: now, updatedAt: now };
@@ -6551,6 +6669,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     // Archiving ends the guest share, so its waiting files go too.
     yield* releaseGuestAttachments(command, thread.guestShare, updatedThread.guestShare, effects);
+    yield* cancelEndedGuestSends(command, events, thread.guestShare, updatedThread.guestShare);
     if (
       command.type === "thread.mark-done" ||
       (command.type === "thread.reopen" && thread.doneOverride === "done")
@@ -9233,7 +9352,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.steerFollowUpOfRunId === undefined &&
       command.createdBy === "user" &&
       (command.creationSource === "web" || command.creationSource === "mobile") &&
-      command.scheduledTaskId === undefined;
+      command.scheduledTaskId === undefined &&
+      // Runs the owner holds stay held: a guest never restarts them.
+      command.context?.guest?.direct !== true;
     const heldRunsToRelease =
       sentByUserFromClient && startsOrQueuesRun && !worktreeSetupUnresolved
         ? projection.runs.filter((run) => run.status === "queued" && run.queueHeld === true)
@@ -18857,10 +18978,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "message.dispatch": {
         const thread = yield* refuseNativeSubagentMessage(command);
         yield* refuseMovedThread(command, thread.handoff);
+        const guest = yield* GuestDispatch;
         const guestSend =
           command.guestMessageId === undefined
             ? undefined
-            : yield* emitGuestMessageSent(command, command.guestMessageId, thread, events);
+            : guest?.send !== undefined && guest.send.guestMessageId === command.guestMessageId
+              ? yield* emitGuestDirectSend(command, { ...guest, send: guest.send }, thread, events)
+              : yield* emitGuestMessageSent(command, command.guestMessageId, thread, events);
         const dispatched =
           guestSend === undefined
             ? withoutGuestAttribution(command)
@@ -19280,6 +19404,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
       if (shell !== null) yield* refuseAboveDispatchModeLimit(command, threadId, shell);
     }
+    const guest = yield* GuestDispatch;
+    if (guest !== undefined) yield* refuseEndedGuestShare(command, guest.shareId);
 
     // The run-end release can lag behind a new send; start the queue first so the send waits behind it.
     // A restart continuation resumes the ended run, so it must not be overtaken by the queue.
