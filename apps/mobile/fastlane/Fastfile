@@ -1,3 +1,4 @@
+require "fileutils"
 require "timeout"
 
 def required_store_env(name)
@@ -296,10 +297,17 @@ platform :android do
         UI.user_error!("Google Play did not report a usable review state for build #{version_code}")
       end
     end
+    assets = required_store_env("MOBILE_STORE_ASSETS")
+    notes = ENV["MOBILE_RELEASE_NOTES"].to_s.strip
+    unless notes.empty?
+      changelogs = File.join(assets, "en-US", "changelogs")
+      FileUtils.mkdir_p(changelogs)
+      File.write(File.join(changelogs, "#{version_code}.txt"), notes)
+    end
     upload_to_play_store_review(
       package_name: identifier,
       json_key: key_path,
-      metadata_path: required_store_env("MOBILE_STORE_ASSETS"),
+      metadata_path: assets,
       version_code: version_code,
       track: production_codes.include?(version_code) ? "production" : "internal",
       track_promote_to: "production",
@@ -307,7 +315,7 @@ platform :android do
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_metadata: true,
-      skip_upload_changelogs: true,
+      skip_upload_changelogs: notes.empty?,
       skip_upload_images: false,
       sync_image_upload: true,
       changes_not_sent_for_review: false,
