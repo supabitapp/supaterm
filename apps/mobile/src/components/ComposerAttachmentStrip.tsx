@@ -307,6 +307,12 @@ function ComposerVideoAttachment(props: {
   );
 }
 
+const IMAGE_STACK_TRANSFORMS = [
+  undefined,
+  [{ translateX: -8 }, { translateY: -3 }, { rotate: "-15deg" }],
+  [{ translateX: 8 }, { translateY: -3 }, { rotate: "15deg" }],
+];
+
 export function ComposerImageStack({
   attachments,
   environmentId,
@@ -315,7 +321,7 @@ export function ComposerImageStack({
   const multiple = attachments.length > 1;
   return (
     <View className="ml-2 h-14 items-center justify-center" style={{ width: multiple ? 64 : 48 }}>
-      {attachments.slice(0, 3).map((attachment, index) => (
+      {attachments.slice(0, IMAGE_STACK_TRANSFORMS.length).map((attachment, index) => (
         <View
           key={attachment.id}
           pointerEvents={index === 0 ? "auto" : "none"}
@@ -323,15 +329,8 @@ export function ComposerImageStack({
           importantForAccessibility={index === 0 ? "auto" : "no-hide-descendants"}
           className="absolute rounded-xl border-[1.5px] border-screen bg-screen"
           style={{
-            zIndex: 3 - index,
-            transform:
-              index === 0
-                ? undefined
-                : [
-                    { translateX: index === 1 ? -8 : 8 },
-                    { translateY: -3 },
-                    { rotate: index === 1 ? "-15deg" : "15deg" },
-                  ],
+            zIndex: IMAGE_STACK_TRANSFORMS.length - index,
+            transform: IMAGE_STACK_TRANSFORMS[index],
           }}
         >
           <ComposerAttachmentThumbnail

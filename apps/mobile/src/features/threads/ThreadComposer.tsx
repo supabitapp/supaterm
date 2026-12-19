@@ -120,8 +120,8 @@ import {
   ATTACHMENT_GAP,
   ATTACHMENT_SIZE,
   EDITOR_MIN_HEIGHT,
-  composerMenuLayout,
-} from "./composerMenuLayout";
+  composerLayout,
+} from "./composerLayout";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -177,7 +177,7 @@ export interface ThreadComposerProps {
   readonly suggestedPrompt?: string | null;
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
-  readonly composerViewportHeight: number;
+  readonly commandMenuRoom: number;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -628,19 +628,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
-  const hasAttachments = stripAttachments.length > 0 || pendingNativeImageCount > 0;
-  const { stackImages, editorMaxHeight } = composerMenuLayout(
-    isCommandMenuOpen && isExpanded
-      ? props.composerViewportHeight - COMPOSER_EXPANDED_CHROME
-      : null,
-    !hasAttachments
-      ? "none"
-      : pendingNativeImageCount === 0 &&
-          attachmentBlockReason === null &&
-          stripAttachments.every(isComposerImageAttachment)
-        ? "images"
-        : "strip",
-  );
+  const { attachments: attachmentLayout, editorMaxHeight } = composerLayout({
+    expanded: isExpanded,
+    commandMenuRoom: isCommandMenuOpen ? props.commandMenuRoom : null,
+    hasAttachments: stripAttachments.length > 0 || pendingNativeImageCount > 0,
+    canStackImages:
+      pendingNativeImageCount === 0 &&
+      attachmentBlockReason === null &&
+      stripAttachments.every(isComposerImageAttachment),
+  });
   const dictationError =
     voiceInput.state.phase === "error" &&
     (!isCommandMenuOpen || voiceInput.state.errorCode !== "no-speech") ? (
@@ -1005,7 +1001,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               />
             </Animated.View>
           ) : null}
-          {isExpanded && hasAttachments && !stackImages ? (
+          {attachmentLayout === "strip" ? (
             <Animated.View
               className="px-[14px]"
               style={{ paddingBottom: ATTACHMENT_GAP }}
@@ -1208,13 +1204,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }}
               />
             </Animated.View>
-            {stackImages ? (
+            {attachmentLayout === "stack" ? (
               <ComposerImageStack
                 environmentId={props.environmentId}
                 attachments={stripAttachments}
                 onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
               />
-            ) : !isExpanded && stripAttachments.length > 0 ? (
+            ) : attachmentLayout === "inline" && stripAttachments.length > 0 ? (
               <View className="flex-row gap-1 pl-1">
                 {stripAttachments.slice(0, 3).map((attachment) => (
                   <ComposerAttachmentThumbnail

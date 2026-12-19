@@ -1271,6 +1271,8 @@ function ThreadDetailBody(
     COMMAND_MENU_HEADER_GAP -
     controlInsets.bottom -
     composerLift;
+  const commandMenuRoom =
+    commandMenuViewportHeight - composerBottomInset - COMPOSER_EXPANDED_CHROME;
   const commandMenuMaxHeight = useDerivedValue(() =>
     Math.max(
       0,
@@ -2239,7 +2241,7 @@ function ThreadDetailBody(
                       {props.draftMode?.controls(draftViewportHeight)}
                       <ThreadComposer
                         commandMenuMaxHeight={commandMenuMaxHeight}
-                        composerViewportHeight={commandMenuViewportHeight - composerBottomInset}
+                        commandMenuRoom={commandMenuRoom}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}

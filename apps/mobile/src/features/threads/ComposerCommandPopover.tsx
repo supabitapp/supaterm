@@ -16,7 +16,7 @@ import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
 
-import { COMMAND_ROW_HEIGHT } from "./composerMenuLayout";
+import { COMMAND_ROW_HEIGHT } from "./composerLayout";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { PROVIDER_CHIP_ICONS } from "../../lib/providerChipIcons.generated";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
