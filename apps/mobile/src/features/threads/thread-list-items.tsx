@@ -375,6 +375,7 @@ function ThreadListSection(props: {
     "flex-row items-center gap-2.5",
     !props.disclosure && "mb-1.5 mt-4",
     sidebarPane ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
+    sidebarPane && props.disclosure && "ios:pr-[10px]",
   );
   const content = (
     <>
