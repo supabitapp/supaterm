@@ -19,7 +19,16 @@ import {
   type NativeStackNavigatorProps,
   type NativeStackTypeBag,
 } from "@react-navigation/native-stack";
-import { Fragment, use, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  Fragment,
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import {
   currentWorkspaceSelections,
@@ -36,10 +45,9 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
-import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
+import { workspaceUsesColumns, type WorkspaceTab } from "./workspace/workspace-tabs-state";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
-import { workspaceTabRoutesOf } from "./workspace-overlay-routes";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
 import { useCollapsedSplitColumn } from "./useCollapsedSplitColumn";
 import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
@@ -209,7 +217,6 @@ function WorkspaceColumns(
     setPrimarySidebarVisible,
     toggleAuxiliaryPane,
     startNewTask,
-    openWorkspaceTab,
     nativeInspectorWidth,
     setNativeInspectorWidth,
   } = useAdaptiveWorkspaceLayout();
@@ -335,23 +342,7 @@ function WorkspaceColumns(
       primaryBackgroundStyle={deviceType === "pad" ? "none" : "default"}
       topColumnForCollapsing={compactColumn}
       onCollapse={onCollapse}
-      onExpand={() => {
-        onExpand();
-        // Native callbacks can outlive the render that created them, so decide from the live
-        // router state. An expanded split has columns, so its tab gets a page beside the list.
-        const live = props.navigation.getState();
-        const { workspace } = workspaceTabRoutesOf(
-          live.routes.slice(0, live.index + 1),
-          Platform.OS,
-        );
-        if (workspace.some((route) => route.name !== "Home" && route.name !== "Settings")) return;
-        const tab = workspace.some((route) => route.name === "Settings")
-          ? "settings"
-          : (["threads", "pullRequests", "issues", "usage"] as const).find((candidate) =>
-              workspaceTabs?.isTabActive(candidate),
-            );
-        openWorkspaceTab(tab ?? "threads", { columns: true });
-      }}
+      onExpand={onExpand}
       preferredDisplayMode={
         sidebarByOrientation
           ? sidebarDisplayMode(sidebarByOrientation.landscape, false)
@@ -481,7 +472,7 @@ function WorkspaceColumns(
 }
 
 function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean }) {
-  const { layout } = useAdaptiveWorkspaceLayout();
+  const { layout, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs()!;
   // Native dismiss commits the route pop after the transition. Restore the dock
@@ -491,6 +482,24 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const projection = projectWorkspaceStack(props.state, (route) => {
     return isPresentedRoute(props.descriptors[route.key]?.options);
   });
+  const columns = props.nativeColumns && layout.usesSplitView;
+  const hadColumns = useRef(columns);
+  const tabPage = (tab: WorkspaceTab | "settings") =>
+    workspaceTabPage(props.state, tab, currentWorkspaceSelections(), {
+      columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
+      check: workspaceSelectionCheck,
+      seedPullRequest: withKnownPullRequestSummary,
+    }) as Route | undefined;
+  const restoreDetail = useEffectEvent(() => {
+    if (!projection.primary || projection.detail.length > 0) return;
+    const tab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
+    if (tabPage(tab)) openWorkspaceTab(tab, "restore");
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- unfolding mounts an already expanded native split, which never emits onExpand
+  useEffect(() => {
+    if (columns && !hadColumns.current) restoreDetail();
+    hadColumns.current = columns;
+  }, [columns]);
   // The root's willDisappear reaches JS frames into the push, so hide the dock in the commit that
   // pushes; the native events still own every later change, including back gestures.
   const topDetailKey = projection.detail.at(-1)?.key;
@@ -527,13 +536,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
           // A tab not shown yet renders the page opening it shows, under the key it opens with,
           // so that page is already on screen in the tab when it's selected.
           const tab = slotWorkspace.settingsOpen ? "settings" : slotWorkspace.state.selectedTab;
-          const page = headerOnly
-            ? (workspaceTabPage(props.state, tab, currentWorkspaceSelections(), {
-                columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
-                check: workspaceSelectionCheck,
-                seedPullRequest: withKnownPullRequestSummary,
-              }) as Route | undefined)
-            : undefined;
+          const page = headerOnly ? tabPage(tab) : undefined;
           const detail = headerOnly ? (page ? [page] : []) : projection.detail;
           const slotDescriptors =
             page && !descriptors[page.key]

@@ -118,7 +118,7 @@ import {
   workspaceTabColumns,
   workspaceTabNavigationState,
 } from "./workspace/workspace-tab-navigation";
-import { workspaceTabOf, type WorkspaceTab } from "./workspace/workspace-tabs-state";
+import { workspaceTabOf } from "./workspace/workspace-tabs-state";
 import { workspaceRoutesOf, workspaceTabRoutesOf } from "./workspace-overlay-routes";
 import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
@@ -222,7 +222,7 @@ function useStableActions(actions: Required<AdaptiveWorkspaceActions>): Adaptive
     togglePrimarySidebar: () => latest.current.togglePrimarySidebar(),
     revealPrimarySidebar: () => latest.current.revealPrimarySidebar(),
     setPrimarySidebarVisible: (visible) => latest.current.setPrimarySidebarVisible(visible),
-    openWorkspaceTab: (tab, options) => latest.current.openWorkspaceTab(tab, options),
+    openWorkspaceTab: (tab, source) => latest.current.openWorkspaceTab(tab, source),
     setAuxiliaryPaneWidth: (width) => latest.current.setAuxiliaryPaneWidth(width),
     setNativeInspectorWidth: (width) => latest.current.setNativeInspectorWidth(width),
   }));
@@ -540,12 +540,12 @@ function AdaptiveWorkspaceLayoutContent(
   };
   /**
    * The one way to open a workspace tab: replaces the workspace with the tab's list and, when the
-   * window has columns, the page it last showed, keeping any sheet on top. An overlay sidebar
-   * stays open over that page.
+   * window has columns, the page it last showed, keeping any sheet on top. Only an explicit
+   * tab selection opens the overlay sidebar.
    */
-  const openWorkspaceTab = (
-    tab: WorkspaceTab | "settings",
-    options?: { readonly columns?: boolean },
+  const openWorkspaceTab: AdaptiveWorkspaceActions["openWorkspaceTab"] = (
+    tab,
+    source = "select",
   ) => {
     const state = rootStackState(navigation);
     if (!state) return;
@@ -558,7 +558,7 @@ function AdaptiveWorkspaceLayoutContent(
       tab,
       currentWorkspaceSelections(),
       {
-        columns: workspaceTabColumns(Platform.OS, tab, options?.columns ?? layout.usesSplitView),
+        columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
         check: workspaceSelectionCheck,
         overlays,
         seedPullRequest: withKnownPullRequestSummary,
@@ -568,7 +568,7 @@ function AdaptiveWorkspaceLayoutContent(
       const reopened = threadReopenedByTab(workspace, next.routes, currentWorkspaceSelections());
       if (reopened !== "unchanged") markWorkspaceThreadReopened(reopened);
     }
-    if (layout.variant === "medium") {
+    if (layout.variant === "medium" && source === "select") {
       const opened = next.routes.at(-1 - overlays.length)?.key ?? null;
       setOverlaySidebar((current) => ({ ...current, visible: true, keepOpenFor: opened }));
     }
