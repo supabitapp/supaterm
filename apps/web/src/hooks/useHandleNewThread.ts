@@ -26,14 +26,16 @@ import {
 } from "../components/Sidebar.logic";
 import { openCommandPalette } from "../commandPaletteBus";
 import {
-  projectGroupsInEnvironment,
+  ALL_SIDEBAR_SCOPE,
+  buildSidebarProjectPickerEntries,
+  hasSidebarEnvironmentFilter,
+  resolveSidebarEnvironmentScope,
   type ResolvedSidebarScope,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
 import {
   deriveLogicalProjectKeyFromSettings,
   getProjectOrderKey,
-  pickableProjectGroups,
   resolveGroupDefaultProject,
   selectProjectGroupingSettings,
   type ProjectGroupingSettings,
@@ -57,7 +59,8 @@ import { getClientSettings, useClientSettings } from "./useSettings";
 import { getLocalStorageItem, useLocalStorage } from "./useLocalStorage";
 import * as Schema from "effect/Schema";
 import { useAtomValue } from "@effect/atom-react";
-import { defaultProjectFallbackReadyAtom } from "../state/projects";
+import { defaultProjectFallbackReadyAtom, environmentProjects } from "../state/projects";
+import { allEnvironmentProjectSnapshotsReadyAtom, knownEnvironmentsAtom } from "../state/shell";
 import { useThreadRouteTarget } from "./useThreadRouteTarget";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
@@ -449,22 +452,35 @@ export async function startNewThread(
   },
 ) {
   const context = readRouteThreadContext(router);
-  const scope = options?.scope;
-  const hasEnvironmentFilter =
-    (scope?.excludedEnvironmentIds?.size ?? 0) > 0 || scope?.environmentId != null;
-  const groups = scope?.groups ?? [];
-  const projectRef = resolveScopedNewThreadProjectRef({
-    shiftKey: options?.shiftKey ?? false,
-    environmentId: scope?.environmentId ?? null,
-    scopedProjectGroups:
-      hasEnvironmentFilter && groups.length === 0
-        ? projectGroupsInEnvironment(
-            pickableProjectGroups(options?.projectGroups ?? []),
-            scope?.environmentId ?? null,
-          )
-        : groups,
-    viewed: context.activeThread ?? context.activeDraftThread,
-  });
+  const scope = options?.scope ?? ALL_SIDEBAR_SCOPE;
+  const environmentScope = options
+    ? resolveSidebarEnvironmentScope({
+        environmentId: scope.environmentId,
+        excludedEnvironmentIds: scope.excludedEnvironmentIds ?? [],
+        environments: appAtomRegistry.get(knownEnvironmentsAtom),
+        canClearMissingScope:
+          scope.environmentId !== null &&
+          appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
+          appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
+      })
+    : ALL_SIDEBAR_SCOPE;
+  const hasEnvironmentFilter = hasSidebarEnvironmentFilter(environmentScope);
+  const groups =
+    hasEnvironmentFilter && scope.groups.length === 0
+      ? (options?.projectGroups ?? [])
+      : scope.groups;
+  const viewed = context.activeThread ?? context.activeDraftThread;
+  const projectRef = options?.shiftKey
+    ? null
+    : resolveScopedNewThreadProjectRef(
+        buildSidebarProjectPickerEntries({
+          groups,
+          environmentScope,
+          preferredProjectRef: viewed
+            ? scopeProjectRef(viewed.environmentId, viewed.projectId)
+            : null,
+        }),
+      );
   if (projectRef) {
     await handleNewThread(projectRef);
     return;
@@ -486,6 +502,20 @@ export async function startNewThread(
     handleNewThread,
   });
   if (!started) openCommandPalette({ open: "new-thread-in" });
+}
+
+export function useNewThreadEnvironmentScope() {
+  const environmentId = useUiStateStore((state) => state.sidebarEnvironmentScopeId);
+  const excludedEnvironmentIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const environments = useAtomValue(knownEnvironmentsAtom);
+  const snapshotsReady = useAtomValue(allEnvironmentProjectSnapshotsReadyAtom);
+  const configsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
+  return resolveSidebarEnvironmentScope({
+    environmentId,
+    excludedEnvironmentIds,
+    environments,
+    canClearMissingScope: snapshotsReady && configsReady,
+  });
 }
 
 export function useHandleNewThread() {

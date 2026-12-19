@@ -151,10 +151,12 @@ export function filterSidebarProjectScopeKeysByEnvironment(input: {
   );
 }
 
-/** What the sidebar lists: one environment or all, and the chosen projects' checkouts or every project. */
-export interface SidebarScope {
+export interface SidebarEnvironmentScope {
   readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly environmentId: EnvironmentId | null;
+}
+
+export interface SidebarScope extends SidebarEnvironmentScope {
   readonly memberKeys: ReadonlySet<string> | null;
 }
 
@@ -176,9 +178,18 @@ export function isInSidebarScope(
   projectId: string,
 ): boolean {
   return (
-    !scope.excludedEnvironmentIds?.has(environmentId) &&
-    (scope.environmentId === null || scope.environmentId === environmentId) &&
+    isInSidebarEnvironmentScope(scope, environmentId) &&
     (scope.memberKeys === null || scope.memberKeys.has(`${environmentId}:${projectId}`))
+  );
+}
+
+export function isInSidebarEnvironmentScope(
+  scope: SidebarEnvironmentScope,
+  environmentId: EnvironmentId,
+): boolean {
+  return (
+    !scope.excludedEnvironmentIds?.has(environmentId) &&
+    (scope.environmentId === null || scope.environmentId === environmentId)
   );
 }
 
@@ -203,6 +214,26 @@ function resolveEnvironmentScope(input: {
   // An unlisted environment may still be registering, such as a WSL backend at startup.
   if (enabled === undefined) return input.canClearMissingScope ? null : environmentId;
   return enabled ? environmentId : null;
+}
+
+export function resolveSidebarEnvironmentScope(input: {
+  readonly environmentId: EnvironmentId | null;
+  readonly excludedEnvironmentIds: Iterable<EnvironmentId>;
+  readonly environments: ReadonlyMap<EnvironmentId, boolean> | null;
+  readonly canClearMissingScope: boolean;
+}) {
+  return {
+    environmentId: resolveEnvironmentScope(input),
+    excludedEnvironmentIds: new Set(
+      Array.from(input.excludedEnvironmentIds).filter(
+        (id) => input.environments === null || input.environments.get(id) === true,
+      ),
+    ),
+  };
+}
+
+export function hasSidebarEnvironmentFilter(scope: SidebarEnvironmentScope): boolean {
+  return scope.environmentId !== null || (scope.excludedEnvironmentIds?.size ?? 0) > 0;
 }
 
 /**
@@ -368,10 +399,16 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  environmentScope?: SidebarEnvironmentScope;
 }) {
-  const preferredProjectRef = input.preferredProjectRef;
+  const { preferredProjectRef, environmentScope } = input;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
-    const members = group.memberProjects.filter(isPickableProjectMember);
+    const members = group.memberProjects.filter(
+      (member) =>
+        isPickableProjectMember(member) &&
+        (environmentScope === undefined ||
+          isInSidebarEnvironmentScope(environmentScope, member.environmentId)),
+    );
     const isPreferred = preferredProjectRef
       ? group.memberProjectRefs.some(
           (projectRef) =>
@@ -394,7 +431,7 @@ export function buildSidebarProjectPickerEntries(input: {
       members.find(
         (project) => project.environmentId === group.environmentId && project.id === group.id,
       ) ??
-      members[0];
+      selectGroupDefaultProject(members);
     if (!targetProject) return [];
 
     return [{ group, targetProject, isPreferred }];

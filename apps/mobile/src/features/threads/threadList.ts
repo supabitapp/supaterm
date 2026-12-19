@@ -57,7 +57,12 @@ import {
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
-import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
+import {
+  isListedThreadLineage,
+  sameThreadGroup,
+  type EnvironmentId,
+  type ProjectId,
+} from "@supaterm/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 
@@ -411,7 +416,7 @@ interface ThreadListGroupHeadingPlacement {
 function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupHeading) {
   return (
     a.key === b.key &&
-    a.group.name === b.group.name &&
+    sameThreadGroup(a.group, b.group) &&
     a.count === b.count &&
     a.partial === b.partial &&
     a.collapsed === b.collapsed &&

@@ -1764,6 +1764,7 @@ export function VoiceSettingsPanel() {
         {model?.supportsTranslation ? (
           <SettingsRow
             title={gt`Translate to English`}
+            devicePreference
             control={
               <SettingsSwitch
                 aria-label={gt`Translate to English`}
@@ -1778,6 +1779,7 @@ export function VoiceSettingsPanel() {
         {silenceFilteringAvailable && (
           <SettingsRow
             {...setting("speech-silence-filtering")}
+            devicePreference
             control={
               <SettingsSwitch
                 aria-label={gt`Skip silence`}
@@ -1792,6 +1794,7 @@ export function VoiceSettingsPanel() {
         {fillerRemovalAvailable && (
           <SettingsRow
             {...setting("remove-filler-words")}
+            devicePreference
             control={
               <SettingsSwitch
                 aria-label={gt`Remove filler words`}
@@ -1821,6 +1824,7 @@ export function VoiceSettingsPanel() {
       <SettingsSection id="voice-input" title={gt`Input`}>
         <SettingsRow
           {...setting("dictation-shortcut-mode")}
+          devicePreference
           control={
             <Select
               value={settings.voiceShortcutMode}
@@ -1866,7 +1870,9 @@ export function VoiceSettingsPanel() {
           }
         >
           <div className="mt-2 pb-2">
-            <MicrophoneOrderList order={order} devices={microphones} />
+            <DeviceEditorLock>
+              <MicrophoneOrderList order={order} devices={microphones} />
+            </DeviceEditorLock>
           </div>
         </SettingsRow>
         <MicrophoneTest
@@ -1876,6 +1882,7 @@ export function VoiceSettingsPanel() {
         />
         <SettingsRow
           {...setting("voice-keep-microphone-warm")}
+          devicePreference
           control={
             <Select
               value={warmth}
@@ -1962,6 +1969,7 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             title={gt`Instructions`}
+            devicePreference
             control={
               <Select
                 value={settings.speechPostProcessingPrompt.mode}
@@ -1999,20 +2007,22 @@ export function VoiceSettingsPanel() {
           >
             {settings.speechPostProcessingPrompt.mode === "custom" ? (
               <div className="mt-3 pb-2">
-                <Textarea
-                  aria-label={gt`Custom cleanup instructions`}
-                  dir="auto"
-                  maxLength={10_000}
-                  value={settings.speechPostProcessingPrompt.customInstructions}
-                  onChange={(event) =>
-                    void updateClientSettings({
-                      speechPostProcessingPrompt: {
-                        mode: "custom",
-                        customInstructions: event.target.value,
-                      },
-                    })
-                  }
-                />
+                <DeviceEditorLock>
+                  <Textarea
+                    aria-label={gt`Custom cleanup instructions`}
+                    dir="auto"
+                    maxLength={10_000}
+                    value={settings.speechPostProcessingPrompt.customInstructions}
+                    onChange={(event) =>
+                      void updateClientSettings({
+                        speechPostProcessingPrompt: {
+                          mode: "custom",
+                          customInstructions: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </DeviceEditorLock>
               </div>
             ) : null}
           </SettingsRow>
@@ -2021,6 +2031,7 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             {...setting("speech-correction-word")}
+            devicePreference
             control={
               <Input
                 key={settings.speechCorrectionWord}

@@ -1,6 +1,10 @@
 import type { ThreadGroupSection } from "@supaterm/client-runtime/state/thread-groups";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@supaterm/client-runtime/environment";
 import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@supaterm/shared/threadPullRequests";
 import * as React from "react";
@@ -37,7 +41,11 @@ import {
   toSortableTimestamp,
   type ThreadSortInput,
 } from "@supaterm/client-runtime/state/thread-sort";
-import { isInSidebarScope, type SidebarScope } from "../sidebarProjectGrouping";
+import {
+  isInSidebarScope,
+  type SidebarProjectPickerEntry,
+  type SidebarScope,
+} from "../sidebarProjectGrouping";
 import type { SidebarThreadSummary, Thread } from "../types";
 import type { DraftId } from "../draftId";
 import { normalizeSearchText } from "../lib/utils";
@@ -1110,37 +1118,13 @@ export function orderSidebarRows(input: {
   ];
 }
 
-/**
- * A sidebar filtered to one project already says where the next thread belongs,
- * so New skips the picker there. A project grouped across environments keeps the
- * viewed thread's environment when that thread belongs to the group.
- */
-export function resolveScopedNewThreadProjectRef<
-  TRef extends { readonly environmentId: string; readonly projectId: string },
->(input: {
-  shiftKey: boolean;
-  environmentId?: string | null;
-  scopedProjectGroups: readonly {
-    readonly environmentId: string;
-    readonly id: string;
-    readonly memberProjectRefs: readonly TRef[];
-  }[];
-  viewed: { readonly environmentId: string; readonly projectId: string } | null | undefined;
-}): TRef | null {
-  const [group, ...otherGroups] = input.scopedProjectGroups;
-  if (input.shiftKey || !group || otherGroups.length > 0) return null;
-  if (input.environmentId != null) {
-    return group.memberProjectRefs.find((ref) => ref.environmentId === input.environmentId) ?? null;
-  }
-  const memberAt = (environmentId: string, projectId: string) =>
-    group.memberProjectRefs.find(
-      (ref) => ref.environmentId === environmentId && ref.projectId === projectId,
-    );
-  return (
-    (input.viewed && memberAt(input.viewed.environmentId, input.viewed.projectId)) ??
-    memberAt(group.environmentId, group.id) ??
-    null
-  );
+export function resolveScopedNewThreadProjectRef(
+  entries: readonly SidebarProjectPickerEntry[],
+): ScopedProjectRef | null {
+  const entry = entries[0];
+  return entry && entries.length === 1
+    ? scopeProjectRef(entry.targetProject.environmentId, entry.targetProject.id)
+    : null;
 }
 
 export function orderItemsByPreferredIds<TItem, TId>(input: {

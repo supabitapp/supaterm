@@ -310,8 +310,6 @@ import {
 } from "./sidebar/SidebarDraftBlock";
 import { msg, useGT, T, useMessages, plural, part, type M } from "gt-react";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
-import { useComposerHandleContext } from "../composerHandleContext";
-import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -1113,7 +1111,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups(excludedEnvironmentIds);
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const composerRef = useComposerHandleContext();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -1767,17 +1764,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return;
       }
       // macOS keeps counting quick clicks across rows, so only the open row's trailing click is a double-click.
-      if (routeThreadKey === threadKey) {
-        if (isTrailingDoubleClick(event.detail)) return;
-        // Staying on the same route skips the usual thread-entry focus effect.
-        if (event.detail === 1 && !isMobile && !window.matchMedia("(pointer: coarse)").matches) {
-          const { terminalOpen } = selectThreadTerminalUiState(
-            useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
-            threadRef,
-          );
-          if (!terminalOpen) composerRef?.current?.focusAtEnd();
-        }
-      }
+      if (routeThreadKey === threadKey && isTrailingDoubleClick(event.detail)) return;
       navigateToThread(threadRef);
       if (routeThreadKey !== threadKey) return;
       const doc = event.currentTarget.ownerDocument;
@@ -3569,7 +3556,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ref={sidebarContentRef}
         className="min-h-full"
         fixedHeader={
-          projectGroups.length > 0 ? (
+          projectGroups.length > 0 || scopedEnvironmentLabel !== null ? (
             <SidebarGroup>
               <SidebarThreadHeader
                 onNewThread={(event) => {

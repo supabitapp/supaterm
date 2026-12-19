@@ -93,7 +93,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.toggleRead` (unbound by default): Marks the focused thread's latest result read or unread.
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, mark Done, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
-- `thread.previousTurn` (`alt+arrowup`) / `thread.nextTurn` (`alt+arrowdown`): Jump to the previous or next prompt in the open thread, like the minimap arrows, when focus is outside a text field.
+- `conversation.previousTurn` (`alt+arrowup`) / `conversation.nextTurn` (`alt+arrowdown`): Jump to the previous or next prompt in the open thread, like the minimap arrows, when focus is outside a text field.
 - `pane.focus.1`–`pane.focus.4` (`mod+alt+1`–`mod+alt+4`) and `pane.close` (`mod+w`): Work when [threads are side by side](./thread-sidebar.md#open-threads-side-by-side).
 - `thread.approve`, `thread.decline`, `composer.submit`, `composer.toggleFastMode`, and `conversation.scroll*`: Unbound by default; a [Codex Micro](./codex-micro.md) uses them.
 - On desktop, `Ctrl+Tab` (`thread.next`) and `Ctrl+Shift+Tab` (`thread.previous`) cycle through the sidebar in the same order as `mod+1` through `mod+9`. Browsers reserve these shortcuts for tabs.

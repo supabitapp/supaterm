@@ -1,10 +1,14 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@supaterm/contracts";
+import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
+import { resolveScopedNewThreadProjectRef } from "./components/Sidebar.logic";
 import {
   buildPhysicalToLogicalProjectKeyMap,
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
+  hasSidebarEnvironmentFilter,
   isInSidebarScope,
+  resolveSidebarEnvironmentScope,
   resolveSidebarScope,
   resolveSidebarProjectScopeKeys,
   filterSidebarProjectScopeKeysByEnvironment,
@@ -251,6 +255,85 @@ describe("environment grouping", () => {
     });
     expect(scope.keys).toEqual(keys);
     expect(scope.memberKeys).toEqual(new Set(["env-remote:project-1"]));
+  });
+
+  it("uses only visible, active checkouts when opening a new thread in a grouped repository", () => {
+    const identity = { ...repositoryIdentity, rootPath: "/tmp/shared-repo" };
+    const local = makeProject({ repositoryIdentity: identity });
+    const archived = makeProject({
+      id: ProjectId.make("remote-archived"),
+      environmentId: remoteEnvironmentId,
+      workspaceRoot: "/tmp/shared-repo/archived",
+      repositoryIdentity: identity,
+      archivedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const remote = makeProject({
+      id: ProjectId.make("remote"),
+      environmentId: remoteEnvironmentId,
+      repositoryIdentity: identity,
+    });
+    const subfolder = makeProject({
+      ...remote,
+      id: ProjectId.make("remote-subfolder"),
+      workspaceRoot: "/tmp/shared-repo/app",
+    });
+    const groups = buildSidebarProjectSnapshots({
+      projects: [local, archived, subfolder, remote],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    });
+    const localRef = scopeProjectRef(local.environmentId, local.id);
+    const remoteRef = scopeProjectRef(remote.environmentId, remote.id);
+    const archivedRef = scopeProjectRef(archived.environmentId, archived.id);
+    const subfolderRef = scopeProjectRef(subfolder.environmentId, subfolder.id);
+    const remoteOnly = { environmentId: remoteEnvironmentId };
+    const checkouts = [
+      { preferred: localRef, scope: remoteOnly, target: remoteRef },
+      { preferred: archivedRef, scope: remoteOnly, target: remoteRef },
+      { preferred: subfolderRef, scope: remoteOnly, target: subfolderRef },
+      { preferred: subfolderRef, scope: { environmentId: null }, target: subfolderRef },
+      {
+        preferred: localRef,
+        scope: { environmentId: null, excludedEnvironmentIds: new Set([primaryEnvironmentId]) },
+        target: remoteRef,
+      },
+      {
+        preferred: localRef,
+        scope: { environmentId: null, excludedEnvironmentIds: new Set(knownEnvironments.keys()) },
+        target: null,
+      },
+    ];
+    for (const { preferred, scope, target } of checkouts) {
+      const entries = buildSidebarProjectPickerEntries({
+        groups,
+        preferredProjectRef: preferred,
+        environmentScope: scope,
+      });
+      expect(resolveScopedNewThreadProjectRef(entries)).toEqual(target);
+      expect(
+        entries.map(({ targetProject }) =>
+          scopeProjectRef(targetProject.environmentId, targetProject.id),
+        ),
+      ).toEqual(target ? [target] : []);
+    }
+  });
+
+  it("reads exclusions for disabled and removed machines as all environments", () => {
+    const disabled = EnvironmentId.make("env-disabled");
+    const removed = EnvironmentId.make("env-removed");
+    const resolve = (excludedEnvironmentIds: EnvironmentId[]) =>
+      resolveSidebarEnvironmentScope({
+        environmentId: null,
+        excludedEnvironmentIds,
+        environments: new Map([...knownEnvironments, [disabled, false]]),
+        canClearMissingScope: true,
+      });
+
+    expect(hasSidebarEnvironmentFilter(resolve([disabled, removed]))).toBe(false);
+    expect(resolve([remoteEnvironmentId, disabled, removed]).excludedEnvironmentIds).toEqual(
+      new Set([remoteEnvironmentId]),
+    );
   });
 
   it("dedupes stale project rows before logical grouping", () => {

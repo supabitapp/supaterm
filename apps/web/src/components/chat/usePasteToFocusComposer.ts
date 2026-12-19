@@ -3,7 +3,7 @@ import { isPasteAsTextShortcut } from "@supaterm/client-runtime/text-paste";
 import { useEffect, useRef } from "react";
 import { isMacPlatform } from "../../lib/utils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import { isPreviewFocused } from "../../lib/previewFocus";
+import { isBrowserSurfaceFocused } from "../../lib/previewFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
@@ -38,7 +38,7 @@ export function usePasteToFocusComposer(
       if (!activeThreadId || isCommandPaletteOpen(view) || !isPaneInputOwner()) return;
       if (
         getTerminalFocusOwner(view.document.activeElement) !== null ||
-        isPreviewFocused(view.document)
+        isBrowserSurfaceFocused(view.document)
       )
         return;
       if (composerRef.current?.isModelPickerOpen()) return;

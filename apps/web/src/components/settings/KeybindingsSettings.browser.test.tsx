@@ -111,6 +111,12 @@ it("keeps environment-wide keybindings read-only while a project is selected", a
     await using screen = await render(<KeybindingsSettingsPanel />);
 
     await expect.element(screen.getByRole("button", { name: "Add keybinding" })).toBeDisabled();
+    const toggle = screen.getByText("Sidebar: Toggle", { exact: true });
+    await expect.element(toggle).toBeVisible();
+    expect(toggle.element().closest("[inert]")).toBeNull();
+    await expect
+      .element(screen.getByRole("button", { name: "Actions for Sidebar: Toggle" }))
+      .not.toBeInTheDocument();
     await expect
       .element(screen.getByText("Environment-wide setting. Select All projects to change it."))
       .toBeVisible();

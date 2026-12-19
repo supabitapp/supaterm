@@ -998,12 +998,11 @@ function QuestionAnswerHistory({
       data-thread-find-text="true"
     >
       {entries.map((entry) => {
+        const question = answer.questionTextById?.[entry.id] ?? entry.question;
         return (
           <div key={entry.id} className="space-y-1">
-            {answer.questionTextById?.[entry.id] ? (
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                {answer.questionTextById[entry.id]}
-              </p>
+            {question ? (
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{question}</p>
             ) : null}
             {entry.text ? (
               <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">{entry.text}</p>

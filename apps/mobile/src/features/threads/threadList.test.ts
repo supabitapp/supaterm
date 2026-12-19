@@ -2277,6 +2277,11 @@ describe("Working section", () => {
       ["older", false],
     ]);
     const listedRows = buildThreadListRowItems({ ...pinnedGroup, pendingTasks: [] });
+    const header = listedRows.find((item) => item.type === "list-group")!;
+    const updated = { ...header.heading.group, icon: { kind: "emoji", emoji: "🚀" } } as const;
+    expect(
+      threadListRowsAreEqual(header, { ...header, heading: { ...header.heading, group: updated } }),
+    ).toBe(false);
     expect(
       listedRows.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type)),
     ).toEqual([

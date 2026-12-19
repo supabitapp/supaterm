@@ -22,7 +22,9 @@ import { buildSidebarProjectSnapshots, resolveSidebarScope } from "../sidebarPro
 import { readProjects } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { environmentProjects } from "../state/projects";
 import { readEnvironmentScope } from "../state/session";
+import { allEnvironmentProjectSnapshotsReadyAtom, knownEnvironmentsAtom } from "../state/shell";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -130,6 +132,11 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       groups: projectGroups,
       keys: local ? [] : sidebarProjectScopeKeys,
       environmentId: sidebarEnvironmentScopeId,
+      environments: appAtomRegistry.get(knownEnvironmentsAtom),
+      canClearMissingScope:
+        sidebarEnvironmentScopeId !== null &&
+        appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
+        appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
       settings,
     });
     return { scope: { ...scope, excludedEnvironmentIds }, projectGroups };

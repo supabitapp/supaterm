@@ -96,8 +96,8 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.editQueuedMessage",
   "thread.previous",
   "thread.next",
-  "thread.previousTurn",
-  "thread.nextTurn",
+  "conversation.previousTurn",
+  "conversation.nextTurn",
   "thread.recent.next",
   "thread.recent.previous",
   "thread.copyReference",
@@ -230,8 +230,8 @@ const renamedCommand = <
 export const RenamedKeybindingCommand = Schema.Union([
   renamedCommand("composer.voice", "composer.dictation"),
   renamedCommand("thread.settle", "thread.mark-done"),
-  renamedCommand("conversation.previousTurn", "thread.previousTurn"),
-  renamedCommand("conversation.nextTurn", "thread.nextTurn"),
+  renamedCommand("thread.previousTurn", "conversation.previousTurn"),
+  renamedCommand("thread.nextTurn", "conversation.nextTurn"),
 ]);
 
 export const KeybindingValue = TrimmedString.check(

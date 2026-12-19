@@ -809,14 +809,16 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     </View>
   );
 
-  const androidListPaddingBottom = Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
-  const iosListPaddingBottom = Math.max(
-    // The list ends this inset above the bottom the notice measures from.
-    noticeClearance - insets.bottom,
-    floatingTabsEnabled
-      ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
-      : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
-  );
+  const listPaddingBottom =
+    Platform.OS === "ios"
+      ? Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16)
+      : Math.max(
+          // The list ends this inset above the bottom the notice measures from.
+          noticeClearance - insets.bottom,
+          floatingTabsEnabled
+            ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
+            : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
+        );
   const recentSearchesOverlay = (
     <RecentSearchList
       active={searchActive && !searching}
@@ -825,7 +827,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
       contentContainerStyle={{
         paddingTop: 6,
-        paddingBottom: Platform.OS === "ios" ? iosListPaddingBottom : androidListPaddingBottom,
+        paddingBottom: listPaddingBottom,
       }}
     />
   );
@@ -859,7 +861,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 contentContainerStyle={[
                   styles.threadListContent,
                   {
-                    paddingBottom: androidListPaddingBottom,
+                    paddingBottom: listPaddingBottom,
                     paddingTop: 6,
                   },
                 ]}
@@ -921,7 +923,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
                 contentContainerStyle={{
-                  paddingBottom: iosListPaddingBottom,
+                  paddingBottom: listPaddingBottom,
                   paddingTop: 6,
                 }}
                 keyboardDismissMode="on-drag"

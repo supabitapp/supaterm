@@ -3525,9 +3525,10 @@ export default function ChatView(props: ChatViewProps) {
         if (!sideChat.available) return false;
         if (!repeat) sideChat.openDraft();
       },
-      "thread.previousTurn": ({ repeat }) =>
+      "conversation.previousTurn": ({ repeat }) =>
         timelineShortcutsRef.current?.step(-1, repeat) ?? false,
-      "thread.nextTurn": ({ repeat }) => timelineShortcutsRef.current?.step(1, repeat) ?? false,
+      "conversation.nextTurn": ({ repeat }) =>
+        timelineShortcutsRef.current?.step(1, repeat) ?? false,
       "chat.find": () => {
         if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
           return false;

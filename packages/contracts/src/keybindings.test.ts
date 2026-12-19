@@ -201,20 +201,21 @@ it.effect("drops resolved rules with commands this build does not know", () =>
   }),
 );
 
-it.effect("reads renamed commands from a server that predates the rename", () =>
+it.effect("keeps released turn shortcuts on the wire and accepts their aliases", () =>
   Effect.gen(function* () {
     const parsed = yield* decode(ResolvedKeybindingsConfig, [
       { command: "conversation.previousTurn", shortcut },
+      { command: "thread.nextTurn", shortcut },
       { command: "thread.settle", shortcut },
     ]);
     assert.deepEqual(
       parsed.map((rule) => rule.command),
-      ["thread.previousTurn", "thread.mark-done"],
+      ["conversation.previousTurn", "conversation.nextTurn", "thread.mark-done"],
     );
     const encoded = yield* encodeResolvedKeybindings(parsed);
     assert.deepEqual(
       encoded.map((rule) => rule.command),
-      ["thread.previousTurn", "thread.mark-done"],
+      ["conversation.previousTurn", "conversation.nextTurn", "thread.mark-done"],
     );
   }),
 );

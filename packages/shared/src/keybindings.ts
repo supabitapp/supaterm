@@ -137,12 +137,12 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "alt+arrowup", command: "thread.editQueuedMessage", when: "composerFocus" },
   {
     key: "alt+arrowup",
-    command: "thread.previousTurn",
+    command: "conversation.previousTurn",
     when: "!terminalFocus && !previewFocus && !editableFocus",
   },
   {
     key: "alt+arrowdown",
-    command: "thread.nextTurn",
+    command: "conversation.nextTurn",
     when: "!terminalFocus && !previewFocus && !editableFocus",
   },
   { key: "mod+enter", command: "composer.sendAlternate", when: "composerFocus && turnRunning" },
