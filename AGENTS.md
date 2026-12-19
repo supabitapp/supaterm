@@ -58,8 +58,8 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 - **Worktree setup:** The `supaterm.json` setup script runs `vp i`. If module resolution looks broken, it did not run; run `vp i` yourself.
 - **Process lifecycle:** Start dev servers, Metro, and builds from your own shell so they exit with your session—never detach with `systemd-run`, `nohup`, `setsid`, or `tmux` unless asked. Stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite/server processes).
-- **Sharing (`vp run dev --share`):** Wait for `pairingUrl:` and hand the full URL to the user. Never wire `tailscale serve` by hand, open the URL yourself, or consume the user's one-time pairing link. Mint another with `node apps/server/src/bin.ts pair --no-relay` if needed.
-- **Test data:** Always copy in (never symlink) and refresh `statev2.sqlite`. Bring `secrets` / `settings.json` only if the flow under test needs them.
+- **Sharing (`vp run dev --share`):** Wait for `pairingUrl:` and hand the full URL to the user. Never wire `tailscale serve` by hand, open the URL yourself, or consume the user's one-time pairing link. Mint another with `node apps/server/src/bin.ts pair --no-relay` if needed; outside a linked worktree, add `--base-dir <dev home>` or it pairs the live install.
+- **Test data:** Refresh with `vp run migrate-dev-db` while dev is stopped, never by copying `statev2.sqlite` by hand. Always copy in (never symlink). Bring `secrets` / `settings.json` only if the flow under test needs them.
 - **Extra checkouts:** Put `git worktree add` next to this worktree, not in `/tmp`, and remove it when done.
 
 ## Verifying
@@ -133,7 +133,7 @@ Read the matching doc before changing code in that area.
 - `apps/web/src/components/ui` exports own their look (`shadcn/no-restyle` enforces this); see [10_web-ui.md](docs/internals/10_web-ui.md).
 - Inferred types over annotations. `any` is the enemy.
 - Default to no comment. Write one only for a constraint, external quirk, or invariant the code can't show (1–4 lines max; `supaterm/no-low-value-comments` enforces this).
-- React effects are for synchronizing with something outside React. `supaterm/no-unreasoned-state-sync` reports every effect and walks the alternatives.
+- React effects are only for synchronizing with external systems. Derive in render and act in handlers; any remaining effect states its reason via `// oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- <why>`.
 - No continuously repainting animations; they peg the GPU on high-refresh displays.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.

@@ -80,18 +80,7 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target andr
 
 `vp run mobile:e2e` checks layout. `vp run mobile:behavior` checks what the app does from its own state ([cases](../../scripts/mobile-behavior/README.md)). Both lease devices from a Simlock pool. With a local Simlock worker, run `simlock daemon start`; the runners read `~/.simlock/agent-device-profile.json`. For a remote pool, set `SIMLOCK_AGENT_DEVICE_URL` (`<gateway>/v1/agent-device`), `AGENT_DEVICE_DAEMON_AUTH_TOKEN` and `SUPATERM_SIMLOCK_HOST` (the address the devices use to reach this checkout).
 
-```sh
-vp run mobile:e2e                    # layout on each device profile except pending ones
-vp run mobile:e2e --pose ipad-13-portrait
-vp run mobile:behavior               # iPhone and iPad in parallel
-```
-
-To use a dedicated simulator or emulator instead, open it in Supaterm's Device panel and save the returned `agentDevice` object, including `command` and `targetArgs`, to a private JSON file outside the repository. The file belongs to that open session, so keep the session open until the command finishes.
-
-```sh
-vp run mobile:e2e --device-target <file> --seed
-vp run mobile:behavior --device-target <file> --case control-send-reaches-server --samples 1
-```
+To use a dedicated simulator or emulator instead, open it in Supaterm's Device panel and save the returned `agentDevice` object, including `command` and `targetArgs`, to a private JSON file outside the repository. The file belongs to that open session, so keep the session open until the command finishes. Pass it with `--device-target <file>`.
 
 - The seeded layout run and the iOS behavior suite start an isolated server, Metro and a scripted provider, and remove their test connection on exit. Run one command per device at a time from the same checkout.
 - Named device profiles (`mobile:e2e --list`) need `--seed` and a dedicated matching device, because they change its appearance, text size, orientation and fold state. A generic viewport leaves device settings alone.

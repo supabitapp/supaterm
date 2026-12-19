@@ -38,6 +38,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account.
 - revisit: never
 
+### product-analytics
+
+- paths: `docs/internals/08_product-analytics.md`
+- reason: Supaterm collects no product usage data; see `docs/user/telemetry.md`.
+- revisit: never
+
 ### read-aloud
 
 - paths: `**/readAloud*`, `**/ReadAloud*`, `**/LocalSpeechSynthesis*`

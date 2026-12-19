@@ -23,9 +23,9 @@ but its renderer follows the same boundary.
 ## Mixed versions
 
 Clients and environments upgrade independently, and every build with the same
-[protocol version](./09_connection-runtime.md#protocol-version-gate) connects to every other. Environments advertise
-almost no per-feature capabilities, so compatibility rests on how each side reads what the other
-sends:
+[protocol version](./09_connection-runtime.md#protocol-version-gate) connects to every other. A client gates a newer server
+feature on a capability the environment advertises. Everything else rests on how each side reads
+what the other sends:
 
 - A closed set the server sends (a literal or tagged union, or an array of either) decodes through
   the forward-compatible helpers in [`baseSchemas.ts`](../../packages/contracts/src/baseSchemas.ts),

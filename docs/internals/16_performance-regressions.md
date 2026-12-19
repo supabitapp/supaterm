@@ -187,8 +187,8 @@ on a [Simlock pool](./15_testing.md#mobile-device-checks).
 
 - Event-store sequence cursors and startup recovery candidate selection must seek indexes rather
   than scan retained history or decode completed threads just to discover no work remains.
-- A read that names a partial index with `INDEXED BY` fails to prepare once the index's predicate
-  no longer implies the query's, and a downgraded build keeps its old read. To change such a
+- A read that names a partial index with `INDEXED BY` fails to prepare once the query's predicate
+  no longer implies the index's, and a downgraded build keeps its old read. To change such a
   predicate, add an index under a new name and leave the shipped one in place.
 - Trace and provider logs must use asynchronous, serialized writes and rotation. Synchronous
   appends stall the server event loop on slow disks (especially Windows).

@@ -68,6 +68,21 @@ can otherwise reference its previous pnpm package path. Ordinary Metro starts st
 Component edits use Fast Refresh. See [mobile development lifecycle](../../docs/internals/13_mobile-development.md)
 before changing runtime ownership or refresh behavior.
 
+### Measuring renders
+
+```bash
+EXPO_PUBLIC_SUPATERM_RENDER_COUNTER=1 vp run dev:client   # in apps/mobile, then pair the app
+node apps/server/src/bin.ts auth session issue --base-dir <base-dir> --token-only
+node apps/mobile/scripts/measure-renders.mts --server <server-origin> --token <token> \
+  --metro http://<metro-lan-host>:8081 --project-root <scratch-dir>
+```
+
+The run starts a real provider turn, opens the thread with an app link, records a window
+mid-stream, and prints the median renders, commits, top components and top causes. `--route <path>`
+instead records mount and data settling on that screen, with no provider turn; adding `--server`
+streams a reply in a thread the app never shows, which measures what streaming elsewhere costs the
+screen in front.
+
 Build and run the local iOS dev client:
 
 ```bash

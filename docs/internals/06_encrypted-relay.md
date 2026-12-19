@@ -42,7 +42,7 @@ Tunneled requests reach the same HTTP server as every other request, on a socket
 otherwise look like loopback.
 
 - [`RelayIngress`](../../apps/server/src/relay/RelayIngress.ts) serves only the client API paths
-  (`/ws`, `/api/`, token exchange, the environment descriptor) and the `/mcp` and MCP OAuth paths
+  (`/ws`, `/ws/voice`, `/api/`, token exchange, the environment descriptor) and the `/mcp` and MCP OAuth paths
   through a tunnel. It strips cookies both ways: browsers attach cookies by host, not port, so a
   loopback cookie can belong to any other local server.
 - The iroh helper hands each client stream to the server over a private loopback listener that
@@ -99,8 +99,8 @@ identity.
   the legacy one second, never raced, so a legacy connection from a current client means an old
   host or a failed attempt. That count decides when the legacy relay can go.
 - **The advertisement follows the connection.** A host lists `irohRelayUrls` only while the helper
-  holds a relay connection, and keeps listing them for ten seconds while it moves to another of its
-  relays. Without that grace, every connected client drops its marker each time the host moves and
+  holds a relay connection, and keeps listing them for a short grace period while it moves to another of
+  its relays. Without that grace, every connected client drops its marker each time the host moves and
   takes the legacy relay next time. When the advertisement appears on a live session, the route's
   doorway dials the new transport while the session stays up and switches once it answers
   ([`doorway.ts`](../../packages/shared/src/iroh/doorway.ts)). That reconnect does not count as a

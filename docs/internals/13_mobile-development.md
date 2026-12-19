@@ -17,27 +17,6 @@
   module. Startup work that must always run, like outbox delivery, is an `install*` function in
   `App.tsx`'s service list. `import "x"` still runs in place.
 
-## Forked native dependencies
-
-`react-native-screens` and `react-native-enriched-markdown` install from archives in
-`apps/mobile/deps`. Each repacks an archive built by the package's source fork, and its
-`supacode-fork.json` records that source repository and commit. To take a new source archive,
-extract it, set `version` to the matching `-supacode.N`, replace its fork metadata file with a
-`supacode-fork.json` that keeps the original metadata under `source`, update the `files` list, and
-run `npm pack --ignore-scripts`. Every other file stays byte-identical, so compiled JavaScript,
-declarations and native source always come from one revision. Update `apps/mobile/package.json`,
-`pnpm-workspace.yaml` and the lockfile with the archive.
-
-Enriched Markdown also carries a pnpm patch in `patches/` that starts code blocks wrapped. Rebase it
-with every repack, drop hunks the new archive already carries, and rename the patch and its
-`pnpm-workspace.yaml` keys (`allowBuilds` and `patchedDependencies`) with the archive.
-
-A change to either archive needs a new native client; an OTA cannot add native APIs. Duo support
-needs a binary built with the iOS 27.1 SDK, so every iOS profile in `eas.json` pins an Xcode 27.1
-image. The Screens archive swizzles `addObserverForName:` process-wide to drop a search field
-observer UIKit leaks, which deadlocked text measurement during a Duo fold. When changing it, check
-that unrelated observers still receive notifications.
-
 ## Measuring renders
 
 [`render-counter.ts`](../../apps/mobile/src/features/development/render-counter.ts) counts the
@@ -49,23 +28,10 @@ checks `flags & 1` on every fiber reports renders that never happened.
 
 [`measure-renders.mts`](../../apps/mobile/scripts/measure-renders.mts) drives a measurement from
 outside the app through Metro's Hermes inspector proxy, so it works the same on iOS simulators and
-Android emulators with no taps, `simctl` or `adb`. It starts a real provider turn, opens the thread
-with an app link, records a window mid-stream, and prints the median renders, commits, top
-components and top causes. Expo drops inspector sockets whose `Origin` is not the URL Metro
-advertises, so pass that URL (the LAN address with `--lan`) as `--metro`.
-
-```bash
-EXPO_PUBLIC_SUPATERM_RENDER_COUNTER=1 vp run dev:client   # in apps/mobile, then pair the app
-node apps/server/src/bin.ts auth session issue --base-dir <base-dir> --token-only
-node apps/mobile/scripts/measure-renders.mts --server <server-origin> --token <token> \
-  --metro http://<metro-lan-host>:8081 --project-root <scratch-dir>
-```
-
-`--route <path>` instead records mount and data settling on that screen, with no provider turn.
-Adding `--server` streams a reply in a thread the app never shows, which measures what streaming
-elsewhere costs the screen in front. Compare before and after on the same base and device, with
-the median of three runs. Provider output varies, so a single run or a comparison across bases is
-noise.
+Android emulators. Expo drops inspector sockets whose `Origin` is not the URL Metro advertises, so
+pass that URL (the LAN address with `--lan`) as `--metro`. Provider output varies, so compare before
+and after on the same base and device with the median of three runs; the
+[mobile README](../../apps/mobile/README.md#measuring-renders) has the commands.
 
 ## React Compiler
 

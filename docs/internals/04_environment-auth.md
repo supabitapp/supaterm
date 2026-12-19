@@ -22,8 +22,8 @@ link carries an ordinary pairing credential that the environment redeems itself.
   credential; access listings expose metadata only.
 - **Pairing-link sessions renew on use.** Browser cookies and bearer tokens share the scoped session
   model. Bearer sessions paired from a plain pairing link, and [peer link](./05_remote.md#peer-links)
-  sessions, never get a new token: the session row alone holds the deadline, and each use moves it
-  30 days out. An open WebSocket counts as use, so a live socket renews its session instead of
+  sessions, never get a new token: the session row alone holds the deadline, and use keeps moving it
+  out. An open WebSocket counts as use, so a live socket renews its session instead of
   closing. An idle device still ends, and a revoke is final. CLI, desktop, dev-token, and cookie
   sessions keep the fixed lifetime their token carries, so rotating a credential cuts a device off
   ([`SessionStore.ts`](../../apps/server/src/auth/SessionStore.ts)).

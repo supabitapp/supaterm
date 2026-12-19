@@ -61,7 +61,7 @@ DONE_RULES = [
     (rb"ThreadSettled", b"ThreadDone"),
 ]
 
-DOC_NUMBER = re.compile(rb"(?<=^docs/)((?:internals|operations|user)/)\d\d_")
+DOC_NUMBER = re.compile(rb"(?<=^docs/)(user/)\d\d_")
 FORK_SERVICE = {
     b"bootService",
     b"pinnedRuntime",
@@ -125,6 +125,8 @@ SELF_TEST = [
     (rename_content, b"awaitPromptSettled", b"awaitPromptSettled"),
     (rename_content, b'from "../cloud/bootService.ts"', b'from "../service/bootService.ts"'),
     (rename_path, b"docs/user/03_remote.md", b"docs/user/remote.md"),
+    (rename_path, b"docs/internals/10_web-ui.md", b"docs/internals/10_web-ui.md"),
+    (rename_path, b"docs/operations/00_development.md", b"docs/operations/00_development.md"),
     (rename_path, b"apps/server/src/cloud/selfUpdate.ts", b"apps/server/src/service/selfUpdate.ts"),
     (rename_path, b"apps/server/src/cloud/CloudLink.ts", b"apps/server/src/cloud/CloudLink.ts"),
     (

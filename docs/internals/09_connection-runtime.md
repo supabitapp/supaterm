@@ -9,7 +9,7 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - The [supervisor](../../packages/client-runtime/src/connection/supervisor.ts) is the sole owner of
   transport retries. Endpoint resolution and opening an RPC session are single attempts. Transient
   failures use jittered exponential backoff that resets only after a connection stays up; offline
-  and auth failures wait for an explicit wakeup. The cap is 30 seconds, the host's own relay
+  and auth failures wait for an explicit wakeup. The cap matches the host's own relay
   reconnect cap: no signal reports a host becoming reachable while the network interface stays up,
   so the cap bounds how long a client sits idle. Jitter, not the cap, keeps every client of a
   restarted server from reconnecting in the same second.
@@ -17,14 +17,15 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
   one exception: a socket that died during suspension can give no close event. After a mobile
-  resume from at least 10 seconds in the background, a direct route races a replacement connection
+  resume from a long stay in the background, a direct route races a replacement connection
   against the probe. A relay route races one only after the quick probe deadline, because relay
   sockets close when iOS suspends the native tunnel, and an SSH route never does, because its
   tunnel costs too much to open on speculation. A successful probe keeps the existing
   subscriptions because the socket has delivered all earlier updates. Desktop takes system wake
   from Electron's power monitor because the window can stay visible across sleep. Ordinary
   visibility changes still give a busy host time to answer.
-- On an [Encrypted Relay](./06_encrypted-relay.md) route, probes wait for the WebSocket itself. The
+- On an [Encrypted Relay](./06_encrypted-relay.md) route, probes after an unanswered request, a mobile
+  resume or a network path change wait for the WebSocket itself. The
   tunnel carries HTTP and WebSocket replies on separate streams, so it can answer HTTP while
   WebSocket replies are delayed.
 - Android stops JS timers while the app is in the background (iOS runs them only during its short
