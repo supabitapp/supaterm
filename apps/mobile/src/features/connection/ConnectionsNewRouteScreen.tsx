@@ -29,7 +29,7 @@ import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../com
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { readPairingAppLink } from "@supaterm/shared/remote";
 import { ENCRYPTED_RELAY_LABEL } from "@supaterm/client-runtime/connection";
-import { relayName } from "@supaterm/shared/relay/name";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { irohClient } from "../../lib/irohClient";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -69,7 +69,7 @@ export function ConnectionsNewRouteScreen({
 
 function pairingAddress(url: string) {
   const { host, code } = parsePairingUrl(url);
-  return code && relayName(host)
+  return code && isRelayAddress(host)
     ? { kind: "relay" as const, url }
     : { kind: "manual" as const, host, code, url };
 }

@@ -1,6 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
-import { relayName } from "@supaterm/shared/relay/name";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
 import { type ReactNode, type ComponentProps, memo, useId, useState } from "react";
 import {
@@ -46,7 +45,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
-import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
+import { isRelayAddress, parseRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { DeviceInvitation } from "./pairingUrls";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
@@ -801,7 +800,7 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
   const needsTailscaleSetup = isTailscaleHttpsEndpoint(endpoint) && endpoint.status !== "available";
   const canDisableTailscaleServe =
     isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
-  const shouldShowEndpointUrl = !needsTailscaleSetup && relayName(endpoint.httpBaseUrl) === null;
+  const shouldShowEndpointUrl = !needsTailscaleSetup && !isRelayAddress(endpoint.httpBaseUrl);
   // These rows belong to this desktop's own backend, whose policy the primary environment reports.
   const remoteDenial = managedCapabilityDenial(
     usePrimaryManagedPolicy(),

@@ -1,6 +1,7 @@
 import type { EnvironmentId, ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts";
 import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Option from "effect/Option";
 
@@ -225,7 +226,7 @@ export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): stri
 }
 
 export function connectionAddressLabel(url: string): string {
-  return relayName(url) === null ? url : ENCRYPTED_RELAY_LABEL;
+  return isRelayAddress(url) ? ENCRYPTED_RELAY_LABEL : url;
 }
 
 export function distinctRelayLabels(entries: Iterable<ConnectionCatalogEntry>) {
