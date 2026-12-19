@@ -11,7 +11,7 @@ Share one thread with another person in their browser. They need no Supaterm acc
 
 1. Open the thread's menu or the command palette and choose **Share with guest**. On mobile, long-press the thread.
 2. Choose what the guest can do:
-   - **Can suggest**: each message they send waits at the end of the thread, and the thread shows **Request** in the sidebar. Choose **Send** to run it as a normal turn or **Dismiss** to drop it.
+   - **Can suggest**: each message they send waits at the end of the thread, and the thread shows **Request** in the sidebar. Choose **Send** to run it as a normal turn or **Dismiss** to drop it. A long message shows its start, and you open it with **Show all** before you can send it.
    - **Can send**: their messages go straight to the agent. They can also stop the agent and answer its approvals and questions.
 3. Send the link to one person. It works in one browser and expires after 24 hours.
 
@@ -21,7 +21,7 @@ To change what a guest can do, create a new link. A new link ends the current on
 
 ## Stop sharing
 
-Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets more than the mode you shared. A mode you pick in the composer takes effect with your next message, and the link ends then.
+Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets a higher permission mode than the one you shared. A mode you pick in the composer takes effect with your next message, and the link ends then. Plan mode is separate: a link made while the thread is in Plan mode stays when you leave Plan mode, and the guest's next message can then make changes.
 
 When a **Can send** link ends or expires, messages the guest sent that have not started are cancelled. A turn that is already running keeps running.
 

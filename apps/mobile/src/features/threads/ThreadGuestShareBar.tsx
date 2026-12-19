@@ -125,29 +125,6 @@ export function ThreadGuestShareBar(props: {
   );
 }
 
-/** A waiting message can be as long as one of the owner's own, so a long one opens on request. */
-function GuestPendingText({ text }: { readonly text: string }) {
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const preview = guestMessagePreview(text);
-  return (
-    <>
-      <Text selectable className="text-base text-foreground">
-        {expanded ? text : (preview ?? text)}
-      </Text>
-      {preview === null ? null : (
-        <View className="items-start">
-          <Button
-            label={expanded ? gt`Show less` : gt`Show all`}
-            tone="text"
-            onPress={() => setExpanded((value) => !value)}
-          />
-        </View>
-      )}
-    </>
-  );
-}
-
 /**
  * One guest message waiting at the end of the feed until the owner sends or dismisses it. Sent
  * ones then show in the feed as user messages with the guest's name.
@@ -170,6 +147,10 @@ export function ThreadGuestPendingMessage(props: {
   );
   // One request at a time: a second tap while the first is in flight would double-send.
   const [busy, setBusy] = useState(false);
+  // A long message shows its start. The owner opens it before it can be sent, so nothing
+  // reaches the agent unread.
+  const [opened, setOpened] = useState(false);
+  const preview = opened ? null : guestMessagePreview(message.text);
 
   const resolve = async (decision: "send" | "dismiss") => {
     if (busy) return;
@@ -195,7 +176,11 @@ export function ThreadGuestPendingMessage(props: {
     <View className="items-end pb-5">
       <GuestMessageName name={guestName} />
       <View className={GUEST_PENDING_BUBBLE_CLASS_NAME} style={{ maxWidth: props.bubbleMaxWidth }}>
-        {message.text ? <GuestPendingText text={message.text} /> : null}
+        {message.text ? (
+          <Text selectable className="text-base text-foreground">
+            {preview ?? message.text}
+          </Text>
+        ) : null}
         {props.renderAttachments(message.attachments ?? [])}
       </View>
       {canOperate ? (
@@ -207,13 +192,17 @@ export function ThreadGuestPendingMessage(props: {
             disabled={busy}
             onPress={() => void resolve("dismiss")}
           />
-          <Button
-            label={gt({ context: "verb, button" })`Send`}
-            tone="primary"
-            accessibilityLabel={gt`Send message from ${{ guestName }}`}
-            disabled={busy}
-            onPress={() => void resolve("send")}
-          />
+          {preview === null ? (
+            <Button
+              label={gt({ context: "verb, button" })`Send`}
+              tone="primary"
+              accessibilityLabel={gt`Send message from ${{ guestName }}`}
+              disabled={busy}
+              onPress={() => void resolve("send")}
+            />
+          ) : (
+            <Button label={gt`Show all`} tone="primary" onPress={() => setOpened(true)} />
+          )}
         </View>
       ) : null}
     </View>
