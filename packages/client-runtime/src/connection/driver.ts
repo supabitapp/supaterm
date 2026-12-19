@@ -85,7 +85,7 @@ export interface AnsweredRoute {
 export interface ConnectOptions {
   readonly preflight?: PreparedRoute | undefined;
   readonly answered?: AnsweredRoute | undefined;
-  /** Cooled-down routes attempted only after every other route fails. */
+  /** Cooled-down routes wait for the other routes' initial checks and attempts. */
   readonly cooledDownRouteIds?: ReadonlySet<string> | undefined;
   readonly prioritizedRouteId?: string | undefined;
 }
@@ -252,6 +252,8 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   options: ConnectOptions | undefined,
 ) {
   const allRoutes = usableRoutes(entry);
+  const tiers = routeTiers(allRoutes, options?.cooledDownRouteIds);
+  const prioritizedRouteId = options?.prioritizedRouteId ?? connectionRouteId(entry.target);
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   const attemptedRouteIds: Array<string> = [];
@@ -315,7 +317,26 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     yield* reportProgress({ stage: "preparing" });
     return Option.none();
   });
+  const slow = new Map<ConnectionRoute, Fiber.Fiber<RouteCheck>>();
+  const silent = new Set<ConnectionRoute>();
+  const attemptChecked = (route: ConnectionRoute, check: RouteCheck) => {
+    if (check !== "silent") return attempt(route);
+    silent.add(route);
+    return Effect.succeedNone;
+  };
+  const attemptSettled = Effect.fnUntraced(function* () {
+    for (const [route, fiber] of slow) {
+      const settled = fiber.pollUnsafe();
+      if (settled === undefined) continue;
+      slow.delete(route);
+      const lease = yield* attemptChecked(route, yield* settled);
+      if (Option.isSome(lease)) return lease;
+    }
+    return Option.none<EnvironmentConnectionLease>();
+  });
   const attemptTier = Effect.fnUntraced(function* (routes: ReadonlyArray<ConnectionRoute>) {
+    const earlier = yield* attemptSettled();
+    if (Option.isSome(earlier)) return earlier;
     const checks =
       allRoutes.length === 1
         ? []
@@ -339,11 +360,10 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
         Effect.as(Option.none<RouteCheck>()),
       ),
     );
-    const slow: Array<number> = [];
-    const silent: Array<number> = [];
+    const slowInTier: Array<number> = [];
     for (let start = 0; start < routes.length;) {
       const kind = connectionRouteKind(routes[start]!);
-      const prioritized = options?.prioritizedRouteId === connectionRouteId(routes[start]!.target);
+      const prioritized = prioritizedRouteId === connectionRouteId(routes[start]!.target);
       const pending = [start++];
       if (!prioritized) {
         while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {
@@ -364,40 +384,40 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
               );
         pending.splice(pending.indexOf(index), 1);
         if (Option.isNone(check)) {
-          slow.push(index);
+          slowInTier.push(index);
           continue;
         }
-        if (check.value === "silent") {
-          silent.push(index);
-          continue;
+        if (check.value !== "silent" && slow.size > 0) {
+          const earlier = yield* attemptSettled();
+          if (Option.isSome(earlier)) return earlier;
         }
-        const lease = yield* attempt(routes[index]!);
+        const lease = yield* attemptChecked(routes[index]!, check.value);
         if (Option.isSome(lease)) return lease;
       }
     }
-    while (slow.length > 0) {
-      const [index, check] = yield* Effect.raceAll(
-        slow.map((index) =>
-          Fiber.join(checks[index]!).pipe(Effect.map((check) => [index, check] as const)),
-        ),
-      );
-      slow.splice(slow.indexOf(index), 1);
-      if (check === "silent") {
-        silent.push(index);
-        continue;
-      }
-      const lease = yield* attempt(routes[index]!);
-      if (Option.isSome(lease)) return lease;
-    }
-    for (const index of silent.sort((a, b) => a - b)) {
-      const lease = yield* attempt(routes[index]!, true);
-      if (Option.isSome(lease)) return lease;
-    }
+    for (const index of slowInTier) slow.set(routes[index]!, checks[index]!);
     return Option.none<EnvironmentConnectionLease>();
   });
-  for (const tier of routeTiers(allRoutes, options?.cooledDownRouteIds)) {
+  for (const tier of tiers) {
     const lease = yield* attemptTier(tier);
     if (Option.isSome(lease)) return lease.value;
+  }
+  while (slow.size > 0) {
+    const [route, check] = yield* Effect.raceAll(
+      Array.from(slow, ([route, fiber]) =>
+        Fiber.join(fiber).pipe(Effect.map((check) => [route, check] as const)),
+      ),
+    );
+    slow.delete(route);
+    const lease = yield* attemptChecked(route, check);
+    if (Option.isSome(lease)) return lease.value;
+  }
+  for (const tier of tiers) {
+    for (const route of tier) {
+      if (!silent.has(route)) continue;
+      const lease = yield* attempt(route, true);
+      if (Option.isSome(lease)) return lease.value;
+    }
   }
   return yield* (
     failure ??

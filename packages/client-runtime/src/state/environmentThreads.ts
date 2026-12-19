@@ -41,6 +41,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import { HttpClient } from "effect/http";
 
 import { observeServerTime } from "../clock.ts";
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -319,6 +320,7 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
   },
 ) {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  if (!unheld()) return;
   const session = yield* SubscriptionRef.get(supervisor.session);
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
   if (Option.isNone(session) || Option.isNone(prepared)) return;
@@ -1925,7 +1927,10 @@ export class EnvironmentThreads extends Context.Service<
   EnvironmentThreads,
   {
     /** The thread's state, then each change, for as long as the stream runs. */
-    readonly changes: (ref: ScopedThreadRef) => Stream.Stream<EnvironmentThreadState>;
+    readonly changes: (
+      ref: ScopedThreadRef,
+      options?: { readonly activeOnly: boolean },
+    ) => Stream.Stream<EnvironmentThreadState>;
     /**
      * Loads the open thread's earlier history, or with `workAnchorId` that fold's deferred work
      * pages; through `throughEntryId`, loads until that entry. `detach` takes a far-back target's
@@ -1967,6 +1972,7 @@ const make = Effect.gen(function* () {
   const historyGap = yield* ClientCapabilities.TimelineHistoryGaps;
   const activeResumes = new Map<EnvironmentIdType, Map<string, ThreadResumeCache>>();
   const activeStateKeys = new Set<string>();
+  const fetchingPages = new WeakMap<ConnectionCatalogEntry, Set<ThreadIdType>>();
   // Keyed like the live syncs, and held by each one, so it lives the idle TTL past the last.
   const resumes = yield* RcMap.make({
     lookup: (key: string) =>
@@ -2046,8 +2052,19 @@ const make = Effect.gen(function* () {
     idleTimeToLive: 0,
   });
   return EnvironmentThreads.of({
-    changes: (ref) =>
-      Stream.unwrap(Effect.map(RcMap.get(states, threadKey(ref)), SubscriptionRef.changes)),
+    changes: (ref, options) =>
+      options?.activeOnly
+        ? Stream.unwrap(
+            Effect.scoped(RcMap.getOption(states, threadKey(ref))).pipe(
+              Effect.map(
+                Option.match({
+                  onNone: () => Stream.empty,
+                  onSome: SubscriptionRef.changes,
+                }),
+              ),
+            ),
+          )
+        : Stream.unwrap(Effect.map(RcMap.get(states, threadKey(ref)), SubscriptionRef.changes)),
     loadEarlier: Effect.fn("EnvironmentThreads.loadEarlier")(function* (ref, options) {
       if (Option.isNone(historyController)) return { _tag: "noop" } as const;
       return yield* historyController.value.loadEarlier(
@@ -2082,27 +2099,39 @@ const make = Effect.gen(function* () {
         cache.owner = undefined;
       }),
     ),
-    saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")(function* (ref) {
-      const key = threadKey(ref);
-      // A resume entry outlives its readers by the idle TTL, so it covers both.
-      const unheld = () =>
-        activeResumes.get(ref.environmentId)?.has(key) !== true &&
-        SubscriptionRef.getUnsafe(registry.entries).has(ref.environmentId);
-      // Without the history controller a client cannot page past a saved bounded window.
-      if (Option.isNone(historyController) || !unheld()) return;
-      yield* registry
-        .run(
-          ref.environmentId,
-          saveLatestThreadPage(ref.threadId, unheld, { cache, snapshotLoader, historyGap }),
-        )
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("Could not save the thread's latest page.").pipe(
-              Effect.annotateLogs({ ...ref, ...safeErrorLogAttributes(error) }),
+    saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")((ref) =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          // Without the history controller a client cannot page past a saved bounded window.
+          if (Option.isNone(historyController)) return;
+          const { environmentId, threadId } = ref;
+          const registration = SubscriptionRef.getUnsafe(registry.entries).get(environmentId);
+          if (registration === undefined) return;
+          const key = threadKey(ref);
+          const unheld = () =>
+            activeResumes.get(environmentId)?.has(key) !== true &&
+            SubscriptionRef.getUnsafe(registry.entries).get(environmentId) === registration;
+          if (!unheld()) return;
+          const inFlight = fetchingPages.get(registration) ?? new Set<ThreadIdType>();
+          if (inFlight.has(threadId)) return;
+          inFlight.add(threadId);
+          fetchingPages.set(registration, inFlight);
+          yield* restore(
+            registry.run(
+              environmentId,
+              saveLatestThreadPage(threadId, unheld, { cache, snapshotLoader, historyGap }),
             ),
-          ),
-        );
-    }),
+          ).pipe(
+            Effect.ensuring(Effect.sync(() => inFlight.delete(threadId))),
+            Effect.catch((error) =>
+              Effect.logWarning("Could not save the thread's latest page.").pipe(
+                Effect.annotateLogs({ ...ref, ...safeErrorLogAttributes(error) }),
+              ),
+            ),
+          );
+        }),
+      ),
+    ),
   });
 });
 

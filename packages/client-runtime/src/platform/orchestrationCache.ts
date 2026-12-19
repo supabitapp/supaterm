@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-// 3 can hold rows whose thread `group` an older decoder dropped; replay never resends it.
 export const ORCHESTRATION_CACHE_SCHEMA_VERSION = 4 as const;
 // Older caches may contain human turns that bypassed server history budgets.
 // 7 can hold deferred-turn folds, which a client that reads only 5 would open as work-only folds.
@@ -35,6 +34,19 @@ export const StoredOrchestrationShellSnapshot = Schema.Struct({
   snapshot: OrchestrationV2ShellSnapshotJson,
   origin: Schema.optionalKey(ShellCacheOrigin),
 });
+
+// Version 3 can have missing thread groups that only a fresh snapshot will restore.
+const LegacyOrchestrationShellSnapshot = StoredOrchestrationShellSnapshot.mapFields(
+  ({ origin: _origin, ...fields }) => ({
+    ...fields,
+    schemaVersion: Schema.Literal(3).transform(ORCHESTRATION_CACHE_SCHEMA_VERSION),
+  }),
+).pipe(Schema.decodeTo(Schema.toType(StoredOrchestrationShellSnapshot)));
+
+export const ReadableOrchestrationShellSnapshot = Schema.Union([
+  StoredOrchestrationShellSnapshot,
+  LegacyOrchestrationShellSnapshot,
+]);
 
 export const StoredOrchestrationThreadSnapshot = Schema.Struct({
   // 5 predates deferred-turn folds, so it still reads.

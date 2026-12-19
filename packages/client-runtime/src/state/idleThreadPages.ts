@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import { isOrchestrationV2RunUnsettled, type ScopedThreadRef } from "@supaterm/contracts";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 import { threadKey } from "./entities.ts";
@@ -9,9 +9,11 @@ import { effectiveSnoozed } from "./threadSnooze.ts";
 // A reconnect after a long absence can report many finished threads at once.
 const MAX_IDLE_PAGES_PER_UPDATE = 8;
 
-type ListedThread = Pick<EnvironmentThreadShell, "environmentId" | "id" | "doneOverride"> & {
-  readonly latestRun?: { readonly runId: string } | null;
-} & Parameters<typeof isThreadWorking>[0] &
+type ListedThread = Pick<
+  EnvironmentThreadShell,
+  "environmentId" | "id" | "doneOverride" | "latestRun"
+> &
+  Parameters<typeof isThreadWorking>[0] &
   Parameters<typeof effectiveSnoozed>[0];
 
 interface SeenThread {
@@ -35,7 +37,8 @@ export function threadsThatWentIdle(
   const idle: ListedThread[] = [];
   for (const thread of threads) {
     const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-    const working = isThreadWorking(thread);
+    const working =
+      isThreadWorking(thread) || isOrchestrationV2RunUnsettled(thread.latestRun?.status);
     const runId = thread.latestRun?.runId ?? null;
     const previous = seen.get(key);
     next.set(key, { working, runId });

@@ -8,19 +8,19 @@ const now = "2026-06-01T01:00:00.000Z";
 
 function thread(
   id: string,
-  state: "working" | "idle",
+  state: "working" | "pendingApproval" | "idle",
   options: {
     readonly run?: string;
     readonly done?: boolean;
     readonly snoozedUntil?: string;
   } = {},
 ) {
-  const working = state === "working";
+  const working = state !== "idle";
   const runId = RunId.make(options.run ?? "run-1");
   return {
     id: ThreadId.make(id),
     environmentId,
-    hasPendingApprovals: false,
+    hasPendingApprovals: state === "pendingApproval",
     hasPendingUserInput: false,
     doneOverride: options.done ? ("done" as const) : null,
     snoozedUntil: options.snoozedUntil ?? null,
@@ -70,6 +70,16 @@ describe("threadsThatWentIdle", () => {
     expect(
       ids(threadsThatWentIdle(first.seen, [thread("a", "idle", { run: "run-2" })], now)),
     ).toEqual(["a"]);
+  });
+
+  it("returns a thread when the run that waited for approval finishes", () => {
+    const running = threadsThatWentIdle(new Map(), [thread("a", "working")], now);
+    const pending = threadsThatWentIdle(running.seen, [thread("a", "pendingApproval")], now);
+    const finished = threadsThatWentIdle(pending.seen, [thread("a", "idle")], now);
+
+    expect(ids(pending)).toEqual([]);
+    expect(ids(finished)).toEqual(["a"]);
+    expect(ids(threadsThatWentIdle(finished.seen, [thread("a", "idle")], now))).toEqual([]);
   });
 
   it("skips done and snoozed threads", () => {

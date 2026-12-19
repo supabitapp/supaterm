@@ -110,7 +110,10 @@ describe("direct route connection attempts", () => {
     }),
   );
 
-  it.effect("gives the remembered LAN address a head start over a faster LAN peer", () =>
+  it.effect.each([
+    { name: "first saved", options: undefined },
+    { name: "remembered", options: { prioritizedRouteId: "lan" } },
+  ])("gives the $name LAN address a head start over a faster LAN peer", ({ options }) =>
     Effect.gen(function* () {
       const home = route("home", "192.168.1.9:4389");
       const checking = yield* Deferred.make<void>();
@@ -125,11 +128,31 @@ describe("direct route connection attempts", () => {
             : Effect.succeed("answered"),
         (candidate) => Effect.succeed(lease(candidate)),
         undefined,
-        { prioritizedRouteId: "lan" },
+        options,
       ).pipe(Effect.forkChild);
       yield* Deferred.await(checking);
       yield* TestClock.adjust(100);
       expect((yield* Fiber.join(fiber)).prepared.target).toEqual(lan.target);
+    }),
+  );
+
+  it.effect("races same-kind backups when the first saved route is unreachable", () =>
+    Effect.gen(function* () {
+      const home = route("home", "192.168.1.9:4389");
+      const fast = route("fast", "192.168.1.10:4389");
+      const fiber = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [home, fast] },
+        (candidate) => {
+          if (candidate === home) return Effect.never;
+          return Effect.succeed(candidate === fast ? "answered" : "silent");
+        },
+        (candidate) => Effect.succeed(lease(candidate)),
+      ).pipe(Effect.forkChild);
+      yield* TestClock.adjust(0);
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value.prepared.target : undefined).toEqual(
+        fast.target,
+      );
     }),
   );
 
@@ -151,6 +174,49 @@ describe("direct route connection attempts", () => {
       expect(result.prepared.target).toEqual(lan.target);
       expect(attempted).toEqual([tailnet, relay, lan]);
       expect(result.attemptedRouteIds).toEqual(["tailnet", "relay", "lan"]);
+    }),
+  );
+
+  it.effect.each([
+    {
+      name: "the answered cooldown route while a fallback is silent",
+      late: false,
+      expected: lan,
+      attempts: ["tailnet", "lan"],
+    },
+    {
+      name: "the fallback that answers before the cooldown route",
+      late: true,
+      expected: tailnet,
+      attempts: ["tailnet"],
+    },
+  ])("connects over $name", ({ late, expected, attempts }) =>
+    Effect.gen(function* () {
+      const fiber = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [tailnet, relay] },
+        (candidate) => {
+          if (candidate === relay) {
+            return Effect.sleep("15 seconds").pipe(Effect.as<RouteCheck>("silent"));
+          }
+          const answered = Effect.succeed<RouteCheck>("answered");
+          return late
+            ? Effect.sleep(candidate === tailnet ? 600 : 200).pipe(Effect.andThen(answered))
+            : answered;
+        },
+        (candidate) => {
+          if (candidate === relay) return Effect.never;
+          if (candidate === tailnet && !late) return transient();
+          return Effect.succeed(lease(candidate));
+        },
+        undefined,
+        { cooledDownRouteIds: new Set(["lan"]) },
+      ).pipe(Effect.forkChild);
+      yield* TestClock.adjust(700);
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value : undefined).toMatchObject({
+        prepared: { target: expected.target },
+        attemptedRouteIds: attempts,
+      });
     }),
   );
 

@@ -138,6 +138,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
   readonly httpSnapshot?: ThreadSnapshotLoadResult;
   /** Answers per load call; the last one repeats. Overrides `httpSnapshot`. */
   readonly httpSnapshots?: readonly ThreadSnapshotLoadResult[];
+  readonly beforeHttpSnapshot?: (count: number) => Effect.Effect<void>;
   /** The test sends the completion marker itself instead of the fake server sending it first. */
   readonly completionMarker?: boolean;
   readonly resumeCache?: NonNullable<Parameters<typeof makeEnvironmentThreadState>[1]>;
@@ -222,6 +223,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
   const snapshotLoader = ThreadSnapshotLoader.ThreadSnapshotLoader.of({
     load: (_prepared, threadId) =>
       Ref.updateAndGet(loaderCalls, (count) => count + 1).pipe(
+        Effect.tap((count) => options?.beforeHttpSnapshot?.(count) ?? Effect.void),
         Effect.map((count) =>
           threadId === THREAD_ID
             ? (options?.httpSnapshots?.[Math.min(count, options.httpSnapshots.length) - 1] ??
@@ -318,7 +320,9 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
     Effect.forkScoped,
   );
 
+  const entries = yield* SubscriptionRef.make(new Map([[TARGET.environmentId, {}]]));
   return {
+    entries,
     threadState,
     loadWork: (anchorId: string) =>
       historyController.loadEarlier(TARGET.environmentId, THREAD_ID, undefined, anchorId),
@@ -340,7 +344,6 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
       ),
     /** The service over this harness's connection, as the one registered environment. */
     threads: Effect.gen(function* () {
-      const entries = yield* SubscriptionRef.make(new Map([[TARGET.environmentId, {}]]));
       const registry = {
         entries,
         run: (_environmentId: EnvironmentId, effect: Effect.Effect<unknown>) =>
@@ -2279,6 +2282,19 @@ describe("EnvironmentThreads", () => {
       }),
   );
 
+  it.effect("does not watch a thread for a background delivery with no open reader", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ socketSnapshots: true });
+      yield* awaitSubscriptionCount(harness, 1);
+      const threads = yield* harness.threads;
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      expect(yield* threads.changes(ref, { activeOnly: true }).pipe(Stream.runHead)).toEqual(
+        Option.none(),
+      );
+      expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(1);
+    }),
+  );
+
   it.effect("saves a finished thread's latest page only while nothing holds the thread", () =>
     Effect.gen(function* () {
       const latestPage: ThreadSnapshotLoadResult = {
@@ -2329,6 +2345,42 @@ describe("EnvironmentThreads", () => {
       const unpagedLoads = yield* Ref.get(unpaged.loaderCalls);
       yield* unpaged.saveLatestThreadPage(() => true);
       expect(yield* Ref.get(unpaged.loaderCalls)).toBe(unpagedLoads);
+    }),
+  );
+
+  it.effect("discards an idle page from a registration that was removed and paired again", () =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
+      const page = {
+        _tag: "present",
+        snapshot: { snapshotSequence: 11, projection: BASE_PROJECTION },
+        history: { historyCursor: "opaque-cursor", hasMoreHistory: true },
+      } as const;
+      const harness = yield* makeHarness({
+        socketSnapshots: true,
+        httpSnapshots: [page, { ...page, snapshot: { ...page.snapshot, snapshotSequence: 10 } }],
+        beforeHttpSnapshot: (count) =>
+          count === 1
+            ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(answer)))
+            : Effect.void,
+      });
+      const threads = yield* harness.threads;
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      const first = yield* threads.saveLatestPage(ref).pipe(Effect.forkChild);
+      yield* Deferred.await(started);
+
+      yield* threads.saveLatestPage(ref);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(1);
+
+      yield* SubscriptionRef.set(harness.entries, new Map());
+      yield* SubscriptionRef.set(harness.entries, new Map([[ref.environmentId, {}]]));
+      yield* threads.saveLatestPage(ref);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(2);
+
+      yield* Deferred.succeed(answer, undefined);
+      yield* Fiber.join(first);
+      expect(yield* Ref.get(harness.backgroundSaves)).toMatchObject([{ snapshotSequence: 10 }]);
     }),
   );
 

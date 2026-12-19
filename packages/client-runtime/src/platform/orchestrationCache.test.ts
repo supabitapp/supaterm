@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 
 import {
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
+  ReadableOrchestrationShellSnapshot,
   StoredOrchestrationShellSnapshot,
   decodeOrDiscardOrchestrationCache,
 } from "./orchestrationCache.ts";
@@ -13,7 +14,7 @@ import { v2ShellSnapshot } from "../state/orchestrationV2TestFixtures.ts";
 
 const environmentId = EnvironmentId.make("environment-cache-test");
 const encodeStoredShellSnapshot = Schema.encodeSync(StoredOrchestrationShellSnapshot);
-const decodeStoredShellSnapshotSync = Schema.decodeUnknownSync(StoredOrchestrationShellSnapshot);
+const decodeStoredShellSnapshotSync = Schema.decodeUnknownSync(ReadableOrchestrationShellSnapshot);
 
 class TestCacheDecodeError extends Schema.TaggedError<TestCacheDecodeError>()(
   "TestCacheDecodeError",
@@ -48,9 +49,7 @@ describe("orchestration cache envelopes", () => {
     }),
   );
 
-  // v0.1.15 wrote this same envelope (schema 3, with an origin) but its
-  // decoder dropped `thread.group`, so resuming from it hides group membership.
-  it("does not let a shell cache from a client without thread groups resume", () => {
+  it("keeps v3 shell rows for offline display and drops their resume origin", () => {
     const grouped = {
       ...v2ShellSnapshot,
       snapshotSequence: 42,
@@ -79,13 +78,13 @@ describe("orchestration cache envelopes", () => {
       },
     };
 
-    let resumableOrigin: unknown;
-    try {
-      resumableOrigin = decodeStoredShellSnapshotSync(writtenByOlderClient).origin;
-    } catch {
-      resumableOrigin = undefined;
-    }
-
-    expect(resumableOrigin).toBeUndefined();
+    const legacy = decodeStoredShellSnapshotSync(writtenByOlderClient);
+    expect(legacy.snapshot).toMatchObject({ ...v2ShellSnapshot, snapshotSequence: 42 });
+    expect(legacy.snapshot.threads[0]?.group).toBeUndefined();
+    expect(legacy.origin).toBeUndefined();
+    expect(decodeStoredShellSnapshotSync(written)).toMatchObject({
+      snapshot: grouped,
+      origin: written.origin,
+    });
   });
 });

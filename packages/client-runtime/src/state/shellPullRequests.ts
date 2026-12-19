@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-import { StoredOrchestrationShellSnapshot } from "../platform/orchestrationCache.ts";
+import { ReadableOrchestrationShellSnapshot } from "../platform/orchestrationCache.ts";
 
 export interface DeferredShellSnapshot extends OrchestrationV2ShellSnapshot {
   readonly loadPullRequests?: Effect.Effect<
@@ -94,7 +94,7 @@ export const decodeShellSnapshotDeferringPullRequests = Effect.fnUntraced(functi
 });
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
-const decodeStoredShell = Schema.decodeUnknownEffect(StoredOrchestrationShellSnapshot);
+const decodeStoredShell = Schema.decodeUnknownEffect(ReadableOrchestrationShellSnapshot);
 
 export const decodeStoredShellSnapshot = Effect.fnUntraced(function* (raw: string) {
   const parsed = yield* decodeJson(raw);

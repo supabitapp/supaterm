@@ -212,7 +212,7 @@ const startComposerTurn: typeof directThreadEnvironment.startTurn = {
     if (input.bootstrap) return dispatch;
     const runEnded = Stream.unwrap(
       Effect.map(EnvironmentThreads.EnvironmentThreads, (threads) =>
-        threads.changes({ environmentId, threadId: input.threadId }),
+        threads.changes({ environmentId, threadId: input.threadId }, { activeOnly: true }),
       ),
     ).pipe(
       Stream.filter((state) =>

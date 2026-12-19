@@ -3,7 +3,7 @@ import {
   type ConnectionCatalogDocument as ConnectionCatalogDocumentType,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
-  StoredOrchestrationShellSnapshot,
+  ReadableOrchestrationShellSnapshot,
   StoredOrchestrationThreadSnapshot,
   decodeOrDiscardOrchestrationCache,
   lastConnectedRoutesFromCatalog,
@@ -69,7 +69,7 @@ const QUERY_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const QUERY_PRUNE_BATCH_ROWS = 32;
 const QUERY_PRUNE_BATCH_BYTES = 1024 * 1024;
 const CATALOG_KEY = "document";
-const StoredShellSnapshot = StoredOrchestrationShellSnapshot;
+const StoredShellSnapshot = ReadableOrchestrationShellSnapshot;
 const StoredShellSnapshotJson = Schema.fromJsonString(StoredShellSnapshot);
 const StoredThreadSnapshot = StoredOrchestrationThreadSnapshot;
 const StoredThreadSnapshotJson = Schema.fromJsonString(StoredThreadSnapshot);
@@ -93,6 +93,8 @@ const isQueryBatch = Schema.is(Schema.Struct({ rows: Schema.Number, bytes: Schem
 const ConnectionCatalogDocumentJson = Schema.fromJsonString(ConnectionCatalogDocument);
 const decodeConnectionCatalogDocument = Schema.decodeUnknownEffect(ConnectionCatalogDocumentJson);
 const encodeConnectionCatalogDocument = Schema.encodeEffect(ConnectionCatalogDocumentJson);
+const parseConnectionCatalogDocument = Schema.decodeUnknownResult(ConnectionCatalogDocumentJson);
+const serializeConnectionCatalogDocument = Schema.encodeSync(ConnectionCatalogDocumentJson);
 const decodeStoredShellSnapshot = Schema.decodeUnknownEffect(StoredShellSnapshotJson);
 const decodeStoredThreadSnapshot = Schema.decodeUnknownEffect(StoredThreadSnapshotJson);
 const decodeStoredServerConfig = Schema.decodeUnknownEffect(StoredServerConfigJson);
@@ -331,35 +333,36 @@ function writeDatabaseValueOnConnection(
   }).pipe(Effect.withSpan("web.connectionStorage.writeDatabaseValue"));
 }
 
-// The read and the write share a transaction, so another tab cannot write between them.
-function replaceDatabaseValueOnConnection(
+function modifyDatabaseValueOnConnection<A>(
   database: IDBDatabase,
   storeName: string,
   key: IDBValidKey,
-  value: unknown,
-  replaces: (stored: unknown) => boolean,
+  modify: (stored: unknown, store: IDBObjectStore) => A,
 ) {
-  return Effect.callback<boolean, ConnectionTransientError>((resume) => {
+  return Effect.callback<A, ConnectionTransientError>((resume) => {
     try {
       const transaction = database.transaction(storeName, "readwrite");
       const store = transaction.objectStore(storeName);
-      let wrote = false;
+      let result: A;
       transaction.addEventListener("abort", () => {
         resume(catalogFailure("write", transaction.error, msg("Unknown IndexedDB write error")));
       });
       transaction.addEventListener("complete", () => {
-        resume(Effect.succeed(wrote));
+        resume(Effect.succeed(result));
       });
       const read = store.get(key);
       read.addEventListener("success", () => {
-        if (!replaces(read.result)) return;
-        store.put(value, key);
-        wrote = true;
+        try {
+          result = modify(read.result, store);
+        } catch (cause) {
+          transaction.abort();
+          resume(Effect.fail(catalogError("write", cause)));
+        }
       });
     } catch (cause) {
       resume(Effect.fail(catalogError("write", cause)));
     }
-  }).pipe(Effect.withSpan("web.connectionStorage.replaceDatabaseValue"));
+  }).pipe(Effect.withSpan("web.connectionStorage.modifyDatabaseValue"));
 }
 
 function removeDatabaseValueOnConnection(
@@ -547,14 +550,22 @@ const encodeCatalog = Effect.fn("web.connectionStorage.encodeCatalog")(function*
   );
 });
 
-export interface CatalogBackend {
+export type CatalogBackend = {
   readonly read: Effect.Effect<string | null, ConnectionTransientError>;
-  readonly write: (
-    raw: string,
-    sshTunnelClaim?: string,
-  ) => Effect.Effect<void, ConnectionTransientError>;
-  readonly quarantine?: (raw: string) => Effect.Effect<void, ConnectionTransientError>;
-}
+} & (
+  | {
+      readonly update: (
+        transform: (catalog: ConnectionCatalogDocumentType) => ConnectionCatalogDocumentType,
+      ) => Effect.Effect<ConnectionCatalogDocumentType, ConnectionTransientError>;
+    }
+  | {
+      readonly write: (
+        raw: string,
+        sshTunnelClaim?: string,
+      ) => Effect.Effect<void, ConnectionTransientError>;
+      readonly quarantine?: (raw: string) => Effect.Effect<void, ConnectionTransientError>;
+    }
+);
 
 function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
   const bridge = window.desktopBridge;
@@ -586,9 +597,32 @@ function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
     read: readDatabaseValue(database, CATALOG_STORE_NAME, CATALOG_KEY).pipe(
       Effect.map((value) => (typeof value === "string" ? value : null)),
     ),
-    write: (raw) => writeDatabaseValue(database, CATALOG_STORE_NAME, CATALOG_KEY, raw),
-    quarantine: (raw) =>
-      writeDatabaseValue(database, CATALOG_STORE_NAME, `${CATALOG_KEY}:corrupt:${Date.now()}`, raw),
+    update: (transform) =>
+      withDatabase(database, (opened) =>
+        modifyDatabaseValueOnConnection(
+          opened,
+          CATALOG_STORE_NAME,
+          CATALOG_KEY,
+          (stored, store) => {
+            let current = EMPTY_CONNECTION_CATALOG_DOCUMENT;
+            let corrupt = false;
+            if (typeof stored === "string" && stored.trim() !== "") {
+              const decoded = parseConnectionCatalogDocument(stored);
+              if (decoded._tag === "Success") {
+                current = decoded.success;
+              } else {
+                corrupt = true;
+                store.put(stored, `${CATALOG_KEY}:corrupt:${Date.now()}`);
+              }
+            }
+            const next = transform(current);
+            if (corrupt || next !== current) {
+              store.put(serializeConnectionCatalogDocument(next), CATALOG_KEY);
+            }
+            return next;
+          },
+        ),
+      ),
   };
 }
 
@@ -606,11 +640,9 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
   const state = yield* Ref.make<Option.Option<ConnectionCatalogDocumentType>>(Option.none());
   const lock = yield* Semaphore.make(1);
 
-  // Other tabs and windows write this document too. `stored` skips the cached copy, so a write
-  // here starts from their changes and does not undo them.
-  const loadUnlocked = Effect.fn("web.connectionStorage.loadCatalog")(function* (stored = false) {
+  const loadUnlocked = Effect.fn("web.connectionStorage.loadCatalog")(function* (refresh = false) {
     const cached = yield* Ref.get(state);
-    if (!stored && Option.isSome(cached)) {
+    if (!refresh && Option.isSome(cached)) {
       return cached.value;
     }
     const raw = yield* backend.read;
@@ -622,6 +654,17 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
             yield* Effect.logWarning("Discarding a corrupt web connection catalog.", {
               error: error.message,
             });
+            if ("update" in backend) {
+              return yield* backend
+                .update((current) => current)
+                .pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("Could not persist the recovered web connection catalog.", {
+                      error: cause.message,
+                    }).pipe(Effect.as(EMPTY_CONNECTION_CATALOG_DOCUMENT)),
+                  ),
+                );
+            }
             if (backend.quarantine !== undefined) {
               yield* backend.quarantine(raw).pipe(
                 Effect.catch((cause) =>
@@ -653,6 +696,11 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
     function* (transform, sshTunnelClaim) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
+          if ("update" in backend) {
+            const next = yield* backend.update(transform);
+            yield* Ref.set(state, Option.some(next));
+            return;
+          }
           const next = transform(yield* loadUnlocked(true));
           yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
           yield* Ref.set(state, Option.some(next));
@@ -1069,6 +1117,7 @@ export const layer = Layer.effectContext(
         function* (environmentId, snapshot, wanted) {
           if (!wanted()) return false;
           const threadId = snapshot.projection.thread.id;
+          const key = threadCacheKey(environmentId, threadId);
           const encoded = yield* encodeStoredThreadSnapshot({
             environmentId,
             threadId,
@@ -1076,13 +1125,13 @@ export const layer = Layer.effectContext(
           }).pipe(Effect.mapError((cause) => persistenceError("save-thread", cause)));
           if (Option.isNone(encoded)) return false;
           return yield* withDatabase(database, (opened) =>
-            replaceDatabaseValueOnConnection(
-              opened,
-              THREAD_STORE_NAME,
-              threadCacheKey(environmentId, threadId),
-              encoded.value,
-              (stored) => wanted() && storedThreadIsOlderThan(stored, snapshot.snapshotSequence),
-            ),
+            modifyDatabaseValueOnConnection(opened, THREAD_STORE_NAME, key, (stored, store) => {
+              if (!wanted() || !storedThreadIsOlderThan(stored, snapshot.snapshotSequence)) {
+                return false;
+              }
+              store.put(encoded.value, key);
+              return true;
+            }),
           );
         },
         Effect.mapError((cause) =>
