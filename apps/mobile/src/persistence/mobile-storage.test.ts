@@ -21,7 +21,7 @@ const { values, getItemAsync, setItemAsync, uuidv4 } = vi.hoisted(() => {
 vi.mock("expo-secure-store", () => ({ getItemAsync, setItemAsync }));
 vi.mock("expo-crypto", () => ({ randomUUID: uuidv4 }));
 
-import "../lib/uuid";
+import * as CatalogStore from "../connection/catalog-store";
 
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import * as MobileStorage from "./mobile-storage";
@@ -37,6 +37,26 @@ beforeEach(() => {
   let generated = 0;
   uuidv4.mockImplementation(() => `generated-device-${++generated}`);
 });
+
+it.effect("keeps unreadable pairings until secure storage can back them up", () =>
+  Effect.gen(function* () {
+    const key = "supaterm.connection-catalog.v1";
+    const raw = JSON.stringify({ schemaVersion: 2, credentials: [{ type: "future" }] });
+    values.set(key, raw);
+    const store = yield* CatalogStore.make().pipe(Effect.provide(MobileSecureStorage.layer));
+    const empty = yield* store.read;
+    expect(empty.targets).toEqual([]);
+    expect([...values.values()]).toEqual([raw]);
+
+    setItemAsync.mockRejectedValueOnce(new Error("storage full"));
+    yield* Effect.flip(store.update(() => empty));
+    expect([...values.values()]).toEqual([raw]);
+
+    yield* store.update(() => empty);
+    expect(JSON.parse(values.get(key)!)).toEqual(empty);
+    expect([...values.values()]).toContain(raw);
+  }),
+);
 
 describe("mobile device identity", () => {
   it.effect("concurrent first-use callers share one persisted device identity", () =>
