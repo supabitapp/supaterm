@@ -330,9 +330,11 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
           yield* sql`INSERT INTO projection_threads (thread_id) VALUES ('stopped-thread')`;
           yield* sql`ALTER TABLE projection_projects ADD COLUMN retired_column TEXT`;
           yield* sql`INSERT INTO orchestration_v2_projection_turn_items
-            (turn_item_id, thread_id, ordinal, type, status, updated_at, payload_json)
-            VALUES ('old-plan', 'stopped-thread', 1, 'proposed_plan', 'completed',
-              '2026-08-01', '{"markdown":"Plan to publish"}')`;
+            (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
+            VALUES ('old-plan', 'stopped-thread', NULL, 1, 'proposed_plan', 'completed',
+              '2026-08-01', '{"markdown":"Plan to publish"}'),
+              ('run-item', 'stopped-thread', 'run-stopped-thread', 2, 'user_message', 'completed',
+              '2026-08-01', '{}')`;
         }),
       );
 
@@ -358,7 +360,20 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
           assert.deepEqual(
             yield* sql`SELECT item_count FROM orchestration_v2_projection_turn_item_ordinal_buckets
               WHERE thread_id = 'stopped-thread' AND level = 1`,
-            [{ item_count: 1 }],
+            [{ item_count: 2 }],
+          );
+          assert.deepEqual(
+            yield* sql`SELECT run_key, item_count FROM orchestration_v2_projection_turn_item_counts
+              WHERE thread_id = 'stopped-thread' ORDER BY run_key`,
+            [
+              { run_key: "", item_count: 1 },
+              { run_key: "run-stopped-thread", item_count: 1 },
+            ],
+          );
+          assert.deepEqual(
+            yield* sql`SELECT item_count FROM orchestration_v2_projection_thread_item_counts
+              WHERE thread_id = 'stopped-thread'`,
+            [{ item_count: 2 }],
           );
           const threads = yield* sql<{ thread_id: string }>`
             SELECT thread_id FROM orchestration_v2_projection_threads ORDER BY thread_id`;
