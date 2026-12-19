@@ -1,4 +1,5 @@
 import { EnvironmentId, type ServerConfig } from "@supaterm/contracts";
+import { relayHttpBaseUrl } from "@supaterm/shared/relay/protocol";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -100,7 +101,7 @@ export type StoryRuntimeServices =
   | SecureRandom.SecureRandom;
 
 export interface ClientStoryState {
-  readonly relayOrigins: Map<string, string>;
+  readonly linkRelay: (ref: HostRef) => string;
   readonly hosts: Map<EnvironmentId, FakeHost>;
   readonly platform: FakePlatform;
   readonly storage: InMemoryStorage;
@@ -418,7 +419,12 @@ const runStory = Effect.fn("ClientStory.run")(function* (
 
   const state: ClientStoryState = {
     hosts,
-    relayOrigins,
+    linkRelay: (ref) => {
+      const address = new URL(relayHttpBaseUrl(new Uint8Array(32).fill(relayOrigins.size + 1)))
+        .origin;
+      relayOrigins.set(address, state.host(ref).httpBaseUrl);
+      return address;
+    },
     platform,
     storage,
     atomRegistry,

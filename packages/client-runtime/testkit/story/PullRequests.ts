@@ -1378,7 +1378,7 @@ export const PullRequests = {
   submitReview(
     hostRef: HostRef,
     input: PullRequestSubmitReviewInput,
-    expectBlocked = false,
+    options?: { readonly expect: "blocked" },
   ): StoryStep {
     return doStep(`submit review from ${hostRef.environmentId}`, (state) => {
       const session = requireClient(state);
@@ -1387,7 +1387,7 @@ export const PullRequests = {
         input,
       });
       return Effect.gen(function* () {
-        if (expectBlocked) {
+        if (options?.expect === "blocked") {
           expect(yield* Effect.flip(submit)).toMatchObject({
             _tag: "EnvironmentRpcUnavailableError",
             message: `Update Supaterm on ${state.host(hostRef).descriptor.label} to submit this review. Its version cannot keep a review on the commits you read.`,

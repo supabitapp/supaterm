@@ -1,10 +1,6 @@
-import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";
-import * as ConnectionLayer from "../connection/layer.ts";
-import { BearerConnectionCredential, BearerConnectionRegistration } from "../connection/catalog.ts";
 import {
   type AuthSessionState,
   EnvironmentId,
-  type ServerConfig,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -23,7 +19,15 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as TestClock from "effect/testing/TestClock";
 
-import { BearerConnectionProfile, type ConnectionRoute } from "../connection/catalog.ts";
+import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";
+import { makeDefaultServerConfig } from "../../testkit/FakeHost.ts";
+import * as ConnectionLayer from "../connection/layer.ts";
+import {
+  BearerConnectionCredential,
+  BearerConnectionRegistration,
+  BearerConnectionProfile,
+  type ConnectionRoute,
+} from "../connection/catalog.ts";
 import { connectionRouteLatencyLabel } from "../connection/routeLatency.ts";
 import {
   BearerConnectionTarget,
@@ -33,7 +37,6 @@ import {
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { layer as layerRelayGateway, RelayGateway, type RelayReport } from "../relay/gateway.ts";
-import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import {
   RemoteEnvironmentAuthFetchError,
   RemoteEnvironmentAuthUndeclaredStatusError,
@@ -49,7 +52,7 @@ const descriptor = {
   serverVersion: "0.0.0-test",
   orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
   capabilities: {},
-};
+} as const;
 
 function routeTo(id: string, httpBaseUrl: string): ConnectionRoute {
   return {
@@ -75,9 +78,11 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
   readonly activeRoute?: ConnectionRoute;
   readonly relay?: Layer.Layer<RelayGateway>;
 }) {
-  const session: RpcSession = {
-    client: {} as WsRpcProtocolClient,
-    initialConfig: Effect.succeed({ environment: descriptor } as ServerConfig),
+  const makeSession = (): RpcSession => ({
+    get client(): never {
+      throw new Error("Unexpected session RPC");
+    },
+    initialConfig: Effect.succeed(makeDefaultServerConfig(descriptor)),
     configChanges: Stream.empty,
     subscribeServerConfig: () => Stream.never,
     opened: Effect.void,
@@ -88,7 +93,7 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
     inboundFrames: Effect.succeed(0),
     awaitingReply: Effect.succeed(false),
     closed: Effect.never,
-  };
+  });
   let probes = 0;
   const httpClient = HttpClient.make((request) =>
     (options?.reply?.(request.url) ?? Effect.succeed(Response.json(descriptor))).pipe(
@@ -134,10 +139,17 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
     EnvironmentSupervisor.EnvironmentSupervisor,
   );
   yield* TestClock.adjust(0);
-  if (options?.activeRoute !== undefined) {
-    yield* SubscriptionRef.set(supervisor.prepared, Option.some(prepared(options.activeRoute)));
-    yield* SubscriptionRef.set(supervisor.session, Option.some(session));
-  }
+  const setRoute = (route: ConnectionRoute) =>
+    SubscriptionRef.set(supervisor.prepared, Option.some(prepared(route)));
+  const renewSession = Effect.suspend(() =>
+    SubscriptionRef.set(supervisor.session, Option.some(makeSession())),
+  );
+  const connect = Effect.fn("SessionStateTest.connect")(function* (route = directRoute("lan")) {
+    yield* setRoute(route);
+    yield* renewSession;
+  });
+  const disconnect = SubscriptionRef.set(supervisor.session, Option.none());
+  if (options?.activeRoute !== undefined) yield* connect(options.activeRoute);
   const initialState = yield* environments.state(environmentId);
   yield* Effect.addFinalizer(() =>
     environments.state(environmentId).pipe(
@@ -157,16 +169,7 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
   const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (registry) =>
     Effect.sync(() => registry.dispose()),
   );
-  return { atoms, registry, supervisor, session, probes: () => probes };
-});
-
-/** Prepares a route and brings up a transport session, as the supervisor does on connect. */
-const connect = Effect.fn("SessionStateTest.connect")(function* (
-  supervisor: EnvironmentSupervisor.EnvironmentSupervisor["Service"],
-  session: RpcSession,
-) {
-  yield* SubscriptionRef.set(supervisor.prepared, Option.some(prepared(directRoute("lan"))));
-  yield* SubscriptionRef.set(supervisor.session, Option.some(session));
+  return { atoms, registry, connect, renewSession, setRoute, disconnect, probes: () => probes };
 });
 
 function prepared(route: ConnectionRoute): PreparedConnection {
@@ -304,7 +307,7 @@ describe("route latency state", () => {
         }),
         profile: Option.none(),
       };
-      const { atoms, registry, supervisor, probes } = yield* makeHarness({
+      const { atoms, registry, setRoute, disconnect, probes } = yield* makeHarness({
         activeRoute: ssh,
         reply: () => Effect.die("SSH latency must use the existing session"),
       });
@@ -318,14 +321,14 @@ describe("route latency state", () => {
       );
       expect(connectionRouteLatencyLabel(registry.get(inactive.latencyAtom))).toBe("Not measured");
       expect(probes()).toBe(3);
-      yield* SubscriptionRef.set(supervisor.prepared, Option.some(prepared(alternate)));
+      yield* setRoute(alternate);
       yield* AtomRegistry.toStream(registry, inactive.latencyAtom).pipe(
         Stream.filter((latency) => latency?.status === "reachable"),
         Stream.runHead,
       );
       expect(connectionRouteLatencyLabel(registry.get(active.latencyAtom))).toBe("Not measured");
       expect(probes()).toBe(6);
-      yield* SubscriptionRef.set(supervisor.session, Option.none());
+      yield* disconnect;
       yield* AtomRegistry.toStream(registry, inactive.latencyAtom).pipe(
         Stream.filter((latency) => latency?.status === "unmeasured"),
         Stream.runHead,
@@ -351,7 +354,7 @@ describe("session state", () => {
     Effect.gen(function* () {
       const failed = yield* Deferred.make<void>();
       let requests = 0;
-      const { atoms, registry, supervisor, session } = yield* makeHarness({
+      const { atoms, registry, connect } = yield* makeHarness({
         reply: () =>
           Effect.suspend(() => {
             requests += 1;
@@ -364,7 +367,7 @@ describe("session state", () => {
       });
       const atom = atoms.sessionStateAtom(environmentId);
       registry.mount(atom);
-      yield* connect(supervisor, session);
+      yield* connect();
       yield* Deferred.await(failed);
       yield* TestClock.adjust("1 second");
       expect(
@@ -377,7 +380,7 @@ describe("session state", () => {
   it.effect("settles on the failure once the retries run out", () =>
     Effect.gen(function* () {
       const failures = yield* Queue.unbounded<void>();
-      const { atoms, registry, supervisor, session } = yield* makeHarness({
+      const { atoms, registry, connect } = yield* makeHarness({
         reply: () =>
           Queue.offer(failures, undefined).pipe(
             Effect.andThen(Effect.fail("connection reset" as const)),
@@ -385,7 +388,7 @@ describe("session state", () => {
       });
       const atom = atoms.sessionStateAtom(environmentId);
       registry.mount(atom);
-      yield* connect(supervisor, session);
+      yield* connect();
       for (const backoff of ["1 second", "2 seconds", "4 seconds"] as const) {
         yield* Queue.take(failures);
         yield* TestClock.adjust(backoff);
@@ -402,7 +405,7 @@ describe("session state", () => {
     Effect.gen(function* () {
       const failures = yield* Queue.unbounded<void>();
       let requests = 0;
-      const { atoms, registry, supervisor, session } = yield* makeHarness({
+      const { atoms, registry, connect, renewSession } = yield* makeHarness({
         reply: () =>
           Effect.suspend(() => {
             requests += 1;
@@ -415,14 +418,14 @@ describe("session state", () => {
       });
       const atom = atoms.sessionStateAtom(environmentId);
       registry.mount(atom);
-      yield* connect(supervisor, session);
+      yield* connect();
       for (const backoff of ["1 second", "2 seconds", "4 seconds"] as const) {
         yield* Queue.take(failures);
         yield* TestClock.adjust(backoff);
       }
       yield* AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }).pipe(Effect.flip);
 
-      yield* SubscriptionRef.set(supervisor.session, Option.some({ ...session }));
+      yield* renewSession;
       yield* TestClock.adjust(0);
       expect(
         yield* AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }),
@@ -435,7 +438,7 @@ describe("session state", () => {
     Effect.gen(function* () {
       const failures = yield* Queue.unbounded<void>();
       let requests = 0;
-      const { atoms, registry, supervisor, session } = yield* makeHarness({
+      const { atoms, registry, connect } = yield* makeHarness({
         reply: () =>
           Effect.suspend(() => {
             requests += 1;
@@ -448,7 +451,7 @@ describe("session state", () => {
       });
       const atom = atoms.sessionStateAtom(environmentId);
       registry.mount(atom);
-      yield* connect(supervisor, session);
+      yield* connect();
       for (const backoff of ["1 second", "2 seconds", "4 seconds"] as const) {
         yield* Queue.take(failures);
         yield* TestClock.adjust(backoff);
@@ -467,7 +470,7 @@ describe("session state", () => {
     Effect.gen(function* () {
       const failures = yield* Queue.unbounded<void>();
       let requests = 0;
-      const { atoms, registry, supervisor, session } = yield* makeHarness({
+      const { atoms, registry, connect, renewSession } = yield* makeHarness({
         reply: () =>
           Effect.suspend(() => {
             requests += 1;
@@ -489,12 +492,12 @@ describe("session state", () => {
         yield* AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }).pipe(Effect.flip);
       });
 
-      yield* connect(supervisor, session);
+      yield* connect();
       yield* settleFailure;
       yield* TestClock.adjust("2 seconds");
       yield* settleFailure;
 
-      yield* SubscriptionRef.set(supervisor.session, Option.some({ ...session }));
+      yield* renewSession;
       yield* settleFailure;
       yield* TestClock.adjust("2 seconds");
 

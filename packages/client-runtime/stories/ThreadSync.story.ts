@@ -1,6 +1,8 @@
 import { RunId, ThreadId } from "@supaterm/contracts";
-import { describe, it } from "@effect/vitest";
+import { describe, it, vi } from "@effect/vitest";
 
+import * as Effect from "effect/Effect";
+import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "../src/state/threadRetention.ts";
 import * as Story from "../testkit/story/Story.ts";
 
 const { Thread } = Story;
@@ -685,5 +687,143 @@ describe("Spec: Thread Detail State, History Paging, and Deferred Turn Resolutio
         }),
       );
     },
+  );
+});
+
+describe("Thread detail readers", () => {
+  const box = Thread.box("thread-readers", { serverConfig: paginatedServerConfig });
+  const readers = (name: string) => Story.make({ name, hosts: [box] });
+  const sync = () => [
+    Thread.acceptSub(box),
+    Thread.push(box, Thread.snapshot(8, THREAD), Thread.synced()),
+    Thread.await(box, THREAD_ID, { status: "live", projection: THREAD }),
+  ];
+  const close = () => [Thread.unmount(box), Thread.awaitSubClosed(box)];
+
+  it.effect("holds all detail readers until a pending creation can load", () =>
+    readers("pending-creation")(
+      Thread.open(box),
+      Thread.setCanLoad(box, THREAD_ID, false),
+      Thread.mount(box, THREAD_ID, "threadAtom"),
+      Thread.mount(box, THREAD_ID, "queuedCountAtom"),
+      Thread.mount(box, THREAD_ID, "subagentsSourceAtom"),
+      Thread.awaitReaderIdle(box, THREAD_ID),
+      Thread.expect(box, THREAD_ID, { status: "empty" }),
+      Thread.expectHost(box, { subs: { opened: 0 }, threadLoads: 0 }),
+      Thread.setCanLoad(box, THREAD_ID, true),
+      ...sync(),
+      Thread.expectHost(box, { subs: { active: 1 }, threadLoads: 1 }),
+    ),
+  );
+
+  it.effect("recovers when pending creation is discovered after a missing snapshot", () =>
+    readers("missing-then-created")(
+      Thread.open(box, {
+        bounded: () =>
+          Thread.httpJson(404, {
+            _tag: "EnvironmentResourceNotFoundError",
+            code: "not_found",
+            reason: "thread_not_found",
+            traceId: "missing-thread",
+          }),
+      }),
+      Thread.mount(box),
+      Thread.acceptSub(box),
+      Thread.rejectMissing(box, THREAD_ID),
+      Story.advance("250 millis"),
+      Thread.await(box, THREAD_ID, { status: "deleted" }),
+      Thread.expectHost(box, { boundedRequests: 1 }),
+      Thread.setCanLoad(box, THREAD_ID, false),
+      Thread.await(box, THREAD_ID, { status: "empty" }),
+      Thread.setCanLoad(box, THREAD_ID, true),
+      ...sync(),
+      Thread.expectHost(box, { boundedRequests: 1, threadLoads: 2, subs: { opened: 2 } }),
+    ),
+  );
+
+  it.effect("shares a stream until the last detail reader unmounts", () =>
+    readers("shared-detail")(
+      Thread.open(box),
+      Thread.mount(box, THREAD_ID, "visibleTurnItemsAtom"),
+      ...sync(),
+      Thread.mount(box, THREAD_ID, "statusAtom"),
+      Thread.unmount(box, THREAD_ID, "visibleTurnItemsAtom"),
+      Thread.expectHost(box, { subs: { opened: 1, active: 1 } }),
+      Thread.unmount(box, THREAD_ID, "statusAtom"),
+      Thread.awaitSubClosed(box),
+      Thread.expectHost(box, { subs: { active: 0 } }),
+    ),
+  );
+
+  it.effect("resumes cached thread data after the raw atom is collected", () =>
+    readers("thread-weak-cache")(
+      Thread.open(box),
+      Thread.mount(box),
+      ...sync(),
+      Thread.remember(box, THREAD_ID, "latest"),
+      ...close(),
+      Thread.collectRawAtom(box, THREAD_ID),
+      Thread.mount(box),
+      Thread.expect(box, THREAD_ID, { sameProjectionAs: "latest" }),
+      Thread.acceptSub(box, { match: { afterSequence: 8 } }),
+      Thread.expectHost(box, { threadLoads: 1 }),
+      ...close(),
+    ),
+  );
+
+  const warmCache = () => [Thread.mount(box), ...sync(), ...close()];
+  const expectColdRead = () => [
+    Thread.mount(box),
+    Thread.acceptSub(box),
+    Thread.expectHost(box, { threadLoads: 2 }),
+    ...close(),
+  ];
+
+  it.effect("reads from disk again in another registry", () =>
+    readers("thread-cache-registry")(
+      Thread.open(box),
+      ...warmCache(),
+      Thread.replaceRegistry(box),
+      ...expectColdRead(),
+    ),
+  );
+
+  it.effect("reads from disk again after five idle minutes", () =>
+    readers("thread-cache-expiry")(
+      Thread.open(box),
+      Story.do("start the idle clock", () =>
+        Effect.acquireRelease(
+          Effect.sync(() => vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] })),
+          () => Effect.sync(() => vi.useRealTimers()),
+        ).pipe(Effect.asVoid),
+      ),
+      ...warmCache(),
+      Story.do("expire the idle snapshot", () =>
+        Effect.yieldNow.pipe(
+          Effect.andThen(
+            Effect.promise(() => vi.advanceTimersByTimeAsync(THREAD_SNAPSHOT_IDLE_TTL_MS + 1)),
+          ),
+          Effect.asVoid,
+        ),
+      ),
+      ...expectColdRead(),
+    ),
+  );
+
+  it.effect.each([1, 16, 500])(
+    "publishes once per RPC batch for frames of %i messages",
+    (batchSize) =>
+      readers("thread-message-batches")(
+        Thread.open(box),
+        Thread.mount(box),
+        Thread.acceptSub(box),
+        Thread.push(box, Thread.snapshot(7, THREAD), Thread.synced()),
+        Thread.await(box, THREAD_ID, { status: "live" }),
+        Thread.replayMessages(box, THREAD_ID, batchSize),
+        ...close(),
+        Thread.mount(box),
+        Thread.acceptSub(box, { match: { afterSequence: 508 } }),
+        ...close(),
+      ),
   );
 });

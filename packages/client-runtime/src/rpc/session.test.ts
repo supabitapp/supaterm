@@ -22,13 +22,17 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Socket from "effect/socket/Socket";
 
 import {
+  awaitSocketRequest,
+  FakeWebSocket,
+  makeDefaultServerConfig,
+} from "../../testkit/FakeHost.ts";
+import {
   ConnectionTransientError,
   PrimaryConnectionTarget,
   type PreparedConnection,
 } from "../connection/model.ts";
-import { awaitSocketRequest, FakeWebSocket } from "../../testkit/FakeHost.ts";
-import * as RpcSession from "./session.ts";
 import { applyServerConfigProjection } from "../state/serverConfigProjection.ts";
+import * as RpcSession from "./session.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -46,39 +50,14 @@ const PREPARED: PreparedConnection = {
   target: TARGET,
 };
 
-const SERVER_CONFIG: ServerConfigType = {
-  environment: {
-    environmentId: TARGET.environmentId,
-    label: TARGET.label,
-    platform: {
-      os: "darwin",
-      arch: "arm64",
-    },
-    serverVersion: "0.0.0-test",
-    orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-    capabilities: {},
-  },
-  auth: {
-    policy: "loopback-browser",
-    bootstrapMethods: ["one-time-token"],
-    sessionMethods: ["browser-session-cookie", "bearer-access-token"],
-    sessionCookieName: "supaterm_session",
-  },
-  cwd: "/tmp/workspace",
-  keybindingsConfigPath: "/tmp/workspace/keybindings.json",
-  keybindings: [],
-  issues: [],
-  providers: [],
-  availableEditors: [],
-  observability: {
-    logsDirectoryPath: "/tmp/logs",
-    localTracingEnabled: false,
-    otlpTracesEnabled: false,
-    otlpMetricsEnabled: false,
-    otlpLogsEnabled: false,
-  },
-  settings: DEFAULT_SERVER_SETTINGS,
-};
+const SERVER_CONFIG = makeDefaultServerConfig({
+  environmentId: TARGET.environmentId,
+  label: TARGET.label,
+  platform: { os: "darwin", arch: "arm64" },
+  serverVersion: "0.0.0-test",
+  orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+  capabilities: {},
+});
 
 const encodeServerConfig = Schema.encodeSync(ServerConfig);
 const encodeServerConfigStreamEvent = Schema.encodeSync(ServerConfigStreamEvent);

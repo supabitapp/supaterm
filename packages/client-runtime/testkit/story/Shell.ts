@@ -440,7 +440,7 @@ export const Shell = {
       serverVersion: "1.0.0",
       ...extra,
       serverConfig: {
-        shellSyncGeneration: "run-1",
+        shellSyncGeneration: CURRENT_ORIGIN.generation,
         shellResumeCompletionMarker: true,
         ...extra?.serverConfig,
       },
@@ -613,7 +613,7 @@ export const Shell = {
           const bearerToken = options.bearerToken ?? `${box.environmentId}-token`;
           const register =
             transport === "relay"
-              ? Client.registerRelay(box, bearerToken)
+              ? Client.registerRelay(box, { bearerToken })
               : Client.registerBearer(box, { bearerToken });
           yield* register.run(state);
         }

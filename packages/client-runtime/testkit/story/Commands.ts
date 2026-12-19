@@ -283,7 +283,11 @@ export const Commands = {
         if (!mountOnce(state, ctx, `session:${hostRef.environmentId}`, sessionAtom)) {
           state.atomRegistry.refresh(sessionAtom);
         }
-        if (update !== null && "httpStatus" in update) yield* TestClock.adjust("7 seconds");
+        if (update !== null && "httpStatus" in update) {
+          const retries = ["1 second", "2 seconds", "4 seconds"] as const;
+          for (const delay of retries) yield* TestClock.adjust(delay);
+          expect(sessionRequestCount(host)).toBe(nextCount + retries.length);
+        }
         const result = yield* awaitSessionAfter(state.atomRegistry, sessionAtom, host, nextCount);
         if (options?.expectTag !== undefined) expect(result._tag).toBe(options.expectTag);
       }),

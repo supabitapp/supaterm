@@ -266,6 +266,7 @@ export const Onboarding = {
     ref: HostRef,
     expected: {
       readonly routeCount?: number;
+      readonly onlyConnectionId?: string;
       readonly credential?: {
         readonly connectionId?: string;
         readonly tag: "BearerConnectionCredential";
@@ -284,6 +285,11 @@ export const Onboarding = {
             expected.routeCount,
           );
       }
+      if (expected.onlyConnectionId !== undefined) {
+        expect([...state.storage.targetsByEnv.values()].flat()).toMatchObject([
+          { connectionId: expected.onlyConnectionId, environmentId: ref.environmentId },
+        ]);
+      }
       if (expected.credential !== undefined) {
         const connectionId =
           expected.credential.connectionId ??
@@ -291,7 +297,10 @@ export const Onboarding = {
         expect(state.storage.credentials.get(connectionId)?._tag).toBe(expected.credential.tag);
       }
       if (expected.storedBearerToken !== undefined) {
-        const storedCred = Array.from(state.storage.credentials.values())[0];
+        const storedCred =
+          expected.onlyConnectionId === undefined
+            ? Array.from(state.storage.credentials.values())[0]
+            : state.storage.credentials.get(expected.onlyConnectionId);
         expect(storedCred?._tag === "BearerConnectionCredential" && storedCred.token).toBe(
           expected.storedBearerToken,
         );

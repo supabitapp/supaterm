@@ -665,7 +665,7 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
     Story.Host.configure(host, "accept pullRequestsSubscribeRefreshes stream", (h) => {
       h.setRpcHandler(WS_METHODS.pullRequestsSubscribeRefreshes, () => Effect.void);
     }),
-    Story.Client.registerRelay(host, "wire-token"),
+    Story.Client.registerRelay(host, { bearerToken: "wire-token" }),
     Story.Client.awaitConnected(host, { minGeneration: 1 }),
     Story.do("stream 50 inbound chunks and measure real client Ack frames and bytes", (state) =>
       Effect.gen(function* () {

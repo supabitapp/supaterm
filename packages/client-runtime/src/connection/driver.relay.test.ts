@@ -1,4 +1,3 @@
-import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
 import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -6,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RelayGateway from "../relay/gateway.ts";
 import { layerRemoteHttpClient } from "../rpc/http.ts";

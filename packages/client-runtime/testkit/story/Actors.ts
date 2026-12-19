@@ -1,4 +1,3 @@
-import { relayHttpBaseUrl } from "@supaterm/shared/relay/protocol";
 import { EnvironmentId, type ServerConfigStreamEvent } from "@supaterm/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -188,14 +187,10 @@ export const Client = {
     return doStep(`register ${label}`, (state) => state.registry().register(registration));
   },
 
-  registerRelay(ref: HostRef, bearerToken: string): StoryStep {
-    return doStep(`register relay for ${ref.environmentId}`, (state) => {
-      const httpBaseUrl = new URL(
-        relayHttpBaseUrl(new Uint8Array(32).fill(state.relayOrigins.size + 1)),
-      ).origin;
-      state.relayOrigins.set(httpBaseUrl, state.host(ref).httpBaseUrl);
-      return Client.registerBearer(ref, { httpBaseUrl, bearerToken }).run(state);
-    });
+  registerRelay(ref: HostRef, options?: { readonly bearerToken?: string }): StoryStep {
+    return doStep(`register relay for ${ref.environmentId}`, (state) =>
+      Client.registerBearer(ref, { ...options, httpBaseUrl: state.linkRelay(ref) }).run(state),
+    );
   },
 
   registerBearer(

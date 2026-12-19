@@ -1,6 +1,3 @@
-import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";
-import * as Auth from "../authorization/service.ts";
-import * as Gateway from "../relay/gateway.ts";
 import * as Layer from "effect/Layer";
 import {
   DEFAULT_PUBLIC_RELAY_URL,
@@ -15,6 +12,12 @@ import * as Option from "effect/Option";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 
+import { makeFakePlatform, layerWithoutSockets } from "../../testkit/FakePlatform.ts";
+import * as Auth from "../authorization/service.ts";
+import * as Gateway from "../relay/gateway.ts";
+import { RelayGateway } from "../relay/gateway.ts";
+import * as RpcSession from "../rpc/session.ts";
+import { layerRemoteHttpClient } from "../rpc/http.ts";
 import { BearerConnectionProfile, type ConnectionRoute } from "./catalog.ts";
 import { ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
 import {
@@ -24,11 +27,8 @@ import {
   SshConnectionTarget,
 } from "./model.ts";
 import { measureConnectionRouteLatency } from "./routeLatency.ts";
-import { RelayGateway } from "../relay/gateway.ts";
 import * as Driver from "./driver.ts";
 import * as Resolver from "./resolver.ts";
-import * as RpcSession from "../rpc/session.ts";
-import { layerRemoteHttpClient } from "../rpc/http.ts";
 
 const environmentId = EnvironmentId.make("latency-test");
 const httpBaseUrl = "http://192.168.1.2:4389/";

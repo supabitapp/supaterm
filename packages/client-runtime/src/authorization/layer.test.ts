@@ -1,4 +1,3 @@
-import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -11,12 +10,13 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 
+import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
 import { layerRemoteHttpClient } from "../rpc/http.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as RemoteEnvironmentAuthorization from "./service.ts";
 import { BearerConnectionCredential, BearerConnectionProfile } from "../connection/catalog.ts";
 import { BearerConnectionTarget } from "../connection/model.ts";
 import * as ConnectionResolver from "../connection/resolver.ts";
+import * as RemoteEnvironmentAuthorization from "./service.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const ENDPOINT = {

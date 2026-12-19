@@ -1,8 +1,6 @@
 import { ORCHESTRATION_PROTOCOL_VERSION, WS_METHODS } from "@supaterm/contracts";
-import { describe, it, expect } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 
-import * as Effect from "effect/Effect";
-import * as Persistence from "../src/platform/persistence.ts";
 import * as Story from "../testkit/story/Story.ts";
 
 const { Auth, Commands, Connection, Onboarding } = Story;
@@ -124,15 +122,7 @@ describe("Spec: Pairing and SSH", () => {
       return Story.make({ name: "ssh-mismatched-environment", hosts: [host] })(
         Story.Client.registerBearer(host, { connectionId: "saved", bearerToken: "saved-token" }),
         Story.Client.awaitConnected(host),
-        Story.do("reject any attempt to write the mismatched route", (state) => {
-          state.storage.beforeRegister = () =>
-            Effect.fail(
-              new Persistence.ConnectionPersistenceError({
-                operation: "register-connection",
-                message: "Storage unavailable",
-              }),
-            );
-        }),
+        Connection.injectStorageFault({ hook: "register", message: "Storage unavailable" }),
         Onboarding.configureSsh(host, {
           provision: {
             environmentId: "different-machine",
@@ -146,11 +136,9 @@ describe("Spec: Pairing and SSH", () => {
           includes: ["BearerConnectionTarget"],
           excludes: ["SshConnectionTarget"],
         }),
-        Story.do("only the original bearer route is stored", (state) => {
-          expect([...state.storage.targetsByEnv.values()].flat()).toMatchObject([
-            { connectionId: "saved", environmentId: host.environmentId },
-          ]);
-          expect(state.storage.credentials.get("saved")?.token).toBe("saved-token");
+        Onboarding.expectStorage(host, {
+          onlyConnectionId: "saved",
+          storedBearerToken: "saved-token",
         }),
       );
     },

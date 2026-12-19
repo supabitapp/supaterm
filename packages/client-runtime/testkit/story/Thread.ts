@@ -3,6 +3,7 @@ import {
   MessageId,
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2GetThreadProjectionError,
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2SubscribeThreadInput,
   OrchestrationV2GetTurnItemInput,
@@ -18,7 +19,7 @@ import {
   type OrchestrationV2ThreadStreamItem as OrchestrationV2ThreadStreamItemType,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
-import { expect } from "@effect/vitest";
+import { expect, vi } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -30,7 +31,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import { v2Now, v2Projection, v2ThreadId } from "../../src/state/orchestrationV2TestFixtures.ts";
 import { createEnvironmentThreadDetailAtoms } from "../../src/state/threadDetail.ts";
@@ -125,6 +126,7 @@ interface ThreadExpectSpec {
   readonly sequence?: number;
   readonly minSequence?: number;
   readonly title?: string;
+  readonly projection?: OrchestrationV2ThreadProjection;
   readonly sameProjectionAs?: string;
   readonly history?: Partial<EnvironmentThreadState["history"]>;
   readonly visibleItems?: ReadonlyArray<string>;
@@ -161,6 +163,29 @@ interface PendingHistoryLoad {
   readonly closed: Deferred.Deferred<void>;
 }
 
+type ThreadReader =
+  | "stateAtom"
+  | "threadAtom"
+  | "queuedCountAtom"
+  | "subagentsSourceAtom"
+  | "visibleTurnItemsAtom"
+  | "statusAtom";
+const makeReaderRegistry = () => makeAtomRegistry({ defaultIdleTTL: 60_000, timeoutResolution: 1 });
+
+const makeWarmAtoms = Effect.fn("ThreadStory.makeWarmAtoms")(function* (state: ClientStoryState) {
+  const canLoad = Atom.family((_threadId: ThreadId) => Atom.make(true));
+  const raw = createEnvironmentThreadStateAtoms(yield* makeAtomRuntime(state), (_, threadId) =>
+    canLoad(threadId),
+  );
+  return {
+    canLoad,
+    raw,
+    registry: yield* makeReaderRegistry(),
+    details: createEnvironmentThreadDetailAtoms(raw.stateAtom),
+    mounted: new Map<string, () => void>(),
+  };
+});
+
 const makeBoxContext = Effect.fn("ThreadStory.makeBoxContext")(function* () {
   return {
     subs: undefined as RpcStreamRecorder<OrchestrationV2ThreadStreamItemType> | undefined,
@@ -179,13 +204,7 @@ const makeBoxContext = Effect.fn("ThreadStory.makeBoxContext")(function* () {
     >(),
     savedProjections: new Map<string, OrchestrationV2ThreadProjection>(),
     tasks: new Map<string, Fiber.Fiber<LoadEarlierResult | void, never>>(),
-    warmAtoms: undefined as
-      | {
-          readonly registry: AtomRegistry.AtomRegistry;
-          readonly details: ReturnType<typeof createEnvironmentThreadDetailAtoms>;
-          readonly mounted: Map<ThreadId, () => void>;
-        }
-      | undefined,
+    warmAtoms: undefined as Effect.Success<ReturnType<typeof makeWarmAtoms>> | undefined,
     liveThreads: new Map<
       ThreadId,
       {
@@ -204,6 +223,9 @@ const requireEntry = <T>(value: T | undefined, description: string): T => {
   if (value === undefined) throw new Error(description);
   return value;
 };
+
+const readersFor = (state: ClientStoryState, box: HostRef) =>
+  requireEntry(boxStore.require(state, box).warmAtoms, "Thread readers have not been mounted");
 
 const getOrCreateGate = (ctx: ThreadBoxContext, name: string) => {
   let gate = ctx.gates.get(name);
@@ -339,6 +361,7 @@ const assertThreadExpect = (
 
   const data = () => Option.getOrThrow(cur.data);
   if (spec.title !== undefined) expect(data().thread.title).toBe(spec.title);
+  if (spec.projection !== undefined) expect(data()).toEqual(spec.projection);
   if (spec.sameProjectionAs !== undefined) {
     expect(data()).toBe(
       requireEntry(
@@ -846,40 +869,144 @@ export const Thread = {
       }),
     ),
 
-  mount: (box: HostRef, threadId: ThreadId = THREAD_ID): StoryStep =>
-    doStep(`mount thread ${threadId} on ${box.environmentId}`, (state) =>
+  mount: (
+    box: HostRef,
+    threadId: ThreadId = THREAD_ID,
+    reader: ThreadReader = "stateAtom",
+  ): StoryStep =>
+    doStep(`mount ${reader} for ${threadId} on ${box.environmentId}`, (state) =>
       Effect.gen(function* () {
-        const ctx = yield* boxStore.getOrCreate(state, box);
-        if (ctx.warmAtoms === undefined) {
-          const registry = yield* makeAtomRegistry({
-            defaultIdleTTL: 60_000,
-            timeoutResolution: 1,
-          });
-          const raw = createEnvironmentThreadStateAtoms(yield* makeAtomRuntime(state));
-          ctx.warmAtoms = {
-            registry,
-            details: createEnvironmentThreadDetailAtoms(raw.stateAtom),
-            mounted: new Map(),
-          };
-        }
-        const atom = ctx.warmAtoms.details.stateAtom({
-          environmentId: box.environmentId,
-          threadId,
-        });
-        ctx.warmAtoms.mounted.set(threadId, ctx.warmAtoms.registry.mount(atom));
+        const ctx = boxStore.require(state, box);
+        const readers = (ctx.warmAtoms ??= yield* makeWarmAtoms(state));
+        const atom = readers.details[reader]({ environmentId: box.environmentId, threadId });
+        readers.mounted.set(`${threadId}:${reader}`, readers.registry.mount<unknown>(atom));
       }),
     ),
 
-  unmount: (box: HostRef, threadId: ThreadId = THREAD_ID): StoryStep =>
-    doStep(`unmount thread ${threadId} on ${box.environmentId}`, (state) => {
-      const ctx = boxStore.require(state, box);
+  unmount: (
+    box: HostRef,
+    threadId: ThreadId = THREAD_ID,
+    reader: ThreadReader = "stateAtom",
+  ): StoryStep =>
+    doStep(`unmount ${reader} for ${threadId} on ${box.environmentId}`, (state) => {
+      const { mounted } = readersFor(state, box);
+      const key = `${threadId}:${reader}`;
       const unmount = requireEntry(
-        ctx.warmAtoms?.mounted.get(threadId),
-        `Thread '${threadId}' on '${box.environmentId}' is not mounted`,
+        mounted.get(key),
+        `Reader '${key}' on '${box.environmentId}' is not mounted`,
       );
-      ctx.warmAtoms?.mounted.delete(threadId);
+      mounted.delete(key);
       unmount();
     }),
+
+  setCanLoad: (box: HostRef, threadId: ThreadId, allowed: boolean): StoryStep =>
+    doStep(`set canLoad to ${allowed} for ${threadId}`, (state) =>
+      Effect.gen(function* () {
+        const ctx = boxStore.require(state, box);
+        const { registry, canLoad } = (ctx.warmAtoms ??= yield* makeWarmAtoms(state));
+        registry.set(canLoad(threadId), allowed);
+      }),
+    ),
+
+  awaitReaderIdle: (box: HostRef, threadId: ThreadId): StoryStep =>
+    doStep(`wait for ${threadId} readers to settle`, (state) => {
+      const { registry, raw } = readersFor(state, box);
+      return awaitAtom(
+        registry,
+        raw.stateAtom(box.environmentId, threadId),
+        (result) => AsyncResult.isSuccess(result) && !result.waiting,
+      ).pipe(Effect.asVoid);
+    }),
+
+  collectRawAtom: (box: HostRef, threadId: ThreadId): StoryStep =>
+    doStep(`simulate collection of the raw atom for ${threadId}`, (state) =>
+      Effect.gen(function* () {
+        const raw = readersFor(state, box).raw.stateAtom(box.environmentId, threadId);
+        const deref = WeakRef.prototype.deref;
+        const spy = vi.spyOn(WeakRef.prototype, "deref").mockImplementation(function (
+          this: WeakRef<object>,
+        ) {
+          const value = deref.call(this);
+          return value === raw ? undefined : value;
+        });
+        yield* Effect.addFinalizer(() => Effect.sync(() => spy.mockRestore()));
+      }),
+    ),
+
+  replaceRegistry: (box: HostRef): StoryStep =>
+    doStep(`open a new registry for ${box.environmentId}`, (state) =>
+      Effect.gen(function* () {
+        const readers = readersFor(state, box);
+        expect(readers.mounted.size).toBe(0);
+        readers.registry = yield* makeReaderRegistry();
+      }),
+    ),
+
+  rejectMissing: (box: HostRef, threadId: ThreadId): StoryStep =>
+    doStep(`reject subscription for missing thread ${threadId}`, (state) => {
+      const { socket, request } = requireSub(state, box);
+      socket.sendExitFail(
+        request.id,
+        new OrchestrationV2GetThreadProjectionError({ threadId, message: "Thread not found" }),
+      );
+    }),
+
+  replayMessages: (box: HostRef, threadId: ThreadId, batchSize: number): StoryStep =>
+    doStep(`replay message updates in batches of ${batchSize} on ${threadId}`, (state) =>
+      Effect.gen(function* () {
+        const { registry, details } = readersFor(state, box);
+        const atom = details.stateAtom({ environmentId: box.environmentId, threadId });
+        const projection = Option.getOrThrow(registry.get(atom).data);
+        const first = requireSub(state, box);
+        const rpcStreamBufferSize = 16;
+        const messages = Atom.map(atom, (value) => Option.getOrNull(value.data)?.messages);
+        let updates = 0;
+        const unsubscribe = registry.subscribe(messages, () => updates++);
+        const awaitText = (text: string) =>
+          awaitAtom(registry, messages, (value) => value?.[0]?.text === text);
+        const messageEvent = (
+          sequence: number,
+          id: string,
+          text: string,
+        ): OrchestrationV2ThreadStreamItem => ({
+          kind: "event",
+          sequence,
+          event: {
+            id: EventId.make(id),
+            type: "message.updated",
+            threadId,
+            occurredAt: projection.thread.createdAt,
+            payload: {
+              id: MessageId.make("replayed-message"),
+              threadId,
+              runId: null,
+              nodeId: null,
+              role: "assistant",
+              text,
+              streaming: true,
+              attachments: [],
+              createdBy: "agent",
+              creationSource: "provider",
+              createdAt: projection.thread.createdAt,
+              updatedAt: projection.thread.createdAt,
+            },
+          },
+        });
+        const events = Array.from({ length: 500 }, (_, index) =>
+          messageEvent(8 + index, `replay-${index}`, `${index},`),
+        );
+        for (let offset = 0; offset < events.length; offset += batchSize) {
+          first.send(...events.slice(offset, offset + batchSize));
+          yield* awaitText(`${Math.min(offset + batchSize, events.length) - 1},`);
+        }
+        first.send(events[499]!, events[0]!, messageEvent(508, "replay-tail", "tail,"));
+        yield* awaitText("tail,");
+        unsubscribe();
+        expect(updates).toBe(
+          Math.ceil(events.length / Math.min(batchSize, rpcStreamBufferSize)) + 1,
+        );
+      }),
+    ),
 
   openLive: (box: HostRef, threadId: ThreadId = THREAD_ID): StoryStep =>
     doStep(`open live thread ${threadId} on ${box.environmentId}`, (state) =>

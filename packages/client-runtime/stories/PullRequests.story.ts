@@ -110,21 +110,21 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
     );
 
     it.effect.each([
-      { originPins: true, alternatePins: undefined, head: "reviewed-head", destination: "origin" },
+      { originPins: true, alternatePins: "absent", head: "reviewed-head", destination: "origin" },
       {
         originPins: "omitted",
-        alternatePins: undefined,
+        alternatePins: "absent",
         head: "reviewed-head",
         destination: "blocked",
       },
       { originPins: true, alternatePins: "omitted", head: "reviewed-head", destination: "origin" },
       {
         originPins: false,
-        alternatePins: undefined,
+        alternatePins: "absent",
         head: "reviewed-head",
         destination: "blocked",
       },
-      { originPins: false, alternatePins: undefined, head: undefined, destination: "origin" },
+      { originPins: false, alternatePins: "absent", head: undefined, destination: "origin" },
       { originPins: true, alternatePins: false, head: "reviewed-head", destination: "origin" },
       { originPins: true, alternatePins: true, head: "reviewed-head", destination: "local" },
     ])(
@@ -141,7 +141,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
             typeof alternatePins === "boolean" ? { pullRequestReviewHeadPin: alternatePins } : {},
         });
         return Story.make({ name: "pr-review-pins", hosts: [origin, local] })(
-          ...(alternatePins === undefined ? connectOrigin() : connectRoutingPair()),
+          ...(alternatePins === "absent" ? connectOrigin() : connectRoutingPair()),
           PullRequests.openClient(),
           PullRequests.submitReview(
             origin,
@@ -152,7 +152,7 @@ describe("Spec: Pull Requests Routing, Mutations, Optimistic State, Persistence,
               comments: [],
               ...(head === undefined ? {} : { expectedHeadSha: head }),
             },
-            destination === "blocked",
+            destination === "blocked" ? { expect: "blocked" } : undefined,
           ),
           PullRequests.expectReviews(origin, destination === "origin" ? [head] : []),
           PullRequests.expectReviews(local, destination === "local" ? [head] : []),

@@ -1,6 +1,3 @@
-import * as ConnectionLayer from "./layer.ts";
-import * as Socket from "effect/socket/Socket";
-import { makeFakePlatform, type FakePlatform } from "../../testkit/FakePlatform.ts";
 import {
   AuthStandardClientScopes,
   DEFAULT_IROH_RELAY_URLS,
@@ -17,11 +14,18 @@ import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import { buildPairingUrl } from "@supaterm/shared/remote";
+import * as Fiber from "effect/Fiber";
 
+import {
+  layerWithoutSockets,
+  makeFakePlatform,
+  type FakePlatform,
+} from "../../testkit/FakePlatform.ts";
 import { RelayGateway, layer as layerRelayGateway } from "../relay/gateway.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
+import * as ConnectionLayer from "./layer.ts";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
@@ -43,7 +47,6 @@ import {
 import * as EnvironmentRegistry from "./registry.ts";
 import { ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
 import { connectionRoutes, entryWithRoutes, routeHttpBaseUrl } from "./routes.ts";
-import * as Fiber from "effect/Fiber";
 
 const layerClientPresentation = Layer.succeed(
   ClientCapabilities.ClientPresentation,
@@ -294,11 +297,7 @@ function pairingLayer(
 ) {
   return ConnectionLayer.layer.pipe(
     Layer.provideMerge(
-      Layer.mergeAll(
-        platform.makeLayer(),
-        layerRoutedHttp(calls, servers),
-        Socket.layerWebSocketConstructorGlobal,
-      ),
+      Layer.mergeAll(platform.makeLayer(), layerRoutedHttp(calls, servers), layerWithoutSockets),
     ),
   );
 }

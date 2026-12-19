@@ -1,6 +1,4 @@
 import * as TestClock from "effect/testing/TestClock";
-import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
-import { RelayGateway } from "../relay/gateway.ts";
 import {
   type DesktopSshEnvironmentTarget,
   EnvironmentId,
@@ -17,13 +15,24 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Queue from "effect/Queue";
-import { connectionRoutes, isLearned } from "./routes.ts";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
 
+import { makeFakePlatform } from "../../testkit/FakePlatform.ts";
+import { RelayGateway } from "../relay/gateway.ts";
+import * as Persistence from "../platform/persistence.ts";
+import {
+  ConnectionCatalogDocument,
+  EMPTY_CONNECTION_CATALOG_DOCUMENT,
+  setConnectionLabelInCatalog,
+  setRoutesInCatalog,
+} from "../platform/storageDocument.ts";
+import * as RpcSession from "../rpc/session.ts";
+import { v2ShellSnapshot } from "../state/orchestrationV2TestFixtures.ts";
+import { connectionRoutes, isLearned } from "./routes.ts";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
@@ -44,18 +53,9 @@ import {
   type PreparedConnection,
   type SupervisorConnectionState,
 } from "./model.ts";
-import * as Persistence from "../platform/persistence.ts";
-import {
-  ConnectionCatalogDocument,
-  EMPTY_CONNECTION_CATALOG_DOCUMENT,
-  setConnectionLabelInCatalog,
-  setRoutesInCatalog,
-} from "../platform/storageDocument.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import { PullRequestRoutingPermissions } from "./pullRequestRoutingPermissions.ts";
-import * as RpcSession from "../rpc/session.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
-import { v2ShellSnapshot } from "../state/orchestrationV2TestFixtures.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
