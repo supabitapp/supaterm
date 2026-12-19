@@ -4205,8 +4205,13 @@ export async function restoreComposerHandoffFiles(
 
 /** Moves unsent drafts to the thread a move continues as; see `subscribeMovedThreadDrafts`. */
 export function subscribeMovedComposerDrafts(
-  input: Omit<Parameters<typeof subscribeMovedThreadDrafts>[0], "draftKeysAtom" | "move">,
+  input: Omit<Parameters<typeof subscribeMovedThreadDrafts>[0], "draftKeysAtom" | "move"> & {
+    readonly readFile: (file: UploadedComposerDraftFile, signal: AbortSignal) => Promise<File>;
+  },
 ): () => void {
+  const controller = new AbortController();
+  const restoring = new Set<string>();
+  const failed = new WeakSet<ComposerFileAttachment>();
   const readDraftKeys = () => [
     ...new Set([
       ...Object.entries(composerDraftStore.getState().draftsByThreadKey).flatMap(([key, draft]) =>
@@ -4225,18 +4230,34 @@ export function subscribeMovedComposerDrafts(
     move: (from, to) => {
       if (!canMoveComposerDraft(from) || hasPendingKeys(composerTargetKey(to))) return;
       const state = composerDraftStore.getState();
-      if (
-        composerDraftHasUserContent(state.getComposerDraft(to)) ||
-        state
-          .getComposerDraft(from)
-          ?.files.some((file) => needsHandoffFileBytes(file, to.environmentId))
-      )
+      if (composerDraftHasUserContent(state.getComposerDraft(to))) return;
+      const upload = state
+        .getComposerDraft(from)
+        ?.files.find((file) => needsHandoffFileBytes(file, to.environmentId));
+      if (upload) {
+        const key = scopedThreadKey(from);
+        if (restoring.has(key) || failed.has(upload)) return;
+        restoring.add(key);
+        void restoreComposerHandoffFiles(
+          from,
+          to.environmentId,
+          (file) => input.readFile(file, controller.signal),
+          controller.signal,
+        )
+          .catch((error) => {
+            if (controller.signal.aborted) return;
+            failed.add(upload);
+            console.warn("Could not restore files for a moved draft.", error);
+          })
+          .finally(() => restoring.delete(key));
         return;
+      }
       state.moveComposerContent(from, to);
       movePreparingComposerImagesToThread(composerTargetKey(from), to);
     },
   });
   return () => {
+    controller.abort();
     unsubscribeMoves();
     unsubscribePreparing();
     unsubscribeDrafts();

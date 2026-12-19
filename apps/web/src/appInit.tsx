@@ -50,6 +50,7 @@ import { getRouter, type AppRouter } from "./router";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { environmentShell } from "./state/shell";
+import { readHandoffFile } from "./state/threadHandoff";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
@@ -291,6 +292,7 @@ export function startAppServices(): AppRouter {
   });
   subscribeMovedComposerDrafts({
     registry: appAtomRegistry,
+    readFile: (file, signal) => readHandoffFile(appAtomRegistry, file, signal),
     threadShellAtom: environmentThreadShells.quietThreadShellAtom,
     threadRefsAtom: environmentThreadShells.threadRefsAtom,
     catalogValueAtom: environmentCatalog.catalogValueAtom,

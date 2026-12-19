@@ -6,7 +6,9 @@ import { createThreadHandoffEnvironmentAtoms } from "@supaterm/client-runtime/st
 import { awaitAtomResult } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { msg } from "gt-react";
 
 import { createThreadDialog } from "../components/chat/threadOverlayRetention";
@@ -19,7 +21,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { assetEnvironment } from "./assets";
 import { environmentPresentations } from "./presentation";
-import { readPreparedConnection } from "./session";
+import { environmentSession } from "./session";
 
 export const REMOVE_PASTED_KEYS_BEFORE_HANDOFF = msg(
   "Remove pasted keys from the draft before moving this thread.",
@@ -27,14 +29,26 @@ export const REMOVE_PASTED_KEYS_BEFORE_HANDOFF = msg(
 
 const commands = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
 
-async function readHandoffFile(
+export async function readHandoffFile(
   registry: AtomRegistry.AtomRegistry,
   file: UploadedComposerDraftFile,
   signal: AbortSignal,
 ): Promise<File> {
   const environmentId = file.uploadEnvironmentId;
   const failure = translatableError(msg`Could not restore attachment: ${{ name: file.name }}`);
-  const connection = readPreparedConnection(environmentId);
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
+  const connection = await Effect.runPromise(
+    AtomRegistry.toStream(
+      registry,
+      environmentSession.preparedConnectionValueAtom(environmentId),
+    ).pipe(
+      Stream.filter(Option.isSome),
+      Stream.runHead,
+      Effect.map(Option.flatten),
+      Effect.map(Option.getOrNull),
+    ),
+    { signal: deadline },
+  ).catch(() => null);
   if (!connection) throw failure;
 
   const asset = await Effect.runPromise(
@@ -45,14 +59,12 @@ async function readHandoffFile(
         input: { resource: { _tag: "attachment", attachmentId: file.uploadedAttachmentId } },
       }),
     ),
-    { signal },
+    { signal: deadline },
   ).catch(() => null);
   const url = asset && resolveAssetUrl(connection.httpBaseUrl, asset.relativeUrl);
   if (!url) throw failure;
 
-  const blob = await fetch(url, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
-  })
+  const blob = await fetch(url, { signal: deadline })
     .then((response) => (response.ok ? response.blob() : null))
     .catch(() => null);
   if (!blob || blob.size !== file.sizeBytes) throw failure;

@@ -1400,7 +1400,10 @@ function draftPromotionHarness() {
   };
 }
 
-function movedDraftHarness() {
+function movedDraftHarness(
+  readFile: Parameters<typeof subscribeMovedComposerDrafts>[0]["readFile"] = () =>
+    Promise.reject(new Error("Unexpected file read")),
+) {
   const here = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("thread-moving"));
   const there = scopeThreadRef(EnvironmentId.make("environment-there"), ThreadId.make("moved"));
   type Shell = Pick<EnvironmentThreadShell, "handoff">;
@@ -1416,6 +1419,7 @@ function movedDraftHarness() {
   onTestFinished(
     subscribeMovedComposerDrafts({
       registry,
+      readFile,
       threadRefsAtom: Atom.make<ReadonlyArray<ScopedThreadRef>>([here]),
       threadShellAtom: () => shellAtom,
       catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
@@ -1465,52 +1469,64 @@ it("takes an unsent draft and its preparing images along when its thread moves",
   expect(store.getComposerDraft(there)?.prompt).toBe("Ready to move");
 });
 
-it("preserves reference-only draft files on failure and carries their restored bytes on handoff", async () => {
-  resetComposerDraftStore();
-  const { here, there, depart } = movedDraftHarness();
-  const store = useComposerDraftStore.getState();
-  const file = makeFile("report");
-  const uploaded = {
-    ...file,
-    file: null,
-    uploadEnvironmentId: here.environmentId,
-    uploadedAttachmentId: "source-report",
-  };
-  store.setPrompt(here, "Review this report");
-  store.addFiles(here, [uploaded]);
-  const original = store.getComposerDraft(here);
-  const signal = new AbortController().signal;
+it.each([false, true])(
+  "recovers uploaded files after departure with a concurrent destination edit (%s)",
+  async (edited) => {
+    resetComposerDraftStore();
+    const download = Promise.withResolvers<File>();
+    const readFile = vi.fn(() => download.promise);
+    const { here, there, depart } = movedDraftHarness(readFile);
+    const store = useComposerDraftStore.getState();
+    const file = makeFile("report");
+    const uploaded = {
+      ...file,
+      file: null,
+      uploadEnvironmentId: here.environmentId,
+      uploadedAttachmentId: "source-report",
+    };
+    store.setPrompt(here, "Review this report");
+    store.addFiles(here, [uploaded]);
+    const original = store.getComposerDraft(here);
+    const signal = new AbortController().signal;
 
-  await expect(
-    restoreComposerHandoffFiles(
-      here,
-      there.environmentId,
-      async () => {
-        throw new Error("Download unavailable");
-      },
-      signal,
-    ),
-  ).rejects.toThrow("Download unavailable");
-  expect(store.getComposerDraft(here)).toEqual(original);
+    await expect(
+      restoreComposerHandoffFiles(
+        here,
+        there.environmentId,
+        async () => {
+          throw new Error("Download unavailable");
+        },
+        signal,
+      ),
+    ).rejects.toThrow("Download unavailable");
+    expect(store.getComposerDraft(here)).toEqual(original);
 
-  depart();
-  expect(store.getComposerDraft(here)).toEqual(original);
-  expect(store.getComposerDraft(there)).toBeNull();
+    depart();
+    expect(store.getComposerDraft(here)).toEqual(original);
+    expect(store.getComposerDraft(there)).toBeNull();
 
-  await restoreComposerHandoffFiles(
-    here,
-    there.environmentId,
-    async (source) => {
-      expect(source).toEqual(uploaded);
-      return file.file!;
-    },
-    signal,
-  );
-
-  expect(store.getComposerDraft(here)).toBeNull();
-  expect(store.getComposerDraft(there)?.files).toEqual([file]);
-  expect(store.getComposerDraft(there)?.prompt).toBe(original?.prompt);
-});
+    expect(readFile).toHaveBeenCalledWith(uploaded, expect.any(AbortSignal));
+    if (edited) store.setPrompt(there, "Keep my destination edit");
+    store.setPrompt(here, "Review the revised report");
+    const restored = Promise.withResolvers<void>();
+    onTestFinished(
+      useComposerDraftStore.subscribe((state) => {
+        if (state.getComposerDraft(edited ? here : there)?.files[0]?.file) restored.resolve();
+      }),
+    );
+    download.resolve(file.file!);
+    await restored.promise;
+    if (edited) {
+      expect(store.getComposerDraft(there)?.prompt).toBe("Keep my destination edit");
+      expect(store.getComposerDraft(here)?.prompt).toBe("Review the revised report");
+      store.clearComposerPromptAndImages(there);
+    }
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(store.getComposerDraft(here)).toBeNull();
+    expect(store.getComposerDraft(there)?.files).toEqual([file]);
+    expect(store.getComposerDraft(there)?.prompt).toBe("Review the revised report");
+  },
+);
 
 describe("composerDraftStore draft promotion", () => {
   const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-promotion"));
