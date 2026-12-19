@@ -1059,6 +1059,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@anaarsonist/ruido':
+        specifier: 0.1.0
+        version: 0.1.0(@types/react@19.3.0)(react@19.3.0)
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1212,9 +1215,6 @@ importers:
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
-      cuelume:
-        specifier: 0.2.8
-        version: 0.2.8
       culori:
         specifier: ^4.0.2
         version: 4.0.2
@@ -2684,6 +2684,18 @@ packages:
   '@ai-sdk/provider@4.0.39':
     resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
     engines: {node: '>=22'}
+
+  '@anaarsonist/ruido@0.1.0':
+    resolution: {integrity: sha512-9b3N2JksSKnSdfgqp7lT1OaDrxqXy6OKUMHD7mdnegLF+6mitNWP2G3E/lCCd4ZZDL9D09/bA2XFhtcj20nSCg==}
+    peerDependencies:
+      '@types/react': '*'
+      react: '>=18'
+      vue: '>=3'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      vue:
+        optional: true
 
   '@anthropic-ai/claude-agent-sdk@0.3.321':
     resolution: {integrity: sha512-Smer/h/jQLTtT+l4sxaAUwZq7wif/9RzzuqltS5Gy+kAFo/iP89H7JHa8avhVT0xGkPBvBD/1Bbdg3pcArhQcw==}
@@ -8442,9 +8454,6 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
-  cuelume@0.2.8:
-    resolution: {integrity: sha512-jnwAdMMUK4emaUWRd9l2RjpfixAMFOFrVkjoVK59FIfk7D3Vuvt+vBBJvU/J+2EiXrDlduialwDKJZorS5Nxqg==}
-
   culori@4.0.2:
     resolution: {integrity: sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
@@ -12957,6 +12966,12 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
       json-schema: 0.4.0
+
+  '@anaarsonist/ruido@0.1.0(@types/react@19.3.0)(react@19.3.0)':
+    dependencies:
+      '@types/react': 19.3.0
+    optionalDependencies:
+      react: 19.3.0
 
   '@anthropic-ai/claude-agent-sdk@0.3.321(@anthropic-ai/sdk@0.93.0(zod@4.6.5))(@modelcontextprotocol/sdk@1.32.2(supports-color@8.1.1)(zod@4.6.5))(zod@4.6.5)':
     dependencies:
@@ -18529,8 +18544,6 @@ snapshots:
       css-tree: 2.2.1
 
   csstype@3.2.3: {}
-
-  cuelume@0.2.8: {}
 
   culori@4.0.2: {}
 

@@ -149,6 +149,7 @@ minimumReleaseAgeExclude:
   - vite-plus@1.9.0
   - knip@6.53.0
   - agent-device@0.22.0
+  - "@anaarsonist/ruido@0.1.0"
 
 overrides:
   "@e2e-dev/mobile@0.12.6>agent-device": 0.22.0
