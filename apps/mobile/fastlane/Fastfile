@@ -22,6 +22,11 @@ def find_ios_store_app(identifier = "com.supaterm.mobile")
   app
 end
 
+def write_live_tag(version)
+  return unless version.to_s.match?(/\A\d+\.\d+\.\d+\z/)
+  File.open(required_store_env("GITHUB_OUTPUT"), "a") { |file| file.puts "tag=v#{version}" }
+end
+
 def review_notes(qr_attached:)
   qr_instructions = qr_attached ? File.read(File.expand_path("review-notes-qr.txt", __dir__)) : ""
   File.read(File.expand_path("review-notes.txt", __dir__))
@@ -176,6 +181,12 @@ platform :ios do
     )
   end
 
+  desc "Read the version distributed on the App Store"
+  lane :live_version do
+    store_api_key
+    write_live_tag(find_ios_store_app.get_live_app_store_version(platform: "IOS")&.version_string)
+  end
+
   desc "Warn if another iOS version is in review or waiting for release"
   lane :review_status do
     store_api_key
@@ -275,6 +286,17 @@ platform :ios do
 end
 
 platform :android do
+  desc "Read the published version on the Google Play production track"
+  lane :live_version do
+    require "supply"
+    client = Supply::Client.make_from_config(params: {json_key: required_store_env("GOOGLE_PLAY_JSON_KEY_PATH")})
+    releases = client.list_track_release_summaries(required_store_env("MOBILE_APPLICATION_ID"), "production")
+    live = releases.select do |release|
+      release.release_lifecycle_state == "RELEASE_LIFECYCLE_STATE_PUBLISHED" && !Array(release.active_artifacts).empty?
+    end.max_by { |release| release.active_artifacts.map(&:version_code).max }
+    write_live_tag(live&.release_name)
+  end
+
   desc "Upload screenshots and promote the exact internal build to production review"
   lane :review do
     identifier = required_store_env("MOBILE_APPLICATION_ID")
