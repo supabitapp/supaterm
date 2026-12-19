@@ -49,6 +49,16 @@ import {
 } from "../lib/enrichedLinkPresentation";
 import { useGT } from "gt-react-native";
 
+// Leading, then the space below, for h1 to h6.
+const HEADING_RHYTHM = [
+  [1.25, 8],
+  [1.3, 8],
+  [1.35, 6],
+  [1.4, 4],
+  [1.4, 4],
+  [1.4, 4],
+] as const;
+
 function enrichedStyle(
   style: SelectableMarkdownTextProps["textStyle"],
   dark: boolean,
@@ -73,14 +83,18 @@ function enrichedStyle(
   };
   const heading = (level: number) => {
     const fontSize = style.headingFontSizes?.[level - 1] ?? style.fontSize * (1.6 - level * 0.1);
+    const [leading, below] = HEADING_RHYTHM[level - 1]!;
     return {
       ...body,
-      color: style.strongColor,
+      color: level > 4 ? style.mutedColor : style.strongColor,
       fontFamily: style.headingFontFamily,
       fontWeight: "bold",
       fontSize,
-      lineHeight: fontSize * 1.35,
-      marginTop: 8,
+      lineHeight: fontSize * leading,
+      // 16 above on both: iOS collapses this into the margin of the block above. Android adds it
+      // to that block's 8, and applies it to a message's first block too, so it stays small there.
+      marginTop: Platform.OS === "android" ? 8 : 16,
+      marginBottom: below,
     };
   };
   return {
@@ -145,7 +159,6 @@ function enrichedStyle(
     },
     blockquote: {
       ...body,
-      color: style.mutedColor,
       backgroundColor: "transparent",
       borderColor: style.quoteMarkerColor,
       borderWidth: 2,
@@ -157,13 +170,14 @@ function enrichedStyle(
       markerColor: style.mutedColor,
       // The bullet is centred on the gap's edge and scales with the system text size; the gap must too.
       gapWidth: 12 * fontScale,
+      itemSpacing: 4,
     },
-    thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 8 },
+    thematicBreak: { color: style.dividerColor, height: 1, marginTop: 16, marginBottom: 16 },
     table: {
       ...body,
       ...block,
-      headerTextColor: style.strongColor,
-      headerBackgroundColor: style.codeBlockBackgroundColor,
+      headerTextColor: style.mutedColor,
+      headerBackgroundColor: "transparent",
       rowEvenBackgroundColor: "transparent",
       rowOddBackgroundColor: "transparent",
       cellPaddingHorizontal: 10,

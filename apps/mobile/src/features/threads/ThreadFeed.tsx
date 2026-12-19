@@ -196,7 +196,11 @@ import { MARKDOWN_IMAGE_MAX_WIDTH, resolveMarkdownImageDisplaySize } from "./mar
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { inlineFilePreviewKind, isPdfFile } from "../../lib/filePreview";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
-import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
+import {
+  flattenThemeColor,
+  themeColorWithAlpha,
+  themeColorWithContrast,
+} from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import Animated, {
@@ -1705,6 +1709,12 @@ function useMarkdownStyles(): MarkdownStyleSets {
   const markdownUserCodeText = theme["--color-md-user-code-text"];
   const markdownUserInlineCodeText = theme["--color-user-bubble-foreground-muted"];
   const markdownUserFenceBg = theme["--color-md-user-fence-bg"];
+  // Rules and markers take the bubble's own ink, thinned, so they hold on any themed bubble.
+  const userBubbleInk = (alpha: number) =>
+    flattenThemeColor(
+      themeColorWithAlpha(markdownUserBodyColor, alpha),
+      theme["--color-user-bubble"],
+    );
   const regularFontFamily = fontFamilies.regular;
   const boldFontFamily = fontFamilies.bold;
 
@@ -1713,15 +1723,15 @@ function useMarkdownStyles(): MarkdownStyleSets {
       nativeTextStyle: {
         color: markdownUserBodyColor,
         strongColor: markdownUserBodyColor,
-        mutedColor: markdownUserBodyColor,
+        mutedColor: userBubbleInk(0.78),
         linkColor: themeColorWithContrast(markdownLinkColor, theme["--color-user-bubble"]),
         inlineCodeColor: markdownUserInlineCodeText,
         codeColor: markdownUserCodeText,
         codeBackgroundColor: markdownUserCodeBg,
         codeBlockBackgroundColor: markdownUserFenceBg,
         fileTextColor: markdownUserBodyColor,
-        quoteMarkerColor: markdownUserBodyColor,
-        dividerColor: markdownUserBodyColor,
+        quoteMarkerColor: userBubbleInk(0.35),
+        dividerColor: userBubbleInk(0.18),
         contextChipBorderColor,
         fontSize: nativeMarkdownTypography.fontSize,
         lineHeight: nativeMarkdownTypography.lineHeight,
@@ -1736,7 +1746,7 @@ function useMarkdownStyles(): MarkdownStyleSets {
       nativeTextStyle: {
         color: markdownBodyColor,
         strongColor: markdownStrongColor,
-        mutedColor: markdownBodyColor,
+        mutedColor: theme["--color-foreground-secondary"],
         linkColor: markdownLinkColor,
         inlineCodeColor: markdownInlineCodeText,
         codeColor: markdownCodeText,

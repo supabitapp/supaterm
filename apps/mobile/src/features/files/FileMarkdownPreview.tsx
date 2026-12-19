@@ -70,7 +70,7 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
     nativeTextStyle: {
       color: body,
       strongColor: strong,
-      mutedColor: body,
+      mutedColor: theme["--color-foreground-secondary"],
       linkColor: link,
       inlineCodeColor: codeText,
       codeColor: codeText,
