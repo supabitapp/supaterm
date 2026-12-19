@@ -232,7 +232,10 @@ export function isAutoMarkDoneCandidate(
   nowMs: number,
 ): boolean {
   if (thread.archivedAt !== null || thread.doneOverride === "done") return false;
-  if (thread.doneOverride === "active" && (thread.snoozedAt == null || !isSnoozed(thread, nowMs))) {
+  if (
+    thread.doneOverride === "active" &&
+    (thread.snoozedAt == null || !ProjectionStore.isSnoozed(thread, nowMs))
+  ) {
     return false;
   }
   if (thread.pinnedAt != null || thread.autoMarkDoneDisabledAt != null) return false;
@@ -301,7 +304,7 @@ export function resolveAutoMarkDoneAt(input: {
   // Snooze defers inactivity marking only; a finished pull request still marks the thread done.
   if (ProjectionStore.isSnoozed(thread, input.nowMs)) return null;
   const hasOpenPullRequest =
-    hasOpenLink ||
+    hasUnfinishedLink ||
     (pullRequest === null
       ? thread.linkedPullRequest != null || thread.branchPullRequest != null
       : pullRequest.state === "open");

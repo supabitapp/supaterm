@@ -2773,18 +2773,15 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
     rowIndex: index,
     userText: `Prompt ${index + 1}`,
     assistantText: null,
+    pin: null,
   }));
-  const ref = createRef<{
-    setCurrentIndex(index: number | null): void;
-    setAtEnd(atEnd: boolean): void;
-    step(direction: "previous" | "next"): boolean;
-  }>();
+  const position = createTimelineMinimapPosition();
   await using screen = await render(
     <div style={{ position: "relative", height: "240px", width: "200px" }}>
       <TimelineMinimap
-        ref={ref}
-        hasPersistentGutter
-        hitStrip={{ left: 0, width: 24 }}
+        gutter={56}
+        position={position}
+        onStep={vi.fn()}
         items={items}
         stripMap={new Map()}
         onWheel={() => {}}
@@ -2796,7 +2793,7 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
   const button = screen.container.querySelector<HTMLButtonElement>(
     'button[aria-label^="Jump to message"]',
   )!;
-  await act(() => ref.current?.setCurrentIndex(2));
+  await act(() => position.setState({ currentIndex: 2 }));
   await act(() => button.focus());
   // The accessibility API dispatches activation with no pointer coordinates.
   await act(() => button.click());

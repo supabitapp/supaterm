@@ -18291,10 +18291,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchThreadVisit(command, events);
         break;
       case "thread.auto-mark-done": {
-        // Automatic completion: the sweep evaluated a shell snapshot,
-        // so re-check against the live thread before marking it as done. Any change
-        // after the snapshot — or any explicit override, including the
-        // reopen button's "active" — wins over the sweep.
         const thread = yield* projectionStore
           .getThread(command.threadId)
           .pipe(

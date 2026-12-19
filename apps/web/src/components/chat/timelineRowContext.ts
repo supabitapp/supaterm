@@ -5,7 +5,6 @@ import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
 import type { WorkGroupScrollAnchor, MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type {
   ScopedThreadRef,
-  ServerProviderSkill,
   EnvironmentId,
   MessageId,
   RunId,

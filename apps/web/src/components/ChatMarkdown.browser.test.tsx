@@ -3,7 +3,7 @@ import { splitMarkdown } from "@supaterm/shared/markdownChunks";
 import { AsyncResult } from "effect/reactivity";
 import { type ReactElement } from "react";
 import { createPortal } from "react-dom";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi, onTestFinished } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
@@ -901,7 +901,6 @@ describe("ChatMarkdown skill mentions", () => {
             displayName: "Review",
             description: "Reviews the current branch.",
             path: "/skills/review/SKILL.md",
-            enabled: true,
           },
         ],
       },

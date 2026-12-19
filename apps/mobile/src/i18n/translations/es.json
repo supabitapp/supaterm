@@ -7200,11 +7200,14 @@
   "c153f5c952ec25fd": [["count"], " máquinas necesitan atención"],
   "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
   "a7bebb258ce00a08": [["count"], " máquinas casi no tienen espacio en disco"],
+  "5941295d99a5750d": ["Esperas de E/S de disco en ", ["count"], " equipos"],
   "363c45212a7c270b": [["count"], " máquinas están sobrecargadas"],
   "a5f1381358ff85c4": "Poca memoria",
   "17cd422cc04c96ad": [["name"], " tiene poca memoria"],
   "73c1c19ec2b2398d": "Casi sin espacio en disco",
   "ac73cf5a2fe2e009": [["name"], " casi no tiene espacio en disco"],
+  "761dcc4ab9495a43": "Esperas de E/S de disco",
+  "7a223883fd320bba": ["Esperas de E/S de disco en ", ["name"]],
   "d931ea4a823c5243": "Equipo sobrecargado",
   "20de429f218cecde": [["name"], " está sobrecargado"],
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
@@ -7214,6 +7217,8 @@
     ["free"],
     " donde Supaterm guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
   ],
+  "a2ef71d438eccb33": "Algunas tareas esperan a que se libere una CPU.",
+  "17fa2f20e4ca5c3f": "Algunas tareas esperan a que finalicen las lecturas o escrituras en disco.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -8447,6 +8452,10 @@
   "bfafbe8a8ebfd36d": ["Copiar la rama base ", ["branch"]],
   "740484ce384a4e99": ["Copiar la rama head ", ["branch"]],
   "aab252b6f21fd9e3": "Editar",
+  "21143872c444ccc5": "No se pudieron cargar los artefactos",
+  "3a72b1fe5eb40903": "No hay artefactos para esta revisión",
+  "8a1f9bbe21d7c3c8": "Anterior",
+  "8bbbe76fb972b32d": "Siguiente",
   "6c9068d271f17f91": [
     "¿Eliminar ",
     ["branch"],
@@ -8471,6 +8480,7 @@
   "7d0b5223ec4c79e0": "Vuelve a conectarte para eliminar esta rama.",
   "81e88eb7eb09297d": [["repository"], " · Sin conexión"],
   "d87f14c8d9a1e099": "Resumen",
+  "bbb056dfb2f5537f": "Artefactos",
   "1fbb9b3b758e0d32": "Guía",
   "129a5cce3c991555": "Ninguna actividad coincide con estos filtros.",
   "eee7d2e73ea2c1eb": [

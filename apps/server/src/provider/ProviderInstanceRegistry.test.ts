@@ -382,7 +382,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
             threadId: ThreadId.make(id),
             providerSessionId: ProviderSessionId.make(id),
             modelSelection: { instanceId, model: "old" },
-            runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+            runtimePolicy: { runtimeMode: "full-access", cwd: null },
           })
           .pipe(Effect.scoped);
       const a = yield* open("a").pipe(Effect.forkChild({ startImmediately: true }));

@@ -1337,7 +1337,6 @@ function ComposerPromptEditorTiptapInner(
   });
   const selectionRangeRef = useRef({ start: initialExpandedCursor, end: initialExpandedCursor });
   const suggestionHintMousePressRef = useRef(false);
-  const suggestionHintMousePressRef = useRef(false);
   const isApplyingControlledUpdateRef = useRef(false);
   const hasAppliedControlledSelectionRef = useRef(false);
   const requestedRangeRef = useRef<{ value: string; start: number; end: number } | null>(null);

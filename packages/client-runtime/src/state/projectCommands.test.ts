@@ -89,7 +89,11 @@ it.effect("saving a file refreshes uncommitted diffs of the repositories that co
         ),
       ),
     );
-    const projects = createProjectEnvironmentAtoms(runtime, { projectAtom: () => Atom.make(null) });
+    const projects = createProjectEnvironmentAtoms(runtime, {
+      projectAtom: () => Atom.make(null),
+      projectsAtom: Atom.make([]),
+      serverConfigValueAtom: () => Atom.make(null),
+    });
     const review = createReviewEnvironmentAtoms(runtime);
     const registry = AtomRegistry.make();
     yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));

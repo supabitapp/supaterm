@@ -21,6 +21,7 @@ const userMarkdown = unified()
   .use(remarkParse)
   .use(CHAT_MARKDOWN_REMARK_PLUGINS)
   .use(CHAT_USER_MARKDOWN_REMARK_PLUGINS);
+const readUserBack = (markdown: string) => userMarkdown.parse(markdown).children[0]!;
 const assistantMarkdown = unified().use(remarkParse).use(CHAT_MARKDOWN_REMARK_PLUGINS);
 const mathMarkdown = unified()
   .use(remarkParse)
@@ -233,7 +234,6 @@ describe("serializeRenderedMarkdownFragment", () => {
         ...children.map((c) => (typeof c === "string" ? new FakeText(c) : c)),
       );
     const copy = (node: FakeElement) => serializeRenderedMarkdownFragment(asNode(node));
-    const readUserBack = (markdown: string) => userMarkdown.parse(markdown).children[0]!;
     const inline = (node: Nodes) => [node.type, textOf(node)];
     const displayMath = new FakeElement("SPAN", [], {
       "data-markdown-math": "display",

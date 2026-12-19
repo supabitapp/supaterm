@@ -3224,7 +3224,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         snoozedUntil: "2099-07-25T09:00:00.000Z",
       });
-      const [thread] = yield* (yield* ProjectionStore.ProjectionStoreV2).getDoneCandidates(
+      const [thread] = yield* (yield* ProjectionStore.ProjectionStoreV2).getAutoMarkDoneCandidates(
         threadId,
       );
       assert.isDefined(thread);

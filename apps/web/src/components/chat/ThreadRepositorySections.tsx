@@ -96,7 +96,6 @@ const RepositorySection = memo(function RepositorySection(props: {
   const expanded = props.expanded && expandable;
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon;
   const bodyId = `thread-repository-${props.sectionKey}`;
-  const gt = useGT();
   const formatDiffTotal = useDiffTotalFormat();
 
   return (

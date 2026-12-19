@@ -83,9 +83,10 @@ export function getProviderSlashCommandsForSlashMenu(
     return slashCommands;
   }
 
-  const skillNames = new Set(
-    skills.values().filter(isProviderSkillUserInvocable).map(skillNameKey),
-  );
+  const skillNames = new Set<string>();
+  for (const skill of skills) {
+    if (isProviderSkillUserInvocable(skill)) skillNames.add(skillNameKey(skill));
+  }
   return slashCommands.filter((command) => !skillNames.has(skillNameKey(command)));
 }
 

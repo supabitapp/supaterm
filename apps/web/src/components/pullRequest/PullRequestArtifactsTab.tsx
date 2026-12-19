@@ -12,8 +12,8 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   FileTextIcon,
-  PackageOpenIcon,
-} from "lucide-react";
+  PackageIcon,
+} from "@supaterm/icons";
 import { useImperativeHandle, useState, type Ref } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
@@ -125,7 +125,7 @@ export default function PullRequestArtifactsTab({
     return (
       <Empty size="compact">
         <EmptyMedia variant="icon">
-          <PackageOpenIcon />
+          <PackageIcon />
         </EmptyMedia>
         <EmptyHeader>
           <EmptyTitle>

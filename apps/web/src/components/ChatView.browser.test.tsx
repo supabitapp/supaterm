@@ -507,9 +507,7 @@ it("focuses the composer without accepting a suggestion when clicking the Tab hi
     [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
   };
   const thread = threadWithHistory("thread-desktop-suggestion", 1);
-  using _environment = installFakeEnvironment([thread], {
-    settings: { promptSuggestionsEnabled: true },
-  });
+  using _environment = installFakeEnvironment([thread]);
   using _suggestion = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion, () =>
     Stream.make({ runId: thread.runs[0]!.id, text: "Run the checks" }).pipe(
       Stream.concat(Stream.never),

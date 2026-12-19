@@ -1955,7 +1955,7 @@ describe("UsageService", () => {
   );
 
   it.effect(
-    "asks without waiting on remote pricing when nothing is allowed, then prices once allowed",
+    "skips remote pricing while all enabled instances deny history, then prices once allowed",
     () =>
       Effect.gen(function* () {
         const { transcript, home } = yield* setup;
@@ -1982,16 +1982,14 @@ describe("UsageService", () => {
           const setInstances = (providerInstances: Record<string, ProviderInstanceConfig>) =>
             settingsService.updateSettings({ providerInstances });
           yield* setInstances({
-            [ProviderInstanceId.make("claudeAgent")]: claude,
+            [ProviderInstanceId.make("claudeAgent")]: { ...claude, usageAccess: "denied" },
             [ProviderInstanceId.make("codex")]: disabledAllowed,
           });
           const service = yield* UsageService.make;
-          const asked = yield* service.readSummary(provisional);
-          assert.deepStrictEqual(asked.buckets, []);
-          assert.strictEqual(asked.pricing.status, "unavailable");
-          assert.isTrue(
-            asked.accessRequests?.some((request) => request.instanceId === "claudeAgent"),
-          );
+          const denied = yield* service.readSummary(provisional);
+          assert.deepStrictEqual(denied.buckets, []);
+          assert.strictEqual(denied.pricing.status, "unavailable");
+          assert.isUndefined(denied.accessRequests);
           assert.strictEqual(coldFetches, 0);
 
           yield* setInstances({

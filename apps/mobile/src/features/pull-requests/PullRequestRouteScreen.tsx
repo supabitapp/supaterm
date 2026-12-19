@@ -7,6 +7,8 @@ import {
 import { pullRequestArtifactDocument } from "@supaterm/shared/pullRequestArtifact";
 import { WebView } from "react-native-webview";
 import { usePullRequestToolbarHeight } from "./usePullRequestToolbarHeight";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { pullRequestTabOffset } from "./pullRequestTabScroll";
 import { PullRequestGuideContent } from "./guide/PullRequestGuideScreen";
@@ -491,7 +493,7 @@ function PullRequestArtifacts({
             onPress={() => select(page - 1, null)}
           />
           <Button
-            label={gt`Next`}
+            label={gt({ context: "pagination" })`Next`}
             disabled={!data?.hasNextPage}
             onPress={() => select(page + 1, null)}
           />
@@ -947,7 +949,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
           menus={verticalControls ? undefined : [pullRequestMenu]}
         />
         <ScreenContent onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
-          {/* oxlint-disable-next-line array-guardrails/no-array-filter-map -- Three tabs. */}
+          {/* oxlint-disable-next-line array-guardrails/no-array-filter-map -- Four tabs. */}
           {(["overview", "artifacts", "guide", "activity"] as const)
             .filter((tab) => tabBodies[tab] !== null)
             .map((tab) => (

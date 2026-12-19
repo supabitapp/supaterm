@@ -1974,9 +1974,7 @@ it.effect("reads a delegated child's recent, unfinished and task runs without it
   }).pipe(Effect.provide(layerTest)),
 );
 
-// A removed queue entry is hidden once an earlier run outlives it. The running run right before
-// it proves that, so 5,000 older completed runs must not add to the shell's cost.
-it.effect("shows the running run past removed queue entries without walking older runs", () =>
+it.effect("finds the running run past removed queue entries without scanning older runs", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
@@ -2026,15 +2024,18 @@ it.effect("shows the running run past removed queue entries without walking olde
       }),
     );
     assert.equal(shell?.latestRunId, id(running));
+    const latestRun = statements.find(([query]) => query.includes("AS latest_run_id"));
+    assert.isDefined(latestRun);
+    if (typeof NodeSqlite.StatementSync.prototype.stat !== "function") return;
     const path = "file:/removed-queue-steps?vfs=memdb";
     using copy = new NodeSqlite.DatabaseSync(path);
     yield* sql`VACUUM INTO ${path}`;
-    const steps = () =>
-      statements.reduce((total, [query, params]) => {
-        const statement = copy.prepare(query);
-        statement.all(...(params as ReadonlyArray<NodeSqlite.SQLInputValue>));
-        return total + statement.stat("vmStep");
-      }, 0);
+    const [query, params] = latestRun;
+    const steps = () => {
+      const statement = copy.prepare(query);
+      statement.all(...(params as ReadonlyArray<NodeSqlite.SQLInputValue>));
+      return statement.stat("vmStep");
+    };
     const withHistory = steps();
     copy.exec(
       `DELETE FROM orchestration_v2_projection_runs

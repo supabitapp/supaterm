@@ -1285,7 +1285,7 @@ process.disconnect();
     }),
   );
 
-  it.effect("install with start=false refuses while a remote update is pending", () =>
+  it.effect("deferred install preserves a pending update until the unit is removed", () =>
     Effect.gen(function* () {
       const { service, fs, statePath } = yield* makeHarness();
       yield* service.install();
@@ -1306,10 +1306,12 @@ process.disconnect();
       expect(error._tag).toBe("BootServiceUpdatePendingError");
       expect(yield* fs.readFileString(statePath)).toBe(pendingState);
       yield* fs.remove((yield* service.status).unitPath);
-      expect((yield* service.install({ start: false }).pipe(Effect.flip))._tag).toBe(
-        "BootServiceUpdatePendingError",
-      );
-      expect(yield* fs.readFileString(statePath)).toBe(pendingState);
+      yield* service.install({ start: false });
+      expect(parseServiceState(yield* fs.readFileString(statePath))).toEqual({
+        protocol: SERVICE_LAUNCHER_PROTOCOL,
+        activeVersion: "1.2.3",
+      });
+      expect((yield* service.status).installed).toBe(true);
     }),
   );
 

@@ -241,14 +241,14 @@ describe("pull request body segmentation", () => {
     const live = { id: "attachment:1", kind: "attachment", url: old, media: "video" };
     for (const hidden of [old, `TODO\n${old}`, `<video src="${old}"></video>`]) {
       const comment = `Release preview <!--\n${hidden}\n-->`;
-      expect(split(`${comment}\n\nhttps://example.org/new.mp4`)).toEqual([
+      expect(splitPullRequestBody(`${comment}\n\nhttps://example.org/new.mp4`)).toEqual([
         { id: "markdown:0", kind: "markdown", text: comment, sourceOffset: 0 },
         { ...live, url: "https://example.org/new.mp4" },
       ]);
     }
     // A comment that ends with its list item, without a closer, hides nothing after the item.
     const item = "- <!--\n  <video controls></video>";
-    expect(split(`${item}\n\n${old}`)).toEqual([
+    expect(splitPullRequestBody(`${item}\n\n${old}`)).toEqual([
       { id: "markdown:0", kind: "markdown", text: item, sourceOffset: 0 },
       live,
     ]);
@@ -259,7 +259,7 @@ describe("pull request body segmentation", () => {
       ["Preview <!-- note -->", "-->"],
       ["Preview <!--", "# Heading -->"],
     ] as const) {
-      expect(split(`${prose}\n${old}\n${after}`)).toEqual([
+      expect(splitPullRequestBody(`${prose}\n${old}\n${after}`)).toEqual([
         { id: "markdown:0", kind: "markdown", text: prose, sourceOffset: 0 },
         live,
         { id: "markdown:2", kind: "markdown", text: after, sourceOffset: prose.length + 29 },
@@ -274,7 +274,7 @@ describe("pull request body segmentation", () => {
     const comment = `Note <!--\n${old}\n-->`;
     // Only a parse can hide the second video, so lifting it shows that none ran.
     const body = `${run}\n${old}\n${heading}\n\n${comment}`;
-    expect(split(body)).toEqual([
+    expect(splitPullRequestBody(body)).toEqual([
       { id: "markdown:0", kind: "markdown", text: run.trimEnd(), sourceOffset: 0 },
       { id: "attachment:1", kind: "attachment", url: old, media: "video" },
       {
@@ -293,7 +293,7 @@ describe("pull request body segmentation", () => {
     const opener = String.raw`Preview \<!--`;
     // Past the budget's size the body parses in pieces, and the example fills the budget alone.
     const example = `${"x".repeat(16320)} Example \`\nhttps://example.org/new.mp4\n\``;
-    expect(split(`${opener}\n${old}\n\n${example}`)).toEqual([
+    expect(splitPullRequestBody(`${opener}\n${old}\n\n${example}`)).toEqual([
       { id: "markdown:0", kind: "markdown", text: opener, sourceOffset: 0 },
       { id: "attachment:1", kind: "attachment", url: old, media: "video" },
       {

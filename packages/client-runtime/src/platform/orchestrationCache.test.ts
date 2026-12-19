@@ -64,8 +64,7 @@ describe("orchestration cache envelopes", () => {
       environmentId,
       snapshot: grouped,
       origin: {
-        serverVersion: "0.1.16",
-        databaseMigration: 154,
+        generation: "before-thread-groups",
         omitIdleSubagents: true,
         omitOlderDone: true,
         snapshotAt: 1_000,

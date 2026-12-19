@@ -755,7 +755,7 @@ describe("IdleCompactionService", () => {
       label: "snoozed",
       command: { type: "thread.snooze", snoozedUntil: DateTime.formatIso(at(60 * MINUTE_MS)) },
     },
-    { label: "settled", command: { type: "thread.settle" } },
+    { label: "done", command: { type: "thread.mark-done" } },
   ] as const)("drops an idle compaction that reaches a thread the user $label", (test) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);
@@ -802,7 +802,7 @@ describe("IdleCompactionService", () => {
         const after = yield* projections.getThreadProjection(threadId);
         expect(after.runs.map((run) => run.id)).toEqual([runId]);
         if (test.label === "snoozed") expect(after.thread.snoozedUntil).not.toBeNull();
-        else expect(after.thread.doneOverride).toBe("settled");
+        else expect(after.thread.doneOverride).toBe("done");
       }).pipe(Effect.provide(runtimeLayer));
     }),
   );

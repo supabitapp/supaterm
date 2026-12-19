@@ -314,12 +314,7 @@ function navLinkTitles(root: XmlNode, links: XmlNode[]) {
   if (requested.size) visit(root);
   return (link: XmlNode) => {
     const refs = link.attrs["aria-labelledby"]?.split(/\s+/) ?? [];
-    return shortTitle(
-      [...new Set(refs)]
-        .map((id) => titles.get(id))
-        .filter(Boolean)
-        .join(" "),
-    );
+    return shortTitle([...new Set(refs)].flatMap((id) => titles.get(id) ?? []).join(" "));
   };
 }
 

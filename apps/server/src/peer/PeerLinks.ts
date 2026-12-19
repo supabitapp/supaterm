@@ -696,6 +696,7 @@ const make = Effect.gen(function* () {
         yield* revokeAtPeer(
           peer.environmentId,
           previous.value.urls_json,
+          previous.value.relay_url ?? undefined,
           new TextDecoder().decode(token.value),
         );
       }
