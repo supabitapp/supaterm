@@ -720,7 +720,8 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
         );
         const sentIndexBeforeChunks = socket.sent.length;
 
-        for (let index = 1; index <= 50; index += 1) {
+        const chunks = 50;
+        for (let index = 1; index <= chunks; index += 1) {
           socket.sendChunk(streamRequest.id, [index]);
           const value = yield* Queue.take(received);
           expect(value).toBe(index);
@@ -738,7 +739,7 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
             ackPayloadBytes += utf8Bytes(raw);
           }
         }
-        expect(ackFrames).toBeGreaterThan(0);
+        expect(ackFrames).toBeGreaterThanOrEqual(Math.floor(chunks / MAX_SOCKET_ACK_WINDOW));
         expect(countedAcks).toBe(ackFrames);
       }),
     ),

@@ -138,6 +138,13 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
     yield* SubscriptionRef.set(supervisor.prepared, Option.some(prepared(options.activeRoute)));
     yield* SubscriptionRef.set(supervisor.session, Option.some(session));
   }
+  const initialState = yield* environments.state(environmentId);
+  yield* Effect.addFinalizer(() =>
+    environments.state(environmentId).pipe(
+      Effect.orDie,
+      Effect.map((current) => expect(current).toEqual(initialState)),
+    ),
+  );
   const runtime = Atom.runtime(
     Layer.mergeAll(
       Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
