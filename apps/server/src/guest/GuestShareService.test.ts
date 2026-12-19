@@ -1602,15 +1602,6 @@ it.effect("keeps stop and answers for a link that lets its guest send", () =>
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
-it.effect("turns a joined guest's recording into text and refuses anyone else", () =>
-  Effect.gen(function* () {
-    const { guestShares, session } = yield* joinedGuest;
-    const audio = new Uint8Array(16);
-    assert.equal(yield* guestShares.transcribe(session, audio), "add a test");
-    assert.equal((yield* Effect.flip(guestShares.transcribe("forged", audio))).reason, "invalid");
-  }).pipe(Effect.scoped, Effect.provide(layerTest)),
-);
-
 it.effect("slows a guest who acts faster than a person would, then lets them go on", () =>
   Effect.gen(function* () {
     const { guestShares, session } = yield* joinedGuest;

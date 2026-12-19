@@ -711,25 +711,19 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const readNode = Effect.fn("GuestShareService.readNode")(function* (
-    threadId: ThreadId,
-    nodeId: NodeId,
-  ): Effect.fn.Return<OrchestrationV2ExecutionNode | undefined, GuestShareAccessError> {
-    const { nodes } = yield* orchestrator
-      .getThreadRecords(threadId, ["nodes"], { nodeIds: [nodeId] })
-      .pipe(Effect.mapError(() => unavailable));
-    return nodes[0];
-  });
-
   // The nodes above a request, read until one settles whether a subagent raised it.
   const nodesAbove = Effect.fn("GuestShareService.nodesAbove")(function* (
     threadId: ThreadId,
     nodeId: NodeId,
-  ): Effect.fn.Return<ReadonlyMap<NodeId, OrchestrationV2ExecutionNode>, GuestShareAccessError> {
+  ) {
     const nodes = new Map<NodeId, OrchestrationV2ExecutionNode>();
     let current: NodeId | null = nodeId;
     while (current !== null && nodes.size < GUEST_REQUEST_NODE_DEPTH) {
-      const node: OrchestrationV2ExecutionNode | undefined = yield* readNode(threadId, current);
+      const read: { readonly nodes: ReadonlyArray<OrchestrationV2ExecutionNode> } =
+        yield* orchestrator
+          .getThreadRecords(threadId, ["nodes"], { nodeIds: [current] })
+          .pipe(Effect.mapError(() => unavailable));
+      const node = read.nodes[0];
       if (node === undefined) break;
       nodes.set(current, node);
       if (node.kind === "subagent") break;
@@ -761,12 +755,10 @@ const make = Effect.gen(function* () {
     yield* spendAllowance(share.id);
     const action = yield* pendingRequest(thread.id, request.requestId);
     const answer =
-      action === "approval" && request.decision !== undefined && request.answers === undefined
-        ? { decision: request.decision }
-        : action === "questions" && request.answers !== undefined && request.decision === undefined
-          ? { answers: request.answers }
-          : null;
-    if (answer === null) return yield* unavailable;
+      action === "approval"
+        ? request.decision && { decision: request.decision }
+        : request.answers && { answers: request.answers };
+    if (answer === undefined) return yield* unavailable;
     yield* dispatchGuestCommand({
       type: "runtime-request.respond",
       commandId: yield* commandId("respond"),
