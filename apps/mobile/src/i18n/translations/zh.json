@@ -1548,6 +1548,24 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已使用终端 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试使用终端 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4231,6 +4249,90 @@
         "inProgress": "正在关闭设备",
         "other": "正在关闭设备",
         "stopped": "已停止关闭设备"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已列出终端",
+        "declined": "已拒绝列出终端",
+        "failed": "列出终端失败",
+        "inProgress": "正在列出终端",
+        "other": "正在列出终端",
+        "stopped": "已停止列出终端"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已打开终端",
+        "declined": "已拒绝打开终端",
+        "failed": "打开终端失败",
+        "inProgress": "正在打开终端",
+        "other": "正在打开终端",
+        "stopped": "已停止打开终端"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已在终端中输入",
+        "declined": "已拒绝在终端中输入",
+        "failed": "在终端中输入失败",
+        "inProgress": "正在终端中输入",
+        "other": "正在终端中输入",
+        "stopped": "已停止在终端中输入"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已读取终端",
+        "declined": "已拒绝读取终端",
+        "failed": "读取终端失败",
+        "inProgress": "正在读取终端",
+        "other": "正在读取终端",
+        "stopped": "已停止读取终端"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已等待终端",
+        "declined": "已拒绝等待终端",
+        "failed": "等待终端失败",
+        "inProgress": "正在等待终端",
+        "other": "正在等待终端",
+        "stopped": "已停止等待终端"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已关闭终端",
+        "declined": "已拒绝关闭终端",
+        "failed": "关闭终端失败",
+        "inProgress": "正在关闭终端",
+        "other": "正在关闭终端",
+        "stopped": "已停止关闭终端"
       }
     ]
   ],
@@ -9426,6 +9528,10 @@
   "a2921f05005996dc": "原生终端不可用。正在使用文本回退模式。",
   "44cf6b259a833938": "打开终端以启动 shell。",
   "ea129bd569aedf8f": "输入内容并按回车",
+  "6d848873fbe752e6": "智能体正在这里输入。输入即可接管。",
+  "99ce373fe51620fc": "智能体已将此终端交给你。在这里输入，然后把控制权交还给它。",
+  "b04f87c3be7dd350": "你在操作。智能体仍可读取此终端。",
+  "90d0a837ea34b64a": "交给智能体操作",
   "b180d33317e4f189": "终端输出",
   "6a76da9d92da023f": ["第 ", ["number"], " 行：", ["line"]],
   "36171024ad9cc7f2": "附加所选输出",

@@ -42,3 +42,21 @@ device queries can otherwise provoke fresh replies that appear as junk at the
 prompt. The server strips query/response traffic from retained history, and the
 [web renderer](../../apps/web/src/terminal/ghostty/core.ts) detaches its PTY writer
 during replay. Preserve both protections when changing retention or renderer code.
+
+## Agent terminals
+
+[`AgentTerminals`](../../apps/server/src/terminal/AgentTerminals.ts) lets a thread's agent drive a
+PTY its user also sees. Access lives on the manager session as one value, `private`, `read` or
+`control`, changed only by `nextAgentAccess` in [`Manager.ts`](../../apps/server/src/terminal/Manager.ts).
+Agent writes recheck control right before the PTY write, so input a person typed first wins.
+Only writes marked `userInput` take control. Web marks keys, IME text and pastes; mouse, wheel,
+focus reports and query replies share the same write path and must stay unmarked. Mobile relies
+on its native views to mark user input, so a JS bundle running on an older native build never
+takes control by accident.
+
+The server reads agent terminals with its own `libghostty-vt` instance from
+`@supaterm/terminal-vt`, one per terminal, because WebAssembly memory never shrinks and a shared
+instance would keep its peak. It answers terminal queries only while no client renderer is
+attached; otherwise shells such as fish stall on startup with nobody to answer. The packed server
+inlines the WebAssembly bytes in a lazy chunk, because the standalone executable serves only
+`.mjs` assets.

@@ -96,6 +96,7 @@
     "@supaterm/source-control-testing": "workspace:*",
     "@supaterm/ssh": "workspace:*",
     "@supaterm/tailscale": "workspace:*",
+    "@supaterm/terminal-vt": "workspace:*",
     "@supaterm/web": "workspace:*",
     "@types/node": "catalog:",
     "@types/proper-lockfile": "^4.1.4",

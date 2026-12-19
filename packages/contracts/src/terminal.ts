@@ -302,6 +302,9 @@ export const TerminalWriteInput = Schema.Struct({
   reply: Schema.optionalKey(Schema.Boolean),
   // Reject the write if the process that owns the paste has gone.
   expectedPid: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  // Typed, pasted or composed by a person. It takes control back from an agent driving the
+  // terminal; mouse, focus and query traffic must not set it. Older servers ignore it.
+  userInput: Schema.optionalKey(Schema.Boolean),
 }).check(
   Schema.makeFilter(({ data, plainWrite }) => (plainWrite === "abort") === (data.length === 0)),
 );
@@ -337,6 +340,16 @@ export type TerminalResizeInput = typeof TerminalResizeInput.Encoded;
 
 export const TerminalClearInput = TerminalSessionInput;
 export type TerminalClearInput = typeof TerminalClearInput.Encoded;
+
+export const TerminalSetAgentControlInput = Schema.Struct({
+  ...TerminalSessionInput.fields,
+  agentControl: Schema.Boolean,
+});
+export type TerminalSetAgentControlInput = typeof TerminalSetAgentControlInput.Encoded;
+
+/** What the thread's agent may do in a terminal. Absent means the terminal is private to the user. */
+export const TerminalAgentAccess = Schema.Literals(["read", "control"]);
+export type TerminalAgentAccess = typeof TerminalAgentAccess.Type;
 
 export const TerminalCloseInput = Schema.Struct({
   ...TerminalThreadInput.fields,
@@ -390,6 +403,11 @@ export const TerminalSummary = Schema.Struct({
   hasRunningSubprocess: Schema.Boolean,
   label: Schema.String.check(Schema.isMaxLength(128)),
   updatedAt: Schema.String,
+  // Absent from older servers and from terminals the agent cannot use.
+  agentAccess: Schema.optional(TerminalAgentAccess),
+  openedByAgent: Schema.optional(Schema.Boolean),
+  // The agent handed the terminal to the user and waits for their input, such as a password.
+  awaitingUser: Schema.optional(Schema.Boolean),
 });
 export type TerminalSummary = typeof TerminalSummary.Type;
 

@@ -14,6 +14,7 @@ import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previ
 import { ProjectToolkit } from "../../apps/server/src/mcp/toolkits/project/tools.ts";
 import { PullRequestsToolkit } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
+import { TerminalToolkit } from "../../apps/server/src/mcp/toolkits/terminal/tools.ts";
 import { ThreadToolkit } from "../../apps/server/src/mcp/toolkits/thread/tools.ts";
 import { WorktreeToolkit } from "../../apps/server/src/mcp/toolkits/worktree/tools.ts";
 
@@ -29,6 +30,7 @@ const tools: ReadonlyArray<Tool.Any> = [
   PreviewControlsToolkit,
   ProjectToolkit,
   PullRequestsToolkit,
+  TerminalToolkit,
   ThemeToolkit,
   ThreadToolkit,
   WorktreeToolkit,

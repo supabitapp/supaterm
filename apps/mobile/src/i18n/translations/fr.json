@@ -1769,6 +1769,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Terminal utilisé ", ["count"], " fois"],
+        "other": ["Terminal utilisé ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative d’utiliser un terminal ", ["count"], " fois"],
+        "other": ["Tentative d’utiliser un terminal ", ["count"], " fois"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4692,6 +4712,90 @@
         "inProgress": "Fermeture d’un appareil",
         "other": "Fermeture d’un appareil",
         "stopped": "Arrêt de la fermeture d’un appareil"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminaux listés",
+        "declined": "Liste des terminaux refusée",
+        "failed": "Échec de la liste des terminaux",
+        "inProgress": "Liste des terminaux en cours",
+        "other": "Liste des terminaux en cours",
+        "stopped": "Liste des terminaux arrêtée"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal ouvert",
+        "declined": "Ouverture d’un terminal refusée",
+        "failed": "Échec de l’ouverture d’un terminal",
+        "inProgress": "Ouverture d’un terminal",
+        "other": "Ouverture d’un terminal",
+        "stopped": "Ouverture d’un terminal arrêtée"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Saisi dans un terminal",
+        "declined": "Saisie dans un terminal refusée",
+        "failed": "Échec de la saisie dans un terminal",
+        "inProgress": "Saisie dans un terminal",
+        "other": "Saisie dans un terminal",
+        "stopped": "Saisie dans un terminal arrêtée"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal lu",
+        "declined": "Lecture d’un terminal refusée",
+        "failed": "Échec de la lecture d’un terminal",
+        "inProgress": "Lecture d’un terminal",
+        "other": "Lecture d’un terminal",
+        "stopped": "Lecture d’un terminal arrêtée"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal attendu",
+        "declined": "Attente d’un terminal refusée",
+        "failed": "Échec de l’attente d’un terminal",
+        "inProgress": "Attente d’un terminal",
+        "other": "Attente d’un terminal",
+        "stopped": "Attente d’un terminal arrêtée"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal fermé",
+        "declined": "Fermeture d’un terminal refusée",
+        "failed": "Échec de la fermeture d’un terminal",
+        "inProgress": "Fermeture d’un terminal",
+        "other": "Fermeture d’un terminal",
+        "stopped": "Fermeture d’un terminal arrêtée"
       }
     ]
   ],
@@ -10310,6 +10414,10 @@
   "a2921f05005996dc": "Terminal natif indisponible. Utilisation de la version texte.",
   "44cf6b259a833938": "Ouvrez le terminal pour démarrer un shell.",
   "ea129bd569aedf8f": "tapez puis appuyez sur Retour",
+  "6d848873fbe752e6": "L’agent tape ici. Tapez pour prendre le contrôle.",
+  "99ce373fe51620fc": "L’agent vous a confié ce terminal. Tapez ici, puis rendez-lui le contrôle.",
+  "b04f87c3be7dd350": "Vous avez le contrôle. L’agent peut toujours lire ce terminal.",
+  "90d0a837ea34b64a": "Donner le contrôle à l’agent",
   "b180d33317e4f189": "Sortie du terminal",
   "6a76da9d92da023f": ["Ligne ", ["number"], " : ", ["line"]],
   "36171024ad9cc7f2": "Joindre la sortie sélectionnée",

@@ -105,6 +105,12 @@ import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
 import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
 import { TerminalSplitPanels } from "./TerminalSplitPanels";
+import {
+  PRIVATE_TERMINAL,
+  TerminalAgentControlBar,
+  type TerminalAgentState,
+  useSetTerminalAgentControl,
+} from "./terminal/TerminalAgentControl";
 import { isRelayLoopbackLink } from "../browser/browserTargetResolver";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
@@ -127,6 +133,9 @@ import { msg, T, useMessages, useGT, mSource, type M } from "gt-react";
 
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
+
+/** How a write reached the terminal; only "user" takes control back from an agent. */
+type TerminalInputKind = "binary" | "reply" | "user";
 
 interface DrawerLayout {
   viewportHeight: number;
@@ -440,6 +449,7 @@ export function terminalSelectionLineRange(
 }
 
 export type TerminalContextMenuAction =
+  | "agent-control"
   | "add-to-chat"
   | "copy"
   | "paste"
@@ -468,6 +478,7 @@ function terminalContextMenuItems(
     hasSelection: boolean;
     canAddToChat?: boolean;
     readOnly?: boolean;
+    agentControl?: "give" | "take";
   },
 ): ContextMenuItem<TerminalContextMenuAction>[] {
   const { hasSelection, canAddToChat = true } = options;
@@ -479,6 +490,17 @@ function terminalContextMenuItems(
     { id: "paste", label: m(msg("Paste")), ...(options.readOnly ? { disabled: true } : {}) },
     { id: "select-all", label: m(msg({ context: "select all terminal text" })`Select all`) },
     { id: "scroll-to-bottom", label: m(msg("Jump to latest")) },
+    ...(options.agentControl === undefined || options.readOnly
+      ? []
+      : ([
+          {
+            id: "agent-control",
+            label:
+              options.agentControl === "take"
+                ? m(msg("Take control"))
+                : m(msg("Give agent control")),
+          },
+        ] satisfies ContextMenuItem<"agent-control">[])),
   ];
 }
 
@@ -527,6 +549,7 @@ interface TerminalViewportProps {
   autoFocus?: boolean;
   visible: boolean;
   keybindings: ResolvedKeybindingsConfig;
+  agentState?: TerminalAgentState;
 }
 
 interface TerminalLaunchLocation {
@@ -562,6 +585,7 @@ function TerminalSessionViewport({
   autoFocus = false,
   visible,
   keybindings,
+  agentState = PRIVATE_TERMINAL,
 }: TerminalViewportProps) {
   const m = useMessages();
   const readMessages = useEffectEvent(() => m);
@@ -570,6 +594,11 @@ function TerminalSessionViewport({
   const terminalRef = useRef<GhosttyTerminalSurface | null>(null);
   const visibleRef = useRef(visible);
   const environmentId = threadRef.environmentId;
+  const setTerminalAgentControl = useSetTerminalAgentControl(environmentId);
+  const readAgentState = useEffectEvent(() => agentState);
+  const setAgentControl = useEffectEvent((agentControl: boolean) =>
+    setTerminalAgentControl(threadId, terminalId, agentControl),
+  );
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const hasTerminalWriteAccess = useEffectEvent(() =>
     readEnvironmentScope(environmentId, AuthTerminalOperateScope),
@@ -808,7 +837,7 @@ function TerminalSessionViewport({
       const terminalOptions = withLiveVisibility(visibleRef, {
         theme: terminalThemeFromApp(mount),
         font: terminalFontOptions(setupFont.family, setupFont.size),
-        onData: (data) => handleData(data),
+        onData: (data, userInput) => handleData(data, userInput),
         onBinary: (data) =>
           void sendTerminalInput(data, readMessages()(msg("Terminal write failed")), "binary"),
         onReply: (data) =>
@@ -1010,6 +1039,8 @@ function TerminalSessionViewport({
         clearSelectionAction();
         const selectionAction = readSelectionAction();
         const requestId = selectionActionRequestIdRef.current;
+        // The item names an action; apply that one even if control changes while the menu is open.
+        const giveAgentControl = readAgentState().kind !== "agent-control";
         let clicked: TerminalContextMenuAction | null;
         try {
           clicked = await localApi.contextMenu.show(
@@ -1017,6 +1048,7 @@ function TerminalSessionViewport({
               hasSelection: selectionAction !== null,
               canAddToChat: canAddSelectionToChat(),
               readOnly: !hasTerminalWriteAccess(),
+              agentControl: giveAgentControl ? "give" : "take",
             }),
             { x: event.clientX, y: event.clientY },
             contextMenuSourceOf(event),
@@ -1034,6 +1066,9 @@ function TerminalSessionViewport({
           return;
         }
         switch (clicked) {
+          case "agent-control":
+            setAgentControl(giveAgentControl);
+            return;
           case "add-to-chat":
             if (selectionAction && canAddSelectionToChat()) {
               addSelectionToChat(selectionAction.clipboardText);
@@ -1059,7 +1094,7 @@ function TerminalSessionViewport({
       const canWriteInput = () => readEnvironmentScope(environmentId, AuthTerminalOperateScope);
       const writeInputChunk = (
         data: string,
-        kind?: "binary" | "reply",
+        kind?: TerminalInputKind,
         options?: Pick<TerminalWriteInput, "bracketedPaste" | "plainWrite" | "expectedPid">,
       ) =>
         retainedTerminalWrite.current({
@@ -1068,15 +1103,12 @@ function TerminalSessionViewport({
             threadId,
             terminalId,
             data,
-            ...(kind === undefined ? {} : { [kind]: true }),
+            ...(kind === undefined ? {} : { [kind === "user" ? "userInput" : kind]: true }),
             ...options,
           },
         });
-      const sendTerminalInput = (
-        data: string,
-        fallbackError: string,
-        kind?: "binary" | "reply",
-      ) => {
+      const sendTerminalInput = (data: string, fallbackError: string, kind?: TerminalInputKind) => {
+        const unframed = kind === "binary" || kind === "reply";
         // The server rejects input until the shell runs, and each rejection would print an error.
         // Input belongs to the shell and surface it was typed into; a restart the client has seen drops what is left.
         const session = readTerminalSession();
@@ -1107,7 +1139,7 @@ function TerminalSessionViewport({
               framing && session.supportsConditionalWrites ? session.pid : undefined;
             if (expectedPid === null) return "not-dispatched";
             const result = await writeInputChunk(chunk, kind, {
-              ...(kind ? {} : framing),
+              ...(unframed ? {} : framing),
               ...(expectedPid === undefined ? {} : { expectedPid }),
             });
             if (result._tag === "Success") return true;
@@ -1133,7 +1165,7 @@ function TerminalSessionViewport({
           },
           // The attachment's PID stays with the paste even after the viewport detaches.
           async (bracketed) => {
-            if (kind || session.pid === null) return true;
+            if (unframed || session.pid === null) return true;
             const expectedPid = session.supportsConditionalWrites ? session.pid : undefined;
             const pidGuard = expectedPid === undefined ? {} : { expectedPid };
             if (!bracketed) {
@@ -1227,7 +1259,11 @@ function TerminalSessionViewport({
         if (navigationData !== null) {
           event.preventDefault();
           event.stopPropagation();
-          void sendTerminalInput(navigationData, readMessages()(msg("Failed to move cursor")));
+          void sendTerminalInput(
+            navigationData,
+            readMessages()(msg("Failed to move cursor")),
+            "user",
+          );
           return false;
         }
 
@@ -1238,6 +1274,7 @@ function TerminalSessionViewport({
           void sendTerminalInput(
             deleteData,
             readMessages()(msg("Failed to delete terminal input")),
+            "user",
           );
           return false;
         }
@@ -1245,7 +1282,7 @@ function TerminalSessionViewport({
         if (!isTerminalClearShortcut(event)) return true;
         event.preventDefault();
         event.stopPropagation();
-        void sendTerminalInput("\u000c", readMessages()(msg("Failed to clear terminal")));
+        void sendTerminalInput("\u000c", readMessages()(msg("Failed to clear terminal")), "user");
         return false;
       }
 
@@ -1310,8 +1347,12 @@ function TerminalSessionViewport({
         })();
       }
 
-      function handleData(data: string): void {
-        void sendTerminalInput(data, readMessages()(msg("Terminal write failed")));
+      function handleData(data: string, userInput?: boolean): void {
+        void sendTerminalInput(
+          data,
+          readMessages()(msg("Terminal write failed")),
+          userInput ? "user" : undefined,
+        );
       }
 
       const themeObserver = new MutationObserver(() => {
@@ -1446,7 +1487,7 @@ function TerminalSessionViewport({
 
   return (
     <div
-      className="relative h-full w-full"
+      className="relative flex h-full w-full flex-col"
       onKeyDown={(event) => {
         const native = event.nativeEvent;
         if (event.defaultPrevented || native.isComposing || native.keyCode === 229) return;
@@ -1456,10 +1497,16 @@ function TerminalSessionViewport({
         showFind();
       }}
     >
+      <TerminalAgentControlBar
+        environmentId={environmentId}
+        threadId={threadId}
+        terminalId={terminalId}
+        state={agentState}
+      />
       <div
         ref={attachContainer}
         tabIndex={-1}
-        className="relative h-full w-full overflow-hidden bg-(--terminal-background)"
+        className="relative min-h-0 w-full flex-1 overflow-hidden bg-(--terminal-background)"
       />
       {find.open ? (
         <FindBar
@@ -1510,6 +1557,7 @@ interface ThreadTerminalDrawerProps {
   keybindings: ResolvedKeybindingsConfig;
   terminalLabelsById?: ReadonlyMap<string, string>;
   terminalHasRunningSubprocessById?: ReadonlyMap<string, boolean>;
+  terminalAgentStateById?: ReadonlyMap<string, TerminalAgentState>;
   terminalLaunchLocationsById?: ReadonlyMap<string, TerminalLaunchLocation>;
 }
 
@@ -1691,6 +1739,7 @@ export default function ThreadTerminalDrawer({
   keybindings,
   terminalLabelsById,
   terminalHasRunningSubprocessById,
+  terminalAgentStateById,
   terminalLaunchLocationsById,
 }: ThreadTerminalDrawerProps) {
   const view = useOwnerWindow();
@@ -2036,6 +2085,7 @@ export default function ThreadTerminalDrawer({
         onAddTerminalContext={onAddTerminalContext}
         visible={visible}
         keybindings={keybindings}
+        agentState={terminalAgentStateById?.get(terminalId) ?? PRIVATE_TERMINAL}
       />
     );
   };

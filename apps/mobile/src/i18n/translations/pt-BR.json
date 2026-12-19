@@ -1748,6 +1748,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usou um terminal ", ["count"], " vez"],
+        "other": ["Usou um terminal ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou usar um terminal ", ["count"], " vez"],
+        "other": ["Tentou usar um terminal ", ["count"], " vezes"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4669,6 +4689,90 @@
         "inProgress": "Fechando um dispositivo",
         "other": "Fechando um dispositivo",
         "stopped": "Parou de fechar um dispositivo"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminais listados",
+        "declined": "Listagem de terminais recusada",
+        "failed": "Falha ao listar terminais",
+        "inProgress": "Listando terminais",
+        "other": "Listando terminais",
+        "stopped": "Listagem de terminais interrompida"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal aberto",
+        "declined": "Abertura de terminal recusada",
+        "failed": "Falha ao abrir um terminal",
+        "inProgress": "Abrindo um terminal",
+        "other": "Abrindo um terminal",
+        "stopped": "Abertura de terminal interrompida"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Digitado em um terminal",
+        "declined": "Digitação em terminal recusada",
+        "failed": "Falha ao digitar em um terminal",
+        "inProgress": "Digitando em um terminal",
+        "other": "Digitando em um terminal",
+        "stopped": "Digitação em terminal interrompida"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal lido",
+        "declined": "Leitura de terminal recusada",
+        "failed": "Falha ao ler um terminal",
+        "inProgress": "Lendo um terminal",
+        "other": "Lendo um terminal",
+        "stopped": "Leitura de terminal interrompida"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal aguardado",
+        "declined": "Espera por terminal recusada",
+        "failed": "Falha ao aguardar um terminal",
+        "inProgress": "Aguardando um terminal",
+        "other": "Aguardando um terminal",
+        "stopped": "Espera por terminal interrompida"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal fechado",
+        "declined": "Fechamento de terminal recusado",
+        "failed": "Falha ao fechar um terminal",
+        "inProgress": "Fechando um terminal",
+        "other": "Fechando um terminal",
+        "stopped": "Fechamento de terminal interrompido"
       }
     ]
   ],
@@ -10272,6 +10376,10 @@
   "a2921f05005996dc": "Terminal nativo indisponível. Usando texto alternativo.",
   "44cf6b259a833938": "Abra o terminal para iniciar um shell.",
   "ea129bd569aedf8f": "digite e pressione return",
+  "6d848873fbe752e6": "O agente está digitando aqui. Digite para assumir o controle.",
+  "99ce373fe51620fc": "O agente passou este terminal para você. Digite aqui e depois devolva o controle.",
+  "b04f87c3be7dd350": "Você tem o controle. O agente ainda pode ler este terminal.",
+  "90d0a837ea34b64a": "Dar o controle ao agente",
   "b180d33317e4f189": "Saída do terminal",
   "6a76da9d92da023f": ["Linha ", ["number"], ": ", ["line"]],
   "36171024ad9cc7f2": "Anexar a saída selecionada",

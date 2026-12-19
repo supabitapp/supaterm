@@ -28,6 +28,7 @@ import {
   TerminalWriteError,
   type TerminalAttachInput,
   type TerminalAttachStreamEvent,
+  type TerminalAgentAccess,
   type TerminalClearInput,
   type TerminalCloseInput,
   type TerminalEvent,
@@ -35,6 +36,8 @@ import {
   type TerminalOpenInput,
   type TerminalObserveInput,
   type TerminalResizeInput,
+  type TerminalSessionInput,
+  type TerminalSetAgentControlInput,
   type ResourceMonitorProcessTableEntry,
   type TerminalSessionSnapshot,
   type TerminalSessionStatus,
@@ -202,7 +205,7 @@ export class TerminalManager extends Context.Service<
   {
     /** `closeOnInterrupt` closes what a cancelled open started before another open can reuse it. */
     readonly open: (
-      input: TerminalOpenInput,
+      input: TerminalOpenInput & AgentOpened,
       options?: { readonly closeOnInterrupt?: boolean },
     ) => Effect.Effect<TerminalSessionSnapshot, TerminalError>;
 
@@ -255,6 +258,33 @@ export class TerminalManager extends Context.Service<
       input: Pick<TerminalWriteInput, "threadId" | "terminalId" | "data" | "expectedPid">,
       canWrite: Effect.Effect<boolean>,
     ) => Effect.Effect<boolean, TerminalError>;
+
+    /**
+     * Writes for the thread's agent. Control and `canWrite` are checked after any wait, right
+     * before the PTY write, so a person who typed first keeps the terminal.
+     */
+    readonly writeAsAgent: (
+      input: Pick<TerminalWriteInput, "threadId" | "terminalId" | "data">,
+      canWrite: Effect.Effect<boolean>,
+    ) => Effect.Effect<"written" | "user_control" | "denied" | "not_running", TerminalError>;
+
+    readonly setAgentControl: (
+      input: TerminalSetAgentControlInput,
+    ) => Effect.Effect<void, TerminalError>;
+
+    /** Closes a terminal unless its user has taken control of it. */
+    readonly closeAsAgent: (
+      input: TerminalSessionInput,
+    ) => Effect.Effect<"closed" | "user_control", TerminalError>;
+
+    /** The agent gives control to the user and waits for them, such as at a password prompt. */
+    readonly handOffToUser: (input: TerminalSessionInput) => Effect.Effect<void, TerminalError>;
+
+    /** Whether a client renderer is attached, which then answers the terminal's queries. */
+    readonly hasViewers: (input: TerminalSessionInput) => Effect.Effect<boolean>;
+
+    /** Whether the shell, not a program it started, owns the terminal; null when unknown. */
+    readonly isShellForeground: (input: TerminalSessionInput) => Effect.Effect<boolean | null>;
 
     readonly resize: (
       input: TerminalResizeInput,
@@ -379,6 +409,37 @@ interface TerminalSessionState {
   runtimeUnsetEnv: ReadonlyArray<string>;
   stopOnDone: boolean;
   startupError: string | null;
+  agentAccess: "private" | TerminalAgentAccess;
+  openedByAgent: boolean;
+  awaitingUser: boolean;
+  agentLabel: string | null;
+}
+
+type AgentAccessEvent =
+  | { readonly type: "userInput" }
+  | { readonly type: "setAgentControl"; readonly agentControl: boolean }
+  | { readonly type: "handOff" };
+
+/** The one place a terminal moves between its user and the thread's agent. */
+function nextAgentAccess(
+  session: Pick<TerminalSessionState, "agentAccess" | "openedByAgent">,
+  event: AgentAccessEvent,
+): Pick<TerminalSessionState, "agentAccess" | "awaitingUser"> {
+  const released = session.openedByAgent ? "read" : "private";
+  switch (event.type) {
+    case "userInput":
+      return {
+        agentAccess: session.agentAccess === "private" ? "private" : released,
+        awaitingUser: false,
+      };
+    case "setAgentControl":
+      return { agentAccess: event.agentControl ? "control" : released, awaitingUser: false };
+    case "handOff":
+      return {
+        agentAccess: session.agentAccess === "private" ? "private" : "read",
+        awaitingUser: session.agentAccess !== "private",
+      };
+  }
 }
 
 interface TerminalGrid {
@@ -460,6 +521,7 @@ function normalizeChildCommandName(raw: string, platform: NodeJS.Platform): stri
 }
 
 function terminalWireLabel(session: TerminalSessionState): string {
+  if (session.agentLabel !== null) return truncateTerminalWireLabel(session.agentLabel);
   if (session.hasRunningSubprocess && session.childCommandLabel) {
     const trimmed = session.childCommandLabel.trim();
     if (trimmed.length > 0) {
@@ -599,6 +661,9 @@ function summary(session: TerminalSessionState): TerminalSummary {
     hasRunningSubprocess: session.hasRunningSubprocess,
     label: terminalWireLabel(session),
     updatedAt: session.updatedAt,
+    ...(session.agentAccess === "private" ? {} : { agentAccess: session.agentAccess }),
+    ...(session.openedByAgent ? { openedByAgent: true } : {}),
+    ...(session.awaitingUser ? { awaitingUser: true } : {}),
   };
 }
 
@@ -2006,6 +2071,13 @@ interface LaunchEnvironmentUnset {
   readonly unsetEnv?: ReadonlyArray<string>;
 }
 
+interface AgentOpened {
+  /** A new session starts under the thread's agent's control. */
+  readonly openedByAgent?: boolean;
+  /** The tab title the agent chose; it outranks the running command's name. */
+  readonly agentLabel?: string;
+}
+
 function normalizedRuntimeEnv(
   env: Record<string, string> | undefined,
 ): Record<string, string> | null {
@@ -2441,6 +2513,19 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   const metadataListeners = new Set<(change: TerminalMetadataChange) => void>();
   const enqueueMetadataChange = (change: TerminalMetadataChange) => {
     for (const listener of metadataListeners) listener(change);
+  };
+  const applyAgentAccess = (session: TerminalSessionState, event: AgentAccessEvent) => {
+    const next = nextAgentAccess(session, event);
+    if (next.agentAccess === session.agentAccess && next.awaitingUser === session.awaitingUser) {
+      return;
+    }
+    session.agentAccess = next.agentAccess;
+    session.awaitingUser = next.awaitingUser;
+    enqueueMetadataChange({
+      type: "changed",
+      threadId: session.threadId,
+      terminalId: session.terminalId,
+    });
   };
   const sessionStarted = yield* Latch.make();
   const workerScope = yield* Scope.make("sequential");
@@ -3927,7 +4012,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   );
 
   const openWithWorkspaceLease = Effect.fn("terminal.openLocked")(function* (
-    requestedInput: TerminalOpenInput & LaunchEnvironmentUnset,
+    requestedInput: TerminalOpenInput & LaunchEnvironmentUnset & AgentOpened,
   ) {
     const terminalId = requestedInput.terminalId;
     yield* assertValidCwd(requestedInput.cwd);
@@ -4000,6 +4085,10 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         runtimeUnsetEnv: normalizedRuntimeUnsetEnv(input.unsetEnv, platform),
         stopOnDone: input.stopOnDone ?? false,
         startupError: null,
+        agentAccess: input.openedByAgent ? "control" : "private",
+        openedByAgent: input.openedByAgent ?? false,
+        awaitingUser: false,
+        agentLabel: input.agentLabel ?? null,
       };
 
       const createdSession = session;
@@ -4092,7 +4181,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   });
 
   const openLocked = (
-    input: TerminalOpenInput & LaunchEnvironmentUnset,
+    input: TerminalOpenInput & LaunchEnvironmentUnset & AgentOpened,
     supportsSnapshotSequenceState?: boolean,
   ) =>
     withTerminalLease(
@@ -4604,6 +4693,9 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     }
     const sessionKey = toSessionKey(input.threadId, terminalId);
     if (input.reply && !acceptsQueryReply(sessionKey, viewerId)) return;
+    if (input.userInput === true && !input.reply) {
+      applyAgentAccess(session, { type: "userInput" });
+    }
     // Every viewer's emulator answers the queries it was handed, and native mobile replies are
     // unmarked writes, so any write retires them; a viewer that missed them must not answer again.
     const delivered =
@@ -4798,6 +4890,75 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     performWrite(input, viewerId).pipe(Effect.asVoid);
   const writeAuthorized: TerminalManager["Service"]["writeAuthorized"] = (input, canWrite) =>
     performWrite(input, undefined, canWrite).pipe(Effect.map((result) => result === true));
+
+  const writeAsAgent = Effect.fn("terminal.writeAsAgent")(function* (
+    input: Pick<TerminalWriteInput, "threadId" | "terminalId" | "data">,
+    canWrite: Effect.Effect<boolean>,
+  ) {
+    const session = yield* requireSession(input.threadId, input.terminalId);
+    const process = session.process;
+    if (process === null || session.status !== "running") return "not_running" as const;
+    if (session.agentAccess !== "control") return "user_control" as const;
+    let lostControl = false;
+    const written = yield* performWrite(
+      { ...input, expectedPid: process.pid },
+      undefined,
+      // Checked after `canWrite`, which can wait: a person who typed meanwhile keeps control.
+      Effect.map(canWrite, (allowed) => {
+        if (!allowed) return false;
+        lostControl = session.agentAccess !== "control";
+        return !lostControl;
+      }),
+    ).pipe(
+      Effect.catchTags({
+        TerminalProcessChangedError: () => Effect.succeed("not_running" as const),
+        TerminalNotRunningError: () => Effect.succeed("not_running" as const),
+      }),
+    );
+    if (written === "not_running") return written;
+    return written === true ? "written" : lostControl ? "user_control" : "denied";
+  });
+
+  const closeAsAgent = (input: TerminalSessionInput) =>
+    withThreadLock(
+      input.threadId,
+      Effect.gen(function* () {
+        const session = yield* requireSession(input.threadId, input.terminalId);
+        if (session.agentAccess !== "control") return "user_control" as const;
+        yield* closeSession(input.threadId, input.terminalId, true);
+        return "closed" as const;
+      }),
+    );
+
+  const setAgentControl = Effect.fn("terminal.setAgentControl")(function* (
+    input: TerminalSetAgentControlInput,
+  ) {
+    const session = yield* requireSession(input.threadId, input.terminalId);
+    applyAgentAccess(session, { type: "setAgentControl", agentControl: input.agentControl });
+  });
+
+  const handOffToUser = Effect.fn("terminal.handOffToUser")(function* (
+    input: TerminalSessionInput,
+  ) {
+    const session = yield* requireSession(input.threadId, input.terminalId);
+    applyAgentAccess(session, { type: "handOff" });
+  });
+
+  const hasViewers: TerminalManager["Service"]["hasViewers"] = (input) =>
+    Effect.sync(
+      () => (terminalViewers.get(toSessionKey(input.threadId, input.terminalId))?.size ?? 0) > 0,
+    );
+
+  const isShellForeground = Effect.fn("terminal.isShellForeground")(function* (
+    input: TerminalSessionInput,
+  ) {
+    const session = yield* getSession(input.threadId, input.terminalId);
+    if (Option.isNone(session) || platform === "win32") return null;
+    const pid = session.value.pid;
+    if (pid === null || session.value.status !== "running") return null;
+    const foreground = yield* foregroundProcessGroup(pid);
+    return foreground === null ? null : foreground === pid;
+  });
 
   const resizeLocked = Effect.fn("terminal.resize")(function* (
     input: TerminalResizeInput,
@@ -5008,6 +5169,12 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     resyncStream,
     write,
     writeAuthorized,
+    writeAsAgent,
+    closeAsAgent,
+    setAgentControl,
+    handOffToUser,
+    hasViewers,
+    isShellForeground,
     resize,
     clear,
     close,

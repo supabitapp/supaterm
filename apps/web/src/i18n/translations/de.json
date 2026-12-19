@@ -1773,6 +1773,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Terminal ", ["count"], "-mal verwendet"],
+        "other": ["Terminal ", ["count"], "-mal verwendet"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ein Terminal ", ["count"], "-mal zu verwenden"],
+        "other": ["Versucht, ein Terminal ", ["count"], "-mal zu verwenden"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4731,6 +4751,90 @@
         "inProgress": "Gerät wird geschlossen",
         "other": "Gerät wird geschlossen",
         "stopped": "Schließen eines Geräts abgebrochen"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminals aufgelistet",
+        "declined": "Auflisten der Terminals abgelehnt",
+        "failed": "Terminals konnten nicht aufgelistet werden",
+        "inProgress": "Terminals werden aufgelistet",
+        "other": "Terminals werden aufgelistet",
+        "stopped": "Auflisten der Terminals gestoppt"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal geöffnet",
+        "declined": "Öffnen des Terminals abgelehnt",
+        "failed": "Terminal konnte nicht geöffnet werden",
+        "inProgress": "Terminal wird geöffnet",
+        "other": "Terminal wird geöffnet",
+        "stopped": "Öffnen des Terminals gestoppt"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Im Terminal eingegeben",
+        "declined": "Eingabe im Terminal abgelehnt",
+        "failed": "Eingabe im Terminal fehlgeschlagen",
+        "inProgress": "Eingabe im Terminal",
+        "other": "Eingabe im Terminal",
+        "stopped": "Eingabe im Terminal gestoppt"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal gelesen",
+        "declined": "Lesen des Terminals abgelehnt",
+        "failed": "Terminal konnte nicht gelesen werden",
+        "inProgress": "Terminal wird gelesen",
+        "other": "Terminal wird gelesen",
+        "stopped": "Lesen des Terminals gestoppt"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Auf Terminal gewartet",
+        "declined": "Warten auf Terminal abgelehnt",
+        "failed": "Warten auf Terminal fehlgeschlagen",
+        "inProgress": "Warten auf Terminal",
+        "other": "Warten auf Terminal",
+        "stopped": "Warten auf Terminal gestoppt"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Terminal geschlossen",
+        "declined": "Schließen des Terminals abgelehnt",
+        "failed": "Terminal konnte nicht geschlossen werden",
+        "inProgress": "Terminal wird geschlossen",
+        "other": "Terminal wird geschlossen",
+        "stopped": "Schließen des Terminals gestoppt"
       }
     ]
   ],
@@ -7830,6 +7934,8 @@
   "e210444d674a40d1": "Einfügen",
   "c84cb9c747bf311d": "Alles auswählen",
   "69ac8e85cf38f12f": "Zum Neuesten springen",
+  "43411429dcf45859": "Steuerung übernehmen",
+  "90d0a837ea34b64a": "Agent die Steuerung geben",
   "c1bec3cff3496f24": "Terminal geschlossen",
   "c6ceeb7c952fb716": "Prozess beendet",
   "187e78d55e31df98": "Schreiben ins Terminal fehlgeschlagen",
@@ -20619,6 +20725,10 @@
     " erneut über die Update-Schaltfläche."
   ],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
+  "ce8c32366f9ec264": "Der Agent tippt hier. Tippe, um zu übernehmen.",
+  "a2701cbbcbf91fc6": "Der Agent hat dir dieses Terminal übergeben. Tippe hier und gib ihm dann die Steuerung zurück.",
+  "c9938cd88090fa2c": "Du hast die Steuerung. Der Agent kann dieses Terminal weiterhin lesen.",
+  "192467183c6e4d96": "Agent die Steuerung geben",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
   "7370efcc114209eb": ["Sättigung von ", ["label"]],

@@ -1743,6 +1743,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Använde en terminal ", ["count"], " gång"],
+        "other": ["Använde en terminal ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte använda en terminal ", ["count"], " gång"],
+        "other": ["Försökte använda en terminal ", ["count"], " gånger"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4652,6 +4672,90 @@
         "inProgress": "Stänger en enhet",
         "other": "Stänger en enhet",
         "stopped": "Slutade stänga en enhet"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listade terminaler",
+        "declined": "Avböjde att lista terminaler",
+        "failed": "Kunde inte lista terminaler",
+        "inProgress": "Listar terminaler",
+        "other": "Listar terminaler",
+        "stopped": "Slutade lista terminaler"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Öppnade en terminal",
+        "declined": "Avböjde att öppna en terminal",
+        "failed": "Kunde inte öppna en terminal",
+        "inProgress": "Öppnar en terminal",
+        "other": "Öppnar en terminal",
+        "stopped": "Slutade öppna en terminal"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Skrev i en terminal",
+        "declined": "Avböjde att skriva i en terminal",
+        "failed": "Kunde inte skriva i en terminal",
+        "inProgress": "Skriver i en terminal",
+        "other": "Skriver i en terminal",
+        "stopped": "Slutade skriva i en terminal"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Läste en terminal",
+        "declined": "Avböjde att läsa en terminal",
+        "failed": "Kunde inte läsa en terminal",
+        "inProgress": "Läser en terminal",
+        "other": "Läser en terminal",
+        "stopped": "Slutade läsa en terminal"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Väntade på en terminal",
+        "declined": "Avböjde att vänta på en terminal",
+        "failed": "Kunde inte vänta på en terminal",
+        "inProgress": "Väntar på en terminal",
+        "other": "Väntar på en terminal",
+        "stopped": "Slutade vänta på en terminal"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Stängde en terminal",
+        "declined": "Avböjde att stänga en terminal",
+        "failed": "Kunde inte stänga en terminal",
+        "inProgress": "Stänger en terminal",
+        "other": "Stänger en terminal",
+        "stopped": "Slutade stänga en terminal"
       }
     ]
   ],
@@ -10211,6 +10315,10 @@
   "a2921f05005996dc": "Den inbyggda terminalen är inte tillgänglig. Använder textreserv.",
   "44cf6b259a833938": "Öppna terminalen för att starta ett skal.",
   "ea129bd569aedf8f": "skriv och tryck på retur",
+  "6d848873fbe752e6": "Agenten skriver här. Skriv för att ta över.",
+  "99ce373fe51620fc": "Agenten har lämnat över terminalen till dig. Skriv här och ge sedan tillbaka kontrollen.",
+  "b04f87c3be7dd350": "Du har kontrollen. Agenten kan fortfarande läsa terminalen.",
+  "90d0a837ea34b64a": "Ge agenten kontrollen",
   "b180d33317e4f189": "Terminalutdata",
   "6a76da9d92da023f": ["Rad ", ["number"], ": ", ["line"]],
   "36171024ad9cc7f2": "Bifoga markerad utdata",

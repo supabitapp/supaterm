@@ -19,11 +19,11 @@ import { loadGhosttyRuntime } from "./runtime";
 import { terminalNavigationShortcutData } from "../../keybindings";
 import { trackKeyboardLayout } from "../../keyboardLayout";
 
-vi.mock("./vendor/ghostty-vt.wasm?url", async () => ({
-  default: (await import("./vendor/ghostty-vt.wasm?inline")).default,
+vi.mock("@supaterm/terminal-vt/ghostty-vt.wasm?url", async () => ({
+  default: (await import("@supaterm/terminal-vt/ghostty-vt.wasm?inline")).default,
 }));
-vi.mock("./vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
-  default: (await import("./vendor/ghostty-write-pty.wasm?inline")).default,
+vi.mock("@supaterm/terminal-vt/ghostty-write-pty.wasm?url&no-inline", async () => ({
+  default: (await import("@supaterm/terminal-vt/ghostty-write-pty.wasm?inline")).default,
 }));
 
 describe("GhosttyTerminalCore snapshots", () => {

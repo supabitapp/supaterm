@@ -39,6 +39,7 @@
     "@supaterm/secret-provider-definitions": "workspace:*",
     "@supaterm/secret-provider-onepassword": "workspace:*",
     "@supaterm/shared": "workspace:*",
+    "@supaterm/terminal-vt": "workspace:*",
     "@tanstack/react-pacer": "^0.19.4",
     "@tanstack/react-router": "^1.160.2",
     "@tiptap/core": "^3.31.3",

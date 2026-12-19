@@ -1215,6 +1215,108 @@ const SUPATERM_TOOL_SENTENCES: ReadonlyMap<string, SupatermToolSentence> = new M
     },
   ],
   [
+    "List\nListing\nListed\nterminals",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Listing terminals",
+            completed: "Listed terminals",
+            failed: "Failed to list terminals",
+            declined: "Declined to list terminals",
+            stopped: "Stopped listing terminals",
+            other: "Listing terminals",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Open\nOpening\nOpened\na terminal",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Opening a terminal",
+            completed: "Opened a terminal",
+            failed: "Failed to open a terminal",
+            declined: "Declined to open a terminal",
+            stopped: "Stopped opening a terminal",
+            other: "Opening a terminal",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Type in\nTyping in\nTyped in\na terminal",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Typing in a terminal",
+            completed: "Typed in a terminal",
+            failed: "Failed to type in a terminal",
+            declined: "Declined to type in a terminal",
+            stopped: "Stopped typing in a terminal",
+            other: "Typing in a terminal",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Read\nReading\nRead\na terminal",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Reading a terminal",
+            completed: "Read a terminal",
+            failed: "Failed to read a terminal",
+            declined: "Declined to read a terminal",
+            stopped: "Stopped reading a terminal",
+            other: "Reading a terminal",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Wait for\nWaiting for\nWaited for\na terminal",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Waiting for a terminal",
+            completed: "Waited for a terminal",
+            failed: "Failed to wait for a terminal",
+            declined: "Declined to wait for a terminal",
+            stopped: "Stopped waiting for a terminal",
+            other: "Waiting for a terminal",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Close\nClosing\nClosed\na terminal",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Closing a terminal",
+            completed: "Closed a terminal",
+            failed: "Failed to close a terminal",
+            declined: "Declined to close a terminal",
+            stopped: "Stopped closing a terminal",
+            other: "Closing a terminal",
+          },
+        )}`,
+    },
+  ],
+  [
     "Run\nRunning\nRequested a run of\na scheduled task",
     {
       detail: ({ status }: { status: string }) =>

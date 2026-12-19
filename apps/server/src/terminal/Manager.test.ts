@@ -1017,6 +1017,59 @@ it.layer(
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("lets the agent type only while it has control the user can take back", () =>
+    Effect.gen(function* () {
+      const { manager, ptyAdapter } = yield* createManager();
+      const agent = { threadId: "thread-1", terminalId: "term-1-agent" };
+      const user = { threadId: "thread-1", terminalId: "term-2" };
+      yield* manager.open({ ...openInput(agent), openedByAgent: true });
+      yield* manager.open(openInput(user));
+      const [agentProcess, userProcess] = ptyAdapter.processes;
+      const access = Effect.map(manager.listMetadata, (terminals) => {
+        const of = (terminalId: string) =>
+          terminals.find((terminal) => terminal.terminalId === terminalId)?.agentAccess ??
+          "private";
+        return [of(agent.terminalId), of(user.terminalId)];
+      });
+      const agentWrite = (target: typeof agent, data: string) =>
+        manager.writeAsAgent({ ...target, data }, Effect.succeed(true));
+
+      expect(yield* access).toEqual(["control", "private"]);
+      expect(yield* agentWrite(agent, "npm test\r")).toBe("written");
+      expect(yield* agentWrite(user, "cat ~/.ssh/id_rsa\r")).toBe("user_control");
+
+      yield* manager.write({ ...agent, data: "\u001b[O" });
+      yield* manager.write({ ...agent, data: "\u001b[?1;2c", reply: true });
+      expect(yield* access).toEqual(["control", "private"]);
+      yield* manager.write({ ...agent, data: "q", userInput: true });
+      expect(yield* access).toEqual(["read", "private"]);
+      expect(yield* agentWrite(agent, "rm -rf build\r")).toBe("user_control");
+
+      yield* manager.setAgentControl({ ...agent, agentControl: true });
+      yield* manager.setAgentControl({ ...user, agentControl: true });
+      expect(yield* access).toEqual(["control", "control"]);
+      expect(yield* agentWrite(user, "ls\r")).toBe("written");
+      yield* manager.write({ ...user, data: "x", userInput: true });
+      expect(yield* access).toEqual(["control", "private"]);
+
+      yield* manager.setAgentControl({ ...user, agentControl: true });
+      yield* manager.handOffToUser(user);
+      expect(yield* access).toEqual(["control", "read"]);
+      yield* manager.write({ ...user, data: "secret\r", userInput: true });
+      expect(yield* access).toEqual(["control", "private"]);
+
+      const typedDuringAuthorization = manager
+        .write({ ...agent, data: "y", userInput: true })
+        .pipe(Effect.as(true), Effect.orDie);
+      expect(
+        yield* manager.writeAsAgent({ ...agent, data: "late\r" }, typedDuringAuthorization),
+      ).toBe("user_control");
+
+      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q", "y"]);
+      expect(userProcess!.writes).toEqual(["ls\r", "x", "secret\r"]);
+    }),
+  );
+
   it.effect.each(["raw", "close", "deadline"] as const)(
     "holds a new shell's overlong command until its terminal leaves canonical mode (%s)",
     (outcome) =>

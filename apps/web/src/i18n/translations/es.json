@@ -1756,6 +1756,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se usó una terminal ", ["count"], " vez"],
+        "other": ["Se usó una terminal ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó usar una terminal ", ["count"], " vez"],
+        "other": ["Intentó usar una terminal ", ["count"], " veces"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4680,6 +4700,90 @@
         "inProgress": "Cerrando un dispositivo",
         "other": "Cerrando un dispositivo",
         "stopped": "Se dejó de cerrar un dispositivo"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se listaron las terminales",
+        "declined": "Se rechazó listar las terminales",
+        "failed": "No se pudieron listar las terminales",
+        "inProgress": "Listando terminales",
+        "other": "Listando terminales",
+        "stopped": "Se dejó de listar las terminales"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se abrió una terminal",
+        "declined": "Se rechazó abrir una terminal",
+        "failed": "No se pudo abrir una terminal",
+        "inProgress": "Abriendo una terminal",
+        "other": "Abriendo una terminal",
+        "stopped": "Se dejó de abrir una terminal"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se escribió en una terminal",
+        "declined": "Se rechazó escribir en una terminal",
+        "failed": "No se pudo escribir en una terminal",
+        "inProgress": "Escribiendo en una terminal",
+        "other": "Escribiendo en una terminal",
+        "stopped": "Se dejó de escribir en una terminal"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se leyó una terminal",
+        "declined": "Se rechazó leer una terminal",
+        "failed": "No se pudo leer una terminal",
+        "inProgress": "Leyendo una terminal",
+        "other": "Leyendo una terminal",
+        "stopped": "Se dejó de leer una terminal"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se esperó una terminal",
+        "declined": "Se rechazó esperar una terminal",
+        "failed": "No se pudo esperar una terminal",
+        "inProgress": "Esperando una terminal",
+        "other": "Esperando una terminal",
+        "stopped": "Se dejó de esperar una terminal"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se cerró una terminal",
+        "declined": "Se rechazó cerrar una terminal",
+        "failed": "No se pudo cerrar una terminal",
+        "inProgress": "Cerrando una terminal",
+        "other": "Cerrando una terminal",
+        "stopped": "Se dejó de cerrar una terminal"
       }
     ]
   ],
@@ -7814,6 +7918,8 @@
   "e210444d674a40d1": "Pegar",
   "c84cb9c747bf311d": "Seleccionar todo",
   "69ac8e85cf38f12f": "Ir a lo más reciente",
+  "43411429dcf45859": "Tomar el control",
+  "90d0a837ea34b64a": "Darle el control al agente",
   "c1bec3cff3496f24": "Terminal cerrada",
   "c6ceeb7c952fb716": "El proceso terminó",
   "187e78d55e31df98": "Falló la escritura en la terminal",
@@ -20560,6 +20666,10 @@
     " desde el botón de actualizar."
   ],
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
+  "ce8c32366f9ec264": "El agente está escribiendo aquí. Escribe para tomar el control.",
+  "a2701cbbcbf91fc6": "El agente te pasó esta terminal. Escribe aquí y luego devuélvele el control.",
+  "c9938cd88090fa2c": "Tienes el control. El agente todavía puede leer esta terminal.",
+  "192467183c6e4d96": "Darle el control al agente",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
   "7370efcc114209eb": ["Saturación de ", ["label"]],

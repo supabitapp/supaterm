@@ -14,6 +14,7 @@ interface ExpoGlobalWithViewConfig {
 
 interface TerminalInputEvent {
   readonly data: string;
+  readonly user?: boolean;
 }
 
 interface TerminalPasteEvent {

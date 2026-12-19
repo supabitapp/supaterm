@@ -1724,6 +1724,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used a terminal ", ["count"], " time"],
+        "other": ["Used a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use a terminal ", ["count"], " time"],
+        "other": ["Tried to use a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
@@ -4607,6 +4627,90 @@
         "inProgress": "Closing a device",
         "other": "Closing a device",
         "stopped": "Stopped closing a device"
+      }
+    ]
+  ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listed terminals",
+        "declined": "Declined to list terminals",
+        "failed": "Failed to list terminals",
+        "inProgress": "Listing terminals",
+        "other": "Listing terminals",
+        "stopped": "Stopped listing terminals"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Opened a terminal",
+        "declined": "Declined to open a terminal",
+        "failed": "Failed to open a terminal",
+        "inProgress": "Opening a terminal",
+        "other": "Opening a terminal",
+        "stopped": "Stopped opening a terminal"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Typed in a terminal",
+        "declined": "Declined to type in a terminal",
+        "failed": "Failed to type in a terminal",
+        "inProgress": "Typing in a terminal",
+        "other": "Typing in a terminal",
+        "stopped": "Stopped typing in a terminal"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Read a terminal",
+        "declined": "Declined to read a terminal",
+        "failed": "Failed to read a terminal",
+        "inProgress": "Reading a terminal",
+        "other": "Reading a terminal",
+        "stopped": "Stopped reading a terminal"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Waited for a terminal",
+        "declined": "Declined to wait for a terminal",
+        "failed": "Failed to wait for a terminal",
+        "inProgress": "Waiting for a terminal",
+        "other": "Waiting for a terminal",
+        "stopped": "Stopped waiting for a terminal"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Closed a terminal",
+        "declined": "Declined to close a terminal",
+        "failed": "Failed to close a terminal",
+        "inProgress": "Closing a terminal",
+        "other": "Closing a terminal",
+        "stopped": "Stopped closing a terminal"
       }
     ]
   ],
@@ -7709,6 +7813,8 @@
   "e210444d674a40d1": "Paste",
   "c84cb9c747bf311d": "Select all",
   "69ac8e85cf38f12f": "Jump to latest",
+  "43411429dcf45859": "Take control",
+  "90d0a837ea34b64a": "Give agent control",
   "c1bec3cff3496f24": "Terminal closed",
   "c6ceeb7c952fb716": "Process exited",
   "187e78d55e31df98": "Terminal write failed",
@@ -20336,6 +20442,10 @@
     " again from the update button."
   ],
   "9e415f0ae5ad30e1": "Provider update interrupted",
+  "ce8c32366f9ec264": "The agent is typing here. Type to take over.",
+  "a2701cbbcbf91fc6": "The agent handed this terminal to you. Type here, then give control back.",
+  "c9938cd88090fa2c": "You have control. The agent can still read this terminal.",
+  "192467183c6e4d96": "Give agent control",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "7370efcc114209eb": [["label"], " saturation"],
