@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useAccessEnvironment } from "./useAccessEnvironment";
 import { connectionStatusTitle, localEnvironmentMcpUrl } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
@@ -147,7 +147,6 @@ import {
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { LocalEnvironmentMcpUrlRow } from "./SavedEnvironmentRows";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { EnvironmentsSettings } from "./EnvironmentsSettings";
 
 const DEFAULT_TAILSCALE_SERVE_PORT = 443;
 const EMPTY_ADVERTISED_ENDPOINTS: ReadonlyArray<AdvertisedEndpoint> = [];
@@ -186,7 +185,7 @@ function accessNetworkSettings(
   };
 }
 
-export function ConnectionsSettings() {
+export function AccessSettings() {
   const gt = useGT();
   const navigate = useNavigate();
   const { environments } = useEnvironments();
@@ -280,7 +279,6 @@ export function ConnectionsSettings() {
         accessEnvironmentPicker={picker}
         accessSessionState={accessSessionState}
       />
-      <EnvironmentsSettings />
     </SettingsPageContainer>
   );
 }
@@ -1253,7 +1251,7 @@ function AccessSettingsContent({
     <>
       {accessEnvironmentId !== null && accessEnvironment ? (
         <>
-          <SettingsSection {...searchableSetting("connections-environment")}>
+          <SettingsSection {...searchableSetting("connections-environment")} hideTitle>
             <AccessMachineHeader
               environment={accessEnvironment}
               picker={accessEnvironmentPicker}
@@ -1763,10 +1761,15 @@ function AccessSettingsContent({
           </Dialog>
         </>
       ) : (
-        <SettingsSection {...searchableSetting("connections-environment")}>
+        <SettingsSection {...searchableSetting("connections-environment")} hideTitle>
           <SettingsRow
             title={gt`No environment selected`}
             description={gt`Connect an environment to view its settings and access.`}
+            control={
+              <Button render={<Link to="/settings/connections" />} size="sm">
+                <T>Open Environments</T>
+              </Button>
+            }
           />
         </SettingsSection>
       )}

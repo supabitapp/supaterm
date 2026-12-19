@@ -2558,7 +2558,7 @@
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm on ", ["host"], " did not accept this device"],
   "25e08b65af7e6c86": ["Supaterm on ", ["host"], " did not answer"],
-  "3fcde36d018aaa02": ["On ", ["host"], ", check Settings → Connections."],
+  "5b228a8ce68e85bb": ["On ", ["host"], ", check Settings → Sharing & access."],
   "9db468d696b03417": "Connect this device to the internet. Supaterm reconnects on its own.",
   "8b2be93e420d98bf": ["Update Supaterm on ", ["host"], "."],
   "99002d80c4fb8573": ["Make sure ", ["host"], " is awake, online, and running Supaterm."],
@@ -6677,12 +6677,12 @@
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Create a pairing code on ",
     ["environment"],
-    ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
+    ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
   ],
-  "1c14543cbcd16d8b": "On the other computer, open Settings → Connections → Pair a device.",
+  "3982ffff0001552f": "On the other computer, open Settings → Sharing & access → Pair a device.",
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
   "caba0d2991f8a230": "Advanced",
   "7faad0b047fe4aa9": "Scan QR code",
@@ -10346,14 +10346,14 @@
     },
     ". The agent can use that link as it is. To change its access, forget it in Settings → Environments and link again."
   ],
-  "d27310b1e15bfff7": "On the other computer, open Settings → Connections → Pair a device.",
-  "8afab39e02fbeb9e": [
+  "1c3f375510477e37": "On the other computer, open Settings → Sharing & access → Pair a device.",
+  "3660baa8e89defa6": [
     "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ", open Settings → Connections → Pair a device. Create an invitation, then copy its code from Authorized clients."
+    ", open Settings → Sharing & access → Pair a device. Create an invitation, then copy its code from Authorized clients."
   ],
   "f4df93b2da86737f": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that environment's own threads, projects or settings.",
   "ea7d559887bee188": "waiting for host state",

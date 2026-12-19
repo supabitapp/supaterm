@@ -2608,7 +2608,7 @@
   "99764ff16fb386f2": ["Este dispositivo no tiene permiso para acceder a ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm en ", ["host"], " no aceptó este dispositivo"],
   "25e08b65af7e6c86": ["Supaterm en ", ["host"], " no respondió"],
-  "3fcde36d018aaa02": ["En ", ["host"], ", revisa Ajustes → Conexiones."],
+  "5b228a8ce68e85bb": ["En ", ["host"], ", revisa Ajustes → Compartir y acceso."],
   "9db468d696b03417": "Conecta este dispositivo a internet. Supaterm se vuelve a conectar solo.",
   "8b2be93e420d98bf": ["Actualiza Supaterm en ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -8823,8 +8823,8 @@
     ". Aprueba solo un inicio de sesión que acabes de iniciar allí."
   ],
   "e9f4b93c4ec30453": "Código de inicio de sesión",
-  "81374104d172a2c3": [
-    "Crea uno en Ajustes → Conexiones, o ejecuta",
+  "3b67c1782e0cb067": [
+    "Crea uno en Ajustes → Compartir y acceso, o ejecuta",
     " ",
     {
       "t": "code",
@@ -9618,21 +9618,21 @@
     },
     " no puede crear códigos de emparejamiento."
   ],
-  "8afab39e02fbeb9e": [
+  "3660baa8e89defa6": [
     "En ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abre Ajustes → Conexiones → Vincular un dispositivo. Crea una invitación y copia su código desde Clientes autorizados."
+    ", abre Ajustes → Compartir y acceso → Vincular un dispositivo. Crea una invitación y copia su código desde Clientes autorizados."
   ],
-  "00a83051d77b8461": [
+  "b45e9badadee2740": [
     "Este entorno ya está vinculado a ",
     {
       "i": 1,
       "v": "v"
     },
-    ". El agente puede usar ese vínculo tal cual; cambia su acceso en Ajustes → Conexiones."
+    ". El agente puede usar ese vínculo tal cual; cambia su acceso en Ajustes → Entornos."
   ],
   "000b0df227182d39": "Otra dirección…",
   "02a9a9ff42e37247": "un entorno vinculado",
@@ -12734,7 +12734,7 @@
   "354737c4fb2ad54c": "Ordenador",
   "a840fd2c23913882": "Emparejar",
   "98045d469f0a9baa": "¿Dónde consigo una invitación?",
-  "d27310b1e15bfff7": "En el otro equipo, abre Ajustes → Conexiones → Vincular un dispositivo.",
+  "1c3f375510477e37": "En el otro equipo, abre Ajustes → Compartir y acceso → Vincular un dispositivo.",
   "4f5fd40a778ea875": [
     "Primero inicia Supaterm o ejecuta ",
     {
@@ -12762,12 +12762,12 @@
   "ee5ea2a473b25b0c": "Configurar teléfono",
   "dec8a9bdf3bcd653": "Conecta tu teléfono",
   "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
-  "3aa7f57db4627b55": [
+  "e7043f1f630e7b9c": [
     "Para enlazarlo directamente, añade un dispositivo en ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Conexiones"
+      "c": "Compartir y acceso"
     },
     "."
   ],
@@ -15104,14 +15104,14 @@
   "c1870c996d00a8f9": ["Añadir una ruta a ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar con ", ["environment"]],
   "57523972fdd8efe5": "Vuelve a emparejar esta máquina con otra dirección, como su nombre de Tailscale. Se une a las rutas existentes en lugar de añadir una segunda máquina.",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Crea un código de emparejamiento en ",
     ["environment"],
-    ", en sus Ajustes → Conexiones o con `supaterm auth pairing create`, e introdúcelo aquí."
+    ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
   "b9ef8b708adba03c": "Usa la configuración SSH local, el agente y los túneles para el backend.",
   "6376c778fad07067": "Introduce un host de backend y un código de emparejamiento.",
-  "1c14543cbcd16d8b": "En el otro equipo, abre Ajustes → Conexiones → Vincular un dispositivo.",
+  "3982ffff0001552f": "En el otro equipo, abre Ajustes → Compartir y acceso → Vincular un dispositivo.",
   "f99ae64efd13a6f4": "Pega una invitación de Supaterm o introduce una dirección y un código.",
   "60adb9ac8a8e147c": "Método de conexión",
   "b1e9f89276e44442": "Dirección o SSH",
@@ -19556,8 +19556,7 @@
   "65be55ab7a5695a0": "Experimentos",
   "b9048fe222bb7936": "Acerca de",
   "aba29d437ae25c42": "Preferencias",
-  "3b58bb3ee11da63c": "Proyectos y código",
-  "a552075ceda419bc": "Aplicación y actualizaciones",
+  "6eefc4a4a2fea182": "Código",
   "b35682794f0edef1": "Conexiones",
   "b9ffed6cd6a28aed": ["Cuentas y token de ", ["label"]],
   "867dca6444e71536": ["Credenciales de ", ["label"]],

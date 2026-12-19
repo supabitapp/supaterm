@@ -108,7 +108,7 @@ function steps(
   failure: ConnectionAttemptError | null,
   resolve: M,
 ): string[] {
-  const checkHost = resolve(msg`On ${{ host }}, check Settings → Connections.`);
+  const checkHost = resolve(msg`On ${{ host }}, check Settings → Sharing & access.`);
   switch (located.cause) {
     case "offline":
       return [resolve(msg("Connect this device to the internet. Supaterm reconnects on its own."))];

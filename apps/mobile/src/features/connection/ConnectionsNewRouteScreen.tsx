@@ -397,9 +397,9 @@ function PairingForm({
               >
                 {pairingConnectionError ??
                   (linked
-                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Connections or with \`supaterm auth pairing create\`, and enter it here.`
+                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
                     : usingWords
-                      ? gt`On the other computer, open Settings → Connections → Pair a device.`
+                      ? gt`On the other computer, open Settings → Sharing & access → Pair a device.`
                       : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
               </Text>
             ) : null}

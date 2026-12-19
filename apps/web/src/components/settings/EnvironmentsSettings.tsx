@@ -12,7 +12,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
-import { SettingsSection } from "./settingsLayout";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
@@ -199,7 +199,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     />
   );
   return (
-    <>
+    <SettingsPageContainer>
       <SettingsSection
         {...searchableSetting("remote-environments")}
         title={gt`Environments`}
@@ -288,6 +288,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           <LocalEnvironmentSetting />
         </SettingsSection>
       ) : null}
-    </>
+    </SettingsPageContainer>
   );
 }

@@ -180,10 +180,10 @@ it("expands every group by default and reveals the current page in a group the u
     </SidebarProvider>,
     { router: "/settings/general" },
   );
-  const code = page.getByRole("button", { name: "Projects & code" });
-  const updates = page.getByRole("button", { name: "App & updates" });
+  const code = page.getByRole("button", { name: "Code", exact: true });
+  const connections = page.getByRole("button", { name: "Connections", exact: true });
   await expect.element(code).toHaveAttribute("aria-expanded", "true");
-  await expect.element(updates).toHaveAttribute("aria-expanded", "true");
+  await expect.element(connections).toHaveAttribute("aria-expanded", "true");
   await code.click();
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
   await act(() => screen.router!.navigate({ to: "/settings/worktrees" }));
@@ -194,12 +194,12 @@ it("expands every group by default and reveals the current page in a group the u
   await code.click();
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
   await userEvent.keyboard("{ArrowDown}");
-  await expect.element(updates).toHaveFocus();
-  await updates.click();
+  await expect.element(connections).toHaveFocus();
+  await connections.click();
   const search = page.getByRole("combobox", { name: "Search settings" });
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme/ })).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await expect.element(updates).toHaveAttribute("aria-expanded", "false");
+  await expect.element(connections).toHaveAttribute("aria-expanded", "false");
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
 });

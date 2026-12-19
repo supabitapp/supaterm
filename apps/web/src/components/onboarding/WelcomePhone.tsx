@@ -130,8 +130,8 @@ function PhonePairing({
       {mode === "direct" || status?.state === "superseded" || status?.state === "invalid-url" ? (
         <T>
           For direct pairing, add a device in{" "}
-          <Link className="underline" to="/settings/connections" hash="add-device">
-            Connections
+          <Link className="underline" to="/settings/access" hash="add-device">
+            Sharing & access
           </Link>
           .
         </T>

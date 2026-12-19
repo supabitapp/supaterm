@@ -24,7 +24,7 @@ export function retainAccessEnvironment({
 
 export function settingsSearchNavigation(item: SettingsSearchItem) {
   const keepMachine =
-    item.to === "/settings/connections" &&
+    item.to === "/settings/access" &&
     !item.localBackendManagementOnly &&
     !item.primaryEnvironmentOnly;
   return {

@@ -438,10 +438,10 @@ function LinkRequestSheet(props: {
                 ) : null}
                 <Text className="font-sans text-xs text-foreground-muted">
                   {targetName === null ? (
-                    <T>On the other computer, open Settings → Connections → Pair a device.</T>
+                    <T>On the other computer, open Settings → Sharing & access → Pair a device.</T>
                   ) : (
                     <T>
-                      On <Var>{targetName}</Var>, open Settings → Connections → Pair a device.
+                      On <Var>{targetName}</Var>, open Settings → Sharing & access → Pair a device.
                       Create an invitation, then copy its code from Authorized clients.
                     </T>
                   )}

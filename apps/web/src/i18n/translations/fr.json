@@ -2621,7 +2621,7 @@
   "99764ff16fb386f2": ["Cet appareil n’a pas la permission d’accéder à ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm sur ", ["host"], " n’a pas accepté cet appareil"],
   "25e08b65af7e6c86": ["Supaterm sur ", ["host"], " n’a pas répondu"],
-  "3fcde36d018aaa02": ["Sur ", ["host"], ", vérifiez Paramètres → Connexions."],
+  "5b228a8ce68e85bb": ["Sur ", ["host"], ", vérifiez Paramètres → Partage et accès."],
   "9db468d696b03417": "Connectez cet appareil à Internet. Supaterm se reconnecte tout seul.",
   "8b2be93e420d98bf": ["Mettez à jour Supaterm sur ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -8873,8 +8873,8 @@
     ". N’approuvez qu’une connexion que vous venez d’y lancer."
   ],
   "e9f4b93c4ec30453": "Code de connexion",
-  "81374104d172a2c3": [
-    "Créez-en un dans Paramètres → Connexions, ou exécutez",
+  "3b67c1782e0cb067": [
+    "Créez-en un dans Paramètres → Partage et accès, ou exécutez",
     " ",
     {
       "t": "code",
@@ -9668,21 +9668,21 @@
     },
     " ne peut pas créer de codes d’appairage."
   ],
-  "8afab39e02fbeb9e": [
+  "3660baa8e89defa6": [
     "Sur ",
     {
       "i": 1,
       "v": "v"
     },
-    ", ouvrez Paramètres → Connexions → Associer un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
+    ", ouvrez Paramètres → Partage et accès → Associer un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
   ],
-  "00a83051d77b8461": [
+  "b45e9badadee2740": [
     "Cet environnement est déjà associé à ",
     {
       "i": 1,
       "v": "v"
     },
-    ". L’agent peut utiliser cette association telle quelle ; modifiez son accès dans Paramètres → Connexions."
+    ". L’agent peut utiliser cette association telle quelle ; modifiez son accès dans Paramètres → Environnements."
   ],
   "000b0df227182d39": "Autre adresse…",
   "02a9a9ff42e37247": "un environnement associé",
@@ -12782,7 +12782,7 @@
   "354737c4fb2ad54c": "Ordinateur",
   "a840fd2c23913882": "Appairer",
   "98045d469f0a9baa": "Où obtenir une invitation ?",
-  "d27310b1e15bfff7": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Associer un appareil.",
+  "1c3f375510477e37": "Sur l’autre ordinateur, ouvrez Paramètres → Partage et accès → Associer un appareil.",
   "4f5fd40a778ea875": [
     "Lancez d’abord Supaterm ou exécutez ",
     {
@@ -12810,12 +12810,12 @@
   "ee5ea2a473b25b0c": "Configurer le téléphone",
   "dec8a9bdf3bcd653": "Connectez votre téléphone",
   "cdcdc54a444a3636": "Scannez avec l’appareil photo de votre téléphone.",
-  "3aa7f57db4627b55": [
+  "e7043f1f630e7b9c": [
     "Pour une association directe, ajoutez un appareil dans ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Connexions"
+      "c": "Partage et accès"
     },
     "."
   ],
@@ -15161,14 +15161,14 @@
   "c1870c996d00a8f9": ["Ajouter une route vers ", ["environment"]],
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
   "57523972fdd8efe5": "Appairez à nouveau cette machine via une autre adresse, comme son nom Tailscale. Elle rejoint les routes existantes au lieu d’ajouter une deuxième machine.",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Créez un code d’appairage sur ",
     ["environment"],
-    ", dans ses Paramètres → Connexions ou avec `supaterm auth pairing create`, puis saisissez-le ici."
+    ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
   "b9ef8b708adba03c": "Utiliser la configuration SSH locale, l’agent et les tunnels pour le backend.",
   "6376c778fad07067": "Saisissez un hôte de backend et un code d’appairage.",
-  "1c14543cbcd16d8b": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Associer un appareil.",
+  "3982ffff0001552f": "Sur l’autre ordinateur, ouvrez Paramètres → Partage et accès → Associer un appareil.",
   "f99ae64efd13a6f4": "Collez une invitation Supaterm ou saisissez une adresse et un code.",
   "60adb9ac8a8e147c": "Méthode de connexion",
   "b1e9f89276e44442": "Adresse ou SSH",
@@ -19644,8 +19644,7 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "À propos",
   "aba29d437ae25c42": "Préférences",
-  "3b58bb3ee11da63c": "Projets et code",
-  "a552075ceda419bc": "Application et mises à jour",
+  "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Connexions",
   "b9ffed6cd6a28aed": ["Comptes et jeton ", ["label"]],
   "867dca6444e71536": ["Identifiants ", ["label"]],
