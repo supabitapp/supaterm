@@ -49,6 +49,10 @@ import {
 } from "../lib/enrichedLinkPresentation";
 import { useGT } from "gt-react-native";
 
+// 16 above a heading or a rule on both platforms. iOS collapses a block's top margin into the
+// margin of the block above. Android adds the two, and applies it to a message's first block too.
+const SPACE_ABOVE = Platform.OS === "android" ? 8 : 16;
+
 // Leading, then the space below, for h1 to h6.
 const HEADING_RHYTHM = [
   [1.25, 8],
@@ -91,9 +95,7 @@ function enrichedStyle(
       fontWeight: "bold",
       fontSize,
       lineHeight: fontSize * leading,
-      // 16 above on both: iOS collapses this into the margin of the block above. Android adds it
-      // to that block's 8, and applies it to a message's first block too, so it stays small there.
-      marginTop: Platform.OS === "android" ? 8 : 16,
+      marginTop: SPACE_ABOVE,
       marginBottom: below,
     };
   };
@@ -172,7 +174,12 @@ function enrichedStyle(
       gapWidth: 12 * fontScale,
       itemSpacing: 4,
     },
-    thematicBreak: { color: style.dividerColor, height: 1, marginTop: 16, marginBottom: 16 },
+    thematicBreak: {
+      color: style.dividerColor,
+      height: 1,
+      marginTop: SPACE_ABOVE,
+      marginBottom: 16,
+    },
     table: {
       ...body,
       ...block,
