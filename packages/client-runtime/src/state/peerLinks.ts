@@ -319,27 +319,6 @@ export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mSource)
   }
 }
 
-/**
- * For each environment, the names of the given sources whose unexpired links reach it,
- * so a machine can show which others may work on it.
- */
-export function incomingLinkNames(input: {
-  readonly sources: ReadonlyArray<{
-    readonly label: string;
-    readonly links: ReadonlyArray<PeerLinkSummary>;
-  }>;
-  readonly now: DateTime.Utc;
-}): ReadonlyMap<EnvironmentId, ReadonlyArray<string>> {
-  const incoming = new Map<EnvironmentId, ReadonlyArray<string>>();
-  for (const source of input.sources) {
-    for (const link of source.links) {
-      if (peerLinkHealth(link, input.now).kind === "expired") continue;
-      incoming.set(link.environmentId, [...(incoming.get(link.environmentId) ?? []), source.label]);
-    }
-  }
-  return incoming;
-}
-
 /** A connected environment that links to a machine at full access, so it can get a pairing code there. */
 export interface LinkIntermediary {
   readonly environmentId: EnvironmentId;

@@ -6829,7 +6829,8 @@
   "07c684feedd0abad": "Reconnectez l’environnement pour charger le terminal.",
   "b93991e0f6be998a": ["L’app continue de réessayer automatiquement. ", ["error"]],
   "54dc64ded641cab5": "Utilisez des versions compatibles de l’app et du serveur pour vous connecter.",
-  "c9f816d7067918ca": "Associer plusieurs machines",
+  "a8407ad2baaf4575": "Associer",
+  "ab5c60589dac7af4": ["Depuis ", ["source"]],
   "9a6eb2d330e82178": ["Associer depuis ", ["environment"]],
   "9a39c49efb0558f8": [
     "Impossible de vérifier quelles machines sont déjà associées ; aucune ne peut donc être choisie : ",
@@ -6870,13 +6871,14 @@
   "b550d04490078bda": "Les agents d’ici pourront alors lancer des fils sur chaque machine choisie, leur envoyer des messages et les attendre. Chaque association apparaît sous Clients autorisés dans Partage et accès de la machine concernée, où elle peut être révoquée.",
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
+  "c1bca9ffd214ed5b": ["Cette app n’est pas autorisée à lire les associations de ", ["label"], "."],
+  "a038d8260417dab9": ["Impossible de charger les liens depuis ", ["source"]],
   "1c1929d5704758d3": "Environnements associés",
   "a491e89734f0d7b4": "Les liens sont à sens unique. Pour en ajouter un, mentionnez une autre machine avec @ dans un fil et acceptez la demande.",
-  "20fbfc4bcd6c8d30": "Aucun lien sortant",
   "e0817800dcff657b": "Chargement des environnements associés…",
-  "0f3e0a572a88bb25": ["Associé depuis ", ["environments"], "."],
-  "6ae265d3fb660da8": "Impossible de charger les environnements associés",
+  "bfb1bb1181bcf5fe": "Liez deux machines pour que les agents de l’une puissent travailler sur l’autre.",
   "7c2c9cb4b937d487": ["Liens vers ", ["environments"]],
+  "9426460c8884b2c5": ["Oublier le lien de ", ["source"], " vers ", ["target"]],
   "0c2beb684fd0c722": [["label"], " n’a pas répondu"],
   "8e8484ee04af60dc": [
     "Révoquez « Supaterm · … » dans Partage et accès sur ",
@@ -6884,7 +6886,6 @@
     " pour y fermer aussi la session."
   ],
   "135dc50eb50cd920": "Impossible d’oublier l’association",
-  "6519071b9b999d8c": ["Oublier le lien de ", ["source"], " vers ", ["label"]],
   "4c3a326123ea9638": ["Oublier ", ["label"], " ?"],
   "bb2a89b261c25020": [
     "Les agents sur ",
@@ -6892,6 +6893,13 @@
     " perdront l’accès à ",
     ["label"],
     ". Si la machine de destination répond, leur session y prendra fin également."
+  ],
+  "341610777983f4a1": [
+    "Agents sur ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "c22a5d130df5596a": "Oublier",
   "4c6b2d924da2c94d": "Aucun environnement connecté pour l’instant.",
