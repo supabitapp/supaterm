@@ -1,7 +1,6 @@
 import {
-  ConnectionCatalogDocument,
-  type ConnectionCatalogDocument as ConnectionCatalogDocumentType,
-  EMPTY_CONNECTION_CATALOG_DOCUMENT,
+  type ConnectionCatalogBackend,
+  makeConnectionCatalogStore,
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
   StoredOrchestrationShellSnapshot,
   StoredOrchestrationThreadSnapshot,
@@ -37,7 +36,6 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -87,9 +85,6 @@ const isStoredQuery = Schema.is(
   Schema.Struct({ environmentId: Schema.String, payload: Schema.String, updatedAt: Schema.Number }),
 );
 const isQueryBatch = Schema.is(Schema.Struct({ rows: Schema.Number, bytes: Schema.Number }));
-const ConnectionCatalogDocumentJson = Schema.fromJsonString(ConnectionCatalogDocument);
-const decodeConnectionCatalogDocument = Schema.decodeUnknownEffect(ConnectionCatalogDocumentJson);
-const encodeConnectionCatalogDocument = Schema.encodeEffect(ConnectionCatalogDocumentJson);
 const decodeStoredShellSnapshot = Schema.decodeUnknownEffect(StoredShellSnapshotJson);
 const decodeStoredThreadSnapshot = Schema.decodeUnknownEffect(StoredThreadSnapshotJson);
 const decodeStoredServerConfig = Schema.decodeUnknownEffect(StoredServerConfigJson);
@@ -499,30 +494,7 @@ function vcsRefsCacheKey(environmentId: EnvironmentId, cwd: string) {
   return `${environmentId}:${cwd}`;
 }
 
-const decodeCatalog = Effect.fn("web.connectionStorage.decodeCatalog")(function* (raw: string) {
-  return yield* decodeConnectionCatalogDocument(raw).pipe(
-    Effect.mapError((cause) => catalogError("decode", cause)),
-  );
-});
-
-const encodeCatalog = Effect.fn("web.connectionStorage.encodeCatalog")(function* (
-  catalog: ConnectionCatalogDocumentType,
-) {
-  return yield* encodeConnectionCatalogDocument(catalog).pipe(
-    Effect.mapError((cause) => catalogError("encode", cause)),
-  );
-});
-
-export interface CatalogBackend {
-  readonly read: Effect.Effect<string | null, ConnectionTransientError>;
-  readonly write: (
-    raw: string,
-    sshTunnelClaim?: string,
-  ) => Effect.Effect<void, ConnectionTransientError>;
-  readonly quarantine?: (raw: string) => Effect.Effect<void, ConnectionTransientError>;
-}
-
-function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
+function makeCatalogBackend(database: DatabaseHandle): ConnectionCatalogBackend {
   const bridge = window.desktopBridge;
   if (bridge !== undefined) {
     return {
@@ -558,77 +530,11 @@ function makeCatalogBackend(database: DatabaseHandle): CatalogBackend {
   };
 }
 
-interface CatalogStore {
-  readonly read: Effect.Effect<ConnectionCatalogDocumentType, ConnectionTransientError>;
-  readonly update: (
-    transform: (catalog: ConnectionCatalogDocumentType) => ConnectionCatalogDocumentType,
-    sshTunnelClaim?: string,
-  ) => Effect.Effect<void, ConnectionTransientError>;
-}
-
-export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStore")(function* (
-  backend: CatalogBackend,
-) {
-  const state = yield* Ref.make<Option.Option<ConnectionCatalogDocumentType>>(Option.none());
-  const lock = yield* Semaphore.make(1);
-
-  // Other tabs and windows write this document too. `stored` skips the cached copy, so a write
-  // here starts from their changes and does not undo them.
-  const loadUnlocked = Effect.fn("web.connectionStorage.loadCatalog")(function* (stored = false) {
-    const cached = yield* Ref.get(state);
-    if (!stored && Option.isSome(cached)) {
-      return cached.value;
-    }
-    const raw = yield* backend.read;
-    let catalog = EMPTY_CONNECTION_CATALOG_DOCUMENT;
-    if (raw !== null && raw.trim() !== "") {
-      catalog = yield* decodeCatalog(raw).pipe(
-        Effect.catch((error) =>
-          Effect.gen(function* () {
-            yield* Effect.logWarning("Discarding a corrupt web connection catalog.", {
-              error: error.message,
-            });
-            if (backend.quarantine !== undefined) {
-              yield* backend.quarantine(raw).pipe(
-                Effect.catch((cause) =>
-                  Effect.logWarning("Could not quarantine the corrupt web connection catalog.", {
-                    error: cause.message,
-                  }),
-                ),
-              );
-            }
-            const encoded = yield* encodeCatalog(EMPTY_CONNECTION_CATALOG_DOCUMENT);
-            yield* backend.write(encoded).pipe(
-              Effect.catch((cause) =>
-                Effect.logWarning("Could not persist the recovered web connection catalog.", {
-                  error: cause.message,
-                }),
-              ),
-            );
-            return EMPTY_CONNECTION_CATALOG_DOCUMENT;
-          }),
-        ),
-      );
-    }
-    yield* Ref.set(state, Option.some(catalog));
-    return catalog;
+export const makeCatalogStore = (backend: ConnectionCatalogBackend) =>
+  makeConnectionCatalogStore(backend, {
+    reloadBeforeUpdate: true,
+    encodeError: (cause) => catalogError("encode", cause),
   });
-
-  const read = lock.withPermits(1)(loadUnlocked());
-  const update: CatalogStore["update"] = Effect.fn("web.connectionStorage.updateCatalog")(
-    function* (transform, sshTunnelClaim) {
-      yield* lock.withPermits(1)(
-        Effect.gen(function* () {
-          const next = transform(yield* loadUnlocked(true));
-          yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
-          yield* Ref.set(state, Option.some(next));
-        }),
-      );
-    },
-  );
-
-  return { read, update } satisfies CatalogStore;
-});
 
 // The stored names predate the rename and stay, so a tab still on an older version and an
 // updated one read and revoke the same grants.

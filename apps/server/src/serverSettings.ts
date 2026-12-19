@@ -591,15 +591,28 @@ const decodeSettingsFile = (
       );
 };
 
-/** Why the server rejects the settings file on disk and runs on defaults, if it does. */
-export const readServerSettingsFileFailure = Effect.gen(function* () {
+const inspectSettingsFile = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
   const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  if (Option.isNone(raw)) return Option.none<{ settingsPath: string; reason: string }>();
-  const decoded = decodeSettingsFile(raw.value, managed);
-  if (Exit.isSuccess(decoded)) return Option.none();
+  const decoded = Option.isSome(raw) ? decodeSettingsFile(raw.value, managed) : null;
+  return { settingsPath, managed, decoded };
+});
+
+export const readEnvironmentName = inspectSettingsFile.pipe(
+  Effect.map(
+    ({ managed, decoded }) =>
+      managed.applyLocks(decoded && Exit.isSuccess(decoded) ? decoded.value : managed.defaults)
+        .environmentName,
+  ),
+  Effect.withSpan("ServerSettings.readEnvironmentName"),
+);
+
+/** Why the server rejects the settings file on disk and runs on defaults, if it does. */
+export const readServerSettingsFileFailure = Effect.gen(function* () {
+  const { settingsPath, decoded } = yield* inspectSettingsFile;
+  if (!decoded || Exit.isSuccess(decoded)) return Option.none();
   const squashed = Cause.squash(decoded.cause);
   return Option.some({
     settingsPath,

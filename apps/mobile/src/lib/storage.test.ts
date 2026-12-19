@@ -48,7 +48,8 @@ const mocks = vi.hoisted(() => {
             getFirstAsync: () => Promise.resolve({ user_version: 0 }),
           }),
       ),
-      getFirstAsync: vi.fn(() => {
+      getFirstAsync: vi.fn((sql: string) => {
+        if (sql === "PRAGMA user_version") return Promise.resolve({ user_version: 0 });
         if (loadPreferencesFails) {
           return Promise.reject(new Error("database unavailable"));
         }
@@ -178,8 +179,61 @@ describe("mobile storage", () => {
     await expect(loadPreferences()).resolves.toEqual({ ...themes, lightThemeId: "one-light" });
   });
 
-  it("falls back to secure storage when SQLite cannot save preferences", async () => {
+  it.each([true, false])(
+    "preserves unrelated settings after a failed read (write failure: %s)",
+    async (failWrite) => {
+      const original = { baseFontSize: 17, dictationEnabled: false };
+      mocks.setPreferencesJson(JSON.stringify(original), 1);
+      mocks.setDatabaseFailures(true, failWrite);
+      await savePreferencesPatch({ language: "de" });
+      await savePreferencesPatch({ codeFontSize: null });
+      expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual(original);
+
+      mocks.setDatabaseFailures(false, false);
+      const recovered = { ...original, language: "de", codeFontSize: null };
+      await expect(loadPreferences()).resolves.toEqual(recovered);
+      expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual(recovered);
+      expect(mocks.getStoredValue("supaterm.preferences.fallback")).toBeNull();
+    },
+  );
+
+  it("keeps pending edits when secure storage is temporarily unreadable", async () => {
+    mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 1);
     mocks.setDatabaseFailures(true, true);
+    await savePreferencesPatch({ language: "fr" });
+    mocks.setDatabaseFailures(false, false);
+    mocks.getItemAsync.mockRejectedValueOnce(new Error("locked"));
+    await expect(savePreferencesPatch({ baseFontSize: 19 })).rejects.toMatchObject({
+      _tag: "MobilePreferencesSaveError",
+    });
+    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17, language: "fr" });
+  });
+
+  it("recovers a pending reset even when the first database write fails", async () => {
+    mocks.setPreferencesJson(JSON.stringify({ language: "fr", baseFontSize: 17 }), 1);
+    await mocks.setItemAsync(
+      "supaterm.preferences.fallback",
+      JSON.stringify({
+        payload: "{}",
+        patchKeys: ["language"],
+        updatedAt: 2,
+      }),
+    );
+    mocks.setDatabaseFailures(false, true);
+    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
+    mocks.setDatabaseFailures(false, false);
+    await expect(savePreferencesPatch({ codeFontSize: null })).resolves.toEqual({
+      baseFontSize: 17,
+      codeFontSize: null,
+    });
+    expect(JSON.parse(mocks.getPreferencesJson()!)).toEqual({
+      baseFontSize: 17,
+      codeFontSize: null,
+    });
+  });
+
+  it("falls back to secure storage when SQLite cannot save preferences", async () => {
+    mocks.setDatabaseFailures(false, true);
     await expect(savePreferencesPatch({ baseFontSize: 19 })).resolves.toEqual({ baseFontSize: 19 });
     const fallback = JSON.parse(mocks.getStoredValue("supaterm.preferences.fallback") ?? "") as {
       readonly payload: string;

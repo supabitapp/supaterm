@@ -202,10 +202,25 @@ export class MobilePreferencesSaveError extends Schema.TaggedError<MobilePrefere
 
 const isMobilePreferencesSaveError = Schema.is(MobilePreferencesSaveError);
 
-interface PreferencesFallback {
-  readonly payload: string;
-  readonly updatedAt: number;
-  readonly preferences: Preferences;
+const isPreferencesFallback = Schema.is(
+  Schema.Struct({
+    payload: Schema.String,
+    updatedAt: Schema.Number,
+    patchKeys: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
+);
+
+function applyFallback(
+  stored: Preferences | null,
+  saved: Preferences,
+  patchKeys?: readonly string[],
+) {
+  if (!patchKeys) return saved;
+  const merged = { ...stored, ...saved };
+  for (const key of patchKeys) {
+    if (!Object.hasOwn(saved, key)) Reflect.deleteProperty(merged, key);
+  }
+  return merged;
 }
 
 export class MobilePreferencesStore extends Context.Service<
@@ -500,49 +515,31 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   const lock = yield* Semaphore.make(1);
   const lastUpdatedAt = yield* Ref.make(0);
 
-  const parsePayload = (raw: string | null): Preferences | null => {
-    if (raw === null || !raw.trim()) return null;
-    let parsed: unknown;
+  const parseJson = (key: string, raw: string | null): unknown => {
+    if (!raw?.trim()) return null;
     try {
-      parsed = JSON.parse(raw);
+      return JSON.parse(raw);
     } catch (cause) {
       console.warn(
         "[mobile-storage] ignored invalid JSON",
-        new MobileStorageDecodeError({ key: PREFERENCES_KEY, cause }),
+        new MobileStorageDecodeError({ key, cause }),
       );
       return null;
     }
+  };
+
+  const parsePayload = (raw: string) => {
+    const parsed = parseJson(PREFERENCES_KEY, raw);
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Preferences)
       : null;
   };
 
-  const parseFallback = (raw: string | null): PreferencesFallback | null => {
-    if (raw === null || !raw.trim()) return null;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (cause) {
-      console.warn(
-        "[mobile-storage] ignored invalid JSON",
-        new MobileStorageDecodeError({ key: PREFERENCES_FALLBACK_KEY, cause }),
-      );
-      return null;
-    }
-    if (
-      typeof parsed !== "object" ||
-      parsed === null ||
-      !("payload" in parsed) ||
-      typeof parsed.payload !== "string" ||
-      !("updatedAt" in parsed) ||
-      typeof parsed.updatedAt !== "number"
-    ) {
-      return null;
-    }
+  const parseFallback = (raw: string | null) => {
+    const parsed = parseJson(PREFERENCES_FALLBACK_KEY, raw);
+    if (!isPreferencesFallback(parsed)) return null;
     const preferences = parsePayload(parsed.payload);
-    return preferences === null
-      ? null
-      : { payload: parsed.payload, updatedAt: parsed.updatedAt, preferences };
+    return preferences === null ? null : { ...parsed, preferences };
   };
 
   const encode = Effect.fn("MobilePreferencesStore.encode")(function* (
@@ -559,38 +556,37 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     return [next, next] as const;
   });
 
-  const saveJson = Effect.fn("MobilePreferencesStore.saveJson")(function* (
-    payload: string,
-    updatedAt?: number,
-  ) {
-    const timestamp = updatedAt ?? (yield* nextUpdatedAt);
-    yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, timestamp));
-    const databaseResult = yield* Effect.result(database.savePreferencesJson(payload, timestamp));
-    if (databaseResult._tag === "Failure") {
-      yield* Effect.logWarning("Database unavailable; saving preferences to secure storage.").pipe(
-        Effect.annotateLogs({ cause: databaseResult.failure }),
-      );
-      const fallback = yield* encode(PREFERENCES_FALLBACK_KEY, { payload, updatedAt: timestamp });
-      yield* secureStorage.setItem(PREFERENCES_FALLBACK_KEY, fallback);
-      return;
-    }
-    yield* secureStorage
-      .removeItem(PREFERENCES_FALLBACK_KEY)
-      .pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Could not remove the mobile preferences fallback.").pipe(
-            Effect.annotateLogs({ error }),
-          ),
+  const clearFallback = secureStorage
+    .removeItem(PREFERENCES_FALLBACK_KEY)
+    .pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("Could not remove the mobile preferences fallback.").pipe(
+          Effect.annotateLogs({ error }),
         ),
+      ),
+    );
+
+  const saveToDatabase = Effect.fn("MobilePreferencesStore.saveToDatabase")(function* (
+    payload: string,
+    updatedAt: number,
+  ) {
+    const result = yield* Effect.result(database.savePreferencesJson(payload, updatedAt));
+    if (result._tag === "Failure") {
+      yield* Effect.logWarning("Could not save preferences to the database.").pipe(
+        Effect.annotateLogs({ cause: result.failure }),
       );
+      return false;
+    }
+    yield* clearFallback;
+    return true;
   });
 
-  const loadUnlocked = Effect.gen(function* () {
+  const loadUnlocked = Effect.fn("MobilePreferencesStore.loadUnlocked")(function* (
+    mode: "read" | "update",
+  ) {
     const databaseResult = yield* Effect.result(database.loadPreferencesJson);
     const databaseAvailable = databaseResult._tag === "Success";
-    const storedJson = databaseAvailable
-      ? databaseResult.success
-      : Option.none<MobileDatabase.StoredPreferencesJson>();
+    const stored = databaseAvailable ? Option.getOrNull(databaseResult.success) : null;
     if (databaseResult._tag === "Failure") {
       yield* Effect.logWarning("Database unavailable; loading fallback preferences.").pipe(
         Effect.annotateLogs({ cause: databaseResult.failure }),
@@ -601,7 +597,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     let fallbackJson: string | null = null;
     if (fallbackResult._tag === "Success") {
       fallbackJson = fallbackResult.success;
-    } else if (Option.isNone(storedJson)) {
+    } else if (mode === "update" || !stored) {
       return yield* fallbackResult.failure;
     } else {
       yield* Effect.logWarning("Could not inspect the mobile preferences fallback.").pipe(
@@ -610,63 +606,65 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     }
 
     const fallback = parseFallback(fallbackJson);
-    const storedPreferences = Option.isSome(storedJson)
-      ? parsePayload(storedJson.value.payload)
-      : null;
-    const fallbackIsNewer =
-      fallback !== null &&
-      (storedPreferences === null ||
-        (Option.isSome(storedJson) && fallback.updatedAt > storedJson.value.updatedAt));
-
-    let parsed: Preferences | null = null;
-    if (fallbackIsNewer) {
-      parsed = fallback.preferences;
-      yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, fallback.updatedAt));
-      if (databaseAvailable) yield* saveJson(fallback.payload, fallback.updatedAt);
-    } else if (storedPreferences !== null && Option.isSome(storedJson)) {
-      parsed = storedPreferences;
-      yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, storedJson.value.updatedAt));
-      if (fallbackJson !== null) {
-        yield* secureStorage
-          .removeItem(PREFERENCES_FALLBACK_KEY)
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Could not remove a stale mobile preferences fallback.").pipe(
-                Effect.annotateLogs({ error }),
-              ),
-            ),
-          );
-      }
+    const updatedAt = stored?.updatedAt ?? 0;
+    yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, updatedAt, fallback?.updatedAt ?? 0));
+    if (!databaseAvailable) {
+      return {
+        preferences: sanitizePreferences(fallback?.preferences ?? {}),
+        databaseAvailable,
+        patchKeys: fallback ? fallback.patchKeys : [],
+      };
     }
 
-    return parsed === null ? {} : sanitizePreferences(parsed);
+    const current = stored && parsePayload(stored.payload);
+    const pending = fallback && (!current || fallback.updatedAt > updatedAt);
+    const preferences = pending
+      ? applyFallback(current, fallback.preferences, fallback.patchKeys)
+      : current;
+    if (mode === "read" && fallbackJson !== null) {
+      if (pending) {
+        yield* saveToDatabase(yield* encode(PREFERENCES_KEY, preferences), fallback.updatedAt);
+      } else {
+        yield* clearFallback;
+      }
+    }
+    return {
+      preferences: sanitizePreferences(preferences ?? {}),
+      databaseAvailable,
+      patchKeys: undefined,
+    };
   });
 
   const load = lock
-    .withPermits(1)(loadUnlocked)
-    .pipe(Effect.mapError((cause) => new MobilePreferencesLoadError({ cause })));
+    .withPermits(1)(loadUnlocked("read"))
+    .pipe(
+      Effect.map(({ preferences }) => preferences),
+      Effect.mapError((cause) => new MobilePreferencesLoadError({ cause })),
+    );
 
   const update = Effect.fn("MobilePreferencesStore.update")(
-    (transform: (current: Preferences) => Partial<Preferences>) =>
-      lock
-        .withPermits(1)(
-          Effect.gen(function* () {
-            const current = yield* loadUnlocked;
-            const patch = yield* Effect.try({
-              try: () => transform(current),
-              catch: (cause) => new MobilePreferencesSaveError({ cause }),
-            });
-            const next: Preferences = { ...current, ...patch };
-            const payload = yield* encode(PREFERENCES_KEY, next);
-            yield* saveJson(payload);
-            return next;
-          }),
-        )
-        .pipe(
-          Effect.mapError((cause) =>
-            isMobilePreferencesSaveError(cause) ? cause : new MobilePreferencesSaveError({ cause }),
-          ),
-        ),
+    function* (transform: (current: Preferences) => Partial<Preferences>) {
+      const { preferences, databaseAvailable, patchKeys } = yield* loadUnlocked("update");
+      const patch = yield* Effect.try({
+        try: () => transform(preferences),
+        catch: (cause) => new MobilePreferencesSaveError({ cause }),
+      });
+      const next: Preferences = { ...preferences, ...patch };
+      const payload = yield* encode(PREFERENCES_KEY, next);
+      const updatedAt = yield* nextUpdatedAt;
+      if (databaseAvailable && (yield* saveToDatabase(payload, updatedAt))) return next;
+      const fallback = yield* encode(PREFERENCES_FALLBACK_KEY, {
+        payload,
+        updatedAt,
+        patchKeys: patchKeys && [...new Set([...patchKeys, ...Object.keys(patch)])],
+      });
+      yield* secureStorage.setItem(PREFERENCES_FALLBACK_KEY, fallback);
+      return next;
+    },
+    lock.withPermits(1),
+    Effect.mapError((cause) =>
+      isMobilePreferencesSaveError(cause) ? cause : new MobilePreferencesSaveError({ cause }),
+    ),
   );
 
   return MobilePreferencesStore.of({

@@ -10,6 +10,7 @@ import {
   type ScopedProjectRef,
   type ScopedThreadRef,
 } from "@supaterm/contracts";
+import * as Hash from "effect/Hash";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
@@ -226,7 +227,14 @@ type PersistedBrowserHistory = Pick<
   "byProjectKey" | "projectKeyByThreadKey"
 >;
 
-type UpdateHistory = (state: PersistedBrowserHistory) => PersistedBrowserHistory;
+type UpdateHistory = (
+  state: PersistedBrowserHistory,
+  removed?: Map<string, number>,
+) => PersistedBrowserHistory;
+
+function historyRemovalKey(projectKey: string, url: string) {
+  return `${Hash.string(projectKey)}:${Hash.string(visitLookupKey(url))}`;
+}
 
 function boundThreadMappings(
   previous: PersistedBrowserHistory,
@@ -255,25 +263,42 @@ const EMPTY_PERSISTED_HISTORY: PersistedBrowserHistory = {
 let historyDatabase: Promise<IDBDatabase> | undefined;
 let historyChannel: BroadcastChannel | undefined;
 
-function readLegacyHistory<Missing = PersistedBrowserHistory>(
-  missing: Missing = EMPTY_PERSISTED_HISTORY as Missing,
-): PersistedBrowserHistory | Missing {
+interface LegacyHistory {
+  readonly raw: string;
+  readonly removed: Map<string, number>;
+  readonly history: PersistedBrowserHistory;
+}
+
+function readLegacyHistory(): LegacyHistory | null {
+  let raw: string | null = null;
   try {
-    const value = window.localStorage.getItem(BROWSER_HISTORY_STORAGE_KEY);
-    if (value === null) return missing;
-    const parsed: { state?: unknown } | null = JSON.parse(value);
+    raw = window.localStorage.getItem(BROWSER_HISTORY_STORAGE_KEY);
+    if (raw === null) return null;
+    const parsed: { state?: unknown; removed?: unknown } | null = JSON.parse(raw);
+    const removed = new Map<string, number>();
+    if (parsed?.removed && typeof parsed.removed === "object") {
+      for (const [key, at] of Object.entries(parsed.removed)) {
+        if (isValidHistoryTimestamp(at)) removed.set(key, at);
+      }
+    }
     return {
-      ...migratePersistedBrowserHistoryState(parsed?.state),
-      projectKeyByThreadKey: migratePersistedThreadProjectKeys(parsed?.state),
+      raw,
+      removed,
+      history: {
+        ...migratePersistedBrowserHistoryState(parsed?.state),
+        projectKeyByThreadKey: migratePersistedThreadProjectKeys(parsed?.state),
+      },
     };
-  } catch {
-    return EMPTY_PERSISTED_HISTORY;
+  } catch (error) {
+    if (raw === null || !(error instanceof SyntaxError)) return null;
+    return { raw, removed: new Map(), history: EMPTY_PERSISTED_HISTORY };
   }
 }
 
-function retireLegacyHistory(): void {
+function retireLegacyHistory(raw: string): void {
   try {
-    window.localStorage.removeItem(BROWSER_HISTORY_STORAGE_KEY);
+    if (window.localStorage.getItem(BROWSER_HISTORY_STORAGE_KEY) === raw)
+      window.localStorage.removeItem(BROWSER_HISTORY_STORAGE_KEY);
   } catch {
     // The browser can deny access to localStorage independently of IndexedDB.
   }
@@ -282,9 +307,17 @@ function retireLegacyHistory(): void {
 // localStorage can gain visits after migration: from the fallback below, or a tab on an older build.
 function mergeLegacyHistory(
   saved: PersistedBrowserHistory,
-  legacy: PersistedBrowserHistory,
+  { history: legacy, removed }: LegacyHistory,
 ): PersistedBrowserHistory {
   const byProjectKey = { ...saved.byProjectKey };
+  if (removed.size > 0) {
+    for (const [project, entries] of Object.entries(byProjectKey)) {
+      byProjectKey[project] = entries.filter((entry) => {
+        const removedAt = removed.get(historyRemovalKey(project, entry.url));
+        return removedAt === undefined || entry.lastVisitedAt > removedAt;
+      });
+    }
+  }
   for (const [projectKey, entries] of Object.entries(legacy.byProjectKey))
     byProjectKey[projectKey] = [...(byProjectKey[projectKey] ?? []), ...entries];
   return {
@@ -295,14 +328,24 @@ function mergeLegacyHistory(
 
 // Without IndexedDB, merge into the freshest localStorage snapshot so a reload keeps new visits.
 function transactLegacyHistory(update: UpdateHistory, current: PersistedBrowserHistory) {
-  const previous = readLegacyHistory(current);
-  const next = update(previous);
+  const legacy = readLegacyHistory();
+  const previous = legacy ? mergeLegacyHistory(current, legacy) : current;
+  const removed = legacy?.removed ?? new Map<string, number>();
+  const next = update(previous, removed);
   if (next === previous) return previous;
   const history = boundThreadMappings(previous, next);
   try {
     window.localStorage.setItem(
       BROWSER_HISTORY_STORAGE_KEY,
-      JSON.stringify({ state: history, version: 1 }),
+      JSON.stringify({
+        state: history,
+        version: 1,
+        removed: Object.fromEntries(
+          [...removed].slice(
+            -BROWSER_HISTORY_MAX_PROJECTS * BROWSER_HISTORY_MAX_ENTRIES_PER_PROJECT,
+          ),
+        ),
+      }),
     );
   } catch {
     // History stays in memory when the browser denies both storage APIs.
@@ -354,13 +397,14 @@ async function transactIndexedHistory(update?: UpdateHistory, retry = true) {
     const request = store.get(BROWSER_HISTORY_STORAGE_KEY);
     let history: PersistedBrowserHistory;
     let changed = false;
+    let legacy: LegacyHistory | null = null;
     request.onsuccess = () => {
       const saved = request.result as PersistedBrowserHistory | undefined;
-      const legacy = update ? readLegacyHistory(null) : null;
+      legacy = update ? readLegacyHistory() : null;
       const previous =
         saved && legacy
           ? mergeLegacyHistory(saved, legacy)
-          : (saved ?? legacy ?? EMPTY_PERSISTED_HISTORY);
+          : (saved ?? legacy?.history ?? EMPTY_PERSISTED_HISTORY);
       const next = update?.(previous) ?? previous;
       history = next === previous ? previous : boundThreadMappings(previous, next);
       changed = history !== saved;
@@ -368,7 +412,7 @@ async function transactIndexedHistory(update?: UpdateHistory, retry = true) {
     };
     transaction.oncomplete = () => {
       // Keep the migration source until the IndexedDB snapshot has committed.
-      if (update) retireLegacyHistory();
+      if (legacy) retireLegacyHistory(legacy.raw);
       resolve({ history, changed });
     };
     transaction.onabort = () => reject(transaction.error);
@@ -457,11 +501,12 @@ export const useBrowserHistoryStore = create<BrowserHistoryStoreState>()((set, g
     removeUrl: (projectKey, url) => {
       const normalized = normalizeHistoryUrl(url);
       if (!normalized) return;
-      updateHistory((state) => {
-        const entries = state.byProjectKey[projectKey];
-        if (!entries) return state;
-        const next = entries.filter((candidate) => candidate.url !== normalized);
-        if (next.length === entries.length) return state;
+      updateHistory((state, removed) => {
+        const entries = state.byProjectKey[projectKey] ?? [];
+        const entry = entries.find((candidate) => candidate.url === normalized);
+        if (!entry) return state;
+        removed?.set(historyRemovalKey(projectKey, entry.url), entry.lastVisitedAt);
+        const next = entries.filter((candidate) => candidate !== entry);
         const byProjectKey = { ...state.byProjectKey };
         if (next.length === 0) delete byProjectKey[projectKey];
         else byProjectKey[projectKey] = next;
@@ -525,7 +570,7 @@ if (typeof window !== "undefined") {
   };
   void transactIndexedHistory((history) => history).then(
     ({ history }) => hydrate(history),
-    () => hydrate(readLegacyHistory()),
+    () => hydrate(readLegacyHistory()?.history ?? EMPTY_PERSISTED_HISTORY),
   );
   import.meta.hot?.dispose(() => {
     historyChannel?.close();
