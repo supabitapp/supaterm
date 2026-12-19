@@ -500,6 +500,7 @@ export interface ThreadListThreadRow {
   readonly type: "list-thread";
   readonly key: string;
   readonly item: ThreadListItem;
+  readonly inWorkingShelf: boolean;
   readonly snoozeWakeLabelText: string | undefined;
   readonly timeLabel: string;
   readonly snoozePresetMinute: string | undefined;
@@ -625,6 +626,7 @@ export function threadListRowsAreEqual(
         previous.item.outline === item.item.outline &&
         previous.item.groupEnd === item.item.groupEnd &&
         previous.item.groupActive === item.item.groupActive &&
+        previous.inWorkingShelf === item.inWorkingShelf &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -727,7 +729,7 @@ export function buildThreadListRowItems(
         )
       : [],
   );
-  const threadItems = input.items.map((item): ThreadListThreadRow => {
+  const threadItems = input.items.map((item, index): ThreadListThreadRow => {
     const snoozeWakeLabelText =
       !(item.thread.group && sharedWakeGroups.has(item.thread.group.id)) &&
       item.snoozed &&
@@ -749,6 +751,11 @@ export function buildThreadListRowItems(
       type: "list-thread",
       key: `list-thread:${item.thread.environmentId}:${item.thread.id}`,
       item,
+      inWorkingShelf:
+        input.kind === "shelves" &&
+        input.workingShelfHeaderIndex !== null &&
+        index >= input.workingShelfHeaderIndex &&
+        index < (input.snoozedShelfHeaderIndex ?? input.doneShelfHeaderIndex ?? input.items.length),
       snoozeWakeLabelText,
       timeLabel: resolveThreadListItemTimeLabel(item, snoozeWakeLabelText !== undefined, resolve),
       snoozePresetMinute,
