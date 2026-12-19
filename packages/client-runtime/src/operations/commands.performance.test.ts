@@ -35,8 +35,8 @@ import { startThreadTurn } from "./commands.ts";
 const ROW_COUNT = 600;
 const OUTPUT_BYTES_PER_ROW = 8_192;
 
-const FULL_PROJECTION_APPLICATION_BYTES = 10_371_413;
-const FORMER_SEND_APPLICATION_BYTES = 10_371_672;
+const FULL_PROJECTION_APPLICATION_BYTES = 10_371_385;
+const FORMER_SEND_APPLICATION_BYTES = 10_371_644;
 const FORMER_SEND_RPC_JSON_BYTES = 10_372_178;
 const MAX_CURRENT_SEND_RPC_JSON_BYTES = 1_024;
 
@@ -212,7 +212,6 @@ describe("routine command transport budget", () => {
           attachments: [],
         },
         runtimeMode: "full-access",
-        interactionMode: "default",
         titleSeed: "continue",
       }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 

@@ -1,12 +1,10 @@
 import {
   OrchestrationV2ConversationMessage,
-  OrchestrationV2PlanArtifact,
   OrchestrationV2TurnItem,
   type MessageId,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ThreadTextDelta,
-  type PlanId,
   type TurnItemId,
 } from "@supaterm/contracts";
 import type * as Arr from "effect/Array";
@@ -227,11 +225,7 @@ function sameRecordExcept(
 
 type StreamableTextTurnItem = Extract<
   OrchestrationV2TurnItem,
-  { readonly type: "assistant_message" | "reasoning" | "proposed_plan" }
->;
-type StreamableProposedPlan = Extract<
-  OrchestrationV2PlanArtifact,
-  { readonly kind: "proposed_plan" }
+  { readonly type: "assistant_message" | "reasoning" }
 >;
 type ThreadEventStreamItem = Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }>;
 
@@ -252,19 +246,7 @@ function sameNullableInstant(left: DateTime.Utc | null, right: DateTime.Utc | nu
 }
 
 function isStreamableTextTurnItem(item: OrchestrationV2TurnItem): item is StreamableTextTurnItem {
-  return (
-    item.type === "assistant_message" || item.type === "reasoning" || item.type === "proposed_plan"
-  );
-}
-
-function isStreamableProposedPlan(
-  plan: OrchestrationV2PlanArtifact,
-): plan is StreamableProposedPlan {
-  return plan.kind === "proposed_plan" && (plan.status === "draft" || plan.status === "active");
-}
-
-function turnItemText(item: StreamableTextTurnItem): string {
-  return item.type === "proposed_plan" ? item.markdown : item.text;
+  return item.type === "assistant_message" || item.type === "reasoning";
 }
 
 function sameTurnItemExceptStreamingFields(
@@ -273,17 +255,6 @@ function sameTurnItemExceptStreamingFields(
 ): boolean {
   if (previous.type !== next.type) {
     return false;
-  }
-  if (previous.type === "proposed_plan") {
-    return sameRecordExcept(
-      previous,
-      next,
-      "markdown",
-      "updatedAt",
-      "streaming",
-      "status",
-      "completedAt",
-    );
   }
   return sameRecordExcept(
     previous,
@@ -355,44 +326,18 @@ function matchTurnItemDelta(
     }
     done = true;
   }
-  const previousText = turnItemText(previous);
-  const nextText = turnItemText(next);
   if (
-    !extendsPrefix(nextText, previousText) ||
+    !extendsPrefix(next.text, previous.text) ||
     !sameTurnItemExceptStreamingFields(previous, next)
   ) {
     return null;
   }
   return {
-    offset: previousText.length,
-    chunk: nextText.slice(previousText.length),
+    offset: previous.text.length,
+    chunk: next.text.slice(previous.text.length),
     done,
     occurredAt: item.event.occurredAt,
     updatedAt: next.updatedAt,
-    next,
-  } as const;
-}
-
-function matchPlanDelta(
-  previous: StreamableProposedPlan | undefined,
-  item: ThreadEventStreamItem & {
-    readonly event: Extract<ThreadEventStreamItem["event"], { readonly type: "plan.updated" }>;
-  },
-) {
-  const next = item.event.payload;
-  if (
-    previous === undefined ||
-    !isStreamableProposedPlan(next) ||
-    previous.status !== next.status ||
-    !extendsPrefix(next.markdown, previous.markdown) ||
-    !sameRecordExcept(previous, next, "markdown")
-  ) {
-    return null;
-  }
-  return {
-    offset: previous.markdown.length,
-    chunk: next.markdown.slice(previous.markdown.length),
-    occurredAt: item.event.occurredAt,
     next,
   } as const;
 }
@@ -402,12 +347,10 @@ function makeLiveTextDeltaBatchEncoder(): (
 ) => Arr.NonEmptyReadonlyArray<OrchestrationV2ThreadStreamItem> {
   const messages = new Map<MessageId, OrchestrationV2ConversationMessage>();
   const turnItems = new Map<TurnItemId, StreamableTextTurnItem>();
-  const plans = new Map<PlanId, StreamableProposedPlan>();
 
   const clear = () => {
     messages.clear();
     turnItems.clear();
-    plans.clear();
   };
 
   const recordMessage = (message: OrchestrationV2ConversationMessage) => {
@@ -428,11 +371,6 @@ function makeLiveTextDeltaBatchEncoder(): (
     turnItems.delete(turnItem.id);
   };
 
-  const recordPlan = (plan: OrchestrationV2PlanArtifact) => {
-    if (isStreamableProposedPlan(plan)) rememberBounded(plans, plan.id, plan);
-    else plans.delete(plan.id);
-  };
-
   const seedFromSnapshot = (snapshot: ThreadSnapshotStreamItem) => {
     clear();
     const messageTextById = new Map(
@@ -440,9 +378,6 @@ function makeLiveTextDeltaBatchEncoder(): (
     );
     for (const message of snapshot.projection.messages) {
       if (message.streaming) rememberBounded(messages, message.id, message);
-    }
-    for (const plan of snapshot.projection.plans) {
-      if (isStreamableProposedPlan(plan)) rememberBounded(plans, plan.id, plan);
     }
     // Snapshots can omit local visible turnItems and blank mirrored message text; mirror what the client restores.
     const seedTurnItem = (turnItem: OrchestrationV2TurnItem) => {
@@ -560,67 +495,6 @@ function makeLiveTextDeltaBatchEncoder(): (
         out.push(delta);
         continue;
       }
-      if (event.type === "plan.updated") {
-        const matched = matchPlanDelta(plans.get(event.payload.id), { ...item, event });
-        if (matched === null) {
-          recordPlan(event.payload);
-          out.push(item);
-          continue;
-        }
-        const nextItem = items[index + 1];
-        if (
-          nextItem !== undefined &&
-          nextItem.kind === "event" &&
-          nextItem.event.type === "turn-item.updated" &&
-          nextItem.event.threadId === event.threadId &&
-          nextItem.sequence >= item.sequence &&
-          nextItem.event.payload.type === "proposed_plan" &&
-          nextItem.event.payload.planId === event.payload.id
-        ) {
-          const mirror = matchTurnItemDelta(turnItems.get(nextItem.event.payload.id), {
-            ...nextItem,
-            event: nextItem.event,
-          });
-          if (
-            mirror !== null &&
-            !mirror.done &&
-            mirror.offset === matched.offset &&
-            mirror.chunk === matched.chunk
-          ) {
-            recordPlan(matched.next);
-            recordTurnItem(mirror.next);
-            const occurredAt = mirror.occurredAt;
-            const delta: OrchestrationV2ThreadTextDelta = {
-              kind: "text-delta",
-              sequence: nextItem.sequence,
-              target: "plan",
-              id: matched.next.id,
-              mirrorItemId: mirror.next.id,
-              offset: matched.offset,
-              chunk: matched.chunk,
-              occurredAt,
-              ...(sameInstant(mirror.updatedAt, occurredAt)
-                ? {}
-                : { mirrorUpdatedAt: mirror.updatedAt }),
-            };
-            out.push(delta);
-            index += 1;
-            continue;
-          }
-        }
-        recordPlan(matched.next);
-        const delta: OrchestrationV2ThreadTextDelta = {
-          kind: "text-delta",
-          sequence: item.sequence,
-          target: "plan",
-          id: matched.next.id,
-          offset: matched.offset,
-          chunk: matched.chunk,
-          occurredAt: matched.occurredAt,
-        };
-        out.push(delta);
-        continue;
-      }
       if (event.type === "turn-item.updated") {
         const matched = matchTurnItemDelta(turnItems.get(event.payload.id), { ...item, event });
         if (matched === null) {
@@ -656,7 +530,7 @@ function isNonEmpty<A>(items: ReadonlyArray<A>): items is Arr.NonEmptyReadonlyAr
 }
 
 /**
- * Per-subscriber wire encoder: replaces append-only streaming text/reasoning/plan updates with
+ * Per-subscriber wire encoder: replaces append-only streaming text/reasoning updates with
  * compact `text-delta` items and fuses adjacent mirrored record+turn-item updates into one frame.
  */
 export function withLiveTextDeltas<E, R>(

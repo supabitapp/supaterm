@@ -6,6 +6,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
+import { retirePlanMode } from "./retirePlanMode.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
@@ -272,6 +273,7 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
     ON orchestration_events(sequence, aggregate_kind, stream_id)
   `;
   if (indexesEvents) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
+  yield* retirePlanMode();
 });
 
 const run = Migrator.make({});

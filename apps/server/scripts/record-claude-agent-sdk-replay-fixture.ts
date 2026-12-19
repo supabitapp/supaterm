@@ -415,7 +415,6 @@ function runtimePolicyForRecording(input: {
 }): ProviderAdapter.ProviderAdapterRuntimePolicy {
   return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
     runtimeMode: input.runtimeMode ?? "full-access",
-    interactionMode: "default",
     cwd: input.override?.cwd ?? input.cwd,
     ...(input.override?.approvalPolicy === undefined
       ? {}

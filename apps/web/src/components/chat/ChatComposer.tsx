@@ -35,7 +35,6 @@ import type {
   ModelSelection,
   ProjectId,
   PreviewAnnotationPayload,
-  ProviderInteractionMode,
   ResolvedKeybindingsConfig,
   RuntimeMode,
   RuntimeRequestId,
@@ -483,7 +482,6 @@ export interface ChatComposerHandle {
     selectedProvider: ProviderDriverKind;
     selectedModel: string;
     selectedProviderModels: ReadonlyArray<ServerProvider["models"][number]>;
-    interactionMode: ProviderInteractionMode;
     shownPendingApprovalIds: ReadonlyArray<RuntimeRequestId>;
   };
   validateProviderInput: (providerInput: string) => boolean;
@@ -1297,7 +1295,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderEntry || selectedProvider === "opencode"
       ? composerProviderState.modelOptionsForDispatch
       : composerModelOptions?.[selectedInstanceId];
-  const interactionMode: ProviderInteractionMode = "default";
   const selectedModelSelection: ModelSelection = createModelSelection(
     selectedInstanceId,
     selectedModel,
@@ -4433,7 +4430,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedProvider,
       selectedModel,
       selectedProviderModels,
-      interactionMode,
     }),
     setMultipleModelSelections,
     validateProviderInput: (providerInput: string) => {

@@ -328,7 +328,6 @@ describe("checkOpenCodeProviderStatus", () => {
         "auto",
         "full-access",
       ]);
-      NodeAssert.equal(snapshot.showInteractionModeToggle, true);
       NodeAssert.deepEqual(
         snapshot.slashCommands.map((command) => command.name),
         ["compact"],

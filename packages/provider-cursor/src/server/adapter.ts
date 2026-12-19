@@ -121,7 +121,6 @@ export const CursorProviderCapabilities = {
     streamsAssistantText: true,
     streamsReasoning: true,
     streamsToolOutput: true,
-    streamsPlanText: true,
     emitsMessageCompleted: true,
   },
   tools: {
@@ -145,9 +144,7 @@ export const CursorProviderCapabilities = {
   planning: {
     emitsPlanUpdated: true,
     emitsTodoList: true,
-    emitsProposedPlan: true,
     supportsStructuredQuestions: false,
-    planDeltasHaveItemIds: true,
   },
   subagents: {
     supportsSubagents: true,
@@ -359,7 +356,7 @@ export function makeCursorAgentOptions(input: {
   return {
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
     name: `supaterm ${input.threadId}`,
-    mode: input.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
+    mode: "agent",
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
     local: {
       ...(input.runtimePolicy.cwd === null ? {} : { cwd: input.runtimePolicy.cwd }),
@@ -1831,92 +1828,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           return active;
         });
 
-        const emitPlanArtifacts = Effect.fnUntraced(function* (input: {
-          readonly context: ActiveCursorTurn;
-          readonly callId: string;
-          readonly markdown: string;
-          readonly completed: boolean;
-          readonly failed: boolean;
-        }) {
-          const nativeItemId = `plan:${input.callId}`;
-          const now = yield* DateTime.now;
-          const planId = yield* resolvePlanId(input.context, nativeItemId);
-          const ordinal = yield* resolveItemOrdinal(input.context, nativeItemId);
-          const nodeId = idAllocator.derive.nodeFromProviderItem({
-            driver: CursorAgentSdk.CURSOR_PROVIDER,
-            nativeItemId,
-          });
-          const turnItemId = idAllocator.derive.turnItemFromProviderItem({
-            driver: CursorAgentSdk.CURSOR_PROVIDER,
-            nativeItemId,
-          });
-          const status = input.failed ? "failed" : input.completed ? "completed" : "running";
-          const nativeItemRef = {
-            driver: CursorAgentSdk.CURSOR_PROVIDER,
-            nativeId: input.callId,
-            strength: "strong" as const,
-          };
-          const plan: OrchestrationV2PlanArtifact = {
-            id: planId,
-            threadId: input.context.input.threadId,
-            runId: input.context.input.runId,
-            nodeId,
-            kind: "proposed_plan",
-            status: input.completed ? "active" : "draft",
-            markdown: input.markdown,
-          };
-          yield* emitProviderEvent({
-            type: "node.updated",
-            driver: CursorAgentSdk.CURSOR_PROVIDER,
-            node: {
-              id: nodeId,
-              threadId: input.context.input.threadId,
-              runId: input.context.input.runId,
-              parentNodeId: input.context.input.rootNodeId,
-              rootNodeId: input.context.input.rootNodeId,
-              kind: "plan",
-              status,
-              countsForRun: false,
-              providerThreadId: input.context.input.providerThread.id,
-              providerTurnId: input.context.providerTurnId,
-              nativeItemRef,
-              runtimeRequestId: null,
-              checkpointScopeId: null,
-              startedAt: input.context.startedAt,
-              completedAt: input.completed ? now : null,
-            },
-          });
-          yield* emitProviderEvent({
-            type: "plan.updated",
-            driver: CursorAgentSdk.CURSOR_PROVIDER,
-            plan,
-          });
-          yield* emitProviderEvent({
-            type: "turn_item.updated",
-            driver: CursorAgentSdk.CURSOR_PROVIDER,
-            turnItem: {
-              id: turnItemId,
-              threadId: input.context.input.threadId,
-              runId: input.context.input.runId,
-              nodeId,
-              providerThreadId: input.context.input.providerThread.id,
-              providerTurnId: input.context.providerTurnId,
-              nativeItemRef,
-              parentItemId: null,
-              ordinal,
-              status,
-              title: null,
-              startedAt: input.context.startedAt,
-              completedAt: input.completed ? now : null,
-              updatedAt: now,
-              type: "proposed_plan",
-              planId,
-              markdown: input.markdown,
-              streaming: !input.completed,
-            },
-          });
-        });
-
         const emitTodoArtifacts = Effect.fnUntraced(function* (input: {
           readonly context: ActiveCursorTurn;
           readonly callId: string;
@@ -2456,15 +2367,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           const completed = update.type === "tool-call-completed";
           const toolCall = update.toolCall;
           switch (toolCall.type) {
-            case "createPlan":
-              yield* emitPlanArtifacts({
-                context,
-                callId: update.callId,
-                markdown: toolCall.args.plan,
-                completed,
-                failed: completed && cursorToolFailed(toolCall),
-              });
-              return;
             case "updateTodos":
               yield* emitTodoArtifacts({
                 context,
@@ -3189,7 +3091,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                       adapterOptions.getModels?.() ?? [],
                       adapterOptions.getSdkModels?.() ?? [],
                     ),
-                    mode: turnInput.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
+                    mode: "agent",
                     ...(Object.keys(turnMcpServers).length === 0
                       ? {}
                       : { mcpServers: turnMcpServers }),

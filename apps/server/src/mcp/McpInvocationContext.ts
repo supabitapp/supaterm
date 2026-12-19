@@ -6,7 +6,6 @@ import {
   PreviewAutomationUnavailableError,
   type OrchestrationV2LinkedSender,
   type ProviderInstanceId,
-  type ProviderInteractionMode,
   type RuntimeMode,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -59,10 +58,10 @@ export interface McpClientCaller {
 }
 
 /**
- * `Supaterm-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
- * a request below what it was approved with: another environment passes on
- * the limits of the agent it calls for. It can only narrow (see
- * `clientModeCeiling`), so a client gains nothing by sending a broad one.
+ * `Supaterm-Mode-Limit: <runtimeMode>` lets an OAuth client cap a request below
+ * what it was approved with: another environment passes on the limits of the
+ * agent it calls for. It can only narrow (see `clientModeCeiling`), so a client
+ * gains nothing by sending a broad one. Older peers send `<runtimeMode>/default`.
  */
 export const MODE_LIMIT_HEADER = "supaterm-mode-limit";
 
@@ -88,7 +87,6 @@ export const LINK_LABEL_HEADER = "supaterm-link-label";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
 }
 
 const runtimeModeRank: Record<RuntimeMode, number> = {
@@ -97,7 +95,6 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
   auto: 2,
   "full-access": 3,
 };
-const interactionModeRank: Record<ProviderInteractionMode, number> = { plan: 0, default: 1 };
 
 /**
  * The modes a client caller's writes are capped at: what it was approved
@@ -109,7 +106,6 @@ export const clientModeCeiling = (client: McpClientCaller | undefined): ClientMo
   const approved: ClientModes = {
     runtimeMode:
       client === undefined || client.access === "read-only" ? "approval-required" : client.access,
-    interactionMode: "default",
   };
   const asked = client?.narrowedTo;
   if (asked === undefined) return approved;
@@ -118,10 +114,6 @@ export const clientModeCeiling = (client: McpClientCaller | undefined): ClientMo
       runtimeModeRank[asked.runtimeMode] < runtimeModeRank[approved.runtimeMode]
         ? asked.runtimeMode
         : approved.runtimeMode,
-    interactionMode:
-      interactionModeRank[asked.interactionMode] < interactionModeRank[approved.interactionMode]
-        ? asked.interactionMode
-        : approved.interactionMode,
   };
 };
 
@@ -144,7 +136,6 @@ export const withRuntimeModeCeiling = (
           asked !== undefined && runtimeModeRank[asked.runtimeMode] < runtimeModeRank[ceiling]
             ? asked.runtimeMode
             : ceiling,
-        interactionMode: asked?.interactionMode ?? "default",
       },
     },
   };

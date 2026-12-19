@@ -28,7 +28,6 @@ import {
 } from "./composerContextReferences.ts";
 import { assistantCitationSearchText, parseAssistantCitationHref } from "./assistantCitations.ts";
 import type { OrchestrationV2ConversationMessage } from "@supaterm/contracts";
-import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "./proposedPlanText.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -306,24 +305,6 @@ function markdownThreadFindText(
   visit(tree);
   flush();
   return segments;
-}
-
-export function searchablePlanSegments(
-  markdown: string,
-  cwd?: string,
-  theme?: "dark" | "light",
-  windowsDrivePaths?: boolean,
-  homeDirectory?: string,
-): readonly string[] {
-  return [
-    proposedPlanTitle(markdown) ?? "Proposed plan",
-    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), {
-      cwd,
-      theme,
-      windowsDrivePaths,
-      homeDirectory,
-    }),
-  ];
 }
 
 export function searchableMessageSegments(

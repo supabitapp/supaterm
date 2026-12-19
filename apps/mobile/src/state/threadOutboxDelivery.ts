@@ -19,7 +19,6 @@ import { translatableMessage } from "@supaterm/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
@@ -1077,28 +1076,6 @@ export function createThreadOutboxDelivery(): {
       }
     }
 
-    if (settings.interactionMode !== thread.interactionMode) {
-      if (!hasAccess()) return;
-      const interactionResult = yield* deliveryCommand(threadEnvironment.setInteractionMode, {
-        environmentId: queuedMessage.environmentId,
-        input: {
-          commandId: settingsCommandId(queuedMessage, "interaction-mode"),
-          threadId: queuedMessage.threadId,
-          interactionMode: settings.interactionMode,
-          createdAt: queuedMessage.createdAt,
-        },
-      });
-      if (AsyncResult.isFailure(interactionResult)) {
-        const m = yield* Effect.promise(() => getMessages());
-        if (!hasAccess()) return;
-        const failure = reportCommandFailure(queuedMessage, interactionResult, "settings-sync", m);
-        if (failure?.action === "restore") {
-          return yield* restoreQueuedMessage(queuedMessage, failure.message);
-        }
-        return yield* retryDelivery;
-      }
-    }
-
     if (!hasAccess()) return;
     // Waiting on the shared upload is the one part of a send that may be cut short.
     const preparedExit = yield* Effect.exit(
@@ -1172,7 +1149,6 @@ export function createThreadOutboxDelivery(): {
           m,
         ),
         runtimeMode: sendSettings.runtimeMode,
-        interactionMode: sendSettings.interactionMode,
         createdAt: queuedMessage.createdAt,
         dispatchMode: queuedMessage.dispatchMode ?? "start",
         ...(queuedMessage.freshContext ? { freshContext: true } : {}),
@@ -1244,11 +1220,7 @@ export function createThreadOutboxDelivery(): {
     if (!serverConfig) return yield* retryDelivery;
     const settings = resolveQueuedThreadSettings(
       queuedMessage,
-      {
-        modelSelection,
-        runtimeMode: DEFAULT_RUNTIME_MODE,
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-      },
+      { modelSelection, runtimeMode: DEFAULT_RUNTIME_MODE },
       serverConfig.providers,
     );
     if (isModelSelectionUnavailable(serverConfig, settings.modelSelection, creation.projectId)) {
@@ -1379,7 +1351,6 @@ export function createThreadOutboxDelivery(): {
           uploadedAttachments: prepared.attachments,
           modelSelection: sendSettings.modelSelection,
           runtimeMode: sendSettings.runtimeMode,
-          interactionMode: sendSettings.interactionMode,
           workspaceMode: workspace.workspaceMode,
           branch: workspace.branch,
           worktreePath: workspace.worktreePath,

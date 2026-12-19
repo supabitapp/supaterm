@@ -11,7 +11,6 @@ import {
   ThreadId,
   type ManagedPolicySummary,
   type OrchestrationV2DomainEvent,
-  type ProviderInteractionMode,
   type RuntimeMode,
   type WorktreeMcpHandoffResult,
 } from "@supaterm/contracts";
@@ -52,13 +51,7 @@ const environmentId = EnvironmentId.make("environment:handoff");
 
 interface Modes {
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
 }
-
-const belowFullAccess: ReadonlyArray<Modes> = [
-  { runtimeMode: "auto", interactionMode: "default" },
-  { runtimeMode: "full-access", interactionMode: "plan" },
-];
 
 type HandoffServices =
   | McpInvocationContext.McpInvocationContext
@@ -307,28 +300,30 @@ const handoffFrom = <A, E>(
   }).pipe(Effect.provide(layerWorktree), Effect.scoped);
 };
 
-it.live.each(belowFullAccess)(
-  "supaterm_worktree_handoff from a $runtimeMode/$interactionMode thread leaves an approved layout command unrun",
-  (modes) =>
-    handoffFrom(modes, ({ handoff, writeLayout, approveLayout, layoutRan, setupScriptRuns }) =>
-      Effect.gen(function* () {
-        yield* writeLayout;
-        yield* approveLayout;
+it.live(
+  "supaterm_worktree_handoff from an Auto thread leaves an approved layout command unrun",
+  () =>
+    handoffFrom(
+      { runtimeMode: "auto" },
+      ({ handoff, writeLayout, approveLayout, layoutRan, setupScriptRuns }) =>
+        Effect.gen(function* () {
+          yield* writeLayout;
+          yield* approveLayout;
 
-        const result = yield* handoff;
+          const result = yield* handoff;
 
-        assert.include(result.message, "only have run from a thread in Full access");
-        assert.isUndefined(result.worktreePath);
-        assert.isFalse(yield* layoutRan);
-        assert.deepEqual(setupScriptRuns, []);
-      }),
+          assert.include(result.message, "only have run from a thread in Full access");
+          assert.isUndefined(result.worktreePath);
+          assert.isFalse(yield* layoutRan);
+          assert.deepEqual(setupScriptRuns, []);
+        }),
     ),
 );
 
-it.live.each(belowFullAccess)(
-  "supaterm_worktree_handoff from a $runtimeMode/$interactionMode thread skips repository hooks and setup scripts",
-  (modes) =>
-    handoffFrom(modes, ({ handoff, hookRan, setupScriptRuns }) =>
+it.live(
+  "supaterm_worktree_handoff from an Auto thread skips repository hooks and setup scripts",
+  () =>
+    handoffFrom({ runtimeMode: "auto" }, ({ handoff, hookRan, setupScriptRuns }) =>
       Effect.gen(function* () {
         const result = yield* handoff;
 
@@ -343,7 +338,7 @@ it.live.each(belowFullAccess)(
 
 it.live("supaterm_worktree_handoff from a Full access thread runs an approved layout command", () =>
   handoffFrom(
-    { runtimeMode: "full-access", interactionMode: "default" },
+    { runtimeMode: "full-access" },
     ({ handoff, writeLayout, approveLayout, layoutRan, hookRan, setupScriptRuns }) =>
       Effect.gen(function* () {
         yield* writeLayout;
@@ -358,7 +353,7 @@ it.live("supaterm_worktree_handoff from a Full access thread runs an approved la
   ),
 );
 
-const fullAccess: Modes = { runtimeMode: "full-access", interactionMode: "default" };
+const fullAccess: Modes = { runtimeMode: "full-access" };
 const limitedToAuto: ManagedPolicySummary = {
   organization: "Example Corp",
   lockedSettings: [],
@@ -390,23 +385,21 @@ it.live(
 it.live(
   "supaterm_worktree_handoff neither runs nor approves a layout command nobody approved",
   () =>
-    handoffFrom(
-      { runtimeMode: "full-access", interactionMode: "default" },
-      ({ handoff, writeLayout, layoutRan }) =>
-        Effect.gen(function* () {
-          yield* writeLayout;
+    handoffFrom({ runtimeMode: "full-access" }, ({ handoff, writeLayout, layoutRan }) =>
+      Effect.gen(function* () {
+        yield* writeLayout;
 
-          const result = yield* handoff;
+        const result = yield* handoff;
 
-          assert.include(result.message, "nobody has approved as it is written now");
-          assert.isFalse(yield* layoutRan);
-          const { commands } = yield* (yield* TaskFolders.TaskFolders).layoutCommands(projectId);
-          assert.deepEqual(
-            commands.map((command) => command.approved),
-            [false],
-          );
-          assert.include((yield* handoff).message, "nobody has approved as it is written now");
-          assert.isFalse(yield* layoutRan);
-        }),
+        assert.include(result.message, "nobody has approved as it is written now");
+        assert.isFalse(yield* layoutRan);
+        const { commands } = yield* (yield* TaskFolders.TaskFolders).layoutCommands(projectId);
+        assert.deepEqual(
+          commands.map((command) => command.approved),
+          [false],
+        );
+        assert.include((yield* handoff).message, "nobody has approved as it is written now");
+        assert.isFalse(yield* layoutRan);
+      }),
     ),
 );

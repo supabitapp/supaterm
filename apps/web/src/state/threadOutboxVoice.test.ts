@@ -19,7 +19,6 @@ const turn: OutboxTurn = {
     threadId: ThreadId.make("thread"),
     message: { messageId: MessageId.make("message"), role: "user", text: "", attachments: [] },
     runtimeMode: "full-access",
-    interactionMode: "default",
   },
   localAttachments: [],
   voice: {

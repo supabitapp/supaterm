@@ -1352,7 +1352,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
       const taskId = NodeId.make("node:mcp-cancel-dispose-failed-task");
       const dispatched = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
       const parentProjection = makeThreadProjection(parentThreadId, {
-        thread: { runtimeMode: "approval-required", interactionMode: "plan" },
+        thread: { runtimeMode: "approval-required" },
         subagents: [
           makeSubagent({
             id: taskId,
@@ -1450,7 +1450,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
         [
           parentThreadId,
           makeThreadProjection(parentThreadId, {
-            thread: { runtimeMode: "approval-required", interactionMode: "default" },
+            thread: { runtimeMode: "approval-required" },
             subagents: [
               appOwnedTask("node:mcp-cancel-grandchild-old", parentThreadId, doneThreadId, "done"),
               appOwnedTask(taskId, parentThreadId, childThreadId),
@@ -1556,17 +1556,13 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                     if (child.raisedDuringStop === true && limit?.refused !== undefined) {
                       const refusal: DispatchModeRefusal = {
                         threadId: grandchildThreadId,
-                        mode: "runtime",
                         runtimeMode: "full-access",
-                        interactionMode: "default",
                       };
                       yield* Ref.set(limit.refused, refusal);
                       return yield* new OrchestratorThreadAboveModeLimitError({
                         commandId: CommandId.make("stop-grandchild"),
                         threadId: grandchildThreadId,
-                        mode: "runtime",
                         runtimeMode: "full-access",
-                        interactionMode: "default",
                       });
                     }
                     yield* Ref.set(stoppedBelow, true);
@@ -1658,7 +1654,6 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         creationSource: "web",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
       },
       runs: [
         makeRun({
@@ -3218,7 +3213,6 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             title: "MCP parent",
             modelSelection: { instanceId: codexInstanceId, model: "gpt-5.4" },
             runtimeMode: "approval-required",
-            interactionMode: "default",
             branch: null,
             worktreePath: cwd,
           });
@@ -3529,7 +3523,6 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             title: "MCP parent",
             modelSelection: { instanceId: codexInstanceId, model: "gpt-5.4", options },
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
           });
@@ -3829,7 +3822,6 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
       runtimeMode: "approval-required",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
       createdAt: "2026-10-05T00:00:00.000Z",
@@ -4005,7 +3997,6 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
       runtimeMode: "approval-required",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
       createdAt: "2026-10-05T00:00:00.000Z",
@@ -4896,7 +4887,6 @@ describe("OrchestratorMcpService thread stop", () => {
             title: "Stop",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: cwd,
             createdBy: "user",
@@ -4939,7 +4929,6 @@ describe("OrchestratorMcpService thread stop", () => {
             task: "child work",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             completionWake: "always",
             createdBy: "agent",
             creationSource: "mcp",
@@ -5052,7 +5041,6 @@ describe("OrchestratorMcpService thread stop", () => {
               title,
               modelSelection,
               runtimeMode: "full-access",
-              interactionMode: "default",
               branch: null,
               worktreePath: cwd,
               createdBy: "user",
@@ -5084,7 +5072,6 @@ describe("OrchestratorMcpService thread stop", () => {
             task: "Run sleep 150",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             completionWake: "always",
             createdBy: "agent",
             creationSource: "mcp",

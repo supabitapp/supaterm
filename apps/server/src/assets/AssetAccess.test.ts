@@ -155,7 +155,6 @@ const layerOrchestrator = Layer.effectDiscard(
       title: "Asset Access",
       modelSelection: { instanceId: codexInstanceId, model: "gpt-5.1-codex" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",

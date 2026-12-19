@@ -65,15 +65,14 @@ export function useThreadFindPositionReader({
         query,
         (rowId) => {
           const rowIndex = rows.findIndex((row) => row.id === rowId);
-          // Folds keep some plans and replies visible below them, so the earliest entry wins.
+          // Folds keep some replies visible below them, so the earliest entry wins.
           const earlier = (a: TimelineEntry | undefined, b: TimelineEntry) =>
             a && timelineEntries.indexOf(a) < timelineEntries.indexOf(b) ? a : b;
           let folded: TimelineEntry | undefined;
           for (const row of rows.slice(Math.max(0, rowIndex))) {
             if (row.kind !== "turn-fold" && row.kind !== "attempt-fold") {
               const entry = entryById.get(row.id);
-              if (entry && (entry.kind === "message" || entry.kind === "proposed-plan"))
-                return earlier(folded, entry).id;
+              if (entry?.kind === "message") return earlier(folded, entry).id;
               continue;
             }
             const entry = timelineEntries.find((entry) => {
@@ -82,13 +81,11 @@ export function useThreadFindPositionReader({
                   ? foldRunIds.get(entry.id)
                   : entry.kind === "message"
                     ? entry.message.runId
-                    : entry.kind === "proposed-plan"
-                      ? entry.proposedPlan.runId
-                      : null;
+                    : null;
               return (
                 runId === row.runId &&
-                (entry.kind === "proposed-plan" ||
-                  (entry.kind === "message" && entry.message.role === "assistant")) &&
+                entry.kind === "message" &&
+                entry.message.role === "assistant" &&
                 (row.kind !== "attempt-fold" || entry.attempt?.id === row.attemptId)
               );
             });

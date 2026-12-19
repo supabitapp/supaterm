@@ -1,7 +1,7 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "./types";
+import { DEFAULT_RUNTIME_MODE, type Thread } from "./types";
 import { makeThreadFixture } from "./test-fixtures";
 import { getOrphanedWorktreePathForThread } from "./worktreeCleanup";
 
@@ -18,7 +18,6 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
       model: "gpt-5.3-codex",
     },
     runtimeMode: DEFAULT_RUNTIME_MODE,
-    interactionMode: DEFAULT_INTERACTION_MODE,
     runtime: null,
     messages: [],
     createdAt: "2026-02-13T00:00:00.000Z",

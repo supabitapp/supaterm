@@ -60,7 +60,6 @@ it.effect("a command id reused concurrently for two threads succeeds for only on
         title: threadId,
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",

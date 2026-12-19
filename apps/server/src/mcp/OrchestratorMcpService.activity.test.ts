@@ -114,7 +114,6 @@ function makeShell(input: {
       model: "gpt-5.4",
     },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     lineage: input.lineage ?? {
@@ -938,7 +937,6 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           workspaceStrategy: { type: "root" },
           modelSelection: { instanceId: parentInstanceId, model: "gpt-5.4" },
           runtimeMode: "approval-required",
-          interactionMode: "default",
         });
 
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;

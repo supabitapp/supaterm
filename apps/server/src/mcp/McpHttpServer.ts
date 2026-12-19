@@ -25,7 +25,6 @@ import {
   managedCapabilityDenial,
   OrchestratorMcpFailure,
   PreviewAutomationError,
-  ProviderInteractionMode,
   RuntimeMode,
   OrchestrationV2LinkedSender,
   type ThreadId,
@@ -229,18 +228,18 @@ const isInputRequired = Schema.is(McpSchema.InputRequired);
 // Session tokens are `<payload>.<signature>`; registry tokens are a bare base64url secret.
 const looksLikeProviderToken = (token: string) => token.length > 0 && !token.includes(".");
 
-const decodeModeLimit = Schema.decodeUnknownOption(
-  Schema.Struct({ runtimeMode: RuntimeMode, interactionMode: ProviderInteractionMode }),
-);
+const decodeModeLimit = Schema.decodeUnknownOption(Schema.Struct({ runtimeMode: RuntimeMode }));
 const parseModeLimit = (value: string) => {
-  const [runtimeMode, interactionMode, ...rest] = value.trim().split("/");
-  return rest.length === 0 ? decodeModeLimit({ runtimeMode, interactionMode }) : Option.none();
+  const [runtimeMode, legacySuffix, ...rest] = value.trim().split("/");
+  return rest.length === 0 && (legacySuffix === undefined || legacySuffix === "default")
+    ? decodeModeLimit({ runtimeMode })
+    : Option.none();
 };
 
 const invalidModeLimit = HttpServerResponse.jsonUnsafe(
   {
     error: "invalid_mode_limit",
-    message: "Supaterm-Mode-Limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
+    message: "Supaterm-Mode-Limit must be <runtimeMode>, e.g. auto.",
   },
   { status: 400, headers: { "cache-control": "no-store" } },
 );
@@ -656,6 +655,8 @@ const saveScreenshot = Effect.fn("McpHttpServer.saveScreenshot")(function* (
 
 const MAX_NAMED_ARGUMENTS = 5;
 const MAX_ARGUMENT_NAME_CHARS = 64;
+// Older linked environments still send it with handoffs and forwarded launches; decoding drops it.
+const RETIRED_ARGUMENTS: ReadonlySet<string> = new Set(["interactionMode"]);
 
 /**
  * Rejects top-level arguments the advertised schema does not list, naming them. Nested objects stay lenient:
@@ -667,7 +668,9 @@ const advertisedArgumentsOnly = (tool: Tool.Any) => {
   const acceptedText = [...accepted].join(", ") || "none";
   return Schema.Record(Schema.String, Schema.Unknown).check(
     Schema.makeFilter((input) => {
-      const unknown = Object.keys(input).filter((key) => !accepted.has(key));
+      const unknown = Object.keys(input).filter(
+        (key) => !accepted.has(key) && !RETIRED_ARGUMENTS.has(key),
+      );
       if (unknown.length === 0) return undefined;
       const named = unknown
         .slice(0, MAX_NAMED_ARGUMENTS)

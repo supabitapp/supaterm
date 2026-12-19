@@ -65,7 +65,6 @@ const SNAPSHOT: OrchestrationV2ShellSnapshot = {
       title: "Remote thread",
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -89,7 +88,6 @@ const SNAPSHOT: OrchestrationV2ShellSnapshot = {
       doneAt: null,
       pullRequests: [],
       latestUserMessageAt: null,
-      hasActionableProposedPlan: false,
     },
   ],
 };
@@ -258,7 +256,6 @@ describe("history loading", () => {
                 attachments: [],
               },
               runtimeMode: "full-access",
-              interactionMode: "default",
               dispatchMode: "start",
             },
           }),

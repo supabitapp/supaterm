@@ -451,7 +451,6 @@ const createThread = (
     title: "Flaky login test",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: laptopRepo,
   });
@@ -689,7 +688,6 @@ it.live("a thread whose subagents were stopped moves with their task and their w
         task: "SUBAGENT_TASK: bisect the flake",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         completionWake: "always",
         createdBy: "agent",
         creationSource: "mcp",
@@ -1101,7 +1099,6 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
         title: "Came over a limited link",
         modelSelection,
         runtimeMode: "auto",
-        interactionMode: "default",
         branch: null,
         worktreePath: laptopRepo,
         linkOrigin: { sessionId: "session-elsewhere", label: "Elsewhere", access: "auto" },

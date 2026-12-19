@@ -6,9 +6,7 @@ import {
   ModelSelection,
   OrchestrationMessageContext,
   OrchestrationV2CreationSource,
-  PlanId,
   ProjectId,
-  ProviderInteractionMode,
   RunId,
   RuntimeMode,
   PastedTextAttachmentSource,
@@ -27,7 +25,6 @@ const CreateThread = Schema.Struct({
   title: Schema.String,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
-  interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
@@ -50,10 +47,8 @@ export const OutboxTurnInput = Schema.Struct({
   modelSelection: Schema.optionalKey(ModelSelection),
   titleSeed: Schema.optionalKey(Schema.String),
   runtimeMode: RuntimeMode,
-  interactionMode: ProviderInteractionMode,
   dispatchMode: Schema.optionalKey(Schema.Literals(["auto", "queue", "steer", "restart", "start"])),
   freshContext: Schema.optionalKey(Schema.Boolean),
-  sourceProposedPlan: Schema.optionalKey(Schema.Struct({ threadId: ThreadId, planId: PlanId })),
   bootstrap: Schema.optionalKey(
     Schema.Struct({
       createThread: Schema.optionalKey(CreateThread),

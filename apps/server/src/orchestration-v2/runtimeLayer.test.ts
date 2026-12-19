@@ -552,7 +552,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
             title: "Automation target",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
           });
@@ -571,7 +570,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
             workspaceStrategy: { type: "root" },
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             createdBy: "agent",
             creationSource: "mcp",
           });
@@ -650,7 +648,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
             title: "Device user",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
           });
@@ -712,7 +709,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           title: "Shared file",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
         });
@@ -877,7 +873,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         title: "Original title",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -979,7 +974,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         title: "Page source",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -1149,7 +1143,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Rollback failure",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: `/tmp/supaterm-${name}`,
       });
@@ -1278,7 +1271,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Non-Git rewind",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: cwd,
       });
@@ -1477,7 +1469,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Rollback readiness",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -1556,7 +1547,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
             title: "Ancestor workspace owner",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: path.dirname(process.cwd()),
           });
@@ -1684,7 +1674,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           title: threadId,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
@@ -1801,7 +1790,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Capture failure",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -1925,7 +1913,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Send now during capture",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -2068,7 +2055,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           title: parentThreadId,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
@@ -2095,7 +2081,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           task: "Research the sources.",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           completionWake: "settled_only",
         });
         const childThreadId = (yield* orchestrator.getThreadProjection(parentThreadId))
@@ -2290,7 +2275,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Async question",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -2433,7 +2417,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           title: "Async question",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
@@ -2484,7 +2467,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Async question with files",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -2541,7 +2523,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           title: "Dismissible question",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
@@ -2783,7 +2764,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Parent",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -2849,7 +2829,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Lifecycle thread",
         modelSelection,
         runtimeMode: "full-access" as const,
-        interactionMode: "default" as const,
         branch: null,
         worktreePath: null,
       };
@@ -2979,12 +2958,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: CommandId.make("runtime-layer-lifecycle-runtime"),
         threadId,
         runtimeMode: "approval-required",
-      });
-      yield* orchestrator.dispatch({
-        type: "thread.interaction-mode.set",
-        commandId: CommandId.make("runtime-layer-lifecycle-interaction"),
-        threadId,
-        interactionMode: "plan",
       });
       yield* orchestrator.dispatch({
         type: "thread.model-selection.set",
@@ -3290,7 +3263,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.equal(projection.thread.branch, "feature/v2");
       assert.equal(projection.thread.worktreePath, "/tmp/supaterm-v2-worktree");
       assert.equal(projection.thread.runtimeMode, "approval-required");
-      assert.equal(projection.thread.interactionMode, "plan");
       assert.equal(projection.thread.modelSelection.model, "gpt-5.5");
       assert.isNotNull(projection.thread.archivedAt);
       assert.isNotNull(projection.thread.deletedAt);
@@ -3320,7 +3292,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           title: "Restart",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: "/tmp/runtime-layer-restart-failed",
         });
@@ -3414,7 +3385,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Mark done after run",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: "/tmp/runtime-layer-mark-done-after-run",
       });
@@ -3503,7 +3473,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Reopen after mark done",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: `/tmp/${key}`,
       });
@@ -3636,7 +3605,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           title: "Done with background work",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: `/tmp/${threadId}`,
         });
@@ -3765,7 +3733,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Mark done with automatic queued work",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: "/tmp/runtime-layer-mark-done-automatic",
       });
@@ -3936,7 +3903,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           title: "Stop before continuation retry",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
@@ -4098,7 +4064,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Archive preparing work",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -4231,7 +4196,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         title: "Dispatcher",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -4430,7 +4394,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           title: "Delegating parent",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: process.cwd(),
         });
@@ -4456,7 +4419,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           task: "Review the diff",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           completionWake: "always",
           createdBy: "agent",
           creationSource: "mcp",
@@ -4555,7 +4517,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
         title: "Unsent edit",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -4641,7 +4602,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("run output after a stop", (it) =>
         title: "Owed output",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -4755,7 +4715,6 @@ it.layer(layerTest)("snooze queued runs", (it) => {
           title: "Snooze with held queued work",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: "/tmp/snooze-queued",
           createdBy: "user",
@@ -4950,7 +4909,6 @@ it.layer(layerTest)("snooze queued runs", (it) => {
           title: "Snoozed long-running thread",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: "/tmp/snooze-wake",
           createdBy: "user",
@@ -5040,7 +4998,6 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
           title: `${name} ${suffix}`,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath,
         })
@@ -5073,7 +5030,6 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         createdBy: "user",
         creationSource: "web",
       });
@@ -5130,7 +5086,6 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         createdBy: "user",
         creationSource: "web",
       });
@@ -5199,7 +5154,6 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
             title: suffix,
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
           })
@@ -5365,7 +5319,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("snooze projection", (it) => {
         title: "New thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -5464,7 +5417,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("snooze projection", (it) => {
         title: "Done snoozed thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -5519,7 +5471,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("visited projection", (it) => {
         title: "Visited thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -5635,7 +5586,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("pinned messages", (it) => {
         title: "Pinned messages thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -5804,7 +5754,6 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
         title: "PR sync",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -5934,7 +5883,6 @@ it.layer(layerSharedApplicationDataPlaneTest)("shared application data plane", (
         title: "Shared thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -5988,7 +5936,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           title: "Interrupted thread",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
           createdBy: "user",
@@ -6183,7 +6130,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         title: "Limited thread",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -6305,7 +6251,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           title: "Delegating parent",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
           createdBy: "user",
@@ -7035,7 +6980,6 @@ it.layer(layerQueueResumeDisabledInstanceTest)(
             title: "Queue resume disabled instance",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
           });
@@ -7116,7 +7060,6 @@ it.layer(layerQueueResumeDisabledInstanceTest)(
           title: "Send now disabled instance",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
         });

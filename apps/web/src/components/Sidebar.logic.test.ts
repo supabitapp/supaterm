@@ -137,10 +137,8 @@ describe("resolveSidebarRowStatus", () => {
     updatedAt: "2026-03-09T10:05:00.000Z",
   };
   const failed = {
-    hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
-    interactionMode: "default" as const,
     runtime: failedRuntime,
     latestRun: { ...makeLatestRun(), status: "failed" as const },
   };
@@ -402,8 +400,6 @@ describe("resolveThreadStatusPill", () => {
   it("shows failed, not completed, when the unseen run failed", () => {
     const failed = {
       ...baseThread,
-      interactionMode: "default" as const,
-      hasActionableProposedPlan: false,
       latestRun: { ...makeLatestRun(), status: "failed" as const },
       lastVisitedAt: "2026-03-09T10:04:00.000Z",
       runtime: {
@@ -705,8 +701,6 @@ describe("Working shelf", () => {
     awaited: true as const,
   };
   const idle = {
-    interactionMode: "default" as const,
-    hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
     latestRun: makeLatestRun(),

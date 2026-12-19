@@ -148,7 +148,7 @@ export const threadOutboxDeliverableAtom = Atom.family((environmentId: Environme
   Atom.make((get) => isThreadOutboxDeliverable(environmentId, get)),
 );
 
-// The composer's branch and modes for this turn, which the thread itself must carry.
+// The composer's branch and runtime mode for this turn, which the thread itself must carry.
 async function applyThreadSettings(payload: OutboxTurn) {
   const { environmentId } = payload;
   const thread = appAtomRegistry
@@ -173,16 +173,6 @@ async function applyThreadSettings(payload: OutboxTurn) {
         threadId: thread.id,
         commandId: CommandId.make(`${payload.input.commandId}:runtime`),
         runtimeMode: payload.input.runtimeMode,
-      },
-    });
-  }
-  if (thread.interactionMode !== payload.input.interactionMode) {
-    await command(directThreadEnvironment.setInteractionMode, {
-      ...target,
-      input: {
-        threadId: thread.id,
-        commandId: CommandId.make(`${payload.input.commandId}:interaction`),
-        interactionMode: payload.input.interactionMode,
       },
     });
   }

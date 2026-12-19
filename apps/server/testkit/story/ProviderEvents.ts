@@ -368,19 +368,16 @@ export const ProviderEvents = {
 
   plan: (
     threadId: ThreadId,
-    input:
-      | { readonly id: string; readonly kind: "proposed_plan"; readonly markdown: string }
-      | {
-          readonly id: string;
-          readonly kind: "todo_list";
-          readonly steps: ReadonlyArray<{
-            readonly id: string;
-            readonly text: string;
-            readonly status: "pending" | "running" | "completed";
-          }>;
-        },
+    input: {
+      readonly id: string;
+      readonly steps: ReadonlyArray<{
+        readonly id: string;
+        readonly text: string;
+        readonly status: "pending" | "running" | "completed";
+      }>;
+    },
   ) =>
-    builder(threadId, `plan ${input.id} (${input.kind})`, (turn) => {
+    builder(threadId, `plan ${input.id}`, (turn) => {
       const planId = PlanId.make(input.id);
       const scope = {
         id: planId,
@@ -394,10 +391,7 @@ export const ProviderEvents = {
           {
             type: "plan.updated",
             driver: turn.driver,
-            plan:
-              input.kind === "proposed_plan"
-                ? { ...scope, kind: "proposed_plan", markdown: input.markdown }
-                : { ...scope, kind: "todo_list", steps: [...input.steps] },
+            plan: { ...scope, kind: "todo_list", steps: [...input.steps] },
           },
         ],
         ingested: (event) =>

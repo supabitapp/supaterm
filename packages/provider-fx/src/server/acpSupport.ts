@@ -173,14 +173,12 @@ export function fxPermissionDisposition(
 /**
  * fx's id for a requested mode, first advertised match wins. fx 0.0.13 calls
  * automatic review `code`; fx after vercel-labs/fx#1189 calls it `auto`.
- * `code` is also accepted as a request because the shared plan restore
- * passes a session's saved mode id back.
  */
 function fxModeId(requested: string, advertised: ReadonlyArray<string>): string | undefined {
   const candidates =
     requested === "ask" || requested === FX_FULL_ACCESS_MODE_ID
       ? [requested]
-      : requested === "auto" || requested === "code"
+      : requested === "auto"
         ? ["auto", "code"]
         : [];
   return candidates.find((id) => advertised.includes(id));

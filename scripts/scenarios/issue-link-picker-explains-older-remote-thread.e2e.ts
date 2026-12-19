@@ -52,7 +52,6 @@ test(
                 model: "showcase",
               },
               runtimeMode: "full-access",
-              interactionMode: "default",
               branch: null,
               worktreePath: null,
             });

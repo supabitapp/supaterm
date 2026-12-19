@@ -199,7 +199,6 @@ const seedThread = (
       title: "Laptop",
       modelSelection,
       runtimeMode,
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       ...(linkOrigin === undefined ? {} : { linkOrigin }),

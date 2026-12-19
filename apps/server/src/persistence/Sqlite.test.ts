@@ -24,6 +24,7 @@ import Migration0007 from "./Migrations/007_DropOrchestrationEventCorrelationInd
 import Migration0008 from "./Migrations/008_DelegatedRecoveryIndexes.ts";
 import Migration0009 from "./Migrations/009_ScheduledTaskThreadMode.ts";
 import Migration0010 from "./Migrations/010_ProjectionMessageSearchText.ts";
+import { planModeRetirementPending } from "./retirePlanMode.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
 const makeRecordingSqliteClientLayer = () => {
@@ -152,6 +153,31 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
       );
 
       assert.equal(yield* latestRecordedMigrationId, recorded);
+      assert.equal(opened._tag, "Failure");
+      if (opened._tag === "Failure") {
+        assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
+      }
+    }).pipe(Effect.scoped, Effect.provide(layerSupatermHome)),
+  );
+
+  it.effect("does not retire plan mode in a Supaterm home a running server owns", () =>
+    Effect.gen(function* () {
+      const { dbPath } = yield* ServerConfig.ServerConfig;
+      const onDatabase = Effect.provide(NodeSqliteClient.layer({ filename: dbPath }));
+      yield* migrateTo();
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`ALTER TABLE orchestration_v2_projection_threads DROP COLUMN interaction_mode`;
+        yield* sql`ALTER TABLE orchestration_v2_projection_threads ADD COLUMN interaction_mode TEXT`;
+      }).pipe(onDatabase);
+      yield* ownSupatermHome();
+
+      const opened = yield* Effect.void.pipe(
+        Effect.provide(SqlitePersistence.layerCliConfig),
+        Effect.result,
+      );
+
+      assert.isTrue(yield* planModeRetirementPending.pipe(onDatabase));
       assert.equal(opened._tag, "Failure");
       if (opened._tag === "Failure") {
         assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);

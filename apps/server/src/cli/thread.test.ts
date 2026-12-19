@@ -66,7 +66,6 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       providerInstanceId: "codex",
       model: "test",
       runtimeMode: "full-access",
-      interactionMode: "default",
       linkedPullRequest: null,
       done: false,
       doneAt: null,
@@ -158,7 +157,6 @@ it.effect("list shows that a thread is waiting for an answer, not only that it i
       providerInstanceId: "claudeAgent",
       model: "test",
       runtimeMode: "full-access",
-      interactionMode: "default",
       linkedPullRequest: null,
       done: false,
       doneAt: null,
@@ -775,7 +773,6 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
             threadId,
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
           },
         });
       }),
@@ -830,7 +827,7 @@ const timelineTools = (types: ReadonlyArray<string>) => {
   const call = ((_tool: string, input: unknown) => {
     const args = input as { readonly afterPosition?: number; readonly limit: number };
     const isMessage = (item: (typeof items)[number]) =>
-      ["user_message", "assistant_message", "proposed_plan"].includes(item.type);
+      ["user_message", "assistant_message"].includes(item.type);
     if (args.afterPosition === undefined) {
       const page = items.filter(isMessage).slice(-args.limit);
       served.push(page.length);
@@ -876,7 +873,6 @@ it.effect("show reads the end of a long thread, not its whole history", () =>
         index % 2 === 0 ? "user_message" : "assistant_message",
       ),
       ...Array.from({ length: 10 }, () => tail(30)).flat(),
-      "proposed_plan",
     ]);
 
     const { messages } = yield* readLatestMessages(tools, threadId, 10);

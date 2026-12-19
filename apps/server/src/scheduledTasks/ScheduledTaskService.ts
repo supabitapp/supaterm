@@ -111,7 +111,6 @@ interface ScheduledTaskRow {
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
   readonly runtime_mode: string;
-  readonly interaction_mode: string;
   readonly created_by: string;
   readonly creation_source: string;
   readonly created_at: string;
@@ -274,7 +273,6 @@ const decodeRow = Effect.fnUntraced(
       workspaceStrategy,
       modelSelection,
       runtimeMode: row.runtime_mode,
-      interactionMode: row.interaction_mode,
       createdBy: row.created_by,
       creationSource: row.creation_source,
       createdAt: row.created_at,
@@ -400,7 +398,6 @@ export const layer = Layer.effect(
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
-        interaction_mode,
         created_by,
         creation_source,
         created_at,
@@ -439,7 +436,6 @@ export const layer = Layer.effect(
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
-        interaction_mode,
         created_by,
         creation_source,
         created_at,
@@ -522,7 +518,6 @@ export const layer = Layer.effect(
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
-          interaction_mode,
           created_by,
           creation_source,
           created_at,
@@ -547,7 +542,6 @@ export const layer = Layer.effect(
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
           ${task.runtimeMode},
-          ${task.interactionMode},
           ${task.createdBy},
           ${task.creationSource},
           ${task.createdAt},
@@ -579,7 +573,6 @@ export const layer = Layer.effect(
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
-          interaction_mode = excluded.interaction_mode,
           gate_script = excluded.gate_script,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
@@ -1245,7 +1238,6 @@ export const layer = Layer.effect(
                         titleRenamed: true,
                         modelSelection: active.modelSelection,
                         runtimeMode: active.runtimeMode,
-                        interactionMode: active.interactionMode,
                         workspaceStrategy,
                         initialMessage: {
                           messageId,
@@ -1723,7 +1715,6 @@ export const layer = Layer.effect(
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
-        interactionMode: input.interactionMode,
         createdBy: existingTask?.createdBy ?? input.createdBy ?? "user",
         creationSource: input.creationSource ?? "web",
         createdAt: existingTask?.createdAt ?? iso(now),

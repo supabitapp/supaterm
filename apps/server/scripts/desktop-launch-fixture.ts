@@ -9,7 +9,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   DEFAULT_MODEL,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
   EventId,
   MessageId,
@@ -61,7 +60,6 @@ const threadEvents = (input: {
         providerInstanceId: PROVIDER_INSTANCE_ID,
         modelSelection: { instanceId: PROVIDER_INSTANCE_ID, model: DEFAULT_MODEL },
         runtimeMode: DEFAULT_RUNTIME_MODE,
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
         branch: null,
         worktreePath: null,
         branchPullRequest: null,

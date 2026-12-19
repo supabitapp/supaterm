@@ -231,9 +231,6 @@ export type AcpPlanUpdate =
         readonly status: "pending" | "inProgress" | "completed" | "cancelled";
       }>;
     }
-  | { readonly nativePlanId: string; readonly kind: "markdown"; readonly markdown: string }
-  | { readonly nativePlanId: string; readonly kind: "file"; readonly uri: string }
-  | { readonly nativePlanId: string; readonly kind: "unknown"; readonly contentType: string }
   | { readonly nativePlanId: string; readonly kind: "removed" };
 
 export interface AcpPermissionRequest {
@@ -1933,30 +1930,11 @@ export function parseSessionUpdateEvent(params: EffectAcpSchema.SessionNotificat
           payload: { nativePlanId, kind: "items", plan },
           rawPayload: params,
         });
-      } else if (
-        upd.plan.type === "markdown" &&
-        "content" in upd.plan &&
-        typeof upd.plan.content === "string"
-      ) {
-        events.push({
-          _tag: "PlanUpdated",
-          payload: { nativePlanId, kind: "markdown", markdown: upd.plan.content },
-          rawPayload: params,
-        });
-      } else if (
-        upd.plan.type === "file" &&
-        "uri" in upd.plan &&
-        typeof upd.plan.uri === "string"
-      ) {
-        events.push({
-          _tag: "PlanUpdated",
-          payload: { nativePlanId, kind: "file", uri: upd.plan.uri },
-          rawPayload: params,
-        });
       } else {
+        // An update replaces the whole plan, so one that is no longer a checklist retires it.
         events.push({
           _tag: "PlanUpdated",
-          payload: { nativePlanId, kind: "unknown", contentType: upd.plan.type },
+          payload: { nativePlanId, kind: "removed" },
           rawPayload: params,
         });
       }

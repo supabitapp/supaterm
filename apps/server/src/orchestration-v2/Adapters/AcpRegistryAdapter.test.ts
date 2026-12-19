@@ -884,7 +884,6 @@ describe("AcpRegistryAdapter", () => {
             modelSelection: { instanceId, model: "default" },
             runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
               runtimeMode: "full-access",
-              interactionMode: "default",
               cwd: process.cwd(),
             }),
           })
@@ -1100,7 +1099,6 @@ describe("AcpRegistryAdapter", () => {
                 ? supatermAcpPromptWithInstructions({
                     prompt: "test prompt",
                     state: {
-                      interactionMode: "default",
                       hasSupatermMcp: false,
                       hasDeviceTools: false,
                       hasBrowserTools: false,

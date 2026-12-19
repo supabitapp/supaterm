@@ -313,7 +313,6 @@ describe("assertCheckoutIdle", () => {
               providerInstanceId: instanceId,
               modelSelection,
               runtimeMode: "full-access",
-              interactionMode: "default",
               branch: null,
               worktreePath: candidate.worktreePath,
               activeProviderThreadId: null,

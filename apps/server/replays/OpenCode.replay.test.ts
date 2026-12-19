@@ -87,7 +87,6 @@ const threadCommands = (name: string, worktreePath: string) => {
       title: name,
       modelSelection: BIG_PICKLE,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath,
     } satisfies OrchestrationV2Command,

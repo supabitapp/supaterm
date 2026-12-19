@@ -514,7 +514,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         const threadId = ThreadId.make("thread-antigravity-capabilities");
         const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           runtimeMode: "approval-required",
-          interactionMode: "default",
           cwd: workspace,
         });
         const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
@@ -555,7 +554,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           const cliThreadId = ThreadId.make(`thread-antigravity-cli-${runtimeMode}`);
           const cliPolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode,
-            interactionMode: "default",
             cwd: workspace,
           });
           const cliSession = yield* h.instance.orchestrationAdapter.openSession({
@@ -624,7 +622,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             });
             const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
               runtimeMode: "approval-required",
-              interactionMode: "default",
               cwd: workspace,
             });
             const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
@@ -683,7 +680,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
               });
               const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
                 runtimeMode: "approval-required",
-                interactionMode: "default",
                 cwd: workspace,
               });
               const session = yield* h.instance.orchestrationAdapter.openSession({
@@ -1178,7 +1174,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         };
         const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           runtimeMode: "approval-required",
-          interactionMode: "default",
           cwd: yield* h.fs.makeTempDirectoryScoped({ prefix: "supaterm-ag-default-" }),
         });
         const refreshRequestCount = (yield* h.readRequests).length;
@@ -1245,7 +1240,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             });
             const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
               runtimeMode: "approval-required",
-              interactionMode: "default",
               cwd: workspace,
             });
             const session = yield* h.instance.orchestrationAdapter.openSession({
@@ -1272,7 +1266,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
                 providerInstanceId: h.instance.instanceId,
                 modelSelection: xhighSelection,
                 runtimeMode: "approval-required",
-                interactionMode: "default",
                 branch: null,
                 worktreePath: null,
                 activeProviderThreadId: providerThread.id,
@@ -1343,7 +1336,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
             });
             const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
               runtimeMode: "approval-required",
-              interactionMode: "default",
               cwd: workspace,
             });
             const resumed = yield* h.instance.orchestrationAdapter.openSession({

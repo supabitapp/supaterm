@@ -367,7 +367,6 @@ interface OpenAgyOptions {
   readonly profileDirectory?: string;
   readonly agentVersion?: string;
   readonly runtimeMode?: RuntimeMode;
-  readonly interactionMode?: "default" | "plan";
   readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
   readonly modelSelection?: ModelSelection;
   readonly initialNativeThreadId?: string;
@@ -476,7 +475,6 @@ const openAgyHarness = Effect.fn("openAgyHarness")(function* (options: OpenAgyOp
     providerSessionId: ProviderSessionId.make("provider-session-antigravity-test"),
     modelSelection,
     runtimeMode: options.runtimeMode ?? "full-access",
-    interactionMode: options.interactionMode ?? "default",
     ...(options.cwd ? { cwd: options.cwd } : {}),
     ...(options.runtimePolicy ? { runtimePolicy: options.runtimePolicy } : {}),
     ...(options.initialNativeThreadId
@@ -869,7 +867,6 @@ describe("AntigravityAdapter session open", () => {
           modelSelection: { instanceId, model: "gemini-test-low" },
           runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode: "full-access",
-            interactionMode: "default",
             cwd: process.cwd(),
           }),
         })
@@ -2818,16 +2815,6 @@ describe("AntigravityAdapter runtime mode bound", () => {
         "auto_edit",
         "default",
       ]);
-    }).pipe(Effect.provide(layerSession)),
-  );
-
-  it.effect("leaving Plan keeps the permission mode the thread has now", () =>
-    Effect.gen(function* () {
-      const agy = yield* openAgyHarness({ runtimeMode: "full-access", interactionMode: "plan" });
-      yield* agy.thread.turn("proceed", {
-        runtimePolicy: { runtimeMode: "approval-required", interactionMode: "default" },
-      });
-      assert.deepEqual(agy.controller().modeWrites().at(-1), "default");
     }).pipe(Effect.provide(layerSession)),
   );
 });

@@ -661,7 +661,6 @@ export function useComposerSend(input: ComposerSendInput) {
       selectedProviderModels: ctxSelectedProviderModels,
       selectedPromptEffort: ctxSelectedPromptEffort,
       selectedModelSelection: ctxSelectedModelSelection,
-      interactionMode: sendInteractionMode,
     } = sendCtx;
     const { images: composerImages, previewAnnotations: composerPreviewAnnotations } =
       mergeDirectPreviewAnnotation({
@@ -962,7 +961,6 @@ export function useComposerSend(input: ComposerSendInput) {
         selections: multipleModelSelections ?? [],
         providerInstanceEntries,
         messageText: messageTextForSend,
-        interactionMode: sendInteractionMode,
       },
       m,
     )) {
@@ -1138,7 +1136,6 @@ export function useComposerSend(input: ComposerSendInput) {
                 messageId: messageIdForSend,
                 selection: ctxSelectedModelSelection,
                 text: outgoingMessageText,
-                interactionMode: sendInteractionMode,
               },
             ]
           : multipleTargets.map((target) => ({
@@ -1171,7 +1168,6 @@ export function useComposerSend(input: ComposerSendInput) {
                     title,
                     modelSelection: target.selection,
                     runtimeMode,
-                    interactionMode: target.interactionMode,
                     branch: activeThreadBranch,
                     worktreePath:
                       multipleModelSelections === null ? activeThread.worktreePath : null,
@@ -1203,7 +1199,6 @@ export function useComposerSend(input: ComposerSendInput) {
               modelSelection: target.selection,
               titleSeed: title,
               runtimeMode,
-              interactionMode: target.interactionMode,
               dispatchMode: turnDispatchMode,
               ...(freshArm === undefined ? {} : { freshContext: true }),
               ...(bootstrap ? { bootstrap } : {}),
@@ -1316,7 +1311,7 @@ export function useComposerSend(input: ComposerSendInput) {
 
   /**
    * Bound when Send is pressed on a recording that is the whole message, so it keeps this
-   * thread, model and modes; the outbox transcribes it through its destination and sends the text.
+   * thread, model and runtime mode; the outbox transcribes it through its destination and sends the text.
    */
   const prepareVoiceSend = (dispatchMode: ComposerDispatchMode) => {
     const sendCtx = composerRef.current?.getSendContext();
@@ -1327,7 +1322,6 @@ export function useComposerSend(input: ComposerSendInput) {
       message: { messageId: newMessageId(), role: "user" as const, text: "", attachments: [] },
       modelSelection: sendCtx.selectedModelSelection,
       runtimeMode,
-      interactionMode: sendCtx.interactionMode,
       dispatchMode: outboxDispatchMode({
         dispatchMode: freshTurnDispatchMode(dispatchMode, freshArm !== undefined),
         setupRunning: sendQueuesBehindSetup,

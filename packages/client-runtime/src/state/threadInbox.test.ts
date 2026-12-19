@@ -16,10 +16,8 @@ function thread(id: string, working: boolean) {
     createdAt: "2026-06-01T00:00:00.000Z",
     reopenedAt: null,
     latestRun: null,
-    hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
-    interactionMode: "default" as const,
     runtime: working
       ? {
           status: "running" as const,

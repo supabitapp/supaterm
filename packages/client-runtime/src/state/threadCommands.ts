@@ -56,7 +56,6 @@ import {
   respondToThreadUserInput,
   dismissThreadUserInput,
   revertThreadCheckpoint,
-  setThreadInteractionMode,
   setThreadRuntimeMode,
   setThreadGroup,
   setThreadToolOverrides,
@@ -437,12 +436,6 @@ export function createThreadEnvironmentAtoms<R, E>(
     setRuntimeMode: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-runtime-mode",
       execute: setThreadRuntimeMode,
-      scheduler,
-      concurrency,
-    }),
-    setInteractionMode: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:set-interaction-mode",
-      execute: setThreadInteractionMode,
       scheduler,
       concurrency,
     }),

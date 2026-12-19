@@ -141,7 +141,6 @@ const CODEX_DRIVER = ProviderDriverKind.make("codex");
 
 const runtimePolicy = {
   runtimeMode: "full-access",
-  interactionMode: "default",
   cwd: process.cwd(),
 } satisfies ProviderAdapter.ProviderAdapterRuntimePolicy;
 
@@ -190,7 +189,6 @@ function makeThreadCreatedEvent(input: {
       providerInstanceId: modelSelection.instanceId,
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: providerThreadId,
@@ -1952,7 +1950,7 @@ it.effect.each([
             name: "runtime policy",
             providerThread: secondProviderThread,
             selection: modelSelection,
-            policy: { ...runtimePolicy, interactionMode: "plan" },
+            policy: { ...runtimePolicy, runtimeMode: "approval-required" },
           },
         ] satisfies ReadonlyArray<{
           name: string;

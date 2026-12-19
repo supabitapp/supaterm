@@ -5387,7 +5387,7 @@
   "1d97fd51ea7cfe62": "Ler arquivos",
   "58d242340f308726": "Navegar pelos arquivos do host, pesquisar workspaces e inspecionar alterações locais.",
   "96abb2b9f5588524": "Gravar arquivos",
-  "47767104cca3319b": "Editar arquivos do workspace e salvar planos no disco.",
+  "50c7e7818ad7800f": "Editar arquivos do workspace.",
   "5986a583df122852": "Ver acesso",
   "bff56e91e88129a9": "Inspecionar links de pareamento e clientes autorizados.",
   "95379b7aea5e3958": "Gerenciar acesso",
@@ -5801,7 +5801,6 @@
   "55f0ea2207e185b2": "Polvo",
   "cef63eba7dc7839b": "Muda",
   "9a8dda489915918e": ["imagem ", ["index"], " (não salva antes de recarregar)"],
-  "cac09e9841b2fb51": "Pré-visualização do plano indisponível.",
   "16a8f79402aa42c5": "Não foi possível concluir o login no ChatGPT",
   "c1301f048c3acc87": "O ambiente de destino não está disponível neste dispositivo.",
   "6e4e458bf87aab2f": "Volte ao provedor e tente novamente.",
@@ -9980,50 +9979,8 @@
   "b47ce541bc17521b": ["Você · ", ["time"]],
   "a30c0c3311abd999": "Mensagens fixadas",
   "351e5f2bd70acb68": "Desafixar mensagem",
-  "6235ffd3f9e6e53e": "A API da área de transferência não está disponível ao copiar o plano.",
-  "b2087513c8c98673": "Falha ao copiar o plano para a área de transferência.",
-  "4ec45d8f95fdcfe2": "Não foi possível copiar o plano",
-  "80a67966e7dfb289": "Ocorreu um erro ao copiar.",
-  "16f96e4020f1904a": "Plano proposto",
-  "6daa4fed550a9d8e": "O caminho do workspace não está disponível",
-  "59b1319c8aabaa79": "Esta thread não tem um caminho de workspace onde salvar.",
-  "6000c9d9d237a5f1": "Informe um caminho do workspace",
-  "0cd7bc65f49511c7": "Plano salvo no workspace",
-  "63dd1b5421a581ed": "Não foi possível salvar o plano",
-  "a5f71ece2dcb7510": "Ocorreu um erro ao salvar.",
-  "aa777039f667dfd0": "Plano",
-  "edc383735f7efaa6": "Ações do plano",
   "b873028b281c2720": "Copiado!",
-  "493f112918702671": "Copiar para a área de transferência",
-  "83573caaca81c9e4": "Recolher plano",
-  "ab327fb1fdb92a79": "Expandir plano",
   "0a9329ecdd07ae0d": "Salvando...",
-  "ac670afc4c280e6f": "Baixar como Markdown",
-  "7b4d16e6e203579d": "Salvar no workspace",
-  "2e6574ee1fa81515": "Salvar plano no workspace",
-  "954be62193f24a4c": [
-    "Informe um caminho relativo a",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "dcd203d82cc65b22": [
-    "Informe um caminho relativo a ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "o workspace"
-    },
-    "."
-  ],
-  "fc3b6bf340ccc47b": "Caminho do workspace",
   "acd51e3666266cfb": "Escolher modelo",
   "0be86227fb4a7c00": [["model"], " (indisponível)"],
   "d6a4c0d3faa2a88f": "Escolher modelos",
@@ -19528,7 +19485,6 @@
   "3b240ec4e6df5717": "Desativado",
   "a520461deea14bce": "Mínimo",
   "9c53bd6985434b6b": "Build",
-  "6ed51e90d2c55baf": "Plano",
   "9e38d44d094d1f21": ["A opção ", ["position"], " precisa de um ID."],
   "83a7ec0c25191300": [
     "Opção ",

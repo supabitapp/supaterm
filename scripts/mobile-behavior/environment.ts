@@ -308,7 +308,6 @@ export const startEnvironment = Effect.fn("environment.start")(function* (
       title,
       modelSelection: { instanceId: EVAL_INSTANCE, model: EVAL_MODEL },
       runtimeMode: "approval-required",
-      interactionMode: "default",
       workspaceStrategy: { type: "root" },
       ...(prompt === undefined ? {} : { initialMessage: { text: prompt, attachments: [] } }),
     });

@@ -170,7 +170,6 @@ const OpenCode2ProviderCapabilities = {
     streamsAssistantText: true,
     streamsReasoning: true,
     streamsToolOutput: false,
-    streamsPlanText: false,
     emitsMessageCompleted: true,
   },
   tools: {
@@ -194,9 +193,7 @@ const OpenCode2ProviderCapabilities = {
   planning: {
     emitsPlanUpdated: true,
     emitsTodoList: true,
-    emitsProposedPlan: false,
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: false,
   },
   subagents: {
     supportsSubagents: true,
@@ -424,10 +421,7 @@ type TurnTerminal =
   | { readonly status: "failed"; readonly failure: ReturnType<typeof makeProviderFailure> };
 
 type Rule = Permission.Rule;
-type RulesPolicy = Pick<
-  ProviderAdapter.ProviderAdapterRuntimePolicy,
-  "runtimeMode" | "interactionMode" | "workspace"
->;
+type RulesPolicy = Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "runtimeMode" | "workspace">;
 type NativeForm = EventOf<"form.created">["data"]["form"];
 
 interface PendingRequest {
@@ -529,9 +523,6 @@ const sessionRules = (
           })),
       ]),
   ...grants,
-  // Plan mode writes only its plan, which `paths` allows again. Shell and read
-  // are never denied: the free tier refuses sessions whose rules deny them.
-  ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
   ...paths,
   ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
   ...userTools.disabledSkills.map((name): Rule => ({
@@ -839,9 +830,6 @@ const sameModel = (left: ModelRef, right: ModelRef | undefined) =>
   left.providerID === right?.providerID &&
   left.id === right?.id &&
   (left.variant ?? "default") === (right?.variant ?? "default");
-
-const agentFor = (input: ProviderAdapter.ProviderAdapterTurnInput) =>
-  input.runtimePolicy.interactionMode === "plan" ? "plan" : "build";
 
 const commandOf = (text: string) => {
   const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text.trim());
@@ -4447,11 +4435,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       appThreadId: string | null,
       registered: ReadonlyArray<{ readonly name: string }> = [],
     ) {
-      const plan = policy.interactionMode === "plan";
       const paths =
-        policy.runtimeMode === "full-access" && !plan
+        policy.runtimeMode === "full-access"
           ? []
-          : yield* pathsFor(thread.directory, plan ? [thread.agent, "plan"] : [thread.agent]);
+          : yield* pathsFor(thread.directory, [thread.agent]);
       const tools =
         appThreadId === null
           ? undefined
@@ -5603,15 +5590,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                   }),
                 });
               }
-              // Plan mode is OpenCode's `plan` agent, switched before the rules are
-              // written so they keep that agent's own path allows.
-              const agent = agentFor(turnInput);
-              if (agent !== state.agent) {
+              // A loaded session can still be on another agent, such as `plan`. Switch first
+              // so the rules below take `build`'s own path allows.
+              if (state.agent !== "build") {
                 yield* client.session.switchAgent({
                   sessionID: Session.ID.make(sessionId),
-                  agent: Agent.ID.make(agent),
+                  agent: Agent.ID.make("build"),
                 });
-                state.agent = agent;
+                state.agent = "build";
               }
               // The thread's mode may have changed since the session was loaded,
               // and its subagents still running hold the rules they started with.

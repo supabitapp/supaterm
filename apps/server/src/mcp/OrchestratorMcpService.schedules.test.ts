@@ -36,7 +36,6 @@ const fixture = Effect.gen(function* () {
     workspaceStrategy: { type: "root" },
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
     runtimeMode: "full-access",
-    interactionMode: "default",
   });
   return { schedules, id: task.id };
 });

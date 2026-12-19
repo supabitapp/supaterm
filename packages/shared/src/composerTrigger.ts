@@ -7,7 +7,7 @@ export type ComposerTriggerKind =
   | "slash-command"
   | "skill"
   | "slash-skill";
-export type ComposerSlashCommand = "model" | "plan" | "default" | "side" | "btw" | "clear" | "fork";
+export type ComposerSlashCommand = "model" | "side" | "btw" | "clear" | "fork";
 
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;

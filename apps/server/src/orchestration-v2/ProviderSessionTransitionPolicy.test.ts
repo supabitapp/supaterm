@@ -10,16 +10,12 @@ const base = {
   continuationIdentity: { driverKind: driver, continuationKey: "codex:account:one" },
   modelSelection: { instanceId, model: "gpt-5.1-codex" },
   runtimeMode: "full-access" as const,
-  interactionMode: "default" as const,
   workspace: "/repo",
 };
 
-it("reuses compatible sessions and treats interaction mode as turn-scoped", () => {
+it("reuses a compatible session", () => {
   assert.deepEqual(
-    decideProviderSessionTransition({
-      current: base,
-      target: { ...base, interactionMode: "plan", available: true },
-    }),
+    decideProviderSessionTransition({ current: base, target: { ...base, available: true } }),
     { type: "reuse" },
   );
 });

@@ -218,7 +218,6 @@ function launchInput(options: {
     title: "New thread",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     workspaceStrategy: options.workspace ?? { type: "root" },
     ...(options.message === undefined
       ? {}
@@ -375,7 +374,6 @@ it.live("an agent's launch never starts work above the modes it asks for", () =>
             message: "Run this",
           }),
           runtimeMode: "approval-required",
-          interactionMode: "plan",
           createdBy: "agent",
           creationSource: "mcp",
         })
@@ -536,7 +534,6 @@ it.live(
               title: "Asker",
               modelSelection,
               runtimeMode: "auto",
-              interactionMode: "default",
               branch: null,
               worktreePath: null,
               createdBy: "user",
@@ -736,7 +733,6 @@ it.live("leaves delegated tasks out of the top-level project list", () =>
         task: "Subtask",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         completionWake: "always",
         createdBy: "agent",
         creationSource: "mcp",
@@ -835,7 +831,6 @@ it.live.each([false, true])(
           workspaceStrategy: worktreeStrategy,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
         } as const;
         const root = { type: "root" } as const;
         assert.deepEqual(

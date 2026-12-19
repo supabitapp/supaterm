@@ -237,7 +237,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Issue links",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -319,7 +318,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Watch",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -437,7 +435,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Archive watched PR",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -502,7 +499,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Watch merged",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -585,7 +581,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Watch told",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -700,7 +695,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Watch owed",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -835,7 +829,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           title: "Watch host events",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
         });
@@ -970,7 +963,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         title: "Watch wake",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -1207,7 +1199,6 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       title: "Watch wake",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: process.cwd(),
     });

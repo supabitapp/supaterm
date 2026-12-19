@@ -117,10 +117,10 @@ it.effect(
         });
         yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
-          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          thread_id, project_id, title, default_provider, runtime_mode,
           created_at, updated_at, archived_at, deleted_at, payload_json
         ) VALUES (
-          ${fixture.id}, 'project-1', ${fixture.id}, 'codex', 'full-access', 'default',
+          ${fixture.id}, 'project-1', ${fixture.id}, 'codex', 'full-access',
           ${createdAt}, ${fixture.id === "archived" ? archivedAt : createdAt},
           ${fixture.id === "archived" ? archivedAt : null},
           ${fixture.id === "deleted" ? archivedAt : null}, ${payload}
@@ -129,10 +129,10 @@ it.effect(
       }
       yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
-          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          thread_id, project_id, title, default_provider, runtime_mode,
           created_at, updated_at, payload_json
         ) VALUES (
-          'explicitly-unlinked', 'project-1', 'explicitly-unlinked', 'codex', 'full-access', 'default',
+          'explicitly-unlinked', 'project-1', 'explicitly-unlinked', 'codex', 'full-access',
           ${createdAt}, ${createdAt},
           '{"linkedPullRequest":{"projectId":"project-1","repository":"acme/web","number":7,"url":"https://github.com/acme/web/pull/7"},"pullRequests":[]}'
         )

@@ -10,7 +10,6 @@ import {
   PreviewTabId,
   ProjectId,
   ProviderInstanceId,
-  ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
   PREVIEW_AUTOMATION_SERVER_OPERATIONS,
@@ -618,6 +617,14 @@ it.effect("rejects arguments a tool does not declare instead of dropping them", 
     expect(calls).toEqual([]);
     expect(launch.message).toContain('Unknown argument "prompt"');
     expect(wait.message).toContain('Unknown argument "timeout"');
+  }).pipe(Effect.provide(layerRecordingTools(calls)));
+});
+
+it.effect("accepts and drops the interactionMode older linked environments still send", () => {
+  const calls: Array<unknown> = [];
+  return Effect.gen(function* () {
+    yield* callTool("delegate_task", { task: "Inspect it.", interactionMode: "default" });
+    expect(calls).toEqual([{ task: "Inspect it." }]);
   }).pipe(Effect.provide(layerRecordingTools(calls)));
 });
 
@@ -1520,10 +1527,7 @@ it.effect(
         const StartsToolkit = Toolkit.make(
           Tool.make("starts", {
             description: "Reports the modes a started thread would run with.",
-            parameters: Schema.Struct({
-              runtimeMode: Schema.optional(RuntimeMode),
-              interactionMode: Schema.optional(ProviderInteractionMode),
-            }),
+            parameters: Schema.Struct({ runtimeMode: Schema.optional(RuntimeMode) }),
             success: Schema.Struct({ modes: Schema.String }),
             failure: OrchestratorMcpFailure,
             failureMode: "return",
@@ -1539,8 +1543,7 @@ it.effect(
             McpToolAccess.toLayer(StartsToolkit, {
               starts: McpToolAccess.startsThreads(
                 (input) => input,
-                (_, modes) =>
-                  Effect.succeed({ modes: `${modes.runtimeMode}/${modes.interactionMode}` }),
+                (_, modes) => Effect.succeed({ modes: modes.runtimeMode }),
                 "stamped",
               ),
             }),
@@ -1621,22 +1624,21 @@ it.effect(
           });
 
         // Approved for auto: without the header the client keeps its ceiling.
-        expect(yield* start(undefined)).toBe("auto/default");
-        // The header narrows both modes, and asking above it is refused.
-        expect(yield* start("approval-required/plan")).toBe("approval-required/plan");
-        expect(yield* start("approval-required/plan", { runtimeMode: "auto" })).toBe(
+        expect(yield* start(undefined)).toBe("auto");
+        // The header narrows the mode, and asking above it is refused.
+        expect(yield* start("approval-required")).toBe("approval-required");
+        expect(yield* start("approval-required", { runtimeMode: "auto" })).toBe(
           "runtime_mode_escalation_denied",
         );
-        expect(yield* start("auto-accept-edits/plan", { interactionMode: "default" })).toBe(
-          "interaction_mode_escalation_denied",
-        );
+        // Older peers append `/default`.
+        expect(yield* start("auto-accept-edits/default")).toBe("auto-accept-edits");
         // A broader header changes nothing: the approved ceiling still holds.
-        expect(yield* start("full-access/default")).toBe("auto/default");
+        expect(yield* start("full-access")).toBe("auto");
         expect(yield* start("full-access/default", { runtimeMode: "full-access" })).toBe(
           "runtime_mode_escalation_denied",
         );
-        // A malformed header is refused before anything runs.
-        expect(yield* start("auto")).toBe(400);
+        // A malformed header is refused before anything runs, and so is plan mode.
+        expect(yield* start("auto/plan")).toBe(400);
         expect(yield* start("auto/default/extra")).toBe(400);
         expect(yield* start("root/default")).toBe(400);
       }),

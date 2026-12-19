@@ -150,7 +150,6 @@ it.layer(layerTest)("MuseDriver usage", (it) => {
         expect((yield* instance.snapshot.getSnapshot).usageLimits).toBeUndefined();
         const policy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           runtimeMode: "full-access",
-          interactionMode: "default",
           cwd: null,
         });
         const sessions = yield* Effect.forEach(

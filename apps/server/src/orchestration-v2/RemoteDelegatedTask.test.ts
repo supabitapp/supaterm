@@ -101,7 +101,6 @@ const seedLiveThread = (name: string, delegatedFrom?: OrchestrationV2DelegatedFr
       title: delegatedFrom ? "Worker" : "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
     });

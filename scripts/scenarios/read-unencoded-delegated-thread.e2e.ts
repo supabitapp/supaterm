@@ -81,7 +81,6 @@ test("MCP reads a delegated thread copied with raw colons", WEB, async ({ supate
           creationSource: "web",
           modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model: "showcase" },
           runtimeMode: "approval-required",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
         });

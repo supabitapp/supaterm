@@ -54,7 +54,6 @@ const createThread = Effect.fn(function* (
     providerInstanceId,
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: "feature",
     worktreePath: null,
     activeProviderThreadId: null,

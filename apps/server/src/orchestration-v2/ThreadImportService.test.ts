@@ -47,7 +47,6 @@ const request = {
   title: "Flaky login test",
   modelSelection,
   runtimeMode: "full-access" as const,
-  interactionMode: "default" as const,
   linkOrigin: {
     sessionId: "session-laptop",
     label: "Supaterm · Laptop",

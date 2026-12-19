@@ -104,7 +104,6 @@ const thread = (
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     linkedPullRequest: overrides.linkedPullRequest ?? null,

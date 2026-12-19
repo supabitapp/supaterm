@@ -244,7 +244,6 @@ describe("orchestrator MCP toolkit", () => {
           title: "MCP replay parent",
           modelSelection: codexSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: cwd,
         });

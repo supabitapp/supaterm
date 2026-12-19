@@ -9,6 +9,7 @@ import {
   ForwardCompatibleUnion,
   ForwardCompatibleUnionArray,
   isUnknownUnionMember,
+  RetiredWireField,
   UnknownUnionMember,
 } from "./baseSchemas.ts";
 
@@ -49,6 +50,30 @@ describe("ForwardCompatibleOptional", () => {
 
   it("encodes back to JSON after dropping a value it cannot read", () => {
     expect(encodeSettings(fromWire(Settings)({ mode: "future" }))).toEqual({});
+  });
+});
+
+describe("RetiredWireField", () => {
+  const Thread = Schema.Struct({
+    id: Schema.String,
+    interactionMode: RetiredWireField(Schema.String, "default"),
+  });
+  const encodeThread = Schema.encodeSync(Schema.toCodecJson(Thread));
+  const decodeOlderThread = Schema.decodeUnknownSync(
+    Schema.Struct({ id: Schema.String, interactionMode: Schema.Literals(["default", "plan"]) }),
+  );
+
+  it("still sends the value an older peer requires", () => {
+    expect(decodeOlderThread(encodeThread({ id: "thread-1" }))).toEqual({
+      id: "thread-1",
+      interactionMode: "default",
+    });
+  });
+
+  it("drops whatever an older peer sends", () => {
+    expect(fromWire(Thread)({ id: "thread-1", interactionMode: "plan" })).toEqual({
+      id: "thread-1",
+    });
   });
 });
 

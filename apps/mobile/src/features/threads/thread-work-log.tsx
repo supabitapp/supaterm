@@ -6,7 +6,6 @@ import { useNoticeMotion } from "../../lib/useNoticeMotion";
 import { useForegroundMotion } from "../../lib/useForegroundMotion";
 import { ThreadWorkLogDetail } from "./thread-work-log-detail";
 import { threadWorkRowNeedsMeasurement } from "./thread-feed-item-size";
-import { ProposedPlanCard } from "./ProposedPlanCard";
 import {
   WorkLogLabel,
   WorkLogBlock,
@@ -49,7 +48,7 @@ import {
   type RunId,
   type ScopedThreadRef,
   type ThreadId,
-  MessageId,
+  type MessageId,
   type ToolActivityIcon,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -427,7 +426,6 @@ interface ThreadWorkLogProps {
   readonly activities: ReadonlyArray<ThreadFeedActivity>;
   readonly anchorKey: string;
   readonly environmentId: EnvironmentId;
-  readonly workspaceRoot?: string | null | undefined;
   readonly copiedRowId: string | null;
   readonly expandedRows: Readonly<Record<string, boolean>>;
   readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
@@ -478,20 +476,6 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
 
   if (props.activities.length === 0) {
     return null;
-  }
-
-  const plan = props.activities[0]?.projectedItem.item;
-  if (plan?.type === "proposed_plan") {
-    return (
-      <ProposedPlanCard
-        environmentId={props.environmentId}
-        workspaceRoot={props.workspaceRoot}
-        markdown={plan.markdown}
-        renderMarkdown={(text) =>
-          props.renderReasoning(text, { sourceId: MessageId.make(plan.id) })
-        }
-      />
-    );
   }
 
   if (

@@ -207,7 +207,6 @@ const measureStreamReply = Effect.fn("measure.streamReply")(function* (
     },
     // The prompt needs no tools; approval-required keeps a stray call from acting.
     runtimeMode: "approval-required",
-    interactionMode: "default",
     workspaceStrategy: { type: "root" },
     initialMessage: { text: STREAM_PROMPT, attachments: [] },
   });

@@ -75,7 +75,6 @@ const entry: PendingThreadTurn = {
       },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "original-model" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       dispatchMode: "queue",
     },
     localAttachments: [],
@@ -101,7 +100,6 @@ const sendContext: ReturnType<ChatComposerHandle["getSendContext"]> = {
   selectedProvider: ProviderDriverKind.make("claudeAgent"),
   selectedModel: "edited-model",
   selectedProviderModels: [],
-  interactionMode: "default",
 };
 
 let screen: Screen;

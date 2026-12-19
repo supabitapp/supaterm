@@ -86,7 +86,6 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
       model: "gpt-5.4",
     },
     runtimeMode: "full-access",
-    interactionMode: "default",
     runtime: null,
     createdAt: now,
     updatedAt: now,

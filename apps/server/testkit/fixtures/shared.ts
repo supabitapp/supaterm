@@ -14,7 +14,6 @@ import {
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserMessageInputIntent,
   ProviderInstanceId,
-  type ProviderInteractionMode,
   type ProviderDriverKind,
   type ProviderReplayTranscript,
   type ProviderUserInputAnswers,
@@ -157,8 +156,6 @@ export const TODO_LIST_PROMPT =
   "Use the update_plan tool to track exactly three steps: inspect package.json, inspect tsconfig.json, report completion. Then read package.json and tsconfig.json, and answer exactly: todo list fixture complete";
 export const PLAN_QUESTIONS_PROMPT =
   "Use request_user_input to ask one multiple-choice clarifying question about whether this fixture should prefer strict schemas or UI flexibility. After receiving the answer, respond exactly: plan questions fixture complete";
-export const PROPOSED_PLAN_PROMPT =
-  "Create a short implementation plan for adding deterministic replay fixtures. Do not ask questions. Present the final plan in a proposed plan block.";
 export const WEB_SEARCH_PROMPT =
   "Search the web for FIFA World Cup ticket pricing, then answer exactly: web search fixture complete";
 export const SKILL_INVOCATION_PROMPT = "$review README.md";
@@ -273,7 +270,6 @@ export type OrchestratorFixtureInputStep =
     };
 
 export interface OrchestratorFixtureInput {
-  readonly interactionMode?: ProviderInteractionMode;
   readonly runtimeMode?: RuntimeMode;
   /** Files committed before replay, keyed by relative path; seed the same files when recording so workspace reads match. */
   readonly workspaceFiles?: Readonly<Record<string, string>>;
@@ -418,7 +414,6 @@ function createThreadCommand(input: {
   readonly ids: FixtureIds;
   readonly scenario: string;
   readonly modelSelection: ModelSelection;
-  readonly interactionMode?: ProviderInteractionMode;
   readonly runtimeMode?: RuntimeMode;
 }): OrchestrationV2Command {
   return {
@@ -431,7 +426,6 @@ function createThreadCommand(input: {
     title: `Replay fixture: ${input.scenario}`,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode ?? "full-access",
-    interactionMode: input.interactionMode ?? "default",
     branch: null,
     worktreePath: null,
   };
@@ -530,9 +524,6 @@ export function materializeFixtureInput(input: {
         ids,
         scenario: input.scenario,
         modelSelection,
-        ...(input.fixtureInput.interactionMode === undefined
-          ? {}
-          : { interactionMode: input.fixtureInput.interactionMode }),
         ...(input.fixtureInput.runtimeMode === undefined
           ? {}
           : { runtimeMode: input.fixtureInput.runtimeMode }),

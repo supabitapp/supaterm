@@ -523,11 +523,7 @@ describe("mobile composer drafts", () => {
       ],
       { appendReference: true },
     );
-    updateComposerDraftSettings(key, {
-      modelSelection: pick,
-      runtimeMode: "approval-required",
-      interactionMode: "plan",
-    });
+    updateComposerDraftSettings(key, { modelSelection: pick, runtimeMode: "approval-required" });
     const before = getComposerDraftSnapshot(key);
     const remoteKey = `environment-remote:${threadId}`;
     updateComposerDraftSettings(remoteKey, { modelSelection: pick });

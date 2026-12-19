@@ -4,7 +4,6 @@ import {
   type ModelSelection,
   type ScopedThreadRef,
   type ThreadId,
-  type ProviderInteractionMode,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
@@ -274,7 +273,6 @@ export async function rewindToMessage(input: {
 export interface MultipleModelTarget {
   readonly selection: ModelSelection;
   readonly text: string;
-  readonly interactionMode: ProviderInteractionMode;
 }
 
 /**
@@ -286,7 +284,6 @@ export function resolveMultipleModelTargets(
     readonly selections: ReadonlyArray<ModelSelection>;
     readonly providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry>;
     readonly messageText: string;
-    readonly interactionMode: ProviderInteractionMode;
   },
   m: M,
 ): Array<MultipleModelTarget | { readonly error: string }> {
@@ -324,7 +321,6 @@ export function resolveMultipleModelTargets(
         effort: providerState.promptEffort,
         text: messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
       }),
-      interactionMode: input.interactionMode,
     };
   });
 }

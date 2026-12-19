@@ -100,7 +100,6 @@ const createThread = Effect.gen(function* () {
           providerInstanceId: instanceId,
           modelSelection: { instanceId, model: "test" },
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
           branchPullRequest: null,

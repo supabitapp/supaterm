@@ -63,10 +63,7 @@ const probeHandlers = McpToolAccess.toLayer(ProbeToolkit, {
     McpInvocationContext.McpInvocationContext.pipe(
       Effect.map((scope) => {
         const modes = McpInvocationContext.clientModeCeiling(scope.client);
-        return {
-          caller: scope.client?.label ?? "none",
-          modes: `${modes.runtimeMode}/${modes.interactionMode}`,
-        };
+        return { caller: scope.client?.label ?? "none", modes: modes.runtimeMode };
       }),
     ),
   ),
@@ -103,7 +100,7 @@ const laptop = descriptorOf("environment-laptop", "Laptop");
 const box = descriptorOf("environment-box", "Box");
 const probe = (
   a: Effect.Success<ReturnType<typeof makeA>>,
-  limits: PeerMcpClient.PeerCallLimits = { runtimeMode: "full-access", interactionMode: "default" },
+  limits: PeerMcpClient.PeerCallLimits = { runtimeMode: "full-access" },
   tool = "probe",
 ) =>
   a.peer.call({
@@ -142,7 +139,7 @@ it.effect("links, calls and forgets a peer through its relay tunnel", () => {
       expect(linked.relayUrl).toBe(relay.url);
 
       const answered = yield* probe(a);
-      expect(answered).toEqual({ caller: "Supaterm · Laptop", modes: "auto/default" });
+      expect(answered).toEqual({ caller: "Supaterm · Laptop", modes: "auto" });
       const resolved = yield* a.links.resolve(box.environmentId);
       expect(resolved.address).toBe(linked.urls[0]);
       expect(new URL(resolved.url).hostname).toBe("127.0.0.1");
@@ -295,10 +292,11 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       ).toEqual([[box.environmentId, "reachable"]]);
 
       // The caller's limits narrow the link's access; they never widen it.
-      expect(
-        yield* probe(a, { runtimeMode: "approval-required", interactionMode: "plan" }),
-      ).toEqual({ caller: "Supaterm · Laptop", modes: "approval-required/plan" });
-      expect(yield* probe(a)).toEqual({ caller: "Supaterm · Laptop", modes: "auto/default" });
+      expect(yield* probe(a, { runtimeMode: "approval-required" })).toEqual({
+        caller: "Supaterm · Laptop",
+        modes: "approval-required",
+      });
+      expect(yield* probe(a)).toEqual({ caller: "Supaterm · Laptop", modes: "auto" });
 
       // A refusal keeps the peer's reason.
       const notFound = yield* probe(a, undefined, "refuse").pipe(Effect.flip);

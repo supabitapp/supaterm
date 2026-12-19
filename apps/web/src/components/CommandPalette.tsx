@@ -1733,7 +1733,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "find-current-thread",
       title: gt`Find in current thread`,
-      searchTerms: ["find", "search", "messages", "plans"],
+      searchTerms: ["find", "search", "messages"],
       icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.find",
       run: async () => {

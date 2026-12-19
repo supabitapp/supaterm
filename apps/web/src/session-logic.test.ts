@@ -39,29 +39,8 @@ import {
   workEntryIndicatesToolSuccess,
 } from "./session-logic";
 import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
-import {
-  makeStreamingTimelineFixture,
-  makeStreamingWorkTimelineFixture,
-  makeThreadProjectionFixture,
-  withStreamedText,
-} from "./test-fixtures";
+import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "./test-fixtures";
 import type { ChatMessage } from "./types";
-
-function streamingPlanArtifact(
-  fixture: ReturnType<typeof makeStreamingWorkTimelineFixture>,
-  markdown: string,
-  status: "active" | "superseded",
-): OrchestrationV2PlanArtifact {
-  return {
-    id: PlanId.make("live-plan"),
-    threadId: fixture.threadId,
-    runId: fixture.runId,
-    nodeId: NodeId.make("live-node"),
-    kind: "proposed_plan",
-    markdown,
-    status,
-  };
-}
 
 describe("V2 session presentation", () => {
   it("uses run status as the settlement boundary", () => {
@@ -779,79 +758,45 @@ describe("V2 session presentation", () => {
     ).toBe(true);
   });
 
-  it("uses projected plan status and file contents in timeline entries", () => {
+  it("leaves file contents out of timeline entries", () => {
     const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
     const threadId = ThreadId.make("thread-timeline-artifacts");
-    const runId = RunId.make("run-timeline-artifacts");
-    const nodeId = NodeId.make("node-timeline-artifacts");
-    const planId = PlanId.make("plan-timeline-artifacts");
-    const base = {
+    const fileItem = {
+      id: TurnItemId.make("item-file-change"),
       threadId,
-      runId,
-      nodeId,
+      runId: RunId.make("run-timeline-artifacts"),
+      nodeId: NodeId.make("node-timeline-artifacts"),
       providerThreadId: null,
       providerTurnId: null,
       nativeItemRef: null,
       parentItemId: null,
+      ordinal: 0,
       status: "completed" as const,
       title: null,
       startedAt: now,
       completedAt: now,
       updatedAt: now,
-    };
-    const planItem = {
-      ...base,
-      id: TurnItemId.make("item-proposed-plan"),
-      ordinal: 0,
-      type: "proposed_plan" as const,
-      planId,
-      markdown: "Finished plan",
-      streaming: false,
-    } satisfies OrchestrationV2TurnItem;
-    const fileItem = {
-      ...base,
-      id: TurnItemId.make("item-file-change"),
-      ordinal: 1,
       type: "file_change" as const,
       fileName: "src/example.ts",
       newStr: "export const answer = 42;\n",
     } satisfies OrchestrationV2TurnItem;
-    const visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem> = [
-      planItem,
-      fileItem,
-    ].map((item, position) => ({
-      position,
-      visibility: "local",
-      sourceThreadId: threadId,
-      sourceItemId: item.id,
-      item,
-    }));
 
-    const entries = deriveTimelineEntriesFromVisibleTurnItems({
-      visibleTurnItems,
-      plans: [
+    const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
         {
-          id: planId,
-          threadId,
-          runId,
-          nodeId,
-          kind: "proposed_plan",
-          markdown: "",
-          status: "completed",
-          detailInTurnItem: true,
+          position: 0,
+          visibility: "local",
+          sourceThreadId: threadId,
+          sourceItemId: fileItem.id,
+          item: fileItem,
         },
       ],
     });
 
-    expect(entries[0]?.kind).toBe("proposed-plan");
-    if (entries[0]?.kind === "proposed-plan") {
-      expect(entries[0].proposedPlan.status).toBe("completed");
-      expect(entries[0].proposedPlan.planMarkdown).toBe("Finished plan");
-    }
-    expect(entries[1]?.kind).toBe("work");
-    if (entries[1]?.kind === "work") {
-      expect(entries[1].entry.detail).toBeUndefined();
-      expect(entries[1].entry.changedFiles).toEqual([fileItem.fileName]);
+    expect(entry?.kind).toBe("work");
+    if (entry?.kind === "work") {
+      expect(entry.entry.detail).toBeUndefined();
+      expect(entry.entry.changedFiles).toEqual([fileItem.fileName]);
     }
   });
 
@@ -1448,62 +1393,6 @@ describe("incremental v2 timeline entries", () => {
       "live-work",
       "live-assistant",
     ]);
-  });
-
-  it("keeps every other entry when streaming plan text changes", () => {
-    const fixture = makeStreamingWorkTimelineFixture("proposed_plan");
-    // Codex emits `plan.updated` with each delta, so the artifact array is rebuilt too.
-    const plans = (markdown: string) => [streamingPlanArtifact(fixture, markdown, "active")];
-    let input = {
-      visibleTurnItems: withStreamedText(
-        fixture.visibleTurnItems,
-        fixture.streamingItemId,
-        "Let",
-        fixture.time(20),
-      ),
-      plans: plans("Let"),
-    };
-    let projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
-    for (const [step, text] of ["Let me", "Let me check the tests"].entries()) {
-      input = {
-        visibleTurnItems: withStreamedText(
-          input.visibleTurnItems,
-          fixture.streamingItemId,
-          text,
-          fixture.time(21 + step),
-        ),
-        plans: plans(text),
-      };
-      const previous = projection;
-      projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, previous);
-      expect(projection.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(input));
-      for (const [index, entry] of previous.entries.entries()) {
-        if (entry.id !== fixture.streamingItemId) expect(projection.entries[index]).toBe(entry);
-      }
-    }
-  });
-
-  it("rebuilds the plan entry when only its artifact status changes", () => {
-    const fixture = makeStreamingWorkTimelineFixture("proposed_plan");
-    const visibleTurnItems = withStreamedText(
-      fixture.visibleTurnItems,
-      fixture.streamingItemId,
-      "Plan",
-      fixture.time(20),
-    );
-    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState({
-      visibleTurnItems,
-      plans: [streamingPlanArtifact(fixture, "Plan", "active")],
-    });
-    const input = {
-      visibleTurnItems,
-      plans: [streamingPlanArtifact(fixture, "Plan", "superseded")],
-    };
-    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, previous);
-    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(input));
-    expect(next.entries.find((entry) => entry.kind === "proposed-plan")).toMatchObject({
-      proposedPlan: { status: "superseded" },
-    });
   });
 });
 

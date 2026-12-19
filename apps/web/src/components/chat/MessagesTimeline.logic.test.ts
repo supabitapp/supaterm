@@ -3826,122 +3826,115 @@ describe("streaming v2 row projection", () => {
     });
   });
 
-  it.each(["reasoning"] as const)(
-    "keeps every row not holding streaming %s text when it changes",
-    (kind) => {
-      const source = makeStreamingWorkTimelineFixture(kind);
-      const rowsInput = (timelineEntries: ReadonlyArray<TimelineEntry>) => ({
-        timelineEntries,
-        latestRun: {
-          runId: source.runId,
-          status: "running" as const,
-          startedAt: source.time(5),
-          completedAt: null,
-        },
-        runningRunId: source.runId,
-        isWorking: true,
-        activeTurnStartedAt: source.time(5),
-        turnDiffSummaries: [],
-        supportsConversationRollback: true,
-      });
-      let timelineInput = {
+  it("keeps every row not holding streaming reasoning text when it changes", () => {
+    const source = makeStreamingWorkTimelineFixture();
+    const rowsInput = (timelineEntries: ReadonlyArray<TimelineEntry>) => ({
+      timelineEntries,
+      latestRun: {
+        runId: source.runId,
+        status: "running" as const,
+        startedAt: source.time(5),
+        completedAt: null,
+      },
+      runningRunId: source.runId,
+      isWorking: true,
+      activeTurnStartedAt: source.time(5),
+      turnDiffSummaries: [],
+      supportsConversationRollback: true,
+    });
+    let timelineInput = {
+      visibleTurnItems: withStreamedText(
+        source.visibleTurnItems,
+        source.streamingItemId,
+        "Let",
+        source.time(20),
+      ),
+    };
+    let timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState(timelineInput);
+    let projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries));
+    for (const [step, text] of ["Let me", "Let me check the tests"].entries()) {
+      timelineInput = {
         visibleTurnItems: withStreamedText(
-          source.visibleTurnItems,
+          timelineInput.visibleTurnItems,
           source.streamingItemId,
-          "Let",
-          source.time(20),
+          text,
+          source.time(21 + step),
         ),
       };
-      let timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState(timelineInput);
-      let projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries));
-      for (const [step, text] of ["Let me", "Let me check the tests"].entries()) {
-        timelineInput = {
-          visibleTurnItems: withStreamedText(
-            timelineInput.visibleTurnItems,
-            source.streamingItemId,
-            text,
-            source.time(21 + step),
-          ),
-        };
-        const previous = projection;
-        timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState(timelineInput, timeline);
-        projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries), previous);
-        expect(projection.rows).toEqual(
-          deriveMessagesTimelineRows(
-            rowsInput(deriveTimelineEntriesFromVisibleTurnItems(timelineInput)),
-          ),
-        );
-        expect(projection.rows).toHaveLength(previous.rows.length);
-        for (const [index, row] of previous.rows.entries()) {
-          const holdsItem =
-            row.id === source.streamingItemId ||
-            ((row.kind === "work" || row.kind === "work-live") &&
-              row.groupedEntries.some((entry) => entry.id === source.streamingItemId));
-          if (!holdsItem) expect(projection.rows[index]).toBe(row);
-        }
-      }
-    },
-  );
-
-  it.each(["reasoning"] as const)(
-    "matches a full derivation when streaming %s text turns blank or completes",
-    (kind) => {
-      const source = makeStreamingWorkTimelineFixture(kind);
-      const rowsInput = (timelineEntries: ReadonlyArray<TimelineEntry>) => ({
-        timelineEntries,
-        latestRun: {
-          runId: source.runId,
-          status: "running" as const,
-          startedAt: source.time(5),
-          completedAt: null,
-        },
-        runningRunId: source.runId,
-        isWorking: true,
-        activeTurnStartedAt: source.time(5),
-        turnDiffSummaries: [],
-        supportsConversationRollback: true,
-      });
-      let visibleTurnItems = source.visibleTurnItems;
-      let timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState({
-        visibleTurnItems,
-      });
-      let projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries));
-      const steps = [
-        ...["Let", " ", "Let me"].map(
-          (text, step) => (rows: typeof visibleTurnItems) =>
-            withStreamedText(rows, source.streamingItemId, text, source.time(20 + step)),
+      const previous = projection;
+      timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState(timelineInput, timeline);
+      projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries), previous);
+      expect(projection.rows).toEqual(
+        deriveMessagesTimelineRows(
+          rowsInput(deriveTimelineEntriesFromVisibleTurnItems(timelineInput)),
         ),
-        (rows: typeof visibleTurnItems) =>
-          rows.map((row) =>
-            row.item.id === source.streamingItemId &&
-            (row.item.type === "reasoning" || row.item.type === "proposed_plan")
-              ? {
-                  ...row,
-                  item: {
-                    ...row.item,
-                    status: "completed" as const,
-                    streaming: false,
-                    completedAt: DateTime.makeUnsafe(source.time(30)),
-                    updatedAt: DateTime.makeUnsafe(source.time(30)),
-                  },
-                }
-              : row,
-          ),
-      ];
-      for (const step of steps) {
-        visibleTurnItems = step(visibleTurnItems);
-        const timelineInput = { visibleTurnItems };
-        timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState(timelineInput, timeline);
-        expect(timeline.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(timelineInput));
-        projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries), projection);
-        expect(projection.rows).toEqual(
-          deriveMessagesTimelineRows(
-            rowsInput(deriveTimelineEntriesFromVisibleTurnItems(timelineInput)),
-          ),
-        );
+      );
+      expect(projection.rows).toHaveLength(previous.rows.length);
+      for (const [index, row] of previous.rows.entries()) {
+        const holdsItem =
+          row.id === source.streamingItemId ||
+          ((row.kind === "work" || row.kind === "work-live") &&
+            row.groupedEntries.some((entry) => entry.id === source.streamingItemId));
+        if (!holdsItem) expect(projection.rows[index]).toBe(row);
       }
-    },
-  );
+    }
+  });
+
+  it("matches a full derivation when streaming reasoning text turns blank or completes", () => {
+    const source = makeStreamingWorkTimelineFixture();
+    const rowsInput = (timelineEntries: ReadonlyArray<TimelineEntry>) => ({
+      timelineEntries,
+      latestRun: {
+        runId: source.runId,
+        status: "running" as const,
+        startedAt: source.time(5),
+        completedAt: null,
+      },
+      runningRunId: source.runId,
+      isWorking: true,
+      activeTurnStartedAt: source.time(5),
+      turnDiffSummaries: [],
+      supportsConversationRollback: true,
+    });
+    let visibleTurnItems = source.visibleTurnItems;
+    let timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState({
+      visibleTurnItems,
+    });
+    let projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries));
+    const steps = [
+      ...["Let", " ", "Let me"].map(
+        (text, step) => (rows: typeof visibleTurnItems) =>
+          withStreamedText(rows, source.streamingItemId, text, source.time(20 + step)),
+      ),
+      (rows: typeof visibleTurnItems) =>
+        rows.map((row) =>
+          row.item.id === source.streamingItemId && row.item.type === "reasoning"
+            ? {
+                ...row,
+                item: {
+                  ...row.item,
+                  status: "completed" as const,
+                  streaming: false,
+                  completedAt: DateTime.makeUnsafe(source.time(30)),
+                  updatedAt: DateTime.makeUnsafe(source.time(30)),
+                },
+              }
+            : row,
+        ),
+    ];
+    for (const step of steps) {
+      visibleTurnItems = step(visibleTurnItems);
+      const timelineInput = { visibleTurnItems };
+      timeline = deriveTimelineEntriesFromVisibleTurnItemsWithState(timelineInput, timeline);
+      expect(timeline.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(timelineInput));
+      projection = deriveMessagesTimelineRowsWithState(rowsInput(timeline.entries), projection);
+      expect(projection.rows).toEqual(
+        deriveMessagesTimelineRows(
+          rowsInput(deriveTimelineEntriesFromVisibleTurnItems(timelineInput)),
+        ),
+      );
+    }
+  });
 
   it.each([
     "expanded live group",
@@ -3950,7 +3943,7 @@ describe("streaming v2 row projection", () => {
     "settled turn",
     "Zen turn",
   ] as const)("matches a full derivation when streaming thinking sits in a %s", (scenario) => {
-    const source = makeStreamingWorkTimelineFixture("reasoning");
+    const source = makeStreamingWorkTimelineFixture();
     const running = scenario !== "settled turn";
     const finishedTool = scenario === "expanded live group followed by a finished tool";
     const rowsInput = (

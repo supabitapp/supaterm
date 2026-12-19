@@ -29,7 +29,6 @@ import {
 
 const MUSE_PRESENTATION = {
   displayName: "Muse Code",
-  showInteractionModeToggle: false,
   reportsContextWindow: true,
   supportedRuntimeModes: ["approval-required", "auto", "full-access"],
 } as const;

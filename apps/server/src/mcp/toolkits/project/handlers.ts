@@ -243,7 +243,7 @@ const withSavedProjectSettingsAfterCreate = withSavedProjectSettings.pipe(
 
 const launchesThread = McpToolAccess.startsThreads(
   (input: Tool.Parameters<typeof ProjectToolkit.tools.supaterm_thread_launch>) => input,
-  (input, { runtimeMode, interactionMode, linkOrigin }) =>
+  (input, { runtimeMode, linkOrigin }) =>
     Effect.gen(function* () {
       const context = yield* readCaller();
       const { caller, scope } = context;
@@ -560,7 +560,6 @@ const launchesThread = McpToolAccess.startsThreads(
         ...(input.generateTitle === true ? {} : { titleRenamed: true }),
         modelSelection,
         runtimeMode: startedRuntimeMode,
-        interactionMode,
         ...(caller?.toolOverrides === undefined ? {} : { toolOverrides: caller.toolOverrides }),
         workspaceStrategy: strategy ?? { type: "root" },
         ...(!input.message?.trim() && attachments.length === 0
@@ -676,7 +675,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
   ),
   supaterm_thread_import: McpToolAccess.startsThreads(
     (input) => input,
-    (input, { runtimeMode, interactionMode, linkOrigin }) =>
+    (input, { runtimeMode, linkOrigin }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         if (scope.client?.linked !== true)
@@ -759,7 +758,6 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             ...(scope.threadGroups === true && group !== undefined ? { group } : {}),
             ...(worktreePath === undefined ? {} : { worktreePath }),
             runtimeMode: offeredMode,
-            interactionMode,
             linkOrigin,
             ...(workspace === undefined ? {} : { workspace }),
           })

@@ -1356,12 +1356,7 @@ export function buildBoundedThreadProjection(input: {
   let latestTodoListOrdinal = -1;
   for (const plan of input.projection.plans) {
     const ordinal = plan.runId === null ? undefined : runOrdinals.get(plan.runId);
-    if (
-      plan.kind === "todo_list" &&
-      plan.status !== "superseded" &&
-      ordinal !== undefined &&
-      ordinal >= latestTodoListOrdinal
-    ) {
+    if (plan.status !== "superseded" && ordinal !== undefined && ordinal >= latestTodoListOrdinal) {
       latestTodoList = plan;
       latestTodoListOrdinal = ordinal;
     }
@@ -1446,9 +1441,7 @@ export function buildBoundedThreadProjection(input: {
   const turnItems = [...turnItemById.values()];
 
   const visiblePlanIds = new Set(
-    turnItems.flatMap((item) =>
-      item.type === "proposed_plan" || item.type === "todo_list" ? [String(item.planId)] : [],
-    ),
+    turnItems.flatMap((item) => (item.type === "todo_list" ? [String(item.planId)] : [])),
   );
   const visibleHandoffIds = new Set(
     turnItems.flatMap((item) => (item.type === "handoff" ? [String(item.contextHandoffId)] : [])),
@@ -1463,9 +1456,7 @@ export function buildBoundedThreadProjection(input: {
     .map((plan) =>
       plan.status === "active" || plan.id === latestTodoList?.id
         ? plan
-        : plan.kind === "proposed_plan"
-          ? { ...plan, markdown: "", detailInTurnItem: true as const }
-          : { ...plan, explanation: undefined, detailInTurnItem: true as const },
+        : { ...plan, explanation: undefined, detailInTurnItem: true as const },
     );
   const contextHandoffs = input.projection.contextHandoffs
     .filter(

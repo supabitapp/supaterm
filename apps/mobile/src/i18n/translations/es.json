@@ -5380,7 +5380,7 @@
   "1d97fd51ea7cfe62": "Leer archivos",
   "58d242340f308726": "Explorar archivos del host, buscar en espacios de trabajo e inspeccionar cambios locales.",
   "96abb2b9f5588524": "Escribir archivos",
-  "47767104cca3319b": "Editar archivos del espacio de trabajo y guardar planes en disco.",
+  "50c7e7818ad7800f": "Editar archivos del espacio de trabajo.",
   "5986a583df122852": "Ver acceso",
   "bff56e91e88129a9": "Inspeccionar enlaces de emparejamiento y clientes autorizados.",
   "95379b7aea5e3958": "Gestionar acceso",
@@ -5938,7 +5938,6 @@
   "fd895c390f33d87d": "Mover este hilo",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Llamada a herramienta",
-  "16f96e4020f1904a": "Plan propuesto",
   "91fd96002f12aebc": "Plan actualizado",
   "dcd6d2153897f9d9": "Mensaje del usuario",
   "f43267cdde770d6a": "Mensaje del asistente",
@@ -10795,14 +10794,6 @@
       "v": "v"
     }
   ],
-  "6000c9d9d237a5f1": "Introduce una ruta del espacio de trabajo",
-  "0cd7bc65f49511c7": "Plan guardado en el espacio de trabajo",
-  "63dd1b5421a581ed": "No se pudo guardar el plan",
-  "640735abeed14519": "Copiar plan",
-  "0a9329ecdd07ae0d": "Guardando...",
-  "fb2c2749f06161e4": "Guardar en el espacio de trabajo",
-  "a9f9bb45dcc92624": "Guardar el plan en el espacio de trabajo",
-  "5775e5e751d0b204": "Introduce una ruta relativa al espacio de trabajo del hilo. Si ya hay un archivo en esa ruta, se reemplaza.",
   "a4c719dc1000e7a4": [
     "Subagente ",
     ["modelDescription"],

@@ -62,7 +62,6 @@ export function ReadOnlyThreadTimeline(props: {
       anchoredMessages: NO_ANCHORED_MESSAGES,
       attempts: projection.attempts,
       nodes: projection.nodes,
-      plans: projection.plans,
     },
     threadKey,
   );

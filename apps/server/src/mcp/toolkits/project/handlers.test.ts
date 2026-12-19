@@ -188,10 +188,7 @@ const clientLaunchHarness = (input: {
           return Effect.succeed({
             threadId: launchedThreadId,
             projection: idleThreadProjection({
-              ...liveThreadShell(launchedThreadId, {
-                runtimeMode: launch.runtimeMode,
-                interactionMode: launch.interactionMode,
-              }),
+              ...liveThreadShell(launchedThreadId, { runtimeMode: launch.runtimeMode }),
               projectId: launch.projectId,
               title: launch.title,
               modelSelection: launch.modelSelection ?? modelSelection,
@@ -505,7 +502,6 @@ it.effect("a worker launched by a thread starts with that thread's tool override
         callerThread: {
           ...liveThreadShell(ThreadId.make("thread:bot"), {
             runtimeMode: "full-access",
-            interactionMode: "default",
             activeRunId: RunId.make("run:bot"),
           }),
           projectId: ProjectId.make("project:client-target"),

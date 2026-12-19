@@ -41,7 +41,6 @@ import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import {
   providerOptionDescriptors,
-  resolveInteractionMode,
   resolveRuntimeMode,
   taskPrompt,
   withoutAgentModePicks,
@@ -147,8 +146,7 @@ export class RemoteDelegation extends Context.Service<
 
 /** The other side refused because the thread there runs above this caller's modes. */
 const isModeRefusal = (error: OrchestratorMcpFailure) =>
-  error.code === "runtime_mode_escalation_denied" ||
-  error.code === "interaction_mode_escalation_denied";
+  error.code === "runtime_mode_escalation_denied";
 
 /**
  * Refusals that following again cannot change: the link was revoked, expired
@@ -323,9 +321,6 @@ const make = Effect.gen(function* () {
             model: task.model ?? "",
           },
           ...(launch.runtimeMode === undefined ? {} : { runtimeMode: launch.runtimeMode }),
-          ...(launch.interactionMode === undefined
-            ? {}
-            : { interactionMode: launch.interactionMode }),
           message: task.prompt,
           clientRequestId: `delegate:${parent.id}:${launch.key}`,
           // The thread there shows it is this thread's subagent, with a way back.
@@ -475,10 +470,6 @@ const make = Effect.gen(function* () {
         input.runtimeMode === undefined || input.runtimeMode === "inherit"
           ? undefined
           : yield* resolveRuntimeMode(parent.thread.runtimeMode, input.runtimeMode);
-      const interactionMode =
-        input.interactionMode === undefined || input.interactionMode === "inherit"
-          ? undefined
-          : yield* resolveInteractionMode(parent.thread.interactionMode, input.interactionMode);
       const projectId = yield* resolveRemoteProject(
         scope,
         target.environmentId,
@@ -528,7 +519,6 @@ const make = Effect.gen(function* () {
                 title: input.title ?? parent.thread.title,
                 ...(input.isolation === "worktree" ? { isolation: input.isolation } : {}),
                 ...(runtimeMode === undefined ? {} : { runtimeMode }),
-                ...(interactionMode === undefined ? {} : { interactionMode }),
                 completionWake: input.mode === "wait" ? "settled_only" : "always",
               },
             },

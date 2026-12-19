@@ -1,9 +1,4 @@
-import type {
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@supaterm/contracts";
+import type { ModelSelection, ProviderDriverKind, RuntimeMode } from "@supaterm/contracts";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
 
 import type { ProviderContinuationIdentity } from "@supaterm/provider-core/server/driver";
@@ -21,7 +16,6 @@ export interface ProviderSessionTransitionState {
   readonly continuationIdentity: ProviderContinuationIdentity;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   readonly workspace: string;
 }
 
@@ -83,6 +77,5 @@ export function decideProviderSessionTransition(input: {
     }
   }
 
-  // Apply interaction mode on the next turn.
   return { type: "reuse" };
 }

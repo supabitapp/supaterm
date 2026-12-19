@@ -105,10 +105,10 @@ it.effect(
       ) =>
         sql`
           INSERT INTO orchestration_v2_projection_threads (
-            thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+            thread_id, project_id, title, default_provider, runtime_mode,
             created_at, updated_at, archived_at, deleted_at, payload_json
           ) VALUES (
-            ${id}, 'project-1', ${id}, 'codex', 'full-access', 'default', ${at}, ${at},
+            ${id}, 'project-1', ${id}, 'codex', 'full-access', ${at}, ${at},
             ${options.archived ? at : null}, ${options.deleted ? at : null},
             ${JSON.stringify({
               pullRequests: [
@@ -130,9 +130,9 @@ it.effect(
       yield* insertThread("deleted", { checksPending: true }, { deleted: true });
       yield* insertThread("dismissed", { checksPending: true }, { source: "stack-dismissed" });
       yield* sql`INSERT INTO orchestration_v2_projection_threads (
-        thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+        thread_id, project_id, title, default_provider, runtime_mode,
         created_at, updated_at, payload_json
-      ) VALUES ('not-json', 'project-1', 'not-json', 'codex', 'full-access', 'default',
+      ) VALUES ('not-json', 'project-1', 'not-json', 'codex', 'full-access',
         ${at}, ${at}, 'not json')`;
       expect(yield* KeepAwake.hasActiveWork).toBe(false);
 
@@ -177,10 +177,10 @@ it.effect("a provider thread with background tasks still running keeps the machi
 
     // A deleted thread's tasks are never cleared, since restart recovery skips deleted threads.
     yield* sql`INSERT INTO orchestration_v2_projection_threads (
-      thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+      thread_id, project_id, title, default_provider, runtime_mode,
       created_at, updated_at, deleted_at, payload_json
     ) VALUES ('thread-deleted-owner', 'project-1', 'deleted', 'claudeAgent', 'full-access',
-      'default', ${at}, ${at}, ${at}, '{}')`;
+      ${at}, ${at}, ${at}, '{}')`;
     yield* insertProviderThread("deleted-owner", [
       { kind: "subagent", taskId: "task-3", itemId: "item-3", runId: "run-3" },
     ]);

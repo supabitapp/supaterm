@@ -163,14 +163,6 @@ describe("citedThreadSnapshot", () => {
       hasMoreHistory: false,
       deferredTurnFolds: 0,
     });
-    expect(
-      citedThreadSnapshot({
-        ...unloaded,
-        thread: {
-          projection: { visibleTurnItems: [{ item: { type: "proposed_plan", id: "cited" } }] },
-        } as never,
-      }),
-    ).toEqual({ message: "assistant", hasMoreHistory: false, deferredTurnFolds: 0 });
   });
 
   it("treats loaded deferredTurn anchors as unloaded history for missing cited messages", () => {

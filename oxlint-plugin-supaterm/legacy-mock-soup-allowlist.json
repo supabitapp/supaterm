@@ -300,7 +300,6 @@
   "apps/web/src/components/chat/MessagesTimeline.browser.test.tsx",
   "apps/web/src/components/chat/MessagesTimeline.follow.browser.test.tsx",
   "apps/web/src/components/chat/OpenInPicker.browser.test.tsx",
-  "apps/web/src/components/chat/ProposedPlanCard.browser.test.tsx",
   "apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx",
   "apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx",
   "apps/web/src/components/chat/ThreadAutomationsPanel.permissions.browser.test.tsx",

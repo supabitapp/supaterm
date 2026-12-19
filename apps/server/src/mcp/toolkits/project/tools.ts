@@ -11,7 +11,6 @@ import {
   OrchestrationV2DelegatedFrom,
   OrchestrationV2RunStatus,
   RuntimeMode,
-  ProviderInteractionMode,
   Project,
   ProjectCreatePayload,
   ProjectUpdatePayload,
@@ -176,7 +175,6 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
     generateTitle: Schema.optional(Schema.Boolean),
     modelSelection: Schema.optional(OrchestratorMcpModelSelection),
     runtimeMode: Schema.optional(RuntimeMode),
-    interactionMode: Schema.optional(ProviderInteractionMode),
     workspaceStrategy: Schema.optional(
       ThreadLaunchWorkspaceStrategy.annotate({
         description:

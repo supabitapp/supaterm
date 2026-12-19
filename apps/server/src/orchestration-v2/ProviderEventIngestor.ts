@@ -82,18 +82,16 @@ export const ProviderEventIngestorV2Error = Schema.Union([
 ]);
 export type ProviderEventIngestorV2Error = typeof ProviderEventIngestorV2Error.Type;
 
-type TodoListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
-
 function withPlanStepDurations(
-  plan: TodoListPlan,
-  previous: TodoListPlan | undefined,
+  plan: OrchestrationV2PlanArtifact,
+  previous: OrchestrationV2PlanArtifact | undefined,
   occurredAt: DateTime.Utc,
-): TodoListPlan {
+): OrchestrationV2PlanArtifact {
   const occurredAtIso = DateTime.formatIso(occurredAt);
   const occurredAtMs = DateTime.toEpochMillis(occurredAt);
   const previousById = new Map(previous?.steps.map((step) => [step.id, step]));
   // Provider step IDs may be positional. Changed text must not inherit another task's timing.
-  const previousStep = (step: TodoListPlan["steps"][number]) => {
+  const previousStep = (step: OrchestrationV2PlanArtifact["steps"][number]) => {
     const prior = previousById.get(step.id);
     return prior?.text === step.text ? prior : undefined;
   };
@@ -737,21 +735,11 @@ export const layer: Layer.Layer<
             case "plan.updated": {
               const occurredAt = yield* DateTime.now;
               const plan = input.event.plan;
-              const previous =
-                plan.kind === "todo_list"
-                  ? yield* projections.getPlan(plan.threadId, plan.id)
-                  : undefined;
-              const payload =
-                plan.kind === "todo_list"
-                  ? {
-                      ...withPlanStepDurations(
-                        plan,
-                        previous?.kind === "todo_list" ? previous : undefined,
-                        occurredAt,
-                      ),
-                      ...(input.runId === undefined ? {} : { reportedByRunId: input.runId }),
-                    }
-                  : plan;
+              const previous = yield* projections.getPlan(plan.threadId, plan.id);
+              const payload = {
+                ...withPlanStepDurations(plan, previous, occurredAt),
+                ...(input.runId === undefined ? {} : { reportedByRunId: input.runId }),
+              };
               return [
                 yield* makeDomainEvent(input, {
                   type: "plan.updated",

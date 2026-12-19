@@ -230,6 +230,7 @@ describe("thread outbox", () => {
         decodeQueuedThreadMessage({
           schemaVersion,
           ...message,
+          interactionMode: "default",
         }),
       ).toEqual(message);
     },
@@ -410,20 +411,6 @@ describe("thread outbox", () => {
     ).toBe(false);
   });
 
-  it("normalizes a legacy queued message that inherits unsupported plan mode", () => {
-    const modelSelection = {
-      instanceId: ProviderInstanceId.make("google-personal"),
-      model: "gemini-test-thinking",
-    };
-    expect(
-      resolveQueuedThreadSettings(
-        queuedMessage({ messageId: "legacy-plan", createdAt: "2026-09-02T10:00:00.000Z" }),
-        { modelSelection, runtimeMode: "approval-required", interactionMode: "plan" },
-        [{ instanceId: modelSelection.instanceId, showInteractionModeToggle: false, models: [] }],
-      ).interactionMode,
-    ).toBe("default");
-  });
-
   it("backs off queued delivery retries and caps them at sixteen seconds", () => {
     expect([1, 2, 3, 4, 5, 6].map(threadOutboxRetryDelayMs)).toEqual([
       1_000, 2_000, 4_000, 8_000, 16_000, 16_000,
@@ -469,7 +456,6 @@ describe("thread outbox", () => {
     const providers = [
       {
         instanceId: cursor.instanceId,
-        showInteractionModeToggle: true,
         models: [
           {
             slug: cursor.model,
@@ -482,11 +468,7 @@ describe("thread outbox", () => {
         ],
       },
     ];
-    const thread = {
-      modelSelection: cursor,
-      runtimeMode: "full-access",
-      interactionMode: "default",
-    } as const;
+    const thread = { modelSelection: cursor, runtimeMode: "full-access" } as const;
     const message = queuedMessage({ messageId: "fast", createdAt: "2026-11-03T10:00:00.000Z" });
     const fastOn = { ...cursor, options: [{ id: "fastMode", value: true }] };
 

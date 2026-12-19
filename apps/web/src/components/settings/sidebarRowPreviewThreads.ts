@@ -276,7 +276,6 @@ function previewThread(
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "preview" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: spec.branch,
     worktreePath:
       spec.branch && spec.worktree ? `${project.workspaceRoot}/worktrees/${spec.branch}` : null,
@@ -308,7 +307,6 @@ function previewThread(
         : null,
     latestVisibleMessage: null,
     latestUserMessageAt: at(spec.minutesAgo),
-    hasActionableProposedPlan: false,
     itemCount: 1,
     visibleItemCount: 1,
     createdAt: at(spec.minutesAgo + 30),

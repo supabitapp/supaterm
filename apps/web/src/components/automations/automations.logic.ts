@@ -12,7 +12,6 @@ import {
   reportedScheduledRunStatus,
   type ModelSelection,
   type RuntimeMode,
-  type ProviderInteractionMode,
   type ServerSettings,
 } from "@supaterm/contracts";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
@@ -250,7 +249,6 @@ export interface DraftState {
   readonly existingWorktreePath: string;
   readonly modelSelection: ModelSelection | null;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   readonly gateScript: string;
 }
 
@@ -362,7 +360,6 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     ...workspaceDraft(task.workspaceStrategy),
     modelSelection: task.modelSelection,
     runtimeMode: task.runtimeMode,
-    interactionMode: task.interactionMode,
     gateScript: task.gateScript ?? "",
   };
 }

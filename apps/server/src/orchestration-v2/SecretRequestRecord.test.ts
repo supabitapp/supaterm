@@ -106,7 +106,6 @@ const seedRunningTurn = Effect.fn("seedRunningTurn")(function* (
     title: scope,
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -120,7 +119,6 @@ const seedRunningTurn = Effect.fn("seedRunningTurn")(function* (
       runtimePolicy: {
         cwd: process.cwd(),
         runtimeMode: "full-access",
-        interactionMode: "default",
       },
     });
   }

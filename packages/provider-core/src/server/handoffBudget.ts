@@ -177,9 +177,6 @@ export function historicalMessage(
     case "file_change":
       text = `File change: ${item.changes?.length ? item.changes.map((change) => change.path).join(", ") : item.fileName}`;
       break;
-    case "proposed_plan":
-      text = item.markdown;
-      break;
     default:
       return null;
   }
@@ -254,7 +251,7 @@ export function historyCost(
 }
 
 const MAX_LISTED_OMITTED_ITEMS = 20;
-const CONVERSATION_KINDS = new Set(["user_message", "assistant_message", "proposed_plan", "error"]);
+const CONVERSATION_KINDS = new Set(["user_message", "assistant_message", "error"]);
 
 export function selectHistory(input: {
   readonly messages: ReadonlyArray<OrchestrationV2HistoricalMessage>;

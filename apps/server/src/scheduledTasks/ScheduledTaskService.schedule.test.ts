@@ -168,7 +168,6 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: "codex", model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       const { task } = yield* service.upsert(input);
 
@@ -315,7 +314,6 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
           workspaceStrategy: { type: "root" },
           modelSelection: { instanceId: "codex", model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
         }),
       );
       yield* service.runNow({ id: once.id });
@@ -357,7 +355,6 @@ it.effect(
             workspaceStrategy: { type: "root" },
             modelSelection: { instanceId: "codex", model: "gpt-5.4" },
             runtimeMode: "full-access",
-            interactionMode: "default",
           }),
         );
         const created = yield* service.upsert(
@@ -370,7 +367,6 @@ it.effect(
             workspaceStrategy: { type: "root" },
             modelSelection: { instanceId: "codex", model: "gpt-5.4" },
             runtimeMode: "full-access",
-            interactionMode: "default",
           }),
         );
         // This poll records the new task's due time; the later ones must still fire it.
@@ -425,7 +421,6 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
             workspaceStrategy: { type: "root" },
             modelSelection: { instanceId: "codex", model: "gpt-5.4" },
             runtimeMode: "full-access",
-            interactionMode: "default",
           }),
         );
         yield* service.runNow({ id: task.id });
@@ -602,7 +597,6 @@ it.effect(
             workspaceStrategy: { type: "root" },
             modelSelection: { instanceId: "claudeAgent", model: "claude-haiku-4-5" },
             runtimeMode: "full-access",
-            interactionMode: "default",
           }),
         );
 
@@ -646,7 +640,6 @@ it.effect("a dispatch that never returns does not stop other due tasks", () =>
           workspaceStrategy: { type: "root" },
           modelSelection: { instanceId: "codex", model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
         }).pipe(Effect.flatMap(service.upsert));
       yield* upsert("Hangs");
       yield* TestClock.adjust("1 second");

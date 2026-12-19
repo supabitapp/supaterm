@@ -594,8 +594,7 @@ export function routeProviderEvent(
       if (
         ownsRun(event.turnItem.runId) ||
         ownsChildThread(event.turnItem.threadId) ||
-        ((event.turnItem.type === "todo_list" || event.turnItem.type === "proposed_plan") &&
-          adoptsEarlierPlan(event.turnItem.threadId))
+        (event.turnItem.type === "todo_list" && adoptsEarlierPlan(event.turnItem.threadId))
       ) {
         return [true, state];
       }

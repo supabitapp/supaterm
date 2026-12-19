@@ -499,7 +499,6 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
       streamsAssistantText: true,
       streamsReasoning: true,
       streamsToolOutput: true,
-      streamsPlanText: false,
       emitsMessageCompleted: true,
     },
     tools: {
@@ -522,9 +521,7 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
     planning: {
       emitsPlanUpdated: true,
       emitsTodoList: true,
-      emitsProposedPlan: false,
       supportsStructuredQuestions: true,
-      planDeltasHaveItemIds: false,
     },
     subagents: {
       supportsSubagents: false,

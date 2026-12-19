@@ -18,7 +18,6 @@ import {
   RunAttemptId,
   RunId,
   type RuntimeMode,
-  type ProviderInteractionMode,
   ThreadId,
 } from "@supaterm/contracts";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
@@ -85,7 +84,6 @@ const runtimePolicy = (
   overrides: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy> = {},
 ): ProviderAdapter.ProviderAdapterRuntimePolicy => ({
   runtimeMode: "approval-required",
-  interactionMode: "default",
   cwd: process.cwd(),
   ...overrides,
 });
@@ -115,7 +113,6 @@ export const appThread = (input: {
   readonly projectId?: ProjectId;
   readonly title?: string;
   readonly runtimeMode?: RuntimeMode;
-  readonly interactionMode?: ProviderInteractionMode;
   readonly worktreePath?: string | null;
   readonly activeProviderThreadId?: OrchestrationV2AppThread["activeProviderThreadId"];
 }): OrchestrationV2AppThread => ({
@@ -127,7 +124,6 @@ export const appThread = (input: {
   providerInstanceId: input.modelSelection.instanceId,
   modelSelection: input.modelSelection,
   runtimeMode: input.runtimeMode ?? "approval-required",
-  interactionMode: input.interactionMode ?? "default",
   branch: null,
   worktreePath: input.worktreePath ?? null,
   activeProviderThreadId: input.activeProviderThreadId ?? null,
@@ -185,7 +181,6 @@ export interface OpenHarnessOptions {
   readonly modelSelection?: ModelSelection;
   readonly cwd?: string;
   readonly runtimeMode?: RuntimeMode;
-  readonly interactionMode?: ProviderInteractionMode;
   readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
   readonly promptSuggestions?: Effect.Effect<boolean>;
   readonly backgroundCompaction?: Effect.Effect<boolean>;
@@ -392,7 +387,6 @@ export const open = Effect.fn("AdapterHarness.open")(function* (
   const defaultRuntimePolicy = runtimePolicy({
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     ...(options.runtimeMode === undefined ? {} : { runtimeMode: options.runtimeMode }),
-    ...(options.interactionMode === undefined ? {} : { interactionMode: options.interactionMode }),
     ...options.runtimePolicy,
   });
 
@@ -697,7 +691,6 @@ export const open = Effect.fn("AdapterHarness.open")(function* (
         now,
         ...(threadOptions.title === undefined ? {} : { title: threadOptions.title }),
         runtimeMode: policy.runtimeMode,
-        interactionMode: policy.interactionMode,
         worktreePath: policy.cwd,
         activeProviderThreadId: initialProviderThread.id,
       });

@@ -16,7 +16,6 @@ import { trimMessageText } from "@supaterm/shared/messageText";
 import { Schema } from "effect";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
-import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 
 const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
 const TRAILING_LEGACY_CONTEXT =
@@ -145,13 +144,7 @@ export function recallableComposerPrompt(
   }
 
   const trimmed = trimMessageText(prompt);
-  if (
-    trimmed === ATTACHMENT_ONLY_BOOTSTRAP_PROMPT ||
-    trimmed.startsWith(PLAN_IMPLEMENTATION_PROMPT_PREFIX)
-  ) {
-    return "";
-  }
-  return trimmed;
+  return trimmed === ATTACHMENT_ONLY_BOOTSTRAP_PROMPT ? "" : trimmed;
 }
 
 /**

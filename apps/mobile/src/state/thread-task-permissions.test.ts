@@ -64,7 +64,6 @@ const state = vi.hoisted(() => ({
     projectId: "project",
     modelSelection: { instanceId: "codex", model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     runtime: null,
     latestRun: null as unknown,
   },

@@ -126,7 +126,6 @@ const seedAcpThread = Effect.fn("test.seedAcpThread")(function* (
         providerInstanceId: acpInstanceId,
         modelSelection: { instanceId: acpInstanceId, model: "default" },
         runtimeMode: "approval-required",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,

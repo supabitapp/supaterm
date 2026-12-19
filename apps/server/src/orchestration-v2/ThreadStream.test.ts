@@ -8,7 +8,6 @@ import {
   MessageId,
   NodeId,
   OrchestrationV2ThreadStreamItem,
-  PlanId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -19,7 +18,6 @@ import {
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
@@ -89,7 +87,6 @@ function timelineProjection(itemCount: number): OrchestrationV2ThreadProjection 
       providerInstanceId: "codex",
       modelSelection: null,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,
@@ -428,8 +425,6 @@ describe("withLiveTextDeltas", () => {
   const REPLY_ITEM_ID = TurnItemId.make("item-reply-delta-test");
   const REASONING_ITEM_ID = TurnItemId.make("item-reasoning-delta-test");
   const TOOL_ITEM_ID = TurnItemId.make("item-tool-delta-test");
-  const PLAN_ID = PlanId.make("plan-delta-test");
-  const PLAN_ITEM_ID = TurnItemId.make("item-plan-delta-test");
 
   const atMs = (offsetMs: number) => DateTime.makeUnsafe(DateTime.toEpochMillis(NOW) + offsetMs);
 
@@ -520,48 +515,6 @@ describe("withLiveTextDeltas", () => {
     streaming: options.streaming ?? true,
   });
 
-  const planPayload = (
-    markdown: string,
-    status: OrchestrationV2PlanArtifact["status"] = "draft",
-  ): OrchestrationV2PlanArtifact => ({
-    id: PLAN_ID,
-    threadId: THREAD_ID,
-    runId: RUN_ID,
-    nodeId: NODE_ID,
-    status,
-    kind: "proposed_plan",
-    markdown,
-  });
-
-  const planItemPayload = (
-    markdown: string,
-    options: {
-      readonly streaming?: boolean;
-      readonly status?: OrchestrationV2TurnItem["status"];
-      readonly updatedAt?: DateTime.Utc;
-      readonly completedAt?: DateTime.Utc | null;
-    } = {},
-  ): OrchestrationV2TurnItem => ({
-    id: PLAN_ITEM_ID,
-    type: "proposed_plan",
-    threadId: THREAD_ID,
-    runId: RUN_ID,
-    nodeId: NODE_ID,
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    parentItemId: null,
-    ordinal: 4,
-    status: options.status ?? "running",
-    title: null,
-    startedAt: NOW,
-    completedAt: options.completedAt ?? null,
-    updatedAt: options.updatedAt ?? NOW,
-    planId: PLAN_ID,
-    markdown,
-    streaming: options.streaming ?? true,
-  });
-
   const eventItem = (
     sequence: number,
     event: Omit<OrchestrationV2DomainEvent, "id" | "threadId" | "occurredAt"> & {
@@ -634,7 +587,6 @@ describe("withLiveTextDeltas", () => {
         providerInstanceId,
         modelSelection: { instanceId: providerInstanceId, model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,
@@ -760,35 +712,8 @@ describe("withLiveTextDeltas", () => {
           ]);
         }
 
-        // 10 chunks of paired proposed_plan updates, ending with status transition.
-        let planText = "";
-        for (let index = 0; index < 10; index += 1) {
-          planText += `- Step ${index}: verify contract codec, server encoder, and client reducer alignment.\n`;
-          const done = index === 9;
-          const at = atMs(4_000 + index * 50);
-          batches.push([
-            eventItem(sequence++, {
-              type: "plan.updated",
-              occurredAt: at,
-              payload: planPayload(planText, done ? "active" : "draft"),
-            }),
-            eventItem(sequence++, {
-              type: "turn-item.updated",
-              occurredAt: at,
-              payload: planItemPayload(planText, {
-                streaming: !done,
-                status: done ? "completed" : "running",
-                completedAt: done ? at : null,
-                updatedAt: at,
-              }),
-            }),
-          ]);
-        }
-
         expect(Buffer.byteLength(replyText, "utf8")).toBeGreaterThan(10_000);
-        expect(Buffer.byteLength(replyText + reasoningText + planText, "utf8")).toBeGreaterThan(
-          12_000,
-        );
+        expect(Buffer.byteLength(replyText + reasoningText, "utf8")).toBeGreaterThan(12_000);
 
         const legacyStream = chunkedStream(batches).pipe(Stream.map(makeLiveBodyDeduper()));
         const deltaStream = chunkedStream(batches).pipe(

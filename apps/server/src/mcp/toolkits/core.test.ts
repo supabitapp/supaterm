@@ -784,7 +784,6 @@ it.effect("only a full-access client may change a thread's own agent mode", () =
           {
             ...McpToolAccessTestkit.liveThreadShell(agentThreadId, {
               runtimeMode: "approval-required",
-              interactionMode: "default",
               activeRunId: null,
             }),
             projectId: ProjectId.make("project"),
@@ -880,7 +879,6 @@ function scheduledTask(id: string, runtimeMode: "auto" | "full-access"): Schedul
     },
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
     runtimeMode,
-    interactionMode: "default",
     createdBy: "user",
     creationSource: "web",
     nextRunAt: null,
@@ -961,9 +959,6 @@ it.effect("a caller cannot rewrite a scheduled task that runs above its own mode
                     ? {}
                     : { modelSelection: input.modelSelection }),
                   ...(input.runtimeMode === undefined ? {} : { runtimeMode: input.runtimeMode }),
-                  ...(input.interactionMode === undefined
-                    ? {}
-                    : { interactionMode: input.interactionMode }),
                 },
               };
             }),
@@ -1003,7 +998,6 @@ it.effect.each([
             {
               ...McpToolAccessTestkit.liveThreadShell(targetThreadId, {
                 runtimeMode: "full-access",
-                interactionMode: "default",
                 activeRunId: null,
               }),
               projectId: ProjectId.make("project-a"),

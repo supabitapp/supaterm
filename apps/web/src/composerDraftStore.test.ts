@@ -821,7 +821,7 @@ describe("composerDraftStore side chat drafts", () => {
     resetComposerDraftStore();
   });
 
-  it("starts a side chat draft on its parent's model and modes", () => {
+  it("starts a side chat draft on its parent's model and runtime mode", () => {
     const draftId = DraftId.make("side-chat-draft");
     const modelSelection = createModelSelection(CLAUDE_AGENT_INSTANCE, "claude-opus-5-5", [
       { id: "effort", value: "max" },
@@ -838,15 +838,11 @@ describe("composerDraftStore side chat drafts", () => {
         worktreePath: null,
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "plan",
       },
     });
 
     const state = useComposerDraftStore.getState();
-    expect(state.getDraftSession(draftId)).toMatchObject({
-      runtimeMode: "full-access",
-      interactionMode: "plan",
-    });
+    expect(state.getDraftSession(draftId)).toMatchObject({ runtimeMode: "full-access" });
     expect(state.getComposerDraft(draftId)).toMatchObject({
       modelSelectionByProvider: { [CLAUDE_AGENT_INSTANCE]: modelSelection },
       activeProvider: CLAUDE_AGENT_INSTANCE,
@@ -990,7 +986,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       envMode: "worktree",
       startFromOrigin: true,
       runtimeMode: "approval-required",
-      interactionMode: "plan",
     });
     store.setPrompt(draftId, "keep this prompt");
     markPromotedDraftThreadByRef(scopeThreadRef(TEST_ENVIRONMENT_ID, threadId));
@@ -1008,7 +1003,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       envMode: "worktree",
       startFromOrigin: true,
       runtimeMode: "approval-required",
-      interactionMode: "plan",
       promotedTo: null,
     });
     expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt).toBe(
@@ -1211,7 +1205,6 @@ function modelReconciliationHarness(
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
   };
@@ -1531,7 +1524,6 @@ describe("composerDraftStore modelSelection", () => {
     store.addImage(threadRef, makeImage({ id: "image", previewUrl: "blob:keep-image" }));
     store.setTerminalContexts(threadRef, [makeTerminalContext({ id: "terminal" })]);
     store.setRuntimeMode(threadRef, "approval-required");
-    store.setInteractionMode(threadRef, "plan");
     store.setModelSelection(threadRef, pick, { explicit: true });
     const before = draftFor(threadId, TEST_ENVIRONMENT_ID)!;
     const remoteRef = scopeThreadRef(OTHER_TEST_ENVIRONMENT_ID, threadId);

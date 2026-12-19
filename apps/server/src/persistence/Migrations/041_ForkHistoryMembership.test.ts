@@ -24,9 +24,9 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))("041_ForkHistoryMembe
       }
       yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
-          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          thread_id, project_id, title, default_provider, runtime_mode,
           created_at, updated_at, payload_json
-        ) VALUES ('fork', 'project', 'fork', 'codex', 'full-access', 'default', ${forkedAt}, ${forkedAt},
+        ) VALUES ('fork', 'project', 'fork', 'codex', 'full-access', ${forkedAt}, ${forkedAt},
           '{"forkedFrom":{"type":"run","threadId":"source","runId":"boundary"}}')
       `;
       for (const [sequence, streamId, type, payload] of [

@@ -336,7 +336,6 @@ interface OpenAcpOptions {
   readonly cwd?: string;
   readonly runtimeMode?: RuntimeMode;
   readonly maxRuntimeMode?: RuntimeMode;
-  readonly interactionMode?: "default" | "plan";
   readonly modelSelection?: ModelSelection;
   readonly initialNativeThreadId?: string;
   readonly clientTerminals?: AcpAdapterOptions["clientTerminals"];
@@ -409,7 +408,6 @@ const openAcpHarness = Effect.fn("openAcpHarness")(function* (options: OpenAcpOp
 
   const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
     runtimeMode: options.runtimeMode ?? "full-access",
-    interactionMode: options.interactionMode ?? "default",
     cwd: options.cwd ?? process.cwd(),
   });
   const modelSelection: ModelSelection = options.modelSelection ?? { instanceId, model: "default" };
@@ -418,7 +416,6 @@ const openAcpHarness = Effect.fn("openAcpHarness")(function* (options: OpenAcpOp
     providerSessionId: ProviderSessionId.make(`provider-session-${threadId}`),
     modelSelection,
     runtimeMode: runtimePolicy.runtimeMode,
-    interactionMode: runtimePolicy.interactionMode,
     ...(options.maxRuntimeMode === undefined
       ? {}
       : { runtimePolicy: { maxRuntimeMode: options.maxRuntimeMode } }),
@@ -687,7 +684,6 @@ describe("AcpAdapter", () => {
       assert.equal(t2.terminal.status, "completed");
       assert.deepEqual(promptRuntimes, [1, 2], "the next turn runs on a fresh runtime");
       assert.include(promptTexts[1] ?? "", "<runtime_info>");
-      assert.include(promptTexts[1] ?? "", "Supaterm interaction mode: Default");
       assert.equal(watchedSessions.length, 2);
       assert.equal(watchedSessions[0], watchedSessions[1]);
 
@@ -923,104 +919,57 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect.each([
-    {
-      modeIds: "plain",
-      planModeId: "architect",
-      buildModeId: "ask",
-      labels: ["Ask", "Architect"] as const,
-    },
-    {
-      modeIds: "Copilot URL",
-      planModeId: "https://agentclientprotocol.com/protocol/session-modes#plan",
-      buildModeId: "https://agentclientprotocol.com/protocol/session-modes#agent",
-      labels: ["Agent", "Plan"] as const,
-    },
-  ])(
-    "refreshes ACP prompt instructions and native mode when the interaction mode changes ($modeIds mode ids)",
-    ({ planModeId, buildModeId, labels }) =>
-      Effect.gen(function* () {
-        const instanceId = ProviderInstanceId.make("acp-test-instruction-transitions");
-        const threadId = ThreadId.make("thread-acp-instruction-transitions");
-        yield* setMcpSession({
-          id: "instruction-transitions",
-          threadId,
-          instanceId,
-          browserToolsAvailable: false,
-        });
-        const acp = yield* openAcpHarness({
-          instanceId,
-          threadId,
-          runtime: {
-            configOptions: [
-              DEFAULT_CONFIG_OPTIONS()[0]!,
-              selectOpt("mode", "Mode", "mode", buildModeId, [
-                [buildModeId, labels[0]],
-                [planModeId, labels[1]],
-              ]),
-            ],
-          },
-        });
-        const runTurn = Effect.fn("modeTurn")(function* (
-          text: string,
-          opts: AdapterHarness.StartTurnOptions = {},
-        ) {
-          const writesBefore = acp.controller().configWrites().length;
-          yield* acp.thread.turn(text, opts);
-          const payload = acp.controller().prompts().at(-1);
-          const newWrites = acp.controller().configWrites().slice(writesBefore);
-          return {
-            modeSets: newWrites.filter((w) => w.configId === "mode").map((w) => w.value),
-            configWriteCount: newWrites.length,
-            prompt: promptText(payload),
-            textBlockCount: promptTextBlocks(payload).length,
-          };
-        });
+  it.effect("injects ACP prompt instructions once and again when the model changes", () =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("acp-test-instruction-transitions");
+      const threadId = ThreadId.make("thread-acp-instruction-transitions");
+      yield* setMcpSession({
+        id: "instruction-transitions",
+        threadId,
+        instanceId,
+        browserToolsAvailable: false,
+      });
+      const acp = yield* openAcpHarness({ instanceId, threadId });
+      const runTurn = Effect.fn("instructionTurn")(function* (
+        text: string,
+        opts: AdapterHarness.StartTurnOptions = {},
+      ) {
+        const writesBefore = acp.controller().configWrites().length;
+        yield* acp.thread.turn(text, opts);
+        const payload = acp.controller().prompts().at(-1);
+        return {
+          configWriteCount: acp.controller().configWrites().length - writesBefore,
+          prompt: promptText(payload),
+          textBlockCount: promptTextBlocks(payload).length,
+        };
+      });
 
-        const cmd = yield* runTurn("/compact");
-        assert.isTrue(cmd.prompt.startsWith("/compact"));
-        assert.notInclude(cmd.prompt, "<supaterm_instructions>");
-        assert.equal(cmd.textBlockCount, 1);
+      const cmd = yield* runTurn("/compact");
+      assert.isTrue(cmd.prompt.startsWith("/compact"));
+      assert.notInclude(cmd.prompt, "<supaterm_instructions>");
+      assert.equal(cmd.textBlockCount, 1);
 
-        const wsCmd = yield* runTurn("  /repro-skill");
-        assert.equal(wsCmd.prompt, "  /repro-skill");
-        assert.equal(wsCmd.textBlockCount, 1);
+      const wsCmd = yield* runTurn("  /repro-skill");
+      assert.equal(wsCmd.prompt, "  /repro-skill");
+      assert.equal(wsCmd.textBlockCount, 1);
 
-        const firstDef = yield* runTurn("First default request.");
-        assert.equal(firstDef.textBlockCount, 2);
-        assert.include(firstDef.prompt, "Supaterm interaction mode: Default");
-        assert.notInclude(firstDef.prompt, "## Supaterm browser");
-        assert.include(firstDef.prompt, "Supaterm orchestration");
-        assert.include(firstDef.prompt, "<runtime_info>");
-        assert.equal(firstDef.configWriteCount, 0);
+      const firstDef = yield* runTurn("First default request.");
+      assert.equal(firstDef.textBlockCount, 2);
+      assert.notInclude(firstDef.prompt, "## Supaterm browser");
+      assert.include(firstDef.prompt, "Supaterm orchestration");
+      assert.include(firstDef.prompt, "<runtime_info>");
+      assert.equal(firstDef.configWriteCount, 0);
 
-        const secondDef = yield* runTurn("Second default request.");
-        assert.equal(secondDef.prompt, "Second default request.");
-        assert.equal(secondDef.textBlockCount, 1);
+      const secondDef = yield* runTurn("Second default request.");
+      assert.equal(secondDef.prompt, "Second default request.");
+      assert.equal(secondDef.textBlockCount, 1);
 
-        const firstPlan = yield* runTurn("Plan this change.", {
-          runtimePolicy: { interactionMode: "plan" },
-        });
-        assert.include(firstPlan.prompt, "Supaterm interaction mode: Plan");
-        assert.deepEqual(firstPlan.modeSets, [planModeId]);
-        assert.include(
-          (yield* runTurn("Continue planning.", { runtimePolicy: { interactionMode: "plan" } }))
-            .prompt,
-          "Continue planning.",
-        );
-
-        const restored = yield* runTurn("Implement the change.", {
-          runtimePolicy: { interactionMode: "default" },
-        });
-        assert.include(restored.prompt, "Supaterm interaction mode: Default");
-        assert.deepEqual(restored.modeSets, [buildModeId]);
-
-        const switched = yield* runTurn("Switch models.", {
-          modelSelection: { instanceId, model: "composer-2" },
-        });
-        assert.equal(switched.textBlockCount, 2);
-        assert.include(switched.prompt, "as composer-2");
-      }).pipe(Effect.provide(layerTest)),
+      const switched = yield* runTurn("Switch models.", {
+        modelSelection: { instanceId, model: "composer-2" },
+      });
+      assert.equal(switched.textBlockCount, 2);
+      assert.include(switched.prompt, "as composer-2");
+    }).pipe(Effect.provide(layerTest)),
   );
 
   const assertReinjectedInstructions = (
@@ -1028,7 +977,6 @@ describe("AcpAdapter", () => {
     request: string,
   ) => {
     const text = blocks[0]?.text ?? "";
-    assert.include(text, "Supaterm interaction mode: Default");
     assert.include(text, "## Supaterm browser");
     assert.include(text, "Supaterm orchestration");
     assert.include(text, `<user_request>\n${request}\n</user_request>`);
@@ -2572,8 +2520,9 @@ describe("AcpAdapter", () => {
               },
               {
                 sessionUpdate: "plan_update",
-                plan: { type: "markdown", planId: "plan-a", content: "# Plan A" },
+                plan: { type: "markdown", planId: "plan-md", content: "# Plan" },
               },
+              u.plan("plan-a", [{ content: "Draft A", priority: "low", status: "pending" }]),
               u.plan("plan-b", [{ content: "Ship B", priority: "high", status: "in_progress" }]),
               u.plan("plan-c", [
                 { content: "Write the fix", priority: "high", status: "completed" },
@@ -2700,17 +2649,15 @@ describe("AcpAdapter", () => {
       });
       yield* acp.thread.turn("fidelity");
       const plans = acp.eventsOf("plan.updated").map((e) => e.plan);
-      const planA = plans.filter((p) => p.kind === "proposed_plan");
-      const planB = plans.find((p) => p.kind === "todo_list");
+      const planA = plans.filter((p) => p.steps.some((s) => s.text === "Draft A"));
+      const planB = plans.find((p) => p.steps.some((s) => s.text === "Ship B"));
       assert.equal(planA.length, 2);
       assert.equal(planA[0]?.id, planA[1]?.id);
       assert.equal(planA[1]?.status, "superseded");
       assert.isDefined(planB);
       assert.notEqual(planA[0]?.id, planB?.id);
-      const planC = plans.find(
-        (p) => p.kind === "todo_list" && p.steps.some((s) => s.text === "Write the fix"),
-      );
-      assert.ok(planC?.kind === "todo_list");
+      const planC = plans.find((p) => p.steps.some((s) => s.text === "Write the fix"));
+      assert.ok(planC !== undefined);
       assert.deepEqual(
         planC.steps.map((s) => [s.id, s.text, s.status]),
         [
@@ -3969,7 +3916,6 @@ describe("AcpAdapter", () => {
           modelSelection: { instanceId, model: "default" },
           runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode: "full-access",
-            interactionMode: "default",
             cwd: process.cwd(),
           }),
         })
@@ -5107,7 +5053,6 @@ describe("AcpAdapter Grok background work", () => {
       instanceId,
       settings: options.settings ?? DEFAULT_GROK_SETTINGS,
       environment: options.environment ?? {},
-      hostPlatform: yield* HostProcess.Platform,
       selfInvocation: yield* resolveSelfInvocation(),
       makeRuntime: (input) =>
         Effect.gen(function* () {
@@ -5374,16 +5319,12 @@ describe("AcpAdapter Grok background work", () => {
     const promptHeld = yield* Deferred.make<void>();
     const finalizeScheduled = yield* Deferred.make<Duration.Input>();
     const instanceId = ProviderInstanceId.make("acp-test");
-    const grokFlavor = makeGrokAcpAdapterFlavor(
-      {
-        instanceId,
-        settings: DEFAULT_GROK_SETTINGS,
-        environment: {},
-        hostPlatform: yield* HostProcess.Platform,
-        selfInvocation: yield* resolveSelfInvocation(),
-      },
-      yield* HostProcess.HomeDirectory,
-    );
+    const grokFlavor = makeGrokAcpAdapterFlavor({
+      instanceId,
+      settings: DEFAULT_GROK_SETTINGS,
+      environment: {},
+      selfInvocation: yield* resolveSelfInvocation(),
+    });
     const acp = yield* openAcpHarness({
       instanceId,
       threadId: ThreadId.make(`thread-acp-${name}`),

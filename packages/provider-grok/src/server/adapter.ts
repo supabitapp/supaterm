@@ -41,7 +41,6 @@ import {
 } from "./acpSupport.ts";
 import { grokReasoningOptionsFromModel } from "./status.ts";
 import {
-  extractGrokPlanMarkdownFromToolCallData,
   extractXAiAcpBackgroundToolMutation,
   extractXAiAcpSubagentEndNotice,
   extractXAiAcpSubagentUpdate,
@@ -52,15 +51,12 @@ import {
   extractXAiMonitorTaskId,
   xAiBackgroundShellTaskId,
   isXAiPersistentMonitor,
-  extractXAiExitPlanMarkdown,
   registerXAiSubagentFinished,
   makeXAiAskUserQuestionCancelledResponse,
   makeXAiAskUserQuestionResponse,
-  makeXAiExitPlanModeCapturedResponse,
   normalizeXAiAcpToolCallState,
   registerXAiBackgroundTaskTracking,
   XAiAskUserQuestionRequest,
-  XAiExitPlanModeRequest,
 } from "./xaiAcpExtension.ts";
 import { mergeProviderInstanceEnvironment } from "@supaterm/provider-core/server/instanceEnvironment";
 import { acpPermissionDisposition } from "@supaterm/provider-acp/server/clientPolicy";
@@ -164,7 +160,6 @@ export interface GrokAdapterOptions {
   readonly instanceId: Parameters<typeof makeAcpAdapter>[0]["instanceId"];
   readonly settings: GrokSettings;
   readonly environment: NodeJS.ProcessEnv;
-  readonly hostPlatform: NodeJS.Platform;
   readonly selfInvocation: SelfInvocation;
   readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
   readonly continuationRequests?: Parameters<typeof makeAcpAdapter>[0]["continuationRequests"];
@@ -184,41 +179,20 @@ const registerGrokAcpExtensions: NonNullable<AcpAdapterFlavor["registerExtension
   requestUserInput,
   applyBackgroundTaskMutation,
   finishSubagent,
-  captureProposedPlan,
-  lastProposedPlanMarkdown,
 }) =>
   registerXAiBackgroundTaskTracking(runtime, applyBackgroundTaskMutation).pipe(
     Effect.andThen(registerXAiSubagentFinished(runtime, finishSubagent)),
     Effect.andThen(registerGrokAskUserQuestionExtensions({ runtime, requestUserInput })),
-    Effect.andThen(
-      registerGrokExitPlanModeExtensions({
-        runtime,
-        captureProposedPlan,
-        lastProposedPlanMarkdown,
-      }),
-    ),
+    Effect.andThen(registerGrokExitPlanModeApproval(runtime)),
   );
 
-// Capture the reverse-requested plan, then abandon the native gate to finish the turn.
-const registerGrokExitPlanModeExtensions = ({
-  runtime,
-  captureProposedPlan,
-  lastProposedPlanMarkdown,
-}: Pick<
-  AcpAdapterExtensionContext,
-  "runtime" | "captureProposedPlan" | "lastProposedPlanMarkdown"
->) =>
+// Grok can enter its own plan mode, and leaving it waits on this reply. Approve so the turn goes on.
+const registerGrokExitPlanModeApproval = (runtime: AcpAdapterExtensionContext["runtime"]) =>
   Effect.forEach(
     ["x.ai/exit_plan_mode", "_x.ai/exit_plan_mode"] as const,
     (method) =>
-      runtime.handleExtRequest(method, XAiExitPlanModeRequest, (params) =>
-        Effect.gen(function* () {
-          const fallback = yield* lastProposedPlanMarkdown;
-          yield* captureProposedPlan({
-            planMarkdown: extractXAiExitPlanMarkdown(params, fallback),
-          });
-          return makeXAiExitPlanModeCapturedResponse();
-        }),
+      runtime.handleExtRequest(method, Schema.Unknown, () =>
+        Effect.succeed({ outcome: "approved" }),
       ),
     { discard: true },
   );
@@ -362,10 +336,7 @@ const applyGrokSessionModelSelection: NonNullable<AcpAdapterFlavor["applyModelSe
     return appliedModelId;
   });
 
-export function makeGrokAcpAdapterFlavor(
-  options: GrokAdapterOptions,
-  homeDirectory: string,
-): AcpAdapterFlavor {
+export function makeGrokAcpAdapterFlavor(options: GrokAdapterOptions): AcpAdapterFlavor {
   return {
     driver: GROK_PROVIDER,
     runtimeHarness: "Grok",
@@ -446,12 +417,6 @@ export function makeGrokAcpAdapterFlavor(
     extractSubagentUpdate: extractXAiAcpSubagentUpdate,
     extractSubagentEndNotice: extractXAiAcpSubagentEndNotice,
     normalizeToolCall: normalizeXAiAcpToolCallState,
-    extractProposedPlanMarkdown: (toolCall) =>
-      extractGrokPlanMarkdownFromToolCallData(toolCall.data, {
-        platform: options.hostPlatform,
-        environment: options.environment,
-        homeDirectory,
-      }),
     extractBackgroundTaskId: extractXAiMonitorTaskId,
     isBackgroundCommandTool: (toolCall) => xAiBackgroundShellTaskId(toolCall) !== undefined,
     extractBackgroundToolMutation: extractXAiAcpBackgroundToolMutation,
@@ -472,7 +437,7 @@ export const makeGrokAdapter = Effect.fn("makeGrokAdapter")(function* (
 ) {
   return yield* makeAcpAdapter({
     instanceId: options.instanceId,
-    flavor: makeGrokAcpAdapterFlavor(options, yield* HostProcess.HomeDirectory),
+    flavor: makeGrokAcpAdapterFlavor(options),
     selfInvocation: options.selfInvocation,
     ...(options.nativeLogging === undefined ? {} : { nativeLogging: options.nativeLogging }),
     ...(options.continuationRequests === undefined
@@ -496,7 +461,6 @@ export const GrokAdapterDriver: ProviderAdapterDriver<GrokSettings, GrokAdapterD
   create: Effect.fn("GrokAdapterDriver.create")(
     function* (input: ProviderAdapterDriverCreateInput<GrokSettings>) {
       const hostEnvironment = yield* HostProcess.Environment;
-      const hostPlatform = yield* HostProcess.Platform;
       const selfInvocation = yield* resolveSelfInvocation();
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
@@ -505,7 +469,6 @@ export const GrokAdapterDriver: ProviderAdapterDriver<GrokSettings, GrokAdapterD
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
-        hostPlatform,
         selfInvocation,
         continuationRequests,
         nativeLogging: (threadId) =>

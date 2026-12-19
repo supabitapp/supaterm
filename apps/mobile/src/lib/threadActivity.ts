@@ -548,7 +548,6 @@ function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
     item.type === "fork" ||
     item.type === "thread_created" ||
     item.type === "system_notice" ||
-    item.type === "proposed_plan" ||
     item.type === "secret_request" ||
     item.type === "handoff_request" ||
     item.type === "link_request"
@@ -663,7 +662,6 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
           : "warning"
         : "alert";
     case "checkpoint":
-    case "proposed_plan":
     case "todo_list":
       return "check";
     case "compaction":
@@ -776,8 +774,6 @@ function itemSummary(
       }
       return toolPresentation?.displayName ?? item.toolName ?? resolve(msg("Tool call"));
     }
-    case "proposed_plan":
-      return resolve(msg("Proposed plan"));
     case "todo_list":
       return resolve(msg("Plan updated"));
     case "user_message":
@@ -841,8 +837,6 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: MessageResolver): s
       return null;
     case "notification":
       return item.detail ?? null;
-    case "proposed_plan":
-      return item.markdown || null;
     case "todo_list":
       return resolve(
         msg`${{ completed: item.steps.filter((step) => step.status === "completed").length }}/${{ total: item.steps.length }} completed`,
@@ -962,9 +956,6 @@ export function formatItemCopyText(
   resolve: MessageResolver = mSource,
   options?: { readonly isRead?: boolean },
 ): string {
-  if (item.type === "proposed_plan") {
-    return `${item.markdown.trimEnd()}\n`;
-  }
   if (item.type === "user_input_request" && item.questionAnswer) {
     return formatItemFullDetail(row, item, resolve);
   }
@@ -1141,16 +1132,13 @@ function toFeedActivity(
       ? collectToolFilePaths(item)
       : null;
   const getFullDetail = memoizeValue(() =>
-    item.type === "proposed_plan"
-      ? item.markdown
-      : readPaths
-        ? readPaths.join("\n") || null
-        : item.type === "notification"
-          ? item.detail?.trim() || null
-          : formatItemFullDetail(row, item, resolve),
+    readPaths
+      ? readPaths.join("\n") || null
+      : item.type === "notification"
+        ? item.detail?.trim() || null
+        : formatItemFullDetail(row, item, resolve),
   );
   const getCopyText = memoizeValue(() => {
-    if (item.type === "proposed_plan") return `${item.markdown.trimEnd()}\n`;
     if (workEntry.questionAnswer) return getFullDetail() ?? "";
     return [summary, detail, getFullDetail()]
       .filter(
@@ -1394,17 +1382,10 @@ export function failedFeedRunIds(
 }
 
 export function threadFeedEntryMatchesSource(
-  entry: {
-    readonly type: string;
-    readonly id: string;
-    readonly activities?: ReadonlyArray<ThreadFeedActivity>;
-  },
+  entry: { readonly type: string; readonly id: string },
   sourceId: string,
 ): boolean {
-  if (entry.type === "message") return entry.id === sourceId;
-  if (entry.type !== "activity-group") return false;
-  const item = entry.activities?.[0]?.projectedItem.item;
-  return item?.type === "proposed_plan" && item.id === sourceId;
+  return entry.type === "message" && entry.id === sourceId;
 }
 
 /**

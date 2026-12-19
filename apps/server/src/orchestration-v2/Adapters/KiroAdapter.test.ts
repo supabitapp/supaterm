@@ -357,7 +357,6 @@ const runKiroScript = Effect.fn("runKiroScript")(function* (input: {
   };
   const runtimePolicy = ProviderAdapterRuntimePolicy.make({
     runtimeMode: input.runtimeMode ?? "approval-required",
-    interactionMode: "default",
     cwd: replayDir,
   });
   yield* Effect.gen(function* () {
@@ -1151,7 +1150,6 @@ describe("Kiro permission policy", () => {
     readonly sandboxPolicy?: unknown;
   }) =>
     ProviderAdapterRuntimePolicy.make({
-      interactionMode: "default",
       cwd: "/workspace",
       ...input,
     });

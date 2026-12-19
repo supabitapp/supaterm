@@ -60,7 +60,7 @@ import {
   type TimelineEntry,
   type WorkLogEntry,
 } from "../../session-logic";
-import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
+import { type ChatMessage, type TurnDiffSummary } from "../../types";
 import {
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
@@ -94,9 +94,6 @@ import { type MessageResolver } from "../../i18n/messages";
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "message") {
     return entry.message.role === "assistant" ? (entry.message.runId ?? null) : null;
-  }
-  if (entry.kind === "proposed-plan") {
-    return entry.proposedPlan.runId;
   }
   if (entry.kind === "html-render" || entry.kind === "mcp-app" || entry.kind === "sent-message") {
     return entry.runId;
@@ -731,12 +728,6 @@ type MessagesTimelineRowContent =
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       agentDisclosure?: AgentDisclosure | undefined;
       resourceSummary?: boolean;
-    }
-  | {
-      kind: "proposed-plan";
-      id: string;
-      createdAt: string;
-      proposedPlan: ProposedPlan;
     }
   | {
       kind: "html-render";
@@ -2627,17 +2618,6 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
-    if (timelineEntry.kind === "proposed-plan") {
-      nextRows.push({
-        kind: "proposed-plan",
-        id: timelineEntry.id,
-        historyEndOrdinal: timelineEntry.historyOrdinal,
-        createdAt: timelineEntry.createdAt,
-        proposedPlan: timelineEntry.proposedPlan,
-      });
-      continue;
-    }
-
     if (timelineEntry.kind === "html-render") {
       nextRows.push({
         kind: "html-render",
@@ -3092,7 +3072,6 @@ function replaceStreamingMessageRows(
   }
   const replacements = new Map<ChatMessage, Extract<TimelineEntry, { kind: "message" }>>();
   const thoughts = new Map<string, WorkLogEntry>();
-  const plans = new Map<string, ProposedPlan>();
   for (let index = 0; index < timelineEntries.length; index += 1) {
     const entry = timelineEntries[index]!;
     const previousEntry = previousEntries[index]!;
@@ -3108,13 +3087,6 @@ function replaceStreamingMessageRows(
     if (entry.kind === "work" && previousEntry.kind === "work") {
       if (!isStreamingThoughtUpdate(previousEntry.entry, entry.entry)) return null;
       thoughts.set(entry.id, entry.entry);
-      continue;
-    }
-    if (entry.kind === "proposed-plan" && previousEntry.kind === "proposed-plan") {
-      const { planMarkdown: _before, updatedAt: _beforeAt, ...before } = previousEntry.proposedPlan;
-      const { planMarkdown: _after, updatedAt: _afterAt, ...after } = entry.proposedPlan;
-      if (!shallow(before, after)) return null;
-      plans.set(entry.id, entry.proposedPlan);
       continue;
     }
     if (entry.kind !== "message" || previousEntry.kind !== "message") return null;
@@ -3134,7 +3106,7 @@ function replaceStreamingMessageRows(
     if (!isStreamingMessageTextUpdate(previousEntry.message, entry.message)) return null;
     replacements.set(previousEntry.message, entry);
   }
-  if (replacements.size === 0 && thoughts.size === 0 && plans.size === 0) return previous.rows;
+  if (replacements.size === 0 && thoughts.size === 0) return previous.rows;
   // Rows settle superseded thinking, which these entries have not seen; the fast path
   // keeps item status, so the row's settled status still holds.
   const patchedThoughts = new Map<WorkLogEntry, WorkLogEntry>();
@@ -3161,10 +3133,6 @@ function replaceStreamingMessageRows(
   };
   const patchedLiveThoughtIds = new Set<string>();
   const rows = previous.rows.map((row): MessagesTimelineRow => {
-    if (row.kind === "proposed-plan") {
-      const proposedPlan = plans.get(row.id);
-      return proposedPlan ? { ...row, proposedPlan } : row;
-    }
     if (row.kind === "work-live") {
       const groupedEntries = patchGroup(row.groupedEntries);
       if (groupedEntries === row.groupedEntries) return row;
@@ -3321,9 +3289,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.failure === bc.failure
       );
     }
-
-    case "proposed-plan":
-      return a.proposedPlan === (b as typeof a).proposedPlan;
 
     case "viewed-images": {
       const bv = b as typeof a;

@@ -91,7 +91,6 @@ const sendContext: ReturnType<ChatComposerHandle["getSendContext"]> = {
   selectedProvider: ProviderDriverKind.make("codex"),
   selectedModel: "gpt",
   selectedProviderModels: [],
-  interactionMode: "default",
 };
 const composer: Pick<
   ChatComposerHandle,

@@ -81,17 +81,11 @@ it("acts at an administrator's ceiling for a client approved above it", () => {
       McpInvocationContext.withRuntimeModeCeiling(invocation, ceiling).client,
     );
 
-  expect(modes(scope("full-access"), "auto")).toEqual({
-    runtimeMode: "auto",
-    interactionMode: "default",
-  });
+  expect(modes(scope("full-access"), "auto")).toEqual({ runtimeMode: "auto" });
   // A narrower request and the approved mode still win below the ceiling.
-  expect(
-    modes(
-      scope("full-access", { runtimeMode: "approval-required", interactionMode: "plan" }),
-      "auto",
-    ),
-  ).toEqual({ runtimeMode: "approval-required", interactionMode: "plan" });
+  expect(modes(scope("full-access", { runtimeMode: "approval-required" }), "auto")).toEqual({
+    runtimeMode: "approval-required",
+  });
   expect(modes(scope("auto-accept-edits"), "auto").runtimeMode).toBe("auto-accept-edits");
   expect(modes(scope("full-access")).runtimeMode).toBe("full-access");
 });

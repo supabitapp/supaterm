@@ -57,7 +57,7 @@ const ThemeReadTool = Tool.make("supaterm_theme_read", {
 const ThemeSetTool = Tool.make("supaterm_theme_set", {
   ...shared,
   description:
-    "Restyle Supaterm itself, only when the user asks. With `theme`, publish it as `themeId` (same id updates it) and switch this server's web app and this machine's desktop app to it, not remote desktop apps. Without `theme`, switch to a built-in or published `themeId`. `appearance` sets light, dark, or system mode. `sidebarRowLayout` arranges thread rows in the sidebar and mobile list; see `supaterm_theme_read`'s guide. Live full-access or default caller thread only.",
+    "Restyle Supaterm itself, only when the user asks. With `theme`, publish it as `themeId` (same id updates it) and switch this server's web app and this machine's desktop app to it, not remote desktop apps. Without `theme`, switch to a built-in or published `themeId`. `appearance` sets light, dark, or system mode. `sidebarRowLayout` arranges thread rows in the sidebar and mobile list; see `supaterm_theme_read`'s guide. Live full-access caller thread only.",
   parameters: Schema.Struct({
     themeId: Schema.optionalKey(EnvironmentThemeId),
     theme: Schema.optionalKey(EnvironmentThemeFile),

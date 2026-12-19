@@ -5,7 +5,6 @@ import type {
   ProjectId,
   ModelSelection,
   RuntimeMode,
-  ProviderInteractionMode,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { msg, mSource } from "gt-react-native";
@@ -18,7 +17,6 @@ export function draftThreadShell(
     readonly projectId: ProjectId;
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
-    readonly interactionMode: ProviderInteractionMode;
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
@@ -33,7 +31,6 @@ export function draftThreadShell(
     providerInstanceId: input.modelSelection.instanceId,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,
-    interactionMode: input.interactionMode,
     branch: input.branch,
     pullRequests: [],
     worktreePath: input.worktreePath,
@@ -50,7 +47,6 @@ export function draftThreadShell(
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: timestamp,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     createdAt: timestamp,

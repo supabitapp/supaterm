@@ -26,12 +26,7 @@ import { useThreadFind } from "./useThreadFind";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { ThreadFindPositionReader } from "./threadFind";
-import {
-  attachThreadFindTimeline,
-  closeThreadFind,
-  openThreadFind,
-  useThreadFindStore,
-} from "./threadFindStore";
+import { attachThreadFindTimeline, openThreadFind, useThreadFindStore } from "./threadFindStore";
 
 const queries = vi.hoisted(() => ({
   results: new Map<string, OrchestrationV2SearchThreadResult>(),
@@ -680,33 +675,6 @@ describe("V2 find state", () => {
     await screen.rerender(<Probe environmentId={a} />);
     expect(find.barProps.open).toBe(true);
     expect(find.barProps.query).toBe("needle");
-  });
-
-  it("preserves plan item ID and run ownership for navigation", async () => {
-    setup();
-    queries.results.set(a, {
-      snapshotSequence: 9,
-      totalMatches: 1,
-      activeIndex: 0,
-      match: { entryId: "plan-item", runId, occurrence: 0 },
-    });
-    await using _screen = await render(<Probe environmentId={a} />);
-    await act(async () => {
-      openFind();
-    });
-    await act(async () => {
-      find.barProps.onQueryChange("needle");
-    });
-    expect(find.timelineProps.activeFindMatch).toEqual({
-      entryId: "plan-item",
-      runId,
-      occurrence: 0,
-    });
-    await act(async () => {
-      closeThreadFind(shownThreadKey);
-    });
-    expect(find.timelineProps.activeFindMatch).toBeNull();
-    expect(find.timelineProps.findQuery).toBe("");
   });
 
   it("drops results on environment changes even when the thread IDs are identical", async () => {

@@ -49,7 +49,6 @@ import {
   isImageAttachment,
   type ChatAttachment,
   type ChatMessage,
-  type ProposedPlan,
   type SessionPhase,
   type TurnDiffSummary,
 } from "./types";
@@ -114,12 +113,6 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly message: ChatMessage;
       readonly projectedItem?: OrchestrationV2ProjectedTurnItem;
-    }
-  | {
-      readonly id: string;
-      readonly kind: "proposed-plan";
-      readonly createdAt: string;
-      readonly proposedPlan: ProposedPlan;
     }
   | {
       readonly id: string;
@@ -224,7 +217,7 @@ export function derivePendingUserInputs(
   return [...inputs].toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
-export type TaskListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
+export type TaskListPlan = OrchestrationV2PlanArtifact;
 
 // Snapshots do not load plans in run order, so the run ordinal decides which list is newest.
 // The server never closes a todo list when its run ends, so a step of an ended run that was
@@ -237,7 +230,7 @@ export function findLatestTaskList(projection: ThreadStructure | null): TaskList
   );
   let latest: TaskListPlan | null = null;
   for (const plan of projection.plans) {
-    if (plan.kind !== "todo_list" || plan.status === "superseded") continue;
+    if (plan.status === "superseded") continue;
     if (
       latest === null ||
       (runOrdinals.get(plan.runId) ?? -1) >= (runOrdinals.get(latest.runId) ?? -1)
@@ -569,7 +562,6 @@ export interface TimelineEntriesInput {
   readonly anchoredMessages?: ReadonlyArray<ChatMessage>;
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
-  readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
   readonly resolve?: MessageResolver;
   readonly locale?: string;
 }
@@ -588,7 +580,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     (input.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),
   );
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
-  const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -687,27 +678,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         message,
         projectedItem: row,
-        ...attemptMetadata,
-      });
-      continue;
-    }
-
-    if (item.type === "proposed_plan") {
-      const plan = planById.get(item.planId);
-      const proposedPlan = {
-        id: item.planId,
-        runId: item.runId,
-        planMarkdown: item.markdown,
-        status: plan?.kind === "proposed_plan" ? plan.status : ("active" as const),
-        createdAt,
-        updatedAt: DateTime.formatIso(item.updatedAt),
-      };
-      entries.push({
-        id: item.id,
-        kind: "proposed-plan",
-        createdAt,
-        historyOrdinal: item.ordinal,
-        proposedPlan,
         ...attemptMetadata,
       });
       continue;
@@ -889,10 +859,6 @@ export function isStreamingMessageTextUpdate(previous: ChatMessage, next: ChatMe
 }
 
 function streamedTextMetadata(item: OrchestrationV2TurnItem) {
-  if (item.type === "proposed_plan" && item.streaming) {
-    const { markdown: _markdown, updatedAt: _updatedAt, ...metadata } = item;
-    return metadata;
-  }
   if ((item.type === "assistant_message" || item.type === "reasoning") && item.streaming) {
     const { text: _text, updatedAt: _updatedAt, ...metadata } = item;
     return metadata;
@@ -944,19 +910,6 @@ function canRederiveInPlace(
   );
 }
 
-/** Entries read only each plan's status; streaming plans rebuild artifacts with every delta. */
-function samePlanStatuses(
-  next: TimelineEntriesInput["plans"],
-  previous: TimelineEntriesInput["plans"],
-): boolean {
-  if (next === previous) return true;
-  if (next === undefined || previous === undefined || next.length !== previous.length) return false;
-  return next.every((plan, index) => {
-    const before = previous[index]!;
-    return plan.id === before.id && plan.kind === before.kind && plan.status === before.status;
-  });
-}
-
 function reuseTimelineEntries(
   input: TimelineEntriesInput,
   previous: TimelineEntriesProjection,
@@ -967,7 +920,6 @@ function reuseTimelineEntries(
     !shallow(input.anchoredMessages, before.anchoredMessages) ||
     !shallow(input.attempts, before.attempts) ||
     !shallow(input.nodes, before.nodes) ||
-    !samePlanStatuses(input.plans, before.plans) ||
     input.resolve !== before.resolve ||
     input.locale !== before.locale
   ) {
@@ -997,7 +949,7 @@ function reuseTimelineEntries(
     const previousItem = before.visibleTurnItems[index]!;
     const item = input.visibleTurnItems[index]!;
     if (item === previousItem) continue;
-    // Reasoning and plan text re-derive below; only assistant text patches the message.
+    // Reasoning text re-derives below; only assistant text patches the message.
     if (
       item.item.type === "assistant_message" &&
       isStreamingTurnItemTextUpdate(previousItem, item) &&
@@ -1009,7 +961,7 @@ function reuseTimelineEntries(
     if (!canRederiveInPlace(input, previousItem, item)) return null;
     changedItems.push(item);
   }
-  // One batch keeps the attempt/node/plan lookups to a single build.
+  // One batch keeps the attempt/node lookups to a single build.
   const rederived =
     changedItems.length === 0
       ? []
@@ -1099,7 +1051,6 @@ function sameTimelineEntriesInput(left: TimelineEntriesInput, right: TimelineEnt
     sameOptionalArray(left.anchoredMessages, right.anchoredMessages) &&
     left.attempts === right.attempts &&
     left.nodes === right.nodes &&
-    left.plans === right.plans &&
     left.resolve === right.resolve &&
     left.locale === right.locale
   );

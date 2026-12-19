@@ -168,11 +168,11 @@ it.effect.each(["message", "thread"])(
       const timestamp = "2026-09-01T00:00:00.000Z";
       yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
-          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          thread_id, project_id, title, default_provider, runtime_mode,
           created_at, updated_at, payload_json
         )
         VALUES (
-          'thread-1', 'project-1', 'Thread', 'codex', 'full-access', 'default',
+          'thread-1', 'project-1', 'Thread', 'codex', 'full-access',
           ${timestamp}, ${timestamp}, ${corrupt === "thread" ? "{not json" : "{}"}
         )
       `;

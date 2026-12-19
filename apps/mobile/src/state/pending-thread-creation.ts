@@ -3,7 +3,7 @@ import {
   type PendingThreadCreation as SharedPendingThreadCreation,
   type PendingThreadCreationOutcome as SharedPendingThreadCreationOutcome,
 } from "@supaterm/client-runtime/pending-thread-creation";
-import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@supaterm/contracts";
+import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import { Atom } from "effect/reactivity";
@@ -89,7 +89,6 @@ export function pendingThreadCreationShell(
     title: deriveUnsentThreadTitle(message, resolve),
     modelSelection: message.modelSelection,
     runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
-    interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
     branch: creation.branch,
     worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
     createdAt: message.createdAt,

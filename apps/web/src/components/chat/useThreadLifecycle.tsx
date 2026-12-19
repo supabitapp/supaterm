@@ -575,7 +575,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             message: { messageId: newMessageId(), role: "user", text, attachments: [] },
             modelSelection: context.selectedModelSelection,
             runtimeMode,
-            interactionMode: context.interactionMode,
             createdAt,
           },
           ...(localCheckoutBranchMismatch

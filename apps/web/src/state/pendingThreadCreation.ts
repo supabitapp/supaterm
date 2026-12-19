@@ -38,7 +38,6 @@ function presentPendingThreadCreation(entry: PendingThreadTurn) {
       threadId: input.threadId,
       modelSelection: input.modelSelection ?? creation.modelSelection,
       runtimeMode: input.runtimeMode,
-      interactionMode: input.interactionMode,
       creationSource: input.creationSource ?? "web",
     }),
   };
