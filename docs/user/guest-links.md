@@ -1,20 +1,38 @@
 # Guest links
 
-Share a single thread with a teammate in their browser—no account required. Guests see messages and agent activity stream live, and any message they send waits for your approval before running.
+Share one thread with another person in their browser. They need no Supaterm account or app. You choose whether their messages wait for you or go straight to the agent.
 
-## Prerequisites and sharing
+## Before you share
 
-- Enable **Settings → Labs → Guest links** on the host machine (turning it off pauses all active guest links on that machine).
-- Link the host to [Supaterm Connect](./remote-access.md) and keep it online while the guest uses the link.
+- Turn on **Settings → Labs → Guest links** on the host. Turning it off pauses every guest link on that host until you turn it back on.
+- Turn on [Tailscale HTTPS](./remote-access.md#tailscale-https) on the host. The link uses the host's Tailscale address, so the guest's device must be able to reach your tailnet, and the host must stay online while they use the link.
 
-1. Open the thread's menu (or command palette / mobile long-press) and choose **Share with guest**.
-2. Send the copied link to one person (works in one browser and expires after 24 hours).
-3. Guest messages appear at the end of the thread (**Request** in the sidebar). Choose **Send** to run as a normal turn (in the thread's current permission mode—review text and files first) or **Dismiss**.
+## Share a thread
 
-Choose **Stop sharing** anytime to revoke immediately. Archiving the thread, generating a new link, or unlinking Supaterm Connect also ends the link.
+1. Open the thread's menu or the command palette and choose **Share with guest**. On mobile, long-press the thread.
+2. Choose what the guest can do:
+   - **Can suggest**: each message they send waits at the end of the thread, and the thread shows **Request** in the sidebar. Choose **Send** to run it as a normal turn or **Dismiss** to drop it.
+   - **Can send**: their messages go straight to the agent. They can also stop the agent and answer its approvals and questions.
+3. Send the link to one person. It works in one browser and expires after 24 hours.
 
-## What guests can see and attach
+A guest's message runs in the thread's current permission mode, like one of yours. The agent is told that the message came from the guest.
 
-- **Visible**: Thread messages, files, agent replies, images, reasoning, plans, questions, and command output. Anything the agent printed is visible—only share threads you're comfortable exposing.
-- **Restricted**: No diffs, file browser, model switching, forking, reverting, or answering approvals/questions.
-- **Attachments**: Up to 4 files (10 MB total) per message (PNG, JPEG, GIF, WebP images + other files), up to 20 MB total across pending unapproved messages. Dismissing or ending the link deletes pending files.
+To change what a guest can do, create a new link. A new link ends the current one.
+
+## Stop sharing
+
+Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets more than the mode you shared.
+
+When a **Can send** link ends, messages the guest sent that have not started are cancelled. A turn that is already running keeps running.
+
+Turning Tailscale HTTPS off pauses the link. It resumes if the same address returns before the link expires.
+
+## What a guest can see and do
+
+- **Sees**: the thread's messages, attachments, agent replies, images, reasoning, plans, questions and command output, as you see them. Anything the agent printed is visible, so share only threads you are comfortable showing.
+- **Does not get**: diffs or the text of file changes, the file browser, the terminal, the model or permission mode, forking, reverting, or any other thread.
+- **Answers at Can send**: approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays with you.
+- **Attachments**: up to 4 files and 10 MB per message. Waiting suggestions hold up to 20 MB in total, and a **Can send** link carries up to 100 MB in total. Dismissing a message or ending the link deletes the files of waiting messages.
+- **Waiting messages**: up to 3 suggestions waiting for you, or 3 sent messages waiting behind running work.
+
+An administrator can limit guest links or turn them off with [`maxGuestAccess`](./managed-policy.md).

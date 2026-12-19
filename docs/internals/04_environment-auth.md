@@ -131,6 +131,42 @@ link carries an ordinary pairing credential that the environment redeems itself.
   rather than an MCP tool. The same route mints a code that links another environment at a chosen
   access level, and the linking side's RPC requires the caller to hold that level's scopes.
 
+### Guest links are not sessions
+
+[GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs tokens for one share on
+the thread projection. They are never `SessionStore` rows, so no RPC, WebSocket or MCP route accepts
+one. Nothing secret is stored: an invite and a session token are derived from the share id with a
+server key, so closing, replacing or archiving the share revokes every token for it. Creating a link
+returns a credential, so it needs `access:write` and what the link hands out: `orchestration:read`,
+plus `orchestration:operate` for a link that lets its guest send.
+
+Guests reach the host only through its Tailscale HTTPS address. The [Encrypted
+Relay](./06_encrypted-relay.md) cannot carry them: it is end to end encrypted to a paired client and
+a plain browser is not one. [guestFront](../../apps/server/src/guest/guestFront.ts) answers a guest
+route only for a request from loopback that carries the `Host` the guest dialed and
+`X-Forwarded-Proto: https`, which is how the HTTPS front on the machine forwards. A request from the
+relay tunnel or straight from the network gets a 404, and so does every guest if the front stops
+sending those headers. Writes also need an `Origin` equal to that address, because the guest session
+is a cookie. The share stores the host it was created for, and
+[GuestAddress](../../apps/server/src/guest/GuestAddress.ts) is the one place that says whether this
+server still serves that host.
+
+A link that lets its guest send does not get a second message path. The guest's message is the
+owner's `message.dispatch` command, and the fact that a guest sent it travels beside the command in
+[GuestDispatch](../../apps/server/src/orchestration-v2/GuestDispatch.ts), which no wire schema can
+set. The orchestrator checks the share again under the thread lock, so a link the owner ended a
+moment earlier cannot start a turn. Raising the thread's runtime mode ends such a link instead of
+widening it.
+
+What a guest may answer is one function,
+[`guestRequestAction`](../../packages/contracts/src/guestStream.ts), used by the server to decide
+and by the guest page to show buttons. It allows accept and decline on a single action and answers
+to questions, only where the provider is known to treat a decline as refusing that one action (on
+others a decline can end the run), and never for a request a subagent raised. A provider adapter
+marks a request `ownerOnly` when it knows more than the request's node shows: a subagent asked
+before its tool call was known, or an accept grants more than the action shown, as a Codex
+permissions request does for the rest of the turn.
+
 ### Reusable dev credential
 
 Web development servers can accept a fixed `SUPATERM_DEV_AUTH_TOKEN` across worktrees and ports on
