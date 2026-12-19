@@ -26,6 +26,7 @@ import {
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   canAutoDismissUserInput,
+  canDismissUserInput,
   userInputAutoDismissAt,
   type ChatAttachment,
   linkOriginIsFenced,
@@ -13646,7 +13647,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "This question has already been answered.",
         });
       }
-      if (request.kind !== "user_input" || request.responseCapability.type !== "message") {
+      if (!canDismissUserInput(request)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -13660,6 +13661,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           threadId: command.threadId,
           requestId: command.requestId,
           decision: "cancel",
+          ...(request.responseCapability.type === "live" ? { answers: {} } : {}),
         },
         events,
         effects,

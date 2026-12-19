@@ -1677,6 +1677,9 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
   ]),
   createdAt: Schema.DateTimeUtc,
   resolvedAt: Schema.NullOr(Schema.DateTimeUtc),
+  questionExpiry: Schema.optionalKey(
+    Schema.Union([Schema.Literals(["never", "turnEnd"]), Schema.Struct({ atMs: Schema.Int })]),
+  ),
   autoDismissPaused: Schema.optionalKey(Schema.Boolean),
   decision: Schema.optional(ProviderApprovalDecision),
   feedback: Schema.optional(Schema.String),

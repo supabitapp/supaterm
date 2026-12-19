@@ -21,7 +21,11 @@ import {
 } from "./orchestrationV2Projection.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
-import { canAutoDismissUserInput, userInputAutoDismissAt } from "@supaterm/contracts";
+import {
+  canAutoDismissUserInput,
+  canDismissUserInput,
+  userInputAutoDismissAt,
+} from "@supaterm/contracts";
 import type { AtomCommandResult } from "./runtime.ts";
 import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
 import { mSource, msg } from "gt-i18n";
@@ -331,6 +335,7 @@ export interface ThreadPendingUserInput {
   readonly responseMode?: "message";
   readonly dismissible: boolean;
   readonly autoDismissAt?: string | null;
+  readonly expiresAtTurnEnd?: boolean;
 }
 
 export function questionAnswerModel(
@@ -518,7 +523,10 @@ export function derivePendingThreadRequests(
         ...(canAutoDismissUserInput(request)
           ? { autoDismissAt: autoDismissAt === null ? null : DateTime.formatIso(autoDismissAt) }
           : {}),
-        dismissible: item.responseMode === "message" || responseCapability === "message",
+        ...(request.questionExpiry === "turnEnd" && !request.autoDismissPaused
+          ? { expiresAtTurnEnd: true }
+          : {}),
+        dismissible: canDismissUserInput(request),
         ...(item.responseMode === "message" || responseCapability === "message"
           ? { responseMode: "message" as const }
           : {}),

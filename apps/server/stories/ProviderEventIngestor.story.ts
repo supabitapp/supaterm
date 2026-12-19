@@ -57,7 +57,7 @@ describe("Spec: Provider Event Ingestion", () => {
   });
 
   it.effect(
-    "cancels live approvals and questions at turn end and keeps message questions open",
+    "closes untouched async questions at turn end and keeps drafts and ordinary messages",
     () => {
       const t1 = Thread.ref("questions-at-turn-end");
       return story(
@@ -74,6 +74,20 @@ describe("Spec: Provider Event Ingestion", () => {
         Story.emit(Provider.approvalRequest(t1, { id: "approval" })),
         Story.emit(Provider.userInputRequest(t1, { id: "q-live" })),
         Story.emit(Provider.userInputRequest(t1, { id: "q-message", responseMode: "message" })),
+        Story.emit(
+          Provider.userInputRequest(t1, {
+            id: "q-async",
+            responseMode: "message",
+            expiry: { questionExpiry: "turnEnd" },
+          }),
+        ),
+        Story.emit(
+          Provider.userInputRequest(t1, {
+            id: "q-draft",
+            responseMode: "message",
+            expiry: { questionExpiry: "turnEnd", autoDismissPaused: true },
+          }),
+        ),
         Story.emit(Provider.turnCompleted(t1)),
         Story.runs(t1, ["completed"]),
         Story.projection(t1, (p) => {
@@ -88,6 +102,8 @@ describe("Spec: Provider Event Ingestion", () => {
           );
           assert.equal(status("q-live"), "cancelled");
           assert.equal(status("q-message"), "pending");
+          assert.equal(status("q-async"), "cancelled");
+          assert.equal(status("q-draft"), "pending");
         }),
         Story.when(Thread.markDone(t1)),
         Story.call(Provider.unloadThread, { threadId: t1 }),

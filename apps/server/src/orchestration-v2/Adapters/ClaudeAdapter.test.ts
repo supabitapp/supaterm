@@ -1793,8 +1793,10 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
 
   it.effect("dismisses an unanswered question without approving or choosing an option", () =>
     Effect.gen(function* () {
-      const h = yield* makeClaudeHarness();
-      yield* h.startTurn("Ask a question.");
+      const h = yield* makeClaudeHarness({
+        settings: { ...DEFAULT_CLAUDE_SETTINGS, unattendedQuestionTimeout: "5" },
+      });
+      yield* h.startTurn("Ask a question.", { createdBy: "agent", creationSource: "mcp" });
       const response = yield* h.claude
         .requestToolPermission({
           toolName: "AskUserQuestion",
@@ -1815,6 +1817,9 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
         })
         .pipe(Effect.forkScoped);
       const request = yield* h.harness.awaitRequest((r) => r.kind === "user_input");
+      assert.deepEqual(request.questionExpiry, {
+        atMs: DateTime.toEpochMillis(request.createdAt) + 300_000,
+      });
       yield* h.runtime.respondToRuntimeRequest({
         requestId: request.id,
         decision: "cancel",
@@ -1854,6 +1859,7 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
         })
         .pipe(Effect.forkScoped);
       const questionReq = yield* h.harness.awaitRequest((r) => r.kind === "user_input");
+      assert.equal(questionReq.questionExpiry, "never");
       yield* h.runtime.respondToRuntimeRequest({
         requestId: questionReq.id,
         answers: { [longQuestion]: ["Production", "Staging"] },

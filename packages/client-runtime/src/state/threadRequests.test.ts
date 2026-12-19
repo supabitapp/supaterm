@@ -255,13 +255,25 @@ describe("pending v2 questions", () => {
     const request = projection.runtimeRequests[0]!;
     const supported = {
       ...request,
+      questionExpiry: { atMs: Date.parse("2026-06-20T00:02:00.000Z") },
+      responseCapability: {
+        type: "live" as const,
+        providerSessionId: ProviderSessionId.make("session"),
+      },
       nativeRequestRef: {
-        driver: ProviderDriverKind.make("claudeAgent"),
+        driver: ProviderDriverKind.make("codex"),
         nativeId: "question",
         strength: "strong" as const,
       },
     };
     const active = { ...projection, runtimeRequests: [supported] };
+    expect(derivePendingThreadRequests(active).userInputs[0]?.dismissible).toBe(true);
+    expect(
+      derivePendingThreadRequests({
+        ...projection,
+        runtimeRequests: [{ ...request, questionExpiry: "turnEnd" }],
+      }).userInputs[0]?.expiresAtTurnEnd,
+    ).toBe(true);
     expect(derivePendingThreadRequests(active).userInputs[0]?.autoDismissAt).toBe(
       "2026-06-20T00:02:00.000Z",
     );

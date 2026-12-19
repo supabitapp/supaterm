@@ -638,9 +638,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       {inlineActions ? null : actions}
       {props.pendingUserInput.dismissible ? (
         <Button
-          label={gt`Dismiss without answering`}
+          label={gt`Skip`}
           tone="text"
-          disabled={isResponding}
+          disabled={isResponding || !props.canOperateThread}
           onPress={() => {
             cancelAutoAdvance();
             playDecisionHaptic(false);

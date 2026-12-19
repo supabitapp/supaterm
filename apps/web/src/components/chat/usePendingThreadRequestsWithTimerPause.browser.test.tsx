@@ -83,6 +83,7 @@ function projection(overrides: Partial<RuntimeRequest> = {}) {
     status: "pending",
     responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
     createdAt: askedAt,
+    questionExpiry: { atMs: DateTime.toEpochMillis(askedAt) + 120_000 },
     resolvedAt: null,
     ...overrides,
   };
@@ -195,9 +196,11 @@ describe("question countdown pause", () => {
     });
   });
 
-  it("pauses the countdown when the user chooses an option", async () => {
+  it("keeps an async question open when the user chooses an option", async () => {
     await using _test = await setupTest();
-    await render(projection());
+    await render(
+      projection({ questionExpiry: "turnEnd", responseCapability: { type: "message" } }),
+    );
     await chooseOption("confirm", "yes");
     await flushPause();
     expect(requests.activePendingDraftAnswers.confirm?.selectedOptionValues).toEqual(["yes"]);
@@ -219,7 +222,7 @@ describe("question countdown pause", () => {
 
   it("never pauses a question that has no countdown", async () => {
     await using _test = await setupTest();
-    await render(projection({ nativeRequestRef: null }));
+    await render(projection({ questionExpiry: "never" }));
     await typeAnswer("scope", "src");
     await chooseOption("confirm", "yes");
     await flushPause();

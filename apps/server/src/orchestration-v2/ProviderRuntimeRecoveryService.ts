@@ -1,6 +1,7 @@
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import {
   CommandId,
+  survivesProviderTurn,
   isProviderNativeSubagentThread,
   type OrchestrationV2DomainEvent,
   type ProviderThreadId,
@@ -305,7 +306,7 @@ export const make = Effect.gen(function* () {
       const messageRequests = pendingRequests.filter(
         (request) =>
           recoveredRequestIds.has(request.id) ||
-          (request.responseCapability.type === "message" &&
+          (survivesProviderTurn(request) &&
             (request.kind !== "user_input" ||
               questionItems.get(request.id)?.nodeId === request.nodeId)),
       );
@@ -663,7 +664,11 @@ export const make = Effect.gen(function* () {
           threadId: projection.thread.id,
           nodeId: question.nodeId,
           occurredAt: now,
-          payload: { ...question, responseCapability: { type: "message" } },
+          payload: {
+            ...question,
+            questionExpiry: "never",
+            responseCapability: { type: "message" },
+          },
         });
       }
       for (const request of requests) {
