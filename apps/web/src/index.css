@@ -1715,12 +1715,15 @@ code,
 
 /* Chat markdown rendering */
 
-.chat-markdown > :first-child {
-  margin-top: 0;
-}
-
-.chat-markdown > :last-child {
-  margin-bottom: 0;
+/* Secondary ink and hairlines come from the text color, not page tokens, so they
+   hold on the page, in the composer, and on a message surface of any theme. */
+:is(.chat-markdown, .composer-tiptap) {
+  --markdown-muted: color-mix(in srgb, currentcolor 80%, transparent);
+  --markdown-hairline: color-mix(
+    in srgb,
+    currentcolor calc(18% + var(--appearance-contrast-border-boost)),
+    transparent
+  );
 }
 
 .chat-markdown p,
@@ -1728,48 +1731,90 @@ code,
 .chat-markdown ol,
 .chat-markdown blockquote,
 .chat-markdown pre,
+.chat-markdown [data-markdown-alert],
 .chat-markdown .chat-markdown-table-container,
 .composer-tiptap ul,
-.composer-tiptap ol {
+.composer-tiptap ol,
+.composer-tiptap blockquote,
+.composer-tiptap hr {
   margin: 0.65rem 0;
+}
+
+/* Must follow the block margins, which tie on specificity. A message's first and last
+   block sit flush, and a quote or alert does not leak its inner margins. */
+.chat-markdown > :first-child,
+.chat-markdown :is(blockquote, [data-markdown-alert]) > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown > :last-child,
+.chat-markdown :is(blockquote, [data-markdown-alert]) > :last-child {
+  margin-bottom: 0;
 }
 
 .chat-markdown-math-display .katex-display {
   margin: 0;
 }
 
-:is(.chat-markdown, .composer-tiptap) h1,
-:is(.chat-markdown, .composer-tiptap) h2,
-:is(.chat-markdown, .composer-tiptap) h3,
-:is(.chat-markdown, .composer-tiptap) h4,
-:is(.chat-markdown, .composer-tiptap) h5,
-:is(.chat-markdown, .composer-tiptap) h6 {
-  margin: 1.25rem 0 0.5rem;
+:is(.chat-markdown, .composer-tiptap) :is(h1, h2, h3, h4, h5, h6) {
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.45;
   color: var(--contrast-foreground);
 }
 
 :is(.chat-markdown, .composer-tiptap) h1 {
-  font-size: 1.25rem;
+  margin: 1.2em 0 0.45em;
+  font-size: calc(20em / 14);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 :is(.chat-markdown, .composer-tiptap) h2 {
-  font-size: 1.125rem;
+  margin: 1.3em 0 0.47em;
+  font-size: calc(17em / 14);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 :is(.chat-markdown, .composer-tiptap) h3 {
-  font-size: 1rem;
+  margin: 1.35em 0 0.4em;
+  font-size: calc(15em / 14);
+  line-height: 1.4;
 }
 
-:is(.chat-markdown, .composer-tiptap) h4,
-:is(.chat-markdown, .composer-tiptap) h5,
-:is(.chat-markdown, .composer-tiptap) h6 {
-  font-size: 0.875rem;
+:is(.chat-markdown, .composer-tiptap) h4 {
+  margin: 1.15em 0 0.3em;
+}
+
+:is(.chat-markdown, .composer-tiptap) h5 {
+  margin: 1.25em 0 0.3em;
+  font-size: calc(13em / 14);
+  color: var(--markdown-muted);
 }
 
 :is(.chat-markdown, .composer-tiptap) h6 {
-  color: var(--contrast-muted-foreground);
+  margin: 1.35em 0 0.33em;
+  font-size: calc(12em / 14);
+  color: var(--markdown-muted);
+}
+
+/* Otherwise the next block's larger top margin wins the collapse and the heading's
+   or alert label's own gap never applies. */
+.chat-markdown :is(h1, h2, h3, h4, h5, h6, [data-markdown-alert-label]) + * {
+  margin-top: 0;
+}
+
+.chat-markdown.user-message-markdown :is(h1, h2, h3, h4) {
+  color: inherit;
+}
+
+/* A sent message never streams, so its lines can rebalance without words jumping. */
+.chat-markdown.user-message-markdown :is(h1, h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+}
+
+.chat-markdown.user-message-markdown :is(p, li) {
+  text-wrap: pretty;
 }
 
 :is(.chat-markdown, .composer-tiptap) ul {
@@ -1846,8 +1891,12 @@ code,
   margin-block: 0;
 }
 
-.composer-tiptap li::marker {
-  color: var(--contrast-muted-foreground);
+.chat-markdown li > :is(ul, ol) {
+  margin-block: 0.25rem 0;
+}
+
+:is(.chat-markdown, .composer-tiptap) li::marker {
+  color: var(--markdown-muted);
 }
 
 :is(.chat-markdown, .composer-tiptap) ul ul {
@@ -1972,24 +2021,25 @@ code,
   color: inherit;
 }
 
-.composer-tiptap blockquote {
-  margin: 0.65rem 0;
+.chat-markdown [data-markdown-alert-label] {
+  margin: 0 0 0.15rem;
 }
 
-/* Surface borders can blend into dark message bubbles; rules need a readable color. */
+:is(.chat-markdown, .composer-tiptap) hr {
+  border-color: var(--markdown-hairline);
+}
+
 .chat-markdown hr {
-  @variant dark {
-    border-color: var(--contrast-muted-foreground);
-  }
+  margin: 1.25rem 0;
 }
 
-.composer-tiptap hr {
-  margin: 0.65rem 0;
-  border-color: color-mix(
-    in srgb,
-    color-mix(in srgb, currentcolor 20%, transparent),
-    var(--foreground) var(--appearance-contrast-border-boost)
-  );
+.chat-markdown kbd {
+  border: 1px solid var(--markdown-hairline);
+  border-bottom-width: 2px;
+  border-radius: 0.3rem;
+  padding: 0.05em 0.4em;
+  font-family: var(--font-sans);
+  font-size: 0.85em;
 }
 
 /* Block spacing separates blocks, not the draft from the composer edge. A
@@ -2010,10 +2060,10 @@ code,
 
 .chat-markdown section[data-footnotes] {
   margin-top: 1.25rem;
-  border-top: 1px solid var(--contrast-border);
+  border-top: 1px solid var(--markdown-hairline);
   padding-top: 0.75rem;
-  color: var(--contrast-muted-foreground);
-  font-size: 0.75rem;
+  color: var(--markdown-muted);
+  font-size: calc(12em / 14);
 }
 
 .chat-markdown section[data-footnotes] ol {
@@ -2170,14 +2220,14 @@ code,
   border-collapse: collapse;
   overflow-wrap: normal;
   word-break: normal;
-  /* One step under 15px prose. */
-  font-size: 0.875rem;
+  font-size: calc(13em / 14);
 }
 
 /* Top-aligned so wrapped rows share a first line, and the outer columns sit
    flush with the surrounding prose. */
 .chat-markdown th,
 .chat-markdown td {
+  border-bottom: 1px solid var(--markdown-hairline);
   padding: 0.45rem 0.75rem;
   text-wrap: pretty;
   text-align: start;
@@ -2193,13 +2243,8 @@ code,
 }
 
 .chat-markdown thead th {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
-  padding-block: 0.55rem;
-  font-weight: 600;
-}
-
-.chat-markdown tbody td {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+  font-weight: 500;
+  color: var(--markdown-muted);
 }
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
