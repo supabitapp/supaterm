@@ -1,6 +1,14 @@
 import * as DateTime from "effect/DateTime";
 import type { OrchestrationV2RuntimeRequest } from "./orchestrationV2.ts";
 
+export function questionExpiryFields(
+  questionExpiry: NonNullable<OrchestrationV2RuntimeRequest["questionExpiry"]>,
+) {
+  return questionExpiry === "never"
+    ? { questionExpiry, autoDismissPaused: true }
+    : { questionExpiry };
+}
+
 export function survivesProviderTurn(request: OrchestrationV2RuntimeRequest): boolean {
   return (
     request.responseCapability.type === "message" &&

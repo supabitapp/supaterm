@@ -595,7 +595,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     props.onChangeCustomAnswer(requestId, question.id, value)
                   }
                   onInputFocusChange={props.onInputFocusChange}
-                  onStartDictation={() => props.onPauseTimer(requestId)}
+                  onStartAnswer={() => props.onPauseTimer(requestId)}
                 />
               ) : null}
             </>

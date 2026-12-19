@@ -123,6 +123,7 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
     setThreadError,
   });
 
+  const pauseOnAttachment = useStableCallback(pauseActiveQuestionTimer);
   const onSelectActivePendingUserInputOption = useStableCallback(
     (questionId: string, optionValue: string) => {
       pauseActiveQuestionTimer();
@@ -149,6 +150,12 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
 
   return {
     ...requests,
+    onQuestionAttachment:
+      questionTimerPermission &&
+      supportsQuestionAutoDismiss &&
+      activePendingUserInput?.pausesOnInteraction
+        ? pauseOnAttachment
+        : undefined,
     supportsQuestionAutoDismiss,
     onSelectActivePendingUserInputOption,
     onChangeActivePendingUserInputCustomAnswer,

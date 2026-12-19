@@ -16,6 +16,10 @@ import { act, render as renderUi, type Screen } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DraftId } from "../../composerDraftStore";
+import {
+  changeQuestionAttachmentPreparation,
+  questionAttachmentDraftId,
+} from "../../questionAttachments";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
 import { usePendingThreadRequestsWithTimerPause } from "./usePendingThreadRequestsWithTimerPause";
@@ -149,6 +153,7 @@ function Probe({ serverProjection }: { serverProjection: OrchestrationV2ThreadPr
     environmentId,
     activeThreadId: threadId,
     activePendingUserInput: current.activePendingUserInput,
+    onQuestionAttachment: current.onQuestionAttachment,
     supportsQuestionAttachments: false,
   });
   useLayoutEffect(() => {
@@ -205,6 +210,21 @@ describe("question countdown pause", () => {
     await flushPause();
     expect(requests.activePendingDraftAnswers.confirm?.selectedOptionValues).toEqual(["yes"]);
     expect(state.pause).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an async question open while an attachment-only reply is preparing", async () => {
+    await using _test = await setupTest();
+    await render(
+      projection({ questionExpiry: "turnEnd", responseCapability: { type: "message" } }),
+    );
+    const key = questionAttachmentDraftId(environmentId, threadId, requestId, "scope");
+    try {
+      await act(() => changeQuestionAttachmentPreparation(key, 1));
+      await flushPause();
+      expect(state.pause).toHaveBeenCalledOnce();
+    } finally {
+      await act(() => changeQuestionAttachmentPreparation(key, -1));
+    }
   });
 
   it("keeps the countdown running for edits that change no answer", async () => {

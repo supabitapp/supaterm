@@ -144,6 +144,7 @@ import {
   type OrchestrationV2WebSearchResult,
   type ProviderApprovalDecision,
   ProviderMcpSignInError,
+  questionExpiryFields,
   type ProviderApprovalOption,
   type ProviderApprovalPushHooks,
   ProviderDriverKind,
@@ -10885,7 +10886,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const timeout = adapterOptions.settings.unattendedQuestionTimeout ?? "never";
           const questionExpiry =
             timeout !== "never" &&
-            (message.scheduledTaskId !== undefined || message.createdBy === "agent")
+            (message.scheduledTaskId !== undefined ||
+              (message.createdBy === "agent" && message.creationSource !== "server"))
               ? {
                   atMs: DateTime.toEpochMillis(
                     DateTime.add(createdAt, { minutes: Number(timeout) }),
@@ -10896,7 +10898,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             id: requestId,
             nodeId,
             providerTurnId: input.context.providerTurnId,
-            ...(input.requestKind === "user_input" ? { questionExpiry } : {}),
+            ...(input.requestKind === "user_input" ? questionExpiryFields(questionExpiry) : {}),
             nativeRequestRef: {
               driver: CLAUDE_PROVIDER,
               nativeId: input.nativeRequestId,

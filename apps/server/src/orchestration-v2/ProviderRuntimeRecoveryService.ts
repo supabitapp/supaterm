@@ -2,6 +2,7 @@ import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import {
   CommandId,
   survivesProviderTurn,
+  questionExpiryFields,
   isProviderNativeSubagentThread,
   type OrchestrationV2DomainEvent,
   type ProviderThreadId,
@@ -666,7 +667,7 @@ export const make = Effect.gen(function* () {
           occurredAt: now,
           payload: {
             ...question,
-            questionExpiry: "never",
+            ...questionExpiryFields("never"),
             responseCapability: { type: "message" },
           },
         });

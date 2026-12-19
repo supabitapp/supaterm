@@ -56,6 +56,7 @@ import {
   parseGoalCommand,
   ProviderDriverKind,
   ProviderMcpSignInError,
+  questionExpiryFields,
   ProviderSetupError,
   type ServerProviderCompatibilityAdvisory,
   type ServerProviderModel,
@@ -5627,12 +5628,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             },
             kind: "user_input",
             status: "pending",
-            questionExpiry:
+            ...questionExpiryFields(
               input.responseMode === "message"
                 ? "turnEnd"
                 : input.responseMode === "blocking"
                   ? "never"
                   : { atMs: DateTime.toEpochMillis(DateTime.add(createdAt, { minutes: 2 })) },
+            ),
             responseCapability:
               input.responseMode === "message"
                 ? { type: "message" }

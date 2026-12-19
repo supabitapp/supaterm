@@ -13,14 +13,27 @@ describe("Spec: Server Restart Continuation & Recovery", () => {
   });
 
   it.effect(
-    "cancels an interrupted turn on startup and automatically continues it when enabled",
+    "continues an interrupted turn on startup after closing its unanswered async question",
     () => {
       const t1 = Thread.ref("restart-auto");
       return autoContinueStory(
         Story.runningTurn(t1, "refactor parser"),
+        Story.emit(
+          Provider.userInputRequest(t1, {
+            id: "async-question",
+            responseMode: "message",
+            expiry: { questionExpiry: "turnEnd" },
+          }),
+        ),
 
         Story.reconcile("startup"),
         Story.turnStarts(t1),
+        Story.projection(t1, (p) => {
+          assert.equal(
+            p.runtimeRequests.find((req) => req.id === "async-question")?.status,
+            "expired",
+          );
+        }),
         Story.emit(Provider.turnCompleted(t1)),
 
         Story.runs(t1, ["cancelled", "completed"]),

@@ -1835,8 +1835,10 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
 
   it.effect("handles AskUserQuestion and SDK resume dialog in Full access", () =>
     Effect.gen(function* () {
-      const h = yield* makeClaudeHarness();
-      const turn = yield* h.startTurn("continue");
+      const h = yield* makeClaudeHarness({
+        settings: { ...DEFAULT_CLAUDE_SETTINGS, unattendedQuestionTimeout: "5" },
+      });
+      const turn = yield* h.startTurn("continue", { createdBy: "agent", creationSource: "server" });
 
       const longQuestion = `Choose a deployment target: ${"region ".repeat(80)}`;
       const questionResult = yield* h.claude
@@ -1860,6 +1862,7 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
         .pipe(Effect.forkScoped);
       const questionReq = yield* h.harness.awaitRequest((r) => r.kind === "user_input");
       assert.equal(questionReq.questionExpiry, "never");
+      assert.isTrue(questionReq.autoDismissPaused);
       yield* h.runtime.respondToRuntimeRequest({
         requestId: questionReq.id,
         answers: { [longQuestion]: ["Production", "Staging"] },
