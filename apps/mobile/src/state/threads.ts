@@ -38,7 +38,6 @@ export const olderDoneThreads = createOlderDoneThreadAtoms(
 const directThreadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
-  environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
 );
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({

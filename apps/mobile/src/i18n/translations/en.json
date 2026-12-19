@@ -12315,5 +12315,27 @@
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Open threads at your last message",
   "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end.",
-  "7ea4418c69b344ce": "Options"
+  "7ea4418c69b344ce": "Options",
+  "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " of ", ["total"], " agent working"],
+        "other": [["live"], " of ", ["total"], " agents working"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent done"],
+        "other": [["count"], " agents done"]
+      }
+    ]
+  ]
 }

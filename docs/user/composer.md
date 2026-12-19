@@ -138,6 +138,8 @@ When a turn ends with commands, monitors, or subagents still running, a line at 
 
 Type `/` at the start of a message for commands, or `$` anywhere for skills from the selected environment and provider. Later in a message, `/` suggests skills too, so paths like `/tmp` stay as typed unless you pick a suggestion.
 
+Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
+
 - Skills also appear in the `/` menu unless you turn off **Settings → Chat → Show skills in slash menu**.
 - `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens to prepare a summary. Codex requires remote compaction v2 and picks up changes on the next turn. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.

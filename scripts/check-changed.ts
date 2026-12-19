@@ -454,6 +454,10 @@ const steps = [
     name: `graphql (${dir})`,
     args: ["run", "--filter", `./${dir}`, "generate", "--check"],
   })),
+  (affected.includes("@supaterm/shared") || files.includes("scripts/generate-html-render.ts")) && {
+    name: "HTML preview assets",
+    args: ["run", "html-render:generate", "--check"],
+  },
   iconInputs && { name: "icon inputs", args: ["run", "icons:check-inputs"] },
   runI18n && { name: "i18n", args: ["run", "i18n:check"] },
   affected.includes("@supaterm/marketing") && {

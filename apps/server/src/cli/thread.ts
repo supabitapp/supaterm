@@ -2,6 +2,7 @@ import {
   ModelSelection,
   NonNegativeInt,
   OrchestratorMcpThreadListResult,
+  OrchestratorMcpThreadPullRequest,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
   OrchestratorMcpThreadWaitResult,
@@ -25,6 +26,7 @@ import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
+import * as Struct from "effect/Struct";
 import { Argument, Command, Flag } from "effect/cli";
 
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
@@ -36,6 +38,7 @@ import {
   ServerToolsErrors,
   withServerTools,
 } from "./serverTools.ts";
+import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
 
 /**
  * Short enough that a run which stops to ask the user something is noticed
@@ -98,7 +101,7 @@ const ThreadCliError = Schema.Union([
 const reportThreadErrors = reportExpectedErrors(Schema.is(ThreadCliError));
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-const printJson = (value: unknown) => Console.log(encodeJson(value));
+export const printJson = (value: unknown) => Console.log(encodeJson(value));
 
 const ThreadLaunchResult = Schema.Struct({
   threadId: ThreadId,
@@ -122,6 +125,41 @@ const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (argum
     return yield* new ThreadUsageError({ detail: "The message is empty." });
   }
   return text;
+});
+
+const ThreadPullRequestPage = Schema.Struct({
+  pullRequests: Schema.Array(
+    OrchestratorMcpThreadPullRequest.mapFields(Struct.omit(["watchStartedAt"])),
+  ),
+  nextCursor: Schema.NullOr(Schema.String),
+});
+
+/** Thread results preview at most 5 open pull requests; --json prints every linked one. */
+const withAllPullRequests = Effect.fn("cli.thread.withAllPullRequests")(function* <
+  T extends Pick<OrchestratorMcpThreadListItem, "threadId" | "pullRequests" | "pullRequestCount">,
+>(tools: ServerTools, thread: T) {
+  const preview = thread.pullRequests ?? [];
+  if ((thread.pullRequestCount ?? 0) <= preview.length) return thread;
+  const linked: Array<(typeof ThreadPullRequestPage.Type)["pullRequests"][number]> = [];
+  let cursor: string | null = null;
+  do {
+    const page: typeof ThreadPullRequestPage.Type = yield* tools.call(
+      "list_thread_pull_requests",
+      { threadId: thread.threadId, ...(cursor === null ? {} : { cursor }) },
+      ThreadPullRequestPage,
+    );
+    linked.push(...page.pullRequests);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  const keyOf = (pr: { host: string; repository: string; number: number }) =>
+    `${pr.host}/${pr.repository}#${pr.number}`;
+  const previewByKey = new Map(preview.map((pr) => [keyOf(pr), pr]));
+  return {
+    ...thread,
+    pullRequests: linked.map(
+      (pr) => previewByKey.get(keyOf(pr)) ?? { ...pr, watchStartedAt: null },
+    ),
+  };
 });
 
 /** Every item on a timeline view, oldest first. */
@@ -471,8 +509,6 @@ const finishRun = Effect.fn("cli.thread.finishRun")(function* (
   }
 });
 
-const titleGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
 const titleFromMessage = (message: string) => {
   const firstLine =
     message
@@ -483,7 +519,7 @@ const titleFromMessage = (message: string) => {
   const kept: string[] = [];
   let length = 0;
   let next = "";
-  for (const { segment } of titleGraphemes.segment(firstLine)) {
+  for (const { segment } of graphemeSegmenter().segment(firstLine)) {
     if (length + segment.length > TITLE_MAX_CHARS - 1) {
       next = segment;
       break;
@@ -646,7 +682,9 @@ const threadListCommand = Command.make("list", {
           cursor = page.nextCursor;
         }
         if (flags.json) {
-          return yield* printJson(threads);
+          return yield* printJson(
+            yield* Effect.forEach(threads, (thread) => withAllPullRequests(tools, thread)),
+          );
         }
         for (const thread of threads) {
           const status = thread.waitingForInput === true ? "needs input" : thread.status;
@@ -920,7 +958,11 @@ const threadShowCommand = Command.make("show", {
           );
           const error = yield* latestRunError(tools, thread);
           if (flags.json) {
-            return yield* printJson({ thread, messages, error });
+            return yield* printJson({
+              thread: yield* withAllPullRequests(tools, thread),
+              messages,
+              error,
+            });
           }
           yield* Console.log(thread.title);
           yield* Console.log(

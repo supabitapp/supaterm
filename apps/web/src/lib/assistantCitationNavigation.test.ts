@@ -25,6 +25,7 @@ import {
   revealSideChatCitation,
   selectAssistantCitationHref,
   selectAssistantCitationKey,
+  sideChatParentId,
 } from "./assistantCitationNavigation";
 
 const citation: AssistantCitation = {
@@ -96,7 +97,9 @@ describe("assistant citation navigation", () => {
   it("opens a side chat citation on its parent thread with the side chat beside it", async () => {
     resetPanes();
     const router = createCitationRouter("/environment-one/thread-parent");
-    await router.navigate(assistantCitationNavigation(sideChatCitation, sideChatShell));
+    await router.navigate(
+      assistantCitationNavigation(sideChatCitation, sideChatParentId(sideChatShell)),
+    );
     expect(router.state.location.pathname).toBe("/environment-one/thread-parent");
     await revealAtRoute(router);
 
@@ -112,7 +115,9 @@ describe("assistant citation navigation", () => {
   it("shows the quote on the side chat's own route without room beside its parent", async () => {
     resetPanes();
     const router = createCitationRouter("/environment-one/thread-parent");
-    await router.navigate(assistantCitationNavigation(sideChatCitation, sideChatShell));
+    await router.navigate(
+      assistantCitationNavigation(sideChatCitation, sideChatParentId(sideChatShell)),
+    );
     const activation = router.state.location.state.assistantCitationActivation;
     await revealAtRoute(router, sideChatCitation.threadId, { width: 600, height: 900 });
 
@@ -124,9 +129,9 @@ describe("assistant citation navigation", () => {
   it("keeps quotes from forks on their own thread", () => {
     const forkShell = { lineage: { ...sideChatShell.lineage, sideChat: false } };
 
-    expect(assistantCitationNavigation(sideChatCitation, forkShell).params.threadId).toBe(
-      sideChatCitation.threadId,
-    );
+    expect(
+      assistantCitationNavigation(sideChatCitation, sideChatParentId(forkShell)).params.threadId,
+    ).toBe(sideChatCitation.threadId);
   });
 });
 

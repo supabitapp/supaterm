@@ -8,7 +8,6 @@ import {
   TurnItemId,
 } from "@supaterm/contracts";
 import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
-import { searchableMessageSegments } from "@supaterm/shared/threadFindText";
 import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
@@ -101,13 +100,19 @@ function textKey(
   });
 }
 
+type ThreadFindTextModule = typeof import("@supaterm/shared/threadFindText");
+
+// The Markdown pipeline is a large import graph that most boots never search.
+const loadThreadFindText = Effect.promise(() => import("@supaterm/shared/threadFindText"));
+
 function parseText(
+  threadFindText: ThreadFindTextModule,
   key: TextKey,
   windowsDrivePaths: boolean,
   homeDirectory: string,
 ): readonly string[] {
   return (
-    searchableMessageSegments(
+    threadFindText.searchableMessageSegments(
       {
         role: key.role,
         text: key.text,
@@ -350,7 +355,9 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
     Cache.make({
       capacity,
       lookup: (key: TextKey) =>
-        Effect.map(windowsDrivePaths, (drivePaths) => parseText(key, drivePaths, homeDirectory)),
+        Effect.zipWith(windowsDrivePaths, loadThreadFindText, (drivePaths, threadFindText) =>
+          parseText(threadFindText, key, drivePaths, homeDirectory),
+        ),
     });
   // Text keys are message content, so entries never go stale. Cache TTL only expires on access
   // and would keep the last searched threads forever. Each search borrows this for its whole

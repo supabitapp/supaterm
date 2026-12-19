@@ -17,13 +17,19 @@ import {
   EMPTY_THREAD_HISTORY_META,
   type EnvironmentThreadStatus,
   type ThreadHistoryMeta,
+  type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
 import {
   arrayElementsEqual,
   parseThreadKey,
   threadKey,
 } from "@supaterm/client-runtime/state/entities";
-import type { RepositoryIdentity, ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts";
+import type {
+  RepositoryIdentity,
+  ScopedProjectRef,
+  ScopedThreadRef,
+  ThreadIssueLink,
+} from "@supaterm/contracts";
 import type {
   EnvironmentId,
   NodeId,
@@ -44,11 +50,17 @@ import {
   allEnvironmentProjectSnapshotsReadyAtom,
   allEnvironmentShellsBootstrappedAtom,
 } from "./shell";
-import { environmentThreadDetails, environmentThreadShells, sidebarThreadShells } from "./threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  sidebarThreadShells,
+  threadFamilies,
+} from "./threads";
 import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import { msg } from "gt-react";
 import { translatableError } from "@supaterm/client-runtime/errors";
 import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";
+import * as Equal from "effect/Equal";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
 const EMPTY_VISIBLE_TURN_ITEMS: ReadonlyArray<OrchestrationV2ProjectedTurnItem> = Object.freeze([]);
@@ -87,7 +99,7 @@ const EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM = Atom.make<string | null>(null).pipe(
 const EMPTY_LAST_VISITED_AT_ATOM = Atom.make<DateTime.Utc | null>(null).pipe(
   Atom.withLabel("web-thread-last-visited:empty"),
 );
-const EMPTY_THREAD_ERROR_ATOM = Atom.make<string | null>(null).pipe(
+const EMPTY_THREAD_ERROR_ATOM = Atom.make<ThreadSyncError | null>(null).pipe(
   Atom.withLabel("web-thread-error:empty"),
 );
 const EMPTY_UPDATED_AT_ATOM = Atom.make<DateTime.Utc | null>(null).pipe(
@@ -270,11 +282,38 @@ export function useQuietThreadShell(ref: ScopedThreadRef | null): EnvironmentThr
   );
 }
 
+/** One field of the quiet shell; re-renders only when the selected value changes. */
+export function useQuietThreadShellSelector<A>(
+  ref: ScopedThreadRef | null,
+  select: (shell: EnvironmentThreadShell | null) => A,
+): A {
+  return useAtomValue(
+    ref === null ? EMPTY_THREAD_SHELL_ATOM : environmentThreadShells.quietThreadShellAtom(ref),
+    select,
+  );
+}
+
 /** The thread's `{ projectId, worktreePath }`, holding through non-workspace shell changes. */
 export function useThreadWorkspace(ref: ScopedThreadRef | null) {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_WORKSPACE_ATOM : environmentThreadShells.threadWorkspaceAtom(ref),
   );
+}
+
+const EMPTY_THREAD_ISSUES: ReadonlyArray<ThreadIssueLink> = Object.freeze([]);
+
+// Shell rebuilds can hand back an equal `issues` in a new array, so compare structurally.
+const threadIssueLinksAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) =>
+      get(environmentThreadShells.quietThreadShellAtom(parseThreadKey(key)))?.issues ??
+      EMPTY_THREAD_ISSUES,
+  ).pipe(Atom.withEquality(Equal.equals), Atom.withLabel(`web-thread-issue-links:${key}`)),
+);
+
+/** The thread's linked issues, holding through shell changes that leave them alone. */
+export function useThreadIssueLinks(ref: ScopedThreadRef): ReadonlyArray<ThreadIssueLink> {
+  return useAtomValue(threadIssueLinksAtom(threadKey(ref)));
 }
 
 export function useChildThreadInputs(ref: ScopedThreadRef | null) {
@@ -336,7 +375,7 @@ export function useThreadStatus(ref: ScopedThreadRef | null): EnvironmentThreadS
   );
 }
 
-export function useThreadError(ref: ScopedThreadRef | null): string | null {
+export function useThreadError(ref: ScopedThreadRef | null): ThreadSyncError | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_ERROR_ATOM : environmentThreadDetails.errorAtom(ref),
   );
@@ -472,6 +511,13 @@ export function readThreadTurnItems(ref: ScopedThreadRef) {
   return (
     appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection
       .visibleTurnItems ?? []
+  );
+}
+
+/** An environment's thread shells with `threadId`'s family, which the shell can leave out. */
+export function readEnvironmentThreadsWithFamily(environmentId: EnvironmentId, threadId: ThreadId) {
+  return threadFamilies.readWithFamily(appAtomRegistry, environmentId, threadId, () =>
+    appAtomRegistry.get(environmentThreadShells.environmentThreadsAtom(environmentId)),
   );
 }
 

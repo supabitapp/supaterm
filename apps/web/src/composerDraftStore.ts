@@ -1481,6 +1481,17 @@ function queuedRunEditThreadRef(draftId: string): ScopedThreadRef | null {
   return parseScopedThreadKey(rest.slice(0, rest.lastIndexOf(":")));
 }
 
+export function questionAttachmentDraftEnvironmentPrefix(environmentId: EnvironmentId): string {
+  return `${encodeURIComponent(JSON.stringify(environmentId))}:question-`;
+}
+
+function draftKeyBelongsToEnvironment(draftKey: string, environmentId: EnvironmentId): boolean {
+  return (
+    (queuedRunEditThreadRef(draftKey) ?? parseScopedThreadKey(draftKey))?.environmentId ===
+      environmentId || draftKey.startsWith(questionAttachmentDraftEnvironmentPrefix(environmentId))
+  );
+}
+
 function resolveComposerThreadId(
   state: ComposerThreadLookupState,
   target: ComposerThreadTarget,
@@ -4112,8 +4123,7 @@ export function clearComposerDraftsEnvironment(environmentId: EnvironmentId): vo
       }
     }
     for (const threadKey of Object.keys(state.draftsByThreadKey)) {
-      const ref = queuedRunEditThreadRef(threadKey) ?? parseScopedThreadKey(threadKey);
-      if (ref?.environmentId === environmentId) {
+      if (draftKeyBelongsToEnvironment(threadKey, environmentId)) {
         removedThreadKeys.add(threadKey);
       }
     }
@@ -4168,9 +4178,7 @@ export function clearComposerDraftsEnvironment(environmentId: EnvironmentId): vo
   // Undo history can outlive its store row (an emptied draft has none), so match keys directly.
   clearComposerDraftHistoryWhere(
     (draftKey) =>
-      removedThreadKeys.has(draftKey) ||
-      (queuedRunEditThreadRef(draftKey) ?? parseScopedThreadKey(draftKey))?.environmentId ===
-        environmentId,
+      removedThreadKeys.has(draftKey) || draftKeyBelongsToEnvironment(draftKey, environmentId),
   );
   composerDebouncedStorage.flush();
 }

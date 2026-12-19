@@ -56,6 +56,7 @@ interface PeerCall<S> {
   readonly tool: string;
   readonly arguments: Record<string, unknown>;
   readonly limits: PeerCallLimits;
+  readonly questionCursor?: string | undefined;
   /** The thread here the call is made for, sent as `Supaterm-Sender-Thread`. */
   readonly sender?: OrchestrationV2LinkedSender;
   /** Sends only under the link made then, as `PeerLinks.resolve` does. */
@@ -302,6 +303,9 @@ const make = Effect.gen(function* () {
           {
             ...limitHeader,
             ...senderHeader,
+            ...(input.questionCursor === undefined
+              ? {}
+              : { [McpInvocationContext.QUESTION_CURSOR_HEADER]: input.questionCursor }),
             ...labelHeader,
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,

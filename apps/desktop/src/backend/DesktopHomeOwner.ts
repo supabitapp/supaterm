@@ -221,18 +221,25 @@ export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable
   return true;
 });
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
+/**
+ * For a home whose owner is unknown. `baseDir` is the Supaterm home itself (not its `userdata`), or null
+ * when the backend's home is not known here, as for a WSL distro without an absolute SUPATERM_HOME.
+ */
+export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
+  `Another Supaterm server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`supaterm update\`. If the older launcher cannot update, run \`supaterm service uninstall\` and optionally reinstall with \`supaterm service install\` from a current CLI. Use \`npx supaterm@latest\` if \`supaterm\` is missing or outdated, and pass ${baseDir === null ? "`--base-dir` with the service's Supaterm home" : `\`--base-dir "${baseDir}"\``} to each command. Then reopen Supaterm. You can also set a separate SUPATERM_HOME and pair with the running server.`;
+
+/** `baseDir` is the Supaterm home itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string =>
   Option.match(owner, {
-    onNone: () =>
-      "Another Supaterm server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `supaterm update`. If the older launcher cannot update, run `supaterm service uninstall` and optionally reinstall with `supaterm service install` from a current CLI. Use `npx supaterm@latest` if `supaterm` is missing or outdated, and pass `--base-dir` with the service's Supaterm home to each command. Then reopen Supaterm. You can also set a separate SUPATERM_HOME and pair with the running server.",
+    onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
       const kind = owner.serviceManaged
         ? "The Supaterm background service"
         : "Another Supaterm server (for example `supaterm serve`, or one started over SSH)";
       const version = owner.serverVersion ? `, version ${owner.serverVersion}` : "";
       const stop = owner.serviceManaged
-        ? "Stop it with `supaterm service uninstall`, passing `--base-dir` with this Supaterm home"
-        : "If a Supaterm app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server";
-      return `${kind} is using this Supaterm home (PID ${owner.pid}, port ${owner.port}${version}). ${stop}, and reopen Supaterm. You can also set a separate SUPATERM_HOME and pair with the running server.`;
+        ? `Stop it with \`supaterm service uninstall --base-dir "${baseDir}"\``
+        : "If a Supaterm app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server,";
+      return `${kind} is using this Supaterm home (PID ${owner.pid}, port ${owner.port}${version}). ${stop} and reopen Supaterm. You can also set a separate SUPATERM_HOME and pair with the running server.`;
     },
   });

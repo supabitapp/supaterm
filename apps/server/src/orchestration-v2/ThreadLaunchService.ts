@@ -747,11 +747,10 @@ const make = Effect.gen(function* () {
       ) =>
         branchNamingChoiceOf(settings.branchNamingMode, settings.branchNamePrefixFromRepository) ===
         "repository"
-          ? repositoryIdentities
-              .resolve(project.workspaceRoot)
-              .pipe(
-                Effect.map((identity) => repositoryBranchPrefix(identity, project.workspaceRoot)),
-              )
+          ? repositoryIdentities.resolve(project.workspaceRoot).pipe(
+              Effect.orElseSucceed(() => null),
+              Effect.map((identity) => repositoryBranchPrefix(identity, project.workspaceRoot)),
+            )
           : Effect.succeed(settings.branchNamePrefix);
       const generateBranchNameFor = Effect.fn("ThreadLaunchService.generateBranchNameFor")(
         function* (cwd: string, message: ThreadLaunchInitialMessage) {

@@ -1,28 +1,179 @@
-import { orderItemsByPreferredIds, sortSidebarProjectGroups } from "../components/Sidebar.logic";
+import { useAtomValue } from "@effect/atom-react";
 import {
   getProjectOrderKey,
   selectProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
-import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
-import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import {
-  useDelegatedUnderParent,
-  useProjects,
-  useQuietSidebarThreadShells,
-} from "../state/entities";
+  getThreadSortTimestamp,
+  toSortableTimestamp,
+} from "@supaterm/client-runtime/state/thread-sort";
+import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@supaterm/contracts";
+import type { SidebarProjectSortOrder } from "@supaterm/contracts/settings";
+import { Atom } from "effect/reactivity";
+import { useMessages } from "gt-react";
+
+import {
+  filterSidebarV2VisibleThreads,
+  orderItemsByPreferredIds,
+} from "../components/Sidebar.logic";
+import { ALL_SIDEBAR_SCOPE, buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
+import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
+import { useProjects } from "../state/entities";
+import { environmentProjects } from "../state/projects";
+import { environmentThreadShells, sidebarThreadShells } from "../state/threads";
 import { useUiStateStore } from "../uiStateStore";
 import { useClientSettings } from "./useSettings";
-import { useMessages } from "gt-react";
+
+interface ProjectSortRankEntry {
+  readonly physicalProjectKey: string;
+  readonly threadRank: number | null;
+  readonly fallbackRank: number;
+}
+
+type ProjectSortRanks = ReadonlyArray<ProjectSortRankEntry>;
+
+const EMPTY_PROJECT_SORT_RANKS_ATOM = Atom.make<ProjectSortRanks>([]);
+
+function sameProjectSortRanks(previous: ProjectSortRanks, next: ProjectSortRanks): boolean {
+  if (previous === next) return true;
+  if (previous.length !== next.length) return false;
+  for (let index = 0; index < previous.length; index += 1) {
+    const left = previous[index]!;
+    const right = next[index]!;
+    if (
+      left.physicalProjectKey !== right.physicalProjectKey ||
+      left.threadRank !== right.threadRank ||
+      left.fallbackRank !== right.fallbackRank
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Project lists only depend on relative timestamp order, so ranking prevents non-reordering thread updates from re-rendering consumers.
+const projectSortRanksAtomFamily = Atom.family(
+  (key: `${Exclude<SidebarProjectSortOrder, "manual">}:${"visible" | "all"}`) => {
+    const [sortOrder, scope] = key.split(":") as [
+      Exclude<SidebarProjectSortOrder, "manual">,
+      "visible" | "all",
+    ];
+    return Atom.make((get): ProjectSortRanks => {
+      const projects = get(environmentProjects.projectsAtom);
+      const fallbackTimestampByKey = new Map<string, number>();
+      const finiteTimestamps = new Set<number>();
+      for (const project of projects) {
+        const projectKey = `${project.environmentId}\0${project.id}`;
+        const fallback =
+          (sortOrder === "created_at"
+            ? toSortableTimestamp(project.createdAt)
+            : toSortableTimestamp(project.updatedAt ?? project.createdAt)) ??
+          Number.NEGATIVE_INFINITY;
+        fallbackTimestampByKey.set(projectKey, fallback);
+        if (Number.isFinite(fallback)) finiteTimestamps.add(fallback);
+      }
+
+      const threads =
+        scope === "visible"
+          ? filterSidebarV2VisibleThreads(
+              get(sidebarThreadShells.quietThreadShellsAtom),
+              ALL_SIDEBAR_SCOPE,
+              get(environmentThreadShells.delegatedUnderParentAtom),
+            )
+          : get(environmentThreadShells.quietThreadShellsAtom);
+
+      const maxThreadTimestampByKey = new Map<string, number>();
+      for (const thread of threads) {
+        if (thread.archivedAt !== null) continue;
+        const projectKey = `${thread.environmentId}\0${thread.projectId}`;
+        if (!fallbackTimestampByKey.has(projectKey)) continue;
+        const timestamp = getThreadSortTimestamp(thread, sortOrder);
+        const existing = maxThreadTimestampByKey.get(projectKey);
+        if (existing === undefined || timestamp > existing) {
+          maxThreadTimestampByKey.set(projectKey, timestamp);
+        }
+      }
+      for (const timestamp of maxThreadTimestampByKey.values()) {
+        if (Number.isFinite(timestamp)) finiteTimestamps.add(timestamp);
+      }
+
+      const sortedTimestamps = [...finiteTimestamps].toSorted((a, b) => a - b);
+      const rankByTimestamp = new Map<number, number>();
+      for (let index = 0; index < sortedTimestamps.length; index += 1) {
+        rankByTimestamp.set(sortedTimestamps[index]!, index);
+      }
+      const toRank = (timestamp: number) =>
+        Number.isFinite(timestamp) ? (rankByTimestamp.get(timestamp) ?? -1) : -1;
+
+      const ranks: Array<ProjectSortRankEntry> = [];
+      for (const [physicalProjectKey, fallback] of fallbackTimestampByKey) {
+        const threadTimestamp = maxThreadTimestampByKey.get(physicalProjectKey);
+        ranks.push({
+          physicalProjectKey,
+          threadRank: threadTimestamp === undefined ? null : toRank(threadTimestamp),
+          fallbackRank: toRank(fallback),
+        });
+      }
+      return ranks;
+    }).pipe(Atom.withEquality(sameProjectSortRanks));
+  },
+);
+
+export function useProjectSortRanks(
+  sortOrder: SidebarProjectSortOrder,
+  scope: "visible" | "all",
+): ProjectSortRanks {
+  return useAtomValue(
+    sortOrder === "manual"
+      ? EMPTY_PROJECT_SORT_RANKS_ATOM
+      : projectSortRanksAtomFamily(`${sortOrder}:${scope}`),
+  );
+}
+
+export function sortLogicalProjectsByRanks<
+  TProject extends {
+    readonly environmentId: EnvironmentId;
+    readonly id: ProjectId;
+    readonly title: string;
+    readonly projectKey: string;
+    readonly memberProjectRefs: ReadonlyArray<ScopedProjectRef>;
+  },
+>(projects: readonly TProject[], ranks: ProjectSortRanks): TProject[] {
+  if (ranks.length === 0) return [...projects];
+  const rankByProjectKey = new Map(
+    ranks.map((entry) => [entry.physicalProjectKey, entry] as const),
+  );
+  return projects
+    .map((project) => {
+      let bestThreadRank: number | null = null;
+      for (const ref of project.memberProjectRefs) {
+        const entry = rankByProjectKey.get(`${ref.environmentId}\0${ref.projectId}`);
+        if (entry !== undefined && entry.threadRank !== null) {
+          bestThreadRank =
+            bestThreadRank === null ? entry.threadRank : Math.max(bestThreadRank, entry.threadRank);
+        }
+      }
+      const rank =
+        bestThreadRank !== null
+          ? bestThreadRank
+          : (rankByProjectKey.get(`${project.environmentId}\0${project.id}`)?.fallbackRank ?? -1);
+      return { project, rank };
+    })
+    .toSorted(
+      (left, right) =>
+        right.rank - left.rank ||
+        left.project.title.localeCompare(right.project.title) ||
+        left.project.projectKey.localeCompare(right.project.projectKey),
+    )
+    .map(({ project }) => project);
+}
 
 export function useSidebarProjectGroups() {
   const resolve = useMessages();
   const projects = useProjects();
-  // Activity order lags a running thread's streaming ticks until its next
-  // real change; reading every tick re-rendered the whole sidebar with it.
-  const threads = useQuietSidebarThreadShells();
-  const delegatedUnderParent = useDelegatedUnderParent();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
+  const ranks = useProjectSortRanks(sortOrder, "visible");
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const environments = useEnvironmentIdentities();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -44,5 +195,5 @@ export function useSidebarProjectGroups() {
     },
     resolve,
   );
-  return sortSidebarProjectGroups(unsortedGroups, threads, sortOrder, delegatedUnderParent);
+  return sortLogicalProjectsByRanks(unsortedGroups, ranks);
 }

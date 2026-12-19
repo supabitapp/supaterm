@@ -14,6 +14,7 @@ import {
   threadErrorText,
   threadRouteTagVisibility,
   visibilityParentKey,
+  type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
 import * as Option from "effect/Option";
 
@@ -74,13 +75,13 @@ export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: 
 function useThreadLoadFailure(
   threadRef: ScopedThreadRef | null,
   renderState: ThreadRouteRenderState,
-  error: Option.Option<string>,
-): string | null {
+  error: Option.Option<ThreadSyncError>,
+): ThreadSyncError | null {
   const key = threadRef === null ? null : scopedThreadKey(threadRef);
-  const [last, setLast] = useState<{ key: string; error: string } | null>(null);
+  const [last, setLast] = useState<{ key: string; error: ThreadSyncError } | null>(null);
   const next =
     renderState === "failed" && key !== null && Option.isSome(error)
-      ? last?.key === key && last.error === error.value
+      ? last?.key === key && last.error.message === error.value.message
         ? last
         : { key, error: error.value }
       : renderState === "loading" && last?.key === key
@@ -357,7 +358,7 @@ export function ThreadRouteView({
   return view;
 }
 
-function ThreadLoadFailedState({ error }: { error: string }) {
+function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
   const messages = useMessages();
   return (
     <Empty className="flex-1">

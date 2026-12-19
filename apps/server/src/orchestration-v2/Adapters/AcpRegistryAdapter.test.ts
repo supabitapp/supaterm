@@ -10,10 +10,7 @@ import {
 } from "@supaterm/contracts";
 import * as AcpRegistryRuntimeCoordinator from "@supaterm/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@supaterm/provider-acp-registry/server/AcpRegistrySupport";
-import {
-  AcpRegistryAdapterDriver,
-  AcpRegistryDriver,
-} from "@supaterm/provider-acp-registry/server";
+import { AcpRegistryAdapterDriver } from "@supaterm/provider-acp-registry/server";
 import {
   ACP_REGISTRY_PROVIDER,
   makeAcpRegistryAdapter,
@@ -54,6 +51,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { appendUserInputAttachmentPaths } from "../../provider/userInputAttachments.ts";
+import { AcpRegistryDriver } from "@supaterm/provider-acp-registry/server/driver";
 
 const decodeRegistrySettings = Schema.decodeUnknownEffect(AcpRegistryDriver.configSchema);
 const layerTest = Layer.mergeAll(

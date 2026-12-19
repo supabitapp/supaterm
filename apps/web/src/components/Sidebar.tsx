@@ -131,6 +131,7 @@ import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
 import {
   buildProjectGroups,
   getProjectOrderKey,
+  isSubfolderOfRepositoryGroup,
   memberIconFallbacks,
   pickableProjectGroups,
   selectProjectGroupingSettings,
@@ -314,6 +315,9 @@ import {
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
 import { msg, useGT, T, useMessages, plural, part, type M } from "gt-react";
+import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
+import { useComposerHandleContext } from "../composerHandleContext";
+import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -794,8 +798,6 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     connectedEnvironmentIds: input.connectedEnvironmentIds,
   });
   for (const thread of visible) {
-    // Until the environment's config loads, threads never classify as done or snoozed.
-    const loaded = serverConfigs.has(thread.environmentId);
     const threadKey = threadShellKey(thread);
     if (optimisticDrop?.key === threadKey) {
       const projected = applySidebarThreadDrop(
@@ -830,8 +832,8 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       });
     } else {
       const section = resolveSidebarThreadSection({
-        snoozed: loaded && effectiveSnoozed(thread, { now: preciseNow }),
-        done: loaded && thread.doneOverride === "done",
+        snoozed: effectiveSnoozed(thread, { now: preciseNow }),
+        done: thread.doneOverride === "done",
         pinned: thread.pinnedAt != null,
       });
       (section === "snoozed"
@@ -968,9 +970,16 @@ function useSidebarLookups() {
   );
   const projectDisplayNameByKey = new Map(
     projectGroups.flatMap((group) =>
-      group.memberProjectRefs.map(
-        (project) => [`${project.environmentId}:${project.projectId}`, group.displayName] as const,
-      ),
+      group.memberProjectRefs.map((ref) => {
+        const key = `${ref.environmentId}:${ref.projectId}` as const;
+        const project = projectByKey.get(key);
+        return [
+          key,
+          project && isSubfolderOfRepositoryGroup(group.projectKey, project)
+            ? project.title
+            : group.displayName,
+        ] as const;
+      }),
     ),
   );
   const projectGroupByScopeKey = new Map(
@@ -1103,6 +1112,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const composerRef = useComposerHandleContext();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -1632,34 +1642,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
-    const dropId = queuePendingFileDrop({ threadRef, files });
-    const landedBefore =
-      router.buildLocation({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(threadRef),
-      }).pathname === router.state.location.pathname;
-    if (landedBefore) return;
-
-    try {
-      await navigateToThread(threadRef);
-      const landed =
-        router.buildLocation({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(threadRef),
-        }).pathname === router.state.location.pathname;
-      if (!landed) clearPendingFileDrop(dropId);
-    } catch {
-      clearPendingFileDrop(dropId);
-    }
-  };
-
   const navigateToDraft = (draftId: DraftId) => {
     clearSelection();
     if (isMobile) {
       setOpenMobile(false);
     }
-    void router.navigate({ to: "/draft/$draftId", params: { draftId } });
+    return router.navigate({ to: "/draft/$draftId", params: { draftId } });
+  };
+
+  const handleFileDrop = async (target: ScopedThreadRef | DraftId, files: File[]) => {
+    const dropId = queuePendingFileDrop({ target, files });
+    const location =
+      typeof target === "string"
+        ? ({ to: "/draft/$draftId", params: { draftId: target } } as const)
+        : ({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(target) } as const);
+    const onTarget = () =>
+      router.buildLocation(location).pathname === router.state.location.pathname;
+    if (onTarget()) return;
+    try {
+      await (typeof target === "string" ? navigateToDraft(target) : navigateToThread(target));
+      if (!onTarget()) clearPendingFileDrop(dropId);
+    } catch {
+      clearPendingFileDrop(dropId);
+    }
   };
 
   // The ref write stops the compiler memoizing this, and every row receives it.
@@ -1728,10 +1733,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return;
       }
       // macOS keeps counting quick clicks across rows, so only the open row's trailing click is a double-click.
-      if (isTrailingDoubleClick(event.detail) && routeThreadKey === threadKey) {
-        return;
+      if (routeThreadKey === threadKey) {
+        if (isTrailingDoubleClick(event.detail)) return;
+        // Staying on the same route skips the usual thread-entry focus effect.
+        if (event.detail === 1 && !isMobile && !window.matchMedia("(pointer: coarse)").matches) {
+          const { terminalOpen } = selectThreadTerminalUiState(
+            useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+            threadRef,
+          );
+          if (!terminalOpen) composerRef?.current?.focusAtEnd();
+        }
       }
       navigateToThread(threadRef);
+      if (routeThreadKey !== threadKey) return;
+      const doc = event.currentTarget.ownerDocument;
+      restoreFocusOnThreadReenter(threadRef, doc);
+      if (renamingThreadKey === threadKey) return;
+      // Focus left the row, so its own F2 rename cannot see the key; honour F2 as the next key.
+      const disarm = () => {
+        doc.removeEventListener("keydown", onNextKey, true);
+        doc.removeEventListener("pointerdown", disarm, true);
+      };
+      const onNextKey = (keyEvent: KeyboardEvent) => {
+        disarm();
+        const thread = threadByKeyRef.current.get(threadKey);
+        if (keyEvent.key !== "F2" || keyEvent.defaultPrevented || !thread) return;
+        // Focus may be back in a terminal, which must not also send F2 to its program.
+        keyEvent.preventDefault();
+        keyEvent.stopPropagation();
+        startThreadRename(threadRef, thread.title);
+      };
+      doc.addEventListener("keydown", onNextKey, true);
+      doc.addEventListener("pointerdown", disarm, true);
     },
   );
 
@@ -3768,7 +3801,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onPin={attemptPin}
                         onUnpin={attemptUnpinWithoutDialog}
                         onAcknowledgeWoke={acknowledgeWoke}
-                        onFileDropThreads={handleThreadFileDrop}
+                        onFileDropThreads={handleFileDrop}
                       />
                     );
                   };
@@ -3955,6 +3988,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             routeDraftId={routeDraftIdForRows}
                             onNavigateToDraft={navigateToDraft}
                             onDraftContextMenu={handleDraftContextMenu}
+                            onFileDropDraft={handleFileDrop}
                           />,
                         );
                         break;

@@ -12470,5 +12470,27 @@
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
   "a4b4399b75cd2179": "Zeigt deine letzte Nachricht oben und die Antwort darunter, statt ans Ende zu springen.",
-  "7ea4418c69b344ce": "Optionen"
+  "7ea4418c69b344ce": "Optionen",
+  "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " von ", ["total"], " Agent arbeitet"],
+        "other": [["live"], " von ", ["total"], " Agenten arbeiten"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent fertig"],
+        "other": [["count"], " Agenten fertig"]
+      }
+    ]
+  ]
 }

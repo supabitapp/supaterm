@@ -2,6 +2,7 @@ import type { ProviderOptionDescriptor } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildTraitsTriggerLabel, getDescriptorStringValue } from "./modelTraits.ts";
+import { getSpeedToggle } from "./providerSpeedToggle.ts";
 
 describe("buildTraitsTriggerLabel", () => {
   it.each([
@@ -32,5 +33,31 @@ describe("buildTraitsTriggerLabel", () => {
       }),
     ).toBe(input.label);
     expect(getDescriptorStringValue(descriptor)).toBe(input.value);
+  });
+
+  it("keeps the Fast indicator when a custom preset's tier labels are translated", () => {
+    const descriptors: ReadonlyArray<ProviderOptionDescriptor> = [
+      {
+        id: "serviceTier",
+        label: "Velocidad",
+        type: "select",
+        options: [
+          { id: "default", label: "Estándar", isDefault: true },
+          { id: "fast", label: "Rápido" },
+        ],
+        currentValue: "fast",
+      },
+    ];
+    const speedToggle = getSpeedToggle(descriptors);
+
+    expect(speedToggle?.level).toBe("fast");
+    expect(
+      buildTraitsTriggerLabel({
+        descriptors,
+        speedToggle,
+        primarySelectDescriptorId: null,
+        ultrathinkPromptControlled: false,
+      }),
+    ).toBe("Rápido");
   });
 });

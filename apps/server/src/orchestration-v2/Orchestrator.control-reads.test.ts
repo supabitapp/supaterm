@@ -38,7 +38,6 @@ import * as Statement from "effect/sql/Statement";
 import * as Quiescence from "@supaterm/shared/Quiescence";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
@@ -47,6 +46,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 declare module "node:sqlite" {
   interface StatementSync {
@@ -2449,14 +2449,20 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
     assert.deepInclude(yield* projections.getThreadShell(threadId), active);
     assert.deepInclude((yield* projections.getThreadProjection(threadId)).thread, active);
 
-    // Undo of mark done restores the cleared Active anchor instead of stamping a new one.
+    // Marking done keeps the prior reopenedAt so a done group origin still holds its Active place,
+    // while Undo still restores either the previous anchor or null explicitly.
     for (const restoreReopenedAt of [DateTime.formatIso(now), null]) {
+      const priorReopenedAt = (yield* projections.getThreadShell(threadId))?.reopenedAt ?? null;
       yield* TestClock.adjust("1 second");
       yield* orchestrator.dispatch({
         type: "thread.mark-done",
         commandId: CommandId.make(`mark-done-before-undo-${restoreReopenedAt}`),
         threadId,
       });
+      assert.deepEqual(
+        (yield* projections.getThreadShell(threadId))?.reopenedAt ?? null,
+        priorReopenedAt,
+      );
       yield* orchestrator.dispatch({
         type: "thread.reopen",
         commandId: CommandId.make(`undo-mark-done-${restoreReopenedAt}`),
@@ -2469,6 +2475,39 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
         reopenedAt: restoreReopenedAt === null ? null : now,
       });
     }
+
+    // A drag after the reopen places the thread, so marking done drops the superseded reopen time.
+    yield* orchestrator.dispatch({
+      type: "thread.mark-done",
+      commandId: CommandId.make("mark-done-before-reopen"),
+      threadId,
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.reopen",
+      commandId: CommandId.make("reopen-before-drag"),
+      threadId,
+      reason: "user",
+      restoreReopenedAt: DateTime.formatIso(now),
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.active.reorder",
+      commandId: CommandId.make("drag-before-mark-done"),
+      threadId,
+      orderKey: "a0",
+    });
+    assert.deepInclude(yield* projections.getThreadShell(threadId), {
+      reopenedAt: now,
+      activeOrderKey: "a0",
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.mark-done",
+      commandId: CommandId.make("mark-done-after-drag"),
+      threadId,
+    });
+    assert.deepInclude(yield* projections.getThreadShell(threadId), {
+      reopenedAt: null,
+      activeOrderKey: null,
+    });
   }).pipe(Effect.provide(layerTest)),
 );
 

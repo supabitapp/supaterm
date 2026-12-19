@@ -151,9 +151,11 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "thread.toggleRead",
   "thread.mark-done",
   "thread.next",
+  "thread.nextTurn",
   "thread.pin",
   "thread.popout",
   "thread.previous",
+  "thread.previousTurn",
   "thread.recent.next",
   "thread.recent.previous",
   "thread.regenerateTitle",
@@ -195,6 +197,24 @@ it.effect("drops resolved rules with commands this build does not know", () =>
     assert.deepEqual(
       parsed.map((rule) => rule.command),
       ["terminal.toggle", "filePicker.toggle"],
+    );
+  }),
+);
+
+it.effect("reads renamed commands from a server that predates the rename", () =>
+  Effect.gen(function* () {
+    const parsed = yield* decode(ResolvedKeybindingsConfig, [
+      { command: "conversation.previousTurn", shortcut },
+      { command: "thread.settle", shortcut },
+    ]);
+    assert.deepEqual(
+      parsed.map((rule) => rule.command),
+      ["thread.previousTurn", "thread.mark-done"],
+    );
+    const encoded = yield* encodeResolvedKeybindings(parsed);
+    assert.deepEqual(
+      encoded.map((rule) => rule.command),
+      ["thread.previousTurn", "thread.mark-done"],
     );
   }),
 );

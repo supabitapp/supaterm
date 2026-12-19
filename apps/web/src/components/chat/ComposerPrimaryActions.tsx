@@ -1,11 +1,13 @@
 import {
   memo,
   useEffect,
+  useImperativeHandle,
   useState,
   type ComponentProps,
   type MouseEventHandler,
   type PointerEventHandler,
   type ReactNode,
+  type Ref,
 } from "react";
 import { CheckIcon, CornerUpRightIcon, ListPlusIcon, PlayIcon } from "@supaterm/icons";
 import type { ResolvedKeybindingsConfig } from "@supaterm/contracts";
@@ -52,6 +54,7 @@ interface ComposerPrimaryActionsProps extends Omit<
   onSubmitMessage?: MouseEventHandler<HTMLButtonElement>;
   onResume?: () => void;
   onInterrupt: () => void;
+  stopRef?: Ref<ComposerStopHandle | null>;
 }
 
 const formatPendingPrimaryActionLabel = (
@@ -213,11 +216,18 @@ function SendActionsTooltip(props: {
   );
 }
 
-/** Where a Stop click on the given run stands, stepped each render and expired by its timers. */
+/** Lets the stop shortcut go through the same pending Stop state as a click. */
+export interface ComposerStopHandle {
+  requestStop: () => void;
+}
+
+/** Where a Stop on the given run stands, stepped each render and expired by its timers. */
 export function useComposerStop(input: {
   readonly runId: string | null;
   readonly canInterrupt: boolean;
   readonly canOperateThread: boolean;
+  readonly onInterrupt: () => void;
+  readonly stopRef?: Ref<ComposerStopHandle | null> | undefined;
 }) {
   const [storedStop, setStop] = useState<ComposerStopState>({
     runId: input.runId,
@@ -232,7 +242,13 @@ export function useComposerStop(input: {
     const timeout = setTimeout(() => setStop(expireComposerStop), deadlineMs);
     return () => clearTimeout(timeout);
   }, [stop.phase]);
-  return { phase: stop.phase, request: () => setStop(requestComposerStop) };
+  const request = (clicked: boolean) => {
+    if (!input.canOperateThread || stop.phase === "pending") return;
+    setStop((current) => requestComposerStop(current, clicked));
+    input.onInterrupt();
+  };
+  useImperativeHandle(input.stopRef, () => ({ requestStop: () => request(false) }));
+  return { phase: stop.phase, request: () => request(true) };
 }
 
 export function ComposerStopButton(props: {
@@ -328,6 +344,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   onSubmitMessage,
   onResume,
   onInterrupt,
+  stopRef,
   runId = null,
   ...facts
 }: ComposerPrimaryActionsProps) {
@@ -337,7 +354,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const pointerFocusProps = preserveComposerFocusOnPointerDown
     ? { onPointerDown: preventPointerFocus }
     : undefined;
-  const stop = useComposerStop({ runId, canInterrupt, canOperateThread });
+  const stop = useComposerStop({ runId, canInterrupt, canOperateThread, onInterrupt, stopRef });
   const shortcutModifiers = useShortcutModifierState();
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const action = resolveComposerPrimaryAction({
@@ -358,10 +375,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       stopping={stopping}
       insidePendingAction={insidePendingAction}
       preserveComposerFocusOnPointerDown={preserveComposerFocusOnPointerDown}
-      onStop={() => {
-        stop.request();
-        onInterrupt();
-      }}
+      onStop={stop.request}
     />
   );
 

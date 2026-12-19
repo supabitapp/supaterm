@@ -124,8 +124,10 @@ import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import {
+  threadErrorText,
   threadRouteTagVisibility,
   visibilityParentKey,
+  type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
 import { parseThreadKey } from "@supaterm/client-runtime/state/entities";
 import {
@@ -540,7 +542,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const parentShell = useQuietThreadShell(parentKey === null ? null : parseThreadKey(parentKey));
   const detailError = selectedThreadDetailState.error;
   const [errorBeforeConnected, setErrorBeforeConnected] = useState(() =>
-    routeConnectionState === "connected" ? Option.none<string>() : detailError,
+    routeConnectionState === "connected" ? Option.none<ThreadSyncError>() : detailError,
   );
   if (routeConnectionState !== "connected" && errorBeforeConnected !== detailError) {
     setErrorBeforeConnected(detailError);
@@ -1167,6 +1169,7 @@ function ThreadRouteContent(
   const renderAgentsInspector = () =>
     environmentId !== null && threadId !== null ? (
       <ThreadAgentsInspectorWhileVisible
+        key={`${environmentId}:${threadId}`}
         active={inspectorMode === "agents"}
         environmentId={environmentId}
         threadId={ThreadId.make(threadId)}
@@ -1587,7 +1590,10 @@ function ThreadRouteContent(
       ? THREAD_CONTENT_READY
       : projectThreadContentPresentation({
           hasDetail: selectedThreadDetail !== null,
-          detailError: Option.getOrNull(selectedThreadDetailState.error),
+          detailError: Option.match(selectedThreadDetailState.error, {
+            onNone: () => null,
+            onSome: (error) => threadErrorText(error, m),
+          }),
           detailDeleted: selectedThreadDetailState.status === "deleted",
           connectionState: routeConnectionState,
           resolve: m,
@@ -1756,6 +1762,7 @@ function ThreadRouteContent(
         threadCwd={selectedThreadCwd}
         repositoryIdentity={selectedThreadProject?.repositoryIdentity ?? null}
         selectedThreadQueueCount={composer.selectedThreadQueueCount}
+        sendsAwaitingRun={composer.sendsAwaitingRun}
         queuedMessages={
           selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"
             ? [selectedThreadCreation.message, ...composer.selectedThreadQueuedMessages]

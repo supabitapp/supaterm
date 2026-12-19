@@ -12,8 +12,7 @@ FROZEN_THROUGH = 50
 ALIGNED_FROM = 137
 DIR = "apps/server/src/persistence/Migrations"
 ROOT = Path(__file__).resolve().parents[4]
-ENTRY = re.compile(r'^\s*\[(\d+), "(\w+)", Migration(\d+)\],$', re.M)
-IMPORT = re.compile(r'^import Migration(\d+) from "\./Migrations/(\d+_\w+)\.ts";$', re.M)
+ENTRY = re.compile(r'\[\s*(\d+),\s*"(\w+)",\s*\(\)\s*=>\s*import\("\./Migrations/(\d+_\w+)\.ts"\),?\s*\]')
 FILE = re.compile(r"^(\d+)_(\w+)\.ts$")
 
 
@@ -26,14 +25,13 @@ def upstream_migrations(upstream: str, ref: str) -> dict[int, str]:
 
 def fork_migrations(problems: list[str]) -> dict[int, str]:
     text = (ROOT / "apps/server/src/persistence/Migrations.ts").read_text()
-    files = {int(binding): file for binding, file in IMPORT.findall(text)}
     entries = {}
-    for id_, name, binding in ENTRY.findall(text):
+    for id_, name, file in ENTRY.findall(text):
         id_ = int(id_)
         if FROZEN_THROUGH < id_ < ALIGNED_FROM:
             problems.append(f"{id_}_{name}: ids {FROZEN_THROUGH + 1} to {ALIGNED_FROM - 1} stay empty")
-        if int(binding) != id_ or files.get(int(binding)) != f"{id_:03d}_{name}":
-            problems.append(f"{id_}_{name}: entry runs Migration{binding} from {files.get(int(binding))}")
+        if file != f"{id_:03d}_{name}":
+            problems.append(f"{id_}_{name}: entry loads {file}")
         if id_ >= ALIGNED_FROM:
             entries[id_] = name
     return entries

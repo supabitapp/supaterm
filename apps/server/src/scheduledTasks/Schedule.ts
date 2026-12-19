@@ -13,6 +13,7 @@ function parseTimeOfDay(value: string): { hour: number; minute: number } | null 
 export function nextScheduledRunAt(
   schedule: ScheduledTaskSchedule,
   from: DateTime.DateTime,
+  intervalDueAt?: DateTime.DateTime,
 ): DateTime.DateTime | null {
   if (schedule.type === "once") {
     const runAt = DateTime.make(schedule.runAt);
@@ -22,7 +23,13 @@ export function nextScheduledRunAt(
       : null;
   }
   if (schedule.type === "interval") {
-    return DateTime.addDuration(from, schedule.everyMs);
+    const interval = schedule.everyMs;
+    if (intervalDueAt === undefined) return DateTime.addDuration(from, interval);
+    // Count from the slot that was due, so a late poll or a slow dispatch does not push
+    // every later occurrence back; slots that already passed are skipped.
+    const elapsed = DateTime.toEpochMillis(from) - DateTime.toEpochMillis(intervalDueAt);
+    if (elapsed < 0) return intervalDueAt;
+    return DateTime.addDuration(from, interval - (elapsed % interval));
   }
 
   const time = parseTimeOfDay(schedule.timeOfDay);

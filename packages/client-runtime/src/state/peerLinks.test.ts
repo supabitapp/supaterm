@@ -4,6 +4,7 @@ import {
   WS_METHODS,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadStreamItem,
+  type PeerLinkSubscribeThreadInput,
   type PeerLinkSummary,
 } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -39,17 +40,21 @@ it.effect(
       const snapshot = (historyCursor: string): OrchestrationV2ThreadStreamItem => ({
         kind: "snapshot",
         snapshotSequence: 7,
+        snapshotHash: "a".repeat(64),
         projection: { ...v2Projection, turnItems: [recent.item], visibleTurnItems: [recent] },
         historyCursor,
         hasMoreHistory: true,
       });
       const subscriptions = yield* Queue.unbounded<{
+        ifSnapshotMatches: string | null | undefined;
         items: Queue.Queue<OrchestrationV2ThreadStreamItem, PeerLinkThreadReadError>;
         stopped: Deferred.Deferred<void>;
       }>();
       const requested: string[] = [];
       const client = {
-        [WS_METHODS.peerLinksSubscribeThread]: () =>
+        [WS_METHODS.peerLinksSubscribeThread]: ({
+          ifSnapshotMatches,
+        }: PeerLinkSubscribeThreadInput) =>
           Stream.unwrap(
             Effect.gen(function* () {
               const items = yield* Queue.unbounded<
@@ -58,7 +63,7 @@ it.effect(
               >();
               const stopped = yield* Deferred.make<void>();
               yield* Effect.addFinalizer(() => Deferred.succeed(stopped, undefined));
-              yield* Queue.offer(subscriptions, { items, stopped });
+              yield* Queue.offer(subscriptions, { ifSnapshotMatches, items, stopped });
               return Stream.fromQueue(items);
             }),
           ),
@@ -104,6 +109,7 @@ it.effect(
 
       const unmount = open();
       const first = yield* Queue.take(subscriptions);
+      expect(first.ifSnapshotMatches).toBeNull();
       yield* Queue.offer(first.items, snapshot("before-recent"));
       (yield* Queue.take(views)).loadEarlier();
       yield* Queue.take(views); // Loading.
@@ -134,8 +140,10 @@ it.effect(
 
       open();
       const reopened = yield* Queue.take(subscriptions);
-      yield* Queue.offer(reopened.items, snapshot("before-recent"));
+      expect(reopened.ifSnapshotMatches).toBe("a".repeat(64));
+      yield* Queue.offer(reopened.items, { kind: "synchronized" });
       const resumed = yield* Queue.take(views);
+      expect(resumed.thread).toEqual(recovered.thread);
       expect(visibleMessages(resumed)).toEqual([older.sourceItemId, recent.sourceItemId]);
       // Paging goes on from where the closed view stopped, without reading the same page again.
       expect(resumed.thread.historyCursor).toBe("before-earlier");

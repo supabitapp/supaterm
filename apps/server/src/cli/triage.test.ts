@@ -12,11 +12,10 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import { Command } from "effect/cli";
 import * as TestConsole from "effect/testing/TestConsole";
 import { expect } from "vite-plus/test";
 
-import { cli, layerCliRuntime } from "../binCli.ts";
+import { layerCliRuntime, runCliWith } from "../binCli.ts";
 import { TRIAGE_PLAYBOOK } from "../triage/triagePrompt.ts";
 import { matchAgentAnswer, pickAgent } from "./triage.ts";
 
@@ -25,7 +24,7 @@ it.effect("--print prints the prompt with machine facts inline and writes nothin
     const baseDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
       prefix: "supaterm-triage-cli-",
     });
-    yield* Command.runWith(cli, { version: "0.0.0" })(["triage", "--print", "--base-dir", baseDir]);
+    yield* runCliWith(["triage", "--print", "--base-dir", baseDir]);
     const output = (yield* TestConsole.logLines).join("\n");
     assert.include(output, "supaterm triage --print");
     assert.include(output, NodePath.join(baseDir, "userdata", "statev2.sqlite"));

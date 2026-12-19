@@ -19,7 +19,7 @@ T3_RULES = [
     (rb"(?<![A-Za-z0-9])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<=[a-z])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<![A-Za-z0-9])t3(?=[A-Z][a-z])", b"supaterm"),
-    (rb"(?<![A-Za-z0-9])t3(?![A-Za-z0-9])", b"supaterm"),
+    (rb"(?<![A-Za-z0-9])(?<!(?<!\\)\\)t3(?![A-Za-z0-9])", b"supaterm"),
     (
         rb"(?<![A-Za-z0-9])t3(?=(?:terminal|highlights|reviewdiff|composereditor|nativecontrols|sourcetext|voicetranscription|websocket|previewtunnel|widgetexpiry|relaytunnel)(?![a-z]))",
         b"supaterm",
@@ -109,6 +109,8 @@ SELF_TEST = [
     (rename_content, b"Open T3 Code", b"Open Supaterm"),
     (rename_content, b"T3Logo", b"SupatermLogo"),
     (rename_content, b"t3 serve --tailscale", b"supaterm serve --tailscale"),
+    (rename_content, b'"Apples\\t3\\t"', b'"Apples\\t3\\t"'),
+    (rename_content, b'"C:\\\\Users\\\\t3\\\\bin\\\\t3.cmd"', b'"C:\\\\Users\\\\supaterm\\\\bin\\\\supaterm.cmd"'),
     (rename_content, b"the promise settled", b"the promise settled"),
     (rename_content, b"unsettled", b"unsettled"),
     (rename_content, b"thread.settledAt", b"thread.doneAt"),

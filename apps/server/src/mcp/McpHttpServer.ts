@@ -425,6 +425,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
       ...limited,
+      questionCursor:
+        limited.client?.linked === true
+          ? request.headers[McpInvocationContext.QUESTION_CURSOR_HEADER]
+          : undefined,
       threadGroups,
       origin,
       ...(forge === undefined ? {} : { forge }),
@@ -1494,6 +1498,23 @@ const isMcpInvalidParams = Schema.is(McpSchema.InvalidParams);
 const isMcpInternalError = Schema.is(McpSchema.InternalError);
 
 /**
+ * agy requires a display-only `toolSummary` on every MCP call and models copy it into the
+ * proxied arguments, where the target tool's strict argument check would reject the call.
+ */
+const withoutUndeclaredToolSummary = (
+  args: Record<string, unknown>,
+  inputSchema: unknown,
+): Record<string, unknown> => {
+  if (!("toolSummary" in args)) return args;
+  const properties = Predicate.isObject(inputSchema)
+    ? (inputSchema as { readonly properties?: unknown }).properties
+    : undefined;
+  if (Predicate.isObject(properties) && "toolSummary" in properties) return args;
+  const { toolSummary: _toolSummary, ...rest } = args;
+  return rest;
+};
+
+/**
  * Runs a deferred Supaterm MCP tool by name for ACP harnesses that freeze their tool list
  * per turn. Registered directly on `McpServer` so image results pass through intact.
  */
@@ -1575,7 +1596,10 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
         return server
           .callTool({
             name,
-            arguments: (rawArgs as Record<string, unknown> | undefined) ?? {},
+            arguments: withoutUndeclaredToolSummary(
+              (rawArgs as Record<string, unknown> | undefined) ?? {},
+              server.tools.find((candidate) => candidate.tool.name === name)?.tool.inputSchema,
+            ),
           })
           .pipe(
             Effect.provideService(McpSchema.McpServerClient, client),

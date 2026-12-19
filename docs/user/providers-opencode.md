@@ -7,6 +7,7 @@ Run **OpenCode 2.0.18+** in Supaterm. Install and authenticate OpenCode on the s
 Supaterm no longer runs OpenCode 1.x. The provider reports that 1.x is unsupported, and OpenCode threads cannot run until you move to OpenCode 2.
 
 - OpenCode 2 ships as a separate package. Run `npm uninstall -g opencode-ai`, then `npm install -g @opencode/cli`, and refresh provider status. If Supaterm still finds 1.x, set **Binary path** to the OpenCode 2 executable.
+- When you steer an active turn in OpenCode 2, Supaterm asks OpenCode to move blocking shell commands and eligible Code Mode scripts to the background. OpenCode can then read your message while the work continues. Queuing a message leaves the work in the foreground.
 - Do not run 1.x and 2.x side by side on the same machine. OpenCode 2 converts the shared database on first run. Existing 1.x threads continue on 2.x.
 
 ## Local or external server

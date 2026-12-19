@@ -16789,8 +16789,6 @@
   "489a884a95a62511": "Konversation: rulla uppåt",
   "68e58a38f1c08d4a": "Konversation: rulla nedåt",
   "3ebd97fc74e10289": "Konversation: rulla till slutet",
-  "41a5de6d7528fb54": "Konversation: föregående omgång",
-  "ffdee54de5b9d87b": "Konversation: nästa omgång",
   "8d71d280ab32e12a": "Redigerare: öppna favorit",
   "7966c09e415a4f70": "Modellväljare: växla",
   "3f1877579ffd92cf": "Modellväljare: föregående leverantör",
@@ -21066,5 +21064,30 @@
   "8e13d7c081a05ceb": "Redigera grupp",
   "4ee6b4e9f9d6e111": "Ändra gruppens namn, ikon och färg.",
   "6e2bc642c17e5d14": "Ta bort ikon",
-  "69d1141bccec3edb": "Redigera grupp"
+  "69d1141bccec3edb": "Redigera grupp",
+  "b81f5fc9003057ee": "Tråd: föregående omgång",
+  "173fd40dfa216f55": "Tråd: nästa omgång",
+  "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
+  "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " av ", ["total"], " agent arbetar"],
+        "other": [["live"], " av ", ["total"], " agenter arbetar"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent klar"],
+        "other": [["count"], " agenter klara"]
+      }
+    ]
+  ]
 }

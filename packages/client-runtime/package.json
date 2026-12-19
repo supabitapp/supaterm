@@ -427,6 +427,14 @@
       "types": "./src/managedPolicy.ts",
       "default": "./src/managedPolicy.ts"
     },
+    "./state/client-state": {
+      "types": "./src/state/clientState.ts",
+      "default": "./src/state/clientState.ts"
+    },
+    "./state/usage-selection": {
+      "types": "./src/state/usageSelection.ts",
+      "default": "./src/state/usageSelection.ts"
+    },
     "./state/shell": {
       "types": "./src/state/shell.ts",
       "default": "./src/state/shell.ts"

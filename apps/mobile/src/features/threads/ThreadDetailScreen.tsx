@@ -89,6 +89,7 @@ import {
   presentProviderGoal,
   providerGoalControls,
 } from "@supaterm/client-runtime/state/thread-execution";
+import { resolveSubagentPillSegment } from "@supaterm/client-runtime/state/thread-subagents";
 import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
@@ -230,7 +231,7 @@ import { useNextPromptSuggestion } from "./useNextPromptSuggestion";
 import { ThreadFeed, type ThreadFeedHistoryControls, type ThreadFeedPins } from "./ThreadFeed";
 import type { MessageJump, MessageJumpHandlers } from "@supaterm/client-runtime/message-jump";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
-import { useThreadHasSubagents } from "./ThreadAgentsSheet";
+import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { SideChatActionsRow } from "./SideChatActionsRow";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
@@ -241,6 +242,7 @@ import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
 import type { OrchestrationV2ProviderSession } from "@supaterm/contracts";
 import { useGT, useMessages, plural, part } from "gt-react-native";
+import { threadOpens } from "../../state/threadOpens";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -311,6 +313,7 @@ export interface ThreadDetailScreenProps {
   readonly threadCwd: string | null;
   readonly repositoryIdentity?: RepositoryIdentity | null;
   readonly selectedThreadQueueCount: number;
+  readonly sendsAwaitingRun?: boolean;
   readonly queuedMessages: ReadonlyArray<QueuedThreadMessage>;
   readonly dispatchingMessageId: MessageId | null;
   readonly serverConfig: SupatermServerConfig | null;
@@ -481,6 +484,7 @@ const wakeAwareVisitShell = Atom.family((key: string) => {
 });
 
 const threadVisitTracker = createThreadVisitTracker({
+  threadOpens,
   threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
   sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
   visit: threadEnvironment.visit,
@@ -641,6 +645,8 @@ function ThreadDetailBody(
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
   const threadHasForkSource = useThreadHasForkSource(selectedThreadDetailRef);
   const forkThread = useForkThread();
+  const turnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
+  const agentsSegment = resolveSubagentPillSegment(turnSubagents, messages);
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -652,6 +658,7 @@ function ThreadDetailBody(
   });
   const suggestedPrompt =
     props.canOperateThread &&
+    props.sendsAwaitingRun !== true &&
     props.activePendingApproval === null &&
     props.activePendingUserInput === null
       ? nextPromptSuggestion
@@ -1134,6 +1141,7 @@ function ThreadDetailBody(
     showWorkingControl ||
     reservesStatusRoom ||
     queuedCount > 0 ||
+    agentsSegment !== null ||
     devicePreviewCount > 0 ||
     browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
@@ -2012,6 +2020,18 @@ function ThreadDetailBody(
                     }
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
+                    agents={agentsSegment}
+                    onOpenAgents={() => {
+                      Keyboard.dismiss();
+                      if (props.onOpenAgentsInspector) {
+                        props.onOpenAgentsInspector();
+                        return;
+                      }
+                      navigation.navigate("ThreadAgents", {
+                        environmentId: props.environmentId,
+                        threadId: props.selectedThread.id,
+                      });
+                    }}
                     queuedCount={queuedCount}
                     onOpenQueue={() => {
                       Keyboard.dismiss();

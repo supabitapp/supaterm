@@ -2,6 +2,8 @@ import type { ProviderOptionDescriptor } from "@supaterm/contracts";
 import { getProviderOptionCurrentValue } from "@supaterm/shared/model";
 import { msg } from "gt-i18n";
 
+import { serviceTierSpeed } from "./modelTraits.ts";
+
 const STANDARD_SERVICE_TIER = "default";
 
 export type SpeedToggleLevel = "off" | "fast" | "ultrafast";
@@ -37,8 +39,10 @@ export function getSpeedToggle(
     if (descriptor.type !== "select" || descriptor.id !== "serviceTier") {
       continue;
     }
-    const fastTier = descriptor.options.find(({ label }) => label === "Fast");
-    const ultrafastTier = descriptor.options.find(({ label }) => label === "Ultrafast");
+    const fastTier = descriptor.options.find((option) => serviceTierSpeed(option) === "fast");
+    const ultrafastTier = descriptor.options.find(
+      (option) => serviceTierSpeed(option) === "ultrafast",
+    );
     const onTier = fastTier ?? ultrafastTier;
     if (!onTier) {
       continue;

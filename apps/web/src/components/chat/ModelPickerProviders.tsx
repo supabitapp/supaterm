@@ -9,6 +9,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { observeResize } from "~/lib/observeResize";
 import {
   isProviderInstancePickerReady,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
@@ -102,6 +103,12 @@ const ProviderButton = memo(function ProviderButton(props: {
         acpRegistryAgentId={props.entry.acpRegistryAgentId}
         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
         showBadge={showInstanceBadge}
+        badgeText={
+          showInstanceBadge
+            ? resolveProviderInstanceInitials(props.entry, props.instanceEntries)
+            : undefined
+        }
+        badgePlacement="overlap"
         size="compact"
         className="size-5"
         iconClassName="size-4.5"

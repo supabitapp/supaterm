@@ -229,6 +229,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
   const connect = Effect.fn("TestConnectionDriver.connect")(function* (
     entry: ConnectionCatalogEntry,
     reportProgress: (progress: ConnectionDriver.ConnectionDriverProgress) => Effect.Effect<void>,
+    connectOptions?: ConnectionDriver.ConnectOptions,
   ) {
     yield* reportProgress({ stage: "preparing" });
     return yield* ConnectionDriver.connectOverRoutes(
@@ -272,6 +273,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
         return { prepared, session } satisfies ConnectionDriver.RouteConnection;
       }),
       reportProgress,
+      connectOptions?.cooledDownRouteIds,
     );
   });
 
@@ -2597,6 +2599,74 @@ describe("EnvironmentSupervisor", () => {
       yield* awaitState(
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 3,
+      );
+    }),
+  );
+
+  it.effect("falls back from a route that keeps dropping its session before it stabilizes", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ checkRoute: () => Effect.succeed("answered") });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      const connectedRoute = (generation: number) =>
+        awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === generation,
+        ).pipe(
+          Effect.andThen(SubscriptionRef.get(supervisor.prepared)),
+          Effect.map((current) => Option.getOrThrow(current).target),
+        );
+
+      expect(yield* connectedRoute(1)).toEqual(LAN_TARGET);
+      yield* harness.closeLatestSession();
+      yield* awaitState(supervisor.state, (state) => state.phase === "backoff");
+      yield* TestClock.adjust("250 millis");
+      expect(yield* connectedRoute(2)).toEqual(LAN_TARGET);
+      yield* harness.closeLatestSession();
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "backoff" && state.attempt === 2,
+      );
+      yield* TestClock.adjust("4 seconds");
+      expect(yield* connectedRoute(3)).toEqual(TAILNET_TARGET);
+    }),
+  );
+
+  it.effect("dials last session's route first, then upgrades to a better one", () =>
+    Effect.gen(function* () {
+      const allowUpgrade = yield* Deferred.make<void>();
+      const harness = yield* makeHarness({
+        checkRoute: () => Effect.succeed("answered"),
+        preflight: (route) =>
+          Deferred.await(allowUpgrade).pipe(
+            Effect.andThen(Clock.monotonicTimeNanos),
+            Effect.map((now): ConnectionDriver.RoutePreflight => ({
+              route,
+              prepared: preparedFor(route.target),
+              expiresAtNanos: now + 10_000_000_000n,
+            })),
+          ),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+        initialPreferredRouteId: Option.some(TAILNET_TARGET.connectionId),
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 1,
+      );
+      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+        TAILNET_TARGET,
+      );
+      yield* Deferred.succeed(allowUpgrade, undefined);
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+        LAN_TARGET,
       );
     }),
   );

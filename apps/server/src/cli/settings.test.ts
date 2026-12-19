@@ -8,18 +8,15 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
 import type { ManagedPolicyDocument } from "@supaterm/contracts";
 
-import { cli, layerCliRuntime } from "../binCli.ts";
+import { layerCliRuntime, runCliWith } from "../binCli.ts";
 
 const settingsPathFor = (baseDir: string) => NodePath.join(baseDir, "userdata", "settings.json");
 const makeBaseDir = () =>
   NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-settings-cli-"));
 const runCli = (args: ReadonlyArray<string>) =>
-  Command.runWith(cli, { version: "0.0.0" })(args).pipe(
-    Effect.provide(Layer.merge(layerCliRuntime, TestConsole.layer)),
-  );
+  runCliWith(args).pipe(Effect.provide(Layer.merge(layerCliRuntime, TestConsole.layer)));
 
 // Source builds read the policy from this variable, so a test never needs the machine's.
 const withPolicy = (directory: string, policy: ManagedPolicyDocument) => {

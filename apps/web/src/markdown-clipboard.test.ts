@@ -25,6 +25,8 @@ const assistantMarkdown = unified().use(remarkParse).use(CHAT_MARKDOWN_REMARK_PL
 const mathMarkdown = unified()
   .use(remarkParse)
   .use([CHAT_MARKDOWN_MATH_REMARK_PLUGIN, ...CHAT_MARKDOWN_REMARK_PLUGINS]);
+const textOf = (node: Nodes): string =>
+  "value" in node ? node.value : "children" in node ? node.children.map(textOf).join("") : "";
 
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
@@ -232,8 +234,6 @@ describe("serializeRenderedMarkdownFragment", () => {
       );
     const copy = (node: FakeElement) => serializeRenderedMarkdownFragment(asNode(node));
     const readUserBack = (markdown: string) => userMarkdown.parse(markdown).children[0]!;
-    const textOf = (node: Nodes): string =>
-      "value" in node ? node.value : "children" in node ? node.children.map(textOf).join("") : "";
     const inline = (node: Nodes) => [node.type, textOf(node)];
     const displayMath = new FakeElement("SPAN", [], {
       "data-markdown-math": "display",
@@ -532,6 +532,25 @@ describe("copying a table as CSV", () => {
     // An RTL table moves an unmarked column to the right, so an explicit left must survive.
     expect(serializeTableElementToMarkdown(table as unknown as Element).split("\n")[1]).toBe(
       "| :--- | :---: | ---: | --- |",
+    );
+  });
+
+  it("keeps literal backslashes before pipes in inline code without shifting the next cell", () => {
+    const patterns = [String.raw`red\|blue`, String.raw`red\\|blue`, String.raw`red\\\|blue`];
+    const table = renderedTable(
+      [new FakeText("Regex"), new FakeText("Matches")],
+      ...patterns.map((pattern) => [
+        new FakeElement("CODE").append(new FakeText(pattern)),
+        new FakeText("red|blue"),
+      ]),
+    );
+
+    const parsed = assistantMarkdown.parse(
+      serializeTableElementToMarkdown(table as unknown as Element),
+    ).children[0]!;
+    if (parsed.type !== "table") throw new Error("Expected a table");
+    expect(parsed.children.slice(1).map((row) => row.children.map(textOf))).toEqual(
+      patterns.map((pattern) => [pattern, "red|blue"]),
     );
   });
 

@@ -99,8 +99,9 @@ interface PanelCtxValue {
     "projectId" | "worktreePath" | "branch"
   > | null;
   readonly currentProject: ReturnType<typeof useProjects>[number] | undefined;
-  readonly projects: ReadonlyArray<ReturnType<typeof useProjects>[number]>;
+  readonly projectsById: ReadonlyMap<string, ReturnType<typeof useProjects>[number]>;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  readonly providersByInstanceId: ReadonlyMap<string, ServerProvider>;
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
   readonly workflowMemberDescendants: ReadonlyMap<
     ThreadId,
@@ -444,9 +445,13 @@ function SubagentRowItem(props: {
     subagent?.origin === "app_owned" ? childShell?.modelSelection : subagent?.modelSelection;
   const providerInstanceId =
     childSelection?.instanceId ?? subagent?.providerInstanceId ?? childShell?.providerInstanceId;
-  const provider = ctx.providers?.find((entry) => entry.instanceId === providerInstanceId);
+  const provider =
+    providerInstanceId !== undefined
+      ? ctx.providersByInstanceId.get(providerInstanceId)
+      : undefined;
   const driver = provider?.driver ?? subagent?.driver;
-  const childProject = ctx.projects.find((project) => project.id === childShell?.projectId);
+  const childProject =
+    childShell?.projectId !== undefined ? ctx.projectsById.get(childShell.projectId) : undefined;
   const metadata = resolveSubagentMetadata(
     {
       model: subagent?.model ?? null,
@@ -792,7 +797,12 @@ function SubagentRowItem(props: {
 export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const configs = useServerConfigs();
   if (configs.get(threadRef.environmentId) === undefined) return null;
-  return <EnabledThreadSubagentsPanel threadRef={threadRef} />;
+  return (
+    <EnabledThreadSubagentsPanel
+      key={`${threadRef.environmentId}:${threadRef.threadId}`}
+      threadRef={threadRef}
+    />
+  );
 }
 
 function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
@@ -829,7 +839,15 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     isThreadHidden: (targetId) => hiddenKeys.has(threadKey({ environmentId, threadId: targetId })),
   });
 
-  const projects = allProjects.filter((project) => project.environmentId === environmentId);
+  const projectsById = new Map<string, ReturnType<typeof useProjects>[number]>();
+  for (const project of allProjects) {
+    if (project.environmentId === environmentId) projectsById.set(project.id, project);
+  }
+  const providers = providersByEnvironment.get(environmentId);
+  const providersByInstanceId = new Map<string, ServerProvider>();
+  for (const provider of providers ?? []) {
+    providersByInstanceId.set(provider.instanceId, provider);
+  }
   const open = (
     targetThreadId: ThreadId,
     parentThreadId: ThreadId,
@@ -906,9 +924,13 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         value={{
           threadRef,
           currentThread,
-          currentProject: projects.find((project) => project.id === currentThread?.projectId),
-          projects,
-          providers: providersByEnvironment.get(environmentId),
+          currentProject:
+            currentThread?.projectId !== undefined
+              ? projectsById.get(currentThread.projectId)
+              : undefined,
+          projectsById,
+          providers,
+          providersByInstanceId,
           providersByEnvironment,
           workflowMemberDescendants: overview.workflowMemberDescendants,
           stoppingId,

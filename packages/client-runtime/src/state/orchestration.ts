@@ -293,10 +293,10 @@ type SuggestionLatestRun = {
 };
 
 /**
- * The suggestion while the run that produced it is the thread's latest completed run. A message
- * promoted to Steer leaves its queued run cancelled before it started, still the latest run, so the
- * last run that ran answers instead. Detail can lag the shell, so that skip waits until `runs`
- * include the cancelled run.
+ * The suggestion while the run that produced it is the thread's latest completed run. Steer leaves
+ * a never-started cancelled run and Edit from here leaves rolled-back runs as latest; both skip to
+ * the last kept run that ran. Detail can lag the shell, so that skip waits until `runs` include
+ * the skipped run.
  */
 export function offeredPromptSuggestion(input: {
   readonly suggestion: OrchestrationV2PromptSuggestion | undefined;
@@ -313,13 +313,18 @@ function answeredRunId(
   runs: ReadonlyArray<OrchestrationV2Run>,
 ): RunId | null {
   if (latestRun.status === "completed") return latestRun.runId;
+  const rolledBack =
+    latestRun.status === "rolled_back" &&
+    runs.some((run) => run.id === latestRun.runId && run.status === "rolled_back");
   const steered =
     latestRun.status === "cancelled" &&
     latestRun.startedAt === null &&
     runs.some(
       (run) => run.id === latestRun.runId && run.status === "cancelled" && run.startedAt === null,
     );
-  if (!steered) return null;
-  const executed = latestExecutedRun(runs);
+  if (!steered && !rolledBack) return null;
+  const executed = latestExecutedRun(
+    rolledBack ? runs.filter((run) => run.status !== "rolled_back") : runs,
+  );
   return executed?.status === "completed" ? executed.id : null;
 }

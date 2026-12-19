@@ -12,7 +12,6 @@ import {
   defaultInstanceIdForDriver,
   NonNegativeInt,
   ProviderDriverKind,
-  type OrchestrationV2ProviderCapabilities,
   type RuntimeMode,
   type ThreadTokenUsageSnapshot,
 } from "@supaterm/contracts";
@@ -39,6 +38,7 @@ import {
   makeGrokAcpRuntime,
   resolveGrokAcpBaseModelId,
 } from "./acpSupport.ts";
+import { GrokProviderCapabilities } from "./constants.ts";
 import { grokReasoningOptionsFromModel } from "./status.ts";
 import {
   extractXAiAcpBackgroundToolMutation,
@@ -75,7 +75,6 @@ import {
   type ProviderAdapterDriverCreateInput,
 } from "@supaterm/provider-core/server/adapterDriver";
 import {
-  AcpProviderCapabilities,
   makeAcpAdapter,
   type AcpAdapterExtensionContext,
   type AcpAdapterFlavor,
@@ -88,43 +87,6 @@ export const GROK_PROVIDER = ProviderDriverKind.make("grok");
 const GROK_DRIVER_KIND = GROK_PROVIDER;
 export const GROK_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(GROK_DRIVER_KIND);
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
-
-const GrokProviderCapabilities = {
-  ...AcpProviderCapabilities,
-  sessions: {
-    ...AcpProviderCapabilities.sessions,
-    supportsModelSwitchInSession: true,
-    supportsRuntimeModeSwitchInSession: false,
-  },
-  threads: {
-    ...AcpProviderCapabilities.threads,
-    canReadThreadSnapshot: true,
-    canForkThread: false,
-    canForkFromTurn: false,
-  },
-  subagents: {
-    ...AcpProviderCapabilities.subagents,
-    supportsSubagents: true,
-    exposesSubagentThreadIds: true,
-    emitsSubagentLifecycle: true,
-  },
-  tools: {
-    ...AcpProviderCapabilities.tools,
-    supportsMcpTools: true,
-  },
-  checkpointing: {
-    ...AcpProviderCapabilities.checkpointing,
-    providerCanReadConversationSnapshot: true,
-  },
-  turns: {
-    ...AcpProviderCapabilities.turns,
-    // `_x.ai/interject` lets the running tool finish; the model reads the message at its next step.
-    supportsActiveSteering: true,
-    activeSteeringInterruptsTools: false,
-    // Cancelling a Grok prompt kills its running foreground tool.
-    supportsSteeringByInterruptRestart: false,
-  },
-} satisfies OrchestrationV2ProviderCapabilities;
 
 const XAI_INTERJECT_METHOD = "_x.ai/interject";
 const isXAiInterjectQueued = Schema.is(

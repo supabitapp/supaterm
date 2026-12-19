@@ -13,70 +13,6 @@ import {
   formatDatabaseMigrationProgress,
 } from "@supaterm/shared/databaseMigrationLog";
 
-import Migration0001 from "./Migrations/001_Baseline.ts";
-import Migration0002 from "./Migrations/002_ThreadMessageSearch.ts";
-import Migration0003 from "./Migrations/003_ActiveTurnItemIndexes.ts";
-import Migration0004 from "./Migrations/004_ExcludeAttachmentPlaceholdersFromSearch.ts";
-import Migration0005 from "./Migrations/005_SubagentDeliveryState.ts";
-import Migration0006 from "./Migrations/006_ProjectionProjectsPinArchive.ts";
-import Migration0007 from "./Migrations/007_DropOrchestrationEventCorrelationIndex.ts";
-import Migration0008 from "./Migrations/008_DelegatedRecoveryIndexes.ts";
-import Migration0009 from "./Migrations/009_ScheduledTaskThreadMode.ts";
-import Migration0010 from "./Migrations/010_ProjectionMessageSearchText.ts";
-import Migration0011 from "./Migrations/011_TurnItemConversationIndex.ts";
-import Migration0012 from "./Migrations/012_CommandReadIndexes.ts";
-import Migration0013 from "./Migrations/013_LastExecutedRunIndex.ts";
-import Migration0014 from "./Migrations/014_TurnItemCounts.ts";
-import Migration0015 from "./Migrations/015_QueuedTurnInputIndex.ts";
-import Migration0016 from "./Migrations/016_ProjectionProjectsCustomTitle.ts";
-import Migration0017 from "./Migrations/017_TurnItemTypeStatusIndex.ts";
-import Migration0018 from "./Migrations/018_ShellThreadReadIndexes.ts";
-import Migration0019 from "./Migrations/019_ProviderTurnAttemptIndex.ts";
-import Migration0020 from "./Migrations/020_TurnItemMessageOrdinalIndex.ts";
-import Migration0021 from "./Migrations/021_TurnItemInlineWorkOutput.ts";
-import Migration0022 from "./Migrations/022_RepairStaleTitleRegeneration.ts";
-import Migration0023 from "./Migrations/023_PeerLinks.ts";
-import Migration0024 from "./Migrations/024_PeerLinkCutoff.ts";
-import Migration0025 from "./Migrations/025_ActiveShellIndexIndexes.ts";
-import Migration0026 from "./Migrations/026_BackgroundRecoveryIndexes.ts";
-import Migration0027 from "./Migrations/027_TurnStartReadIndexes.ts";
-import Migration0028 from "./Migrations/028_DelegatedTaskReadIndexes.ts";
-import Migration0029 from "./Migrations/029_ThreadItemCounts.ts";
-import Migration0030 from "./Migrations/030_WorktreePathKeyIndex.ts";
-import Migration0031 from "./Migrations/031_DeferredSlashCommandIndex.ts";
-import Migration0032 from "./Migrations/032_SupersededRunAttemptIndex.ts";
-import Migration0033 from "./Migrations/033_ProjectionProjectsTrackedFolders.ts";
-import Migration0034 from "./Migrations/034_TaskFolders.ts";
-import Migration0035 from "./Migrations/035_IssueTrackers.ts";
-import Migration0036 from "./Migrations/036_RemoteTaskIndexJsonGuard.ts";
-import Migration0037 from "./Migrations/037_LayoutCommandApprovals.ts";
-import Migration0038 from "./Migrations/038_LinkedEnvironmentState.ts";
-import Migration0039 from "./Migrations/039_PullRequestThreadIndex.ts";
-import Migration0040 from "./Migrations/040_ScheduledTaskPendingOutcome.ts";
-import Migration0041 from "./Migrations/041_ForkHistoryMembership.ts";
-import Migration0042 from "./Migrations/042_ScheduledRunPromptIndex.ts";
-import Migration0043 from "./Migrations/043_RunRestartContinuationIndex.ts";
-import Migration0044 from "./Migrations/044_PendingDoneScripts.ts";
-import Migration0045 from "./Migrations/045_CleanMessageSearchIndex.ts";
-import Migration0046 from "./Migrations/046_DropCommandReceiptSequenceIndex.ts";
-import Migration0047 from "./Migrations/047_StripStoredToolOutputImageBytes.ts";
-import Migration0048 from "./Migrations/048_RefreshLinkLabelSearchText.ts";
-import Migration0049 from "./Migrations/049_ScheduledTaskGateScript.ts";
-import Migration0050 from "./Migrations/050_DropUnusedNodeAndTurnItemIndexes.ts";
-import Migration0137 from "./Migrations/137_EffectClaimIndex.ts";
-import Migration0138 from "./Migrations/138_ActiveShellIndexDelegatedFrom.ts";
-import Migration0139 from "./Migrations/139_TurnItemFoldPlanningIndexes.ts";
-import Migration0140 from "./Migrations/140_LimitRecoveryWakeIndex.ts";
-import Migration0141 from "./Migrations/141_PendingHandoffIndex.ts";
-import Migration0142 from "./Migrations/142_ThreadWorktreeLookupIndex.ts";
-import Migration0143 from "./Migrations/143_IssueThreadIndex.ts";
-import Migration0144 from "./Migrations/144_ScheduledTaskSendMode.ts";
-import Migration0145 from "./Migrations/145_SubagentResultTransferIndex.ts";
-import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
-import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
-import Migration0148 from "./Migrations/148_HomeWidgets.ts";
-import Migration0149 from "./Migrations/149_HomeWidgetInlineWorkOutput.ts";
-
 /**
  * Entries from 137 on carry upstream's id and name, and upstream skips keep an
  * empty entry. Fork-only schema goes in ensureUnrecordedSchema. Never
@@ -84,69 +20,141 @@ import Migration0149 from "./Migrations/149_HomeWidgetInlineWorkOutput.ts";
  * the highest one a database recorded.
  */
 const migrationEntries = [
-  [1, "Baseline", Migration0001],
-  [2, "ThreadMessageSearch", Migration0002],
-  [3, "ActiveTurnItemIndexes", Migration0003],
-  [4, "ExcludeAttachmentPlaceholdersFromSearch", Migration0004],
-  [5, "SubagentDeliveryState", Migration0005],
-  [6, "ProjectionProjectsPinArchive", Migration0006],
-  [7, "DropOrchestrationEventCorrelationIndex", Migration0007],
-  [8, "DelegatedRecoveryIndexes", Migration0008],
-  [9, "ScheduledTaskThreadMode", Migration0009],
-  [10, "ProjectionMessageSearchText", Migration0010],
-  [11, "TurnItemConversationIndex", Migration0011],
-  [12, "CommandReadIndexes", Migration0012],
-  [13, "LastExecutedRunIndex", Migration0013],
-  [14, "TurnItemCounts", Migration0014],
-  [15, "QueuedTurnInputIndex", Migration0015],
-  [16, "ProjectionProjectsCustomTitle", Migration0016],
-  [17, "TurnItemTypeStatusIndex", Migration0017],
-  [18, "ShellThreadReadIndexes", Migration0018],
-  [19, "ProviderTurnAttemptIndex", Migration0019],
-  [20, "TurnItemMessageOrdinalIndex", Migration0020],
-  [21, "TurnItemInlineWorkOutput", Migration0021],
-  [22, "RepairStaleTitleRegeneration", Migration0022],
-  [23, "PeerLinks", Migration0023],
-  [24, "PeerLinkCutoff", Migration0024],
-  [25, "ActiveShellIndexIndexes", Migration0025],
-  [26, "BackgroundRecoveryIndexes", Migration0026],
-  [27, "TurnStartReadIndexes", Migration0027],
-  [28, "DelegatedTaskReadIndexes", Migration0028],
-  [29, "ThreadItemCounts", Migration0029],
-  [30, "WorktreePathKeyIndex", Migration0030],
-  [31, "DeferredSlashCommandIndex", Migration0031],
-  [32, "SupersededRunAttemptIndex", Migration0032],
-  [33, "ProjectionProjectsTrackedFolders", Migration0033],
-  [34, "TaskFolders", Migration0034],
-  [35, "IssueTrackers", Migration0035],
-  [36, "RemoteTaskIndexJsonGuard", Migration0036],
-  [37, "LayoutCommandApprovals", Migration0037],
-  [38, "LinkedEnvironmentState", Migration0038],
-  [39, "PullRequestThreadIndex", Migration0039],
-  [40, "ScheduledTaskPendingOutcome", Migration0040],
-  [41, "ForkHistoryMembership", Migration0041],
-  [42, "ScheduledRunPromptIndex", Migration0042],
-  [43, "RunRestartContinuationIndex", Migration0043],
-  [44, "PendingDoneScripts", Migration0044],
-  [45, "CleanMessageSearchIndex", Migration0045],
-  [46, "DropCommandReceiptSequenceIndex", Migration0046],
-  [47, "StripStoredToolOutputImageBytes", Migration0047],
-  [48, "RefreshLinkLabelSearchText", Migration0048],
-  [49, "ScheduledTaskGateScript", Migration0049],
-  [50, "DropUnusedNodeAndTurnItemIndexes", Migration0050],
-  [137, "EffectClaimIndex", Migration0137],
-  [138, "ActiveShellIndexDelegatedFrom", Migration0138],
-  [139, "TurnItemFoldPlanningIndexes", Migration0139],
-  [140, "LimitRecoveryWakeIndex", Migration0140],
-  [141, "PendingHandoffIndex", Migration0141],
-  [142, "ThreadWorktreeLookupIndex", Migration0142],
-  [143, "IssueThreadIndex", Migration0143],
-  [144, "ScheduledTaskSendMode", Migration0144],
-  [145, "SubagentResultTransferIndex", Migration0145],
-  [146, "EffectOutboxPruneIndex", Migration0146],
-  [147, "WorkflowStepThreadIndex", Migration0147],
-  [148, "HomeWidgets", Migration0148],
-  [149, "HomeWidgetInlineWorkOutput", Migration0149],
+  [1, "Baseline", () => import("./Migrations/001_Baseline.ts")],
+  [2, "ThreadMessageSearch", () => import("./Migrations/002_ThreadMessageSearch.ts")],
+  [3, "ActiveTurnItemIndexes", () => import("./Migrations/003_ActiveTurnItemIndexes.ts")],
+  [
+    4,
+    "ExcludeAttachmentPlaceholdersFromSearch",
+    () => import("./Migrations/004_ExcludeAttachmentPlaceholdersFromSearch.ts"),
+  ],
+  [5, "SubagentDeliveryState", () => import("./Migrations/005_SubagentDeliveryState.ts")],
+  [
+    6,
+    "ProjectionProjectsPinArchive",
+    () => import("./Migrations/006_ProjectionProjectsPinArchive.ts"),
+  ],
+  [
+    7,
+    "DropOrchestrationEventCorrelationIndex",
+    () => import("./Migrations/007_DropOrchestrationEventCorrelationIndex.ts"),
+  ],
+  [8, "DelegatedRecoveryIndexes", () => import("./Migrations/008_DelegatedRecoveryIndexes.ts")],
+  [9, "ScheduledTaskThreadMode", () => import("./Migrations/009_ScheduledTaskThreadMode.ts")],
+  [
+    10,
+    "ProjectionMessageSearchText",
+    () => import("./Migrations/010_ProjectionMessageSearchText.ts"),
+  ],
+  [11, "TurnItemConversationIndex", () => import("./Migrations/011_TurnItemConversationIndex.ts")],
+  [12, "CommandReadIndexes", () => import("./Migrations/012_CommandReadIndexes.ts")],
+  [13, "LastExecutedRunIndex", () => import("./Migrations/013_LastExecutedRunIndex.ts")],
+  [14, "TurnItemCounts", () => import("./Migrations/014_TurnItemCounts.ts")],
+  [15, "QueuedTurnInputIndex", () => import("./Migrations/015_QueuedTurnInputIndex.ts")],
+  [
+    16,
+    "ProjectionProjectsCustomTitle",
+    () => import("./Migrations/016_ProjectionProjectsCustomTitle.ts"),
+  ],
+  [17, "TurnItemTypeStatusIndex", () => import("./Migrations/017_TurnItemTypeStatusIndex.ts")],
+  [18, "ShellThreadReadIndexes", () => import("./Migrations/018_ShellThreadReadIndexes.ts")],
+  [19, "ProviderTurnAttemptIndex", () => import("./Migrations/019_ProviderTurnAttemptIndex.ts")],
+  [
+    20,
+    "TurnItemMessageOrdinalIndex",
+    () => import("./Migrations/020_TurnItemMessageOrdinalIndex.ts"),
+  ],
+  [21, "TurnItemInlineWorkOutput", () => import("./Migrations/021_TurnItemInlineWorkOutput.ts")],
+  [
+    22,
+    "RepairStaleTitleRegeneration",
+    () => import("./Migrations/022_RepairStaleTitleRegeneration.ts"),
+  ],
+  [23, "PeerLinks", () => import("./Migrations/023_PeerLinks.ts")],
+  [24, "PeerLinkCutoff", () => import("./Migrations/024_PeerLinkCutoff.ts")],
+  [25, "ActiveShellIndexIndexes", () => import("./Migrations/025_ActiveShellIndexIndexes.ts")],
+  [26, "BackgroundRecoveryIndexes", () => import("./Migrations/026_BackgroundRecoveryIndexes.ts")],
+  [27, "TurnStartReadIndexes", () => import("./Migrations/027_TurnStartReadIndexes.ts")],
+  [28, "DelegatedTaskReadIndexes", () => import("./Migrations/028_DelegatedTaskReadIndexes.ts")],
+  [29, "ThreadItemCounts", () => import("./Migrations/029_ThreadItemCounts.ts")],
+  [30, "WorktreePathKeyIndex", () => import("./Migrations/030_WorktreePathKeyIndex.ts")],
+  [31, "DeferredSlashCommandIndex", () => import("./Migrations/031_DeferredSlashCommandIndex.ts")],
+  [32, "SupersededRunAttemptIndex", () => import("./Migrations/032_SupersededRunAttemptIndex.ts")],
+  [
+    33,
+    "ProjectionProjectsTrackedFolders",
+    () => import("./Migrations/033_ProjectionProjectsTrackedFolders.ts"),
+  ],
+  [34, "TaskFolders", () => import("./Migrations/034_TaskFolders.ts")],
+  [35, "IssueTrackers", () => import("./Migrations/035_IssueTrackers.ts")],
+  [36, "RemoteTaskIndexJsonGuard", () => import("./Migrations/036_RemoteTaskIndexJsonGuard.ts")],
+  [37, "LayoutCommandApprovals", () => import("./Migrations/037_LayoutCommandApprovals.ts")],
+  [38, "LinkedEnvironmentState", () => import("./Migrations/038_LinkedEnvironmentState.ts")],
+  [39, "PullRequestThreadIndex", () => import("./Migrations/039_PullRequestThreadIndex.ts")],
+  [
+    40,
+    "ScheduledTaskPendingOutcome",
+    () => import("./Migrations/040_ScheduledTaskPendingOutcome.ts"),
+  ],
+  [41, "ForkHistoryMembership", () => import("./Migrations/041_ForkHistoryMembership.ts")],
+  [42, "ScheduledRunPromptIndex", () => import("./Migrations/042_ScheduledRunPromptIndex.ts")],
+  [
+    43,
+    "RunRestartContinuationIndex",
+    () => import("./Migrations/043_RunRestartContinuationIndex.ts"),
+  ],
+  [44, "PendingDoneScripts", () => import("./Migrations/044_PendingDoneScripts.ts")],
+  [45, "CleanMessageSearchIndex", () => import("./Migrations/045_CleanMessageSearchIndex.ts")],
+  [
+    46,
+    "DropCommandReceiptSequenceIndex",
+    () => import("./Migrations/046_DropCommandReceiptSequenceIndex.ts"),
+  ],
+  [
+    47,
+    "StripStoredToolOutputImageBytes",
+    () => import("./Migrations/047_StripStoredToolOutputImageBytes.ts"),
+  ],
+  [
+    48,
+    "RefreshLinkLabelSearchText",
+    () => import("./Migrations/048_RefreshLinkLabelSearchText.ts"),
+  ],
+  [49, "ScheduledTaskGateScript", () => import("./Migrations/049_ScheduledTaskGateScript.ts")],
+  [
+    50,
+    "DropUnusedNodeAndTurnItemIndexes",
+    () => import("./Migrations/050_DropUnusedNodeAndTurnItemIndexes.ts"),
+  ],
+  [137, "EffectClaimIndex", () => import("./Migrations/137_EffectClaimIndex.ts")],
+  [
+    138,
+    "ActiveShellIndexDelegatedFrom",
+    () => import("./Migrations/138_ActiveShellIndexDelegatedFrom.ts"),
+  ],
+  [
+    139,
+    "TurnItemFoldPlanningIndexes",
+    () => import("./Migrations/139_TurnItemFoldPlanningIndexes.ts"),
+  ],
+  [140, "LimitRecoveryWakeIndex", () => import("./Migrations/140_LimitRecoveryWakeIndex.ts")],
+  [141, "PendingHandoffIndex", () => import("./Migrations/141_PendingHandoffIndex.ts")],
+  [142, "ThreadWorktreeLookupIndex", () => import("./Migrations/142_ThreadWorktreeLookupIndex.ts")],
+  [143, "IssueThreadIndex", () => import("./Migrations/143_IssueThreadIndex.ts")],
+  [144, "ScheduledTaskSendMode", () => import("./Migrations/144_ScheduledTaskSendMode.ts")],
+  [
+    145,
+    "SubagentResultTransferIndex",
+    () => import("./Migrations/145_SubagentResultTransferIndex.ts"),
+  ],
+  [146, "EffectOutboxPruneIndex", () => import("./Migrations/146_EffectOutboxPruneIndex.ts")],
+  [147, "WorkflowStepThreadIndex", () => import("./Migrations/147_WorkflowStepThreadIndex.ts")],
+  [148, "HomeWidgets", () => import("./Migrations/148_HomeWidgets.ts")],
+  [
+    149,
+    "HomeWidgetInlineWorkOutput",
+    () => import("./Migrations/149_HomeWidgetInlineWorkOutput.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -157,12 +165,10 @@ const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139,
 ]);
 
-const loaderThrough = (lastId: number) =>
-  Migrator.fromRecord(
-    Object.fromEntries(
-      migrationEntries.flatMap(([id, name, migration]) =>
-        id <= lastId ? [[`${id}_${name}`, migration] as const] : [],
-      ),
+const loaderThrough = (lastId: number): Migrator.Loader<never> =>
+  Effect.succeed(
+    migrationEntries.flatMap(([id, name, load]) =>
+      id <= lastId ? [[id, name, Effect.promise(load)] as const] : [],
     ),
   );
 

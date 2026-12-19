@@ -303,6 +303,8 @@ const EPISODE_GAP_MS = 30_000;
 const MAX_UNREAD_PRESSURE_SAMPLES = 6;
 const HEAVIEST_AGENT_COUNT = 3;
 const CPU_SAMPLE_MAX_AGE_MS = 30_000;
+// Below a quarter core is idle noise (keepalives, epoll wakeups), not CPU overload.
+const MIN_REPORTED_CPU_CORES = 0.25;
 
 function roundCoarsely(bytes: number): number {
   if (!Number.isFinite(bytes) || bytes <= 0) return 0;
@@ -311,8 +313,8 @@ function roundCoarsely(bytes: number): number {
 }
 
 function roundCores(cores: number): number {
-  if (!Number.isFinite(cores) || cores <= 0) return 0;
-  return cores < 2 ? Math.max(0.5, Math.round(cores * 2) / 2) : Math.round(cores);
+  if (!Number.isFinite(cores) || cores < MIN_REPORTED_CPU_CORES) return 0;
+  return cores < 2 ? Math.round(cores * 2) / 2 : Math.round(cores);
 }
 
 function heaviestAgents(
@@ -339,8 +341,10 @@ function heaviestAgents(
           },
     );
   }
+  const included = (agent: HostPressureAgent) =>
+    by === "memory" ? agent.memoryBytes > 0 : (agent.cpuCores ?? 0) >= MIN_REPORTED_CPU_CORES;
   return Array.from(owners.values())
-    .filter((agent) => size(agent) > 0)
+    .filter(included)
     .toSorted((left, right) => size(right) - size(left))
     .slice(0, HEAVIEST_AGENT_COUNT)
     .map((agent) => ({

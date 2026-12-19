@@ -149,6 +149,19 @@ describe("VcsProcess.run", () => {
       }),
   );
 
+  it("stops Git discovery at the Supaterm home and keeps the user's own ceilings", () => {
+    expect(VcsProcess.ceilingDirectoriesEnv({}, "/home/me/.supaterm", "linux")).toEqual({
+      GIT_CEILING_DIRECTORIES: "/home/me/.supaterm",
+    });
+    expect(
+      VcsProcess.ceilingDirectoriesEnv(
+        { GIT_CEILING_DIRECTORIES: "D:\\work" },
+        "C:\\supaterm",
+        "win32",
+      ),
+    ).toEqual({ GIT_CEILING_DIRECTORIES: "C:\\supaterm;D:\\work" });
+  });
+
   // Without LANG, macOS Git follows the system language, as in an app launched from Finder.
   it.effect("reads Git failures in English when Git would follow the system language", () =>
     Effect.gen(function* () {

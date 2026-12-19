@@ -13,9 +13,9 @@ import { normalizeThreadPullRequestKey } from "@supaterm/client-runtime/thread-p
 import {
   useAnyEnvironmentHiding,
   useEnvironmentThreadRefs,
-  useServerConfigs,
-  useQuietThreadShell,
+  useQuietThreadShellSelector,
 } from "~/state/entities";
+import { environmentPresentations } from "~/state/presentation";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { environmentThreadShells } from "~/state/threads";
 import { useEnvironmentQuery } from "~/state/query";
@@ -40,8 +40,12 @@ interface PullRequestThreadLinksProps {
 }
 
 export function PullRequestThreadLinks(props: PullRequestThreadLinksProps) {
-  const configs = useServerConfigs();
-  if (configs.get(props.environmentId) === undefined) return null;
+  const supported = useAtomValue(environmentPresentations.serverConfigsAtom, (configs) =>
+    configs.has(props.environmentId),
+  );
+  if (!supported) {
+    return null;
+  }
   return <EnabledPullRequestThreadLinks key={`${props.environmentId}:${props.url}`} {...props} />;
 }
 
@@ -60,10 +64,14 @@ function EnabledPullRequestThreadLinks({
   const term = changeRequestTermKind(
     (parsedUrl?.definition ?? sourceControlClients.get(undefined)).changeRequest,
   );
-  const thread = useQuietThreadShell(threadRef?.environmentId === environmentId ? threadRef : null);
-  const currentThreadRef = thread === null ? null : threadRef;
   const linking = usePullRequestLinking(environmentId);
-  const linkedHere = linking.isLinked(thread, url);
+  const sameEnvThreadRef = threadRef?.environmentId === environmentId ? threadRef : null;
+  const linkState = useQuietThreadShellSelector(sameEnvThreadRef, (shell) => {
+    if (shell === null) return "missing" as const;
+    return linking.isLinked(shell, url) ? ("linked" as const) : ("unlinked" as const);
+  });
+  const currentThreadRef = linkState === "missing" ? null : sameEnvThreadRef;
+  const linkedHere = linkState === "linked";
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const hidingAnywhere = useAnyEnvironmentHiding();
   const loadedThreadRefs = useEnvironmentThreadRefs(environmentId);

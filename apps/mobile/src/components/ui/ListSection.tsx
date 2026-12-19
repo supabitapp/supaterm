@@ -5,6 +5,9 @@ import { Platform, View } from "react-native";
 import { cn } from "../../lib/cn";
 import { AppText as Text } from "./AppText";
 
+export const LIST_SECTION_RADIUS =
+  Platform.OS === "android" ? MOBILE_SHAPE.group.android : MOBILE_SHAPE.group.ios;
+
 export const CompactListContext = createContext(false);
 
 export function ListRowSeparator(props: { readonly hasLeading?: boolean }) {
@@ -54,9 +57,7 @@ export function ListSection(props: {
             sidebar
               ? undefined
               : {
-                  borderRadius: compact
-                    ? MOBILE_SHAPE.group.compact
-                    : MOBILE_SHAPE.group[Platform.OS === "android" ? "android" : "ios"],
+                  borderRadius: compact ? MOBILE_SHAPE.group.compact : LIST_SECTION_RADIUS,
                 }
           }
         >

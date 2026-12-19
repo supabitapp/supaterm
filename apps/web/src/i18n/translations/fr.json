@@ -16928,8 +16928,6 @@
   "489a884a95a62511": "Conversation : faire défiler vers le haut",
   "68e58a38f1c08d4a": "Conversation : faire défiler vers le bas",
   "3ebd97fc74e10289": "Conversation : faire défiler jusqu’à la fin",
-  "41a5de6d7528fb54": "Conversation : tour précédent",
-  "ffdee54de5b9d87b": "Conversation : tour suivant",
   "8d71d280ab32e12a": "Éditeur : ouvrir le favori",
   "7966c09e415a4f70": "Sélecteur de modèle : afficher/masquer",
   "3f1877579ffd92cf": "Sélecteur de modèle : fournisseur précédent",
@@ -21275,5 +21273,30 @@
   "8e13d7c081a05ceb": "Modifier le groupe",
   "4ee6b4e9f9d6e111": "Modifiez le nom, l’icône et la couleur du groupe.",
   "6e2bc642c17e5d14": "Retirer l’icône",
-  "69d1141bccec3edb": "Modifier le groupe"
+  "69d1141bccec3edb": "Modifier le groupe",
+  "b81f5fc9003057ee": "Fil : tour précédent",
+  "173fd40dfa216f55": "Fil : tour suivant",
+  "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
+  "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " agent sur ", ["total"], " au travail"],
+        "other": [["live"], " agents sur ", ["total"], " au travail"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent terminé"],
+        "other": [["count"], " agents terminés"]
+      }
+    ]
+  ]
 }

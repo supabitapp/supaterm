@@ -348,6 +348,7 @@ interface TraitsMenuContentProps {
   allowPromptInjectedEffort?: boolean;
   triggerClassName?: string;
   isComposerOwned?: boolean;
+  closeOnClick?: boolean;
 }
 
 function useUpdateModelOptions(
@@ -386,6 +387,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
   reportedModelSelection,
   allowPromptInjectedEffort = true,
   omitToggleOnlyOptions = false,
+  closeOnClick = true,
   ...persistence
 }: TraitsMenuContentProps & TraitsPersistence & { omitToggleOnlyOptions?: boolean }) {
   const gt = useGT();
@@ -494,7 +496,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                     key={option.id}
                     value={option.id}
                     variant="check"
-                    closeOnClick
+                    closeOnClick={closeOnClick}
                     disabled={ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id}
                   >
                     <span className="flex w-full min-w-0 flex-col">
@@ -545,6 +547,7 @@ function SpeedToggleControl({
   hidden,
   isComposerOwned,
   shortcutLabel,
+  closeOnClick,
   onSelect,
 }: {
   speedToggle: SpeedToggle;
@@ -554,6 +557,7 @@ function SpeedToggleControl({
   hidden: boolean;
   isComposerOwned: boolean | undefined;
   shortcutLabel: string | null;
+  closeOnClick: boolean;
   onSelect: (value: string | boolean) => void;
 }) {
   const messages = useMessages();
@@ -644,7 +648,7 @@ function SpeedToggleControl({
             key={choice.level}
             indicatorPlacement="end"
             checked={speedToggle.level === choice.level}
-            closeOnClick
+            closeOnClick={closeOnClick}
             onCheckedChange={() => toggleChoice(choice)}
           >
             <span className="flex w-full min-w-0 items-start gap-2">
@@ -691,6 +695,7 @@ export const TraitsPicker = memo(function TraitsPicker({
   allowPromptInjectedEffort = true,
   triggerClassName,
   isComposerOwned,
+  closeOnClick = true,
   shortcutLabel = null,
   speedShortcutLabel = null,
   size = "sm",
@@ -739,6 +744,7 @@ export const TraitsPicker = memo(function TraitsPicker({
       hidden={hidden}
       isComposerOwned={isComposerOwned}
       shortcutLabel={speedShortcutLabel}
+      closeOnClick={closeOnClick}
       onSelect={(value) =>
         updateModelOptions(
           buildProviderOptionSelectionsFromDescriptors(
@@ -822,6 +828,7 @@ export const TraitsPicker = memo(function TraitsPicker({
             reportedModelSelection={reportedModelSelection}
             allowPromptInjectedEffort={allowPromptInjectedEffort}
             omitToggleOnlyOptions
+            closeOnClick={closeOnClick}
             {...persistence}
           />
         </MenuPopup>

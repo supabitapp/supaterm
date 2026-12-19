@@ -276,6 +276,12 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
   const [feedCache] = useState(createThreadFeedCache);
   const resolve = useMessages();
   const locale = useLocale();
+  const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
+    threadKey: selectedThreadKey,
+    queuedMessages: selectedThreadQueuedMessages,
+    sequence: selectedThreadSequence,
+    projectedMessages: selectedThreadMessages,
+  });
   const selectedThreadFeed = (() => {
     const pendingCreation =
       pendingCreationMessage !== null &&
@@ -296,12 +302,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         (message) => message.messageId === pendingCreationMessage?.messageId,
       ),
     );
-    const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
-      threadKey: selectedThreadKey,
-      queuedMessages: selectedThreadQueuedMessages,
-      sequence: selectedThreadSequence,
-      projectedMessages: selectedThreadMessages,
-    });
     return appendAcceptedThreadMessages(
       feed,
       pendingAcknowledgments,
@@ -982,6 +982,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     selectedThreadDetailBehindShell,
     selectedThreadQueueCount,
     selectedThreadQueuedMessages,
+    sendsAwaitingRun: selectedThreadQueuedMessages.length > 0 || pendingAcknowledgments.length > 0,
     dispatchingQueuedMessageId,
     activeWorkStartedAt,
     runlessWorkActive,

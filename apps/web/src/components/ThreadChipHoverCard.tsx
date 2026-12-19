@@ -1,8 +1,8 @@
-import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import type { ScopedThreadRef } from "@supaterm/contracts";
 import { resolveProviderInstanceDisplayName } from "@supaterm/client-runtime/state/provider-instance-display";
 import { CircleAlertIcon, GitBranchIcon } from "@supaterm/icons";
 
-import type { useProject } from "~/state/entities";
+import { useQuietThreadShell, type useProject } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
 import { textDirection } from "~/textDirection";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
@@ -16,14 +16,14 @@ import { T, useGT } from "gt-react";
 type ChipProject = NonNullable<ReturnType<typeof useProject>>;
 
 export function ThreadChipHoverCard(props: {
+  threadRef: ScopedThreadRef;
   title: string;
   project: ChipProject | null;
-  shell: EnvironmentThreadShell | null;
   available: boolean;
   unreadable: boolean;
 }) {
   const gt = useGT();
-  const { shell } = props;
+  const shell = useQuietThreadShell(props.threadRef);
   const providers = useEnvironmentProviders();
   const instanceId = shell
     ? (shell.runtime?.providerInstanceId ?? shell.modelSelection.instanceId)

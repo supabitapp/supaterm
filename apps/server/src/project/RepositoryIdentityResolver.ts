@@ -20,6 +20,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -41,6 +42,19 @@ class Unresolved extends Data.Class<{ readonly stamp: string | undefined }> {}
 const REMOTE_CONFIG_PATTERN = "^(remote\\..*\\.url|include(if\\..*)?\\.path)$";
 const INCLUDE_CONFIG_LINE = /^include(?:if\..*)?\.path(?: |$)/u;
 
+// Git did not answer (a stalled disk or FUSE mount), so the repository is unknown, not missing.
+export class RepositoryIdentityUnavailableError extends Schema.TaggedError<RepositoryIdentityUnavailableError>()(
+  "RepositoryIdentityUnavailableError",
+  {
+    cwd: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return "Git did not answer while reading the repository identity.";
+  }
+}
+
 export interface RepositoryIdentityResolverOptions {
   readonly cacheCapacity?: number;
   readonly refine?: (
@@ -54,7 +68,7 @@ export class RepositoryIdentityResolver extends Context.Service<
     readonly resolve: (
       cwd: string,
       options?: { readonly refresh?: boolean },
-    ) => Effect.Effect<RepositoryIdentity | null>;
+    ) => Effect.Effect<RepositoryIdentity | null, RepositoryIdentityUnavailableError>;
   }
 >()("supaterm/project/RepositoryIdentityResolver") {}
 
@@ -194,6 +208,19 @@ const gitEnv = (platform: NodeJS.Platform): NodeJS.ProcessEnv => ({
   ...explicitBareRepositoryEnv(process.env, platform),
 });
 
+const runGitProbe = (
+  processRunner: ProcessRunner.ProcessRunner["Service"],
+  cwd: string,
+  input: ProcessRunner.ProcessRunInput,
+) =>
+  processRunner.run({ ...input, timeoutBehavior: "timedOutResult" }).pipe(
+    Effect.mapError((cause) => new RepositoryIdentityUnavailableError({ cwd, cause })),
+    Effect.filterOrFail(
+      (result) => !result.timedOut,
+      () => new RepositoryIdentityUnavailableError({ cwd }),
+    ),
+  );
+
 // Git replaces a config file on every write, sometimes within one filesystem clock tick.
 const statStamp = (fileSystem: FileSystem.FileSystem, target: string) =>
   fileSystem.stat(target).pipe(
@@ -224,20 +251,14 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
 
     // git is a real executable on every platform — no cmd.exe shell mode, which
     // would split paths containing spaces during cmd's re-tokenization.
-    const topLevelResult = yield* processRunner
-      .run({
-        command: "git",
-        args: ["-C", cwd, "rev-parse", "--show-toplevel"],
-        env,
-        timeoutBehavior: "timedOutResult",
-      })
-      .pipe(Effect.option);
-    if (topLevelResult._tag === "None" || topLevelResult.value.timedOut) {
-      return null;
-    }
-    if (topLevelResult.value.code === 0) {
+    const topLevelResult = yield* runGitProbe(processRunner, cwd, {
+      command: "git",
+      args: ["-C", cwd, "rev-parse", "--show-toplevel"],
+      env,
+    });
+    if (topLevelResult.code === 0) {
       // Git appends LF on every platform; a preceding CR belongs to the path.
-      const rootPath = topLevelResult.value.stdout.replace(/\n$/, "");
+      const rootPath = topLevelResult.stdout.replace(/\n$/, "");
       return rootPath.length > 0
         ? new RepositoryIdentityCacheKey({ rootPath, isBare: false })
         : null;
@@ -263,25 +284,21 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
         Effect.orElseSucceed(() => true),
       );
       if (!hasEntry) continue;
-      const bareResult = yield* processRunner
-        .run({
-          command: "git",
-          args: [
-            "-C",
-            cwd,
-            `--git-dir=${gitDir}`,
-            "rev-parse",
-            "--is-bare-repository",
-            "--absolute-git-dir",
-          ],
-          env,
-          timeoutBehavior: "timedOutResult",
-        })
-        .pipe(Effect.option);
-      if (bareResult._tag === "None" || bareResult.value.timedOut) return null;
-      if (bareResult.value.code !== 0) continue;
+      const bareResult = yield* runGitProbe(processRunner, cwd, {
+        command: "git",
+        args: [
+          "-C",
+          cwd,
+          `--git-dir=${gitDir}`,
+          "rev-parse",
+          "--is-bare-repository",
+          "--absolute-git-dir",
+        ],
+        env,
+      });
+      if (bareResult.code !== 0) continue;
 
-      const [isBare, ...rootLines] = bareResult.value.stdout.split("\n");
+      const [isBare, ...rootLines] = bareResult.stdout.split("\n");
       const rootPath = rootLines.join("\n").replace(/\n$/, "");
       // A checkout's .git directory contains remotes but is not a project root.
       return isBare === "true" && rootPath.length > 0
@@ -366,23 +383,28 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
 )(function* (
   cacheKey: RepositoryIdentityCacheKey,
   configStamp: string | undefined,
-): Effect.fn.Return<RepositoryIdentity | Unresolved, never, ProcessRunner.ProcessRunner> {
+): Effect.fn.Return<
+  RepositoryIdentity | Unresolved,
+  RepositoryIdentityUnavailableError,
+  ProcessRunner.ProcessRunner
+> {
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const env = gitEnv(yield* HostProcess.Platform);
+  const gitInput = (args: ReadonlyArray<string>) => ({
+    command: "git",
+    args: ["-C", cacheKey.rootPath, ...(cacheKey.isBare ? ["--git-dir=."] : []), ...args],
+    env,
+  });
   const runGit = (args: ReadonlyArray<string>) =>
-    processRunner
-      .run({
-        command: "git",
-        args: ["-C", cacheKey.rootPath, ...(cacheKey.isBare ? ["--git-dir=."] : []), ...args],
-        env,
-        timeoutBehavior: "timedOutResult",
-      })
-      .pipe(Effect.option);
+    processRunner.run({ ...gitInput(args), timeoutBehavior: "timedOutResult" }).pipe(Effect.option);
   const [remoteResult, configResult] = yield* Effect.all(
-    [runGit(["remote", "-v"]), runGit(["config", "--get-regexp", REMOTE_CONFIG_PATTERN])],
+    [
+      runGitProbe(processRunner, cacheKey.rootPath, gitInput(["remote", "-v"])),
+      runGit(["config", "--get-regexp", REMOTE_CONFIG_PATTERN]),
+    ],
     { concurrency: "unbounded" },
   );
-  if (remoteResult._tag === "None" || remoteResult.value.code !== 0) {
+  if (remoteResult.code !== 0) {
     return new Unresolved({ stamp: undefined });
   }
 
@@ -395,7 +417,7 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   const emptyClears = version._tag === "Some" && gitVersionAtLeast(version.value.stdout, 46);
   const configuredUrls = parseConfiguredRemoteUrls(resolved, emptyClears);
   const remotes = new Map(
-    [...parseGitRemoteFetchUrls(remoteResult.value.stdout)].flatMap(
+    [...parseGitRemoteFetchUrls(remoteResult.stdout)].flatMap(
       ([remoteName, fetchUrl]): Array<[string, string]> => {
         const configuredUrl = configuredUrls.get(remoteName);
         const url =
@@ -442,7 +464,7 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
   const path = yield* Path.Path;
   const cacheCapacity = options.cacheCapacity ?? DEFAULT_REPOSITORY_IDENTITY_CACHE_CAPACITY;
   const refine = options.refine ?? Effect.succeed;
-  const timeToLive = (exit: Exit.Exit<unknown>) =>
+  const timeToLive = (exit: Exit.Exit<unknown, unknown>) =>
     Exit.match(exit, {
       onSuccess: (value) =>
         value === null || (value instanceof Unresolved && value.stamp === undefined)
@@ -451,7 +473,11 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
       onFailure: () => Duration.zero,
     });
 
-  const repositoryRootCache = yield* Cache.makeWith<string, RepositoryIdentityCacheKey | null>(
+  const repositoryRootCache = yield* Cache.makeWith<
+    string,
+    RepositoryIdentityCacheKey | null,
+    RepositoryIdentityUnavailableError
+  >(
     (cwd) =>
       resolveRepositoryIdentityCacheKey(cwd).pipe(
         Effect.provideService(ProcessRunner.ProcessRunner, processRunner),

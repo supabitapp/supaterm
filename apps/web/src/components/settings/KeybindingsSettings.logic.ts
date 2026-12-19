@@ -9,6 +9,7 @@ import {
 } from "@supaterm/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
+  createKeybindingShortcutMatcher,
   ctrlShiftPunctuationKey,
   duplicateSymbolLetterKey,
   parseKeybindingShortcut,
@@ -622,8 +623,6 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "conversation.scrollUp": msg("Conversation: Scroll Up"),
   "conversation.scrollDown": msg("Conversation: Scroll Down"),
   "conversation.scrollToEnd": msg("Conversation: Scroll To End"),
-  "conversation.previousTurn": msg("Conversation: Previous Turn"),
-  "conversation.nextTurn": msg("Conversation: Next Turn"),
   "editor.openFavorite": msg("Editor: Open Favorite"),
   "modelPicker.toggle": msg("Model Picker: Toggle"),
   "modelPicker.previousProvider": msg("Model Picker: Previous Provider"),
@@ -636,6 +635,8 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "thread.fork": msg("Thread: Fork"),
   "thread.sideChat": msg("Thread: Side Chat"),
   "thread.mark-done": msg("Thread: Mark Done"),
+  "thread.previousTurn": msg("Thread: Previous Turn"),
+  "thread.nextTurn": msg("Thread: Next Turn"),
   "thread.toggleRead": msg("Thread: Toggle Read/Unread"),
   "thread.pin": msg("Thread: Pin"),
   "thread.popout": msg("Thread: Pop Out into Window"),
@@ -774,13 +775,13 @@ export function keybindingFromKeyboardEvent(
     readonly layoutCharacter?: boolean;
   },
 ): string | null {
+  // AltGr text can look like a plain letter or Ctrl+Alt chord that will never match this press.
+  if (createKeybindingShortcutMatcher(event, platform).keys.size === 0) return null;
   const key = options?.layoutCharacter
     ? recordedLayoutShortcutKey(event, platform)
     : shortcutKeyFromEvent(event, platform);
   const deadLetter =
-    key === "dead" &&
-    (event.altKey || event.metaKey || event.ctrlKey) &&
-    (isMacPlatform(platform) || !event.getModifierState?.("AltGraph"))
+    key === "dead" && (event.altKey || event.metaKey || event.ctrlKey)
       ? event.code.match(/^Key([A-Z])$/)?.[1]
       : undefined;
   const keyToken = normalizeShortcutKeyToken(deadLetter ?? key);

@@ -18,12 +18,11 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 import { type CommandInvocation, registerCommands } from "../../shortcuts/dispatcher";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import {
+  ESCAPE_LAYER_SELECTOR,
   shouldTypeToFocusComposer,
-  TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
+  threadFindTakesEscape,
 } from "./composerFocusRedirect";
 import { composerShortcutCommands, type ComposerShortcutAvailability } from "./composerShortcuts";
-
-const ESCAPE_LAYER = `${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR},[data-composer-stash-drawer="true"],[data-mcp-app-fullscreen]`;
 
 /**
  * Runs a command. Returning false lets the key event through untouched. Menu and
@@ -111,7 +110,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       if (input.threadFindActive) return false;
       if (command === "thread.stop") {
         if (
-          view.document.querySelector(ESCAPE_LAYER) ||
+          view.document.querySelector(ESCAPE_LAYER_SELECTOR) ||
           input.getShortcutContext(event.target).modelPickerOpen
         )
           return false;
@@ -145,11 +144,10 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return false;
     if (input.threadFindActive) {
-      const context = input.getShortcutContext(event.target);
-      if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return false;
+      if (!threadFindTakesEscape(input.getShortcutContext(event.target))) return false;
       input.closeThreadFind();
     } else {
-      if (!pendingStops.current.delete(event) || view.document.querySelector(ESCAPE_LAYER))
+      if (!pendingStops.current.delete(event) || view.document.querySelector(ESCAPE_LAYER_SELECTOR))
         return false;
       const stop = input.commands["thread.stop"];
       const terminalFocusOwner = getTerminalFocusOwner(view.document.activeElement);

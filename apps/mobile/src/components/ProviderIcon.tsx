@@ -5,6 +5,7 @@ import {
   normalizeProviderAccentColor,
   providerAccentForegroundColor,
   providerInstanceInitials,
+  providerInstanceTabMetrics,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
 import { resolveOfficialAcpRegistryIconUrl } from "@supaterm/contracts";
@@ -177,91 +178,113 @@ export function ProviderInstanceIcon(props: {
   readonly displayName: string;
   readonly accentColor?: string;
   readonly showBadge?: boolean;
+  readonly badgeText?: string;
   readonly surfaceColor?: string;
+  /** "corner" keeps the logo centered in a fixed slot; the tab then hangs outside it. */
+  readonly badgePlacement?: "inline" | "corner";
   readonly surfaceClassName?: string;
   readonly color?: ColorValue;
   readonly handoffCount?: number;
 }) {
+  const { themeAppearance } = useAppearancePreferences();
+  const isDarkMode = themeAppearance === "dark";
+  const size = props.size ?? 16;
   const accentColor = normalizeProviderAccentColor(props.accentColor);
-  const surfaceClassName = props.surfaceColor
-    ? undefined
-    : (props.surfaceClassName ?? "border-screen");
+  const tab = providerInstanceTabMetrics(size);
+  const corner = props.badgePlacement === "corner";
+  const badge = props.showBadge ? (
+    <View
+      className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}
+      style={{
+        height: tab.height + tab.ring * 2,
+        ...(corner
+          ? { width: tab.cornerWidth + tab.ring * 2 }
+          : { paddingHorizontal: tab.paddingHorizontal }),
+        borderRadius: tab.borderRadius + tab.ring,
+        borderWidth: tab.ring,
+        ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
+        backgroundColor: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
+        alignItems: "center",
+        justifyContent: "center",
+        ...(corner ? {} : { marginLeft: -tab.overlap, marginBottom: -tab.drop }),
+      }}
+    >
+      <Text
+        allowFontScaling={false}
+        numberOfLines={1}
+        style={{
+          fontSize: tab.fontSize,
+          fontWeight: "700",
+          lineHeight: tab.height,
+          letterSpacing: 0.3,
+          color: accentColor
+            ? providerAccentForegroundColor(accentColor)
+            : isDarkMode
+              ? "#ffffff"
+              : "#171717",
+        }}
+      >
+        {props.badgeText ?? providerInstanceInitials(props.displayName)}
+      </Text>
+    </View>
+  ) : null;
   return (
-    <View style={{ position: "relative" }}>
-      <View style={{ opacity: 0.6 }}>
-        <ProviderIcon
-          iconUrl={props.iconUrl}
-          provider={props.provider}
-          size={props.size}
-          color={props.color}
-        />
-      </View>
+    <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
+      <ProviderIcon
+        iconUrl={props.iconUrl}
+        provider={props.provider}
+        size={size}
+        color={props.color}
+      />
+      {corner && badge ? (
+        // An absolute view is capped at the logo width, so a wider anchor holds the tab.
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: size - tab.overlap,
+            bottom: -tab.drop,
+            width: 40,
+            alignItems: "flex-start",
+          }}
+        >
+          {badge}
+        </View>
+      ) : (
+        badge
+      )}
       {props.handoffCount ? (
         <View
           pointerEvents="none"
           style={{ position: "absolute", right: -5, top: -4, width: 32, alignItems: "flex-end" }}
         >
-          <ProviderBadgePill
-            height={10}
-            surfaceColor={props.surfaceColor}
-            surfaceClassName={surfaceClassName}
-            label={`+${props.handoffCount}`}
-          />
+          <View
+            className={cn(
+              "bg-card",
+              !props.surfaceColor && (props.surfaceClassName ?? "border-screen"),
+            )}
+            style={{
+              height: 10,
+              minWidth: 10,
+              paddingHorizontal: 2,
+              borderRadius: 999,
+              borderWidth: 1,
+              // An undefined style value still overrides the className's color.
+              ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              allowFontScaling={false}
+              className="text-foreground-muted"
+              style={{ fontSize: 7, fontWeight: "600", lineHeight: 7 }}
+            >
+              +{props.handoffCount}
+            </Text>
+          </View>
         </View>
       ) : null}
-      {props.showBadge ? (
-        <View
-          pointerEvents="none"
-          style={{ position: "absolute", right: -3, bottom: -3, width: 32, alignItems: "flex-end" }}
-        >
-          <ProviderBadgePill
-            height={12}
-            accentColor={accentColor}
-            surfaceColor={props.surfaceColor}
-            surfaceClassName={surfaceClassName}
-            label={providerInstanceInitials(props.displayName)}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function ProviderBadgePill(props: {
-  readonly height: number;
-  readonly label: string;
-  readonly accentColor?: string | undefined;
-  readonly surfaceColor: string | undefined;
-  readonly surfaceClassName: string | undefined;
-}) {
-  return (
-    <View
-      className={cn(!props.accentColor && "bg-card", props.surfaceClassName)}
-      style={{
-        height: props.height,
-        minWidth: props.height,
-        paddingHorizontal: 2,
-        borderRadius: 999,
-        borderWidth: 1,
-        // An undefined style value still overrides the className's color.
-        ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
-        ...(props.accentColor ? { backgroundColor: props.accentColor } : {}),
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Text
-        allowFontScaling={false}
-        className={props.accentColor ? undefined : "text-foreground-muted"}
-        style={{
-          fontSize: 7,
-          fontWeight: "600",
-          lineHeight: props.height - 3,
-          ...(props.accentColor ? { color: providerAccentForegroundColor(props.accentColor) } : {}),
-        }}
-      >
-        {props.label}
-      </Text>
     </View>
   );
 }

@@ -1,4 +1,8 @@
-import { EMPTY_ENVIRONMENT_THREAD_STATE, type EnvironmentThreadState } from "./threadState.ts";
+import {
+  EMPTY_ENVIRONMENT_THREAD_STATE,
+  type EnvironmentThreadState,
+  ThreadSyncError,
+} from "./threadState.ts";
 import {
   EnvironmentId,
   MessageId,
@@ -135,7 +139,10 @@ describe("createRunningThreadKeepAliveAtom", () => {
     h.registry.set(h.stateAtom(LOCAL, "a"), detail("a", "running"));
     h.registry.set(
       h.stateAtom(LOCAL, "c"),
-      detail("c", "running", { status: "cached", error: Option.some("Could not sync.") }),
+      detail("c", "running", {
+        status: "cached",
+        error: Option.some(new ThreadSyncError({ detail: "Could not sync." })),
+      }),
     );
 
     h.registry.set(h.threads(LOCAL), [shell("a", "idle"), shell("b", "idle"), shell("c", "idle")]);

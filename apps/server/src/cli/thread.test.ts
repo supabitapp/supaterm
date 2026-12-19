@@ -21,7 +21,7 @@ import { Command } from "effect/cli";
 import * as TestConsole from "effect/testing/TestConsole";
 import { vi } from "vite-plus/test";
 
-import { cli, layerCliRuntime } from "../binCli.ts";
+import { layerCliRuntime, runCliWith } from "../binCli.ts";
 import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
@@ -121,6 +121,112 @@ it.effect("list includes delegated threads across pages and still leaves out sub
     assert.deepStrictEqual(
       listed.map((entry) => entry.threadId),
       ["root", "delegated"],
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.merge(
+        layerCliRuntime,
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_PORT: "3773" } })),
+      ),
+    ),
+  ),
+);
+
+it.effect("list --json lists every pull request linked to a thread, not the 5-entry preview", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-thread-list-prs-" });
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port: 3_773,
+      }),
+    });
+    const projectId = ProjectId.make("project-1");
+    const numbers = [1, 2, 3, 4, 5, 6, 7, 8];
+    const entry = (number: number) => ({
+      host: "github.com",
+      repository: "acme/app",
+      number,
+      url: `https://github.com/acme/app/pull/${number}`,
+      source: "agent",
+      state: "open",
+      watching: false,
+      watchStartedAt: null,
+    });
+    // The server previews at most 5 open pull requests in thread results.
+    const thread = {
+      threadId: "thread-1",
+      projectId,
+      title: "Stack",
+      createdBy: "user",
+      creationSource: "web",
+      status: "idle",
+      latestRunId: null,
+      providerInstanceId: "codex",
+      model: "test",
+      runtimeMode: "full-access",
+      linkedPullRequest: null,
+      pullRequests: numbers.slice(0, 5).map(entry),
+      pullRequestCount: numbers.length,
+      openPullRequestCount: numbers.length,
+      done: false,
+      doneAt: null,
+      snoozed: false,
+      snoozedUntil: null,
+      parentThreadId: null,
+      relationshipToParent: null,
+      itemCount: 0,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    yield* Command.runWith(threadCommand, { version: "0.0.0" })([
+      "list",
+      "--project",
+      projectId,
+      "--json",
+      "--base-dir",
+      baseDir,
+    ]).pipe(
+      provideToolSession((tool) => {
+        if (tool === "supaterm_project_list")
+          return Effect.succeed({
+            structuredContent: {
+              projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
+              nextCursor: null,
+            },
+          });
+        if (tool === "supaterm_thread_list")
+          return Effect.succeed({
+            structuredContent: {
+              projectId,
+              currentThreadId: null,
+              threads: [thread],
+              nextCursor: null,
+              total: 1,
+            },
+          });
+        if (tool === "list_thread_pull_requests")
+          return Effect.succeed({
+            structuredContent: {
+              pullRequests: numbers.map(entry),
+              chains: [],
+              nextCursor: null,
+              total: numbers.length,
+            },
+          });
+        return Effect.die(`unexpected ${tool} call`);
+      }),
+    );
+    const listed = JSON.parse(String((yield* TestConsole.logLines).at(-1))) as Array<{
+      pullRequests?: Array<{ number: number }>;
+    }>;
+    assert.deepStrictEqual(
+      (listed[0]?.pullRequests ?? []).map((pr) => pr.number).toSorted((a, b) => a - b),
+      numbers,
     );
   }).pipe(
     Effect.scoped,
@@ -440,6 +546,21 @@ it.effect(
         Effect.flip,
       );
       assert.strictEqual(outsideError._tag, "CliProjectNotFoundError");
+
+      const unknownIdError = yield* Command.runWith(threadCommand, { version: "0.0.0" })([
+        "start",
+        "00000000-0000-4000-8000-000000000000",
+        "Inspect this project",
+        "--json",
+        "--base-dir",
+        baseDir,
+      ]).pipe(
+        withSession,
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        Effect.provideService(HostProcess.WorkingDirectory, cwd),
+        Effect.flip,
+      );
+      assert.strictEqual(unknownIdError._tag, "CliProjectNotFoundError");
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -653,7 +774,7 @@ it.effect("a linked worktree only looks for a server in its own home", () =>
     NodeFS.mkdirSync(NodePath.dirname(launcher));
     NodeFS.symlinkSync(entry, launcher);
 
-    const error = yield* Command.runWith(cli, { version: "0.0.0" })(["thread", "list"]).pipe(
+    const error = yield* runCliWith(["thread", "list"]).pipe(
       Effect.provideService(HostProcess.WorkingDirectory, worktree),
       Effect.provideService(HostProcess.Arguments, [process.execPath, launcher]),
       Effect.provide(
@@ -687,7 +808,7 @@ it.effect("an installed CLI in a project's linked worktree uses the normal home"
     );
     const sharedHome = NodePath.join(root, "shared");
 
-    const error = yield* Command.runWith(cli, { version: "0.0.0" })(["thread", "list"]).pipe(
+    const error = yield* runCliWith(["thread", "list"]).pipe(
       Effect.provideService(HostProcess.WorkingDirectory, worktree),
       Effect.provideService(HostProcess.Arguments, [
         process.execPath,
@@ -721,12 +842,7 @@ it.effect("refuses a server from another build before opening its database", () 
       state: { ...state, serverVersion: "0.0.1-older" },
     });
 
-    const error = yield* Command.runWith(cli, { version: "0.0.0" })([
-      "thread",
-      "list",
-      "--base-dir",
-      home,
-    ]).pipe(Effect.flip);
+    const error = yield* runCliWith(["thread", "list", "--base-dir", home]).pipe(Effect.flip);
 
     assert.instanceOf(error, CliServerVersionMismatchError);
     assert.strictEqual(error.serverVersion, "0.0.1-older");

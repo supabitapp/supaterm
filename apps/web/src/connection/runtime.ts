@@ -1,3 +1,4 @@
+import * as ClientState from "@supaterm/client-runtime/state/client-state";
 import { Connection, type ConnectionTarget } from "@supaterm/client-runtime/connection";
 import { ClientCapabilities } from "@supaterm/client-runtime/platform";
 import type { ServerConfigSubscriptionOptions } from "@supaterm/client-runtime/state/server";
@@ -42,7 +43,10 @@ const layerSnapshotLoader = Layer.mergeAll(
   Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
+const layerClientState = ClientState.layer();
+
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof Runtime.layer
@@ -50,7 +54,8 @@ type ConnectionLayerSource =
   | typeof BackgroundActivityReporter.layerObserver
   | typeof BackgroundActivityReporter.layer;
 
-const layerProvidedClientConnection = layerSnapshotLoader.pipe(
+const layerProvidedClientConnection = layerClientState.pipe(
+  Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(
     Connection.layerWithOptions({
       ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,

@@ -33,6 +33,7 @@ import {
   absoluteFilePathMatches,
   isWindowsDrivePathHref,
   normalizeMarkdownLinkDestination,
+  parseMarkdownFileLink,
   parseMarkdownSandboxFileLink,
 } from "./markdownLinks.ts";
 import { remarkEndAutolinksAtScriptPunctuation } from "./markdownScriptPunctuationAutolinks.ts";
@@ -305,6 +306,16 @@ function normalizeLocalFileHref(href: string): string {
     return parseMarkdownSandboxFileLink(href) ? href.replace(/^sandbox:/i, "sandbox:") : "";
   }
   if (!href.includes(":")) return href;
+  // The sanitizer reads `.gitignore:3` or `README.md:3` as an unknown URL scheme and drops it;
+  // `file:2026/a.md` has an allowed scheme and keeps its target.
+  const prefix = /^([^/:]+):\d/.exec(href)?.[1];
+  const keepsHref = !prefix || CHAT_MARKDOWN_SANITIZE_SCHEMA.protocols.href.includes(prefix);
+  const file = !keepsHref && parseMarkdownFileLink(href);
+  if (file) {
+    // The parser reads `src\a.ts:3` and `~\a.md:3` with `/`; behind `./` the `\` would stay literal.
+    const slashed = href.replace(/^[^:]+/, (path) => path.replace(/\\|%5c/gi, "/"));
+    return slashed !== href && !/\\|%5c/i.test(file.path) ? slashed : `./${href}`;
+  }
   try {
     const url = new URL(href);
     return isLocalEditorFileUrl(url) ? url.href : href;
@@ -765,10 +776,12 @@ export function remarkAssistantInsights(this: Processor) {
     let rewritten = 0;
     const lines = source.split(/(?<=\n)|(?<=\r)(?!\n)/u).map((line, index) => {
       const value = line.replace(/[\r\n]+$/u, "");
-      const blocked = protectedRanges.some(
-        (range) =>
-          original >= range.start && original < range.end && (indent === undefined || range.code),
-      );
+      const blocked =
+        value.includes("───") &&
+        protectedRanges.some(
+          (range) =>
+            original >= range.start && original < range.end && (indent === undefined || range.code),
+        );
       const opening =
         indent === undefined && !blocked
           ? /^( {0,3})(`?)★ Insight[ \t]+─{3,}\2[ \t]*$/u.exec(value)
@@ -848,11 +861,14 @@ export function chatMarkdownImageSource(
   };
 }
 
-const imageSourceProcessor = unified()
-  .use(remarkParse)
-  .use(CHAT_MARKDOWN_REMARK_PLUGINS)
-  .use(remarkRehype, { allowDangerousHtml: true })
-  .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+function createImageSourceProcessor() {
+  return unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+}
+let imageSourceProcessor: ReturnType<typeof createImageSourceProcessor> | undefined;
 
 interface ImageSourceNode {
   readonly type: string;
@@ -884,11 +900,15 @@ export function chatMarkdownImageSources(markdown: string): Array<string> {
     }
     node.children?.forEach(visit);
   };
-  visit(imageSourceProcessor.runSync(imageSourceProcessor.parse(markdown)) as ImageSourceNode);
+  const processor = (imageSourceProcessor ??= createImageSourceProcessor());
+  visit(processor.runSync(processor.parse(markdown)) as ImageSourceNode);
   return sources;
 }
 
-const linkDestinationProcessor = unified().use(remarkParse).use(remarkKeepWindowsPathDestinations);
+function createLinkDestinationProcessor() {
+  return unified().use(remarkParse).use(remarkKeepWindowsPathDestinations);
+}
+let linkDestinationProcessor: ReturnType<typeof createLinkDestinationProcessor> | undefined;
 
 // An angle destination cannot hold an unescaped `<` or `>`, or end on a lone backslash.
 const ANGLE_DESTINATION_CONTENT = /^(?:[^\\<>]|\\.)*$/;
@@ -899,7 +919,8 @@ export function decodeMarkdownLinkEscapes(href: string): string {
   if (href.includes("&")) {
     // The extractor drops angle brackets, and only that form keeps an unmatched `)` in the path.
     const destination = ANGLE_DESTINATION_CONTENT.test(href) ? `<${href}>` : href;
-    const paragraph = linkDestinationProcessor.parse(`[](${destination})`).children[0];
+    const processor = (linkDestinationProcessor ??= createLinkDestinationProcessor());
+    const paragraph = processor.parse(`[](${destination})`).children[0];
     const link = paragraph?.type === "paragraph" ? paragraph.children[0] : undefined;
     if (link?.type === "link") return link.url;
   }

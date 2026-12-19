@@ -16905,8 +16905,6 @@
   "489a884a95a62511": "Unterhaltung: Nach oben scrollen",
   "68e58a38f1c08d4a": "Unterhaltung: Nach unten scrollen",
   "3ebd97fc74e10289": "Unterhaltung: Zum Ende scrollen",
-  "41a5de6d7528fb54": "Unterhaltung: Vorherige Runde",
-  "ffdee54de5b9d87b": "Unterhaltung: Nächste Runde",
   "8d71d280ab32e12a": "Editor: Favoriten öffnen",
   "7966c09e415a4f70": "Modellauswahl: Umschalten",
   "3f1877579ffd92cf": "Modellauswahl: Vorheriger Anbieter",
@@ -21247,5 +21245,30 @@
   "8e13d7c081a05ceb": "Gruppe bearbeiten",
   "4ee6b4e9f9d6e111": "Ändere Name, Symbol und Farbe der Gruppe.",
   "6e2bc642c17e5d14": "Symbol entfernen",
-  "69d1141bccec3edb": "Gruppe bearbeiten"
+  "69d1141bccec3edb": "Gruppe bearbeiten",
+  "b81f5fc9003057ee": "Thread: Vorherige Runde",
+  "173fd40dfa216f55": "Thread: Nächste Runde",
+  "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
+  "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " von ", ["total"], " Agent arbeitet"],
+        "other": [["live"], " von ", ["total"], " Agenten arbeiten"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent fertig"],
+        "other": [["count"], " Agenten fertig"]
+      }
+    ]
+  ]
 }

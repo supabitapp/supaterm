@@ -43,7 +43,7 @@
         "scenarios/*.ts",
       ],
       // mobile-showcase.ts runs agent-device's CLI by path.
-      "ignoreDependencies": ["agent-device", "esbuild"],
+      "ignoreDependencies": ["agent-device"],
       // The `supaterm` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],
     },
@@ -156,7 +156,16 @@
     "packages/client-runtime": {
       "includeEntryExports": true,
       // Upstream's marked-error helpers; the fork's errors do not carry i18nMessage yet.
-      "ignoreIssues": { "src/errors/translatable.ts": ["exports"] },
+      // Upstream's story tests use the thread visit services (policy client-runtime-stories).
+      "ignoreIssues": {
+        "src/errors/translatable.ts": ["exports"],
+        "src/state/threadVisits.ts": ["exports"],
+      },
+    },
+    "packages/shared": {
+      "includeEntryExports": true,
+      // The HTML render generator bundles these entries by path.
+      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
     },
     "packages/effect-acp": {
       "includeEntryExports": true,

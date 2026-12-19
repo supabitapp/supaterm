@@ -25,6 +25,7 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
     canSteer: true,
     followUpBehavior: "queue",
     isSoftwareKeyboardOpen: false,
+    hasSoftwareKeyboard: false,
     isLiteralPendingAnswer: false,
     isEditingQueuedMessage: false,
     readPromptHistory: () => ({ entries: [], earlier: null }),

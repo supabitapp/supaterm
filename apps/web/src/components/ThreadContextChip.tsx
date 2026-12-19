@@ -8,19 +8,27 @@ import { useOpenSideThread } from "~/lib/sideThreadNavigation";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { sideThreadKindOf, sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
 import {
+  readThreadShell,
   useProject,
-  useQuietThreadShell,
   useShellOmitsThreads,
   useThreadLinkMetadataSupported,
 } from "~/state/entities";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
+import { environmentThreadShells } from "~/state/threads";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadChipHoverCard } from "./ThreadChipHoverCard";
 import { ThreadHoverCardPopup } from "./ThreadHoverCard";
 import { Tooltip, TooltipTrigger } from "./ui/tooltip";
 import { useGT } from "gt-react";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+
+const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.title.trim();
+const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.projectId;
 
 export function ThreadContextChip(props: {
   record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
@@ -30,12 +38,16 @@ export function ThreadContextChip(props: {
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
-  const shell = useQuietThreadShell({ environmentId, threadId });
+  const threadRef = { environmentId, threadId };
+  const shellAtom = environmentThreadShells.quietThreadShellAtom(threadRef);
+  const shellTitle = useAtomValue(shellAtom, selectShellTitle);
+  const shellProjectId = useAtomValue(shellAtom, selectShellProjectId);
+  const sideThreadKind = useAtomValue(shellAtom, sideThreadKindOf);
   const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
-    shell === null && props.projectId === undefined && canLookUp
+    shellTitle === null && props.projectId === undefined && canLookUp
       ? orchestrationEnvironment.threadLinkMetadata({
           environmentId,
           input: { threadIds: [threadId] },
@@ -45,12 +57,12 @@ export function ThreadContextChip(props: {
   const metadata = lookup.data?.[threadId];
   const mayBeOmitted = useShellOmitsThreads(environmentId);
   const available =
-    shell !== null ||
+    shellTitle !== null ||
     props.projectId !== undefined ||
     (canLookUp ? metadata !== undefined || !lookup.isSuccess || lookup.isPending : mayBeOmitted);
-  const projectId = shell?.projectId ?? props.projectId ?? metadata?.projectId;
+  const projectId = shellProjectId ?? props.projectId ?? metadata?.projectId;
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
-  const title = shell?.title?.trim() || metadata?.title.trim() || props.record.title;
+  const title = shellTitle || metadata?.title.trim() || props.record.title;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -59,15 +71,15 @@ export function ThreadContextChip(props: {
             kind="thread"
             {...(props.unreadable ? { state: "invalid" as const } : {})}
             render={
-              sideThreadKindOf(shell) ? (
+              sideThreadKind ? (
                 <button
                   type="button"
                   {...trigger((intent) => {
-                    const threadRef = scopeThreadRef(environmentId, threadId);
+                    const ref = scopeThreadRef(environmentId, threadId);
                     openSideThread({
-                      threadRef,
+                      threadRef: ref,
                       intent,
-                      pair: sideThreadPairOf(threadRef, shell),
+                      pair: sideThreadPairOf(ref, readThreadShell(ref)),
                     });
                   })}
                 />
@@ -94,9 +106,9 @@ export function ThreadContextChip(props: {
       />
       <ThreadHoverCardPopup side="top">
         <ThreadChipHoverCard
+          threadRef={threadRef}
           title={title}
           project={project}
-          shell={shell}
           available={available}
           unreadable={props.unreadable === true}
         />

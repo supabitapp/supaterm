@@ -124,6 +124,8 @@ export const ThreadPullRequestWatch = Schema.Struct({
   checksPending: Schema.optional(Schema.Boolean),
   /** Not-started checks, by URL or name, the agent was told about while they stay not started. */
   notStartedAnnounced: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+  /** When a push cleared the checks answer, until the host catches up. */
+  pushedAt: Schema.optional(IsoDateTime),
   /** How long the watch holds its thread. Absent means until every check finished. */
   until: Schema.optional(Schema.Literal("merged")),
 });

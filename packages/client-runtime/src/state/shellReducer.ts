@@ -17,7 +17,7 @@ export function sameThreadPullRequests(
 export function reuseUnchangedThreadShells(
   previous: OrchestrationV2ShellSnapshot | null,
   next: OrchestrationV2ShellSnapshot,
-  deferredLinks = true,
+  options: { readonly keepPendingLinks: boolean } = { keepPendingLinks: true },
 ): OrchestrationV2ShellSnapshot {
   if (previous === null || previous.threads.length === 0) return next;
   const previousById = new Map(previous.threads.map((thread) => [thread.id, thread] as const));
@@ -26,14 +26,20 @@ export function reuseUnchangedThreadShells(
     const prior = previousById.get(thread.id);
     if (prior === undefined) return thread;
     const candidate =
-      deferredLinks && thread.pullRequests === undefined && prior.pullRequests !== undefined
+      options.keepPendingLinks &&
+      thread.pullRequests === undefined &&
+      prior.pullRequests !== undefined
         ? { ...thread, pullRequests: prior.pullRequests }
         : thread;
     const retained = sameData(prior, candidate) ? prior : candidate;
     if (retained !== thread) changed = true;
     return retained;
   });
-  return changed ? { ...next, threads } : next;
+  if (!changed) return next;
+  const sameRows =
+    threads.length === previous.threads.length &&
+    threads.every((thread, index) => thread === previous.threads[index]);
+  return { ...next, threads: sameRows ? previous.threads : threads };
 }
 
 function upsertById<T extends { readonly id: unknown }>(

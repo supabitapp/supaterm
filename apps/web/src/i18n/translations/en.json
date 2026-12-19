@@ -16693,8 +16693,6 @@
   "489a884a95a62511": "Conversation: Scroll Up",
   "68e58a38f1c08d4a": "Conversation: Scroll Down",
   "3ebd97fc74e10289": "Conversation: Scroll To End",
-  "41a5de6d7528fb54": "Conversation: Previous Turn",
-  "ffdee54de5b9d87b": "Conversation: Next Turn",
   "8d71d280ab32e12a": "Editor: Open Favorite",
   "7966c09e415a4f70": "Model Picker: Toggle",
   "3f1877579ffd92cf": "Model Picker: Previous Provider",
@@ -20957,5 +20955,30 @@
   "8e13d7c081a05ceb": "Edit group",
   "4ee6b4e9f9d6e111": "Change the group's name, icon, and color.",
   "6e2bc642c17e5d14": "Remove icon",
-  "69d1141bccec3edb": "Edit group"
+  "69d1141bccec3edb": "Edit group",
+  "b81f5fc9003057ee": "Thread: Previous Turn",
+  "173fd40dfa216f55": "Thread: Next Turn",
+  "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
+  "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
+  "3f03e263cdc77407": "Send again once they appear in the draft.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " of ", ["total"], " agent working"],
+        "other": [["live"], " of ", ["total"], " agents working"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent done"],
+        "other": [["count"], " agents done"]
+      }
+    ]
+  ]
 }

@@ -1,3 +1,4 @@
+import { loadProviderModule } from "@supaterm/provider-core/server/lazyAdapter";
 import { resolveProviderProbeTimeoutMs } from "@supaterm/provider-core/server/snapshotProbe";
 import {
   type CustomModelSetting,
@@ -42,9 +43,8 @@ import {
   GROK_DEFAULT_MODEL_SLUG,
   GROK_SUPPORTED_RUNTIME_MODES,
   isValidGrokReasoningEffortToken,
-  makeGrokAcpRuntime,
   resolveGrokAcpBaseModelId,
-} from "./acpSupport.ts";
+} from "./constants.ts";
 import { sessionModelStateFromInitialize } from "@supaterm/provider-acp/server/runtimeModel";
 import { discoverGrokSkills } from "./skills.ts";
 import { grokProbeEnvironment } from "./probeEnvironment.ts";
@@ -381,6 +381,7 @@ export function grokSlashCommandsFromInitialize(
 const discoverGrokMetadataViaAcpInitialize = Effect.fn(
   "GrokProviderStatus.discoverGrokMetadataViaAcpInitialize",
 )(function* (grokSettings: GrokSettings, environment: NodeJS.ProcessEnv) {
+  const { makeGrokAcpRuntime } = yield* loadProviderModule(() => import("./acpSupport.ts"));
   const acp = yield* makeGrokAcpRuntime({
     grokSettings,
     environment,

@@ -28,15 +28,14 @@ NodeModule.registerHooks({
   },
 });
 
-const [Effect, { Command }, { cli, layerCliRuntime }] = await Promise.all([
+const [Effect, { layerCliRuntime, runCliWith }] = await Promise.all([
   import("effect/Effect"),
-  import("effect/cli"),
   import("./src/binCli.ts"),
 ]);
 
 for (const args of [["--version"], ["--help"], ["project", "--help"], ["thread", "--help"]]) {
   await Effect.runPromise(
-    Command.runWith(cli, { version: "0.0.0" })(args).pipe(Effect.provide(layerCliRuntime)),
+    runCliWith(args, { version: "0.0.0" }).pipe(Effect.provide(layerCliRuntime)),
   );
 }
 

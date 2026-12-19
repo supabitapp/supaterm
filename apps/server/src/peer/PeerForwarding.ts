@@ -85,6 +85,7 @@ export class PeerForwarding extends Context.Service<
       scope: Scope,
       environmentId: EnvironmentId,
       input: OrchestratorMcpThreadWaitInput,
+      questionCursor?: string,
     ) => Effect.Effect<OrchestratorMcpThreadWaitResult, OrchestratorMcpFailure>;
     /** The environments this one links to, as an agent sees them. */
     readonly links: (
@@ -101,6 +102,11 @@ const linkedEnvironmentsOff = new OrchestratorMcpFailure({
 });
 
 const isRuntimeMode = Schema.is(RuntimeMode);
+
+interface ForwardOptions {
+  readonly linkedAt?: string;
+  readonly questionCursor?: string;
+}
 
 const ThreadDoneInput = Schema.Struct({
   threadId: ThreadId,
@@ -191,7 +197,7 @@ const make = Effect.gen(function* () {
     parameters: Schema.Top,
     environmentId: EnvironmentId,
     params: unknown,
-    linkedAt?: string,
+    options?: ForwardOptions,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
     const encoded = (yield* Schema.encodeUnknownEffect(parameters as Schema.Encoder<unknown>)(
@@ -222,10 +228,11 @@ const make = Effect.gen(function* () {
     return {
       environmentId,
       tool: toolName,
+      questionCursor: options?.questionCursor,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
-      ...(linkedAt === undefined ? {} : { linkedAt }),
+      ...(options?.linkedAt === undefined ? {} : { linkedAt: options.linkedAt }),
     };
   });
 
@@ -236,10 +243,10 @@ const make = Effect.gen(function* () {
     success: Schema.Top,
     environmentId: EnvironmentId,
     params: unknown,
-    linkedAt?: string,
+    options?: ForwardOptions,
   ) {
     return yield* peers.call({
-      ...(yield* request(scope, toolName, parameters, environmentId, params, linkedAt)),
+      ...(yield* request(scope, toolName, parameters, environmentId, params, options)),
       success: success as Schema.Decoder<A>,
     });
   });
@@ -278,7 +285,12 @@ const make = Effect.gen(function* () {
     return Result.map(answer, () => undefined);
   });
 
-  const waitForThread: PeerForwarding["Service"]["waitForThread"] = (scope, environmentId, input) =>
+  const waitForThread: PeerForwarding["Service"]["waitForThread"] = (
+    scope,
+    environmentId,
+    input,
+    questionCursor,
+  ) =>
     forward<OrchestratorMcpThreadWaitResult>(
       scope,
       "supaterm_thread_wait",
@@ -292,6 +304,7 @@ const make = Effect.gen(function* () {
           Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS),
         ),
       },
+      questionCursor === undefined ? undefined : { questionCursor },
     );
 
   // While a policy turns links off, agents start nothing over them. Tasks already running there
@@ -319,7 +332,7 @@ const make = Effect.gen(function* () {
         tool.successSchema,
         environmentId,
         args,
-        options?.linkedAt,
+        options,
       );
     const newest = newestPage(tool.name, params);
     const forwarded: Effect.Effect<

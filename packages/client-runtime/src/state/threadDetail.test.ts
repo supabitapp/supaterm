@@ -35,7 +35,7 @@ import {
   sameThreadStructure,
 } from "./threadDetail.ts";
 import { mergeOlderHistoryIntoProjection } from "./threadHistoryMerge.ts";
-import { EMPTY_ENVIRONMENT_THREAD_STATE } from "./threadState.ts";
+import { EMPTY_ENVIRONMENT_THREAD_STATE, ThreadSyncError } from "./threadState.ts";
 import type { EnvironmentThreadState } from "./threads.ts";
 
 const ref: ScopedThreadRef = {
@@ -84,6 +84,7 @@ describe("createEnvironmentThreadDetailAtoms", () => {
     expect(registry.get(details.threadAtom(ref))).toBe(thread);
     expect(registry.get(details.statusAtom(ref))).toBe("synchronizing");
 
+    const streamError = new ThreadSyncError({ detail: "Stream interrupted." });
     const progressiveHistory = {
       ...EMPTY_THREAD_HISTORY_META,
       historyCursor: "cursor-1",
@@ -95,7 +96,7 @@ describe("createEnvironmentThreadDetailAtoms", () => {
         threadState({
           data: Option.some(v2Projection),
           status: "live",
-          error: Option.some("Stream interrupted."),
+          error: Option.some(streamError),
           history: progressiveHistory,
         }),
       ),
@@ -104,7 +105,7 @@ describe("createEnvironmentThreadDetailAtoms", () => {
     expect(registry.get(details.threadAtom(ref))).toBe(thread);
     expect(registry.get(details.visibleTurnItemsAtom(ref))).toBe(v2Projection.visibleTurnItems);
     expect(registry.get(details.statusAtom(ref))).toBe("live");
-    expect(registry.get(details.errorAtom(ref))).toBe("Stream interrupted.");
+    expect(registry.get(details.errorAtom(ref))).toBe(streamError);
     expect(registry.get(details.historyAtom(ref))).toBe(progressiveHistory);
 
     registry.set(

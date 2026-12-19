@@ -110,6 +110,27 @@ describe("direct route connection attempts", () => {
     }),
   );
 
+  it.effect("tries a cooled-down route only after every other route fails", () =>
+    Effect.gen(function* () {
+      const attempted: ConnectionRoute[] = [];
+      const result = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [tailnet, relay] },
+        () => Effect.succeed("answered"),
+        (route) =>
+          Effect.gen(function* () {
+            attempted.push(route);
+            if (route.target !== lan.target) return yield* transient();
+            return lease(route);
+          }),
+        undefined,
+        new Set(["lan"]),
+      );
+      expect(result.prepared.target).toEqual(lan.target);
+      expect(attempted).toEqual([tailnet, relay, lan]);
+      expect(result.attemptedRouteIds).toEqual(["tailnet", "relay", "lan"]);
+    }),
+  );
+
   it.effect.each([lan, tailnet])(
     "prefers a direct route over a relay that also answers: %#",
     (direct) =>

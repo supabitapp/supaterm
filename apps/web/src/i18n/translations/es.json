@@ -16858,8 +16858,6 @@
   "489a884a95a62511": "Conversación: desplazarse hacia arriba",
   "68e58a38f1c08d4a": "Conversación: desplazarse hacia abajo",
   "3ebd97fc74e10289": "Conversación: desplazarse al final",
-  "41a5de6d7528fb54": "Conversación: turno anterior",
-  "ffdee54de5b9d87b": "Conversación: turno siguiente",
   "8d71d280ab32e12a": "Editor: abrir favorito",
   "7966c09e415a4f70": "Selector de modelos: alternar",
   "3f1877579ffd92cf": "Selector de modelos: proveedor anterior",
@@ -21204,5 +21202,30 @@
   "8e13d7c081a05ceb": "Editar grupo",
   "4ee6b4e9f9d6e111": "Cambia el nombre, el icono y el color del grupo.",
   "6e2bc642c17e5d14": "Quitar icono",
-  "69d1141bccec3edb": "Editar grupo"
+  "69d1141bccec3edb": "Editar grupo",
+  "b81f5fc9003057ee": "Hilo: turno anterior",
+  "173fd40dfa216f55": "Hilo: turno siguiente",
+  "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
+  "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " de ", ["total"], " agente trabajando"],
+        "other": [["live"], " de ", ["total"], " agentes trabajando"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente terminado"],
+        "other": [["count"], " agentes terminados"]
+      }
+    ]
+  ]
 }

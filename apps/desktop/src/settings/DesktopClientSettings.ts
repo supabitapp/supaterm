@@ -1,4 +1,5 @@
 import { ClientSettingsSchema, type ClientSettings } from "@supaterm/contracts";
+import { decodeClientSettingsJson } from "@supaterm/shared/clientSettingsFile";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import { resolveSymlinkTarget } from "@supaterm/shared/symlink";
 import * as Context from "effect/Context";
@@ -14,7 +15,6 @@ import * as Ref from "effect/Ref";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 
 const ClientSettingsJson = fromLenientJson(ClientSettingsSchema);
-const decodeClientSettingsJson = Schema.decodeEffect(ClientSettingsJson);
 const encodeClientSettingsJson = Schema.encodeEffect(ClientSettingsJson);
 
 export class DesktopClientSettingsReadError extends Schema.TaggedError<DesktopClientSettingsReadError>()(

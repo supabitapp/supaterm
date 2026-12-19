@@ -48,5 +48,6 @@ See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Ta
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supaterm doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read.                                                                             |
 | `supaterm browser setup` | One-time Linux host setup (Chrome sandbox, libraries, fonts) for Supaterm's headless browser.                                                                                          |
+| `supaterm browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.                                                                               |
 | `supaterm trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`). See [Diagnostics](./diagnostics.md).                                                                    |
 | `supaterm triage`        | Launch Claude Code, Codex, or Antigravity in your terminal to investigate a Supaterm problem and draft an issue (`--agent`, `--model`, `--print`). See [Triage an issue](./triage.md). |

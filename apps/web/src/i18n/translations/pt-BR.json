@@ -16883,8 +16883,6 @@
   "489a884a95a62511": "Conversa: rolar para cima",
   "68e58a38f1c08d4a": "Conversa: rolar para baixo",
   "3ebd97fc74e10289": "Conversa: rolar até o fim",
-  "41a5de6d7528fb54": "Conversa: turno anterior",
-  "ffdee54de5b9d87b": "Conversa: próximo turno",
   "8d71d280ab32e12a": "Editor: abrir favorito",
   "7966c09e415a4f70": "Seletor de modelos: alternar",
   "3f1877579ffd92cf": "Seletor de modelos: provedor anterior",
@@ -21203,5 +21201,30 @@
   "8e13d7c081a05ceb": "Editar grupo",
   "4ee6b4e9f9d6e111": "Altere o nome, o ícone e a cor do grupo.",
   "6e2bc642c17e5d14": "Remover ícone",
-  "69d1141bccec3edb": "Editar grupo"
+  "69d1141bccec3edb": "Editar grupo",
+  "b81f5fc9003057ee": "Thread: turno anterior",
+  "173fd40dfa216f55": "Thread: próximo turno",
+  "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
+  "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " de ", ["total"], " agente trabalhando"],
+        "other": [["live"], " de ", ["total"], " agentes trabalhando"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente concluído"],
+        "other": [["count"], " agentes concluídos"]
+      }
+    ]
+  ]
 }
