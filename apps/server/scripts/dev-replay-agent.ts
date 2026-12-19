@@ -45,6 +45,7 @@ const FIXTURES = "../testkit/fixtures";
 export const SCENARIOS = [
   { id: "showcase", name: "Showcase", file: "./dev-replay/showcase_transcript.ndjson" },
   { id: "worst-case", name: "Worst case", file: "./dev-replay/worst_case_transcript.ndjson" },
+  { id: "typography", name: "Typography", file: "./dev-replay/typography_transcript.ndjson" },
   {
     id: "todo-list",
     name: "Plan and reads",
