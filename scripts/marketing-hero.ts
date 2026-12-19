@@ -932,8 +932,10 @@ async function main(): Promise<void> {
     const page = await context.newPage();
     const png = await capture(page, startupPairingUrl, environmentId).catch(async (error) => {
       const failurePath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero-failure.png");
-      await page.screenshot({ path: failurePath }).catch(() => {});
-      NodeProcess.stderr.write(`Capture failed; the page at that moment is in ${failurePath}\n`);
+      await page
+        .screenshot({ path: failurePath })
+        .then(() => NodeProcess.stderr.write(`Capture failed; the page is in ${failurePath}\n`))
+        .catch(() => {});
       throw error;
     });
     // The full-quality PNG outlives the temp directory for PR before/after evidence.
