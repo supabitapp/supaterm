@@ -1,11 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadGuestShare, ThreadId } from "@supaterm/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type GuestShareAccess,
+  type ThreadGuestShare,
+  type ThreadId,
+} from "@supaterm/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";
@@ -17,12 +24,15 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListSection } from "../../components/ui/ListSection";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
-import { serverEnvironment } from "../../state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
@@ -32,6 +42,19 @@ const COPY_FEEDBACK_DURATION_MS = 1200;
 const PENDING_MESSAGES_NOTICE = msg(
   "Send or dismiss pending guest messages in the thread before creating a new link.",
 );
+
+const ACCESS_LEVELS = {
+  suggest: {
+    label: msg("Can suggest"),
+    description: msg("Each message they send waits for you."),
+  },
+  send: {
+    label: msg("Can send"),
+    description: msg(
+      "Their messages go straight to the agent. They can also stop it and answer its approvals and questions.",
+    ),
+  },
+} as const satisfies Record<GuestShareAccess, unknown>;
 
 type CreateState =
   | { readonly status: "idle" }
@@ -68,6 +91,11 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   );
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
+  const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const canGrantSend = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    guestShareLevels(canCreate, mayOperate, configs.get(environmentId)).includes("send"),
+  );
+  const [access, setAccess] = useState<GuestShareAccess>("suggest");
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -88,7 +116,10 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       return;
     }
     setState({ status: "creating" });
-    const result = await createGuestShare({ environmentId, input: { threadId } });
+    const result = await createGuestShare({
+      environmentId,
+      input: { threadId, ...(access === "send" ? { access } : {}) },
+    });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
       return;
@@ -187,10 +218,28 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
                 The guest sees the thread as you do, including command output and the agent's
-                reasoning. Each message they send waits for you.
+                reasoning.
               </T>
+              {canGrantSend ? null : ` ${m(ACCESS_LEVELS.suggest.description)}`}
             </Text>
           </View>
+          {canGrantSend ? (
+            <View accessibilityRole="radiogroup" accessibilityLabel={gt`What the guest can do`}>
+              <ListSection>
+                {(["suggest", "send"] as const).map((level, index) => (
+                  <ListChoiceRow
+                    key={level}
+                    label={m(ACCESS_LEVELS[level].label)}
+                    description={m(ACCESS_LEVELS[level].description)}
+                    selected={access === level}
+                    separated={index > 0}
+                    disabled={creating}
+                    onPress={() => setAccess(level)}
+                  />
+                ))}
+              </ListSection>
+            </View>
+          ) : null}
           <View className="gap-1.5">
             {!threadLoaded ? (
               <Text className="text-sm text-foreground-muted">

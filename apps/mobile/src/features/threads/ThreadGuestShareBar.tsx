@@ -8,6 +8,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
+  guestShareAccess,
   type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
@@ -114,9 +115,43 @@ export function ThreadGuestShareBar(props: {
           : share.guestName === null
             ? gt`Guest link active`
             : gt`${{ guestName: share.guestName }} is a guest`}
+        {expiredAt !== share.expiresAt && guestShareAccess(share) === "send"
+          ? ` · ${gt`Can send`}`
+          : null}
       </Text>
       <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stopSharing} />
     </View>
+  );
+}
+
+const PENDING_TEXT_FOLD_CHARS = 1_200;
+const PENDING_TEXT_FOLD_LINES = 12;
+
+/** A waiting message can be as long as one of the owner's own, so a long one opens on request. */
+function GuestPendingText({ text }: { readonly text: string }) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const start = text
+    .split("\n", PENDING_TEXT_FOLD_LINES + 1)
+    .slice(0, PENDING_TEXT_FOLD_LINES)
+    .join("\n")
+    .slice(0, PENDING_TEXT_FOLD_CHARS);
+  const foldable = start.length < text.length;
+  return (
+    <>
+      <Text selectable className="text-base text-foreground">
+        {foldable && !expanded ? `${start}…` : text}
+      </Text>
+      {foldable ? (
+        <View className="items-start">
+          <Button
+            label={expanded ? gt`Show less` : gt`Show all`}
+            tone="text"
+            onPress={() => setExpanded((value) => !value)}
+          />
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -167,11 +202,7 @@ export function ThreadGuestPendingMessage(props: {
     <View className="items-end pb-5">
       <GuestMessageName name={guestName} />
       <View className={GUEST_PENDING_BUBBLE_CLASS_NAME} style={{ maxWidth: props.bubbleMaxWidth }}>
-        {message.text ? (
-          <Text selectable className="text-base text-foreground">
-            {message.text}
-          </Text>
-        ) : null}
+        {message.text ? <GuestPendingText text={message.text} /> : null}
         {props.renderAttachments(message.attachments ?? [])}
       </View>
       {canOperate ? (
