@@ -64,8 +64,8 @@ interface TerminalSurfaceProps extends ViewProps {
   readonly captureRequest?: number;
   readonly onCapture?: (text: string) => void;
   readonly theme?: TerminalTheme;
-  /** `userInput` takes control back from an agent driving the terminal. */
-  readonly onInput: (data: string, userInput: boolean) => void;
+  /** `user` is true for typed input, false for a terminal reply, absent from older native builds. */
+  readonly onInput: (data: string, user: boolean | undefined) => void;
   readonly onPaste?: (text: string) => void;
   readonly onResize: (size: { readonly cols: number; readonly rows: number }) => void;
 }
@@ -272,7 +272,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
     if (!props.isRunning || props.readOnly) {
       return;
     }
-    onInput(event.nativeEvent.data, event.nativeEvent.user === true);
+    onInput(event.nativeEvent.data, event.nativeEvent.user);
   };
   const handleNativeResize = (event: NativeSyntheticEvent<TerminalResizeEvent>) => {
     // The first grid event comes from the mounted native surface, after registration.

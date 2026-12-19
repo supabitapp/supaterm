@@ -4262,6 +4262,90 @@
       }
     ]
   ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已列出终端",
+        "declined": "已拒绝列出终端",
+        "failed": "列出终端失败",
+        "inProgress": "正在列出终端",
+        "other": "正在列出终端",
+        "stopped": "已停止列出终端"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已打开终端",
+        "declined": "已拒绝打开终端",
+        "failed": "打开终端失败",
+        "inProgress": "正在打开终端",
+        "other": "正在打开终端",
+        "stopped": "已停止打开终端"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已在终端中输入",
+        "declined": "已拒绝在终端中输入",
+        "failed": "在终端中输入失败",
+        "inProgress": "正在终端中输入",
+        "other": "正在终端中输入",
+        "stopped": "已停止在终端中输入"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已读取终端",
+        "declined": "已拒绝读取终端",
+        "failed": "读取终端失败",
+        "inProgress": "正在读取终端",
+        "other": "正在读取终端",
+        "stopped": "已停止读取终端"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已等待终端",
+        "declined": "已拒绝等待终端",
+        "failed": "等待终端失败",
+        "inProgress": "正在等待终端",
+        "other": "正在等待终端",
+        "stopped": "已停止等待终端"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已关闭终端",
+        "declined": "已拒绝关闭终端",
+        "failed": "关闭终端失败",
+        "inProgress": "正在关闭终端",
+        "other": "正在关闭终端",
+        "stopped": "已停止关闭终端"
+      }
+    ]
+  ],
   "b2f4351a8bff7cff": [
     [
       "status",

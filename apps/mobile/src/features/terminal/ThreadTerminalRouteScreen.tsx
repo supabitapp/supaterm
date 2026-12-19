@@ -731,12 +731,17 @@ function ThreadTerminal(props: {
     void pasteSession.write(resolved.data, writeInput);
   };
 
-  const handleInput = (data: string, userInput: boolean) => {
+  const handleInput = (data: string, user: boolean | undefined) => {
     if (data.length === 0) {
       return;
     }
+    // A reply to a terminal query keeps a pending Ctrl or Meta for the next key the user presses.
+    if (user === false) {
+      void pasteSession.write(data, (chunk, plainWrite) => writeInput(chunk, plainWrite, false));
+      return;
+    }
 
-    writeModifiedInput(data, userInput);
+    writeModifiedInput(data, user === true);
   };
 
   const handleResize = (size: { readonly cols: number; readonly rows: number }) => {

@@ -4334,6 +4334,90 @@
       }
     ]
   ],
+  "7324a5c608f7616e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "터미널 목록 가져옴",
+        "declined": "터미널 목록 가져오기 거부됨",
+        "failed": "터미널 목록을 가져오지 못함",
+        "inProgress": "터미널 목록 가져오는 중",
+        "other": "터미널 목록 가져오는 중",
+        "stopped": "터미널 목록 가져오기 중지됨"
+      }
+    ]
+  ],
+  "b8fe54064316bfee": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "터미널 열림",
+        "declined": "터미널 열기 거부됨",
+        "failed": "터미널을 열지 못함",
+        "inProgress": "터미널 여는 중",
+        "other": "터미널 여는 중",
+        "stopped": "터미널 열기 중지됨"
+      }
+    ]
+  ],
+  "e1a166724c5bf38f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "터미널에 입력함",
+        "declined": "터미널 입력 거부됨",
+        "failed": "터미널에 입력하지 못함",
+        "inProgress": "터미널에 입력하는 중",
+        "other": "터미널에 입력하는 중",
+        "stopped": "터미널 입력 중지됨"
+      }
+    ]
+  ],
+  "54f719b150d163e8": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "터미널 읽음",
+        "declined": "터미널 읽기 거부됨",
+        "failed": "터미널을 읽지 못함",
+        "inProgress": "터미널 읽는 중",
+        "other": "터미널 읽는 중",
+        "stopped": "터미널 읽기 중지됨"
+      }
+    ]
+  ],
+  "29236a10b14ac21c": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "터미널 기다림",
+        "declined": "터미널 대기 거부됨",
+        "failed": "터미널을 기다리지 못함",
+        "inProgress": "터미널 기다리는 중",
+        "other": "터미널 기다리는 중",
+        "stopped": "터미널 대기 중지됨"
+      }
+    ]
+  ],
+  "e4d3cb717e53ac1e": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "터미널 닫음",
+        "declined": "터미널 닫기 거부됨",
+        "failed": "터미널을 닫지 못함",
+        "inProgress": "터미널 닫는 중",
+        "other": "터미널 닫는 중",
+        "stopped": "터미널 닫기 중지됨"
+      }
+    ]
+  ],
   "b2f4351a8bff7cff": [
     [
       "status",
