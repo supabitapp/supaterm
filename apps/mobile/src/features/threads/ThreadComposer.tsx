@@ -113,7 +113,7 @@ import {
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
-import { ComposerCommandPopover } from "./ComposerCommandPopover";
+import { COMMAND_MENU_MIN_HEIGHT, ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -158,7 +158,14 @@ function collapsedEditorInset(text: ScaledTextRole): number {
   return Math.max(0, Math.round(COLLAPSED_EDITOR_DEFAULT_INSET - shift));
 }
 
-export const COMPOSER_EXPANDED_CHROME = 156;
+const EDITOR_MIN_HEIGHT = 72;
+const EDITOR_MAX_HEIGHT = 160;
+const ATTACHMENT_SIZE = 72;
+const ATTACHMENT_GAP = 10;
+const ATTACHMENT_STRIP_HEIGHT = ATTACHMENT_SIZE + ATTACHMENT_GAP;
+const EXPANDED_VERTICAL_PADDING = 40;
+export const COMPOSER_EXPANDED_CHROME =
+  EDITOR_MIN_HEIGHT + composerDictationToolbarHeight(false) + EXPANDED_VERTICAL_PADDING;
 
 export interface ThreadComposerProps {
   readonly canOperateThread: boolean;
@@ -167,6 +174,7 @@ export interface ThreadComposerProps {
   readonly suggestedPrompt?: string | null;
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
+  readonly composerViewportHeight: number;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -617,6 +625,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
+  const extraHeight =
+    props.composerViewportHeight - COMPOSER_EXPANDED_CHROME - COMMAND_MENU_MIN_HEIGHT;
+  const hasAttachments = stripAttachments.length > 0 || pendingNativeImageCount > 0;
+  const showAttachmentStrip =
+    isExpanded && hasAttachments && (!isCommandMenuOpen || extraHeight >= ATTACHMENT_STRIP_HEIGHT);
+  const editorGrowth = Math.max(
+    0,
+    extraHeight - (showAttachmentStrip ? ATTACHMENT_STRIP_HEIGHT : 0),
+  );
+  const editorMaxHeight = isCommandMenuOpen
+    ? Math.min(EDITOR_MAX_HEIGHT, EDITOR_MIN_HEIGHT + editorGrowth)
+    : EDITOR_MAX_HEIGHT;
   const dictationError =
     voiceInput.state.phase === "error" &&
     (!isCommandMenuOpen || voiceInput.state.errorCode !== "no-speech") ? (
@@ -965,7 +985,55 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </Text>
             </View>
           ) : null}
-          <View collapsable={false} className={isExpanded ? undefined : "flex-row items-center"}>
+          {isExpanded && queuedEdit !== null && queuedEditAttachments.length > 0 ? (
+            <Animated.View
+              className="px-[14px] pb-2.5"
+              entering={COMPOSER_ATTACHMENT_ENTERING}
+              exiting={FadeOut.duration(120)}
+            >
+              <ComposerQueuedEditAttachments
+                environmentId={props.environmentId}
+                attachments={queuedEditAttachments}
+                disabled={isSubmissionLocked}
+                onRemove={queuedEdit.onRemoveExistingAttachment}
+              />
+            </Animated.View>
+          ) : null}
+          {showAttachmentStrip ? (
+            <Animated.View
+              className="px-[14px]"
+              style={{ paddingBottom: ATTACHMENT_GAP }}
+              entering={COMPOSER_ATTACHMENT_ENTERING}
+              exiting={FadeOut.duration(120)}
+            >
+              <ComposerAttachmentStrip
+                imageSize={ATTACHMENT_SIZE}
+                environmentId={props.environmentId}
+                attachments={stripAttachments}
+                pendingImageCount={pendingNativeImageCount}
+                onRemove={isSubmissionLocked ? () => undefined : props.onRemoveDraftImage}
+                onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
+                onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
+                onPressDocument={
+                  isSubmissionLocked
+                    ? undefined
+                    : (attachment) =>
+                        openDraftDocument({
+                          attachmentId: attachment.id,
+                          name: attachment.name,
+                          mimeType: attachment.mimeType,
+                          sizeBytes: attachment.sizeBytes,
+                        })
+                }
+              />
+            </Animated.View>
+          ) : null}
+          <View
+            collapsable={false}
+            className={
+              isExpanded ? "mb-1 flex-row items-center px-[14px]" : "flex-row items-center"
+            }
+          >
             {!isExpanded ? (
               <ComposerAttachmentButton
                 size={rowControlSize}
@@ -977,49 +1045,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 onPickFiles={props.onPickDraftFiles}
               />
             ) : null}
-            {isExpanded && queuedEdit !== null && queuedEditAttachments.length > 0 ? (
-              <Animated.View
-                className="px-[14px] pb-2.5"
-                entering={COMPOSER_ATTACHMENT_ENTERING}
-                exiting={FadeOut.duration(120)}
-              >
-                <ComposerQueuedEditAttachments
-                  environmentId={props.environmentId}
-                  attachments={queuedEditAttachments}
-                  disabled={isSubmissionLocked}
-                  onRemove={queuedEdit.onRemoveExistingAttachment}
-                />
-              </Animated.View>
-            ) : null}
-            {isExpanded && (stripAttachments.length > 0 || pendingNativeImageCount > 0) ? (
-              <Animated.View
-                className="px-[14px] pb-2.5"
-                entering={COMPOSER_ATTACHMENT_ENTERING}
-                exiting={FadeOut.duration(120)}
-              >
-                <ComposerAttachmentStrip
-                  environmentId={props.environmentId}
-                  attachments={stripAttachments}
-                  pendingImageCount={pendingNativeImageCount}
-                  onRemove={isSubmissionLocked ? () => undefined : props.onRemoveDraftImage}
-                  onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
-                  onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
-                  onPressDocument={
-                    isSubmissionLocked
-                      ? undefined
-                      : (attachment) =>
-                          openDraftDocument({
-                            attachmentId: attachment.id,
-                            name: attachment.name,
-                            mimeType: attachment.mimeType,
-                            sizeBytes: attachment.sizeBytes,
-                          })
-                  }
-                />
-              </Animated.View>
-            ) : null}
             <Animated.View
-              className={isExpanded ? "px-[14px]" : "min-w-0 flex-1 px-[4px]"}
+              className={isExpanded ? "min-w-0 flex-1" : "min-w-0 flex-1 px-[4px]"}
               layout={COMPOSER_LAYOUT_TRANSITION}
             >
               <ComposerEditor
@@ -1156,8 +1183,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 style={
                   isExpanded
                     ? {
-                        minHeight: 72,
-                        maxHeight: 160,
+                        minHeight: EDITOR_MIN_HEIGHT,
+                        maxHeight: editorMaxHeight,
                         paddingVertical: 4,
                       }
                     : {
@@ -1175,7 +1202,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }}
               />
             </Animated.View>
-            {!isExpanded && stripAttachments.length > 0 ? (
+            {!showAttachmentStrip && stripAttachments.length > 0 ? (
               <View className="flex-row gap-1 pl-1">
                 {stripAttachments.slice(0, 3).map((attachment) => (
                   <ComposerAttachmentThumbnail
@@ -1199,7 +1226,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </View>
             ) : null}
             {!isExpanded ? draftAction : null}
-            {isExpanded ? <View className="h-1" /> : null}
           </View>
           <Animated.View
             accessibilityElementsHidden={!isExpanded}

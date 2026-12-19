@@ -2239,6 +2239,7 @@ function ThreadDetailBody(
                       {props.draftMode?.controls(draftViewportHeight)}
                       <ThreadComposer
                         commandMenuMaxHeight={commandMenuMaxHeight}
+                        composerViewportHeight={commandMenuViewportHeight - composerBottomInset}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
