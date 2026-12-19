@@ -946,6 +946,7 @@ const makeLaptop = (
       Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
       Layer.provideMerge(
         RemoteDelegation.layer.pipe(
+          Layer.provide(layerDatabase),
           Layer.provide(
             Layer.effect(
               ThreadManagement.ThreadManagementService,
@@ -3018,6 +3019,91 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
       expect(yield* Ref.get(thread.stops)).toEqual(["thread.stop", "delegated-tasks"]);
       // The result here is still the cancel's.
       expect(yield* taskResult(after, delegated.taskId)).toMatchObject({ status: "cancelled" });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a restart withdraws the queued question of a remote task already stopped there", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+      const { taskId, messageId, ordinaryId } = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const before = yield* makeLaptop(database, offers, linking, Effect.never);
+          yield* linkTo(before.links, b, "full-access");
+          yield* seedParent(before);
+          const { taskId } = yield* delegateToBox(before);
+          const messageId = MessageId.make(
+            `message:remote-question:${encodeURIComponent(taskId)}:request:node-version`,
+          );
+          const ordinaryId = MessageId.make("message:ordinary-queued");
+          yield* before.threads.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("command:seed:queued-remote-question"),
+            threadId: parentThreadId,
+            messageId,
+            text: "The remote task has a question.",
+            notification: {
+              source: { kind: "delegated_task", taskIds: [taskId] },
+              sourceRunId: parentRunId,
+              outcome: "updated",
+              summary: "Delegated task has a question",
+            },
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "server",
+          });
+          yield* before.threads.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("command:seed:ordinary-queued"),
+            threadId: parentThreadId,
+            messageId: ordinaryId,
+            text: "Run the tests.",
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "user",
+            creationSource: "web",
+          });
+          yield* before.call("task_cancel", { taskId });
+          expect(yield* taskResult(before, taskId)).toMatchObject({
+            status: "cancelled",
+            remoteChild: { stoppedThere: true },
+          });
+          expect(yield* before.projections.getOpenRemoteDelegatedTasks).toEqual([]);
+          const { runs } = yield* before.orchestrator.getThreadProjection(parentThreadId);
+          expect(runs.find((run) => run.userMessageId === messageId)?.status).toBe("queued");
+          return { taskId, messageId, ordinaryId };
+        }),
+      );
+
+      const after = yield* makeLaptop(database, offers, linking);
+      yield* after.remote.start();
+      yield* after.orchestrator
+        .streamStoredEventsFrom({
+          threadId: parentThreadId,
+          afterSequence: 0,
+          eventType: "run.updated",
+        })
+        .pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "run.updated" &&
+              event.payload.userMessageId === messageId &&
+              event.payload.status === "cancelled",
+          ),
+          Stream.runHead,
+        );
+      const { runs } = yield* after.orchestrator.getThreadProjection(parentThreadId);
+      expect(runs.find((run) => run.userMessageId === ordinaryId)?.status).toBe("queued");
+      expect(yield* taskResult(after, taskId)).toMatchObject({ status: "cancelled" });
+      expect(yield* Ref.get(thread.interrupted)).toBe(1);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

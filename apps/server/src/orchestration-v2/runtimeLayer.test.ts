@@ -5862,6 +5862,105 @@ it.layer(layerSharedApplicationDataPlaneTest)("pinned messages", (it) => {
 });
 
 it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it) => {
+  it.effect("keeps a snooze when a PR reopens after the Done sweep", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2.pipe(
+        Effect.provide(ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer))),
+      );
+      const threadId = ThreadId.make("pr-reopens-before-done");
+      const key = { host: "github.com", repository: "owner/repository", number: 17 };
+      const now = yield* DateTime.now;
+      const snoozedUntil = DateTime.formatIso(DateTime.add(now, { days: 1 }));
+      const dispatch = orchestrator.dispatch;
+      yield* dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-pr-reopens-before-done"),
+        threadId,
+        projectId: ProjectId.make("project:pr-reopens-before-done"),
+        title: "PR follow-up",
+        modelSelection,
+        runtimeMode: "full-access",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* dispatch({
+        type: "thread.pull-request.link",
+        commandId: CommandId.make("link-pr-before-done"),
+        threadId,
+        ...key,
+        url: "https://github.com/owner/repository/pull/17",
+        source: "manual",
+      });
+      yield* dispatch({
+        type: "thread.snooze",
+        commandId: CommandId.make("snooze-before-pr-close"),
+        threadId,
+        snoozedUntil,
+      });
+      const sync = (state: "open" | "closed", id: string) =>
+        Effect.flatMap(DateTime.now, (updatedAt) =>
+          dispatch({
+            type: "thread.pull-request-link.sync",
+            commandId: CommandId.make(id),
+            threadId,
+            ...key,
+            snapshot: {
+              state,
+              title: "PR follow-up",
+              headBranch: "feature",
+              baseBranch: "main",
+              isDraft: false,
+              updatedAt: DateTime.formatIso(updatedAt),
+              syncedAt: DateTime.formatIso(updatedAt),
+              closedAt: state === "closed" ? DateTime.formatIso(updatedAt) : null,
+            },
+            stack: null,
+          }),
+        );
+      const doneCommand = (id: string) =>
+        Effect.gen(function* () {
+          const [candidate] = yield* projections.getAutoMarkDoneCandidates(threadId);
+          const doneAt = resolveAutoMarkDoneAt({
+            thread: candidate!,
+            pullRequest: null,
+            nowMs: DateTime.toEpochMillis(yield* DateTime.now),
+            autoMarkDoneAfterDays: null,
+            autoMarkDoneOnMerge: true,
+          });
+          assert.isNotNull(doneAt);
+          return {
+            type: "thread.auto-mark-done",
+            commandId: CommandId.make(id),
+            threadId,
+            snapshotAt: candidate!.updatedAt,
+            doneAt: doneAt!,
+            pullRequestsAtDecision: candidate!,
+          } as const;
+        });
+      yield* TestClock.adjust("1 second");
+      yield* sync("closed", "sync-pr-closed-before-sweep");
+      const stale = yield* doneCommand("stale-pr-done");
+      yield* TestClock.adjust("1 second");
+      yield* sync("open", "sync-pr-reopened-before-commit");
+      const rejected = yield* dispatch(stale).pipe(Effect.flip);
+      assert.instanceOf(rejected, Orchestrator.OrchestratorDispatchError);
+      const parked = (yield* orchestrator.getThreadProjection(threadId)).thread;
+      assert.deepEqual(parked.updatedAt, stale.snapshotAt);
+      assert.isNull(parked.doneAt);
+      assert.equal(DateTime.formatIso(parked.snoozedUntil!), snoozedUntil);
+
+      yield* TestClock.adjust("1 second");
+      yield* sync("closed", "sync-pr-still-closed");
+      yield* dispatch(yield* doneCommand("current-pr-done"));
+      const done = (yield* orchestrator.getThreadProjection(threadId)).thread;
+      assert.equal(done.doneOverride, "done");
+      assert.isNull(done.snoozedUntil);
+    }),
+  );
+
   it.effect("persists only the changed PR link and replays it without losing other links", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;

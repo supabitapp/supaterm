@@ -1304,6 +1304,23 @@ it.effect("replays an attachment send after the client loses the reply", () => {
     expect((yield* send(fresh)).isError).toBe(false);
     const after = yield* threads.getThreadRecords(threadId, ["messages"]);
     expect(after.messages.filter((message) => message.createdBy === "agent")).toHaveLength(5);
+
+    yield* threads.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive-after-send"),
+      threadId,
+    });
+    const replay = yield* send(input);
+    expect(replay.structuredContent).toMatchObject({
+      messageId: records.messages[0]!.id,
+      runId: records.runs[0]!.id,
+    });
+    expect(declaredFailure(yield* send({ ...fresh, clientRequestId: "archived" }))).toMatchObject({
+      code: "invalid_request",
+    });
+    expect(declaredFailure(yield* send(input, clientScope("approval-required")))).toMatchObject({
+      code: "runtime_mode_escalation_denied",
+    });
   }).pipe(
     Effect.provide(
       McpHttpServer.layerAttachmentToolkit.pipe(

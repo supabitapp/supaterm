@@ -31,6 +31,7 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as Struct from "effect/Struct";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -486,6 +487,11 @@ export const make = Effect.gen(function* () {
           threadId: thread.id,
           snapshotAt: thread.updatedAt,
           doneAt,
+          pullRequestsAtDecision: Struct.pick(thread, [
+            "pullRequests",
+            "linkedPullRequest",
+            "branchPullRequest",
+          ]),
         });
         return null;
       },

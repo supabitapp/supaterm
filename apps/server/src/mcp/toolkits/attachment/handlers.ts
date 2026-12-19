@@ -112,11 +112,6 @@ export const layer = McpToolAccess.toLayer(
                 : undefined,
             );
             yield* assertSendableThread(projection.thread, caller?.id);
-            if (projection.thread.archivedAt !== null)
-              return yield* new OrchestratorMcpFailure({
-                code: "invalid_request",
-                message: "Unarchive the target thread before sending attachments.",
-              });
             const attachments = yield* resolveAttachmentReferences(
               input.attachments,
               projection.messages.flatMap((message) => message.attachments),
@@ -128,6 +123,7 @@ export const layer = McpToolAccess.toLayer(
             );
             const result = yield* sendToThread({
               retryable: input.clientRequestId !== undefined,
+              archived: projection.thread.archivedAt !== null,
               projectId: projection.thread.projectId,
               threadId: projection.thread.id,
               commandId,
@@ -141,6 +137,11 @@ export const layer = McpToolAccess.toLayer(
             }).pipe(
               Effect.mapError((error) => {
                 switch (error._tag) {
+                  case "ThreadManagementThreadArchivedError":
+                    return new OrchestratorMcpFailure({
+                      code: "invalid_request",
+                      message: "Unarchive the target thread before sending attachments.",
+                    });
                   case "AttachmentSendConflictError":
                     return new OrchestratorMcpFailure({
                       code: "invalid_request",

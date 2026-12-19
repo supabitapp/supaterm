@@ -640,6 +640,20 @@ const make = Effect.gen(function* () {
       Effect.forkScoped,
     );
 
+  const readInstanceIds = instances.listInstances.pipe(
+    Effect.map((current) => new Set(current.map(({ instanceId }) => instanceId))),
+  );
+  let publishedInstanceIds = yield* readInstanceIds;
+  yield* instances.streamChanges.pipe(
+    Stream.runForEach(() =>
+      Effect.gen(function* () {
+        publishedInstanceIds = yield* readInstanceIds;
+        yield* signal;
+      }),
+    ),
+    Effect.forkScoped({ startImmediately: true }),
+  );
+
   let sequence = 0;
   const dispatch = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
@@ -669,6 +683,15 @@ const make = Effect.gen(function* () {
     }
     for (const [key, account] of accounts) {
       const { launches, pending } = account;
+      for (const job of pending) {
+        if (
+          publishedInstanceIds.has(job.instanceId) ||
+          (yield* instances.getInstance(job.instanceId)) !== undefined
+        )
+          continue;
+        pending.delete(job);
+        yield* Deferred.succeed(job.ready, undefined);
+      }
       for (const [model, { reset }] of account.modelResets) {
         if (reset > now) deadline = Math.min(deadline, reset);
         else {
@@ -823,15 +846,11 @@ const make = Effect.gen(function* () {
         const valid = Effect.gen(function* () {
           const current = yield* accountKey(instanceId);
           const { account } = job;
+          const launch = account.launches.get(attemptId);
+          if (!launch) return !(yield* instances.getInstance(instanceId));
           if (accounts.get(launchKey(current.key, model)) !== account) return false;
           if (current.provider) updateLogin(account, current.provider);
-          const launch = account.launches.get(attemptId);
-          if (
-            !launch ||
-            launch.phase === "stale" ||
-            account.quota?.reset ||
-            modelBlocked(account, model)
-          )
+          if (launch.phase === "stale" || account.quota?.reset || modelBlocked(account, model))
             return false;
           if (launch.phase === "starting") return true;
           const now = yield* Clock.currentTimeMillis;

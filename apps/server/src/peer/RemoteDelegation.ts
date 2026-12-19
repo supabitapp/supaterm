@@ -21,8 +21,9 @@ import {
   type ProviderInstanceId,
   ProviderDriverKind,
   type RunId,
-  type ThreadId,
+  ThreadId,
 } from "@supaterm/contracts";
+import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -37,6 +38,7 @@ import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
+import * as SqlClient from "effect/sql/SqlClient";
 import { withExecutedModelNote } from "@supaterm/provider-core/server/subagentProjection";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 
@@ -67,6 +69,7 @@ const PENDING_WAIT_MS = 15 * 1_000;
 const FOLLOW_MAX_BACKOFF = Duration.minutes(5);
 /** A follower that hits this many defects in a row fails its task instead of retrying. */
 const FOLLOW_MAX_DEFECTS = 3;
+const REMOTE_QUESTION_PREFIX = "remote-question:";
 /** How a follower retries; tests step it by hand. */
 export const FollowRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>(
   "supaterm/peer/RemoteDelegation/FollowRetrySchedule",
@@ -175,6 +178,7 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const sql = yield* SqlClient.SqlClient;
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const random = yield* SecureRandom.SecureRandom;
@@ -937,7 +941,7 @@ const make = Effect.gen(function* () {
     known: Set<RuntimeRequestId>,
     pending: readonly RuntimeRequestId[],
   ) {
-    const prefix = `remote-question:${encodeURIComponent(taskId)}:`;
+    const prefix = `${REMOTE_QUESTION_PREFIX}${encodeURIComponent(taskId)}:`;
     for (const id of known) {
       if (pending.includes(id)) continue;
       const messageId = MessageId.make(`message:${prefix}${id}`);
@@ -1081,6 +1085,9 @@ const make = Effect.gen(function* () {
     // machine or before a restart: it still has to be stopped there. So
     // does one its parent here was stopped after, for what followed there.
     if (task.result !== null) {
+      yield* syncQuestions(parentThreadId, taskId, questions, []).pipe(
+        Effect.ignoreCause({ log: true }),
+      );
       if (
         remote.stoppedThere === false ||
         ((task.status === "cancelled" || task.status === "interrupted") &&
@@ -1313,7 +1320,7 @@ const make = Effect.gen(function* () {
       );
   });
 
-  const following = new Map<NodeId, { again: boolean }>();
+  const following = new Map<NodeId, { again: boolean; questions: Set<RuntimeRequestId> }>();
 
   /**
    * `follow`, at most once per task. Asked again while it runs, say by a
@@ -1328,10 +1335,11 @@ const make = Effect.gen(function* () {
     Effect.suspend(() => {
       const running = following.get(taskId);
       if (running !== undefined) {
+        for (const id of questions) running.questions.add(id);
         running.again = true;
         return Effect.void;
       }
-      const state = { again: false };
+      const state = { again: false, questions };
       following.set(taskId, state);
       return follow(parentThreadId, taskId, questions).pipe(
         // Checked and released in one step, so a request between them is never lost.
@@ -1488,39 +1496,54 @@ const make = Effect.gen(function* () {
           Effect.forkIn(followers, { startImmediately: true }),
         );
         const open = yield* projections.getOpenRemoteDelegatedTasks;
+        const tasks = new Map(
+          open.map(({ parentThreadId, taskId }) => [
+            taskId,
+            { parentThreadId, questions: new Set<RuntimeRequestId>() },
+          ]),
+        );
+        // A terminal task can leave the open index before its queued wake is withdrawn.
+        const prefix = `message:${REMOTE_QUESTION_PREFIX}`;
+        const queued = yield* sql<{ thread_id: string; message_id: string }>`
+          SELECT thread_id, json_extract(payload_json, '$.userMessageId') AS message_id
+          FROM orchestration_v2_projection_runs
+            INDEXED BY orchestration_v2_projection_runs_recovery_idx
+          WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+            AND status = 'queued'
+            AND CASE WHEN json_valid(payload_json) THEN message_id GLOB ${`${prefix}*`} ELSE 0 END
+        `.pipe(
+          NodeSqliteClient.readOnly,
+          Effect.catch((cause) =>
+            Effect.logWarning("remote-delegation.question-recovery-read-failed", { cause }).pipe(
+              Effect.as([]),
+            ),
+          ),
+        );
+        for (const { thread_id, message_id } of queued) {
+          const separator = message_id.indexOf(":", prefix.length);
+          if (separator <= prefix.length) continue;
+          const id = message_id.slice(separator + 1);
+          if (!id.trim()) continue;
+          const encodedTaskId = message_id.slice(prefix.length, separator);
+          let taskId: NodeId;
+          try {
+            taskId = NodeId.make(decodeURIComponent(encodedTaskId));
+          } catch {
+            continue;
+          }
+          if (encodeURIComponent(taskId) !== encodedTaskId) continue;
+          const task = tasks.get(taskId) ?? {
+            parentThreadId: ThreadId.make(thread_id),
+            questions: new Set<RuntimeRequestId>(),
+          };
+          if (task.parentThreadId !== thread_id) continue;
+          task.questions.add(RuntimeRequestId.make(id));
+          tasks.set(taskId, task);
+        }
         yield* Effect.forEach(
-          Map.groupBy(open, (task) => task.parentThreadId),
-          Effect.fn("RemoteDelegation.recoverParent")(function* ([parentThreadId, tasks]) {
-            // An answer while this server was down must also withdraw the queued wake.
-            const { runs } = yield* threads
-              .getThreadRecords(parentThreadId, ["runs"], {
-                runStatuses: ["queued"],
-              })
-              .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
-            const prefix = "message:remote-question:";
-            const queued = new Map<string, Set<RuntimeRequestId>>();
-            for (const { userMessageId } of runs) {
-              if (!userMessageId?.startsWith(prefix)) continue;
-              const separator = userMessageId.indexOf(":", prefix.length);
-              if (separator < 0) continue;
-              const key = userMessageId.slice(prefix.length, separator);
-              const id = userMessageId.slice(separator + 1);
-              if (!id.trim()) continue;
-              const ids = queued.get(key) ?? new Set<RuntimeRequestId>();
-              ids.add(RuntimeRequestId.make(id));
-              queued.set(key, ids);
-            }
-            yield* Effect.forEach(
-              tasks,
-              ({ taskId }) =>
-                followOne(parentThreadId, taskId, queued.get(encodeURIComponent(taskId))),
-              { concurrency: "unbounded", discard: true },
-            );
-          }),
-          {
-            concurrency: "unbounded",
-            discard: true,
-          },
+          tasks,
+          ([taskId, { parentThreadId, questions }]) => followOne(parentThreadId, taskId, questions),
+          { concurrency: "unbounded", discard: true },
         );
       }).pipe(Effect.ignoreCause({ log: true })),
     );

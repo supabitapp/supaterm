@@ -27,6 +27,11 @@ import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
 
+const pendingUploadOwnerMessage = "Only the caller that prepared a pending upload can import it.";
+
+export const isPendingUploadOwnerRefusal = (failure: OrchestratorMcpFailure) =>
+  failure.code === "invalid_request" && failure.message === pendingUploadOwnerMessage;
+
 /** A move spends its pending upload once, only when creating the destination thread. */
 export class HandoffImport extends Context.Service<
   HandoffImport,
@@ -77,7 +82,7 @@ const make = Effect.gen(function* () {
     if (!pendingUploads.owns(attachmentId, uploadOwner)) {
       return yield* new OrchestratorMcpFailure({
         code: "invalid_request",
-        message: "Only the caller that prepared a pending upload can import it.",
+        message: pendingUploadOwnerMessage,
       });
     }
     const bundlePath = resolveAttachmentPathById({

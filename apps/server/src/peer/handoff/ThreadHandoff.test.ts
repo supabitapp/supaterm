@@ -36,6 +36,7 @@ import { FetchHttpClient } from "effect/http";
 
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
+import { resolveAttachmentRelativePath } from "../../attachmentPaths.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
@@ -888,6 +889,77 @@ it.live("moves only this No project folder and resumes once after a lost reply",
       expect(there.runs).toHaveLength(1);
     }),
   ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  "replaces a forgotten No project upload and confirms the same move after losing its reply",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-scratch-recovery-" });
+        const scratch = path.join(root, "laptop-state", "scratch");
+        const folder = path.join(scratch, "recovery");
+        yield* fs.makeDirectory(folder, { recursive: true });
+        yield* fs.writeFileString(path.join(folder, "notes.md"), "Recovered files");
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const boxState = path.join(root, "box-state");
+        const b = yield* serveBox(root, boxState, turns, []);
+        const a = yield* makeLaptop(
+          path.join(root, "laptop"),
+          turns,
+          undefined,
+          yield* Ref.make(2),
+          undefined,
+          [projectAt("project:laptop", scratch)],
+        );
+        yield* seedThread(a, folder);
+        yield* linkTo(a.links, b, "full-access");
+        const sentScratch = "pending-00000000-0000-4000-8000-000000000001-tar";
+        const staleArchive = resolveAttachmentRelativePath({
+          attachmentsDir: path.join(boxState, "attachments"),
+          relativePath: `${sentScratch}.tar`,
+        })!;
+        yield* fs.makeDirectory(path.dirname(staleArchive), { recursive: true });
+        yield* fs.writeFileString(staleArchive, "Bytes left by the previous process");
+        yield* a.orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make("command:handoff:scratch-recovery"),
+          threadId,
+          expected: null,
+          handoff: {
+            state: "departing",
+            handoffId: "scratch-recovery",
+            environmentId: box.environmentId,
+            label: "Box",
+            confirmingImport: true,
+            sentScratch,
+          },
+        });
+
+        yield* a.handoff.settle(threadId);
+        const awaitingReply = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        expect(awaitingReply).toMatchObject({
+          state: "departing",
+          sentScratch: expect.any(String),
+        });
+        expect(awaitingReply).not.toMatchObject({ sentScratch });
+        expect(yield* fs.exists(staleArchive)).toBe(true);
+
+        yield* fs.remove(folder, { recursive: true });
+        yield* a.handoff.settle(threadId);
+        const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        expect(moved?.state).toBe("departed");
+        if (moved?.state !== "departed") return;
+        expect((yield* b.orchestrator.getShellSnapshot()).threads).toHaveLength(1);
+        const there = yield* idle(b.orchestrator, moved.threadId);
+        expect(there.runs).toHaveLength(1);
+        expect(yield* fs.readFileString(path.join(there.thread.worktreePath!, "notes.md"))).toBe(
+          "Recovered files",
+        );
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live("a thread outside git does not arrive without its files", () =>

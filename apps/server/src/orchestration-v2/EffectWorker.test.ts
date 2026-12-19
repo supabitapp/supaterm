@@ -3,6 +3,7 @@ import {
   CheckpointId,
   CheckpointScopeId,
   CommandId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
   RunAttemptId,
@@ -11,6 +12,7 @@ import {
   TurnItemId,
   VcsProcessExitError,
 } from "@supaterm/contracts";
+import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -20,7 +22,9 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 import * as SqlError from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -46,6 +50,39 @@ const threadId = ThreadId.make("thread:effect-worker-restart");
 const providerThreadId = ProviderThreadId.make("provider-thread:effect-worker-restart");
 const runId = RunId.make("run:effect-worker-restart");
 const { layerAll: layerPersistence } = makePersistenceLayers();
+
+const makeLaunchRegistry = Effect.fnUntraced(function* (ids: readonly string[]) {
+  const instances = yield* Ref.make<ReadonlyArray<ProviderInstance>>(
+    ids.map(
+      (id) =>
+        ({
+          instanceId: ProviderInstanceId.make(id),
+          driverKind: ProviderDriverKind.make("codex"),
+        }) as ProviderInstance,
+    ),
+  );
+  const changes = yield* PubSub.unbounded<void>();
+  return {
+    remove: (id: ProviderInstanceId) =>
+      Ref.update(instances, (current) =>
+        current.filter(({ instanceId }) => instanceId !== id),
+      ).pipe(Effect.andThen(PubSub.publish(changes, undefined))),
+    layer: DelegateLaunches.layer.pipe(
+      Layer.provide(
+        Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+          getInstance: (id) =>
+            Ref.get(instances).pipe(
+              Effect.map((current) => current.find(({ instanceId }) => instanceId === id)),
+            ),
+          listInstances: Ref.get(instances),
+          listUnavailable: Effect.succeed([]),
+          streamChanges: Stream.fromPubSub(changes),
+          subscribeChanges: PubSub.subscribe(changes),
+        }),
+      ),
+    ),
+  };
+});
 
 function makeExecutorLayer(input: {
   readonly continueAfterRestart?: boolean;
@@ -181,9 +218,54 @@ it.effect(
       assert.deepEqual(started, [0, 2, 1]);
     }).pipe(
       Effect.provide(
-        DelegateLaunches.layer.pipe(Layer.provide(ProviderInstanceRegistry.layerEmpty)),
+        Layer.unwrap(makeLaunchRegistry(["codex", "other"]).pipe(Effect.map(({ layer }) => layer))),
       ),
     ),
+);
+
+it.effect("releases the parked resend when its provider instance is removed", () =>
+  Effect.gen(function* () {
+    const { remove, layer } = yield* makeLaunchRegistry(["codex"]);
+    yield* Effect.gen(function* () {
+      const launches = yield* DelegateLaunches.DelegateLaunches;
+      const instanceId = ProviderInstanceId.make("codex");
+      const now = yield* DateTime.now;
+      yield* launches.observe(instanceId, {
+        id: TurnItemId.make("limit"),
+        providerThreadId,
+        startedAt: now,
+        updatedAt: now,
+        status: "failed",
+        failure: {
+          class: "usage_limit",
+          message: "Allowance exhausted",
+          code: "usage_limit",
+          retryable: true,
+          resetAt: DateTime.formatIso(DateTime.add(now, { hours: 1 })),
+        },
+      });
+      const waiting = yield* Ref.make(false);
+      const parked = yield* Deferred.make<void>();
+      const resend = yield* launches
+        .acquire(instanceId, threadId, RunAttemptId.make("resend"), {
+          capacity: 1,
+          release: Deferred.succeed(parked, undefined),
+          setResendWaiting: (value) => Ref.set(waiting, value),
+        })
+        .pipe(
+          Effect.flatMap(({ valid }) => valid),
+          Effect.scoped,
+          Effect.forkScoped,
+        );
+      yield* Deferred.await(parked);
+      yield* TestClock.adjust(1);
+      assert.isTrue(yield* Ref.get(waiting));
+      yield* remove(instanceId);
+      yield* TestClock.adjust(1);
+      assert.isFalse(yield* Ref.get(waiting));
+      assert.isTrue(yield* Fiber.join(resend));
+    }).pipe(Effect.provide(layer));
+  }),
 );
 
 const lockedIndexMessage =

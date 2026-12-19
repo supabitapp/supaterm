@@ -282,15 +282,24 @@ export const makeAttachmentSender = Effect.gen(function* () {
   const sends = yield* KeyedLock.make<CommandId>();
   return Effect.fn("ThreadMessageIntake.sendAttachments")(function* ({
     retryable,
+    archived,
     ...input
-  }: ThreadManagement.ThreadManagementSendInput & { readonly retryable: boolean }) {
-    if (!retryable) return yield* sendToThread(input);
+  }: ThreadManagement.ThreadManagementSendInput & {
+    readonly retryable: boolean;
+    readonly archived: boolean;
+  }) {
+    const send = archived
+      ? Effect.fail(
+          new ThreadManagement.ThreadManagementThreadArchivedError({ threadId: input.threadId }),
+        )
+      : sendToThread(input);
+    if (!retryable) return yield* send;
     // Claims happen before dispatch takes the thread lock. Only the first call needs the pending files.
     return yield* sends.withLock(
       input.commandId,
       Effect.gen(function* () {
         const threads = yield* ThreadManagement.ThreadManagementService;
-        if (!(yield* threads.hasReceipt(input.commandId))) return yield* sendToThread(input);
+        if (!(yield* threads.hasReceipt(input.commandId))) return yield* send;
         const { runs } = yield* threads.getProjectThreadRecords(input, ["runs"], {
           runForMessageId: input.messageId,
         });

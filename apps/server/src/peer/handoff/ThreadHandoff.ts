@@ -50,6 +50,7 @@ import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
 import * as HandoffGit from "./HandoffGit.ts";
+import { isPendingUploadOwnerRefusal } from "./HandoffImport.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
 
 const DEFAULT_CONTINUATION =
@@ -606,6 +607,7 @@ const make = Effect.gen(function* () {
       if (recovering.get(threadId) === handoff.handoffId) recovering.delete(threadId);
     };
     let uncertain = handoff.confirmingImport === true;
+    let scratch = handoff.sentScratch;
     if (uncertain) recovering.set(threadId, handoff.handoffId);
     const scope = scopeFor(thread);
     const result = yield* Effect.gen(function* () {
@@ -682,8 +684,7 @@ const make = Effect.gen(function* () {
       // A retry still confirms the import it sent when the checkout is gone since.
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
-      let scratch = handoff.sentScratch;
-      if (projectId === undefined && scratch === undefined) {
+      const uploadScratch = Effect.gen(function* () {
         if (!project) {
           return yield* new ThreadHandoffError({
             reason: "refused",
@@ -698,7 +699,10 @@ const make = Effect.gen(function* () {
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         );
-        scratch = yield* upload(scope, handoff.environmentId, archive);
+        return yield* upload(scope, handoff.environmentId, archive);
+      });
+      if (projectId === undefined && scratch === undefined) {
+        scratch = yield* uploadScratch;
       }
       const packed =
         projectId === undefined || cwd === undefined
@@ -768,17 +772,27 @@ const make = Effect.gen(function* () {
           args,
         );
       const group = thread.group;
-      const importThere = group
-        ? importWith({ ...importArgs, group }).pipe(
-            Effect.catchIf(
-              (error) =>
-                refusesArgument(error, "group") && !refusesArgument(error, "subagentBranches"),
-              () => importWith(importArgs),
-            ),
-          )
-        : importWith(importArgs);
-      if (handoff.confirmingImport !== true) {
-        yield* setHandoff(
+      const sendImport = Effect.fnUntraced(function* (args: typeof importArgs) {
+        const importThere = group
+          ? importWith({ ...args, group }).pipe(
+              Effect.catchIf(
+                (error) =>
+                  refusesArgument(error, "group") && !refusesArgument(error, "subagentBranches"),
+                () => importWith(args),
+              ),
+            )
+          : importWith(args);
+        const reply = yield* Effect.result(importThere);
+        if (reply._tag === "Success") return reply.success;
+        if (reply.failure.code !== "orchestration_error") {
+          uncertain = scratch !== undefined && isPendingUploadOwnerRefusal(reply.failure);
+          return yield* reply.failure;
+        }
+        uncertain = true;
+        return yield* importThere;
+      });
+      const recordImport = (step: string) =>
+        setHandoff(
           threadId,
           "departing",
           {
@@ -787,28 +801,32 @@ const make = Effect.gen(function* () {
             ...(bundle === undefined ? {} : { sentBundle: bundle }),
             ...(scratch === undefined ? {} : { sentScratch: scratch }),
           },
-          "confirming-import",
+          step,
         ).pipe(
           Effect.tap(() => Effect.sync(() => recovering.set(threadId, handoff.handoffId))),
           Effect.uninterruptible,
         );
+      if (handoff.confirmingImport !== true) {
+        yield* recordImport("confirming-import");
       }
-      const reply = yield* Effect.result(importThere);
+      const reply = yield* Effect.result(sendImport(importArgs));
       if (reply._tag === "Success") return reply.success;
-      if (reply.failure.code !== "orchestration_error") {
-        // A retried import returns the thread an earlier one created, so a refusal means none landed.
-        uncertain = false;
+      if (scratch === undefined || !isPendingUploadOwnerRefusal(reply.failure)) {
         return yield* fromRemote(reply.failure);
       }
-      uncertain = true;
-      return yield* importThere.pipe(Effect.mapError(fromRemote));
+      // The destination checks for an existing import before it checks upload ownership.
+      uncertain = false;
+      scratch = yield* uploadScratch;
+      yield* recordImport(`confirming-scratch:${scratch}`);
+      return yield* sendImport({ ...importArgs, scratch }).pipe(Effect.mapError(fromRemote));
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
       const { cause } = result.failure;
       const destinationRefused =
         isRemoteFailure(cause) &&
         (cause.code === "capability_denied" ||
-          cause.code === "invalid_request" ||
+          (cause.code === "invalid_request" &&
+            !(scratch !== undefined && isPendingUploadOwnerRefusal(cause))) ||
           cause.code === "runtime_mode_escalation_denied");
       if (uncertain && !destinationRefused) return yield* result.failure;
       yield* failMove(threadId, "departing", {

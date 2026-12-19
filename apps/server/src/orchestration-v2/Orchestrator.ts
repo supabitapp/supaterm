@@ -56,7 +56,7 @@ import {
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
   type PullRequestWatchUntil,
-  type OrchestrationV2AppThread,
+  OrchestrationV2AppThread,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ContextSourcePoint,
   type OrchestrationV2ContextTransfer,
@@ -485,8 +485,18 @@ export type OrchestratorV2Error = typeof OrchestratorV2Error.Type;
 type RunInterruptCommand = Extract<OrchestrationV2Command, { readonly type: "run.interrupt" }> & {
   readonly allowAlreadySettled?: true;
 };
+type AutoMarkDoneCommand = Extract<
+  OrchestrationV2ServerCommand,
+  { readonly type: "thread.auto-mark-done" }
+> & {
+  readonly pullRequestsAtDecision?: typeof autoMarkDonePullRequests.Type;
+};
 type DispatchCommand =
-  | Exclude<OrchestrationV2ServerCommand, { readonly type: "run.interrupt" }>
+  | Exclude<
+      OrchestrationV2ServerCommand,
+      { readonly type: "run.interrupt" | "thread.auto-mark-done" }
+    >
+  | AutoMarkDoneCommand
   | RunInterruptCommand;
 
 export interface OrchestratorV2DispatchResult {
@@ -749,6 +759,12 @@ function runSteeredByMessage(
 }
 
 const threadPullRequestLinksEqual = Schema.toEquivalence(Schema.NullOr(ThreadLinkedPullRequest));
+const autoMarkDonePullRequests = Schema.Struct({
+  pullRequests: OrchestrationV2AppThread.fields.pullRequests,
+  linkedPullRequest: OrchestrationV2AppThread.fields.linkedPullRequest,
+  branchPullRequest: OrchestrationV2AppThread.fields.branchPullRequest,
+});
+const autoMarkDonePullRequestsEqual = Schema.toEquivalence(autoMarkDonePullRequests);
 
 /** Unfinished runs (including queued) or open requests block moving a thread to another project. */
 export function threadHasUnfinishedWork(records: {
@@ -8880,6 +8896,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // Deliver background results to a running goal under the thread lock so it
     // can act on them before it ends. Never interrupt or restart a turn for one.
     const noticeKind = command.notification?.source.kind;
+    const delegatedNotice =
+      noticeKind === "delegated_task" && command.notification?.outcome !== "updated";
     const goalNotice =
       command.creationSource === "server" &&
       (noticeKind === "command" ||
@@ -8896,7 +8914,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             (id) =>
               projection.subagents.find((task) => task.id === id)?.completionWake === "always",
           )
-        : noticeKind === "delegated_task" || goalNotice)
+        : delegatedNotice || goalNotice)
     ) {
       const active = projection.runs.find((run) => run.status === "running");
       const providerThread = projection.providerThreads.find(
@@ -18385,7 +18403,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             (command.doneAt === undefined ||
               thread.snoozedUntil == null ||
               DateTime.isLessThanOrEqualTo(thread.snoozedUntil, yield* DateTime.now))) ||
-          DateTime.toEpochMillis(thread.updatedAt) > DateTime.toEpochMillis(command.snapshotAt)
+          DateTime.toEpochMillis(thread.updatedAt) > DateTime.toEpochMillis(command.snapshotAt) ||
+          (command.pullRequestsAtDecision !== undefined &&
+            !autoMarkDonePullRequestsEqual(command.pullRequestsAtDecision, thread))
         ) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
