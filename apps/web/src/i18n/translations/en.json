@@ -22001,5 +22001,9 @@
   "c82c2e3732669c2f": "Attached files can total up to 10 MB per message.",
   "b8fa79bd3694a4d5": "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
   "4ac4425e9c5460e8": "Could not load this item.",
-  "6a2627f2d443b9d1": "Request"
+  "6a2627f2d443b9d1": "Request",
+  "195c821293a523d6": "Take back",
+  "25f4ace64fd74fe0": "Recording. Press the microphone again to stop.",
+  "12e798485f41ca08": "Turning your recording into text…",
+  "174252b44cb6b36d": "The microphone is not available. Allow it for this page and try again."
 }
