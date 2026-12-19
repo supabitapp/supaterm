@@ -36,12 +36,18 @@ import { uuidv4 } from "../../lib/uuid";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 import { useAssetUrlState } from "../../state/assets";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { resolveThreadLink, useThreadShell } from "../../state/entities";
+import {
+  resolveThreadLink,
+  useEnvironmentPreviewTunnelOff,
+  useThreadShell,
+} from "../../state/entities";
 import { mcpAppEnvironment } from "../../state/mcpApps";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { loopbackUrlForDevice } from "../browser/browserTabs";
+import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { mcpAppRelayDocument } from "./mcpAppRelayDocument";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -112,6 +118,8 @@ export function ThreadMcpApp(props: {
   const fullscreen = props.displayMode === "fullscreen";
   const navigation = useNavigation();
   const openThread = useOpenLinkedThread();
+  const openLocalPreview = useOpenLocalPreview();
+  const previewTunnelOff = useEnvironmentPreviewTunnelOff(props.environmentId);
   const insets = useSafeAreaInsets();
 
   const [closed, setClosed] = useState(false);
@@ -219,6 +227,8 @@ export function ThreadMcpApp(props: {
     toolDefinition,
     navigation,
     openThread,
+    openLocalPreview,
+    previewTunnelOff,
   };
   const latest = useRef(live);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes the committed props, theme and commands to a ref read by the MCP app host callbacks
@@ -348,7 +358,7 @@ export function ThreadMcpApp(props: {
           throw new McpAppHostRefusal({ message: "Declined by the user." });
         }
         requireCurrentDocument();
-        const { environmentId } = latest.current.props;
+        const { environmentId, conversationThreadId } = latest.current.props;
         const link = parseThreadLinkHref(url);
         if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
           const ref =
@@ -358,6 +368,14 @@ export function ThreadMcpApp(props: {
             environmentId: String(ref.environmentId),
             threadId: String(ref.threadId),
           });
+          return;
+        }
+        const loopback = latest.current.previewTunnelOff ? null : loopbackUrlForDevice(url);
+        if (loopback !== null) {
+          latest.current.openLocalPreview(
+            { environmentId: String(environmentId), threadId: String(conversationThreadId) },
+            loopback,
+          );
           return;
         }
         if (!(await tryOpenExternalUrl(url, "mcp-app"))) {
