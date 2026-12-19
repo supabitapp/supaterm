@@ -663,9 +663,15 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
   const runningDistro = preflight._tag === "Ready" ? preflight.runningDistro : null;
   const distroForConfig = runningDistro ?? input.distro;
 
-  const distroIp = wslAvailable
-    ? yield* wslEnvironment.getDistroIp(distroForConfig)
-    : Option.none<string>();
+  const [distroIp, settingsPath] = wslAvailable
+    ? yield* Effect.all(
+        [
+          wslEnvironment.getDistroIp(distroForConfig),
+          wslEnvironment.windowsToWslPath(distroForConfig, environment.clientSettingsPath),
+        ],
+        { concurrency: 2 },
+      )
+    : [Option.none<string>(), Option.none<string>()];
   const usesSharedNetworkStack = Option.match(distroIp, {
     onNone: () => false,
     onSome: (ip) => isLocalHostIpv4(ip),
@@ -706,7 +712,9 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     },
     // env already excludes SUPATERM_HOME; merging the host env would restore it.
     extendEnv: false,
-    bootstrap,
+    bootstrap: Option.isSome(settingsPath)
+      ? { ...bootstrap, desktopClientSettingsPath: settingsPath.value }
+      : bootstrap,
     bootstrapDelivery: "stdin" as const,
     httpBaseUrl,
     // wsl.exe carries no control channel, so the backend proves over HTTP that it is this launch.

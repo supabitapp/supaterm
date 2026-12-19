@@ -310,9 +310,13 @@ describe("DesktopBackendConfiguration", () => {
                   { name: "Debian", isDefault: false, version: 2 },
                   { name: "Ubuntu", isDefault: true, version: 2 },
                 ],
-                windowsToWslPath: (distro) => {
+                windowsToWslPath: (distro, filename) => {
                   observedDistros.push(distro);
-                  return Option.some("/repo");
+                  return Option.some(
+                    filename.endsWith("client-settings.json")
+                      ? "/mnt/c/user/client-settings.json"
+                      : "/repo",
+                  );
                 },
                 ensureNodePty: (distro) => {
                   observedDistros.push(distro);
@@ -342,7 +346,8 @@ describe("DesktopBackendConfiguration", () => {
 
       assert.equal(config.runningDistro, "Ubuntu");
       assert.deepEqual(config.args.slice(0, 5), ["-d", "Ubuntu", "--cd", "~", "--exec"]);
-      assert.deepEqual(observedDistros, ["Ubuntu", "Ubuntu", "Ubuntu"]);
+      assert.equal(config.bootstrap.desktopClientSettingsPath, "/mnt/c/user/client-settings.json");
+      assert.deepEqual(observedDistros, ["Ubuntu", "Ubuntu", "Ubuntu", "Ubuntu"]);
       assert.isTrue(Option.isNone(config.preflightFailure));
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );

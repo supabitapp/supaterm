@@ -105,7 +105,7 @@ export const make = Effect.gen(function* () {
 
       let channelSwitchPromptOpen = false;
 
-      const promptChannelSwitch = (additionalData: unknown) => {
+      const incomingChannel = (additionalData: unknown) => {
         const incoming = decodeLaunchInstanceMetadata(additionalData);
         if (
           environment.isDevelopment ||
@@ -113,12 +113,18 @@ export const make = Effect.gen(function* () {
           incoming.value.stageLabel === stageLabel ||
           !environment.path.isAbsolute(incoming.value.execPath)
         )
-          return false;
+          return undefined;
+        return incoming.value;
+      };
+
+      const promptChannelSwitch = (additionalData: unknown) => {
+        const incoming = incomingChannel(additionalData);
+        if (!incoming) return false;
         if (channelSwitchPromptOpen) return true;
         channelSwitchPromptOpen = true;
-        const requestedApp = `${baseName} (${incoming.value.stageLabel ?? "Stable"})`;
+        const requestedApp = `${baseName} (${incoming.stageLabel ?? "Stable"})`;
         const runningApp = `${baseName} (${stageLabel ?? "Stable"})`;
-        const targetExecPath = incoming.value.execPath;
+        const targetExecPath = incoming.execPath;
         let switching = false;
         void runPromise(
           Effect.gen(function* () {
@@ -256,7 +262,16 @@ export const make = Effect.gen(function* () {
         if (Ref.getUnsafe(quitClosedWindows)) {
           if (relaunchAfterQuit) return;
           relaunchAfterQuit = true;
-          void runPromise(electronApp.relaunch({ execPath, args: event.argv.slice(1) }));
+          const target = incomingChannel(event.additionalData);
+          void runPromise(
+            Effect.gen(function* () {
+              const executable =
+                target && (yield* Effect.promise(() => isExecutableFileWithNode(target.execPath)))
+                  ? target.execPath
+                  : execPath;
+              yield* electronApp.relaunch({ execPath: executable, args: event.argv.slice(1) });
+            }),
+          );
           return;
         }
         if (

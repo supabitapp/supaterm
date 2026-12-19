@@ -47,6 +47,7 @@ const commandIn = (
     env?: NodeJS.ProcessEnv;
     /** Turns WSL-only mode on for this distro. */
     wslOnly?: string;
+    recheckWslAvailability?: () => boolean;
     localEnvironmentEnabled?: boolean;
   },
   spawner?: ChildProcessSpawner.ChildProcessSpawner["Service"],
@@ -73,7 +74,12 @@ const commandIn = (
               : { wslOnly: true, wslBackendEnabled: true, wslDistro: input.wslOnly }),
             localEnvironmentEnabled: input.localEnvironmentEnabled ?? true,
           }),
-          DesktopWslEnvironment.layerTest({ isAvailable: true }),
+          DesktopWslEnvironment.layerTest({
+            isAvailable: true,
+            ...(input.recheckWslAvailability === undefined
+              ? {}
+              : { recheckAvailability: input.recheckWslAvailability }),
+          }),
         ),
       ),
     );
@@ -514,9 +520,24 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
           launcherPath: null,
           wslDistro: "Ubuntu",
         });
-        expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
+        expect((yield* Effect.flip(command.install)).message).toContain("Could not run");
+        expect(yield* fs.exists(installed)).toBe(false);
         expect(wslArgs[0]).toEqual(["-d", "Ubuntu", "--exec", "sh", "-s"]);
-        expect(runSupaterm()).toMatchObject({ status: 127 });
+
+        const runtimes = path.join(linuxHome, ".supaterm", "wsl-runtime");
+        const currentRuntime = path.join(runtimes, "current");
+        const oldRuntime = path.join(runtimes, "sha256-old");
+        const newRuntime = path.join(runtimes, "sha256-new");
+        const versionScript = `#!/bin/sh\necho "$0 $* via $SUPATERM_CLI_PATH"\n`;
+        yield* fs.makeDirectory(oldRuntime, { recursive: true });
+        yield* fs.writeFileString(path.join(oldRuntime, "supaterm"), "#!/bin/sh\nexit 1\n", {
+          mode: 0o755,
+        });
+        yield* fs.symlink(oldRuntime, currentRuntime);
+        expect((yield* Effect.flip(command.install)).message).toContain("Could not run");
+        expect(yield* fs.exists(installed)).toBe(false);
+        yield* fs.writeFileString(path.join(oldRuntime, "supaterm"), versionScript);
+        expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
 
         // A link to the launcher earlier on PATH is the launcher, not another supaterm.
         yield* fs.makeDirectory(aliasDir);
@@ -525,19 +546,14 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
         yield* fs.remove(aliasDir, { recursive: true });
 
-        // Each app version stages a new runtime and prunes old ones; the backend moves `current`.
-        const runtimes = path.join(linuxHome, ".supaterm", "wsl-runtime");
-        for (const id of ["sha256-old", "sha256-new"]) {
-          yield* fs.makeDirectory(path.join(runtimes, id), { recursive: true });
-          yield* fs.writeFileString(
-            path.join(runtimes, id, "supaterm"),
-            `#!/bin/sh\necho "$0 $* via $SUPATERM_CLI_PATH"\n`,
-            { mode: 0o755 },
-          );
-          yield* fs.remove(path.join(runtimes, "current")).pipe(Effect.ignore);
-          yield* fs.symlink(id, path.join(runtimes, "current"));
-        }
-        yield* fs.remove(path.join(runtimes, "sha256-old"), { recursive: true });
+        expect(runSupaterm().stdout).toContain("/sha256-old/supaterm --version");
+        yield* fs.makeDirectory(newRuntime);
+        yield* fs.writeFileString(path.join(newRuntime, "supaterm"), versionScript, {
+          mode: 0o755,
+        });
+        yield* fs.remove(currentRuntime);
+        yield* fs.symlink(newRuntime, currentRuntime);
+        yield* fs.remove(oldRuntime, { recursive: true });
         // Pruning spares a runtime only while a process names its real folder.
         expect(runSupaterm().stdout).toBe(
           `${path.join(yield* fs.realPath(runtimes), "sha256-new", "supaterm")} --version via ${installed}\n`,
@@ -588,5 +604,26 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         expect(yield* remoteOnly.state).toMatchObject({ supported: true, launcherPath: launcher });
         expect(spawned).toEqual(["wsl.exe"]);
       }),
+  );
+  it.effect("avoids starting the WSL install stub when WSL is removed after startup", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const { registry, spawner } = fakePowerShell("C:\\Tools");
+      const command = yield* commandIn(
+        {
+          home,
+          platform: "win32",
+          wslOnly: "Ubuntu",
+          recheckWslAvailability: () => false,
+        },
+        spawner,
+      );
+
+      expect(yield* command.state).toMatchObject({ supported: false, installedPath: null });
+      expect((yield* Effect.flip(command.install)).message).toContain("Could not reach WSL");
+      expect((yield* Effect.flip(command.uninstall)).message).toContain("Could not reach WSL");
+      expect(registry.commands).toEqual([]);
+    }),
   );
 });

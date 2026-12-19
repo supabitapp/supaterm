@@ -210,44 +210,57 @@ describe("DesktopDeepLinks", () => {
     );
   });
 
-  it.effect("reopens once on a launch after quit closes the windows", () => {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const relaunched = Promise.withResolvers<Electron.RelaunchOptions>();
-    const relaunch = vi.fn((options: Electron.RelaunchOptions) =>
-      Effect.sync(() => relaunched.resolve(options)),
-    );
-    const electronWindow = {
-      currentMainOrFirst: Effect.succeedNone,
-    } as unknown as ElectronWindow.ElectronWindow["Service"];
-    return Effect.gen(function* () {
-      const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
-      yield* deepLinks
-        .configure()
-        .pipe(
-          Effect.provide(earlyEventsLayer),
-          Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
-        );
-      const state = yield* DesktopState.DesktopState;
-      const secondInstance = listeners.get("second-instance")!;
-      yield* Ref.set(state.quitting, true);
-      secondInstance({}, ["supaterm", "--restart"]);
-      assert.isEmpty(relaunch.mock.calls);
-      yield* Ref.set(state.quitClosedWindows, true);
-      secondInstance({}, ["supaterm", "--supaterm-dev-supervised"]);
-      secondInstance({}, ["supaterm", "--flag"], { stageLabel: "Nightly", execPath: "/opt/Other" });
-      secondInstance({}, ["supaterm", "--again"]);
-      assert.deepEqual(yield* Effect.promise(() => relaunched.promise), {
-        execPath: "/opt/Supaterm.AppImage",
-        args: ["--flag"],
-      });
-      assert.lengthOf(relaunch.mock.calls, 1);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(makeDesktopDeepLinksLayer({ platform: "linux" })),
-      Effect.provideService(ElectronApp.ElectronApp, { ...makeListenerApp(listeners), relaunch }),
-      Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
-    );
-  });
+  it.effect.each([
+    { appVersion: "1.0.0", requested: "Nightly", valid: true },
+    { appVersion: "1.0.0-nightly.20261028.2", requested: null, valid: true },
+    { appVersion: "1.0.0", requested: "Nightly", valid: false },
+  ] as const)(
+    "reopens once after quit from $appVersion to $requested (valid executable $valid)",
+    ({ appVersion, requested, valid }) => {
+      const listeners = new Map<string, (...args: unknown[]) => void>();
+      const relaunched = Promise.withResolvers<Electron.RelaunchOptions>();
+      const relaunch = vi.fn((options: Electron.RelaunchOptions) =>
+        Effect.sync(() => relaunched.resolve(options)),
+      );
+      const electronWindow = {
+        currentMainOrFirst: Effect.succeedNone,
+      } as unknown as ElectronWindow.ElectronWindow["Service"];
+      return Effect.gen(function* () {
+        const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
+        yield* deepLinks
+          .configure()
+          .pipe(
+            Effect.provide(earlyEventsLayer),
+            Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+          );
+        const state = yield* DesktopState.DesktopState;
+        const secondInstance = listeners.get("second-instance")!;
+        yield* Ref.set(state.quitting, true);
+        secondInstance({}, ["supaterm", "--restart"]);
+        assert.isEmpty(relaunch.mock.calls);
+        yield* Ref.set(state.quitClosedWindows, true);
+        secondInstance({}, ["supaterm", "--supaterm-dev-supervised"]);
+        const execPath = yield* HostProcess.ExecutablePath;
+        secondInstance({}, [execPath, "--flag"], "/tmp", {
+          stageLabel: requested,
+          execPath: valid ? execPath : "invalid-relative-path",
+        });
+        secondInstance({}, ["supaterm", "--again"]);
+        assert.deepEqual(yield* Effect.promise(() => relaunched.promise), {
+          execPath: valid ? execPath : "/opt/Supaterm.AppImage",
+          args: ["--flag"],
+        });
+        assert.lengthOf(relaunch.mock.calls, 1);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          makeDesktopDeepLinksLayer({ platform: "linux", isDevelopment: false, appVersion }),
+        ),
+        Effect.provideService(ElectronApp.ElectronApp, { ...makeListenerApp(listeners), relaunch }),
+        Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
+      );
+    },
+  );
 
   it.effect("reveals the running desktop on a plain second launch", () => {
     const listeners = new Map<string, (...args: unknown[]) => void>();

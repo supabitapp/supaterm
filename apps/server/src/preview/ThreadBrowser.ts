@@ -42,11 +42,16 @@ const make = Effect.gen(function* () {
   // Other servers have no "Open links in" setting, and their users may be on any device.
   const linkTarget =
     config.mode === "desktop"
-      ? fs.readFileString(path.join(config.stateDir, CLIENT_SETTINGS_FILE_NAME)).pipe(
-          Effect.flatMap(decodeClientSettingsJson),
-          Effect.map((settings) => settings.browserLinkTarget),
-          Effect.orElseSucceed(() => DEFAULT_BROWSER_LINK_TARGET),
-        )
+      ? fs
+          .readFileString(
+            config.desktopClientSettingsPath ??
+              path.join(config.stateDir, CLIENT_SETTINGS_FILE_NAME),
+          )
+          .pipe(
+            Effect.flatMap(decodeClientSettingsJson),
+            Effect.map((settings) => settings.browserLinkTarget),
+            Effect.orElseSucceed(() => DEFAULT_BROWSER_LINK_TARGET),
+          )
       : Effect.succeed<BrowserLinkTarget>("app");
 
   const open: ThreadBrowser["Service"]["open"] = Effect.fn("ThreadBrowser.open")(function* (input) {
@@ -58,6 +63,7 @@ const make = Effect.gen(function* () {
       url: input.url,
       runtime: "server",
       reveal: true,
+      forceReveal: true,
     });
     return target;
   });

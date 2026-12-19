@@ -446,7 +446,8 @@ export const make = Effect.gen(function* () {
     action: WslCliCommandAction,
   ) {
     const unreachable = fail(`Could not reach WSL (${distro ?? "default distro"}).`);
-    const stdout = yield* Effect.scoped(
+    if (!(yield* wslEnvironment.recheckAvailability)) return yield* unreachable;
+    const result = yield* Effect.scoped(
       Effect.gen(function* () {
         const handle = yield* spawner.spawn(
           ChildProcess.make(
@@ -458,20 +459,21 @@ export const make = Effect.gen(function* () {
             },
           ),
         );
-        const [output] = yield* Effect.all(
+        const [output, exitCode] = yield* Effect.all(
           [handle.stdout.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
           { concurrency: "unbounded" },
         );
-        return output;
+        return { output, exitCode };
       }),
     ).pipe(
-      // Up to two login-shell probes of 10 s each, plus starting the distro.
+      // Up to three login-shell probes of 10 s each, plus starting the distro.
       Effect.timeoutOption(Duration.seconds(45)),
-      Effect.orElseSucceed(() => Option.none<string>()),
+      Effect.orElseSucceed(() => Option.none()),
     );
-    const report = parseWslCliCommandReport(Option.getOrElse(stdout, () => ""));
-    if (report.distro === null) return yield* unreachable;
+    if (Option.isNone(result)) return yield* unreachable;
+    const report = parseWslCliCommandReport(result.value.output);
     if (report.error !== null) return yield* fail(report.error);
+    if (report.distro === null || result.value.exitCode !== 0) return yield* unreachable;
     return {
       supported: true,
       installedPath: report.installedPath,

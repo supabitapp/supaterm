@@ -357,6 +357,11 @@ export class ServerUpdateTerminalError extends Schema.TaggedError<ServerUpdateTe
 // Covers the service launcher's 30-minute trial deadline (PREPARED_TIMEOUT_MS)
 // and a final restart of the previous version when the trial rolls back.
 const SERVER_UPDATE_RESUME_TIMEOUT = Duration.minutes(32);
+// Migration heartbeats only reach the launcher. Keep following acknowledged trials on the
+// normal reconnect cadence after the initial restart nudges, with a bound if the host is lost.
+export function serverUpdateResumeTimeout(updateId: string | undefined): Duration.Duration {
+  return updateId === undefined ? SERVER_UPDATE_RESUME_TIMEOUT : Duration.hours(24);
+}
 // A live host replays its ready on subscribe within a round trip; past this, update without a baseline.
 const SERVER_UPDATE_ACCEPTING_READY_TIMEOUT = Duration.seconds(5);
 
@@ -862,7 +867,7 @@ const runServerUpdate = Effect.fn("ServerUpdate.run")(function (options: ServerU
             event.type === "ready" && matchesServerUpdateResumeEvent(result, event, acceptedAt),
         ),
         Stream.runHead,
-        Effect.timeoutOption(SERVER_UPDATE_RESUME_TIMEOUT),
+        Effect.timeoutOption(serverUpdateResumeTimeout(result.updateId)),
         Effect.map(Option.flatten),
       );
     const nextReady = waitForReady.pipe(

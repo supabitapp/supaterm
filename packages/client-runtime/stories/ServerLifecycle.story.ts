@@ -335,6 +335,18 @@ describe("Spec: Server Self-Update Recovery", () => {
 
         Server.pushUpdateReady(host, "0.0.30", { at: "2026-08-01T00:01:00.000Z" }),
         Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
+        Story.Host.setSilent(host, true),
+        Story.Host.dropSockets(host, { code: 1006 }),
+        Story.advance("45 minutes"),
+        Server.expectUpdateState(host, {
+          status: "running",
+          stage: "resuming",
+          updateId: "update-1",
+        }),
+        Story.Host.setSilent(host, false),
+        Story.Client.retryNow(host),
+        Story.Client.awaitConnected(host, { minGeneration: 3 }),
+        Story.settle(),
         Server.pushUpdateReady(host, "0.0.31", {
           at: "2026-08-01T00:05:00.000Z",
           updateOutcome: committedOutcome,

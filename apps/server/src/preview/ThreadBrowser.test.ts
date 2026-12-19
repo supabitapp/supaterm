@@ -11,13 +11,19 @@ import * as ServerConfig from "../config.ts";
 import * as PreviewManager from "./Manager.ts";
 import * as ThreadBrowser from "./ThreadBrowser.ts";
 
-const layerFor = (mode: ServerConfig.RuntimeMode) =>
+const layerFor = (mode: ServerConfig.RuntimeMode, split = false) =>
   ThreadBrowser.layer.pipe(
     Layer.provideMerge(PreviewManager.layer),
     Layer.provideMerge(
       Layer.effect(
         ServerConfig.ServerConfig,
-        ServerConfig.ServerConfig.useSync((config) => ({ ...config, mode })),
+        ServerConfig.ServerConfig.useSync((config) => ({
+          ...config,
+          mode,
+          ...(split
+            ? { desktopClientSettingsPath: `${config.stateDir}/windows-client-settings.json` }
+            : {}),
+        })),
       ).pipe(
         Layer.provide(
           ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-thread-browser-" }),
@@ -58,7 +64,29 @@ it.effect.each([
     expect(sessions).toHaveLength(1);
     // An automation owner would show the tab as held by an agent and isolate its cookies.
     expect(sessions[0]).not.toHaveProperty("automationOwner");
-    expect(sessions[0]).toMatchObject({ runtime: "server", reveal: true });
+    expect(sessions[0]).toMatchObject({
+      runtime: "server",
+      reveal: true,
+      revealRequest: { force: true },
+    });
     expect(sessions[0]?.navStatus).toMatchObject({ _tag: "Loading", url });
   }).pipe(Effect.provide(layerFor(mode))),
+);
+
+it.effect(
+  "follows the Windows desktop link preference while the WSL backend has its own state",
+  () =>
+    Effect.gen(function* () {
+      const threadBrowser = yield* ThreadBrowser.ThreadBrowser;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const input = { threadId: ThreadId.make("thread-2"), url: "https://example.test/" };
+      for (const browserLinkTarget of ["app", "system"] as const) {
+        yield* fs.writeFileString(
+          `${config.stateDir}/windows-client-settings.json`,
+          JSON.stringify({ settings: { browserLinkTarget } }),
+        );
+        expect(yield* threadBrowser.open(input)).toBe(browserLinkTarget);
+      }
+    }).pipe(Effect.provide(layerFor("desktop", true))),
 );
