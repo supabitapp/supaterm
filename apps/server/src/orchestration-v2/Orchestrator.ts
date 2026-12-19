@@ -5079,17 +5079,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // One share update with the message already sent, so a direct message is never a request.
   const emitGuestDirectSend = Effect.fn("orchestrationV2.dispatch.guestDirectSend")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
-    guest: GuestDispatchValue & { readonly send: NonNullable<GuestDispatchValue["send"]> },
+    shareId: GuestShareId,
+    send: NonNullable<GuestDispatchValue["send"]>,
     thread: OrchestrationV2AppThread,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
   ) {
-    const queued = yield* guestQueuedSends(command, guest.shareId);
+    const queued = yield* guestQueuedSends(command, shareId);
     const now = yield* DateTime.now;
     const decided = decideGuestDirectSend({
       thread,
-      shareId: guest.shareId,
-      guestMessageId: guest.send.guestMessageId,
-      text: guest.send.text,
+      shareId,
+      guestMessageId: send.guestMessageId,
+      text: send.text,
       attachments: command.attachments,
       queuedDirectMessages: queued.length,
       now,
@@ -18983,7 +18984,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.guestMessageId === undefined
             ? undefined
             : guest?.send !== undefined && guest.send.guestMessageId === command.guestMessageId
-              ? yield* emitGuestDirectSend(command, { ...guest, send: guest.send }, thread, events)
+              ? yield* emitGuestDirectSend(command, guest.shareId, guest.send, thread, events)
               : yield* emitGuestMessageSent(command, command.guestMessageId, thread, events);
         const dispatched =
           guestSend === undefined

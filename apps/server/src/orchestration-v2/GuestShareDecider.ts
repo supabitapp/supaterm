@@ -86,12 +86,10 @@ function trimResolved(messages: ReadonlyArray<ThreadGuestMessage>): Array<Thread
 }
 
 // Every share event stores the whole share, so a resolved message keeps only the start of a long text.
-function resolvedText(text: string): string {
-  if (text.length <= GUEST_RESOLVED_TEXT_LENGTH) return text;
-  const end = GUEST_RESOLVED_TEXT_LENGTH;
-  const splitsPair = /[\uD800-\uDBFF]/.test(text.charAt(end - 1));
-  return `${text.slice(0, splitsPair ? end - 1 : end)}…`;
-}
+const resolvedText = (text: string) =>
+  text.length <= GUEST_RESOLVED_TEXT_LENGTH
+    ? text
+    : `${text.slice(0, GUEST_RESOLVED_TEXT_LENGTH)}…`;
 
 const resolveMessage = (
   share: ThreadGuestShare,
@@ -238,7 +236,6 @@ export function guestMaySend(
 ): boolean {
   const share = thread.guestShare ?? null;
   return (
-    thread.archivedAt === null &&
     thread.deletedAt === null &&
     share !== null &&
     share.id === shareId &&
