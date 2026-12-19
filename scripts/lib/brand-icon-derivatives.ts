@@ -82,14 +82,6 @@ export const generateBrandIconDerivatives = Effect.fn("generateBrandIconDerivati
       new IconDerivativeError({ path: "apps/mobile/fastlane/feature-graphic.svg", cause }),
   });
   for (const [target, contents] of [
-    [
-      "apps/desktop/resources/dmg/dmg-background-latest.svg",
-      required(BRAND_ASSET_PATHS.productionWebAppleTouchIconPng),
-    ],
-    [
-      "apps/desktop/resources/dmg/dmg-background-nightly.svg",
-      required(BRAND_ASSET_PATHS.nightlyWebAppleTouchIconPng),
-    ],
     ["apps/mobile/fastlane/feature-graphic.svg", androidStoreIcon],
   ] as const) {
     const template = yield* fs.readFileString(path.join(repositoryRoot, target));
