@@ -16,6 +16,7 @@ import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
 
+import { COMMAND_ROW_HEIGHT } from "./composerLayout";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { PROVIDER_CHIP_ICONS } from "../../lib/providerChipIcons.generated";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -170,8 +171,11 @@ const CommandRow = memo(function CommandRow(props: {
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      className="min-h-[44px] flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-      style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
+      className="flex-row items-center gap-2.5 border-border px-3.5 py-2 active:opacity-60"
+      style={{
+        minHeight: COMMAND_ROW_HEIGHT,
+        borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth,
+      }}
     >
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
@@ -217,8 +221,8 @@ const CommandRow = memo(function CommandRow(props: {
 });
 
 const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
-const LIST_MAX_HEIGHT = 180;
-const MENU_HEIGHT_WITH_HEADING = LIST_MAX_HEIGHT + 30;
+const LIST_MAX_HEIGHT = 6 * COMMAND_ROW_HEIGHT;
+const MENU_HEIGHT_WITH_HEADING = 4 * COMMAND_ROW_HEIGHT + 30;
 
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,

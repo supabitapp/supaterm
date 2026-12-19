@@ -307,6 +307,54 @@ function ComposerVideoAttachment(props: {
   );
 }
 
+const IMAGE_STACK_TRANSFORMS = [
+  undefined,
+  [{ translateX: -8 }, { translateY: -3 }, { rotate: "-15deg" }],
+  [{ translateX: 8 }, { translateY: -3 }, { rotate: "15deg" }],
+];
+
+export function ComposerImageStack({
+  attachments,
+  environmentId,
+  onPressPreview,
+}: Pick<ComposerAttachmentStripProps, "attachments" | "environmentId" | "onPressPreview">) {
+  const multiple = attachments.length > 1;
+  return (
+    <View className="ml-2 h-14 items-center justify-center" style={{ width: multiple ? 64 : 48 }}>
+      {attachments.slice(0, IMAGE_STACK_TRANSFORMS.length).map((attachment, index) => (
+        <View
+          key={attachment.id}
+          pointerEvents={index === 0 ? "auto" : "none"}
+          accessibilityElementsHidden={index !== 0}
+          importantForAccessibility={index === 0 ? "auto" : "no-hide-descendants"}
+          className="absolute rounded-xl border-[1.5px] border-screen bg-screen"
+          style={{
+            zIndex: IMAGE_STACK_TRANSFORMS.length - index,
+            transform: IMAGE_STACK_TRANSFORMS[index],
+          }}
+        >
+          <ComposerAttachmentThumbnail
+            environmentId={environmentId}
+            attachment={attachment}
+            size={44}
+            borderRadius={10}
+            compact
+            onPressPreview={onPressPreview}
+          />
+        </View>
+      ))}
+      {multiple ? (
+        <View
+          pointerEvents="none"
+          className="absolute bottom-0 right-0 z-10 h-[22px] min-w-[22px] items-center justify-center rounded-full border-[1.5px] border-screen bg-foreground px-1"
+        >
+          <Text className="text-2xs font-supaterm-bold text-screen">{attachments.length}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
   const gt = useGT();
   const gallery = composerImageGallery(props.attachments);
