@@ -224,8 +224,8 @@ export function ConnectAgentSurface() {
           />
           <p className="text-xs text-muted-foreground">
             <T>
-              Create one in Settings → Connections, or run <code>supaterm auth pairing create</code>{" "}
-              on this machine.
+              Create one in Settings → Sharing & access, or run{" "}
+              <code>supaterm auth pairing create</code> on this machine.
             </T>
           </p>
         </div>

@@ -2598,7 +2598,7 @@
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "85b6d1480b0ddc60": ["O Supaterm em ", ["host"], " não aceitou este dispositivo"],
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
-  "3fcde36d018aaa02": ["Em ", ["host"], ", verifique Configurações → Conexões."],
+  "5b228a8ce68e85bb": ["Em ", ["host"], ", verifique Configurações → Compartilhamento e acesso."],
   "9db468d696b03417": "Conecte este dispositivo à internet. O Supaterm se reconecta sozinho.",
   "8b2be93e420d98bf": ["Atualize o Supaterm em ", ["host"], "."],
   "99002d80c4fb8573": ["Verifique se ", ["host"], " está ativo, online e executando o Supaterm."],
@@ -8864,8 +8864,8 @@
     ". Aprove apenas um login que você acabou de iniciar lá."
   ],
   "e9f4b93c4ec30453": "Código de login",
-  "81374104d172a2c3": [
-    "Crie um em Configurações → Conexões, ou execute",
+  "3b67c1782e0cb067": [
+    "Crie um em Configurações → Compartilhamento e acesso, ou execute",
     " ",
     {
       "t": "code",
@@ -9659,21 +9659,21 @@
     },
     " não pode criar códigos de pareamento."
   ],
-  "8afab39e02fbeb9e": [
+  "3660baa8e89defa6": [
     "Em ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abra Configurações → Conexões → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
+    ", abra Configurações → Compartilhamento e acesso → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
-  "00a83051d77b8461": [
+  "b45e9badadee2740": [
     "Este ambiente já está vinculado a ",
     {
       "i": 1,
       "v": "v"
     },
-    ". O agente pode usar esse vínculo como está; altere o acesso em Configurações → Conexões."
+    ". O agente pode usar esse vínculo como está; altere o acesso em Configurações → Ambientes."
   ],
   "000b0df227182d39": "Outro endereço…",
   "02a9a9ff42e37247": "um ambiente vinculado",
@@ -12765,7 +12765,7 @@
   "354737c4fb2ad54c": "Computador",
   "a840fd2c23913882": "Parear",
   "98045d469f0a9baa": "Onde consigo um convite?",
-  "d27310b1e15bfff7": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
+  "1c3f375510477e37": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
   "4f5fd40a778ea875": [
     "Primeiro, inicie o Supaterm ou execute ",
     {
@@ -12793,12 +12793,12 @@
   "ee5ea2a473b25b0c": "Configurar celular",
   "dec8a9bdf3bcd653": "Conecte seu celular",
   "cdcdc54a444a3636": "Escaneie com a câmera do celular.",
-  "3aa7f57db4627b55": [
+  "e7043f1f630e7b9c": [
     "Para parear diretamente, adicione um dispositivo em ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Conexões"
+      "c": "Compartilhamento e acesso"
     },
     "."
   ],
@@ -15137,14 +15137,14 @@
   "c1870c996d00a8f9": ["Adicionar uma rota para ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
   "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Conexões ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
   "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
-  "1c14543cbcd16d8b": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
+  "3982ffff0001552f": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
   "f99ae64efd13a6f4": "Cole um convite do Supaterm ou insira um endereço e um código.",
   "60adb9ac8a8e147c": "Método de conexão",
   "b1e9f89276e44442": "Endereço ou SSH",
@@ -19579,8 +19579,7 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "Sobre",
   "aba29d437ae25c42": "Preferências",
-  "3b58bb3ee11da63c": "Projetos e código",
-  "a552075ceda419bc": "Aplicativo e atualizações",
+  "6eefc4a4a2fea182": "Código",
   "b35682794f0edef1": "Conexões",
   "b9ffed6cd6a28aed": ["Contas e token do ", ["label"]],
   "867dca6444e71536": ["Credenciais do ", ["label"]],

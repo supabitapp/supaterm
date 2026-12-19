@@ -447,8 +447,9 @@ function LinkRequestDialog(props: {
                         ) : null}
                         <span className="block text-xs text-muted-foreground">
                           <T>
-                            On <Var>{targetName}</Var>, open Settings → Connections → Pair a device.
-                            Create an invitation, then copy its code from Authorized clients.
+                            On <Var>{targetName}</Var>, open Settings → Sharing & access → Pair a
+                            device. Create an invitation, then copy its code from Authorized
+                            clients.
                           </T>
                         </span>
                       </label>
@@ -462,7 +463,7 @@ function LinkRequestDialog(props: {
               <p className="text-xs text-muted-foreground">
                 <T>
                   This environment is already linked to <Var>{targetName}</Var>. The agent can use
-                  that link as it is; change its access in Settings → Connections.
+                  that link as it is; change its access in Settings → Environments.
                 </T>
               </p>
             ) : null}

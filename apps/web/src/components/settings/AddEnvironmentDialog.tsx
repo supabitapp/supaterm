@@ -587,13 +587,13 @@ export function AddEnvironmentDialog({
             {routeTarget
               ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
               : prefill && mode === "manual"
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Connections or with \`supaterm auth pairing create\`, and enter it here.`
+                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
                 : mode === "ssh"
                   ? gt`Use local SSH config, agent, and tunnels for the backend.`
                   : mode === "manual"
                     ? gt`Enter a backend host and pairing code.`
                     : desktopBridge
-                      ? gt`On the other computer, open Settings → Connections → Pair a device.`
+                      ? gt`On the other computer, open Settings → Sharing & access → Pair a device.`
                       : gt`Paste an invitation from Supaterm or enter an address and code.`}
           </DialogDescription>
         </DialogHeader>

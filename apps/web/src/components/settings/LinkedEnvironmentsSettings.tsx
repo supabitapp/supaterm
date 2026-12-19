@@ -801,8 +801,8 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      On <Var>{machine.label}</Var>, open Settings → Connections → Pair a device.
-                      Create an invitation, then copy its code from Authorized clients.
+                      On <Var>{machine.label}</Var>, open Settings → Sharing & access → Pair a
+                      device. Create an invitation, then copy its code from Authorized clients.
                     </T>
                   </span>
                 ) : null}

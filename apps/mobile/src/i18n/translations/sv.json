@@ -2597,7 +2597,7 @@
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm på ", ["host"], " godtog inte den här enheten"],
   "25e08b65af7e6c86": ["Supaterm på ", ["host"], " svarade inte"],
-  "3fcde36d018aaa02": ["Kontrollera Inställningar → Anslutningar på ", ["host"], "."],
+  "5b228a8ce68e85bb": ["Kontrollera Inställningar → Delning och åtkomst på ", ["host"], "."],
   "9db468d696b03417": "Anslut den här enheten till internet. Supaterm återansluter av sig själv.",
   "8b2be93e420d98bf": ["Uppdatera Supaterm på ", ["host"], "."],
   "99002d80c4fb8573": ["Se till att ", ["host"], " är vaken, online och kör Supaterm."],
@@ -6742,12 +6742,12 @@
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Skapa en parkopplingskod på ",
     ["environment"],
-    ", i dess Inställningar → Anslutningar eller med `supaterm auth pairing create`, och ange den här."
+    ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "1c14543cbcd16d8b": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
+  "3982ffff0001552f": "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på den andra datorn.",
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "caba0d2991f8a230": "Avancerat",
   "7faad0b047fe4aa9": "Skanna QR-kod",
@@ -10396,9 +10396,9 @@
     },
     ". Agenten kan använda den länken som den är. För att ändra dess åtkomst glömmer du den i Inställningar → Miljöer och länkar igen."
   ],
-  "d27310b1e15bfff7": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
-  "8afab39e02fbeb9e": [
-    "Öppna Inställningar → Anslutningar → Parkoppla en enhet på ",
+  "1c3f375510477e37": "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på den andra datorn.",
+  "3660baa8e89defa6": [
+    "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på ",
     {
       "i": 1,
       "v": "v"

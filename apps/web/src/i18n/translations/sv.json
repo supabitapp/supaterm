@@ -2605,7 +2605,7 @@
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm på ", ["host"], " godtog inte den här enheten"],
   "25e08b65af7e6c86": ["Supaterm på ", ["host"], " svarade inte"],
-  "3fcde36d018aaa02": ["Kontrollera Inställningar → Anslutningar på ", ["host"], "."],
+  "5b228a8ce68e85bb": ["Kontrollera Inställningar → Delning och åtkomst på ", ["host"], "."],
   "9db468d696b03417": "Anslut den här enheten till internet. Supaterm återansluter av sig själv.",
   "8b2be93e420d98bf": ["Uppdatera Supaterm på ", ["host"], "."],
   "99002d80c4fb8573": ["Se till att ", ["host"], " är vaken, online och kör Supaterm."],
@@ -8800,8 +8800,8 @@
     ". Godkänn bara en inloggning du precis har startat där."
   ],
   "e9f4b93c4ec30453": "Inloggningskod",
-  "81374104d172a2c3": [
-    "Skapa en i Inställningar → Anslutningar, eller kör",
+  "3b67c1782e0cb067": [
+    "Skapa en i Inställningar → Delning och åtkomst, eller kör",
     " ",
     {
       "t": "code",
@@ -9591,21 +9591,21 @@
     },
     " kan inte skapa parkopplingskoder."
   ],
-  "8afab39e02fbeb9e": [
-    "Öppna Inställningar → Anslutningar → Parkoppla en enhet på ",
+  "3660baa8e89defa6": [
+    "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på ",
     {
       "i": 1,
       "v": "v"
     },
     ". Skapa en inbjudan och kopiera koden från Auktoriserade klienter."
   ],
-  "00a83051d77b8461": [
+  "b45e9badadee2740": [
     "Den här miljön är redan länkad till ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Anslutningar."
+    ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
   ],
   "000b0df227182d39": "En annan adress…",
   "02a9a9ff42e37247": "en länkad miljö",
@@ -12687,7 +12687,7 @@
   "354737c4fb2ad54c": "Dator",
   "a840fd2c23913882": "Parkoppla",
   "98045d469f0a9baa": "Var får jag en inbjudan?",
-  "d27310b1e15bfff7": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
+  "1c3f375510477e37": "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på den andra datorn.",
   "4f5fd40a778ea875": [
     "Starta Supaterm eller kör ",
     {
@@ -12715,12 +12715,12 @@
   "ee5ea2a473b25b0c": "Ställ in telefonen",
   "dec8a9bdf3bcd653": "Anslut din telefon",
   "cdcdc54a444a3636": "Skanna med telefonens kamera.",
-  "3aa7f57db4627b55": [
+  "e7043f1f630e7b9c": [
     "För direkt parkoppling lägger du till en enhet under ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Anslutningar"
+      "c": "Delning och åtkomst"
     },
     "."
   ],
@@ -15060,14 +15060,14 @@
   "c1870c996d00a8f9": ["Lägg till en rutt till ", ["environment"]],
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Skapa en parkopplingskod på ",
     ["environment"],
-    ", i dess Inställningar → Anslutningar eller med `supaterm auth pairing create`, och ange den här."
+    ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
   ],
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
   "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
-  "1c14543cbcd16d8b": "Öppna Inställningar → Anslutningar → Parkoppla en enhet på den andra datorn.",
+  "3982ffff0001552f": "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på den andra datorn.",
   "f99ae64efd13a6f4": "Klistra in en inbjudan från Supaterm eller ange en adress och en kod.",
   "60adb9ac8a8e147c": "Anslutningsmetod",
   "b1e9f89276e44442": "Adress eller SSH",
@@ -19474,8 +19474,7 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "Om",
   "aba29d437ae25c42": "Inställningar",
-  "3b58bb3ee11da63c": "Projekt och kod",
-  "a552075ceda419bc": "App och uppdateringar",
+  "6eefc4a4a2fea182": "Kod",
   "b35682794f0edef1": "Anslutningar",
   "b9ffed6cd6a28aed": [["label"], "-konton och token"],
   "867dca6444e71536": ["Autentiseringsuppgifter för ", ["label"]],

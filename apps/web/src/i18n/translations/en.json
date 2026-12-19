@@ -2566,7 +2566,7 @@
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm on ", ["host"], " did not accept this device"],
   "25e08b65af7e6c86": ["Supaterm on ", ["host"], " did not answer"],
-  "3fcde36d018aaa02": ["On ", ["host"], ", check Settings → Connections."],
+  "5b228a8ce68e85bb": ["On ", ["host"], ", check Settings → Sharing & access."],
   "9db468d696b03417": "Connect this device to the internet. Supaterm reconnects on its own.",
   "8b2be93e420d98bf": ["Update Supaterm on ", ["host"], "."],
   "99002d80c4fb8573": ["Make sure ", ["host"], " is awake, online, and running Supaterm."],
@@ -8715,15 +8715,15 @@
     ". Only approve a sign-in you just started there."
   ],
   "e9f4b93c4ec30453": "Sign-in code",
-  "81374104d172a2c3": [
-    "Create one in Settings → Connections, or run ",
+  "3b67c1782e0cb067": [
+    "Create one in Settings → Sharing & access, or run",
+    " ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm auth pairing create"
     },
-    " ",
-    "on this machine."
+    " on this machine."
   ],
   "9699d255b374e215": "What it may do",
   "7220c1d632f4fa9f": "It can start, message and stop threads, and none of them can run with more than this mode.",
@@ -9506,21 +9506,21 @@
     },
     " cannot create pairing codes."
   ],
-  "8afab39e02fbeb9e": [
+  "3660baa8e89defa6": [
     "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ", open Settings → Connections → Pair a device. Create an invitation, then copy its code from Authorized clients."
+    ", open Settings → Sharing & access → Pair a device. Create an invitation, then copy its code from Authorized clients."
   ],
-  "00a83051d77b8461": [
+  "b45e9badadee2740": [
     "This environment is already linked to ",
     {
       "i": 1,
       "v": "v"
     },
-    ". The agent can use that link as it is; change its access in Settings → Connections."
+    ". The agent can use that link as it is; change its access in Settings → Environments."
   ],
   "000b0df227182d39": "Another address…",
   "02a9a9ff42e37247": "a linked environment",
@@ -12570,7 +12570,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Pair",
   "98045d469f0a9baa": "Where do I get an invitation?",
-  "d27310b1e15bfff7": "On the other computer, open Settings → Connections → Pair a device.",
+  "1c3f375510477e37": "On the other computer, open Settings → Sharing & access → Pair a device.",
   "4f5fd40a778ea875": [
     "Start Supaterm or run ",
     {
@@ -12599,13 +12599,13 @@
   "ee5ea2a473b25b0c": "Set up phone",
   "dec8a9bdf3bcd653": "Connect your phone",
   "cdcdc54a444a3636": "Scan with your phone camera.",
-  "3aa7f57db4627b55": [
+  "e7043f1f630e7b9c": [
     "For direct pairing, add a device in",
     " ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Connections"
+      "c": "Sharing & access"
     },
     "."
   ],
@@ -14963,14 +14963,14 @@
   "c1870c996d00a8f9": ["Add a route to ", ["environment"]],
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Create a pairing code on ",
     ["environment"],
-    ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
+    ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
   ],
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
-  "1c14543cbcd16d8b": "On the other computer, open Settings → Connections → Pair a device.",
+  "3982ffff0001552f": "On the other computer, open Settings → Sharing & access → Pair a device.",
   "f99ae64efd13a6f4": "Paste an invitation from Supaterm or enter an address and code.",
   "60adb9ac8a8e147c": "Connection method",
   "b1e9f89276e44442": "Address or SSH",
@@ -19354,8 +19354,7 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "About",
   "aba29d437ae25c42": "Preferences",
-  "3b58bb3ee11da63c": "Projects & code",
-  "a552075ceda419bc": "App & updates",
+  "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Connections",
   "b9ffed6cd6a28aed": [["label"], " accounts and token"],
   "867dca6444e71536": [["label"], " credentials"],

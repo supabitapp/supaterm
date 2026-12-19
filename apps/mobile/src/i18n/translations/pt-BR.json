@@ -2590,7 +2590,7 @@
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "85b6d1480b0ddc60": ["O Supaterm em ", ["host"], " não aceitou este dispositivo"],
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
-  "3fcde36d018aaa02": ["Em ", ["host"], ", verifique Configurações → Conexões."],
+  "5b228a8ce68e85bb": ["Em ", ["host"], ", verifique Configurações → Compartilhamento e acesso."],
   "9db468d696b03417": "Conecte este dispositivo à internet. O Supaterm se reconecta sozinho.",
   "8b2be93e420d98bf": ["Atualize o Supaterm em ", ["host"], "."],
   "99002d80c4fb8573": ["Verifique se ", ["host"], " está ativo, online e executando o Supaterm."],
@@ -6759,12 +6759,12 @@
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Conexões ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "1c14543cbcd16d8b": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
+  "3982ffff0001552f": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
   "db241d2806290873": "Para máquinas na sua rede local ou tailnet. A máquina mantém as próprias credenciais dos provedores.",
   "caba0d2991f8a230": "Opções avançadas",
   "7faad0b047fe4aa9": "Escanear QR code",
@@ -10457,14 +10457,14 @@
     },
     ". O agente pode usar esse vínculo como está. Para alterar o acesso dele, esqueça-o em Configurações → Ambientes e vincule novamente."
   ],
-  "d27310b1e15bfff7": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
-  "8afab39e02fbeb9e": [
+  "1c3f375510477e37": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
+  "3660baa8e89defa6": [
     "Em ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abra Configurações → Conexões → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
+    ", abra Configurações → Compartilhamento e acesso → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
   "f4df93b2da86737f": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "ea7d559887bee188": "aguardando o estado do host",
