@@ -166,7 +166,6 @@ const MuseProviderCapabilities = {
     emitsPlanUpdated: true,
     emitsTodoList: true,
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: false,
   },
   subagents: {
     supportsSubagents: true,

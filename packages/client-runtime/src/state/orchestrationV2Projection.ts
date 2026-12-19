@@ -532,8 +532,7 @@ function applyTurnItemTextDelta(
   projection: OrchestrationV2ThreadProjection,
   input: {
     readonly id: TurnItemId;
-    readonly expectedType: "any" | "assistant_message";
-    readonly expectedRecordId?: MessageId;
+    readonly expectedMessageId?: MessageId;
     readonly offset: number;
     readonly chunk: string;
     readonly occurredAt: DateTime.Utc;
@@ -551,13 +550,9 @@ function applyTurnItemTextDelta(
   if (existing.type !== "assistant_message" && existing.type !== "reasoning") {
     return null;
   }
-  if (input.expectedType !== "any" && existing.type !== input.expectedType) {
-    return null;
-  }
   if (
-    input.expectedType === "assistant_message" &&
-    existing.type === "assistant_message" &&
-    existing.messageId !== input.expectedRecordId
+    input.expectedMessageId !== undefined &&
+    (existing.type !== "assistant_message" || existing.messageId !== input.expectedMessageId)
   ) {
     return null;
   }
@@ -619,8 +614,7 @@ export function applyOrchestrationV2ThreadTextDelta(
         nextProjection,
         {
           id: delta.mirrorItemId,
-          expectedType: "assistant_message",
-          expectedRecordId: delta.id,
+          expectedMessageId: delta.id,
           offset: delta.offset,
           chunk: delta.chunk,
           occurredAt: delta.occurredAt,
@@ -635,7 +629,6 @@ export function applyOrchestrationV2ThreadTextDelta(
         projection,
         {
           id: delta.id,
-          expectedType: "any",
           offset: delta.offset,
           chunk: delta.chunk,
           occurredAt: delta.occurredAt,

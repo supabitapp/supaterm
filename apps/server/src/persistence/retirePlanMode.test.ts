@@ -3,6 +3,7 @@ import { EventId, MessageId, NodeId, PlanId, ThreadId, TurnItemId } from "@supat
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 
 import {
   makePersistenceLayers,
@@ -13,14 +14,14 @@ import {
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { ensureUnrecordedSchema } from "./Migrations.ts";
+import * as OrchestrationEventStore from "./OrchestrationEventStore.ts";
 import { planModeRetirementPending } from "./retirePlanMode.ts";
 
 const now = DateTime.makeUnsafe("2026-12-01T00:00:00.000Z");
-const threadId = ThreadId.make("thread:plan-mode");
 const nodeId = NodeId.make("node:plan-mode");
 const markdown = "# Ship it\n\nRename the quarterly ledger, then run the suite.";
 
-const plan = (id: string) =>
+const plan = (threadId: ThreadId, id: string) =>
   ({
     id: EventId.make(`event:${id}`),
     type: "plan.updated",
@@ -38,66 +39,85 @@ const plan = (id: string) =>
     },
   }) as const;
 
+/** Stores a todo list and a proposed plan the way a build with plan mode did. */
+const storeProposedPlan = Effect.fn(function* (threadId: ThreadId) {
+  const sql = yield* SqlClient.SqlClient;
+  const sink = yield* EventSink.EventSinkV2;
+  const itemId = TurnItemId.make(`${threadId}:item`);
+  const proposedId = `${threadId}:proposed`;
+  yield* sink.write({
+    events: [
+      threadCreatedEvent(`${threadId}:created`, makeThread(threadId, now)),
+      turnItemUpdatedEvent(`${threadId}:item`, {
+        id: itemId,
+        type: "assistant_message",
+        threadId,
+        runId: null,
+        nodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "completed",
+        title: null,
+        messageId: MessageId.make("message:unused"),
+        text: "",
+        streaming: false,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+      }),
+      plan(threadId, `${threadId}:tasks`),
+      plan(threadId, proposedId),
+    ],
+  });
+  const proposedItem = sql`json_set(
+    json_remove(payload_json, '$.messageId', '$.text'),
+    '$.type', 'proposed_plan', '$.planId', ${proposedId}, '$.markdown', ${markdown}
+  )`;
+  const proposedPlan = sql`json_set(
+    json_remove(payload_json, '$.steps'), '$.kind', 'proposed_plan', '$.markdown', ${markdown}
+  )`;
+  yield* sql`UPDATE orchestration_v2_projection_turn_items
+    SET type = 'proposed_plan', payload_json = ${proposedItem} WHERE thread_id = ${threadId}`;
+  yield* sql`UPDATE orchestration_v2_projection_plans
+    SET kind = 'proposed_plan', payload_json = ${proposedPlan} WHERE plan_id = ${proposedId}`;
+  yield* sql`UPDATE orchestration_events SET payload_json = ${proposedItem}
+    WHERE event_type = 'turn-item.updated' AND stream_id = ${threadId}`;
+  yield* sql`UPDATE orchestration_events SET payload_json = ${proposedPlan}
+    WHERE event_type = 'plan.updated' AND json_extract(payload_json, '$.id') = ${proposedId}`;
+  return itemId;
+});
+
+const replayedEventTypes = Effect.gen(function* () {
+  const store = yield* OrchestrationEventStore.OrchestrationEventStore;
+  const events = yield* store
+    .readApplicationEvents({ afterSequence: 0, throughSequence: Number.MAX_SAFE_INTEGER })
+    .pipe(Stream.runCollect);
+  return Array.from(events, (stored) =>
+    "event" in stored && "type" in stored.event ? stored.event.type : "project",
+  );
+}).pipe(Effect.provide(OrchestrationEventStore.layer));
+
 it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
   it.effect("keeps proposed plans as assistant messages and drops what only plan mode read", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const sink = yield* EventSink.EventSinkV2;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       for (const table of ["orchestration_v2_projection_threads", "scheduled_tasks"]) {
         yield* sql.unsafe(`ALTER TABLE ${table} DROP COLUMN interaction_mode`);
         yield* sql.unsafe(`ALTER TABLE ${table} ADD COLUMN interaction_mode TEXT`);
       }
-      yield* sink.write({
-        events: [
-          threadCreatedEvent("event:created", makeThread(threadId, now)),
-          turnItemUpdatedEvent("event:plan-item", {
-            id: TurnItemId.make("item:plan"),
-            type: "assistant_message",
-            threadId,
-            runId: null,
-            nodeId,
-            providerThreadId: null,
-            providerTurnId: null,
-            nativeItemRef: null,
-            parentItemId: null,
-            ordinal: 1,
-            status: "completed",
-            title: null,
-            messageId: MessageId.make("message:unused"),
-            text: "",
-            streaming: false,
-            startedAt: now,
-            completedAt: now,
-            updatedAt: now,
-          }),
-          plan("plan:tasks"),
-          plan("plan:proposed"),
-        ],
-      });
-      // The previous build stored these shapes; this one can no longer write them.
-      const proposedItem = sql`json_set(
-        json_remove(payload_json, '$.messageId', '$.text'),
-        '$.type', 'proposed_plan', '$.planId', 'plan:proposed', '$.markdown', ${markdown}
-      )`;
-      const proposedPlan = sql`json_set(
-        json_remove(payload_json, '$.steps'), '$.kind', 'proposed_plan', '$.markdown', ${markdown}
-      )`;
-      yield* sql`UPDATE orchestration_v2_projection_turn_items
-        SET type = 'proposed_plan', payload_json = ${proposedItem}`;
-      yield* sql`UPDATE orchestration_v2_projection_plans
-        SET kind = 'proposed_plan', payload_json = ${proposedPlan}
-        WHERE plan_id = 'plan:proposed'`;
-      yield* sql`UPDATE orchestration_events SET payload_json = ${proposedItem}
-        WHERE event_type = 'turn-item.updated'`;
-      yield* sql`UPDATE orchestration_events SET payload_json = ${proposedPlan}
-        WHERE event_type = 'plan.updated' AND json_extract(payload_json, '$.id') = 'plan:proposed'`;
+      const threadId = ThreadId.make("thread:plan-mode");
+      const itemId = yield* storeProposedPlan(threadId);
 
       yield* ensureUnrecordedSchema();
 
       const projection = yield* projections.getThreadProjection(threadId);
       const [message] = projection.messages;
       assert.deepInclude(message, {
+        id: MessageId.make(itemId),
         role: "assistant",
         text: markdown,
         streaming: false,
@@ -105,7 +125,7 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
         creationSource: "provider",
       });
       assert.deepInclude(projection.turnItems[0], {
-        id: TurnItemId.make("item:plan"),
+        id: itemId,
         type: "assistant_message",
         messageId: message!.id,
         text: markdown,
@@ -113,7 +133,7 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
       });
       assert.deepEqual(
         projection.plans.map((plan) => plan.id),
-        [PlanId.make("plan:tasks")],
+        [PlanId.make(`${threadId}:tasks`)],
       );
       const found = yield* sql<{ readonly message_id: string }>`
         SELECT messages.message_id
@@ -122,13 +142,11 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
         WHERE orchestration_v2_message_search MATCH '"quarterly ledger"'
       `;
       assert.deepEqual(found, [{ message_id: message!.id }]);
-      const events = yield* sql<{ readonly event_type: string; readonly plan_id: string | null }>`
-        SELECT event_type, json_extract(payload_json, '$.id') AS plan_id
-        FROM orchestration_events ORDER BY sequence
-      `;
-      assert.deepEqual(events, [
-        { event_type: "thread.created", plan_id: threadId },
-        { event_type: "plan.updated", plan_id: "plan:tasks" },
+      assert.deepEqual(yield* replayedEventTypes, [
+        "thread.created",
+        "turn-item.updated",
+        "plan.updated",
+        "thread.interaction-mode-updated",
       ]);
       const columns = yield* sql`
         SELECT dflt_value FROM pragma_table_info('orchestration_v2_projection_threads')
@@ -138,6 +156,19 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
       `;
       assert.deepEqual(columns, [{ dflt_value: "'default'" }, { dflt_value: "'default'" }]);
       assert.isFalse(yield* planModeRetirementPending);
+
+      const afterDowngrade = ThreadId.make("thread:after-downgrade");
+      yield* storeProposedPlan(afterDowngrade);
+      yield* ensureUnrecordedSchema();
+      const reopened = yield* projections.getThreadProjection(afterDowngrade);
+      assert.deepEqual(
+        reopened.turnItems.map((item) => item.type),
+        ["assistant_message"],
+      );
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan'`,
+        0,
+      );
     }),
   );
 });

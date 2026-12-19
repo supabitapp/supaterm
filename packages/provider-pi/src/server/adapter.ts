@@ -189,7 +189,6 @@ const PiProviderCapabilities = {
     emitsPlanUpdated: false,
     emitsTodoList: false,
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: false,
   },
   subagents: {
     supportsSubagents: true,

@@ -1108,7 +1108,6 @@ export const AcpProviderCapabilities = {
     emitsPlanUpdated: true,
     emitsTodoList: true,
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: false,
   },
   subagents: {
     supportsSubagents: false,

@@ -19468,7 +19468,6 @@
   "3b240ec4e6df5717": "Desactivado",
   "a520461deea14bce": "Mínimo",
   "9c53bd6985434b6b": "Compilar",
-  "6ed51e90d2c55baf": "Plan",
   "9e38d44d094d1f21": ["La opción ", ["position"], " necesita un ID."],
   "83a7ec0c25191300": ["Opción ", ["position"], ": el ID \"", ["id"], "\" se usa dos veces."],
   "be47f6895a3c32ec": ["La opción ", ["position"], " necesita una etiqueta."],

@@ -398,7 +398,7 @@ export const OrchestrationV2PlanningCapabilities = Schema.Struct({
   emitsTodoList: Schema.Boolean,
   emitsProposedPlan: RetiredWireField(Schema.Boolean, false),
   supportsStructuredQuestions: Schema.Boolean,
-  planDeltasHaveItemIds: Schema.Boolean,
+  planDeltasHaveItemIds: RetiredWireField(Schema.Boolean, false),
 });
 export type OrchestrationV2PlanningCapabilities = typeof OrchestrationV2PlanningCapabilities.Type;
 
@@ -1865,29 +1865,23 @@ export const OrchestrationV2UserInputQuestion = Schema.Struct({
 });
 export type OrchestrationV2UserInputQuestion = typeof OrchestrationV2UserInputQuestion.Type;
 
-const OrchestrationV2PlanArtifactBaseFields = {
+export const OrchestrationV2PlanArtifact = Schema.Struct({
   id: PlanId,
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
   nodeId: NodeId,
   status: Schema.Literals(["draft", "active", "completed", "superseded"]),
   detailInTurnItem: Schema.optional(Schema.Literal(true)),
-} as const;
-
-export const OrchestrationV2PlanArtifact = Schema.Union([
-  Schema.Struct({
-    ...OrchestrationV2PlanArtifactBaseFields,
-    kind: Schema.Literal("todo_list"),
-    steps: Schema.Array(OrchestrationV2PlanStep),
-    explanation: Schema.optional(Schema.String),
-    /** The run that sent the latest update; a later turn can update a list another run wrote. */
-    reportedByRunId: Schema.optional(RunId),
-  }),
-]);
+  kind: Schema.Literal("todo_list"),
+  steps: Schema.Array(OrchestrationV2PlanStep),
+  explanation: Schema.optional(Schema.String),
+  /** The run that sent the latest update; a later turn can update a list another run wrote. */
+  reportedByRunId: Schema.optional(RunId),
+});
 export type OrchestrationV2PlanArtifact = typeof OrchestrationV2PlanArtifact.Type;
 
-const isUnknownPlanArtifact = hasUnknownUnionTag(OrchestrationV2PlanArtifact.members, "kind");
-const planArray = ForwardCompatibleUnionArray(OrchestrationV2PlanArtifact.members, "kind");
+const isUnknownPlanArtifact = hasUnknownUnionTag([OrchestrationV2PlanArtifact], "kind");
+const planArray = ForwardCompatibleUnionArray([OrchestrationV2PlanArtifact], "kind");
 
 export const OrchestrationV2CheckpointFileSummary = Schema.Struct({
   // Exact, as git reports it: file names may start or end with whitespace.
@@ -4927,6 +4921,12 @@ export function isKnownOrchestrationV2EventType(type: string): boolean {
  * retire them; clients decode them to this case and skip them, still advancing
  * their resume cursor, instead of failing the whole subscription.
  */
+const OrchestrationV2UnknownStreamItem = Schema.Struct({
+  kind: Schema.Literal("unknown-event"),
+  sequence: NonNegativeInt,
+  eventType: Schema.String,
+});
+
 const OrchestrationV2UnknownThreadStreamEvent = Schema.Struct({
   kind: Schema.Literal("event"),
   sequence: NonNegativeInt,
@@ -4943,21 +4943,14 @@ const OrchestrationV2UnknownThreadStreamEvent = Schema.Struct({
     ),
   ),
 }).pipe(
-  Schema.decodeTo(
-    Schema.Struct({
-      kind: Schema.Literal("unknown-event"),
-      sequence: NonNegativeInt,
-      eventType: Schema.String,
-    }),
-    {
-      decode: SchemaGetter.transform((item) => ({
-        kind: "unknown-event" as const,
-        sequence: item.sequence,
-        eventType: item.event.type,
-      })),
-      encode: SchemaGetter.forbidden(() => "Servers never send unknown thread events."),
-    },
-  ),
+  Schema.decodeTo(OrchestrationV2UnknownStreamItem, {
+    decode: SchemaGetter.transform((item) => ({
+      kind: "unknown-event" as const,
+      sequence: item.sequence,
+      eventType: item.event.type,
+    })),
+    encode: SchemaGetter.forbidden(() => "Servers never send unknown thread events."),
+  }),
 );
 
 const OrchestrationV2ThreadTextDelta = Schema.Union([
@@ -4988,37 +4981,29 @@ const OrchestrationV2ThreadTextDelta = Schema.Union([
 ]);
 export type OrchestrationV2ThreadTextDelta = typeof OrchestrationV2ThreadTextDelta.Type;
 
-const knownTextDeltaTargets: ReadonlySet<string> = new Set(
-  OrchestrationV2ThreadTextDelta.members.map((member) => member.fields.target.literal),
-);
+const isUnknownTextDelta = hasUnknownUnionTag(OrchestrationV2ThreadTextDelta.members, "target");
 
 /** A text delta for a target this build does not know, skipped like an unknown event. */
 const OrchestrationV2UnknownThreadTextDelta = Schema.Struct({
   kind: Schema.Literal("text-delta"),
   sequence: NonNegativeInt,
-  target: Schema.String.check(
+  target: Schema.String,
+})
+  .check(
     Schema.makeFilter(
-      (target: string) =>
-        !knownTextDeltaTargets.has(target) || "A known text-delta target must decode in full.",
+      (delta) => isUnknownTextDelta(delta) || "A known text-delta target must decode in full.",
     ),
-  ),
-}).pipe(
-  Schema.decodeTo(
-    Schema.Struct({
-      kind: Schema.Literal("unknown-event"),
-      sequence: NonNegativeInt,
-      eventType: Schema.String,
-    }),
-    {
+  )
+  .pipe(
+    Schema.decodeTo(OrchestrationV2UnknownStreamItem, {
       decode: SchemaGetter.transform((item) => ({
         kind: "unknown-event" as const,
         sequence: item.sequence,
         eventType: `text-delta:${item.target}`,
       })),
       encode: SchemaGetter.forbidden(() => "Servers never send unknown text deltas."),
-    },
-  ),
-);
+    }),
+  );
 
 export const OrchestrationV2ThreadStreamItem = withRecordIdTable(
   Schema.Union([

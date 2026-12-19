@@ -8,6 +8,7 @@ import {
   OrchestrationV2ContextTransfer,
   TrimmedNonEmptyString,
   ModelSelection,
+  RetiredWireField,
   RuntimeMode,
   RuntimeRequestId,
   ProviderUserInputAnswers,
@@ -179,6 +180,7 @@ const threadConfiguration = Schema.Struct({
   threadId: ThreadId,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
+  interactionMode: RetiredWireField(Schema.String, "default"),
 });
 const ThreadConfigureTool = Tool.make("supaterm_thread_configure", {
   ...commandTool,

@@ -846,7 +846,6 @@ export const ClaudeProviderCapabilities = {
     emitsPlanUpdated: true,
     emitsTodoList: true,
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: false,
   },
   subagents: {
     supportsSubagents: true,

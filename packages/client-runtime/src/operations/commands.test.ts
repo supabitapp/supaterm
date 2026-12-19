@@ -1366,7 +1366,6 @@ describe("V2 environment commands", () => {
                   emitsPlanUpdated: false,
                   emitsTodoList: false,
                   supportsStructuredQuestions: false,
-                  planDeltasHaveItemIds: false,
                 },
                 subagents: {
                   supportsSubagents: false,

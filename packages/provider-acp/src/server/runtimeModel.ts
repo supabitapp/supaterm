@@ -1930,6 +1930,13 @@ export function parseSessionUpdateEvent(params: EffectAcpSchema.SessionNotificat
           payload: { nativePlanId, kind: "items", plan },
           rawPayload: params,
         });
+      } else {
+        // An update replaces the whole plan, so one that is no longer a checklist retires it.
+        events.push({
+          _tag: "PlanUpdated",
+          payload: { nativePlanId, kind: "removed" },
+          rawPayload: params,
+        });
       }
       break;
     }

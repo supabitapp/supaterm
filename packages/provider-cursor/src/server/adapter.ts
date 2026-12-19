@@ -145,7 +145,6 @@ export const CursorProviderCapabilities = {
     emitsPlanUpdated: true,
     emitsTodoList: true,
     supportsStructuredQuestions: false,
-    planDeltasHaveItemIds: true,
   },
   subagents: {
     supportsSubagents: true,

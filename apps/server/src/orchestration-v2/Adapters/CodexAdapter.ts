@@ -447,7 +447,6 @@ export const CodexProviderCapabilities = {
     emitsPlanUpdated: true,
     emitsTodoList: true,
     supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: true,
   },
   subagents: {
     supportsSubagents: true,

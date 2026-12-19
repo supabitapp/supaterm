@@ -59,7 +59,8 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
       LIMIT ${PAGE_SIZE}
     `;
     for (const row of rows) {
-      const messageId = `message:proposed-plan:${row.turn_item_id}`;
+      // Older clients cited a plan by its item id.
+      const messageId = row.turn_item_id;
       yield* sql`
         INSERT INTO orchestration_v2_projection_messages (
           message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at,
@@ -102,35 +103,69 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
   }
 });
 
-/** Each proposed plan stays in its thread as an assistant message; plan rows and events no build decodes go. */
+const isProposedPlanEvent = (sql: SqlClient.SqlClient) => sql`
+  application_event_version = 2
+    AND aggregate_kind = 'thread'
+    AND event_type IN ('plan.updated', 'turn-item.updated')
+    AND instr(payload_json, 'proposed_plan') > 0
+    AND json_valid(payload_json)
+    AND json_extract(
+      payload_json,
+      CASE event_type WHEN 'plan.updated' THEN '$.kind' ELSE '$.type' END
+    ) = 'proposed_plan'
+`;
+
+/**
+ * Each proposed plan stays in its thread as an assistant message. Stored events are rewritten,
+ * not deleted, so stream heads and replay cursors stay put; a plan update becomes the retired
+ * no-op thread event.
+ */
 export const retireProposedPlans = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* keepProposedPlansAsMessages;
   yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE type = 'proposed_plan'`;
   yield* sql`DELETE FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan'`;
   yield* sql`
-    DELETE FROM orchestration_events
-    WHERE application_event_version = 2
-      AND aggregate_kind = 'thread'
-      AND event_type IN ('plan.updated', 'turn-item.updated')
-      AND instr(payload_json, 'proposed_plan') > 0
-      AND json_valid(payload_json)
-      AND json_extract(
-        payload_json,
-        CASE event_type WHEN 'plan.updated' THEN '$.kind' ELSE '$.type' END
-      ) = 'proposed_plan'
+    UPDATE orchestration_events
+    SET payload_json = json_set(
+      json_remove(payload_json, '$.planId', '$.markdown'),
+      '$.type', 'assistant_message',
+      '$.messageId', json_extract(payload_json, '$.id'),
+      '$.text', COALESCE(json_extract(payload_json, '$.markdown'), ''),
+      '$.streaming', json('false')
+    )
+    WHERE event_type = 'turn-item.updated' AND ${isProposedPlanEvent(sql)}
   `;
+  yield* sql`
+    UPDATE orchestration_events
+    SET event_type = 'thread.interaction-mode-updated',
+      payload_json = (
+        SELECT thread.payload_json FROM orchestration_v2_projection_threads AS thread
+        WHERE thread.thread_id = orchestration_events.stream_id
+      )
+    WHERE event_type = 'plan.updated'
+      AND ${isProposedPlanEvent(sql)}
+      AND stream_id IN (SELECT thread_id FROM orchestration_v2_projection_threads)
+  `;
+  yield* sql`DELETE FROM orchestration_events WHERE ${isProposedPlanEvent(sql)}`;
 });
 
-/** Plan mode is gone. Runs once per database. */
+/** Plan mode is gone. Also reruns when a downgraded build stored proposed plans again. */
 export const retirePlanMode = Effect.fn("retirePlanMode")(function* () {
   const sql = yield* SqlClient.SqlClient;
-  if (!(yield* planModeRetirementPending)) return;
+  const pending = yield* planModeRetirementPending;
+  if (
+    !pending &&
+    (yield* sql`SELECT 1 FROM orchestration_v2_projection_plans WHERE kind = 'proposed_plan' LIMIT 1`)
+      .length === 0
+  ) {
+    return;
+  }
   // The desktop extends its readiness wait only between the migration start and finish lines.
   const announced = (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
   if (announced) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
-    yield* Effect.log("Retiring plan mode; this runs once");
+    yield* Effect.log("Retiring plan mode");
   }
   yield* sql.withTransaction(
     Effect.gen(function* () {

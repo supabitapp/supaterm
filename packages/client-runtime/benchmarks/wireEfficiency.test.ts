@@ -522,7 +522,6 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
       emitsPlanUpdated: true,
       emitsTodoList: true,
       supportsStructuredQuestions: true,
-      planDeltasHaveItemIds: false,
     },
     subagents: {
       supportsSubagents: false,

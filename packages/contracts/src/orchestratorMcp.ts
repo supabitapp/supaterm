@@ -13,6 +13,7 @@ import {
   NonNegativeInt,
   PositiveInt,
   ProjectId,
+  RetiredWireField,
   RunId,
   RuntimeRequestId,
   ScheduledTaskId,
@@ -452,6 +453,7 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   providerInstanceId: ProviderInstanceId,
   model: Schema.String,
   runtimeMode: RuntimeMode,
+  interactionMode: RetiredWireField(Schema.String, "default"),
   linkedPullRequest: Schema.NullOr(ThreadLinkedPullRequest),
   /** Up to 5 open linked pull requests, watched first; list_thread_pull_requests pages all of them. */
   pullRequests: Schema.optional(Schema.Array(OrchestratorMcpThreadPullRequest)),
@@ -523,6 +525,7 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   providerInstanceId: ProviderInstanceId,
   model: Schema.String,
   runtimeMode: RuntimeMode,
+  interactionMode: RetiredWireField(Schema.String, "default"),
   linkedPullRequest: Schema.NullOr(ThreadLinkedPullRequest),
   /** Up to 5 open linked pull requests, watched first, on the first page only; list_thread_pull_requests pages all of them. */
   pullRequests: Schema.optional(Schema.Array(OrchestratorMcpThreadPullRequest)),
@@ -914,6 +917,7 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
   inheritedModel: Schema.NullOr(Schema.String),
   inheritedOptions: Schema.optional(Schema.Array(ProviderOptionSelection)),
   runtimeMode: RuntimeMode,
+  interactionMode: RetiredWireField(Schema.String, "default"),
   providers: Schema.Array(OrchestratorMcpProviderCapability),
   features: Schema.Struct({
     appOwnedSubagents: Schema.Boolean,
