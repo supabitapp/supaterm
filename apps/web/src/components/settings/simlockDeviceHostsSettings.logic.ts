@@ -1,6 +1,8 @@
 import {
   SimlockDeviceHostConfig,
   SimlockGatewayUrl,
+  type DevicePlatformAvailability,
+  type DeviceServiceState,
   type EnvironmentId,
   type SettingsSecretValue,
 } from "@supaterm/contracts";
@@ -47,6 +49,44 @@ export function simlockLeaseLimits(
       },
     )}`,
   );
+}
+
+export interface SimlockHostMember {
+  readonly label: string;
+  readonly state: DeviceServiceState | undefined;
+}
+
+export type SimlockPlatformReport = DevicePlatformAvailability & { readonly label: string };
+
+export function simlockHostStanding(hostId: string, members: ReadonlyArray<SimlockHostMember>) {
+  const standings = members.map(({ label, state }) => ({
+    label,
+    platforms: state?.hosts.find((host) => host.id === hostId)?.platforms ?? [],
+    status: state?.hostStatuses[hostId],
+  }));
+  return {
+    platforms: (["ios", "android"] as const).flatMap((platform) => {
+      const reports = standings.flatMap(({ label, platforms }) =>
+        platforms.flatMap((candidate): ReadonlyArray<SimlockPlatformReport> =>
+          candidate.platform === platform ? [{ label, ...candidate }] : [],
+        ),
+      );
+      return reports.length > 0 ? [{ platform, reports }] : [];
+    }),
+    connecting: standings.some(
+      ({ status }) => status?.status === "installing" || status?.status === "starting",
+    ),
+    problems: standings.flatMap(({ label, platforms, status }) => {
+      const reasons = platforms.some((candidate) => candidate.available)
+        ? []
+        : [...new Set(platforms.flatMap((candidate) => candidate.reason ?? []))];
+      if (reasons.length > 0) return [{ label, failed: true, detail: reasons.join(" ") }];
+      if (status?.status === "failed") return [{ label, failed: true, detail: status.detail }];
+      if (status?.status === "ready" && status.detail)
+        return [{ label, failed: false, detail: status.detail }];
+      return [];
+    }),
+  };
 }
 
 export interface SimlockHostEnvironment {

@@ -1,30 +1,35 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AuthSettingsWriteScope, type SimlockDeviceHostConfig } from "@supaterm/contracts";
-import { CloudIcon, PlusIcon } from "@supaterm/icons";
+import { EllipsisVerticalIcon, PlusIcon } from "@supaterm/icons";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { deviceHostStatesAtom } from "../../state/device";
 import { environmentIdsKey } from "../../state/environmentAtomList";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { DeviceHostAvailability } from "../device/DeviceHostAvailability";
-import { DeviceHostDiagnostics } from "../device/DeviceSetup";
+import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SimlockDeviceHostEditor } from "./SimlockDeviceHostEditor";
 import { SettingsRow } from "./settingsLayout";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import {
   newSimlockDeviceHost,
+  simlockHostStanding,
   simlockLeaseLimits,
+  type SimlockHostMember,
   type SimlockHostPatch,
+  type SimlockPlatformReport,
 } from "./simlockDeviceHostsSettings.logic";
 
 export function SimlockDeviceHostsSettings() {
@@ -122,55 +127,49 @@ export function SimlockDeviceHostsSettings() {
     >
       {hosts.size > 0 ? (
         <ul className="divide-y divide-border/40 pt-1 pb-2">
-          {Array.from(hosts.values(), (host) => (
-            <li
-              key={host.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-sm"
-            >
-              <div className="min-w-0 flex-1 @max-[32rem]/settings-row:basis-full">
-                <p className="flex items-start gap-1.5 font-medium wrap-anywhere">
-                  <CloudIcon className="mt-0.5 size-3.5 shrink-0" /> {host.label}
-                </p>
-                <p className="text-xs text-muted-foreground wrap-anywhere">
-                  {host.gatewayUrl} · {simlockLeaseLimits(host, resolve)}
-                </p>
-                {environments.map((environment, index) => {
-                  const result = states[index];
-                  const state = result && AsyncResult.isSuccess(result) ? result.value : null;
-                  const summary = state?.hosts.find((candidate) => candidate.id === host.id);
-                  if (!state || !summary) return null;
-                  return (
-                    <div
-                      key={environment.environmentId}
-                      className="space-y-1 text-xs text-muted-foreground"
-                    >
-                      {environments.length > 1 ? environment.label : null}
-                      <DeviceHostAvailability platforms={summary.platforms} />
-                      <DeviceHostDiagnostics hosts={[summary]} hostStatuses={state.hostStatuses} />
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={disabled}
-                  onClick={() => setEditing({ host, isNew: false })}
-                >
-                  <T context="verb, button">Edit</T>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost-destructive"
-                  disabled={disabled}
-                  {...confirm.bind(host.id, () => remove(host))}
-                >
-                  {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
-                </Button>
-              </div>
-            </li>
-          ))}
+          {Array.from(hosts.values(), (host) => {
+            const members = environments.flatMap((environment, index) =>
+              environment.hosts.some((candidate) => candidate.id === host.id)
+                ? [
+                    {
+                      label: environment.label,
+                      state: AsyncResult.getOrElse(states[index]!, () => undefined),
+                    },
+                  ]
+                : [],
+            );
+            return (
+              <SimlockHostRow
+                key={host.id}
+                host={host}
+                members={members}
+                everywhere={members.length === environments.length}
+              >
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button
+                        size="icon-sm"
+                        variant="ghost-muted"
+                        disabled={disabled}
+                        aria-label={gt`${{ host: host.label }} options`}
+                      />
+                    }
+                  >
+                    <EllipsisVerticalIcon />
+                  </MenuTrigger>
+                  <MenuPopup align="end">
+                    <MenuItem onClick={() => setEditing({ host, isNew: false })}>
+                      <T context="verb, menu item">Edit</T>
+                    </MenuItem>
+                    <MenuItem variant="destructive" {...confirm.bind(host.id, () => remove(host))}>
+                      {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
+                    </MenuItem>
+                  </MenuPopup>
+                </Menu>
+              </SimlockHostRow>
+            );
+          })}
         </ul>
       ) : null}
       {editing && canEdit ? (
@@ -186,5 +185,112 @@ export function SimlockDeviceHostsSettings() {
         />
       ) : null}
     </SettingsRow>
+  );
+}
+
+const PLATFORM_MARKS = {
+  ios: { name: "iOS", Icon: AppleIcon, className: "size-3.5 -translate-y-px" },
+  android: { name: "Android", Icon: AndroidIcon, className: "size-3.5" },
+};
+
+function SimlockHostRow({
+  host,
+  members,
+  everywhere,
+  children,
+}: {
+  host: SimlockDeviceHostConfig;
+  members: ReadonlyArray<SimlockHostMember>;
+  everywhere: boolean;
+  children: ReactNode;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const { platforms, connecting, problems } = simlockHostStanding(host.id, members);
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-start gap-2">
+          <p className="text-sm font-medium wrap-anywhere">{host.label}</p>
+          <div className="flex h-5 shrink-0 items-center gap-2">
+            {platforms.map(({ platform, reports }) => (
+              <SimlockPlatformMark key={platform} platform={platform} reports={reports} />
+            ))}
+            {connecting ? <Spinner size="xs" tone="muted" aria-label={gt`Connecting…`} /> : null}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground wrap-anywhere">
+          {host.gatewayUrl.replace(/^https:\/\//, "")} · {simlockLeaseLimits(host, resolve)}
+        </p>
+        {everywhere ? null : (
+          <p className="text-xs text-muted-foreground wrap-anywhere">
+            {gt`Only on ${{ environments: members.map(({ label }) => label).join(", ") }}`}
+          </p>
+        )}
+        {problems.map(({ label, failed, detail }) => (
+          <p
+            key={label}
+            role="status"
+            className={cn(
+              "mt-1 text-xs whitespace-pre-line wrap-anywhere",
+              failed ? "text-destructive-foreground" : "text-warning-foreground",
+            )}
+          >
+            {members.length > 1 ? `${label}: ` : ""}
+            {detail ?? gt`Connection failed`}
+          </p>
+        ))}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+function SimlockPlatformMark({
+  platform,
+  reports,
+}: {
+  platform: keyof typeof PLATFORM_MARKS;
+  reports: ReadonlyArray<SimlockPlatformReport>;
+}) {
+  const gt = useGT();
+  const { name, Icon, className } = PLATFORM_MARKS[platform];
+  const available = gt`${{ platform: name }} available`;
+  const unavailable = gt`${{ platform: name }} unavailable`;
+  const describe = (report: SimlockPlatformReport) =>
+    report.available ? available : (report.reason ?? unavailable);
+  const anyAvailable = reports.some((report) => report.available);
+  const [description, ...differing] = new Set(reports.map(describe));
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            tabIndex={0}
+            role="img"
+            aria-label={anyAvailable ? available : unavailable}
+            className={cn(
+              "shrink-0",
+              anyAvailable ? "text-muted-foreground" : "text-muted-foreground/40",
+            )}
+          />
+        }
+      >
+        <Icon className={className} />
+      </TooltipTrigger>
+      <TooltipPopup>
+        {differing.length === 0 ? (
+          description
+        ) : (
+          <div className="space-y-1">
+            {reports.map((report) => (
+              <p key={report.label}>
+                {report.label}: {describe(report)}
+              </p>
+            ))}
+          </div>
+        )}
+      </TooltipPopup>
+    </Tooltip>
   );
 }
