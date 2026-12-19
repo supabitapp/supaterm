@@ -17,6 +17,7 @@ import {
   connectionRouteLabelText,
   connectionRoutes,
   routeHttpBaseUrl,
+  ENCRYPTED_RELAY_LABEL,
 } from "./routes.ts";
 import { connectionRouteLatencyLabel, type ConnectionRouteLatency } from "./routeLatency.ts";
 import { msg, mSource } from "gt-i18n";
@@ -223,9 +224,8 @@ export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): stri
   }
 }
 
-export function connectionAddressLabel(url: string, resolve: M = mSource): string {
-  const name = relayName(url);
-  return name === null ? url : resolve(msg`Relay · ${{ name }}`);
+export function connectionAddressLabel(url: string): string {
+  return relayName(url) === null ? url : ENCRYPTED_RELAY_LABEL;
 }
 
 export function distinctRelayLabels(entries: Iterable<ConnectionCatalogEntry>) {

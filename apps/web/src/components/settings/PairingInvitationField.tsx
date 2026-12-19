@@ -1,4 +1,5 @@
 import type { DesktopBridge } from "@supaterm/contracts";
+import { ENCRYPTED_RELAY_LABEL } from "@supaterm/client-runtime/connection";
 import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
 import { XIcon } from "@supaterm/icons";
@@ -93,7 +94,7 @@ export function PairingInvitationField({
           placeholder={
             wordsSupported ? gt`Enter four words or paste an invitation` : gt`Paste an invitation`
           }
-          value={pasted ? (relayName(value.host) ?? value.host) : value}
+          value={pasted ? (relayName(value.host) ? ENCRYPTED_RELAY_LABEL : value.host) : value}
           onPaste={(event) => {
             const text = event.clipboardData.getData("text/plain");
             const invitation = parsePairingUrlFields(text, window.location.origin);

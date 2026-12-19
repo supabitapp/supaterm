@@ -18,7 +18,7 @@ describe("settings scope environment labels", () => {
     const environments = [relay("first", "11"), relay("second", "33")];
     expect(
       environments.map((environment) => settingsScopeEnvironmentLabel(environment, environments)),
-    ).toEqual(["Development · Relay · cello-owl-wind", "Development · Relay · koala-otter-shore"]);
+    ).toEqual(["Development · cello-owl-wind", "Development · koala-otter-shore"]);
   });
 });
 

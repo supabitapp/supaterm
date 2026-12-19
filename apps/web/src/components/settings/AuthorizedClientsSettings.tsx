@@ -800,8 +800,8 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
   const needsTailscaleSetup = isTailscaleHttpsEndpoint(endpoint) && endpoint.status !== "available";
   const canDisableTailscaleServe =
     isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
-  const shouldShowEndpointUrl = !needsTailscaleSetup;
-  const endpointAddress = relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl;
+  const shouldShowEndpointUrl = !needsTailscaleSetup && relayName(endpoint.httpBaseUrl) === null;
+  const endpointAddress = endpoint.httpBaseUrl;
   // These rows belong to this desktop's own backend, whose policy the primary environment reports.
   const remoteDenial = managedCapabilityDenial(
     usePrimaryManagedPolicy(),
@@ -894,7 +894,7 @@ export function NetworkAccessDescription({
   const summary = (
     <>
       <span className="min-w-0 truncate">
-        {relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl}
+        {relayName(endpoint.httpBaseUrl) ? endpoint.label : endpoint.httpBaseUrl}
       </span>
       {hiddenEndpointCount > 0 ? (
         <span className="shrink-0 text-xs font-medium">

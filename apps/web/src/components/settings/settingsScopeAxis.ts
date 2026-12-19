@@ -1,5 +1,6 @@
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { fileDisplayName } from "@supaterm/shared/path";
+import { relayName } from "@supaterm/shared/relay/name";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
 import type { ResolvedSettingsScope, SettingsScopeSearch } from "./settingsScope";
@@ -30,7 +31,8 @@ export function settingsScopeEnvironmentLabels(
   const secondary = duplicates.some((other) => other.displayUrl === environment.displayUrl)
     ? environment.environmentId
     : duplicates.some((other) => settingsScopeEnvironmentAddress(other) === address)
-      ? environment.displayUrl || environment.environmentId
+      ? (relayName(environment.displayUrl ?? "") ??
+        (environment.displayUrl || environment.environmentId))
       : address;
   return {
     primary: environment.label,

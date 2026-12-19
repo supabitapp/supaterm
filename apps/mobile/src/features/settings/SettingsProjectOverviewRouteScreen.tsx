@@ -446,7 +446,7 @@ function ProjectOverviewContent(props: {
               <Text textRole="body">{environment?.label ?? gt`Environment`}</Text>
               {environment?.displayUrl ? (
                 <Text className="text-sm leading-normal text-foreground-muted">
-                  {connectionAddressLabel(environment.displayUrl, messages)}
+                  {connectionAddressLabel(environment.displayUrl)}
                 </Text>
               ) : null}
               <Text className="text-sm leading-normal text-foreground-muted" selectable>

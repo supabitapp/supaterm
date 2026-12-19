@@ -68,7 +68,7 @@ export function environmentTransportLabel(
       const address = routeHttpBaseUrl(active);
       return address === null
         ? resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`)
-        : connectionAddressLabel(address, resolve);
+        : connectionAddressLabel(address);
     }
   }
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
@@ -81,7 +81,7 @@ export function environmentTransportLabel(
   }
   return environment.displayUrl === null
     ? resolve(msg("Remote link"))
-    : connectionAddressLabel(environment.displayUrl, resolve);
+    : connectionAddressLabel(environment.displayUrl);
 }
 
 export function EnvironmentTransportLabel({

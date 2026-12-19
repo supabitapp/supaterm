@@ -2670,7 +2670,6 @@
   "783fe8721ae775b4": ["Connection failed. Reason: ", ["error"]],
   "9dbe8b76006179c9": "Connection failed",
   "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
-  "ca966291dfe0de61": ["Relay · ", ["name"]],
   "93abc30e73aba4af": "Direct",
   "69533e20b6a348d0": "Relayed",
   "279a88b41264b2ee": "Pull request routing preferences are unavailable on this client.",

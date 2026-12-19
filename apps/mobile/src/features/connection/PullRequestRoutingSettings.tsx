@@ -98,7 +98,7 @@ export function PullRequestRoutingSettings() {
                   }
                   description={
                     connectionRouteKind(entry) !== "relay" && displayUrl
-                      ? connectionAddressLabel(displayUrl, m)
+                      ? connectionAddressLabel(displayUrl)
                       : undefined
                   }
                   detail={selectedLabel}
