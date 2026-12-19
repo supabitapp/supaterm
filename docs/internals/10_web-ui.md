@@ -2,12 +2,19 @@
 
 ## Primitives
 
-Controls come from [`components/ui`](../../apps/web/src/components/ui).
-[AGENTS.md](../../AGENTS.md#taste) says how to use and extend them.
+Controls come from [`components/ui`](../../apps/web/src/components/ui), and those exports own
+their look. Pick a `variant` or `size`; do not restyle one with `className`. If none fits and the
+look is a generic concept, add a variant to the component; a look that belongs to one feature stays
+in that feature's own component, not in `components/ui`. Layout classes (width, flex, margin,
+position) belong on the parent. `shadcn/no-restyle` fails lint on violations.
 
 Don't style a raw `<button>`, `<input>`, `<select>`, or `<textarea>` to look like a control a
 primitive provides. Raw elements are right when the element isn't that control: semantic rows, tabs,
 resize handles, swatches, editor surfaces, anything whose behavior or geometry differs by design.
+
+Icons come from `@supaterm/icons` ([`packages/icons`](../../packages/icons)), the Phosphor set
+every client shares. Never add another icon library or hand-draw a glyph.
+[Icons](../operations/00_development.md#icons) says how to add one.
 
 ## Styles
 
@@ -31,8 +38,6 @@ The composer banners are the reference.
   renders `Button`.
 - [`ComposerBannerStack.tsx`](../../apps/web/src/components/chat/ComposerBannerStack.tsx) composes
   the slots and owns only stack behavior: priority, expand and collapse, dismiss transitions.
-- Consumers are a few lines of slots, and the slots carry the styling:
-  [`ComposerStashBadge.tsx`](../../apps/web/src/components/chat/ComposerStashBadge.tsx).
 
 Build new UI the same way. Compose or extend a component instead of copying its markup and classes.
 When a call site repeats a treatment another one already uses, make it a variant or a slot on the
@@ -70,16 +75,26 @@ those inputs.
 ## Thread pop-out windows
 
 A pop-out is an empty `about:blank` window that the main page draws into with a React portal
-([`ThreadPopoutWindow.tsx`](../../apps/web/src/components/ThreadPopoutWindow.tsx)). It is not a second
-client: the chat stays in the main page's React tree, so it shares that page's connections, atoms,
-drafts and pending sends, and there is nothing to keep in sync between windows. The main window
-shows a placeholder for a popped-out thread, so a thread has one editor, one terminal view and one
-panel.
+([`ThreadPopoutWindow.tsx`](../../apps/web/src/components/ThreadPopoutWindow.tsx)). It is not a
+second client: the chat stays in the main page's React tree, so it shares that page's connections,
+atoms, drafts and pending sends, and there is nothing to keep in sync between windows. The main
+window shows a placeholder for a popped-out thread, so a thread has one editor, one terminal view
+and one panel.
 
-The pop-out shares the main router but owns its thread’s panels, focus and selection. Keep
-navigation within that window when a link targets its thread. Route other threads to their
-own window or the main workspace. A side chat can have its own window, so pass the click’s
-origin through navigation instead of inferring it from focus after an asynchronous lookup.
+A pop-out shows one thread's whole workspace: header, terminal and right panel. It holds one pane
+and starts no side chats. Its panel leaves out the tabs that hold another conversation; they stay
+stored for the thread's return. Code that opens such a tab checks `isThreadPoppedOut()` first and
+opens the conversation's own page instead, or the click shows nothing.
+
+Where a link opens depends on the window it was clicked in, so code takes that window from
+`useOwnerWindow()` and never guesses it from focus. A clicked quote is not a route question: only
+the thread's own window can show it, so `openAssistantCitation` gives the quote to that window from
+either origin and leaves the clicking window where it is.
+
+The app has one router, and its location is what the main window shows. A pop-out gets a router
+whose `navigate` asks for a place to be shown: in the window of the thread it names, or else in
+the main window, which comes to the front. Nothing a pop-out does on its own thread changes the
+route, so its quote links are kept in `threadPopoutStore`, not in the URL.
 
 It is desktop only. All of the app's code runs in the main page, and Chromium stops the frames,
 timers and resize observers of a page that is covered, minimized or in a background tab, which
@@ -97,7 +112,8 @@ The code runs in one window and the nodes live in another, so:
   A shortcut scope a pop-out registers passes its window as `view`.
 - Two chats are mounted at once, each for a different checkout. A listener on the global `window`
   in code both can show makes a key in the main window act on the pop-out's thread. Listen on the
-  owner window. A pop-out is in the foreground of its own window.
+  owner window. A pop-out is not a background thread (`BackgroundThreadContext`): it is in the
+  front of its own window.
 - State that was one-per-app is one-per-window where a window acts on it: thread find, area focus
   (`workspaceFocus`) and the preview action bus.
 - Every portal mounts in `usePortalContainer()`. The `components/ui` popups already do. A bare
@@ -121,19 +137,20 @@ Anything it can't prove, such as reading a ref during render or calling `setStat
 makes it skip the whole function without a build error. Lint reports most skips as `react(...)`
 errors, but a disable comment silences the report without making the function compile.
 
-Every file under `apps/web/src` must compile. Lint keeps those rules errors there, and
+Every file under `apps/web/src` must compile. Lint makes those rules errors there, and
 `supaterm/no-manual-memo` rejects `useMemo` and `useCallback`, which the compiler makes redundant;
-no built-in oxlint rule bans them outright. It also rejects `"use memo"`. The compiler
-withholds a cache scope when a value reaches plain function calls on both sides of a hook call. A
-`"use memo"` helper forces one, but hides the ordering problem. Fix the order instead: plain uses
-of a value go before the hook, or the helper is inlined. Even a boolean counts when it comes from a
-method call on a value the compiler cannot type, such as state, props or a reassigned `let`. Once
-it reaches a method on a ref, every closure using that ref can lose its scope too, with no
-diagnostic. Compute such flags with operators, like `items.length > 0`. A `use*` helper that calls
-no hook is compiled as a plain function and caches nothing, so a derived-value helper reads its
-source hook itself instead of taking the value as an argument. `supaterm/no-hookless-use-function` rejects `use*` functions that call no hook. Lint misses some bailouts, notably `try`
-with `finally` and `throw` inside `try`, so [`reactCompilerCoverage.test.ts`](../../apps/web/src/reactCompilerCoverage.test.ts)
-compiles every file and fails on any skip. Async handlers rarely need `try`: an atom
-command settles into a result, so cleanup can follow the `await`, and `settlePromise` does the same
-for a promise that may reject. `useStableCallback` still marks handlers that leave a large
-component, as described above.
+no built-in oxlint rule bans them outright. It also rejects `"use memo"`. The compiler withholds a
+cache scope when a value reaches plain function calls on both sides of a hook call. A `"use memo"`
+helper forces one, but hides the ordering problem. Fix the order instead: plain uses of a value go
+before the hook, or the helper is inlined. Even a boolean counts when it comes from a method call
+on a value the compiler cannot type, such as state, props or a reassigned `let`. Once it reaches a
+method on a ref, every closure using that ref can lose its scope too, with no diagnostic. Compute
+such flags with operators, like `items.length > 0`. A `use*` helper that calls no hook is compiled
+as a plain function and caches nothing, so a derived-value helper reads its source hook itself
+instead of taking the value as an argument. `supaterm/no-hookless-use-function` rejects a `use*`
+function that calls no hook. Lint misses some bailouts, notably `try` with `finally` and `throw`
+inside `try`, so [`reactCompilerCoverage.test.ts`](../../apps/web/src/reactCompilerCoverage.test.ts)
+compiles every file and fails on any skip. Async handlers rarely need `try`: an atom command
+settles into a result, so cleanup can follow the `await`, and `settlePromise` does the same for a
+promise that may reject. `useStableCallback` still marks handlers that leave a large component, as
+described above.

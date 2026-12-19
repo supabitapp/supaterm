@@ -1,0 +1,75 @@
+# Release Runbook
+
+Unified release workflow: `.github/workflows/release.yml`. Channels are `stable` and `nightly`, plus `preview` for maintainer test builds. Public versions use `YY.MINOR.PATCH`, starting at `26.0.0` in 2026. For a new year's major, pass the new version to the stable release; its finalize commit updates the package manifests and the Expo config together.
+
+## Channels and triggers
+
+- **Stable (`channel=stable` dispatched from `main`, or pushing a `vX.Y.Z` tag):** Manual dispatch builds the commit of the **latest published nightly** and uses that nightly's base version unless `version` overrides it. Pushing a `vX.Y.Z` tag ships that exact commit, such as a cherry-picked fix. The `finalize` job commits the version bump to `main` as the Release App. Only a plain `X.Y.Z` is marked latest and starts the mobile store release; a suffixed tag publishes a GitHub prerelease.
+- **Nightly (scheduled daily at 00:00 UTC when `main` has commits past the latest nightly, or manual `channel=nightly` on `main`, which skips that check):** Publishes a GitHub prerelease on the next patch version, the `nightly` desktop updater channel, the `nightly` npm dist-tag, and the nightly AUR package. Does not bump versions on `main`.
+- **Preview (`channel=preview`, any branch, the default dispatch channel):** Exercises build, signing, notarization, and smoke tests into a **draft** GitHub release without updater metadata, and skips npm, AUR, and `app.supaterm.com`. With `verify_only=true` it keeps the signed builds as Actions artifacts and creates no release. **Never publish a preview draft or push a test tag.** There is no dry-run tag path (any non-nightly `v*` tag publishes stable), and published preview tags hide nightlies from the update feed. Rebase onto `main` before dispatching `preview`, because the run uses the branch's own `release.yml`.
+- **PR macOS previews:** Trusted authors get a build on open, reopen, and push; the `preview:mac` label requests another. `desktop-macos-preview.yml` builds the untrusted JS bundle; `desktop-macos-preview-publish.yml` rechecks author trust against `main`'s `.github/VOUCHED.td`, packages and signs using `main`, and publishes to the rolling `desktop-preview` release.
+- **`[skip publish]`:** In a PR title, it skips automatic macOS previews. In the head commit of a push to `main` (keep it in the squash message), it skips that push's Mobile Production run and push gateway deploys.
+
+## Holds and signing teams
+
+Set these repository variables to pause automation, for example before switching credentials, and clear them to resume. Cancel queued publisher jobs as well. Start fresh runs afterward: older branches, tags, and reruns can bypass a hold.
+
+- `MACOS_RELEASE_HOLD` pauses all **Release** publishing, which also carries Linux, Windows, npm, and mobile. A `preview` with `verify_only=true` still runs.
+- `IOS_RELEASE_MODE=manual` pauses automatic production iOS publication, including OTA updates, but allows the manual steps under [Mobile releases](#mobile-releases). Any other nonempty value pauses those steps too. Verification, withdrawal, and Android continue.
+- `IOS_PREVIEW_HOLD` and `MACOS_PREVIEW_HOLD` pause iOS PR builds and macOS PR previews.
+- `PUSH_DEPLOY_HOLD` pauses automatic [push gateway](./05_push.md) deploys. Dispatch **Push Gateway Deploy** from `main` with an explicit `staging` or `production` target for a controlled deploy.
+
+Apple signing defaults to SUPABIT (`9ZLSJ2GN2B`). `MACOS_SIGNING_TEAM_ID`, `MACOS_PREVIEW_SIGNING_TEAM_ID`, `IOS_SIGNING_TEAM_ID`, and `IOS_PREVIEW_SIGNING_TEAM_ID` switch one path to SUPATERM LIMITED (`48P5P2982K`). Before switching, dispatch **Apple Credential Access** from `main` and confirm both jobs pass. For iOS, also update the Expo signing pin and install each extension's profile in EAS. Downloaded Mac installers and existing updaters still trust SUPABIT, so Release refuses any other macOS team for stable and nightly. Test new credentials with a verification preview.
+
+## Critical release invariants
+
+- **Server self-update ordering:** Connected servers update to the exact client version by downloading the GitHub Release CLI archive (or `npx supaterm@<version>`). Keep the release graph order strictly: `check_cli_publish` (npm dry run) → `release` (desktop installers + CLI archives + `SHA256SUMS`, made public only once every asset is attached) → `publish_cli` (the `supaterm` npm launcher, which downloads from that release). Never publish clients before the archives and launcher exist. Rerunning `release` after publication replaces assets in a public release, so server updates can fail until the upload finishes.
+- **Standalone CLI archives & Node pin:** `SEA_NODE_VERSION` in `apps/server/scripts/seaNodeVersion.ts` is the exact Node every CLI executable embeds. Installed runtimes are cached by release version, so a runtime change needs a new version. There is no macOS x64 CLI archive (Node single executables are unsupported there; x64 desktop uses Electron). Strip only the base Node before injection: stripping a finished Linux executable can destroy the embedded CLI and break ARM64 page alignment. For native stack traces, use `supaterm.debug` from the run's `symbols-linux-<arch>-<version>` artifact.
+- **Smoke fixture:** `scripts/fixtures/desktop-launch` is intentionally an old SQLite snapshot to verify forward migrations on packaged builds. Never regenerate it on schema changes.
+- **Retired Mac installer:** Copies of `supaterm-installer.dmg` read `latest-mac.yml` from the release marked latest, download the `-arm64.zip` or `-x64.zip` it lists from tag `v<version>`, and check the SUPABIT team ID. Changing that feed name, those suffixes, the tag format, or the team breaks them.
+- **Hosting deploys outside the release:** `marketing-deploy.yml` deploys `supaterm.com` and the user docs from `main`, so a change to `scripts/install.sh` or `install.ps1` goes live before any release ships the archive it expects. `pkarr-deploy.yml` (pairing word lookup) and `push-deploy.yml` also deploy on merge and must keep answering clients that already shipped. Stable releases redeploy the `app.supaterm.com` link forwarding Worker, which hosts no web client. Relays deploy through [Infrastructure](./02_infrastructure.md).
+
+## Update feed
+
+The desktop updater takes the higher version from GitHub's `releases.atom` and the `update-feed` release's `nightly.json`. It scans the GitHub API only when Atom has no nightly and the pointer offers nothing new. **Never delete the `update-feed` release.**
+
+- **Feed check.** Every scheduled tick and every nightly runs **Check the update feed**, which rewrites a missing or outdated pointer and keeps `update-feed` public and never latest. An unreadable Atom feed is only a warning.
+- **Atom failure.** Builds older than the pointer read only the first nightly among the ten newest tags of any kind, so the job fails when that is not the newest nightly. The job log lists the tags. The usual cause is a preview from a branch not rebased onto `main`. Only delete confirmed stray tags (`git push origin :refs/tags/<tag>`). Converting a release to a draft leaves its tag in place. Anything users should not be offered stays a draft or uses one rolling tag, like `desktop-preview`.
+- **To pull a bad nightly:** delete its release and tag, run `gh release delete-asset update-feed nightly.json` (so installs fall back until the next tick rewrites it), and move npm's `nightly` dist-tag back with `npm dist-tag add supaterm@<last-good> nightly`. Land the fix or revert on `main` and cancel any queued nightly before the next tick, or the bad commit ships again under a new tag.
+
+## Mobile releases
+
+- **Store release:** A plain stable release starts [Mobile Production](../../.github/workflows/mobile-eas-production.yml) on `main` after `publish_cli`. It builds iOS and Android from the release commit, uploads to TestFlight and Google Play internal testing, and runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml) after each platform's screenshot capture. Apple releases the approved build automatically; Play gets a full production rollout. Android builds require the latest stable tag, so a fresh version code cannot roll users back.
+- **Manual iOS (`IOS_RELEASE_MODE=manual`):** Release starts Android only. Run **Mobile Production** with `mode=internal`, `platform=ios`, the stable version, and its exact `source_sha`, then test that build on internal TestFlight. Run **Mobile Store Review** with that run's ID, the version, and `ios_build_number` set to the tested build. After approval, dispatch **iOS Release Approved Build**. `mode=verify` checks signing without uploading.
+- **One iOS submission at a time:** A new submission stops while another build is in review or pending release. Release it with **iOS Release Approved Build** or cancel it with **iOS Withdraw Submission**, then retry. If Apple no longer returns a submission ID for an approved build, use **Cancel This Release** in App Store Connect.
+- **Pushes to `main`:** Trigger fingerprint-based builds, the external TestFlight beta, and compatible OTA updates, never store review. The store binary embeds the stable commit, so it can briefly undo a newer OTA; run **Mobile Production** with `mode=update` to republish. Once a version is submitted to Apple, ship native changes in the next stable release.
+- **App review environment:** Apple reviews against a demo server on the `supacode-app-review.exe.xyz` VM, using [`review-notes.txt`](../../apps/mobile/fastlane/review-notes.txt), the `MOBILE_REVIEW_INVITE_URL` and `MOBILE_REVIEW_PAIRING_URL` secrets, and a QR attachment. Deliver deletes review attachments added by hand. To rotate the review code or invitation, update its digest on the VM, restart `supacode-review-access`, and update the matching secret. The VM never pulls [its scripts](../../scripts/mobile-review-access/), so copy changes to it by hand.
+- **Android APK mirror:** `.github/workflows/mobile-android-apk.yml` polls Google Play internal testing hourly and mirrors new Play-signed APKs to the rolling `android-nightly` prerelease.
+
+## Windows payload topology and update validation
+
+Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + `wsl-runtime.json` manifest (passed via `--wsl-runtime`). The WSL archive omits client files whose paths and SHA-256 digests match `server.asar`; the desktop app verifies both inside WSL against the manifest before installing them under `~/.supaterm/wsl-runtime`. Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time. Windows targets package on Linux, so each also runs its native checks on a Windows runner of its own architecture.
+
+## One-time credentials setup
+
+Release jobs read credentials from 1Password through the fnox profiles in [`.github/fnox.toml`](../../.github/fnox.toml). Store `OP_SERVICE_ACCOUNT_TOKEN` for a read-only service account in the GitHub `release` environment. That environment must allow `main` and release tags, and a preview branch needs explicit access before dispatch. The `cloudflare` profile's `CLOUDFLARE_API_TOKEN` needs Workers Scripts edit access in the account, plus Workers Routes edit and Zone read for `supaterm.com`.
+
+### npm OIDC trusted publishing
+
+Configure `supaterm` on npm with GitHub Actions Trusted Publishing for `.github/workflows/release.yml` (the workflow publishes only the `supaterm` launcher tarball via `npm publish --provenance`). Set the publisher's environment to `release`, which `publish_cli` declares.
+
+### Apple signing and notarization (macOS)
+
+- **1Password fields** in the item for the selected team: `CSC_LINK` (base64 Developer ID Application `.p12`), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (raw `.p8`), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
+- **Secrets:** optional `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile) and `MACOS_PREVIEW_PROVISIONING_PROFILE` for PR previews. The in-app browser's Touch ID passkeys work only when the profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in `keychain-access-groups`. Local packaging reads a profile path from `SUPATERM_MACOS_PROVISIONING_PROFILE`. Check an installed build with `codesign -d --entitlements :- <app-path>`.
+
+### Azure Trusted Signing (Windows)
+
+Set secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT_NAME`, `AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME`, and `AZURE_TRUSTED_SIGNING_PUBLISHER_NAME` with an Entra service principal granted Trusted Signing permissions. Without all of them, Windows artifacts publish unsigned.
+
+## Ongoing stable release checklist
+
+1. Verify the latest nightly (desktop launch, `npm view supaterm@<version> version`, remote server update + DB migration smoke test from the previous version).
+2. Dispatch **Release** on `main` with `channel=stable` (leave `version` blank unless overriding the nightly's base version).
+3. Confirm `Resolve release commit` names the verified nightly's commit (a newer nightly published in between wins), then verify `release` → `publish_cli` → `mobile` all succeed.
+4. Smoke-test the published artifacts and check that Mobile Production submitted the expected platforms.

@@ -28,67 +28,45 @@ Supaterm has 3 key app surfaces: **web**, **desktop**, and **mobile**.
 
 **Mobile** is a React Native app for both iOS and Android. The mobile app allows for connecting to any Supaterm server to control work remotely.
 
-## A small glossary
+## Terminology
 
-We need to be on the same page with terminology. When communicating, use this language:
-
-- **you** means the agent reading this file and changing Supaterm.
-- **we, us, and maintainers** mean the people maintaining Supaterm. These are who you are talking to now.
-- **user** means the person using Supaterm to direct coding agents.
-- **agent** means the coding agent a user runs inside Supaterm. Depending on context, that may also include you.
-- **provider** means the agent runtime or harness Supaterm talks to, such as Codex, Claude, Cursor, or OpenCode.
-- **client** means the web, desktop, or mobile UI.
-- **environment** means one running Supaterm server and the machine, filesystem, provider credentials, and state it owns.
-- **project** means an environment-local workspace record rooted at a directory.
-- **thread** means the durable conversation and work history for a project.
-- **turn** means one user-to-agent cycle, including follow-up work such as checkpointing.
-- **Supaterm home** means the base data directory. Runtime state normally lives below its userdata directory.
+- **you** = the agent reading this file. **we / us / maintainers** = the people maintaining Supaterm. **user** = person driving coding agents in Supaterm. **agent** = coding agent running inside Supaterm.
+- Domain terms (environment, project, thread, turn, provider, checkpoint, etc.): [00_glossary.md](docs/internals/00_glossary.md).
 
 ## The two ways to hurt yourself
 
 1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port after confirming its working directory is your worktree: `ss -H -ltnp` and `/proc/<pid>/cwd` on Linux, `lsof -nP -iTCP:<port> -sTCP:LISTEN` and `lsof -a -p <pid> -d cwd` on macOS.
-2. **Writing to the live install.** `~/.supaterm/userdata` is the developer's real Supaterm database, in use while you work. Reading it and copying from it are fine, and a good way to get real test data (see Test data). Never start a server against it, never open it read-write, never clean it up.
+2. **Writing to the live install.** `~/.supaterm/userdata` is the developer's real Supaterm database, in use while you work. Reading or copying from it is fine. Never start a server against it, never open it read-write, never clean it up.
 
 ## Hit every surface
 
 The most common defect in this repo is a change that works on the path you tested and is missing everywhere else. Before calling frontend work done, walk this list and say which entries applied:
 
-- **Entry points.** A behavior reachable from the chat view is usually also reachable from Settings, the command palette, and a keybinding. Fixing one is not fixing the feature.
-- **Clients.** Web, desktop (wraps web, adds Electron shell/IPC), and mobile (React Native, separate navigation). Shared logic lives in `packages/client-runtime`
-- **Providers.** Codex, Claude, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, and ACP Registry each have an adapter. Provider-shaped features need a decision per adapter, even if the decision is "not supported here".
-- **Agents.** A capability a user can trigger is usually one an agent should reach through MCP tools, and scheduled tasks run the same paths. That only works when it is a service method, not handler code.
-- **Contracts.** Anything crossing the wire is typed in `packages/contracts`. Change the schema and the server, web, mobile, and desktop all follow.
-- **Reverse states.** If you added a way in, add the way out and the way to see it. Snooze needs unsnooze. Close needs reopen. A one-way door is a bug.
-- **Connection modes.** Local, remote/direct, remote/relay, and SSH behave differently. Multi-device and multi-environment cases are real.
-- **Languages.** Translate user-facing copy in `apps/{web,mobile,desktop}/src/i18n/translations` (`vp run i18n:generate` / `vp run i18n:check`). See [Translating the UI](docs/internals/i18n.md).
-- **Docs.** Check whether the change makes existing guidance inaccurate. Apply the [documentation rules](#documentation) before adding anything.
+- **Entry points.** Chat view, Settings, command palette, and keybindings. Fixing one is not fixing the feature.
+- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native). Shared logic lives in `packages/client-runtime`.
+- **Providers.** Every provider adapter needs a decision, even if the decision is "not supported here".
+- **Agents.** Capabilities a user triggers should be service methods reachable by MCP tools and scheduled tasks, not inline handler code.
+- **Contracts.** Wire changes go in `packages/contracts` so server, web, mobile, and desktop follow.
+- **Reverse states.** Every way in needs a way out and a way to see it (snooze/unsnooze, close/reopen). A one-way door is a bug.
+- **Connection modes.** Local, remote/direct, remote/relay, and SSH; multi-device and multi-environment.
+- **Languages.** Translate user-facing copy in `apps/{web,mobile,desktop}/src/i18n/translations` (`vp run i18n:generate` / `vp run i18n:check`). See [14_i18n.md](docs/internals/14_i18n.md).
+- **Docs.** Check whether the change makes existing guidance inaccurate. Follow [Documentation](#documentation).
 
-## Dev servers
+## Dev servers and test data
 
-- `vp i` installs. Worktrees get this from the `supaterm.json` setup script; if module resolution looks broken, it probably did not run.
-- `vp run dev` starts server and web. In a worktree, state defaults to that worktree's gitignored `.supaterm`, which deliberately outranks an ambient `SUPATERM_HOME` so you cannot land on shared state by accident. An explicit `--home-dir` still wins. A plain `git clone` is not a worktree: it shares `~/.supaterm/dev` with the main checkout and is not seeded. To isolate one, run `vp run migrate-dev-db --base-dir <clone>/.supaterm`, then `vp run dev --home-dir <clone>/.supaterm`.
-- Ports derive from the worktree path and are stable across restarts, but read the real ones from the `[dev-runner]` line since occupied ports shift.
-- Sharing over the tailnet is three steps: run `vp run dev --share` in the background, wait for the `pairingUrl:` line in its output, then give that full URL to an unpaired browser. Do not wire up `tailscale serve` by hand, open the URL yourself, or consume the user's pairing link. A browser with the reusable dev cookie can use the bare origin. If a normal one-time token was consumed, mint a fresh one with `node apps/server/src/bin.ts pair --no-relay`. Like the startup URL, it carries the default scopes, which include the access scopes Connections settings need.
-- To reuse web dev auth across worktrees, configure one fixed `SUPATERM_DEV_AUTH_TOKEN` in the main checkout's gitignored `.env`. The `supaterm.json` setup links that file into worktrees. Never commit or publish the token or a startup URL. See [Reusable dev credential](docs/operations/development.md#reusable-dev-credential).
-- Stop what you started, by the PID you tracked. See rule 1. `vp` does not pass SIGTERM on, so signalling the `vp run dev` PID alone leaves Vite and the server running. Stop the background task with your harness's own stop, which ends the whole tree.
-- Run dev servers, Metro, and builds from your own shell so they end with your session. Do not detach them with `systemd-run`, `nohup`, `setsid`, or `tmux` unless the user asks for one that outlives the session. Detached servers ran for weeks and filled RAM and swap. The dev runner stops itself above `--memory-limit-gb` on Linux and after 30 idle minutes.
-- Need a second checkout? `git worktree add` it next to this worktree, not in `/tmp`. Remove it when done.
+See [00_development.md](docs/operations/00_development.md) for setup, ports, seeding (`vp run migrate-dev-db`), and [reusable dev auth](docs/operations/00_development.md#reusable-dev-credential). Agent-specific rules:
 
-## Test data
-
-An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of real data instead of pointing at live state:
-
-- The first `vp run dev` in a worktree does this for you when its database is missing and the source is at most 500 MiB. Larger sources warn and dev starts with an empty database. `--no-seed` or `SUPATERM_DEV_SEED=0` skips seeding. Manual migration still accepts larger sources and may use substantial disk space before pruning.
-- Run `vp run migrate-dev-db` with your dev server stopped to refresh. It rebuilds `<worktree>/.supaterm/userdata/statev2.sqlite` from a read-only snapshot of `~/.supaterm/userdata/statev2.sqlite`, the developer's real data. It keeps recent projects and their stopped threads, and drops scheduled tasks, pending work, and auth sessions, so your dev server never runs the developer's agents. Raise `--projects` and `--threads-per-project` for more data.
-- Bring `secrets` and `settings.json` only if the flow under test needs them.
-- Copy in, never symlink. Data flows one way: into your sandbox, never back out.
+- **Worktree setup:** The `supaterm.json` setup script runs `vp i`. If module resolution looks broken, it did not run; run `vp i` yourself.
+- **Process lifecycle:** Start dev servers, Metro, and builds from your own shell so they exit with your session—never detach with `systemd-run`, `nohup`, `setsid`, or `tmux` unless asked. Stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite/server processes).
+- **Sharing (`vp run dev --share`):** Wait for `pairingUrl:` and hand the full URL to the user. Never wire `tailscale serve` by hand, open the URL yourself, or consume the user's one-time pairing link. Mint another with `node apps/server/src/bin.ts pair --no-relay` if needed.
+- **Test data:** Always copy in (never symlink) and refresh `statev2.sqlite`. Bring `secrets` / `settings.json` only if the flow under test needs them.
+- **Extra checkouts:** Put `git worktree add` next to this worktree, not in `/tmp`, and remove it when done.
 
 ## Verifying
 
-- Before you push, run `vp run check:changed`. It checks formatting on changed files, lints and typechecks affected packages and their dependents, runs Knip when relevant and runs tests beside changes. A changed manifest or unrecognized path can select every package. PR CI runs the affected suites. Pushes to `main` run every suite in the CI workflow.
-- **Do not run repo-wide checks.** Keep `vp run check` scoped to paths and leave `vp run -r test` to CI unless I ask.
+- Before you push, run `vp run check:changed`. **Do not run repo-wide checks** (`vp run -r test`) unless asked—CI owns the full suite.
 - Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package.
-- Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [testing.md](docs/internals/testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [testing.md](docs/internals/testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), real-app [Scenarios](docs/internals/testing.md#scenarios) (`vp run scenarios:prove`), and [mobile device checks](docs/internals/testing.md#mobile-device-checks) (`vp run mobile:e2e` for layout, `vp run mobile:behavior` for behavior).
+- Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [15_testing.md](docs/internals/15_testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [15_testing.md](docs/internals/15_testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/15_testing.md#scenarios) (`vp run scenarios:prove`).
 - Give user-visible frontend changes one integrated pass in a real client: `test-supaterm-app` for web, `test-supaterm-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.
 
 ## Evals
@@ -100,84 +78,62 @@ An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of
 - Never make a PR unless the developer explicitly asks you to do so.
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
 - Body: the problem in a sentence or two, then how you fixed it. In Verification, list your proof (including ephemeral repro output or captures); `Tests kept: none` is normal when a fix does not clear the keep bar. End with the model and harness that did the work.
-- UI changes need before/after images. Motion or timing needs a short video.
-- Upload PR evidence to GitHub. Never commit PR-only screenshots or assets such as `.github/pr-assets/`.
-- One request is one PR. Split it only when the maintainer asks. Outside contributions follow the stricter [one problem per PR](CONTRIBUTING.md#one-problem) rule.
-- When babysitting: call `watch_pull_request` and end your turn. Supaterm wakes you on checks, comments, or conflicts. Do not poll or sleep. Verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new. Stop when the bots are green on the latest commit.
+- UI changes need before/after images; motion or timing needs a short video. Upload PR evidence to GitHub—never commit PR-only screenshots or assets.
+- One request is one PR. Split only when asked. Outside contributions follow [CONTRIBUTING.md](CONTRIBUTING.md#one-problem).
+- When babysitting: call `watch_pull_request` and end your turn. Do not poll or sleep. Verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new; stop when bots are green on the latest commit.
 
 ## Documentation
 
 Most code changes do not need an internal documentation change. Agents can read the code.
 
 - `docs/internals/` is for architectural decisions and their reasons, constraints that span components, and implementation traps that are hard to discover from the source. Before adding a paragraph, ask what a maintainer would get wrong without it. If reading the relevant code answers the question, leave it out.
-- Do not document every feature, enumerate fields or methods, narrate control flow, maintain file catalogs, or append PR summaries. Types, tests, and code already record the implementation. The glossary defines shared vocabulary; it is not a feature index.
+- Do not document every feature, enumerate fields, methods, constants, timeouts, or migration numbers, narrate control flow, maintain file catalogs, or append PR summaries. Anything that can drift will drift; types, tests, and code already record the implementation. The glossary defines shared vocabulary; it is not a feature index.
 - A local reason the code can't show goes in a short nearby code comment. Use an internal doc when the reasoning crosses boundaries or needs context the code cannot carry well. Link to the relevant source instead of copying it.
 - When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behavior. A new internal page needs a distinct, durable reason to exist.
-- `docs/user/` helps users accomplish tasks. Give each major feature a concise section explaining what it does, how to start, and anything unintuitive. A settings path is useful; descriptions of visible buttons, icons, layouts, animations, or every UI state are not. Before adding text, ask what task or decision it helps the user with.
-- `docs/user/` is published at supaterm.com/docs by `apps/docs`. Each page starts with its `# Title`, and its first paragraph becomes the page description, so keep that paragraph a plain summary. List a new page in `apps/docs/sidebar.ts`; the docs build fails on a page missing from it.
-- Keep user docs in the shipped product's voice, without implementation details or contributor tooling. Update the relevant feature section when how to use it changes. A UI tweak does not need a documentation entry, and a new control does not need its own page.
-- `docs/operations/` holds maintainer setup, release, and debugging procedures. Keep instructions for operating an installed Supaterm server in the user guides.
+- `docs/user/` helps users accomplish tasks in the shipped product's voice, without implementation details or contributor tooling. Focus on what a feature does, how to start, and anything unintuitive—not descriptions of buttons, layouts, or UI tweaks.
+- `docs/operations/` holds maintainer setup, release, and debugging runbooks. Keep end-user server instructions in `docs/user/`.
 
 ## Plans and work artifacts
 
-- Do not commit implementation plans, research notes, or agent scratch files. Keep temporary working material outside the worktree. `.plans/` is gitignored only as a safety net for legacy tooling.
-- Track active maintainer work in the GitHub issue or project item that owns it. External proposals follow `CONTRIBUTING.md` and belong in Ideas discussions.
-- A merged PR is the implementation record. Close or update its tracking item when the work lands; do not preserve a second checklist in the repository.
-
-## How it works
-
-Clients send typed WebSocket requests. The server turns them into _commands_. The _orchestrator_ (`apps/server/src/orchestration-v2/Orchestrator.ts`) serializes commands and decides _events_ without doing any I/O. The _event sink_ commits those events, the _projections_ the UI reads, the _command receipt_, and _outbox_ effects in one transaction. The _effect worker_ then runs the effects, such as starting a provider turn or capturing a checkpoint, and feeds results back as commands. Provider CLIs run as subprocesses; per-provider _adapters_ translate their native protocols into orchestration events. Each turn ends with a _checkpoint_, a hidden git ref, so the app can diff and restore.
-
-Architecture and its constraints: `docs/internals/overview.md`. Glossary: `docs/internals/glossary.md`
+- Do not commit implementation plans, research notes, or agent scratch files (keep temporary material outside the worktree).
+- Track active maintainer work in its GitHub issue or project item; external proposals belong in Ideas discussions. A merged PR is the implementation record.
 
 ## Where code lives
 
-- `apps/server` - WebSocket, orchestration, providers, checkpointing. Effect-heavy: read [Effect services](docs/internals/effect-services.md) before adding server code, and use the [Effect skill](.agents/skills/effect-ts/SKILL.md) for the Effect library itself. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links as needed. Search `node_modules/effect/src` for APIs and concepts the guide does not cover.
-- `apps/web` - React/Vite UI. `apps/desktop` wraps it, `apps/mobile` is React Native, `apps/marketing` is the site, and `apps/docs` builds the user docs with Blume. `apps/docs` sits outside the pnpm workspace with its own lockfile; install it with `pnpm install --ignore-workspace` there.
-- `packages/contracts` - Effect/Schema contracts plus small derived helpers. No heavy runtime logic.
+- `apps/server` - WebSocket, event-sourced orchestration (`Orchestrator` → `EventSink` → `EffectWorker`), providers, checkpointing. Read [02_effect-services.md](docs/internals/02_effect-services.md) and `node_modules/effect/AGENTS.md`.
+- `apps/web` - React/Vite UI. `apps/desktop` wraps it; `apps/mobile` is React Native; `apps/marketing` is the site; `apps/docs` builds the user docs.
+- `packages/contracts` - Effect/Schema wire contracts plus small derived helpers. No heavy runtime logic.
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
-- `packages/client-runtime` - client code shared by web and mobile.
-- `packages/icons` - Phosphor icons shared across clients. Import from `@supaterm/icons`; never add another icon library or hand-draw a glyph. See [Icons](docs/operations/development.md#icons) to add one.
+- `packages/client-runtime` - client connection and domain state shared by web and mobile.
 
 ### Internal docs by area
 
 Read the matching doc before changing code in that area.
 
-- Architecture & orchestration: [glossary.md](docs/internals/glossary.md), [overview.md](docs/internals/overview.md)
-- Server Effect services & errors: [effect-services.md](docs/internals/effect-services.md)
-- Providers & ACP: [providers.md](docs/internals/providers.md)
-- Auth, MCP, guest links, assets, security: [environment-auth.md](docs/internals/environment-auth.md), [SECURITY.md](SECURITY.md)
-- Remote routes, peer links, previews: [remote.md](docs/internals/remote.md)
-- Server updates & crash recovery: [server-updates.md](docs/internals/server-updates.md)
-- Client connection & sync runtime: [connection-runtime.md](docs/internals/connection-runtime.md)
-- Web UI primitives, styles & React Compiler: [web-ui.md](docs/internals/web-ui.md)
-- Mobile layout, navigation & dev lifecycle: [mobile-layout.md](docs/internals/mobile-layout.md), [mobile-navigation.md](docs/internals/mobile-navigation.md), [mobile-development.md](docs/internals/mobile-development.md)
-- Translations & UI copy: [i18n.md](docs/internals/i18n.md)
-- Writing & reviewing tests: [testing.md](docs/internals/testing.md)
-- Wire budgets, server metrics & perf: [performance-regressions.md](docs/internals/performance-regressions.md)
+- Architecture & orchestration: [00_glossary.md](docs/internals/00_glossary.md), [01_architecture.md](docs/internals/01_architecture.md)
+- Server Effect services & errors: [02_effect-services.md](docs/internals/02_effect-services.md)
+- Providers & ACP: [03_providers.md](docs/internals/03_providers.md)
+- Auth, MCP, assets, security: [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)
+- Remote routes, peer links, previews: [05_remote.md](docs/internals/05_remote.md)
+- Encrypted Relay: [06_encrypted-relay.md](docs/internals/06_encrypted-relay.md)
+- Server updates & crash recovery: [07_server-updates.md](docs/internals/07_server-updates.md)
+- Client connection & sync runtime: [09_connection-runtime.md](docs/internals/09_connection-runtime.md)
+- Web UI primitives, styles & React Compiler: [10_web-ui.md](docs/internals/10_web-ui.md)
+- Mobile layout, navigation & dev lifecycle: [11_mobile-layout.md](docs/internals/11_mobile-layout.md), [12_mobile-navigation.md](docs/internals/12_mobile-navigation.md), [13_mobile-development.md](docs/internals/13_mobile-development.md)
+- Translations & UI copy: [14_i18n.md](docs/internals/14_i18n.md)
+- Writing & reviewing tests: [15_testing.md](docs/internals/15_testing.md)
+- Wire budgets, server metrics & perf: [16_performance-regressions.md](docs/internals/16_performance-regressions.md)
+- Repo & package scripts: [17_scripts.md](docs/internals/17_scripts.md)
 
 ## Taste
 
 - Complexity belongs at the adapter boundary. Orchestration stays pure, UI stays dumb.
-- When a second flag has to agree with the first, model the state instead: one tagged union whose variants carry the data that exists only in that state. If it has moves, one pure function owns them, as in [`delayedStatus.ts`](packages/client-runtime/src/delayedStatus.ts). If it is derived, one function derives it for every reader. Do not change a wire or persisted shape to do this; project it from the union.
-- Client mutations use `createEnvironmentRpcCommand`. Add protected methods to `CLIENT_GUARDED_RPC_SCOPES` in contracts and use the command's `permissionAtom` for UI availability. Grants are checked at execution against the destination environment; the server remains authoritative. Keep raw RPC clients inside `rpc/`, and extend the permission behavior tests when adding a protected method.
-- Server features are services; transports stay thin. A `ws.ts` RPC handler, HTTP route, or MCP tool decodes input, calls one service method, and maps errors. See [Effect services](docs/internals/effect-services.md).
-- `apps/web/src/components/ui` exports own their look. Pick a `variant` or `size`; do not restyle one with `className`. If none fits and the look is a generic concept, add a variant to the component; a look that belongs to one feature stays in that feature's own component, not in `components/ui`. Layout classes (width, flex, margin, position) belong on the parent. `shadcn/no-restyle` fails lint on violations. See [Web UI](docs/internals/web-ui.md).
-- Reusable Effect functions use `Effect.fn("Service.operation")` with a stable span name, not a
-  function wrapping `Effect.gen`. Keep `Effect.gen` for inline programs and layer construction.
-  Use `Effect.fnUntraced` only when spans would be too frequent (stream chunks, per-event
-  projection, tight loops) or duplicate an existing tracing boundary; explain that choice nearby.
-  Named `Effect.fn` creates a span; the unnamed form does not. Preserve existing span names and
-  options, and pass combinators as additional function-builder arguments.
+- Client mutations use `createEnvironmentRpcCommand`, declare protected methods in `CLIENT_GUARDED_RPC_SCOPES`, and gate UI with `permissionAtom` (server stays authoritative). Keep raw RPC clients inside `rpc/`.
+- Server features are Effect services using `Effect.fn("Service.operation")` with thin transport handlers; see [02_effect-services.md](docs/internals/02_effect-services.md).
+- `apps/web/src/components/ui` exports own their look (`shadcn/no-restyle` enforces this); see [10_web-ui.md](docs/internals/10_web-ui.md).
 - Inferred types over annotations. `any` is the enemy.
-- Default to no comment. Write one only for a constraint, an external quirk, or an invariant the code can't show, in one line where you can and four at most. Don't restate names or signatures, narrate steps, record history, or explain the fix you just made; the PR carries that. `supaterm/no-low-value-comments` enforces the length cap and the mechanical cases.
+- Default to no comment. Write one only for a constraint, external quirk, or invariant the code can't show (1–4 lines max; `supaterm/no-low-value-comments` enforces this).
 - React effects are for synchronizing with something outside React. `supaterm/no-unreasoned-state-sync` reports every effect and walks the alternatives.
-- Our users drive agents all day and notice a dropped frame, a lying spinner, and a stale label. No continuously repainting animations; they peg the GPU on high-refresh displays unless explicitly approved for some animations.
+- No continuously repainting animations; they peg the GPU on high-refresh displays.
+- Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
-
-## Additional tips
-
-- Security is important, but should not be over-indexed on, especially for dev mode/maintainer-only features.
-- Before fixing any bugs or implementing any new features, search upstream https://github.com/pingdotgg/t3code to see if there is any useful info there.
-- Don't link, open issues, PRs to upstream without explicit approval, we don't want to spam them
-- Before a security audit or triaging a vulnerability report, read [SECURITY.md](SECURITY.md) for the trust model and what is intended.

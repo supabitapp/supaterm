@@ -37,7 +37,7 @@ If `supaterm` reports a server is already running, connect with `supaterm pair` 
 
 ### Intel Macs
 
-There is no standalone `supaterm` command for Intel Macs. Use the Intel build of the desktop app, or build a server from source with the [development runbook](https://github.com/supabitapp/supaterm/blob/main/docs/operations/development.md#first-checkout) tools:
+There is no standalone `supaterm` command for Intel Macs. Use the Intel build of the desktop app, or build a server from source with the [development runbook](https://github.com/supabitapp/supaterm/blob/main/docs/operations/00_development.md#first-checkout) tools:
 
 ```bash
 git clone https://github.com/supabitapp/supaterm

@@ -1,0 +1,89 @@
+# Connection runtime
+
+Web, desktop, and mobile share one connection owner per environment in `packages/client-runtime`.
+Platform code supplies storage, credentials, network signals, and lifecycle events; React views
+consume the runtime. Keeping retry and session ownership here prevents competing reconnect loops.
+
+## One transport retry owner
+
+- The [supervisor](../../packages/client-runtime/src/connection/supervisor.ts) is the sole owner of
+  transport retries. Endpoint resolution and opening an RPC session are single attempts. Transient
+  failures use jittered exponential backoff that resets only after a connection stays up; offline
+  and auth failures wait for an explicit wakeup. The cap is 30 seconds, the host's own relay
+  reconnect cap: no signal reports a host becoming reachable while the network interface stays up,
+  so the cap bounds how long a client sits idle. Jitter, not the cap, keeps every client of a
+  restarted server from reconnecting in the same second.
+- Foregrounding, network changes, explicit retries, offline reports, and a request the socket
+  leaves unanswered probe the established session rather than blindly reconnecting (OS offline
+  reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
+  one exception: a socket that died during suspension can give no close event. After a mobile
+  resume from at least 10 seconds in the background, a direct route races a replacement connection
+  against the probe. A relay route races one only after the quick probe deadline, because relay
+  sockets close when iOS suspends the native tunnel, and an SSH route never does, because its
+  tunnel costs too much to open on speculation. A successful probe keeps the existing
+  subscriptions because the socket has delivered all earlier updates. Desktop takes system wake
+  from Electron's power monitor because the window can stay visible across sleep. Ordinary
+  visibility changes still give a busy host time to answer.
+- On an [Encrypted Relay](./06_encrypted-relay.md) route, probes wait for the WebSocket itself. The
+  tunnel carries HTTP and WebSocket replies on separate streams, so it can answer HTTP while
+  WebSocket replies are delayed.
+- Android stops JS timers while the app is in the background (iOS runs them only during its short
+  background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
+  reach a host as the app backgrounds is sent from the AppState event, not behind a timer.
+- The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
+  environment. An involuntary disconnect keeps the registration and cached projections; explicit
+  removal closes the scope and clears credentials, caches, and drafts.
+
+## Protocol version gate
+
+Clients and servers must agree on `ORCHESTRATION_PROTOCOL_VERSION`. The `/ws` route rejects a
+missing or mismatched version with HTTP 426 before any RPC or auth work runs, and the client checks
+the environment descriptor the same way
+([`compatibility.ts`](../../packages/client-runtime/src/connection/compatibility.ts)). Either side
+blocks the connection with a message naming the machine to update rather than running
+half-upgraded. The client decodes the descriptor before comparing, so a descriptor change must stay
+decodable by older clients, or they show a generic error instead of the update message.
+
+## HTTP authorization vs. socket lifetime
+
+RPC sockets authenticate at upgrade, while HTTP requests pull current credentials from the
+[authorization service](../../packages/client-runtime/src/authorization/service.ts). Never tear down
+a healthy socket because an HTTP refresh failed: renewal failure belongs to the HTTP operation. The
+server closes a socket when its session is revoked or expires; an open socket counts as use, so a
+pairing-link session renews instead of closing (see
+[environment auth](./04_environment-auth.md#scoped-sessions-and-delegation)). Session listings
+retain unrevoked connected sessions after credential expiry so active connections stay manageable
+without extending the credential's lifetime.
+
+## Transport health and data freshness are separate
+
+- An open socket does not mean the environment is usable. The RPC session waits for initial server
+  configuration, and shell and thread subscriptions maintain their own sync state. Never label a
+  failed subscription "reconnecting" when the transport is healthy.
+- Cached projections stay readable offline, but must never imply a live connection or overwrite
+  newer live data on reconnect.
+- **Shell snapshots are intentionally partial.** Servers omit idle subagent children and older
+  done threads on demand; left-out rows load via thread-family, Done shelf, and search queries. A
+  missing shell row therefore never proves a thread is deleted: code that deletes data or worktrees
+  on absence must verify with the family or server first. Clients commit a cursor after each
+  delta, so the shell stream sends a live child row only after every row its walk to a listed
+  ancestor meets. Each row keeps its own event's sequence. When the stream cannot show that the
+  client holds a chain (a dormant chain wakes, or a resumed stream has not sent it), it sends an
+  authoritative snapshot in place of the child. A resumed stream trusts only the root.
+- **Shell resume has an age limit.** A replacement session to the same server process may resume
+  the shell from its cursor instead of reloading the snapshot, but resume resends only rows with
+  newer events. Some rows read another thread's state (a fork counts its source's items, threads on
+  one provider session share its last error), so a session resumes only while the last
+  authoritative snapshot is younger than six hours
+  ([`shell.ts`](../../packages/client-runtime/src/state/shell.ts)).
+
+## Subscriptions, caching, and mutations
+
+- [Thread detail](../../packages/client-runtime/src/state/threads.ts) separates subscription
+  lifetime from cache lifetime: mounted consumers share one live stream (stopping when the last
+  unmounts), while a short-lived cache retains state and its replay cursor for fast back navigation.
+- Commit cached state and replay cursor together only after an update completes. Cancellation must
+  not advance the cursor past applied data, and an old scope must not overwrite a newer scope's
+  cache.
+- Durable subscriptions follow replacement sessions automatically. Reconnection never auto-replays
+  mutations: retry and idempotency belong to each operation.

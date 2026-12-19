@@ -1,5 +1,5 @@
 // Measures React renders in a running Supaterm Dev client. See
-// docs/internals/mobile-development.md#measuring-renders.
+// docs/internals/13_mobile-development.md#measuring-renders.
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

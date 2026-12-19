@@ -22,7 +22,7 @@ message) are fine next to the service; the capability itself is the method.
 ```ts
 // ws.ts: a thin handler
 [WS_METHODS.projectsCreateNew]: (input) =>
-  projectFolders
+  managedFolders
     .createNamedProject(input)
     .pipe(Effect.mapError((cause) => new ProjectCreateNewError({ cause }))),
 ```
@@ -86,15 +86,15 @@ export const layer = Layer.effect(Foo, make);
   [`Sqlite.ts`](../../apps/server/src/persistence/Sqlite.ts).
 - **Moves.** Moving a service deletes the old files and updates every consumer, including
   orchestration, MCP, tests, and integration harnesses. No re-export shims.
-- State that loads lazily and should be released once unused is an `RcRef` with `idleTimeToLive` (or
-  `RcMap` when keyed).
+- **Lazy state** that should be released once unused is an `RcRef` with `idleTimeToLive`, or an
+  `RcMap` when keyed.
 - **Tests** exercise behavior through the service, with test layers only for external dependencies.
   Don't mock the logic under test.
 
 ## Effect functions and tracing
 
-Reusable functions use `Effect.fn("Service.operation")`, not an arrow or declaration returning
-`Effect.gen`. The named form creates a span; `Effect.fn(function* ...)` only captures stack
+Reusable functions use `Effect.fn("Service.operation")` with a stable span name, not an arrow or
+declaration returning `Effect.gen`. The named form creates a span; `Effect.fn(function* ...)` only captures stack
 frames. Keep `Effect.gen` for inline programs and layer construction. Use
 `Effect.fnUntraced(function* ...)` for inline handlers that share the enclosing operation's span.
 
