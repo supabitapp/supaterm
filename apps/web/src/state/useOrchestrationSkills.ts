@@ -91,13 +91,6 @@ export function useOrchestrationSkills(
       ...(entry.status.targets.length === 0
         ? [prefixed(gt`No providers support native skill installation.`)]
         : []),
-      ...(entry.status.unsupportedProviders.length > 0
-        ? [
-            prefixed(
-              gt`Not supported: ${{ providers: entry.status.unsupportedProviders.join(", ") }}.`,
-            ),
-          ]
-        : []),
     ];
   });
   return {

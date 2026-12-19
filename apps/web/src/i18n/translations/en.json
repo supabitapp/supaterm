@@ -8662,7 +8662,6 @@
   "b5563a7c54d190f7": "Could not manage skills. Check the connection and provider folder permissions, then retry.",
   "b33b2d8dd1439703": "This connection does not have permission to manage provider skills.",
   "513da4c9528ceabe": "No providers support native skill installation.",
-  "d5595e3fc72408ca": ["Not supported: ", ["providers"], "."],
   "be48163601ab4072": "This terminal can't run multi-line scripts. Copy the script instead.",
   "328f309eec767a3e": "The terminal closed before the script ran.",
   "cbb0ab0547a749c5": "Read only",

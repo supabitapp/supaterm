@@ -6465,7 +6465,6 @@
   "b5563a7c54d190f7": "No se pudieron gestionar las skills. Comprueba la conexión y los permisos de la carpeta del proveedor y vuelve a intentarlo.",
   "b33b2d8dd1439703": "Esta conexión no tiene permiso para gestionar las skills del proveedor.",
   "513da4c9528ceabe": "Ningún proveedor admite la instalación nativa de skills.",
-  "d5595e3fc72408ca": ["No compatible: ", ["providers"], "."],
   "a400c4040bb2a105": "Aprobación",
   "84f46bbfb6d142e3": "Respuesta",
   "81637e5d81ca080e": "Conectando",

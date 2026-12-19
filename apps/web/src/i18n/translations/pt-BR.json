@@ -8811,7 +8811,6 @@
   "b5563a7c54d190f7": "Não foi possível gerenciar as skills. Verifique a conexão e as permissões da pasta do provedor e tente novamente.",
   "b33b2d8dd1439703": "Esta conexão não tem permissão para gerenciar as skills do provedor.",
   "513da4c9528ceabe": "Nenhum provedor oferece suporte à instalação nativa de skills.",
-  "d5595e3fc72408ca": ["Não compatível: ", ["providers"], "."],
   "be48163601ab4072": "Este terminal não executa scripts de várias linhas. Copie o script em vez disso.",
   "328f309eec767a3e": "O terminal foi fechado antes de o script ser executado.",
   "cbb0ab0547a749c5": "Somente leitura",
