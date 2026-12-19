@@ -318,29 +318,26 @@ function SimlockTokenField(props: {
         });
   const check = useAtomValue(identityAtom);
   const refresh = useAtomRefresh(identityAtom);
-  const identity = AsyncResult.isSuccess(check) ? check.value : null;
   const result =
     !checking || props.gatewayUrl === null
       ? null
       : check._tag === "Initial" || check.waiting
         ? { tone: "text-muted-foreground", icon: <Spinner size="xs" />, text: <T>Checking…</T> }
-        : identity
+        : check._tag === "Success"
           ? {
               tone: "text-muted-foreground",
               icon: <CheckIcon className="size-3 text-success-foreground" />,
               text:
-                identity.tokenSource === "env"
-                  ? gt`Using this machine's agent-device token (${{ signedInAs: identity.signedInAs }}).`
-                  : gt`Accepted as ${{ signedInAs: identity.signedInAs }}.`,
+                check.value.tokenSource === "env"
+                  ? gt`Using this machine's agent-device token (${{ signedInAs: check.value.signedInAs }}).`
+                  : gt`Accepted as ${{ signedInAs: check.value.signedInAs }}.`,
             }
-          : !AsyncResult.isFailure(check)
-            ? null
-            : {
-                ...(props.token.kind === "cleared"
-                  ? { tone: "text-muted-foreground", icon: null }
-                  : { tone: "text-destructive", icon: <TriangleAlertIcon className="size-3" /> }),
-                text: formatEnvironmentQueryError(check.cause, m),
-              };
+          : {
+              ...(props.token.kind === "cleared"
+                ? { tone: "text-muted-foreground", icon: null }
+                : { tone: "text-destructive", icon: <TriangleAlertIcon className="size-3" /> }),
+              text: formatEnvironmentQueryError(check.cause, m),
+            };
   return (
     <div className="space-y-1.5">
       <label
@@ -392,16 +389,24 @@ function SimlockTokenField(props: {
           </Button>
         ) : null}
       </div>
-      <div className="flex items-start justify-between gap-3 text-xs">
+      <div className="flex items-start justify-between gap-3 text-xs pointer-coarse:items-center">
         <p role="status" className={cn("flex min-w-0 items-start gap-1.5", result?.tone)}>
           {result?.icon ? (
             <span aria-hidden className="flex h-4 shrink-0 items-center">
               {result.icon}
             </span>
           ) : null}
-          {result ? <span className="min-w-0 wrap-anywhere">{result.text}</span> : null}
+          {result ? (
+            <span className="min-w-0 wrap-anywhere">
+              {props.environmentLabel === null ? null : (
+                <span className="sr-only">{props.environmentLabel}: </span>
+              )}
+              {result.text}
+            </span>
+          ) : null}
         </p>
         <InlineButton
+          touchTarget="padded"
           disabled={props.busy || !props.gatewayUrl || (checking && check.waiting)}
           onClick={() => (checking ? refresh() : setChecking(true))}
         >
