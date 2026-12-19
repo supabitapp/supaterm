@@ -177,6 +177,11 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadStatus, StatusLabel>> = {
     className: "text-adaptive-indigo-600-300",
     iconTintClassName: "accent-adaptive-indigo-600-300",
   },
+  request: {
+    icon: "person.crop.circle",
+    className: "text-adaptive-fuchsia-600-300",
+    iconTintClassName: "accent-adaptive-fuchsia-600-300",
+  },
   working: {
     icon: "circle.dashed",
     className: "text-adaptive-sky-600-400",
@@ -1198,6 +1203,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly titleRegenerationSupported: boolean;
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
+  readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
   readonly canGroupThreads?: boolean;
   readonly threadGroups?: ReadonlyArray<ThreadGroup>;
@@ -1381,7 +1387,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const handleDelete = useCallback(() => onDeleteThread(thread), [onDeleteThread, thread]);
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
-  const { canOperateThread, triageOnly } = props;
+  const { canOperateThread, triageOnly, canShareWithGuest } = props;
   const handleRegenerateTitle = useCallback(
     () => onRegenerateThreadTitle(thread),
     [onRegenerateThreadTitle, thread],
@@ -1639,6 +1645,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             } satisfies MenuAction,
           ]
         : []),
+      ...(canShareWithGuest
+        ? [{ id: "share-guest", title: gt`Share with guest`, image: "person.badge.plus" }]
+        : []),
       { id: "copy-thread", title: gt`Copy thread`, image: "text.bubble" },
       { id: "copy-thread-id", title: gt`Copy thread ID`, image: "doc.on.doc" },
     ];
@@ -1711,6 +1720,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   }, [
     autoMarkDoneMenuItems,
     canReopen,
+    canShareWithGuest,
     canContinueElsewhere,
     canMoveWorkspace,
     canTurnIntoProject,
@@ -1784,6 +1794,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       }
       if (nativeEvent.event === "copy-thread-id") {
         copyTextWithHaptic(thread.id, { target: "thread-id" });
+      }
+      if (nativeEvent.event === "share-guest") {
+        navigation.navigate("ThreadGuestShare", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        });
       }
       if (nativeEvent.event === "delete") handleDelete();
       if (nativeEvent.event === "snooze:custom") {
