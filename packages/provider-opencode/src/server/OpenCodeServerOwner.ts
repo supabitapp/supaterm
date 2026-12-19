@@ -183,6 +183,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
 
   const owner: OpenCodeServerOwner = {
     closeIdle,
+    isRunning: Effect.sync(() => state.server !== null),
     withServer: Effect.fn("OpenCodeServerOwner.withServer")(function (use) {
       return Effect.uninterruptibleMask((restore) =>
         restore(acquireServer).pipe(

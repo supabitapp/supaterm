@@ -130,6 +130,16 @@ interface SavedDefaultMove {
 
 const SAVED_DEFAULT_MOVES: ReadonlyArray<SavedDefaultMove> = [
   {
+    marker: "sidebar-tab-order-v1",
+    from: { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
+    to: { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
+  },
+  {
+    marker: "sidebar-tab-order-v1",
+    from: { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
+    to: { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+  },
+  {
     marker: "mark-done-shortcut-v1",
     from: { key: "mod+shift+s", command: "thread.mark-done", when: "!terminalFocus" },
     to: { key: "mod+shift+d", command: "thread.mark-done", when: "!terminalFocus" },

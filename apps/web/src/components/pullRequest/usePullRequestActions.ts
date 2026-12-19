@@ -1,4 +1,5 @@
 import { useAtomCommand } from "~/state/use-atom-command";
+import { type EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,

@@ -3,10 +3,12 @@ import {
   type OrchestrationV2RunAttempt,
   withMessageSenderNote,
 } from "@supaterm/contracts";
+import type { ProviderAdapterSessionRuntime } from "@supaterm/provider-core/server/ProviderAdapter";
 import { projectComposerContextForProvider } from "@supaterm/shared/composerContextReferences";
 import * as Effect from "effect/Effect";
 
 import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
+import { withMessageReferences } from "./NotificationMailbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSteerPrompt")(
@@ -15,14 +17,14 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
     readonly attempts: ReadonlyArray<OrchestrationV2RunAttempt>;
     readonly providerMessage: OrchestrationV2ConversationMessage;
     readonly manualResume: boolean;
-    readonly supportsReceipts: boolean;
+    readonly session: ProviderAdapterSessionRuntime;
   }) {
     const { attempt, providerMessage } = input;
     const store = yield* ProjectionStore.ProjectionStoreV2;
 
     const carriedSteers =
       attempt.reason === "steering_restart" &&
-      input.supportsReceipts &&
+      input.session.supportsRestartSteerReceipts?.() === true &&
       !input.manualResume &&
       !isSlashCommandMessage(providerMessage) &&
       input.attempts.some(
@@ -44,7 +46,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
               !item.textOmitted &&
               !isSlashCommandMessage({ role: "user", text: item.text }) &&
               (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
-                ? [item]
+                ? [withMessageReferences(item, input.session, false)]
                 : [],
             )
             .toSorted((a, b) => a.ordinal - b.ordinal)

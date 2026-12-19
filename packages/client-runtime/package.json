@@ -786,6 +786,94 @@
     "./contract-labels": {
       "types": "./src/contractLabels.ts",
       "default": "./src/contractLabels.ts"
+    },
+    "./composer-shortcut-context": {
+      "types": "./src/composerShortcutContext.ts",
+      "default": "./src/composerShortcutContext.ts"
+    },
+    "./project-content-search": {
+      "types": "./src/projectContentSearch.ts",
+      "default": "./src/projectContentSearch.ts"
+    },
+    "./environments-map": {
+      "types": "./src/environmentsMap.ts",
+      "default": "./src/environmentsMap.ts"
+    },
+    "./thread-group-editor": {
+      "types": "./src/threadGroupEditor.ts",
+      "default": "./src/threadGroupEditor.ts"
+    },
+    "./work-log/entry-icon": {
+      "types": "./src/work-log/entryIcon.ts",
+      "default": "./src/work-log/entryIcon.ts"
+    },
+    "./work-log/syntax-tokens": {
+      "types": "./src/work-log/syntaxTokens.ts",
+      "default": "./src/work-log/syntaxTokens.ts"
+    },
+    "./thread-link-picker": {
+      "types": "./src/threadLinkPicker.ts",
+      "default": "./src/threadLinkPicker.ts"
+    },
+    "./pull-request-list-merge": {
+      "types": "./src/pullRequestListMerge.ts",
+      "default": "./src/pullRequestListMerge.ts"
+    },
+    "./composer-editor/rich-text": {
+      "types": "./src/composerEditor/richText.ts",
+      "default": "./src/composerEditor/richText.ts"
+    },
+    "./composer-editor/rich-text-doc": {
+      "types": "./src/composerEditor/richTextDoc.ts",
+      "default": "./src/composerEditor/richTextDoc.ts"
+    },
+    "./composer-editor/markdown-source": {
+      "types": "./src/composerEditor/markdownSource.ts",
+      "default": "./src/composerEditor/markdownSource.ts"
+    },
+    "./composer-editor/code-block": {
+      "types": "./src/composerEditor/codeBlock.ts",
+      "default": "./src/composerEditor/codeBlock.ts"
+    },
+    "./composer-editor/draft-history": {
+      "types": "./src/composerEditor/draftHistory.ts",
+      "default": "./src/composerEditor/draftHistory.ts"
+    },
+    "./composer-editor/draft-history-cache": {
+      "types": "./src/composerEditor/draftHistoryCache.ts",
+      "default": "./src/composerEditor/draftHistoryCache.ts"
+    },
+    "./composer-editor/undo-grouping": {
+      "types": "./src/composerEditor/undoGrouping.ts",
+      "default": "./src/composerEditor/undoGrouping.ts"
+    },
+    "./composer-editor/text-direction": {
+      "types": "./src/composerEditor/textDirection.ts",
+      "default": "./src/composerEditor/textDirection.ts"
+    },
+    "./composer-editor/list-continuation": {
+      "types": "./src/composerEditor/listContinuation.ts",
+      "default": "./src/composerEditor/listContinuation.ts"
+    },
+    "./composer-editor/mentions": {
+      "types": "./src/composerEditor/mentions.ts",
+      "default": "./src/composerEditor/mentions.ts"
+    },
+    "./composer-editor/inline-context-references": {
+      "types": "./src/composerEditor/inlineContextReferences.ts",
+      "default": "./src/composerEditor/inlineContextReferences.ts"
+    },
+    "./composer-editor/selection": {
+      "types": "./src/composerEditor/selection.ts",
+      "default": "./src/composerEditor/selection.ts"
+    },
+    "./composer-editor/attachment-insertion": {
+      "types": "./src/composerEditor/attachmentInsertion.ts",
+      "default": "./src/composerEditor/attachmentInsertion.ts"
+    },
+    "./composer-editor/rich-text-map": {
+      "types": "./src/composerEditor/richTextMap.ts",
+      "import": "./src/composerEditor/richTextMap.ts"
     }
   },
   "scripts": {
@@ -810,8 +898,11 @@
     "@supaterm/shared": "workspace:*",
     "@supaterm/source-control-core": "workspace:*",
     "@supaterm/source-control-definitions": "workspace:*",
+    "@tiptap/core": "^3.31.3",
+    "@tiptap/pm": "^3.31.3",
     "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
+    "emoji-regex": "10.6.0",
     "gt-i18n": "12.0.0-samsara.21",
     "jszip": "3.10.1",
     "remark-gfm": "catalog:",

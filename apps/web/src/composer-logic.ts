@@ -1,9 +1,11 @@
+import "./composer-markdown-math";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import type {
   AssistantCitation,
   EnvironmentId,
   ResolvedKeybindingsConfig,
 } from "@supaterm/contracts";
+import { composerRequiresModifier } from "@supaterm/client-runtime/composer-shortcut-context";
 import type { ComposerPathSearchTarget } from "@supaterm/client-runtime/state/threads";
 import {
   serializeAssistantCitation,
@@ -13,7 +15,7 @@ import { detectComposerTrigger, type ComposerTrigger } from "@supaterm/shared/co
 import {
   splitPromptIntoComposerSegments,
   type ComposerPromptSegment,
-} from "./composer-editor-mentions";
+} from "@supaterm/client-runtime/composer-editor/mentions";
 
 import {
   formatShortcutLabel,
@@ -42,16 +44,6 @@ export function isPathSuggestionCurrent(
 
 export function formatAssistantCitationForComposer(citation: AssistantCitation, comment = "") {
   return `${serializeAssistantCitation(withAssistantCitationComment(citation, comment))} `;
-}
-
-export function composerRequiresModifier(
-  sendShortcut: ClientSettings["sendShortcut"] | undefined,
-  prompt: string,
-) {
-  return (
-    sendShortcut === "mod-enter" ||
-    (sendShortcut === "mod-enter-multiline" && /[\r\n]/.test(prompt))
-  );
 }
 
 export function composerShortcutContext(input: {

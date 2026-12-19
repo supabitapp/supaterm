@@ -86,6 +86,7 @@ interface ThreadDetailsPanelProps extends Pick<
   /** False when no worktree can come from this folder, so it offers no workspace modes. */
   offersWorkspaceModes: boolean;
   envLocked: boolean;
+  machineLocked?: boolean;
   availableEnvironments: readonly EnvironmentOption[];
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
@@ -181,6 +182,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       ? { activeThreadBranchOverride: props.activeThreadBranchOverride }
       : {}),
     envLocked: props.envLocked,
+    machineLocked: props.machineLocked ?? props.envLocked,
     forceNewWorktree: props.forceNewWorktree ?? false,
     onComposerFocusRequest: props.onComposerFocusRequest,
     ...(props.onCheckoutPullRequestRequest

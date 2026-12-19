@@ -89,7 +89,7 @@ vi.mock(import("../../state/environments"), async (original) => ({
     id !== null && id === state.connectedEnvironment
       ? { label: "Linked machine", connection: { phase: "connected" } }
       : null) as never,
-  useEnvironmentProviders: () => state.providers,
+  useEnvironmentProvidersIgnoringCheckedAt: () => state.providers,
 }));
 vi.mock(import("../../state/peerLinks"), () => ({
   peerLinkEnvironment: {} as never,

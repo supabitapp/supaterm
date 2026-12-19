@@ -1,3 +1,4 @@
+import "../../composer-markdown-math";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import {
   EnvironmentContextRecord,

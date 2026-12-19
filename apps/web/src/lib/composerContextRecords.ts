@@ -54,7 +54,7 @@ import {
   formatInlineContextReference,
   producerIdFromComposerContextId,
   removeInlineContextReference,
-} from "./composerContextReferences";
+} from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
 import {

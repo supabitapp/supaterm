@@ -1,3 +1,9 @@
+// STOP USING SLOPPY WORKAROUNDS AND REGEX BULLSHIT TO FIX PROBLEMS HERE.
+// Use the parser properly, otherwise we'll end up writing a sloppy regex Markdown
+// parser inside our own Markdown plugins.
+
+import type { ElementContent } from "hast";
+import type { PhrasingContent } from "mdast";
 import { decodeString } from "micromark-util-decode-string";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
 import {
@@ -228,6 +234,41 @@ const GENERIC_HOSTNAME_TLDS = new Set([
   "store",
   "link",
 ]);
+
+// `127.0.0.1:4176` and `example.com:8080` are a host and port, as `looksLikeHostname` decides for
+// web. Spelled out per letter because the source also compiles as ICU, without inline flags.
+const INLINE_CODE_HOST_WITH_POSITION = String.raw`(?!\d+(?:\.\d+)+[:#]|[^.\s:#][^\s:#]*\.(?:${[
+  ...GENERIC_HOSTNAME_TLDS,
+]
+  .map((tld) => [...tld].map((char) => `[${char}${char.toUpperCase()}]`).join(""))
+  .join("|")})[:#])`;
+
+const inlineCodeFileLinkRegex = (drives: string) =>
+  new RegExp(
+    String.raw`^(?!\S*:\/\/|\$[A-Z_][A-Z0-9_]*[\\/])(?:(?:\.{1,2}[\\/]|~(?:\/|\\(?!\$\d))|\/(?:Users|home|tmp|var|etc|opt|mnt|Volumes|private|root|usr|bin|sbin|lib|lib64|srv|dev|proc|sys|run|boot|media|workspace|workspaces)\/${drives})[^\s\x60#?]+(?:#[Ll]\d+(?:[Cc]\d+)?(?:-[Ll]?\d+(?:[Cc]\d+)?)?)?|(?:${INLINE_CODE_SEGMENT_ATOM}+[\\/])+(?:${INLINE_CODE_SEGMENT_ATOM}+\.[A-Za-z0-9_-]+|${DOTFILE_NAME}|${EXTENSIONLESS_FILE_NAME_PATTERN})${INLINE_FILE_POSITION_PATTERN}?|${INLINE_CODE_HOST_WITH_POSITION}(?:(?:[\p{L}\p{M}\p{N}._$+()\[\]-]|${PARAM_MATCHER_ATOM})+\.[A-Za-z0-9_-]+|${DOTFILE_NAME}|${EXTENSIONLESS_FILE_NAME_PATTERN})${INLINE_FILE_POSITION_PATTERN})$`,
+    "u",
+  );
+
+export const INLINE_CODE_FILE_LINK_REGEX = inlineCodeFileLinkRegex(String.raw`|[A-Za-z]:[\\/]`);
+const INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX = inlineCodeFileLinkRegex("");
+
+/** The inline code file pattern for a host. Only a host that says it cannot open drive paths
+ * (`windowsDrivePaths: false`) drops `C:\x`, which there names a file on another machine. */
+export function inlineCodeFileLinkRegexFor(windowsDrivePaths: boolean | undefined): RegExp {
+  return windowsDrivePaths === false
+    ? INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX
+    : INLINE_CODE_FILE_LINK_REGEX;
+}
+
+/** Whether inline code renders as a file link under `fileLink`. That pattern stops at whitespace,
+ * so the shared classifier decides paths with spaces. */
+export function isInlineCodeFileLink(code: string, fileLink: RegExp): boolean {
+  if (fileLink.test(code)) return true;
+  if (!/\s/.test(code) || inlineCodeFilePathCandidate(code) === null) return false;
+  return fileLink !== INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX || !isWindowsDrivePath(code);
+}
+
+const SINGLE_LABEL_HOSTNAMES = new Set(["localhost"]);
 
 const COUNTRY_HOSTNAME_TLDS = new Set([
   "uk",
@@ -507,6 +548,32 @@ export function isMarkdownFileLinkLabel(label: string, href: string): boolean {
     matchesLabelPosition(splitFilePathPosition(trimmed)) ||
     (trimmed.length > 0 && matchesLabelPosition(splitFilePathPosition(label)))
   );
+}
+
+/** Only a label that names its file takes precedence over math inside it, as in `$org-$repo.ts`. */
+export function literalFileLinkLabel(
+  source: string,
+  href: string,
+  children: ReadonlyArray<PhrasingContent | ElementContent>,
+): string | null {
+  if (!href.includes("$") && !href.includes("%24")) return null;
+  let label = "";
+  let hasMath = false;
+  for (const child of children) {
+    if (child.type === "text") {
+      label += child.value;
+      continue;
+    }
+    if (child.type !== "inlineMath" && !(child.type === "element" && child.tagName === "svg")) {
+      return null;
+    }
+    const start = child.position?.start.offset;
+    const end = child.position?.end.offset;
+    if (start === undefined || end === undefined || source[start] !== "$") return null;
+    label += decodeString(source.slice(start, end));
+    hasMath = true;
+  }
+  return hasMath && isMarkdownFileLinkLabel(label, href) ? label : null;
 }
 
 export function isRelativeFilePath(path: string): boolean {

@@ -52,6 +52,8 @@ Each minute and on clean shutdown, the server appends one aggregate to `debug/hi
 
 A `supaterm/mcp_call` request frame (`{ name, arguments }`) makes the agent call that Supaterm tool itself over its MCP session, and `<var:name>` in any frame is filled from the JSON file at `SUPATERM_DEV_REPLAY_VARS`.
 
+Subagents and background shells only exist on ACP v2. To see them, add another local ACP agent in Settings → Providers with command `node` and arguments `apps/server/scripts/dev-replay-agent.ts --acp-v2` (absolute path), then pick its `Subagents` or `Background shell` model.
+
 ### Reusable dev credential
 
 Only use this on a hostname where you trust every service (browsers share cookies across ports on the same hostname). Generate one secret once and put it in the main checkout's gitignored `.env` (which the `supaterm.json` Setup Worktree action links into worktrees). A checkout without that link can export the same value instead:

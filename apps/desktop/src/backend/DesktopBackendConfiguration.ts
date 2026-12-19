@@ -335,15 +335,6 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
   const wslServerTree = yield* DesktopWslServerTree.DesktopWslServerTree;
   const fileSystem = yield* FileSystem.FileSystem;
 
-  const wslAvailable = yield* wslEnv.isAvailable;
-  if (!wslAvailable) {
-    return {
-      _tag: "Failed",
-      reason: "WSL is not available on this system",
-      fatal: false,
-    } as const;
-  }
-
   const distroProbe = yield* wslEnv.probeDistros.pipe(
     Effect.map((distros) => ({ _tag: "Success", distros }) as const),
     Effect.catch((error) => Effect.succeed({ _tag: "Failure", error } as const)),
@@ -647,24 +638,34 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     );
   }
 
-  const preflight = yield* runWslPreflight({
-    distro: input.distro,
-    runtimeArchive:
-      manifest === null
-        ? null
-        : {
-            windowsPath: archivePath,
-            ...manifest,
-            runtimeId: `sha256-${manifest.sha256}-${manifest.clientSha256}`,
-          },
-    allowBuild: !environment.isPackaged,
-  });
+  // Rechecked on every start: each step below runs wsl.exe, which prompts to install a missing WSL.
+  const wslAvailable = yield* wslEnvironment.recheckAvailability;
+  const preflight = wslAvailable
+    ? yield* runWslPreflight({
+        distro: input.distro,
+        runtimeArchive:
+          manifest === null
+            ? null
+            : {
+                windowsPath: archivePath,
+                ...manifest,
+                runtimeId: `sha256-${manifest.sha256}-${manifest.clientSha256}`,
+              },
+        allowBuild: !environment.isPackaged,
+      })
+    : ({
+        _tag: "Failed",
+        reason: "WSL is not available on this system",
+        fatal: false,
+      } satisfies WslPreflightFailure);
 
   // Pin the preflight distro so a default change cannot race backend startup.
   const runningDistro = preflight._tag === "Ready" ? preflight.runningDistro : null;
   const distroForConfig = runningDistro ?? input.distro;
 
-  const distroIp = yield* wslEnvironment.getDistroIp(distroForConfig);
+  const distroIp = wslAvailable
+    ? yield* wslEnvironment.getDistroIp(distroForConfig)
+    : Option.none<string>();
   const usesSharedNetworkStack = Option.match(distroIp, {
     onNone: () => false,
     onSome: (ip) => isLocalHostIpv4(ip),
@@ -843,7 +844,9 @@ export const make = Effect.gen(function* () {
     const backendExposure = yield* serverExposure.backendConfig;
     const persistedSettings = yield* settings.get;
     const shared = yield* sharedInputs;
-    yield* wslEnvironment.preWarm(persistedSettings.wslDistro);
+    if (yield* wslEnvironment.recheckAvailability) {
+      yield* wslEnvironment.preWarm(persistedSettings.wslDistro);
+    }
     return yield* resolveWslStartConfig({
       ...shared,
       port: backendExposure.port,

@@ -9,7 +9,11 @@ import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { WelcomePairing } from "../components/onboarding/WelcomePairing";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { resolveWelcomeTarget } from "../onboarding/welcomePage.logic";
-import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import {
+  useEnvironmentCatalogReady,
+  useEnvironmentIdentities,
+  usePrimaryEnvironmentId,
+} from "../state/environments";
 
 const decodeEnvironmentId = Schema.decodeOption(EnvironmentId);
 const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
@@ -40,14 +44,18 @@ function WelcomeRouteView() {
       ? Option.getOrUndefined(decodeEnvironmentId(hash.slice(hash.indexOf(":") + 1)))
       : undefined;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const { environments, isReady } = useEnvironments();
-  const target = resolveWelcomeTarget({
-    resumeEnvironmentId,
-    // An import shortcut must never silently switch to a different computer.
-    primaryEnvironmentId: reviewProjects ? null : primaryEnvironmentId,
-    knownEnvironmentIds: environments.map((environment) => environment.environmentId),
-    catalogReady: isReady,
-  });
+  const environments = useEnvironmentIdentities();
+  const isReady = useEnvironmentCatalogReady();
+  // Trust the id only once the catalog has it.
+  const waitingForCatalog =
+    !isReady && (resumeEnvironmentId !== undefined || primaryEnvironmentId === null);
+  const resumeKnown =
+    resumeEnvironmentId !== undefined &&
+    environments.some((environment) => environment.environmentId === resumeEnvironmentId);
+  // An import shortcut must never silently switch to a different computer.
+  const environmentId =
+    (resumeKnown ? resumeEnvironmentId : undefined) ??
+    (reviewProjects ? null : primaryEnvironmentId);
   // A Set up asked for one computer never starts on another.
   const setupForEnvironment =
     resumeAgents && !(target._tag === "setup" && target.environmentId === resumeEnvironmentId)

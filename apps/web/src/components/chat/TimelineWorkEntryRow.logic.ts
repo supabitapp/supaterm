@@ -8,7 +8,6 @@ import {
 } from "@supaterm/client-runtime/work-log/presentation";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { markdownMathRanges } from "@supaterm/shared/markdownMath";
-import { isJavaScriptReplTool } from "@supaterm/shared/toolActivity";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import type { MessageResolver } from "~/i18n/messages";
 import { msg, type M, mSource } from "gt-react";
@@ -155,58 +154,6 @@ ${{ input: JSON.stringify(input, null, 2) }}`),
     addBlock([...new Set(changedFiles)].join("\n"));
   }
   return blocks.length > 0 ? blocks.join("\n\n") : null;
-}
-
-export function workEntryIconName(workEntry: TimelineWorkEntry, m: M): WorkEntryIconName {
-  if (workEntry.structuredPayload?.type === "notification") {
-    if (workEntry.structuredPayload.outcome === "failed") return "circle-alert";
-    const source = workEntry.structuredPayload.source;
-    switch (source.kind) {
-      case "subagent":
-      case "delegated_task":
-        return "bot";
-      case "command":
-        return "terminal";
-      case "monitor":
-        return "eye";
-      case "background_task":
-        return "zap";
-      case "system":
-        return "supaterm";
-      default:
-        source satisfies never;
-        return "zap";
-    }
-  }
-  if (workEntry.itemType === "system_notice") {
-    return workEntry.structuredPayload?.type === "system_notice" &&
-      workEntry.structuredPayload.level === "info"
-      ? "zap"
-      : "circle-alert";
-  }
-  if (workEntry.itemType === "user_input_request" || workEntry.itemType === "approval_request") {
-    return "message-circle";
-  }
-  if (workEntry.itemType === "todo_list") return "list-todo";
-  if (workEntry.toolSurface) return workEntry.toolSurface;
-  if (
-    workEntry.structuredPayload?.type === "dynamic_tool" &&
-    isJavaScriptReplTool(workEntry.structuredPayload.toolName)
-  )
-    return "code";
-  const toolPresentation = resolveWorkEntryToolPresentation(workEntry, undefined, m);
-  if (toolPresentation) return toolPresentation.icon;
-  const action = toolGroupAction(workEntry);
-  if (action !== "other") return toolGroupSummaryIconName(action);
-
-  switch (workEntry.itemType) {
-    case "dynamic_tool":
-      return "wrench";
-    case "subagent":
-      return "bot";
-  }
-
-  return workToneIcon(workEntry.tone).iconName;
 }
 
 // Look past the visible label so long destinations and inline delimiters can close.

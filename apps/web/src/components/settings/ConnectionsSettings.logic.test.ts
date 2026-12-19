@@ -2,12 +2,14 @@ import type { AdvertisedEndpoint, DesktopWslState } from "@supaterm/contracts";
 import type { DesktopUpdateState } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { buildPairingUrl, resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import type { ServerClientSessionRecord } from "~/environments/primary";
 import {
   isServerNetworkAccessible,
   isWslSettingsRowVisible,
   resolveCurrentOriginPairingUrl,
   resolveLocalVersionStatusLabel,
   selectQrEndpointOption,
+  sortDesktopClientSessions,
   togglePairingScopeSelection,
   resolvePairingLinkRoutes,
   resolveTailscaleHttpsRow,
@@ -259,5 +261,19 @@ describe("resolveLocalVersionStatusLabel", () => {
         canRetry: row.availableVersion !== null,
       }),
     ).toBe(row.expected);
+  });
+});
+
+describe("sortDesktopClientSessions", () => {
+  it("puts the current session first, then connected ones, then newest issued", () => {
+    const session = (sessionId: string, issuedAt: string, current = false, connected = false) =>
+      ({ sessionId, issuedAt, current, connected }) as unknown as ServerClientSessionRecord;
+    const sorted = sortDesktopClientSessions([
+      session("old", "2026-01-01T00:00:00.000Z"),
+      session("connected", "2026-01-02T00:00:00.000Z", false, true),
+      session("new", "2026-01-03T00:00:00.000Z"),
+      session("current", "2025-12-01T00:00:00.000Z", true),
+    ]);
+    expect(sorted.map((entry) => entry.sessionId)).toEqual(["current", "connected", "new", "old"]);
   });
 });

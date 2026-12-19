@@ -1,3 +1,4 @@
+import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
 import type { ServerProviderSkill } from "@supaterm/contracts";
 import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
@@ -15,7 +16,7 @@ import {
 } from "@supaterm/icons";
 import type { ReactElement } from "react";
 
-import { splitPromptIntoComposerSegments } from "~/composer-editor-mentions";
+import { splitPromptIntoComposerSegments } from "@supaterm/client-runtime/composer-editor/mentions";
 import { composerFileNeedsReattach } from "~/composerDraftStore";
 import type {
   ComposerDraftContextRecord,
@@ -25,6 +26,7 @@ import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { ContextChipShell } from "../contextChipParts";
 import { ModelProviderIcon } from "../ModelContextChip";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { SavedSecretChip } from "./SavedSecretChip";
 import { SkillChipIcon } from "./SkillInlineText";
 
 type Theme = "light" | "dark";
@@ -72,6 +74,8 @@ export function CollapsedComposerPromptPreview(props: {
     switch (segment.type) {
       case "text":
         return segment.text;
+      case "secret":
+        return <SavedSecretChip key={key} name={segment.name} />;
       case "citation":
         return (
           <ContextChip key={key} kind="citation">

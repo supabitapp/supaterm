@@ -11,6 +11,14 @@ import { hasUnseenCompletion, resolveThreadRowShownStatus } from "./threadRowSta
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
 
+export function threadGroupIcons(threads: readonly Listed[]) {
+  const icons = new Map<string, NonNullable<ThreadGroup["icon"]>>();
+  for (const { group, archivedAt } of threads) {
+    if (archivedAt === null && group?.icon && !icons.has(group.id)) icons.set(group.id, group.icon);
+  }
+  return icons;
+}
+
 export function threadGroups<T extends Grouped>(threads: readonly T[]) {
   const groups = new Map<string, T[]>();
   for (const thread of threads) {
@@ -87,6 +95,7 @@ function pullRequestIdentity(thread: GroupMember) {
 
 /** The traits that differ between the members of a group. Rows show only these. */
 export interface GroupDifferences {
+  readonly color?: import("@supaterm/contracts").ProjectIconColor;
   readonly environment: boolean;
   readonly model: boolean;
   readonly pullRequest: boolean;
@@ -225,12 +234,15 @@ function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): Thre
 export function resolveThreadGroupHeading(input: {
   readonly section: ThreadGroupSection;
   readonly members: readonly EnvironmentThreadShell[];
+  readonly groupIcons?: ReturnType<typeof threadGroupIcons>;
   readonly toggledGroupKeys: ReadonlySet<string> | undefined;
   readonly selectedThreadKey: string | null;
   readonly loadedGroups: ReadonlyMap<string, readonly EnvironmentThreadShell[]> | null;
 }) {
   const { section, members, selectedThreadKey } = input;
-  const group = members[0]!.group!;
+  const first = members[0]!.group!;
+  const icon = input.groupIcons?.get(first.id);
+  const group = !first.icon && icon ? { ...first, icon } : first;
   const collapsed = threadGroupCollapsed(section, group.id, input.toggledGroupKeys);
   const selected =
     selectedThreadKey === null

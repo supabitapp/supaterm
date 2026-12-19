@@ -568,6 +568,7 @@ export function useComposerCommandMenu({
               excludeThreadId: currentThreadId,
               query: trigger.query,
               now,
+              threadOpens,
             },
             messages,
           )

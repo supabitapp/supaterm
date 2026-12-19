@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { issueEventSentence, issueWriteAccess } from "@supaterm/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@supaterm/client-runtime/state/issues";
+import { workflowRunsAboutIssue } from "@supaterm/client-runtime/workflows";
 import {
   issueAssigneeHeld,
   issueAssigneeSearchView,
@@ -29,6 +30,7 @@ import type {
   PullRequestRef,
   ScopedThreadRef,
 } from "@supaterm/contracts";
+import { formatCount } from "@supaterm/shared/usageFormat";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -460,6 +462,7 @@ export function IssueDetailPanel({
 }) {
   const messages = useMessages();
   const gt = useGT();
+  const locale = useFormattingLocale();
   const detailAtom = issueEnvironment.detail({ environmentId, input: reference });
   const detailQuery = useEnvironmentQuery(detailAtom);
   const registry = useContext(RegistryContext);
@@ -981,7 +984,7 @@ export function IssueDetailPanel({
           openKey={`${scrollKey}:activity`}
           title={
             detail.commentCount > 0
-              ? gt`Activity (${{ count: detail.commentCount }})`
+              ? gt`Activity (${{ count: formatCount(detail.commentCount, locale) }})`
               : gt`Activity`
           }
         >

@@ -14,6 +14,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
   return {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
+    sidebarExcludedEnvironmentIds: [],
     sidebarEnvironmentScopeId: null,
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
@@ -38,6 +39,7 @@ describe("uiStateStore pure functions", () => {
 describe("parsePersistedState", () => {
   it("hydrates raw UI-owned state without server entities", () => {
     const parsed = parsePersistedState({
+      sidebarExcludedEnvironmentIds: ["studio", "", " ", "offline-host", "studio"],
       projectOrder: ["physical-b", "", "physical-a", "physical-b"],
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarEnvironmentScopeId: "",
@@ -48,6 +50,7 @@ describe("parsePersistedState", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarEnvironmentScopeId: null,
+      sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
       pullRequestMergeMethod: "merge",
     });
   });
@@ -103,6 +106,7 @@ describe("uiStateStore persistence", () => {
 
   it("persists UI-owned preferences", () => {
     const state = makeUiState({
+      sidebarExcludedEnvironmentIds: [EnvironmentId.make("studio")],
       projectOrder: ["physical-b", "physical-a"],
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
     });
@@ -118,6 +122,7 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
       sidebarEnvironmentScopeId: null,
+      sidebarExcludedEnvironmentIds: ["studio"],
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({

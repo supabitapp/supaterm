@@ -162,6 +162,7 @@ export interface Preferences {
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   /** When `threadRowLayout` was last set here or by an agent; only newer agent sets apply. */
   readonly threadRowLayoutSetAt?: string;
+  readonly sidebarThreadGroupTint?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
   readonly threadGrouping?: SidebarThreadGrouping;
   readonly hideOfflineEnvironments?: boolean;
@@ -265,6 +266,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadSwipes?: ThreadSwipePreferences;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     threadRowLayoutSetAt?: string;
+    sidebarThreadGroupTint?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
     threadGrouping?: SidebarThreadGrouping;
     hideOfflineEnvironments?: boolean;
@@ -436,6 +438,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.threadRowLayoutSetAt === "string") {
     preferences.threadRowLayoutSetAt = parsed.threadRowLayoutSetAt;
+  }
+  if (typeof parsed.sidebarThreadGroupTint === "boolean") {
+    preferences.sidebarThreadGroupTint = parsed.sidebarThreadGroupTint;
   }
   if (isThreadGrouping(parsed.threadGrouping)) {
     preferences.threadGrouping = parsed.threadGrouping;

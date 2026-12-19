@@ -20,7 +20,7 @@ const importOpenVsxThemeExtension = vi.hoisted(() => vi.fn());
 
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 vi.mock("../../hooks/useEnvironmentTheme", () => ({ useEnvironmentThemeDefinitions: () => [] }));
-vi.mock("../../openVsxThemes", () => ({
+vi.mock("@supaterm/shared/openVsxThemes", () => ({
   searchOpenVsxThemes,
   importOpenVsxThemeExtension,
 }));

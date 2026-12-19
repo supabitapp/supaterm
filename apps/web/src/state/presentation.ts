@@ -13,7 +13,11 @@ import { shallow } from "zustand/shallow";
 import { environmentCatalog } from "../connection/catalog";
 import { readLocalStorageValue, writeLocalStorageValue } from "../hooks/useLocalStorage";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentServerConfigsAtom, serverEnvironment } from "./server";
+import {
+  environmentServerConfigsAtom,
+  providersByEnvironmentIgnoringCheckedAtAtom,
+  serverEnvironment,
+} from "./server";
 import { expectsPrimaryEnvironment } from "./shell";
 
 const presentationConfigAtom = Atom.family((environmentId: EnvironmentId) =>

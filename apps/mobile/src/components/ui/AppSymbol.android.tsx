@@ -5,6 +5,7 @@ import { withUniwind } from "uniwind";
 import { NodeIcon } from "./NodeIcon";
 
 const ANDROID_ICON_BY_SF_SYMBOL = {
+  "arrow.up.left": IconNodes.ArrowUpLeft,
   plusminus: IconNodes.Diff,
   "git.pull-request.closed": IconNodes.GitPullRequestClosed,
   "git.pull-request.draft": IconNodes.GitPullRequestDraft,

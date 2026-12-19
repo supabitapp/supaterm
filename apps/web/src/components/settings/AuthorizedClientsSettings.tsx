@@ -9,6 +9,7 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
+import { useBroadcastModeEnabled } from "../../hooks/useBroadcastMode";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -211,6 +212,12 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const expiresAtMs = new Date(pairingLink.expiresAt).getTime();
   const [isRevealDialogOpen, setIsRevealDialogOpen] = useState(false);
   const [isQrPanelOpen, setIsQrPanelOpen] = useState(false);
+  // The new link's row can mount before it is marked as the one just created.
+  const [prevDefaultShareOpen, setPrevDefaultShareOpen] = useState(defaultShareOpen);
+  if (defaultShareOpen !== prevDefaultShareOpen) {
+    setPrevDefaultShareOpen(defaultShareOpen);
+    if (defaultShareOpen) setIsQrPanelOpen(true);
+  }
   const [qrEndpointId, setQrEndpointId] = useState<string | null>(null);
   const qrPanelId = useId();
 
@@ -415,6 +422,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               </DialogHeader>
               <DialogPanel>
                 <Textarea
+                  data-broadcast-field
                   readOnly
                   value={revealValue}
                   rows={isRevealValueUrl ? 4 : 3}
@@ -506,7 +514,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
               <SharedTooltipTrigger
                 render={
-                  <code className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
+                  <code
+                    data-broadcast-private
+                    className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground"
+                  >
                     {qrPairingUrl}
                   </code>
                 }
@@ -736,6 +747,8 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokeClientSession,
   canRevoke,
 }: PairingClientsListProps) {
+  const broadcasting = useBroadcastModeEnabled();
+  const canRevokeRow = canRevoke && !broadcasting;
   return (
     <>
       {pairingLinks.map((pairingLink) => (
@@ -752,7 +765,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           defaultEndpointKey={defaultEndpointKey}
           revokingPairingLinkId={revokingPairingLinkId}
           onRevoke={onRevokePairingLink}
-          canRevoke={canRevoke}
+          canRevoke={canRevokeRow}
         />
       ))}
 
@@ -762,7 +775,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           clientSession={clientSession}
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
-          canRevoke={canRevoke}
+          canRevoke={canRevokeRow}
         />
       ))}
 

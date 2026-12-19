@@ -105,6 +105,8 @@ import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { isPinnableProjectedItem, MessagePinButton, useMessagePinned } from "./PinnedMessages";
 import { part, plural, T, useGT, Var, useMessages } from "gt-react";
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
+import { SavedSecretChip } from "./SavedSecretChip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
@@ -662,6 +664,9 @@ function UserTimelineRow({
     (attachment) => !isImageAttachment(attachment) && !isFileAttachment(attachment),
   );
   const userMessage = resolveUserMessagePresentation(row.message);
+  const ownerAuthor =
+    use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
+  const author = userMessage.attribution === "supaterm" ? "Supaterm" : ownerAuthor;
   // Messages from other agents fold to one line so the user's own messages stay easy to find.
   const folded = userMessage.attribution === "agent";
   const [expanded, toggleExpanded, setExpanded] = useTimelineDisclosure();
@@ -1092,9 +1097,7 @@ function UserTimelineRow({
       {mediaAboveText ? (
         <div className="flex max-w-[80%] justify-end">
           {/* The heading leads the media so screen readers reach it before the images. */}
-          <MessageAuthorHeading>
-            {gt({ context: "author of the user's own message" })`You`}
-          </MessageAuthorHeading>
+          <MessageAuthorHeading>{author}</MessageAuthorHeading>
           {mediaBlock}
         </div>
       ) : null}
@@ -1103,11 +1106,7 @@ function UserTimelineRow({
           className="flex max-w-[80%] flex-col items-end gap-1"
           onCopyCapture={onBodyCopyCapture}
         >
-          {mediaAboveText ? null : (
-            <MessageAuthorHeading>
-              {gt({ context: "author of the user's own message" })`You`}
-            </MessageAuthorHeading>
-          )}
+          {mediaAboveText ? null : <MessageAuthorHeading>{author}</MessageAuthorHeading>}
           <UserFileCards
             files={otherUserFiles}
             copyMarkdownFor={fileCopyMarkdown}
@@ -1440,9 +1439,33 @@ const UserMessageBody = memo(function UserMessageBody(props: {
   if (props.text.length === 0) {
     return null;
   }
+  // Only the display copy uses context links. The actual prompt keeps its full file references.
+  const secrets = pastedSecretReferenceFiles(props.text);
+  const excluded = secrets.length ? markdownLinkExclusionRanges(props.text) : [];
+  let text = props.text;
+  for (let index = secrets.length - 1; index >= 0; index--) {
+    const { name, start, end } = secrets[index]!;
+    if (excluded.some((range) => range.start <= start && start < range.end)) continue;
+    const href = formatComposerContextHref("secret", toComposerContextId(String(index)));
+    text = text.slice(0, start) + `[${name}](${href})` + text.slice(end);
+  }
+  const renderReference = (reference: ChatMarkdownContextReference) => {
+    if (reference.kind === "secret") {
+      const secret = secrets[Number(reference.contextId)];
+      if (secret) {
+        return (
+          <SavedSecretChip
+            name={secret.name}
+            copyMarkdown={props.text.slice(secret.start, secret.end)}
+          />
+        );
+      }
+    }
+    return props.renderContextReference ? props.renderContextReference(reference) : reference.label;
+  };
   return (
     <ChatMarkdown
-      text={props.text}
+      text={text}
       cwd={props.markdownCwd}
       threadRef={ctx.threadRef ?? undefined}
       skills={props.skills}
@@ -1451,7 +1474,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
       parseRawHtml={false}
       math={false}
       extraRemarkPlugins={USER_MESSAGE_REMARK_PLUGINS}
-      renderContextReference={props.renderContextReference}
+      renderContextReference={secrets.length ? renderReference : props.renderContextReference}
       headingLevelOffset={MESSAGE_HEADING_LEVEL}
     />
   );

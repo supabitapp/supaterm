@@ -24,6 +24,7 @@ import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { isInSidebarScope, type SidebarScope } from "~/sidebarProjectGrouping";
 import { resolveSidebarRowAccessibility, setFileDragActive } from "../Sidebar.logic";
+import { usePendingKeyOwners } from "../chat/pendingKeys";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
@@ -103,7 +104,7 @@ function draftTerminalLabel(
 const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
   composer: ComposerThreadDraftState | null;
-  terminalLabel: string | null;
+  fallbackLabel: string | null;
   branch: string | null;
   project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
@@ -151,8 +152,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const preview =
     promptPreview.length > 0
       ? promptPreview
-      : attachmentCount === 0 && props.terminalLabel !== null
-        ? props.terminalLabel
+      : attachmentCount === 0 && props.fallbackLabel !== null
+        ? props.fallbackLabel
         : gt`${plural(
             { count: attachmentCount },
             {
@@ -318,6 +319,7 @@ export function useSidebarDrafts(
   scope: SidebarScope,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
+  excludedEnvironmentIds?: ReadonlySet<string>,
 ): SidebarDrafts {
   const [expanded, setExpanded] = useLocalStorage(DRAFTS_SHELF_EXPANDED_KEY, true, Schema.Boolean);
   const paneDraftIdList = useChatPaneStore(
@@ -336,6 +338,7 @@ export function useSidebarDrafts(
   }
   const routeDraftComposer =
     frozenRoute.routeDraftId === routeDraftId ? frozenRoute.composer : null;
+  const pendingOwners = usePendingKeyOwners();
   const draftIds = useComposerDraftStore(
     useShallow((store) => {
       const listed: [string, DraftSessionState][] = [];
@@ -345,6 +348,7 @@ export function useSidebarDrafts(
         if (!isInSidebarScope(scope, session.environmentId, session.projectId)) continue;
         // Composer edits stay frozen while open; terminals come and go live.
         const isListed =
+          pendingOwners.has(draftKey) ||
           draftTerminalLabel(session, terminalLabels) !== null ||
           (draftKey === routeDraftId
             ? routeDraftComposer !== null
@@ -389,6 +393,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
 }) {
   const gt = useGT();
   const { draftIds, shownDraftIds, routeDraftComposer, paneDraftIds } = props.drafts;
+  const pendingOwners = usePendingKeyOwners();
+  const gt = useGT();
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const draftsByThreadKey = useComposerDraftStore(
     useShallow((store) =>

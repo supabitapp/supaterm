@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   canHideHostPressureUntilClear,
@@ -10,6 +11,10 @@ import {
   macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
+import {
+  hostReportsMoveBlockers,
+  threadCanMoveNow,
+} from "@supaterm/client-runtime/state/peerLinks";
 import { isAtomCommandInterrupted } from "@supaterm/client-runtime/state/runtime";
 import {
   type EnvironmentId,
@@ -22,7 +27,7 @@ import {
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, createContext, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
@@ -35,6 +40,7 @@ import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
+import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { hostPressureAgentUsage } from "./hostPressureAgentUsage";
 
@@ -48,8 +54,16 @@ type Strained = {
   readonly pressure: HostPressure;
   readonly kinds: ReadonlyArray<HostPressureKind>;
   readonly canForceStop: boolean;
+  readonly canMove: boolean;
 };
 
+// Leaving the warning for another screen collapses it, as opening a thread does.
+const CollapseWarning = createContext<() => void>(() => {});
+
+/**
+ * One pill however many machines are strained. It expands in place to explain and offer hide
+ * options; swiping it away hides it until the problem clears.
+ */
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
   readonly onCollapsedHeightChange: (height: number | null) => void;
@@ -80,6 +94,7 @@ export function HostPressurePill(props: {
                   pressure,
                   kinds,
                   canForceStop: config.environment.capabilities.threadForceStop === true,
+                  canMove: hostReportsMoveBlockers(config),
                 },
               ]
             : [];
@@ -124,16 +139,18 @@ export function HostPressurePill(props: {
         onExpandedChange={setExpanded}
         onCollapsedHeightChange={expanded ? undefined : props.onCollapsedHeightChange}
       >
-        <Details
-          strained={strained}
-          machineName={only?.label ?? null}
-          canHideUntilClear={canHideUntilClear}
-          onHide={hide}
-          onOpenThread={(target) => {
-            setExpanded(false);
-            props.onOpenThread(target);
-          }}
-        />
+        <CollapseWarning value={() => setExpanded(false)}>
+          <Details
+            strained={strained}
+            machineName={only?.label ?? null}
+            canHideUntilClear={canHideUntilClear}
+            onHide={hide}
+            onOpenThread={(target) => {
+              setExpanded(false);
+              props.onOpenThread(target);
+            }}
+          />
+        </CollapseWarning>
       </Toast>
     </SwipeableNotice>
   );
@@ -299,6 +316,7 @@ function AgentRows(props: { readonly entry: Strained; readonly onOpenThread: Ope
       agent={agent}
       rankedBy={rankedBy}
       canForceStop={props.entry.canForceStop}
+      canMove={props.entry.canMove}
       onOpenThread={props.onOpenThread}
     />
   ));
@@ -309,9 +327,12 @@ function HostPressureAgentRow(props: {
   readonly agent: HostPressureAgent;
   readonly rankedBy: "memory" | "cpu";
   readonly canForceStop: boolean;
+  readonly canMove: boolean;
   readonly onOpenThread: OpenThread;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
+  const collapseWarning = use(CollapseWarning);
   const threadId = props.agent.threadId;
   const thread = useQuietThreadShell(
     threadId === null ? null : scopeThreadRef(props.environmentId, threadId),
@@ -323,6 +344,11 @@ function HostPressureAgentRow(props: {
     reportFailure: false,
   });
   const [stopping, setStopping] = useState(false);
+  const canMove =
+    useCanMoveThreads(props.environmentId) &&
+    props.canMove &&
+    thread !== null &&
+    threadCanMoveNow(thread);
   const name =
     thread?.title ??
     (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
@@ -348,7 +374,7 @@ function HostPressureAgentRow(props: {
             ? undefined
             : props.onOpenThread({ environmentId: props.environmentId, threadId })
         }
-        className="min-w-0 flex-1 active:opacity-70"
+        className="min-h-[44px] min-w-0 flex-1 justify-center active:opacity-70"
       >
         <AppText textRole="footnote" numberOfLines={1} className="text-foreground">
           {name}
@@ -357,12 +383,26 @@ function HostPressureAgentRow(props: {
       <AppText textRole="footnote" className="text-foreground-muted tabular-nums">
         {usage}
       </AppText>
+      {threadId !== null && canMove ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Move ${{ name }} to another machine`}
+          onPress={() => {
+            collapseWarning();
+            navigation.navigate("ThreadHandoff", { environmentId: props.environmentId, threadId });
+          }}
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-70"
+        >
+          <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
+            {gt`Move`}
+          </AppText>
+        </Pressable>
+      ) : null}
       {threadId !== null && props.canForceStop && permitted ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Force stop ${{ name }}`}
           disabled={stopping}
-          hitSlop={8}
           onPress={() => {
             const latestRun = thread?.latestRun ?? null;
             const runId =
@@ -375,7 +415,7 @@ function HostPressureAgentRow(props: {
               onConfirm: () => void forceStop(threadId, runId),
             });
           }}
-          className={`active:opacity-70 ${stopping ? "opacity-50" : ""}`}
+          className={`min-h-[44px] justify-center active:opacity-70 ${stopping ? "opacity-50" : ""}`}
         >
           <AppText textRole="footnote" className="font-supaterm-medium text-danger-foreground">
             {stopping ? gt`Stopping...` : gt`Force stop`}

@@ -446,6 +446,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
+    id: "shared-panel-width",
+    title: msg("Shared panel width"),
+    to: "/settings/appearance",
+    searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",
@@ -590,6 +596,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Group color background"),
     to: "/settings/labs",
     searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
+  },
+  {
+    id: "broadcast-mode",
+    title: msg("Broadcast mode"),
+    to: "/settings/labs",
+    searchTerms: [msg("streaming screen sharing privacy secrets")],
   },
   {
     id: "thread-popout-windows",

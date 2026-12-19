@@ -228,7 +228,12 @@ export function ChunkedMarkdown(props: {
   const selectedRows = useSelectedRowIndices(container);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const listRef = useRef<LegendListRef | null>(null);
-  const config = useAtomValue(serverEnvironment.configValueAtom(props.threadRef.environmentId));
+  const configAtom = serverEnvironment.configValueAtom(props.threadRef.environmentId);
+  const homeDirectory = useAtomValue(configAtom, (config) => config?.homeDirectory);
+  const windowsDrivePaths = useAtomValue(
+    configAtom,
+    (config) => config?.environment.capabilities.windowsDrivePaths,
+  );
   const homeDirectory = config?.homeDirectory;
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,

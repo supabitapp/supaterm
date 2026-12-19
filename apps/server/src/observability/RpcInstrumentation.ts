@@ -42,6 +42,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverGetNpmRelease]: "server",
   [WS_METHODS.serverMobilePush]: "server",
   [WS_METHODS.serverRefreshProviders]: "server",
+  [WS_METHODS.secretsStorePasted]: "secrets",
   [WS_METHODS.toolsList]: "server",
   [WS_METHODS.serverUpdateProvider]: "server",
   [WS_METHODS.orchestrationSkillsStatus]: "orchestration-skills",

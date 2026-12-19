@@ -418,6 +418,29 @@ describe("sameThreadStructure", () => {
   });
 });
 
+it("exposes a thread sync error as data and clears it on recovery", () => {
+  const state = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE));
+  const details = createEnvironmentThreadDetailAtoms(() => state);
+  const ref = { environmentId: EnvironmentId.make("env"), threadId: v2ThreadId };
+  const error = details.errorAtom(ref);
+  const registry = AtomRegistry.make();
+  const unmount = registry.mount(error);
+  try {
+    expect(registry.get(error)).toBeNull();
+    const failure = new ThreadSyncError({ detail: "Connection interrupted" });
+    registry.set(
+      state,
+      AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, error: Option.some(failure) }),
+    );
+    expect(registry.get(error)).toBe(failure);
+    registry.set(state, AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, status: "live" }));
+    expect(registry.get(error)).toBeNull();
+  } finally {
+    unmount();
+    registry.dispose();
+  }
+});
+
 describe("lastVisitedAtAtom", () => {
   it("follows a visit mark the quiet thread holds through", () => {
     const projection = withItem(assistant);

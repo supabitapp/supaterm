@@ -1,3 +1,7 @@
+import {
+  composerRequiresModifier,
+  composerShortcutEmpty,
+} from "@supaterm/client-runtime/composer-shortcut-context";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   threadHandoffSendBlockReason,
@@ -37,7 +41,6 @@ import {
 import {
   deriveAvailableRevertTurnCounts,
   hasThreadStartCheckpoint,
-  deriveThreadPendingBackgroundTasks,
   presentThreadShellFromProjection,
   type LocalThreadErrorEntry,
   isThreadEnvironmentLocked,
@@ -147,6 +150,7 @@ import {
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveLatestThreadRun,
+  deriveThreadPendingBackgroundTasks,
   deriveThreadStructureRuntime,
   limitRecoveryOwnsSnooze,
 } from "@supaterm/client-runtime/state/thread-execution";
@@ -167,8 +171,10 @@ import {
   codexFeedbackMessage,
   deriveWorkspaceMutationId,
   isCompleteTurnItemRow,
+  resolveThreadSyncPhase,
   shouldShowLoadEarlierControl,
   type CodexFeedbackSubmission,
+  resolveLatestForkTarget,
 } from "@supaterm/client-runtime/state/threads";
 import {
   parseScopedThreadKey,
@@ -336,6 +342,7 @@ import {
 } from "../state/server";
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { FORK_UNAVAILABLE } from "@supaterm/client-runtime/state/composer-dispatch";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import {
   resolveProviderMentionSkillsForCwd,
@@ -344,7 +351,7 @@ import {
 import { chatGitStatusAtom, NO_CHAT_GIT_STATUS_ATOM, vcsEnvironment } from "../state/vcs";
 import {
   useEnvironment,
-  useEnvironmentProviders,
+  useEnvironmentProvidersIgnoringCheckedAt,
   useEnvironments,
   usePrimaryEnvironment,
 } from "../state/environments";
@@ -474,6 +481,7 @@ import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { TooltipProvider } from "./ui/tooltip";
 import { PreviewPanelGroup, PreviewPanelSibling } from "./preview/PreviewPanelLayout";
 import { observeResize } from "~/lib/observeResize";
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { resolveUnstartedThreadModelSelection } from "@supaterm/client-runtime/state/unstarted-thread-model";
 import {
   focusAdjacentPaneFromKeyboard,
@@ -663,7 +671,7 @@ export default function ChatView(props: ChatViewProps) {
     reportFailure: false,
   });
   const { environments } = useEnvironments();
-  const providersByEnvironment = useEnvironmentProviders();
+  const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const primaryEnvironment = usePrimaryEnvironment();
   const environmentById = new Map(
     environments.map((environment) => [environment.environmentId, environment]),
@@ -1637,8 +1645,12 @@ export default function ChatView(props: ChatViewProps) {
     attachmentEnvironmentConfig,
     Option.getOrNull(usePreparedConnection(environmentId)),
   );
-  // A side chat runs in its parent's checkout, so it never picks its own.
-  const envLocked =
+  const hasSecuredKeys = useComposerDraftStore(
+    (store) =>
+      draftId !== null &&
+      pastedSecretReferenceFiles(store.getComposerDraft(draftId)?.prompt ?? "").length > 0,
+  );
+  const workspaceLocked =
     isSideChat ||
     (Boolean(activeThread) &&
       isThreadEnvironmentLocked({
@@ -1646,9 +1658,12 @@ export default function ChatView(props: ChatViewProps) {
         hasRuntime: activeRuntime !== null,
         activeProviderThreadId: serverThread?.activeProviderThreadId ?? null,
       }));
-
+  const machineLocked = workspaceLocked || hasSecuredKeys;
+  // onEnvironmentChange only retargets an unsent draft. machineLocked alone does not
+  // rule out a started thread: one whose machine is offline never loads its
+  // messages, so it would otherwise be offered a machine picker that does nothing.
   const canChangeEnvironment =
-    hasMultipleEnvironments && !envLocked && draftId !== null && !draftThread?.promotedTo;
+    hasMultipleEnvironments && !machineLocked && draftId !== null && !draftThread?.promotedTo;
 
   const loadBalancingSettings = useClientSettings((settings) => ({
     loadBalancingEnabled: settings.loadBalancingEnabled,
@@ -1656,7 +1671,7 @@ export default function ChatView(props: ChatViewProps) {
   }));
   const canAutoBalanceDraft = Boolean(
     draftId &&
-    !envLocked &&
+    !machineLocked &&
     canAutoBalanceEnvironments &&
     loadBalancingSettings.loadBalancingEnabled,
   );
@@ -1821,6 +1836,7 @@ export default function ChatView(props: ChatViewProps) {
     clearFor: clearUsageLimitsFor,
   } = useUsageLimitsPanel({
     environmentId,
+    providerEnvironmentId,
     threadKey: routeThreadKey,
     panelKey: usageLimitsKey,
     providerInstanceId: activeProviderInstanceId,
@@ -2231,7 +2247,7 @@ export default function ChatView(props: ChatViewProps) {
   } = useDraftEnvironmentRouting({
     draftId: draftId ?? null,
     draftThread,
-    envLocked,
+    envLocked: machineLocked,
     automaticEnvironment,
     logicalProjectEnvironments,
     environmentById,
@@ -4783,12 +4799,13 @@ export default function ChatView(props: ChatViewProps) {
                     workspaceMutationId={workspaceRevision.revision}
                     isGitRepo={isGitRepo}
                     offersWorkspaceModes={workspaceModesOffered}
-                    envLocked={envLocked}
+                    envLocked={workspaceLocked}
+                    machineLocked={machineLocked}
                     availableEnvironments={logicalProjectEnvironments}
                     autoEnvironmentLabel={autoEnvironmentLabel}
                     onAutoEnvironment={
                       draftId &&
-                      !envLocked &&
+                      !machineLocked &&
                       canAutoBalanceEnvironments &&
                       loadBalancingSettings.loadBalancingEnabled
                         ? onAutoEnvironmentStable

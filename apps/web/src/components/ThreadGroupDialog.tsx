@@ -134,9 +134,6 @@ const visibleThreadsAtom = Atom.make((get) =>
   ),
 );
 
-const readListedThreadGroups = createListedThreadGroupsCache();
-const listedThreadGroupsAtom = Atom.make((get) => readListedThreadGroups(get(visibleThreadsAtom)));
-
 const visibleGroupMemberCountAtom = Atom.family((groupId: string) =>
   Atom.make(
     (get) => get(visibleThreadsAtom).filter((thread) => thread.group?.id === groupId).length,
@@ -146,7 +143,9 @@ const visibleGroupMemberCountAtom = Atom.family((groupId: string) =>
 function ThreadGroupDialog({ request, close }: { request: Request; close: () => void }) {
   const gt = useGT();
   const groups = useAtomValue(
-    request.kind === "add" ? listedThreadGroupsAtom : EMPTY_THREAD_GROUPS_ATOM,
+    request.kind === "add"
+      ? environmentThreadShells.listedThreadGroupsAtom
+      : EMPTY_THREAD_GROUPS_ATOM,
   );
   const memberCount = useAtomValue(
     request.kind === "rename"

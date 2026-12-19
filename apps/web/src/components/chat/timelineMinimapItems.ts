@@ -6,6 +6,7 @@ import {
   splitsSurrogatePair,
 } from "@supaterm/shared/assistantCitations";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import { scriptNumber } from "@supaterm/shared/markdownClipboard";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -150,6 +151,11 @@ function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): stri
   if (node.type === "blockquote") stripGithubAlertMarker(node);
   const separator = INLINE_PARENT_TYPES.has(node.type) ? "" : " ";
   const text = node.children.map((child) => markdownNodeText(child, options)).join(separator);
+  // Like copied text: 10<sup>6</sup> is not 106.
+  if (node.type === "element" && node.children.every((child) => child.type === "text")) {
+    const scripted = scriptNumber(node.tagName, text);
+    if (scripted !== null) return scripted;
+  }
   // A thread autolink's only text is its URL.
   return node.type === "link" && parseThreadLinkHref(text) !== null ? "a thread" : text;
 }

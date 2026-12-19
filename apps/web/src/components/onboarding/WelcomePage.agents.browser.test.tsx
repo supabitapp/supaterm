@@ -54,9 +54,7 @@ vi.mock(import("@supaterm/client-runtime/state/session"), async (original) => {
 });
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
-  useEnvironments: (() => ({
-    environments: [{ environmentId: "primary", label: "primary" }],
-  })) as never,
+  useEnvironmentIdentities: (() => [{ environmentId: "primary", label: "primary" }]) as never,
   usePrimaryEnvironmentId: (() => "primary") as never,
 }));
 vi.mock(import("../../localApi"), async (original) => ({
@@ -77,6 +75,7 @@ vi.mock(import("../../state/server"), async (original) => {
   type Target = { input: { instanceId: string } };
   return {
     ...actual,
+    environmentProvidersIgnoringCheckedAtAtom: (() => state.providers) as never,
     serverEnvironment: {
       ...actual.serverEnvironment,
       providersValueAtom: (() => state.providers) as never,
@@ -419,6 +418,7 @@ it("offers a copyable sign-in link when the browser blocks the pop-up", async ()
   using writeText = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValueOnce(new Error("Denied."));
+  using _execCommand = vi.spyOn(document, "execCommand").mockReturnValue(false);
   using copyFailed = vi.spyOn(console, "error").mockImplementation(() => {});
 
   await click("Set up Claude Code");

@@ -19,7 +19,7 @@ type ChatRightPanelProps = Omit<
   readonly sheet: boolean;
   readonly maximized: boolean;
   readonly layoutControls: ReactNode;
-  readonly widthStorageKey: string;
+  readonly widthStorageKey: string | undefined;
   readonly sheetOpen: boolean;
   readonly sheetContainer: HTMLElement | null | undefined;
   readonly sheetAnimationDurationMs: number;

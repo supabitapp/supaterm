@@ -384,6 +384,7 @@ export interface PullRequestProviderApi {
   readonly getRoutingIdentity?: (input: {
     readonly cwd: string;
     readonly host: string;
+    readonly repository?: string;
   }) => Effect.Effect<
     { readonly accountId: string; readonly viewer: string },
     PullRequestProviderError
@@ -415,9 +416,21 @@ export interface PullRequestProviderApi {
    */
   readonly servesHost?: (host: string) => boolean;
 
+  /**
+   * Which credential a repository is read with, for a host whose settings choose one per
+   * repository rather than once. Repositories with the same scope share a viewer and may share
+   * one batched read. Absent means one account for the whole host.
+   */
+  readonly credentialScope?: (input: {
+    readonly host: string;
+    readonly repository: string;
+  }) => Effect.Effect<string>;
+
+  /** `repository` picks the account for a host with a `credentialScope`. */
   readonly getViewer: (input: {
     readonly cwd: string;
     readonly host?: string;
+    readonly repository?: string;
   }) => Effect.Effect<string, PullRequestProviderError>;
 
   readonly listChangeRequests: (
@@ -439,7 +452,10 @@ export interface PullRequestProviderApi {
     },
   ) => Effect.Effect<ProviderChangeRequestPage, PullRequestProviderError>;
 
-  /** Newest `limit` rows total across repositories, under one cursor boundary. */
+  /**
+   * Newest `limit` rows total across repositories, under one cursor boundary. Every repository
+   * named reads as the same viewer, which grouping by `credentialScope` ensures.
+   */
   readonly listChangeRequestsAcross?: (input: {
     readonly cwd: string;
     readonly host: string;
@@ -454,6 +470,7 @@ export interface PullRequestProviderApi {
     readonly filters?: PullRequestListFilters | undefined;
   }) => Effect.Effect<ProviderBatchedChangeRequestPage, PullRequestProviderError>;
 
+  /** One call reads as one account, like `listChangeRequestsAcross`. */
   readonly listChangeRequestStats?: (input: {
     readonly cwd: string;
     readonly host: string;

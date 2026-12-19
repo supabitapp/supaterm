@@ -9,7 +9,7 @@ import {
   exitCodeBlockOnClosingFence,
   exitCodeBlockOnTrailingBlankLines,
   indentedNewlineInCodeBlock,
-} from "./composer-code-block";
+} from "@supaterm/client-runtime/composer-editor/code-block";
 import StarterKit from "@tiptap/starter-kit";
 
 import { buildTiptapContent } from "./composer-rich-text-doc";

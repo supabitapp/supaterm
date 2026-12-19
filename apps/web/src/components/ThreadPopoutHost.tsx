@@ -1,3 +1,5 @@
+import { APP_DISPLAY_NAME } from "~/branding";
+import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { T } from "gt-react";
 import { useEffect } from "react";

@@ -465,8 +465,10 @@ export function createPullRequestRouter(options?: PullRequestRouterOptions) {
           )
             return yield* visit(index + 1);
           // Route only to an environment signed in to the same account on this host.
+          // The repository picks the account on a host that signs in per repository owner.
           const alternateProbe = request(WS_METHODS.pullRequestsRoutingIdentity, {
             host: identity.host,
+            repository: ref.repository,
           }).pipe(
             Effect.timeout("2 seconds"),
             Effect.catchCause((cause) =>
@@ -477,7 +479,11 @@ export function createPullRequestRouter(options?: PullRequestRouterOptions) {
             .run(
               id,
               reads.has(tag)
-                ? shareMetadataRead(pendingIdentities, identity.host.toLowerCase(), alternateProbe)
+                ? shareMetadataRead(
+                    pendingIdentities,
+                    encodeKey([identity.host.toLowerCase(), ref.repository.toLowerCase()]),
+                    alternateProbe,
+                  )
                 : alternateProbe,
             )
             .pipe(

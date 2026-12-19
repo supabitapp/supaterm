@@ -5,7 +5,7 @@ import {
   type FileTreeIcons,
 } from "@pierre/trees";
 
-import { VIDEO_FILE_EXTENSIONS } from "@supaterm/shared/video";
+import { SUPATERM_FILE_ICON_SPRITE, SUPATERM_PIERRE_ICONS } from "@supaterm/shared/fileTreeIcons";
 import { fileIconPathForMimeType } from "@supaterm/shared/mediaPreview";
 
 import type { ContextChipAccentKind } from "~/lib/contextChipAccents";
@@ -114,7 +114,7 @@ export const SUPATERM_PIERRE_ICONS = {
   },
 } satisfies FileTreeIcons;
 
-const completeIconResolver = createFileTreeIconResolver(SUPATERM_PIERRE_ICONS);
+const completeIconResolver = createFileTreeIconResolver(icons);
 
 const LANGUAGE_EXTENSION_ALIASES: Record<string, string> = {
   bash: "sh",

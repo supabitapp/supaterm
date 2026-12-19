@@ -1,5 +1,10 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
+  type WorkEntryIconName,
+  toolGroupSummaryIconName,
+  workEntryIconName,
+} from "@supaterm/client-runtime/work-log/entry-icon";
+import {
   TimelineRowCtx,
   type WorkGroupViewedImage,
   type TimelineWorkEntry,

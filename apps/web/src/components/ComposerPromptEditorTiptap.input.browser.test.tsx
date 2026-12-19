@@ -1,5 +1,5 @@
 import type { ComposerFileAttachment } from "../composerDraftStore";
-import { formatInlineContextReference } from "../lib/composerContextReferences";
+import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { fileContextReference } from "../lib/composerContextRecords";
 import {
   reconcileAttachmentContextReferences,
@@ -10,7 +10,7 @@ import {
   clearAllComposerDraftHistory,
   forgetComposerDraftEditorState,
   getOrCreateComposerDraftPayloads,
-} from "./chat/composerDraftHistoryCache";
+} from "@supaterm/client-runtime/composer-editor/draft-history-cache";
 
 import { userEvent } from "vite-plus/test/browser";
 import { type ServerProviderSkill, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";

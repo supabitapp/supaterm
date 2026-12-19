@@ -96,7 +96,8 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.previousTurn` (`alt+arrowup`) / `thread.nextTurn` (`alt+arrowdown`): Jump to the previous or next prompt in the open thread, like the minimap arrows, when focus is outside a text field.
 - `pane.focus.1`–`pane.focus.4` (`mod+alt+1`–`mod+alt+4`) and `pane.close` (`mod+w`): Work when [threads are side by side](./thread-sidebar.md#open-threads-side-by-side).
 - `thread.approve`, `thread.decline`, `composer.submit`, `composer.toggleFastMode`, and `conversation.scroll*`: Unbound by default; a [Codex Micro](./codex-micro.md) uses them.
-- `thread.recent.next` (`ctrl+tab`) / `thread.recent.previous` (`ctrl+shift+tab`): Switches between recently used threads in this window. A quick press returns to the previous thread; hold Ctrl to see the list, press Tab to move, and release to open (Escape cancels). On by default in the desktop app only, because browsers reserve `Ctrl+Tab`; in a browser, bind another Ctrl shortcut. A binding without Ctrl switches straight to the previous thread.
+- On desktop, `Ctrl+Tab` (`thread.next`) and `Ctrl+Shift+Tab` (`thread.previous`) cycle through the sidebar in the same order as `mod+1` through `mod+9`. Browsers reserve these shortcuts for tabs.
+- To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved and platform shortcuts

@@ -5,6 +5,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
+  threadGroupIcons,
   threadGroups,
   resolveThreadGroupHeading,
   type ThreadGroupHeading,
@@ -1185,6 +1186,7 @@ function buildThreadListShelfLayout(
 
   const items: ThreadListItem[] = [];
   const groupHeadings: ThreadListGroupHeadingPlacement[] = [];
+  const groupIcons = threadGroupIcons(input.threads);
   const addRows = (
     shelf: ThreadListShelf,
     threads: ReadonlyArray<EnvironmentThreadShell>,
@@ -1213,6 +1215,7 @@ function buildThreadListShelfLayout(
       const { heading, selected } = resolveThreadGroupHeading({
         section: shelf,
         members,
+        groupIcons,
         toggledGroupKeys: input.toggledGroupKeys,
         selectedThreadKey,
         loadedGroups: loaded,
@@ -1226,7 +1229,10 @@ function buildThreadListShelfLayout(
         },
       });
       if (heading.collapsed && !selected) continue;
-      const outline = threadGroupDifferences(members);
+      const differences = threadGroupDifferences(members);
+      const icon = heading.group.icon;
+      const outline =
+        icon && icon.kind !== "emoji" ? { ...differences, color: icon.color } : differences;
       const shown = heading.collapsed && selected ? [selected] : members;
       for (const member of shown) {
         items.push({

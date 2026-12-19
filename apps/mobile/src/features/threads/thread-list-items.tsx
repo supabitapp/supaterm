@@ -81,6 +81,7 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { ProviderInstanceIcon, providerInstanceNameLabel } from "../../components/ProviderIcon";
 import { useNowAfter } from "../../lib/clock";
@@ -113,7 +114,6 @@ import {
   addThreadToNewGroup,
   joinThreadGroup,
   removeThreadFromGroup,
-  renameThreadGroup,
   ungroupThreadGroup,
 } from "./threadGroupActions";
 import { resolveThreadPreviousProviders } from "@supaterm/client-runtime/state/models";
@@ -615,7 +615,7 @@ function ThreadGroupRail(props: {
   );
 }
 
-const GROUP_MENU_ACTION_IDS = { rename: "group:rename", ungroup: "group:ungroup" } as const;
+const GROUP_MENU_ACTION_IDS = { edit: "group:edit", ungroup: "group:ungroup" } as const;
 
 export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
@@ -627,6 +627,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const m = useMessages();
   const gt = useGT();
   const { heading } = props;
+  const navigation = useNavigation();
   const { fontScale } = useWindowDimensions();
   const projectIconSize = useScaledTextRole("body").fontSize * 1.25 * fontScale;
   const sidebarPane = props.pane === "sidebar";
@@ -644,8 +645,8 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const menuActions: MenuAction[] = [
     {
-      id: GROUP_MENU_ACTION_IDS.rename,
-      title: gt`Rename group`,
+      id: GROUP_MENU_ACTION_IDS.edit,
+      title: gt`Edit group`,
       image: "pencil",
       attributes: { disabled: !props.canEdit },
     },
@@ -658,7 +659,8 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   ];
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
     if (!props.canEdit) return;
-    if (nativeEvent.event === GROUP_MENU_ACTION_IDS.rename) renameThreadGroup(heading.group, m);
+    if (nativeEvent.event === GROUP_MENU_ACTION_IDS.edit)
+      navigation.navigate("ThreadGroupEdit", heading.group);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
   };
   const accessibilityLabel = [
@@ -684,6 +686,13 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
         ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
       }}
     >
+      {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
+        <ThreadGroupTint
+          color={heading.group.icon.color}
+          heading
+          end={heading.collapsed && !heading.active}
+        />
+      ) : null}
       <Menu
         accessibilityLabel={accessibilityLabel}
         actions={menuActions}
@@ -711,6 +720,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
               style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
             />
           </View>
+          {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-supaterm-medium",
@@ -1723,8 +1733,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       if (nativeEvent.event === "group:remove") removeThreadFromGroup(thread);
       if (nativeEvent.event.startsWith("group:join:")) {
         const id = nativeEvent.event.slice("group:join:".length);
-        const group = props.threadGroups?.find((candidate) => candidate.id === id);
-        if (group) joinThreadGroup(thread, group);
+        joinThreadGroup(thread, id, m);
       }
       if (nativeEvent.event === "mark-done") handleMarkDone();
       if (nativeEvent.event === "reopen") handleReopen();
@@ -1810,7 +1819,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       setCustomSnoozeOpen,
       snoozePresets,
       props.snoozePresets,
-      props.threadGroups,
+
       gt,
       m,
     ],
@@ -2193,6 +2202,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={cardStyle}
       >
+        {props.outline?.color ? (
+          <ThreadGroupTint color={props.outline.color} end={props.groupEnd === true} />
+        ) : null}
         {grouped ? (
           <ThreadGroupRail
             end={props.groupEnd === true}
