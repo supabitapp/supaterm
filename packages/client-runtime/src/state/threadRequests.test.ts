@@ -267,12 +267,25 @@ describe("pending v2 questions", () => {
       },
     };
     const active = { ...projection, runtimeRequests: [supported] };
-    expect(derivePendingThreadRequests(active).userInputs[0]?.dismissible).toBe(true);
+    expect(
+      derivePendingThreadRequests({
+        ...projection,
+        runtimeRequests: [{ ...supported, questionExpiry: undefined }],
+      }).userInputs[0],
+    ).toMatchObject({
+      dismissible: false,
+      pausesOnInteraction: true,
+      autoDismissAt: "2026-06-20T00:02:00.000Z",
+    });
+    expect(derivePendingThreadRequests(active).userInputs[0]).toMatchObject({
+      dismissible: true,
+      pausesOnInteraction: true,
+    });
     expect(
       derivePendingThreadRequests({
         ...projection,
         runtimeRequests: [{ ...request, questionExpiry: "turnEnd" }],
-      }).userInputs[0]?.expiresAtTurnEnd,
+      }).userInputs[0]?.pausesOnInteraction,
     ).toBe(true);
     expect(derivePendingThreadRequests(active).userInputs[0]?.autoDismissAt).toBe(
       "2026-06-20T00:02:00.000Z",
@@ -281,8 +294,8 @@ describe("pending v2 questions", () => {
       derivePendingThreadRequests({
         ...active,
         runtimeRequests: [{ ...supported, autoDismissPaused: true }],
-      }).userInputs[0]?.autoDismissAt,
-    ).toBeNull();
+      }).userInputs[0],
+    ).toMatchObject({ autoDismissAt: null, pausesOnInteraction: false });
   });
   it("keeps message responses available after the originating runtime exits", () => {
     expect(projection.providerSessions).toEqual([]);

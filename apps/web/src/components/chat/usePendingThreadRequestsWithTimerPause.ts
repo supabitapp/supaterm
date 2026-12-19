@@ -43,8 +43,7 @@ function makeQuestionTimerPause(input: {
   return () => {
     const { environmentId, activeThreadId, activePendingUserInput } = input;
     if (
-      !activePendingUserInput ||
-      (activePendingUserInput.autoDismissAt == null && !activePendingUserInput.expiresAtTurnEnd) ||
+      !activePendingUserInput?.pausesOnInteraction ||
       !activeThreadId ||
       !input.canPauseUserInputAutoDismiss
     )

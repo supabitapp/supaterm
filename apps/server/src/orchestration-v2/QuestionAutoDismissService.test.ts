@@ -128,6 +128,15 @@ it.effect("expires only timed live questions and lets users skip untimed questio
       },
     });
     const blocking = yield* seedRequest("blocking", { questionExpiry: "never" });
+    yield* orchestrator.dispatch({
+      type: "thread.user-input.auto-dismiss.pause",
+      commandId: CommandId.make("legacy-client-pause"),
+      ...blocking,
+    });
+    assert.isUndefined(
+      (yield* projections.getRuntimeRequest(blocking.threadId, blocking.requestId))
+        ?.autoDismissPaused,
+    );
     const asyncQuestion = yield* seedRequest("async", {
       questionExpiry: "turnEnd",
       responseCapability: { type: "message" },

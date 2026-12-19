@@ -10882,26 +10882,21 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             completedAt: null,
           };
           const message = input.context.input.message;
-          const timeout = adapterOptions.settings.unattendedQuestionTimeout;
-          const timed =
-            timeout !== undefined &&
+          const timeout = adapterOptions.settings.unattendedQuestionTimeout ?? "never";
+          const questionExpiry =
             timeout !== "never" &&
-            (message.scheduledTaskId !== undefined || message.createdBy === "agent");
+            (message.scheduledTaskId !== undefined || message.createdBy === "agent")
+              ? {
+                  atMs: DateTime.toEpochMillis(
+                    DateTime.add(createdAt, { minutes: Number(timeout) }),
+                  ),
+                }
+              : "never";
           const request: OrchestrationV2RuntimeRequest = {
             id: requestId,
             nodeId,
             providerTurnId: input.context.providerTurnId,
-            ...(input.requestKind === "user_input"
-              ? {
-                  questionExpiry: timed
-                    ? {
-                        atMs: DateTime.toEpochMillis(
-                          DateTime.add(createdAt, { minutes: Number(timeout) }),
-                        ),
-                      }
-                    : "never",
-                }
-              : {}),
+            ...(input.requestKind === "user_input" ? { questionExpiry } : {}),
             nativeRequestRef: {
               driver: CLAUDE_PROVIDER,
               nativeId: input.nativeRequestId,

@@ -21,6 +21,7 @@ import {
   IsoDateTime,
   MessageId,
   NodeId,
+  ForwardCompatibleOptional,
   ForwardCompatibleUnion,
   ForwardCompatibleUnionArray,
   hasUnknownUnionTag,
@@ -1677,7 +1678,7 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
   ]),
   createdAt: Schema.DateTimeUtc,
   resolvedAt: Schema.NullOr(Schema.DateTimeUtc),
-  questionExpiry: Schema.optionalKey(
+  questionExpiry: ForwardCompatibleOptional(
     Schema.Union([Schema.Literals(["never", "turnEnd"]), Schema.Struct({ atMs: Schema.Int })]),
   ),
   autoDismissPaused: Schema.optionalKey(Schema.Boolean),
