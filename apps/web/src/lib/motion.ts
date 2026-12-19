@@ -1,6 +1,5 @@
-/** WAAPI twins of the `--ease-drawer` theme token in index.css and Tailwind's `--ease-in`. */
+/** WAAPI twin of the `--ease-drawer` theme token in index.css. */
 export const EASE_DRAWER = "cubic-bezier(0.32, 0.72, 0, 1)";
-export const EASE_IN = "cubic-bezier(0.4, 0, 1, 1)";
 
 export const FADE_IN_ON_MOUNT =
   "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none";
