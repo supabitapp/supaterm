@@ -1,5 +1,5 @@
 /** The light B casts on what it sits on: its silhouette in `hot` and `warm`, blurred and summed. */
-export interface BoltAura {
+interface BoltAura {
   readonly hot: string;
   readonly warm: string;
 }

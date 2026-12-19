@@ -27,7 +27,7 @@ export const MacSigningConfig = Config.all({
   })),
 );
 
-export function codesignArgs(identity: string, target: string, extra: ReadonlyArray<string> = []) {
+export function codesignArgs(identity: string, target: string, extra: ReadonlyArray<string>) {
   return [
     "--force",
     "--sign",

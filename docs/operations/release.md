@@ -105,8 +105,8 @@ reruns can bypass a hold.
 Clear a variable to resume its automation. Other nonempty values for `IOS_RELEASE_MODE` also
 pause production iOS publication. Android continues in Mobile Production and Mobile Preview
 while the iOS controls are active. For a Mac verification run during a hold, dispatch **Release**
-with `channel=preview` and `verify_only=true`. This stores signed builds, including the installer,
-as Actions artifacts without creating a GitHub release.
+with `channel=preview` and `verify_only=true`. This stores signed builds as Actions
+artifacts without creating a GitHub release.
 
 Each signing variable defaults to SUPABIT (`9ZLSJ2GN2B`). Set the relevant variable to
 SUPATERM LIMITED (`48P5P2982K`) only when that path is ready. Grant the GitHub `release`

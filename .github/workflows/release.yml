@@ -97,7 +97,7 @@ jobs:
 
             const { resolveAppleTeamId } = require('./.github/scripts/apple-team.cjs');
             if (releaseChannel !== 'preview' && resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID) !== resolveAppleTeamId()) {
-              throw new Error('The Mac installer and updater still require the original signing team. Use a preview for signing verification.');
+              throw new Error('Downloaded Mac installers and updaters still require the original signing team. Use a preview for signing verification.');
             }
             await assertReleaseSource({ github, context, releaseChannel });
 
