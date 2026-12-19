@@ -6485,7 +6485,6 @@
   "b5563a7c54d190f7": "Impossible de gérer les skills. Vérifiez la connexion et les autorisations du dossier du fournisseur, puis réessayez.",
   "b33b2d8dd1439703": "Cette connexion n’a pas l’autorisation de gérer les skills du fournisseur.",
   "513da4c9528ceabe": "Aucun fournisseur ne prend en charge l’installation native des skills.",
-  "d5595e3fc72408ca": ["Non pris en charge : ", ["providers"], "."],
   "a400c4040bb2a105": "Approbation",
   "84f46bbfb6d142e3": "Réponse",
   "81637e5d81ca080e": "Connexion",

@@ -8820,7 +8820,6 @@
   "b5563a7c54d190f7": "Impossible de gérer les skills. Vérifiez la connexion et les autorisations du dossier du fournisseur, puis réessayez.",
   "b33b2d8dd1439703": "Cette connexion n’a pas l’autorisation de gérer les skills du fournisseur.",
   "513da4c9528ceabe": "Aucun fournisseur ne prend en charge l’installation native des skills.",
-  "d5595e3fc72408ca": ["Non pris en charge : ", ["providers"], "."],
   "be48163601ab4072": "Ce terminal ne peut pas exécuter de scripts multilignes. Copiez plutôt le script.",
   "328f309eec767a3e": "Le terminal s’est fermé avant l’exécution du script.",
   "cbb0ab0547a749c5": "Lecture seule",

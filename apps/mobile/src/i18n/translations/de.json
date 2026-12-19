@@ -6501,7 +6501,6 @@
   "b5563a7c54d190f7": "Skills konnten nicht verwaltet werden. Prüfe die Verbindung und die Berechtigungen des Anbieterordners und versuche es erneut.",
   "b33b2d8dd1439703": "Diese Verbindung hat keine Berechtigung, Anbieter-Skills zu verwalten.",
   "513da4c9528ceabe": "Kein Anbieter unterstützt die native Installation von Skills.",
-  "d5595e3fc72408ca": ["Nicht unterstützt: ", ["providers"], "."],
   "a400c4040bb2a105": "Genehmigung",
   "84f46bbfb6d142e3": "Eingabe",
   "81637e5d81ca080e": "Verbindung wird hergestellt",

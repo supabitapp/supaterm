@@ -6450,7 +6450,6 @@
   "b5563a7c54d190f7": "Não foi possível gerenciar as skills. Verifique a conexão e as permissões da pasta do provedor e tente novamente.",
   "b33b2d8dd1439703": "Esta conexão não tem permissão para gerenciar as skills do provedor.",
   "513da4c9528ceabe": "Nenhum provedor oferece suporte à instalação nativa de skills.",
-  "d5595e3fc72408ca": ["Não compatível: ", ["providers"], "."],
   "a400c4040bb2a105": "Aprovação",
   "84f46bbfb6d142e3": "Resposta",
   "81637e5d81ca080e": "Conectando",
