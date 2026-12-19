@@ -268,7 +268,7 @@ function LinkedEnvironmentRow({
         <span>{messages(accessConfig[link.access].label)}</span>
         <span
           className={cn(
-            "flex items-center gap-1.5 [&>*]:shrink-0",
+            "grid grid-cols-[auto_1fr] items-center gap-1.5",
             attention && healthTone(health),
           )}
         >
@@ -282,17 +282,19 @@ function LinkedEnvironmentRow({
             label={forgetLabel}
             render={
               <Button
-                size="icon-sm"
+                size="xs"
                 variant="ghost-destructive"
                 aria-label={forgetLabel}
+                aria-busy={busy}
                 disabled={busy}
                 onClick={() => void forget()}
               >
-                {busy ? (
-                  <Spinner aria-label={gt`Forgetting…`} />
-                ) : (
-                  <UnlinkIcon aria-hidden className="size-4" />
-                )}
+                <span className="hidden @2xl/links:pointer-fine:inline-flex">
+                  {busy ? <Spinner aria-hidden /> : <UnlinkIcon aria-hidden className="size-4" />}
+                </span>
+                <span className="@2xl/links:pointer-fine:hidden">
+                  {busy ? gt`Forgetting…` : gt`Forget`}
+                </span>
               </Button>
             }
           />
