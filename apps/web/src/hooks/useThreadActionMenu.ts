@@ -3,6 +3,7 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
+import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -86,9 +87,10 @@ export function useThreadActionMenu(input: {
   readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
   readonly onStartRename: (threadRef: ScopedThreadRef) => void;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  readonly canShareWithGuest: boolean;
 }) {
   const m = useMessages();
-  const { threadRef, onStartRename, onFind } = input;
+  const { threadRef, onStartRename, onFind, canShareWithGuest } = input;
   const fromPopout = useOwnerWindow() !== window;
   const router = useRouter();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -286,6 +288,9 @@ export function useThreadActionMenu(input: {
       case "continue-elsewhere":
         openThreadHandoffDialog(threadRef);
         return;
+      case "share-guest":
+        openGuestShareDialog(threadRef);
+        return;
       case "mark-unread":
         markThreadUnread(threadRef);
         return;
@@ -416,6 +421,7 @@ export function useThreadActionMenu(input: {
           runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
           hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
           snoozePresets,
+          canShareWithGuest,
           canMoveWorkspace: canMoveThreadWorkspace(thread),
           canContinueElsewhere:
             threadCanStartHandoff(thread.handoff) && readCanMoveThreads(thread.environmentId),

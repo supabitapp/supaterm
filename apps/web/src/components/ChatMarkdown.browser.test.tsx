@@ -20,6 +20,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { setMarkdownTaskChecked } from "@supaterm/shared/markdownTaskList";
 import { getSyntaxHighlighterPromise } from "../lib/syntaxHighlighting";
+import { HostImageUrlContext } from "./chat/hostImageUrl";
 import { MarkdownFindContext } from "./chat/markdownFindContext";
 import { useThreadFindHighlights } from "./chat/threadFindHighlights";
 
@@ -390,6 +391,22 @@ describe("ChatMarkdown raw HTML code block", () => {
     await screen.getByRole("button", { name: "Copy code" }).click();
     expect(write).toHaveBeenCalledWith("npm install\nnpm test");
   });
+});
+
+it("loads a host image through the page's own route when there is no environment", async () => {
+  setup();
+  const pixel =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  const hostImageUrl = vi.fn((_path: string) => pixel);
+  await using screen = await render(
+    <HostImageUrlContext value={hostImageUrl}>
+      <ChatMarkdown cwd={undefined} text="![Shot](</work/my shot.png>)" />
+    </HostImageUrlContext>,
+  );
+  await expect.element(screen.getByAltText("Shot")).toHaveAttribute("src", pixel);
+  expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
+    new Set(["/work/my shot.png"]),
+  );
 });
 
 describe("ChatMarkdown favicon privacy", () => {

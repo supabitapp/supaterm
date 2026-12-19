@@ -8,9 +8,11 @@ import {
   ThreadHistoryController,
 } from "@supaterm/client-runtime/state/threads";
 import { PullRequestDiffLoader } from "@supaterm/client-runtime/state/pull-requests";
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
+import { isGuestPage } from "../guestPage";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
 import * as Runtime from "../lib/runtime";
@@ -76,7 +78,20 @@ const layerConnection = BackgroundActivityReporter.layer.pipe(
   Layer.provideMerge(layerProvidedClientConnection),
 );
 
+/**
+ * A guest has no session here. Building the connection would open the page origin's environment
+ * with whatever cookie this browser holds, plus every environment saved in it, so on the guest
+ * page the runtime fails to build and every atom on it keeps its empty value.
+ */
+const layerForPage = Layer.unwrap(
+  Effect.suspend((): Effect.Effect<typeof layerConnection> =>
+    isGuestPage()
+      ? Effect.die(new Error("The guest page has no environment connection."))
+      : Effect.succeed(layerConnection),
+  ),
+);
+
 export const connectionAtomRuntime: Atom.AtomRuntime<
   Layer.Success<ConnectionLayerSource>,
   Layer.Error<ConnectionLayerSource>
-> = Atom.runtime(layerConnection);
+> = Atom.runtime(layerForPage);

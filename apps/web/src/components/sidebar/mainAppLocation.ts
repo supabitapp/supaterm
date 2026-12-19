@@ -1,5 +1,6 @@
 import { useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
 
+import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
@@ -22,7 +23,11 @@ export function isSidebarUtilityPage(pathname: string) {
 // Pages the root route always renders without the app shell, so they are never
 // a page to return to. Other paths seen before auth or on a prompt-link landing
 // are still recorded; they are real app URLs, so returning to one is harmless.
-const SHELL_LESS_PATHS = new Set(["/pair", "/connect-agent"]);
+const SHELL_LESS_PATHS = new Set(["/pair", "/connect-agent", GUEST_PAGE_PATH]);
+
+export function isShellLessPage(pathname: string) {
+  return SHELL_LESS_PATHS.has(pathname);
+}
 
 const isImporterPage = (pathname: string) => /^\/welcome\/?$/.test(pathname);
 
@@ -69,7 +74,7 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
   appModalReturnLocations = [];
   const record = () => {
     const { pathname } = router.state.location;
-    if (SHELL_LESS_PATHS.has(pathname)) return;
+    if (isShellLessPage(pathname)) return;
     const historyIndex = router.state.location.state.__TSR_index;
     // A page at or after this entry was replaced or left by going back, so it is no longer
     // under the current entry.

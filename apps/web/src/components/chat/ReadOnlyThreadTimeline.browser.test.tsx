@@ -62,11 +62,13 @@ describe("ReadOnlyThreadTimeline", () => {
             ],
           }}
           historyControls={undefined}
-          turnItemSource={() => NO_DETAIL}
+          turnItemSource={{ detail: () => NO_DETAIL }}
+          attachmentUrls={() => new Map()}
           onImageExpand={() => {}}
+          onFileOpen={() => {}}
           renderHtmlRender={() => null}
         >
-          {null}
+          {() => null}
         </ReadOnlyThreadTimeline>
       </div>,
     );

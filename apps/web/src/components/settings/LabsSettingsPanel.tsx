@@ -4,7 +4,11 @@ import {
 } from "@supaterm/contracts";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  managedCapabilityDenial,
+} from "@supaterm/client-runtime/contract-labels";
+import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
 import { ArrowRightIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -50,6 +54,7 @@ export function LabsSettingsPanel() {
   const showBackgroundCompaction = supported("backgroundCompaction");
   const showSimlock = supported("simlockDeviceHosts");
   const showGateway = supported("agentMcpServerUpdates");
+  const showGuestLinks = connectedEnvironments.length > 0;
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
@@ -139,6 +144,7 @@ export function LabsSettingsPanel() {
             }
           />
         ) : null}
+        {showGuestLinks ? <GuestLinksRow /> : null}
       </SettingsSection>
       {showGateway || showSimlock ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
@@ -330,6 +336,38 @@ function WorkflowSkippedRunsRow() {
             </NumberFieldGroup>
           </NumberField>
         </div>
+      }
+    />
+  );
+}
+
+function GuestLinksRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  const messages = useMessages();
+  const { connectedEnvironments } = useSettingsScope();
+  // Guests arrive through Tailscale HTTPS, so a policy that turns remote clients off turns this off too.
+  const remoteClientsDenial = firstManagedDenial(
+    connectedEnvironments.map((environment) => environment.serverConfig?.managedPolicy),
+    (policy) => managedCapabilityDenial(policy, "remoteClients", messages),
+  );
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("guest-links")}
+      settingKeys={["guestSharingEnabled"]}
+      // Turning guest links off still works without remote clients.
+      managed={settings.guestSharingEnabled ? undefined : remoteClientsDenial}
+      description={gt`Share a thread with a guest who watches it live in a browser. Their messages wait for you or go straight to the agent, as you choose. Needs Tailscale HTTPS, which you turn on in Settings → Connections. Turning it off pauses every guest link.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["guestSharingEnabled"]}
+          checked={settings.guestSharingEnabled}
+          onCheckedChange={(checked) => updateSettings({ guestSharingEnabled: Boolean(checked) })}
+          aria-label={gt`Guest links`}
+        />
       }
     />
   );

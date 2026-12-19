@@ -23,6 +23,7 @@ import { CustomSnoozeDialogHost } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
+import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { DevReplayHost } from "../components/DevReplayHost";
@@ -35,6 +36,7 @@ import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepA
 import { getCodexMicroBridge } from "../components/codexMicro/codexMicroBridge";
 import { SidePulseCoordinator } from "../components/sidePulse/SidePulseCoordinator";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
+import { isShellLessPage } from "../components/sidebar/mainAppLocation";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
@@ -47,6 +49,7 @@ import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
+import { GUEST_PAGE_PATH } from "../guestPage";
 import { hasHostedPairingRequest } from "../hostedPairing";
 import { isRelayCompanion } from "../lib/relayCompanion";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
@@ -74,6 +77,16 @@ let hostedPairingPageOpened = false;
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     if (location.pathname !== "/pair") hostedPairingPageOpened = false;
+    // Guest links open on the owner's Tailscale HTTPS host in a browser with no Supaterm session,
+    // and must not trigger pairing or an environment connection.
+    if (location.pathname === GUEST_PAGE_PATH) {
+      return {
+        authGateState: {
+          status: "guest",
+        } as const,
+      };
+    }
+
     if (
       location.pathname === "/pair" &&
       (hostedPairingPageOpened || hasHostedPairingRequest(new URL(window.location.href)))
@@ -166,9 +179,7 @@ function RootRouteBranch() {
   const [returningFromWelcome, setReturningFromWelcome] = useState(isWelcome);
   if (isWelcome && !returningFromWelcome) setReturningFromWelcome(true);
 
-  if (pathname === "/pair" || pathname === "/connect-agent") {
-    return <Outlet />;
-  }
+  if (isShellLessPage(pathname)) return <Outlet />;
 
   if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
     return <Outlet />;
@@ -191,6 +202,7 @@ function RootRouteBranch() {
       <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
+      <GuestShareDialogHost />
       <ProjectCloneToastCoordinator />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

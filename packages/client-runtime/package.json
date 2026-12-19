@@ -368,6 +368,10 @@
       "types": "./src/state/models.ts",
       "default": "./src/state/models.ts"
     },
+    "./state/thread-stream": {
+      "types": "./src/state/threadStream.ts",
+      "default": "./src/state/threadStream.ts"
+    },
     "./state/thread-timing": {
       "types": "./src/state/threadTiming.ts",
       "default": "./src/state/threadTiming.ts"

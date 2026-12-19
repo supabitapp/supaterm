@@ -7,33 +7,47 @@ import {
   deriveThreadStructureRuntime,
 } from "@supaterm/client-runtime/state/thread-execution";
 import { createVisibleTurnItemsProjector } from "@supaterm/client-runtime/state/thread-requests";
-import { EnvironmentId, type OrchestrationV2ThreadProjection } from "@supaterm/contracts";
+import {
+  EnvironmentId,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2ThreadProjection,
+  type RunId,
+} from "@supaterm/contracts";
 import { useLocale } from "gt-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { useTheme } from "~/hooks/useTheme";
-import { createTimelineEntriesProjector, derivePhase } from "~/session-logic";
-import type { TurnItemDetailSource } from "~/state/queries";
+import { createTimelineEntriesProjector, derivePhase, type PendingApproval } from "~/session-logic";
+import type { ChatFileAttachment } from "~/types";
 
 import { deriveTimelineWorking } from "../ChatView.logic";
 import type { ChatComposerHandle } from "./ChatComposer";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { MessagesTimeline, type MessagesTimelineHistoryControls } from "./MessagesTimeline";
 import { ScrollToEndPill } from "./ScrollToEndPill";
-import type { TimelineRow } from "./timelineRowContext";
+import type { TimelineRow, TimelineRowSharedState, TurnItemSource } from "./timelineRowContext";
 import { useTimelineFollow } from "./useTimelineFollow";
 
 // The timeline needs an environment id to key its rows. No environment answers to this one, so a
 // row that would ask the thread's environment for something gets nothing.
-const NO_ENVIRONMENT_ID = EnvironmentId.make("linked-thread");
+const NO_ENVIRONMENT_ID = EnvironmentId.make("guest");
 const NO_TURN_DIFFS: ReadonlyArray<never> = [];
 const NO_ANCHORED_MESSAGES: ReadonlyArray<never> = [];
 const ignore = () => {};
 
+/** The approvals a viewer of a read-only timeline may answer, and how its answers go out. */
+interface ReadOnlyTimelineApprovals {
+  /** Keep the array's identity while its approvals are unchanged: every row reads it. */
+  readonly pending: ReadonlyArray<PendingApproval>;
+  readonly respondingRequestIds: TimelineRowSharedState["respondingRequestIds"];
+  readonly errors: NonNullable<TimelineRowSharedState["approvalErrors"]>;
+  readonly onRespond: NonNullable<TimelineRowSharedState["onRespondToApproval"]>;
+}
+
 /**
  * A thread's own timeline, built from its projection alone and read-only: every action that would
- * reach the thread's environment (fork, revert, reply, pins, diffs, files, other threads, shell,
- * approvals) is left out, so its control does not render.
+ * reach the thread's environment (fork, revert, reply, pins, diffs, files, other threads, shell)
+ * is left out, so its control does not render. `approvals` alone adds one back for its caller.
  */
 export function ReadOnlyThreadTimeline(props: {
   /** Keys the list. It holds no ":" so the timeline finds no environment thread behind it. */
@@ -41,13 +55,25 @@ export function ReadOnlyThreadTimeline(props: {
   readonly projection: OrchestrationV2ThreadProjection;
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
   /** Where expanded rows read an item's detail. */
-  readonly turnItemSource: TurnItemDetailSource;
+  readonly turnItemSource: TurnItemSource;
+  /** Preview URLs for the messages' attachments, keyed by attachment id. */
+  readonly attachmentUrls: (
+    items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  ) => ReadonlyMap<string, string>;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
+  readonly onFileOpen: (file: ChatFileAttachment) => void;
   readonly renderHtmlRender: (row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode;
+  readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
+  /** Unset, a pending approval shows as a plain row with no buttons. */
+  readonly approvals?: ReadOnlyTimelineApprovals | undefined;
   /** What stands below the timeline, where the composer would. */
-  readonly children: ReactNode;
+  readonly children: (controls: {
+    readonly scrollToEnd: () => void;
+    /** The run a stop would interrupt, or null while the thread has none. */
+    readonly activeRunId: RunId | null;
+  }) => ReactNode;
 }) {
-  const { threadKey, projection } = props;
+  const { threadKey, projection, approvals } = props;
   const listRef = useRef<LegendListRef | null>(null);
   const composerRef = useRef<ChatComposerHandle | null>(null);
   const { resolvedTheme } = useTheme();
@@ -55,11 +81,13 @@ export function ReadOnlyThreadTimeline(props: {
   const [projectVisibleTurnItems] = useState(() => createVisibleTurnItemsProjector());
   const locale = useLocale();
   const [projectTimelineEntries] = useState(createTimelineEntriesProjector);
+  const items = projectVisibleTurnItems(projection);
   const entries = projectTimelineEntries(
     {
       locale,
-      visibleTurnItems: projectVisibleTurnItems(projection),
+      visibleTurnItems: items,
       anchoredMessages: NO_ANCHORED_MESSAGES,
+      attachmentUrlById: props.attachmentUrls(items),
       attempts: projection.attempts,
       nodes: projection.nodes,
     },
@@ -109,6 +137,8 @@ export function ReadOnlyThreadTimeline(props: {
           onRevertToTurnCount={ignore}
           isRevertingCheckpoint={false}
           onImageExpand={props.onImageExpand}
+          onFileOpen={props.onFileOpen}
+          onFileDownload={props.onFileOpen}
           renderHtmlRender={props.renderHtmlRender}
           turnItemSource={props.turnItemSource}
           historyControls={props.historyControls}
@@ -127,6 +157,16 @@ export function ReadOnlyThreadTimeline(props: {
           onViewportAttach={follow.attachTimelineViewport}
           onFooterGrow={follow.onTimelineFooterGrowStable}
           onJumpToPinnedMessage={ignore}
+          footer={props.renderFooter?.(items) ?? null}
+          {...(approvals === undefined
+            ? {}
+            : {
+                pendingApprovals: approvals.pending,
+                respondingRequestIds: approvals.respondingRequestIds,
+                approvalErrors: approvals.errors,
+                onRespondToApproval: approvals.onRespond,
+                canOperateThread: true,
+              })}
         />
         <ScrollToEndPill
           show={follow.showScrollToBottom}
@@ -136,7 +176,10 @@ export function ReadOnlyThreadTimeline(props: {
           onScrollToEnd={() => follow.scrollToEnd(true)}
         />
       </div>
-      {props.children}
+      {props.children({
+        scrollToEnd: () => follow.scrollToEnd(true),
+        activeRunId: runningRunId,
+      })}
     </SideThreadsOpenContext>
   );
 }

@@ -5,9 +5,12 @@ import {
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   GUEST_SHARE_PARAM,
   GuestStreamEvent,
+  guestRequestAction,
   isProviderSendTurnSupportedImageMimeType,
   type GuestMessageId,
   type GuestShareView,
+  type NodeId,
+  type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadHistoryPage,
@@ -18,6 +21,13 @@ import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import {
+  derivePendingApprovals,
+  derivePendingUserInputs,
+  type PendingApproval,
+  type PendingUserInput,
+} from "~/session-logic";
+import { derivePendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
+import {
   applyThreadHistoryPage,
   applyThreadStreamItem,
   initialThreadStreamState,
@@ -25,6 +35,9 @@ import {
 } from "@supaterm/client-runtime/state/thread-stream";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { shallow } from "zustand/vanilla/shallow";
+
+import { oneTimeApprovalOptions } from "../chat/approvalOptions";
 
 export interface GuestStreamState extends ThreadStreamState {
   readonly view: GuestShareView | null;
@@ -157,6 +170,61 @@ export function applyGuestStreamEvent(
     case "ended":
       return { ...state, ended: true };
   }
+}
+
+/** The requests the agent waits on that a guest whose link lets it send may answer. */
+interface GuestRequests {
+  /** Oldest first, each with Decline and Approve as its only options. */
+  readonly approvals: ReadonlyArray<PendingApproval>;
+  /** The oldest set of questions; the next one shows once this one is answered. */
+  readonly question: PendingUserInput | null;
+}
+
+export const NO_GUEST_REQUESTS: GuestRequests = { approvals: [], question: null };
+
+/**
+ * Projects the requests `guestRequestAction` gives the guest, the rule the server answers by. The
+ * result keeps its identity until one of those requests changes: every timeline row reads the
+ * approvals, and the projection is a new object on each streamed event.
+ */
+export function createGuestRequestsProjector() {
+  let previous: {
+    readonly inputs: ReadonlyArray<unknown>;
+    readonly result: GuestRequests;
+  } | null = null;
+  return (
+    projection: Pick<OrchestrationV2ThreadProjection, "runtimeRequests" | "nodes" | "turnItems">,
+    locale: string,
+    resolve: MessageResolver,
+  ): GuestRequests => {
+    let nodes: ReadonlyMap<NodeId, OrchestrationV2ExecutionNode> | null = null;
+    const nodeOf = (nodeId: NodeId) => {
+      nodes ??= new Map(projection.nodes.map((node) => [node.id, node]));
+      return nodes.get(nodeId);
+    };
+    const runtimeRequests = projection.runtimeRequests.filter(
+      (request) => guestRequestAction(request, nodeOf) !== null,
+    );
+    if (runtimeRequests.length === 0) return NO_GUEST_REQUESTS;
+    const requestIds = new Set<string>(runtimeRequests.map((request) => request.id));
+    const turnItems = projection.turnItems.filter(
+      (item) =>
+        (item.type === "approval_request" || item.type === "user_input_request") &&
+        requestIds.has(item.requestId),
+    );
+    const inputs = [locale, ...runtimeRequests, ...turnItems];
+    if (previous !== null && shallow(previous.inputs, inputs)) return previous.result;
+    const pending = derivePendingThreadRequests({ runtimeRequests, turnItems });
+    const result: GuestRequests = {
+      approvals: derivePendingApprovals(pending.approvals).map((approval) => ({
+        ...approval,
+        options: oneTimeApprovalOptions(approval.options, resolve),
+      })),
+      question: derivePendingUserInputs(pending.userInputs)[0] ?? null,
+    };
+    previous = { inputs, result };
+    return result;
+  };
 }
 
 /**

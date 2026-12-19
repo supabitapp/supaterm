@@ -27,13 +27,19 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }: {
   approval: PendingApproval;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
-    use(TimelineRowCtx);
+  const {
+    respondingRequestIds,
+    approvalErrors,
+    canOperateThread,
+    onRespondToApproval,
+    activeThreadEnvironmentId,
+  } = use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
+  const error = approvalErrors?.get(approval.requestId);
   return (
     <div
       role="group"
@@ -76,6 +82,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       {canRespond ? (
         onRespondToApproval ? (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {error === undefined ? null : (
+              <p role="alert" className="min-w-0 flex-1 text-destructive wrap-anywhere">
+                {error}
+              </p>
+            )}
             <ComposerPendingApprovalActions
               environmentId={activeThreadEnvironmentId}
               requestId={approval.requestId}

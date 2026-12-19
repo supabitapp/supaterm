@@ -48,7 +48,9 @@ function isOpenWork(thread: EnvironmentThreadShell, now: string): boolean {
 
 function attentionRank(thread: EnvironmentThreadShell): number {
   const status = resolveSidebarThreadStatus(thread);
-  if (status === "approval" || status === "input" || status === "action") return 0;
+  if (status === "approval" || status === "input" || status === "action" || status === "request") {
+    return 0;
+  }
   if (hasUnseenCompletion(thread)) return 1;
   if (status === "preparing" || status === "working") return 2;
   return 3;
@@ -122,6 +124,7 @@ function codexMicroSlotStatus(
       return "awaiting-approval";
     case "input":
     case "action":
+    case "request":
     case "limited":
       return "awaiting-response";
     case "preparing":

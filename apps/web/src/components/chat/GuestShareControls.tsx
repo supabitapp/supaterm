@@ -3,16 +3,19 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
   type GuestMessageId,
+  type GuestShareAccess,
+  guestShareAccess,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
-import { msg, T, useGT, plural, part } from "gt-react";
-import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
-import { useState } from "react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { CheckIcon, CopyIcon, UserIcon } from "@supaterm/icons";
+import { useId, useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
@@ -35,6 +38,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -57,6 +61,19 @@ export function GuestShareDialogHost() {
   );
 }
 
+const ACCESS_LEVELS = {
+  suggest: {
+    label: msg("Can suggest"),
+    description: msg("Each message they send waits for you."),
+  },
+  send: {
+    label: msg("Can send"),
+    description: msg(
+      "Their messages go straight to the agent. They can also stop it and answer its approvals and questions.",
+    ),
+  },
+} as const satisfies Record<GuestShareAccess, unknown>;
+
 type CreateState =
   | { readonly status: "idle" }
   | { readonly status: "creating" }
@@ -71,10 +88,18 @@ function GuestShareDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const activeShare = useThreadGuestShare(threadRef);
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(threadRef.environmentId),
   );
+  const mayOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  const canGrantSend = useAtomValue(
+    serverEnvironment.configValueAtom(threadRef.environmentId),
+    (config) => guestShareLevels(canCreate, mayOperate, config ?? undefined).includes("send"),
+  );
+  const accessLabelId = useId();
+  const [access, setAccess] = useState<GuestShareAccess>("suggest");
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -86,12 +111,13 @@ function GuestShareDialog({
     },
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
+  const choosing = canGrantSend && state.status !== "created";
 
   const create = async () => {
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
+      input: { threadId: threadRef.threadId, ...(access === "send" ? { access } : {}) },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url });
@@ -116,69 +142,115 @@ function GuestShareDialog({
       }}
     >
       <DialogPopup className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            <T>Share with guest</T>
-          </DialogTitle>
-          <DialogDescription>
-            <T>
-              The guest sees the thread as you do, including command output and the agent&apos;s
-              reasoning. Each message they send waits for you.
-            </T>
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          {state.status === "created" ? (
-            <div className="flex items-center gap-2">
-              <Input
-                readOnly
-                aria-label={gt`Guest link`}
-                value={state.url}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
-                {isCopied ? <CheckIcon /> : <CopyIcon />}
-                {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
-              </Button>
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              {activeShare !== null
-                ? gt`A new link ends the current one.`
-                : gt`The link works once and expires in 24 hours.`}
-            </p>
-          )}
-          {state.status === "failed" ? (
-            <p role="alert" className="text-destructive text-xs">
-              {state.message}
-            </p>
-          ) : null}
-        </DialogPanel>
-        <DialogFooter>
-          {state.status === "created" ? (
-            <Button size="sm" onClick={onClose}>
-              <T context="button that closes the dialog">Done</T>
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onClose}
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (state.status === "created") onClose();
+            else if (canCreate && state.status !== "creating") void create();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              <T>Share with guest</T>
+            </DialogTitle>
+            <DialogDescription>
+              <T>
+                The guest sees the thread as you do, including command output and the agent&apos;s
+                reasoning.
+              </T>
+              {choosing ? null : <> {m(ACCESS_LEVELS[access].description)}</>}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            {choosing ? (
+              <RadioGroup
+                aria-labelledby={accessLabelId}
+                value={access}
                 disabled={state.status === "creating"}
+                onValueChange={setAccess}
               >
-                <T>Cancel</T>
+                <span id={accessLabelId} className="sr-only">
+                  <T>What the guest can do</T>
+                </span>
+                <div className="divide-y divide-border overflow-hidden rounded-xl border">
+                  {(["suggest", "send"] as const).map((level) => (
+                    <label
+                      key={level}
+                      className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5 hover:bg-muted/50 has-checked:bg-primary/5 has-disabled:cursor-default has-disabled:opacity-60"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">
+                          {m(ACCESS_LEVELS[level].label)}
+                        </span>
+                        <span className="block text-pretty text-xs leading-5 text-muted-foreground">
+                          {m(ACCESS_LEVELS[level].description)}
+                        </span>
+                      </span>
+                      <Radio value={level} />
+                    </label>
+                  ))}
+                </div>
+              </RadioGroup>
+            ) : null}
+            {state.status === "created" ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  aria-label={gt`Guest link`}
+                  value={state.url}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => copyToClipboard(state.url)}
+                >
+                  {isCopied ? <CheckIcon /> : <CopyIcon />}
+                  {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                {activeShare !== null
+                  ? gt`A new link ends the current one.`
+                  : gt`The link works once and expires in 24 hours.`}
+              </p>
+            )}
+            {state.status === "failed" ? (
+              <p role="alert" className="text-destructive text-xs">
+                {state.message}
+              </p>
+            ) : null}
+          </DialogPanel>
+          <DialogFooter>
+            {state.status === "created" ? (
+              <Button size="sm" type="submit">
+                <T context="button that closes the dialog">Done</T>
               </Button>
-              <Button
-                size="sm"
-                onClick={() => void create()}
-                disabled={!canCreate || state.status === "creating"}
-              >
-                {state.status === "creating" ? gt`Creating...` : gt`Create link`}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onClose}
+                  disabled={state.status === "creating"}
+                >
+                  <T>Cancel</T>
+                </Button>
+                <Button
+                  size="sm"
+                  type="submit"
+                  disabled={!canCreate || state.status === "creating"}
+                >
+                  {state.status === "creating" ? gt`Creating...` : gt`Create link`}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </form>
       </DialogPopup>
     </Dialog>
   );
@@ -231,7 +303,43 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
       {share.guestName !== null
         ? gt`${{ guestName: share.guestName }} is a guest`
         : gt`Guest link active`}
+      {guestShareAccess(share) === "send" ? <> · {gt`Can send`}</> : null}
     </span>
+  );
+}
+
+const PENDING_TEXT_FOLD_CHARS = 1_200;
+const PENDING_TEXT_FOLD_LINES = 12;
+
+/** A waiting message can be as long as one of the owner's own, so a long one opens on request. */
+function GuestPendingText({ text }: { readonly text: string }) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const start = text
+    .split("\n", PENDING_TEXT_FOLD_LINES + 1)
+    .slice(0, PENDING_TEXT_FOLD_LINES)
+    .join("\n")
+    .slice(0, PENDING_TEXT_FOLD_CHARS);
+  const foldable = start.length < text.length;
+  return (
+    <>
+      <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {foldable && !expanded ? `${start}…` : text}
+      </p>
+      {foldable ? (
+        <div className="flex">
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost-muted"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? gt`Show less` : gt`Show all`}
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -320,11 +428,7 @@ export function GuestPendingMessages({
                 onOpenImage={openImage}
                 onOpenFile={onFileOpen}
               />
-              {message.text ? (
-                <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {message.text}
-                </p>
-              ) : null}
+              {message.text ? <GuestPendingText text={message.text} /> : null}
             </div>
             {canOperate ? (
               <div className="flex items-center gap-1 pe-1">

@@ -131,7 +131,7 @@ describe("buildThreadActionMenuItems", () => {
 });
 
 describe("buildSidebarThreadMenuItems", () => {
-  it("keeps project settings, copying and triage open to read-only clients", () => {
+  it("keeps project settings, guest sharing, copying and triage open to read-only clients", () => {
     const items = buildSidebarThreadMenuItems({
       ...baseState,
       canOperate: false,
@@ -139,6 +139,7 @@ describe("buildSidebarThreadMenuItems", () => {
       grouped: false,
       branch: "main",
       shortcutLabel: (command) => (command === "thread.mark-done" ? "⌘D" : null),
+      canShareWithGuest: true,
       canContinueElsewhere: true,
       canMoveWorkspace: true,
       confirmsDelete: true,
