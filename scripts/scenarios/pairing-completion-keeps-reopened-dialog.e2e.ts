@@ -4,7 +4,7 @@ import { startSecondServer } from "./second-server.ts";
 import { test, WEB } from "./supaterm.ts";
 
 test(
-  "Pairing an environment leaves a reopened Add Environment dialog open",
+  "Pairing an environment leaves a reopened Connect an environment dialog open",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     await supaterm.project("demo");
@@ -22,15 +22,15 @@ test(
         await release.promise;
         await route.continue();
       });
-      const open = screen.getByRole("button", "Add environment", { exact: true });
-      const dialog = screen.getByRole("dialog", "Add environment", { exact: true });
+      const open = screen.getByRole("button", "Connect an environment", { exact: true });
+      const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });
       const invitation = dialog.getByRole("textbox", "Invitation", { exact: true });
       try {
         await open.tap();
         await dialog.getByRole("button", "Address and code", { exact: true }).tap();
         await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
         await dialog.getByPlaceholder("PAIRCODE").fill(token);
-        await dialog.getByRole("button", "Add environment").tap();
+        await dialog.getByRole("button", "Connect an environment").tap();
         await requested.promise;
         await browser.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });

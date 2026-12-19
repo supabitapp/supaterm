@@ -37,7 +37,7 @@ describe("relay addresses", () => {
     expect(canonicalRelayAddress(legacy.replace("https:", "wss:"))).toBe(address.slice(0, -1));
     expect(canonicalRelayAddress("https://host.test/")).toBeNull();
     expect(isRelayAddress(legacy)).toBe(true);
-    expect(isRelayAddress("https://bad.relay.supaterm.alt")).toBe(true);
+    expect(isRelayAddress("https://bad.relay.supaterm.alt")).toBe(false);
     expect(isRelayAddress("https://host.test/")).toBe(false);
   });
 

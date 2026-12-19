@@ -255,7 +255,7 @@ export function CreatePairingLinkDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              <T>Add a device</T>
+              <T>Pair a device</T>
             </DialogTitle>
             <DialogDescription>
               {mode === "words" ? (

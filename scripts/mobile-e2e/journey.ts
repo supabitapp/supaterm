@@ -54,7 +54,7 @@ const decodeAudit = Schema.decodeUnknownSync(AuditPayloadSchema);
 
 const settings = (s: Snapshot) => findLabel(s, /^(Open )?Settings$/i);
 const environments = (s: Snapshot) => findLabel(s, /^Environments(?:,|$)/i);
-const add = (s: Snapshot) => findLabel(s, /^Add environment$/i);
+const add = (s: Snapshot) => findLabel(s, /^Connect an environment$/i);
 const back = (s: Snapshot) =>
   s.nodes.find((n) => visible(n, s) && n.identifier === "BackButton") ??
   findLabel(s, /^(Back|Navigate up|Go back)$/i);
@@ -355,9 +355,9 @@ export async function runJourney(
   );
   await capture("settings", preferences, settingsChecks(preferences.snapshot));
   await tap(environments, "Environments");
-  const connections = await device.waitFor((s) => !!add(s), "Add environment action");
+  const connections = await device.waitFor((s) => !!add(s), "Connect an environment action");
   await capture("environments", connections, environmentChecks(connections.snapshot));
-  await tap(add, "Add environment");
+  await tap(add, "Connect an environment");
   const address = (s: Snapshot) => findLabel(s, /^Address and code$/i);
   const form = await device.waitFor(
     (s) => !!address(s) || !!findLabel(s, /^Address$/i),

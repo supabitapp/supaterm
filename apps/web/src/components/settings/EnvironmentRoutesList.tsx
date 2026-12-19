@@ -272,14 +272,16 @@ function SortableRouteRow({
             </span>
           ) : null}
         </p>
-        {address !== null ? (
+        {address !== null || isLearned(route) ? (
           <p className="flex min-w-0 items-baseline gap-2 text-2xs text-muted-foreground">
-            <Tooltip>
-              <TooltipTrigger render={<span className="truncate font-mono" />}>
-                {address}
-              </TooltipTrigger>
-              <TooltipPopup side="top">{address}</TooltipPopup>
-            </Tooltip>
+            {address !== null ? (
+              <Tooltip>
+                <TooltipTrigger render={<span className="truncate font-mono" />}>
+                  {address}
+                </TooltipTrigger>
+                <TooltipPopup side="top">{address}</TooltipPopup>
+              </Tooltip>
+            ) : null}
             {isLearned(route) ? (
               <span className="shrink-0">
                 <T>Discovered</T>

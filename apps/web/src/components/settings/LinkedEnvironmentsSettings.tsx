@@ -26,8 +26,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { peerLinkHealth, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
-import { isRelayAddress } from "@supaterm/shared/relay/protocol";
+import {
+  peerLinkAddresses,
+  peerLinkHealth,
+  peerLinkHealthText,
+} from "@supaterm/client-runtime/state/peerLinks";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { type ReactNode, useId, useRef, useState } from "react";
@@ -249,9 +252,7 @@ function LinkedEnvironmentRow({
       {attention ? (
         <div className="col-span-full min-w-0 text-muted-foreground">
           <p className="wrap-anywhere">{peerLinkHealthText(health, messages)}</p>
-          <p className="wrap-anywhere">
-            {link.urls.filter((url) => !isRelayAddress(url)).join(", ")}
-          </p>
+          <p className="wrap-anywhere">{peerLinkAddresses(link).join(", ")}</p>
         </div>
       ) : null}
     </li>

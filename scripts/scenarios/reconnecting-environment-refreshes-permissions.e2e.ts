@@ -28,12 +28,12 @@ test(
         .locator('[id^="remote-permissions-"] li')
         .filter({ hasText: "Operate tasks" });
       const pair = async (code: string) => {
-        await screen.getByRole("button", "Add environment").tap();
-        const dialog = screen.getByRole("dialog", "Add environment", { exact: true });
+        await screen.getByRole("button", "Connect an environment").tap();
+        const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });
         await dialog.getByRole("button", "Address and code", { exact: true }).tap();
         await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
         await dialog.getByPlaceholder("PAIRCODE").fill(code);
-        await dialog.getByRole("button", "Add environment").tap();
+        await dialog.getByRole("button", "Connect an environment").tap();
         await actions.waitFor();
         await browser.locator('[aria-controls^="remote-permissions-"]').tap();
       };

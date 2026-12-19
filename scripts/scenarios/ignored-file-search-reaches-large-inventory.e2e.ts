@@ -37,12 +37,12 @@ test(
     try {
       const { host, token } = await second.ready;
       await supaterm.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "Connect an environment").tap();
       const pairing = screen.getByRole("dialog");
       await pairing.getByRole("button", "Address and code", { exact: true }).tap();
       await pairing.getByRole("textbox", "Host", { exact: true }).fill(host);
       await pairing.getByPlaceholder("PAIRCODE").fill(token);
-      await pairing.getByRole("button", "Add environment").tap();
+      await pairing.getByRole("button", "Connect an environment").tap();
       await screen.getByRole("dialog", "Backend added").waitFor();
 
       await app.open("/");

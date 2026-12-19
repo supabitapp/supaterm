@@ -30,12 +30,12 @@ test(
       const draftPath = new URL(await browser.url()).pathname;
 
       await app.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
+      await screen.getByRole("button", "Connect an environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByRole("button", "Address and code", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
+      await dialog.getByRole("button", "Connect an environment").tap();
       await screen.getByRole("button", "List", { exact: true }).tap();
       await screen.getByRole("button", "More actions for Scenario").waitFor({ timeout: 60_000 });
       await app.open(draftPath);

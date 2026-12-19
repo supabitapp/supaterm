@@ -348,7 +348,7 @@ export function settingsChecks(snapshot: Snapshot) {
 }
 
 export function environmentChecks(snapshot: Snapshot) {
-  const add = findLabel(snapshot, /^Add environment$/i);
+  const add = findLabel(snapshot, /^Connect an environment$/i);
   const manage = snapshot.nodes.find(
     (node) =>
       visible(node, snapshot) && /^Manage .+/.test(node.label ?? "") && inside(node.rect, snapshot),
@@ -363,7 +363,7 @@ export function environmentChecks(snapshot: Snapshot) {
   const rects = controls.flatMap((node) => (node?.rect ? [node.rect] : []));
   return [
     check(
-      "Add environment action visible",
+      "Connect an environment action visible",
       inside(add?.rect, snapshot) && add?.hittable !== false,
       describeRect(add?.rect),
     ),

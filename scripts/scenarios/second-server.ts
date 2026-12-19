@@ -1,5 +1,5 @@
 // A second Supaterm server for scenarios that need another machine: its own Supaterm home, the replay
-// agent, and a pairing token for Settings > Connections > Add environment.
+// agent, and a pairing token for Settings > Connections > Connect an environment.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
@@ -17,7 +17,7 @@ import { prepareHome, SCENARIO_MACHINE_ENV, start } from "./start-app.ts";
 export const SECOND_HOME = `${SCENARIO_HOME}-second-environment`;
 
 /** A second server on its own Supaterm home, running until interrupted. `--dev-url` admits the web
- * origin through CORS and registers the replay agent; `paired` gets the Add environment input. */
+ * origin through CORS and registers the replay agent; `paired` gets the Connect an environment input. */
 const runSecondServer = Effect.fn("scenario.secondServer")(function* (
   devUrl: string,
   paired: (target: { readonly host: string; readonly token: string }) => void,

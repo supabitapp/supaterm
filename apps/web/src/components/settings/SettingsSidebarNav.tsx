@@ -472,7 +472,7 @@ function SettingsNavGroup({
           label
         )}
       </h3>
-      {!foldable || expanded ? (
+      {expanded ? (
         <div role="group" aria-labelledby={headingId}>
           <SidebarMenu size={narrow ? "flush" : "compact"}>
             {group.paths.map((to) => {
