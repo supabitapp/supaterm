@@ -110,6 +110,29 @@ describe("direct route connection attempts", () => {
     }),
   );
 
+  it.effect("gives the remembered LAN address a head start over a faster LAN peer", () =>
+    Effect.gen(function* () {
+      const home = route("home", "192.168.1.9:4389");
+      const checking = yield* Deferred.make<void>();
+      const fiber = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [home] },
+        (candidate) =>
+          candidate.target === lan.target
+            ? Deferred.succeed(checking, undefined).pipe(
+                Effect.andThen(Effect.sleep(100)),
+                Effect.as("answered" as const),
+              )
+            : Effect.succeed("answered"),
+        (candidate) => Effect.succeed(lease(candidate)),
+        undefined,
+        { prioritizedRouteId: "lan" },
+      ).pipe(Effect.forkChild);
+      yield* Deferred.await(checking);
+      yield* TestClock.adjust(100);
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(lan.target);
+    }),
+  );
+
   it.effect("tries a cooled-down route only after every other route fails", () =>
     Effect.gen(function* () {
       const attempted: ConnectionRoute[] = [];
@@ -123,7 +146,7 @@ describe("direct route connection attempts", () => {
             return lease(route);
           }),
         undefined,
-        new Set(["lan"]),
+        { cooledDownRouteIds: new Set(["lan"]) },
       );
       expect(result.prepared.target).toEqual(lan.target);
       expect(attempted).toEqual([tailnet, relay, lan]);

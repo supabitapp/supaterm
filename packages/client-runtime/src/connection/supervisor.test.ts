@@ -273,7 +273,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
         return { prepared, session } satisfies ConnectionDriver.RouteConnection;
       }),
       reportProgress,
-      connectOptions?.cooledDownRouteIds,
+      connectOptions,
     );
   });
 

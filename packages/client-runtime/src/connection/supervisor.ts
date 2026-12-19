@@ -481,7 +481,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           connectionRouteId(candidate.target) === connectionRouteId(preferred.value.route.target),
       );
       if (route !== undefined) {
-        return { entry: first(route), preflight: preferred.value, cooledDownRouteIds: undefined };
+        return {
+          entry: first(route),
+          preflight: preferred.value,
+          cooledDownRouteIds: undefined,
+          prioritizedRouteId: connectionRouteId(route.target),
+        };
       }
     }
     const cooledDownRouteIds = yield* activeCooldownIds;
@@ -495,6 +500,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         );
     return {
       entry: remembered === undefined ? latest : first(remembered),
+      prioritizedRouteId:
+        remembered === undefined ? undefined : connectionRouteId(remembered.target),
       preflight: undefined,
       cooledDownRouteIds,
     };
@@ -824,6 +831,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         preflight: next.preflight,
         answered,
         cooledDownRouteIds: next.cooledDownRouteIds,
+        prioritizedRouteId: next.prioritizedRouteId,
       });
     }).pipe(
       Effect.onExit(

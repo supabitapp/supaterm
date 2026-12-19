@@ -87,6 +87,7 @@ export interface ConnectOptions {
   readonly answered?: AnsweredRoute | undefined;
   /** Cooled-down routes attempted only after every other route fails. */
   readonly cooledDownRouteIds?: ReadonlySet<string> | undefined;
+  readonly prioritizedRouteId?: string | undefined;
 }
 
 /**
@@ -215,7 +216,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   checkRoute: CheckRoute,
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress = ignoreProgress,
-  cooledDownRouteIds?: ReadonlySet<string>,
+  options?: ConnectOptions,
 ) {
   // Checks, and the relay tunnels they lease, end with route selection.
   // Connecting over a relay resolves its origin, which retains its tunnel.
@@ -226,7 +227,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     checkRoute,
     connectRoute,
     reportProgress,
-    cooledDownRouteIds,
+    options,
   ).pipe(Effect.scoped);
 });
 
@@ -248,7 +249,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   checkRoute: CheckRoute,
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress,
-  cooledDownRouteIds: ReadonlySet<string> | undefined,
+  options: ConnectOptions | undefined,
 ) {
   const allRoutes = usableRoutes(entry);
   let failure: ConnectionAttemptError | undefined;
@@ -342,9 +343,12 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     const silent: Array<number> = [];
     for (let start = 0; start < routes.length;) {
       const kind = connectionRouteKind(routes[start]!);
+      const prioritized = options?.prioritizedRouteId === connectionRouteId(routes[start]!.target);
       const pending = [start++];
-      while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {
-        pending.push(start++);
+      if (!prioritized) {
+        while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {
+          pending.push(start++);
+        }
       }
       while (pending.length > 0) {
         const { index, check } =
@@ -391,7 +395,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     }
     return Option.none<EnvironmentConnectionLease>();
   });
-  for (const tier of routeTiers(allRoutes, cooledDownRouteIds)) {
+  for (const tier of routeTiers(allRoutes, options?.cooledDownRouteIds)) {
     const lease = yield* attemptTier(tier);
     if (Option.isSome(lease)) return lease.value;
   }
@@ -591,7 +595,7 @@ export const make = Effect.gen(function* () {
         } satisfies RouteConnection;
       }),
       reportProgress,
-      options?.cooledDownRouteIds,
+      options,
     );
   });
 
