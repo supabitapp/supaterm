@@ -14,7 +14,6 @@ import {
 } from "./TimelineToolActivityIcon";
 import {
   workToneIcon,
-  workEntryIconName,
   workEntryRawCommand,
   thoughtPreviewPlugins,
   sliceThoughtPreviewSource,
@@ -562,7 +561,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       </WorkLogRow>
     );
   }
-  const toneIconClassName = workToneIconClassName(workEntry.tone);
+  const toneIconClassName = workToneIcon(workEntry.tone).className;
   const showWarningIndicator = workEntry.sourceActivityKind === "runtime.warning";
   const showFailedIndicator =
     !showWarningIndicator && workEntryDisplayIndicatesToolFailure(workEntry);
@@ -571,9 +570,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     showFailedIndicator &&
     (workEntrySignalsSevereFailure(workEntry) || !workLogEntryIsToolLike(workEntry));
   const entryIconName =
-    showWarningIndicator || showDestructiveRowStyle
-      ? "circle-alert"
-      : workEntryIconName(workEntry, messages);
+    showWarningIndicator || showDestructiveRowStyle ? "circle-alert" : workEntryIconName(workEntry);
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
@@ -854,6 +851,16 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           </CollapsiblePanel>
         </Collapsible>
       ) : null}
+      {(expanded || ctx.findActive) && workEntry.questionAnswer ? (
+        <QuestionAnswerHistory
+          answer={workEntry.questionAnswer}
+          questions={userInputRequestQuestions(workEntry.structuredPayload)}
+          hidden={!expanded}
+          revealRef={findRevealRef(() => {
+            if (!expanded) toggleExpanded();
+          })}
+        />
+      ) : null}
     </WorkLogRow>
   );
 }
@@ -919,16 +926,6 @@ function WorkEntryLogDetails({
             onImageExpand={expandImage}
           />
         </WorkLogDetails>
-      ) : null}
-      {(expanded || ctx.findActive) && workEntry.questionAnswer ? (
-        <QuestionAnswerHistory
-          answer={workEntry.questionAnswer}
-          questions={userInputRequestQuestions(workEntry.structuredPayload)}
-          hidden={!expanded}
-          revealRef={findRevealRef(() => {
-            if (!expanded) toggleExpanded();
-          })}
-        />
       ) : null}
       {isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
       {!isReasoning &&

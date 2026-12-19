@@ -275,12 +275,14 @@ it.live("keeps a Git project and its sibling repository side by side", () =>
         threadCreatedEvent("sibling", makeThread(threadId, now, { worktreePath, archivedAt: now })),
       );
       const removal = yield* taskFolders
-        .removeWorktree({
-          cwd: ctx,
-          path: taskFolder.projectPath,
-          force: true,
-          projectCommands: "permitted",
-        })
+        .removeWorktree(
+          {
+            cwd: ctx,
+            path: taskFolder.projectPath,
+            force: true,
+          },
+          { projectCommands: "permitted" },
+        )
         .pipe(Effect.exit);
       assert.isTrue(yield* fileSystem.exists(worktreePath));
       assert.include((yield* Effect.flip(removal)).message, "still used by a thread");
@@ -585,12 +587,14 @@ it.live("refuses a forced retry after another thread takes the worktree", () =>
       yield* run(cwd, "worktree", "add", "-q", "-b", "feature", worktreePath);
       const taskFolders = yield* TaskFolders.TaskFolders;
       const remove = (force: boolean) =>
-        taskFolders.removeWorktree({
-          cwd,
-          path: worktreePath,
-          force,
-          projectCommands: "permitted",
-        });
+        taskFolders.removeWorktree(
+          {
+            cwd,
+            path: worktreePath,
+            force,
+          },
+          { projectCommands: "permitted" },
+        );
       const file = path.join(worktreePath, "README.md");
       yield* fileSystem.writeFileString(file, "uncommitted");
       assert.deepEqual(yield* taskFolders.worktreeThreadIds(worktreePath), []);
@@ -618,12 +622,14 @@ it.live("keeps a nested checkout until the thread using its task folder is delet
       const { taskFolder } = yield* create("feature");
       const nested = taskFolder.repositories[0]!.worktreePath;
       const taskFolders = yield* TaskFolders.TaskFolders;
-      const remove = taskFolders.removeWorktree({
-        cwd: api,
-        path: nested,
-        force: true,
-        projectCommands: "permitted",
-      });
+      const remove = taskFolders.removeWorktree(
+        {
+          cwd: api,
+          path: nested,
+          force: true,
+        },
+        { projectCommands: "permitted" },
+      );
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const now = yield* DateTime.now;
       const thread = makeThread(threadId, now, { worktreePath: taskFolder.root, archivedAt: now });
@@ -1582,12 +1588,14 @@ it.live("keeps a task folder when a thread attaches while manual teardown waits"
       const removal = yield* afterWaitingItsTurn(
         state,
         createFor("holding"),
-        taskFolders.removeWorktree({
-          cwd: project,
-          path: worktreePath,
-          force: true,
-          projectCommands: "permitted",
-        }),
+        taskFolders.removeWorktree(
+          {
+            cwd: project,
+            path: worktreePath,
+            force: true,
+          },
+          { projectCommands: "permitted" },
+        ),
         Effect.gen(function* () {
           yield* Deferred.await(checked);
           yield* projections.apply(

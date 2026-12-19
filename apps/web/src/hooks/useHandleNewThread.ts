@@ -25,10 +25,15 @@ import {
   resolveScopedNewThreadProjectRef,
 } from "../components/Sidebar.logic";
 import { openCommandPalette } from "../commandPaletteBus";
-import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import {
+  projectGroupsInEnvironment,
+  type ResolvedSidebarScope,
+  type SidebarProjectSnapshot,
+} from "../sidebarProjectGrouping";
 import {
   deriveLogicalProjectKeyFromSettings,
   getProjectOrderKey,
+  pickableProjectGroups,
   resolveGroupDefaultProject,
   selectProjectGroupingSettings,
   type ProjectGroupingSettings,
@@ -437,17 +442,35 @@ export function readRouteThreadContext(router: AnyRouter) {
 export async function startNewThread(
   router: AnyRouter,
   handleNewThread: NewThreadHandler,
-  scopedProjectGroups: readonly SidebarProjectSnapshot[] = [],
-  shiftKey = false,
+  options?: {
+    readonly scope: ResolvedSidebarScope;
+    readonly projectGroups: readonly SidebarProjectSnapshot[];
+    readonly shiftKey?: boolean;
+  },
 ) {
   const context = readRouteThreadContext(router);
+  const scope = options?.scope;
+  const hasEnvironmentFilter =
+    (scope?.excludedEnvironmentIds?.size ?? 0) > 0 || scope?.environmentId != null;
+  const groups = scope?.groups ?? [];
   const projectRef = resolveScopedNewThreadProjectRef({
-    shiftKey,
-    scopedProjectGroups,
+    shiftKey: options?.shiftKey ?? false,
+    environmentId: scope?.environmentId ?? null,
+    scopedProjectGroups:
+      hasEnvironmentFilter && groups.length === 0
+        ? projectGroupsInEnvironment(
+            pickableProjectGroups(options?.projectGroups ?? []),
+            scope?.environmentId ?? null,
+          )
+        : groups,
     viewed: context.activeThread ?? context.activeDraftThread,
   });
   if (projectRef) {
     await handleNewThread(projectRef);
+    return;
+  }
+  if (hasEnvironmentFilter) {
+    openCommandPalette({ open: "new-thread-in" });
     return;
   }
   const lastUsedProjectKey = readLastUsedProjectKey();

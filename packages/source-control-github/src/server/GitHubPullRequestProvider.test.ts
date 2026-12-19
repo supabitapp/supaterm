@@ -128,9 +128,7 @@ const V26_10_1_LISTED_ACTIONS: ReadonlySet<string> = new Set([
 
 it.effect("names only actions v26.10.1 clients decode, with branch deletion as its own flag", () =>
   Effect.gen(function* () {
-    const provider = yield* make.pipe(
-      Effect.provide(Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({})),
-    );
+    const provider = yield* make.pipe(Effect.provide(mockApi({})));
     const permissions = gitHubViewerPermissions({
       canWrite: true,
       canDeleteBranch: true,
@@ -923,7 +921,7 @@ describe("listChangeRequestsAcross", () => {
         const permissionReads: Array<string> = [];
         const read = yield* make.pipe(
           Effect.provide(
-            Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({
+            mockApi({
               getViewerPermission: ({ repository }) => {
                 permissionReads.push(repository);
                 if (repository === "acme/docs") {

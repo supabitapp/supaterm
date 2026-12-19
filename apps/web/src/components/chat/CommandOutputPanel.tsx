@@ -13,7 +13,6 @@ import { useTheme } from "../../hooks/useTheme";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { T, Var, useGT } from "gt-react";
-import { isPressMove } from "~/lib/pressPointer";
 
 // Within this many pixels of the end still counts as following the output.
 const FOLLOW_SLACK_PX = 8;

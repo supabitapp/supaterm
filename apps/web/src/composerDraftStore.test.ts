@@ -85,7 +85,6 @@ import {
 } from "./composerDraftStore";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { insertInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
-import { buildMessageContext, terminalContextReference } from "./lib/composerContextRecords";
 import { terminalContextReference } from "./lib/composerContextRecords";
 import {
   modelContextRecord,

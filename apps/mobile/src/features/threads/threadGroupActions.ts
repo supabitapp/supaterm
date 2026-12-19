@@ -86,7 +86,7 @@ export function joinThreadGroup(input: Thread, groupId: string, m: M) {
     .find((candidate) => candidate.id === groupId);
   if (!group) return;
   const thread = liveThread(input);
-  if (thread.group?.id === group.id) return;
+  if (thread.group?.id === group.id || !canChange([thread], m)) return;
   void setThreadGroups([{ thread, group }]);
 }
 

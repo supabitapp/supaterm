@@ -234,7 +234,6 @@ export function ChunkedMarkdown(props: {
     configAtom,
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
-  const homeDirectory = config?.homeDirectory;
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,
@@ -256,7 +255,7 @@ export function ChunkedMarkdown(props: {
     cwd: props.cwd,
     dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
     homeDirectory,
-    windowsDrivePaths: config?.environment.capabilities.windowsDrivePaths,
+    windowsDrivePaths,
   };
   const findText = (row: number) => {
     const item = items[row];

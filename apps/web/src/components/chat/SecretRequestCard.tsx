@@ -186,7 +186,7 @@ function PendingSecretRequestForm(props: {
   const fill = useEffectEvent((value: string) => {
     if (inFlight.current || source !== null) return false;
     const index = inputs.findIndex(
-      (input) => input.secret && !secretRequestValue(values, input.key),
+      (input) => input.masked && !secretRequestValue(values, input.key),
     );
     const input = inputs[index];
     if (!input) return false;

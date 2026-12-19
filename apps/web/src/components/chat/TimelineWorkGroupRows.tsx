@@ -1,8 +1,7 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
-  type WorkEntryIconName,
-  toolGroupSummaryIconName,
   workEntryIconName,
+  toolGroupSummaryIconName,
 } from "@supaterm/client-runtime/work-log/entry-icon";
 import {
   TimelineRowCtx,
@@ -25,8 +24,6 @@ import {
   escapeAsterisksOutsideMath,
   thoughtPreviewPlugins,
   sliceThoughtPreviewSource,
-  workEntryIconName,
-  toolGroupSummaryIconName,
 } from "./TimelineWorkEntryRow.logic";
 import {
   ReasoningTraceContent,
@@ -812,7 +809,7 @@ export function LiveWorkEntryTimelineRow({
             label
           )
         }
-        iconName={workEntryIconName(row.entry, messages)}
+        iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon}
         failed={failed}
         active={row.active}

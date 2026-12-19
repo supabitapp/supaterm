@@ -33,8 +33,14 @@ export function usePasteToFocusComposer(
       }
     };
     const handler = (event: ClipboardEvent) => {
+      const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
+      pasteAsTextShortcutUntilRef.current = 0;
       if (!activeThreadId || isCommandPaletteOpen(view) || !isPaneInputOwner()) return;
-      if (getTerminalFocusOwner(view.document.activeElement) !== null) return;
+      if (
+        getTerminalFocusOwner(view.document.activeElement) !== null ||
+        isPreviewFocused(view.document)
+      )
+        return;
       if (composerRef.current?.isModelPickerOpen()) return;
       const clipboardData = event.clipboardData;
       if (clipboardData === null || !shouldPasteToFocusComposer(event)) return;

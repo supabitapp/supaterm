@@ -1,4 +1,4 @@
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   setPendingUserInputCustomAnswer,
   type PendingUserInputDraftAnswer,

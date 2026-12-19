@@ -28,7 +28,6 @@ export const macOfficeUnpackPatterns = Effect.fn("macOfficeUnpackPatterns")(func
       return [
         fonts,
         NodeModule.createRequire(fonts).resolve("@betteroffice/fonts-latin/package.json"),
-        web.resolve("@betteroffice/fonts-cjk/package.json"),
         // These packages do not export package.json; their engines sit beside the entry point.
         ...["docx", "pptx", "xlsx"].map((name) => web.resolve(`@betteroffice/${name}`)),
       ].map((file) => path.dirname(file));

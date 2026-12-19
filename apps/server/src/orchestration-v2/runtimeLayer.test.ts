@@ -5943,7 +5943,6 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
         title: "Restore PR link",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });

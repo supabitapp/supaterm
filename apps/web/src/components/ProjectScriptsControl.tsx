@@ -97,14 +97,7 @@ export default function ProjectScriptsControl({
       serverEnvironment.configValueAtom(environmentId),
       (config) => config?.keybindings,
     ) ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  const [actionsMenuOpen, setActionsMenuOpen] = useState({
-    presentation,
-    scripts: false,
-    imports: false,
-  });
-  if (actionsMenuOpen.presentation !== presentation) {
-    setActionsMenuOpen({ presentation, scripts: false, imports: false });
-  }
+  const [actionsMenuOpen, setActionsMenuOpen] = useState({ scripts: false, imports: false });
   const openActionsMenu = (menus: { scripts: boolean; imports: boolean }) => {
     if (menus.scripts || menus.imports) onActionsMenuOpen?.();
     setActionsMenuOpen(menus);

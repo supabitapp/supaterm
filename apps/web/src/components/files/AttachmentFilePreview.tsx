@@ -531,12 +531,10 @@ export function AttachmentFilePreview(props: {
           <T>Save it to open in an app that supports this format.</T>
         )}
       </p>
-      {revealLabel ? (
-        <Button variant="outline" size="sm" className="mt-3" onClick={reveal}>
-          <FolderOpenIcon />
-          {revealLabel}
-        </Button>
-      ) : null}
+      <Button type="button" variant="outline" size="sm" disabled={saving} onClick={save}>
+        <DownloadIcon />
+        {saving ? gt`Preparing file…` : gt`Save file`}
+      </Button>
     </div>
   );
 
@@ -611,7 +609,7 @@ export function AttachmentFilePreview(props: {
           icon={StateIcon}
         />
       ) : null}
-      {url && kind !== "unsupported" ? (
+      {url && kind !== "unsupported" && !unsupported ? (
         <FileSurfaceAction
           label={saving ? gt`Preparing file…` : gt`Save file`}
           disabled={saving}

@@ -353,11 +353,36 @@ describe("chat route commands", () => {
     using stack = new DisposableStack();
     stack.defer(installChatRouteCommands(router));
     useUiStateStore.setState({ sidebarProjectScopeKeys: [idleKey] });
-    stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
+    stack.defer(() =>
+      useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] }),
+    );
 
     expect(runCommand("chat.new", "menu")).toBe(true);
 
     expect(openPicker).not.toHaveBeenCalled();
     expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+
+    useUiStateStore.setState({
+      sidebarProjectScopeKeys: [],
+      sidebarExcludedEnvironmentIds: [EnvironmentId.make("hidden")],
+    });
+    using fallback = vi
+      .spyOn(chatThreadActions, "startNewThreadFromContext")
+      .mockResolvedValue(true);
+    for (const command of ["chat.new", "chat.newLocal"] as const) {
+      openPicker.mockClear();
+      expect(runCommand(command, "menu")).toBe(true);
+      expect(openPicker).toHaveBeenCalledWith({ open: "new-thread-in" });
+    }
+    expect(fallback).not.toHaveBeenCalled();
+    _projects.mockReturnValue([
+      project("active"),
+      { ...project("idle"), environmentId: EnvironmentId.make("hidden") },
+    ]);
+    expect(runCommand("chat.new", "menu")).toBe(true);
+    expect(handleNewThread).toHaveBeenLastCalledWith({
+      environmentId: "local",
+      projectId: "active",
+    });
   });
 });

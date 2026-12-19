@@ -1065,6 +1065,7 @@ it.effect(
                 editor: "file-manager",
                 cwd: "C:/Users/supaterm/my project/a,b.ts",
                 reveal: true,
+                acceptNoDesktopSession: true,
               })
               .pipe(Effect.exit);
           }).pipe(

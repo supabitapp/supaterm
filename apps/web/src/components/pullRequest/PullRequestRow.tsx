@@ -1,5 +1,4 @@
 import type { PullRequestAction } from "@supaterm/contracts";
-import { type EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { EyeIcon, type IconComponent, SearchIcon } from "@supaterm/icons";
@@ -17,7 +16,7 @@ import { getSourceControlPresentationForKind } from "~/sourceControlPresentation
 
 import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import { pullRequestPanelReference } from "./usePullRequestDetail";
-import type { EnvironmentPullRequestEntry } from "./pullRequestList.logic";
+import type { EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
 import {
   PULL_REQUEST_PAGE_ROW_CLASS,

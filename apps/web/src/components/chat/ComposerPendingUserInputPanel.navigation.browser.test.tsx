@@ -20,7 +20,7 @@ import { act, fakeTimers, render } from "../../../test/render";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { referenceContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { questionAttachmentDraftId } from "../../questionAttachments";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";

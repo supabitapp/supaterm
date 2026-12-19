@@ -855,7 +855,7 @@ it.live("moves only this No project folder and resumes once after a lost reply",
       const checkoutId = ThreadId.make("thread:checkout");
       yield* createThread(a, checkout, checkoutId);
       expect((yield* a.handoff.options(checkoutId)).scratch).toBe(false);
-      yield* linkTo(a.links, b, "auto");
+      yield* linkTo(a.links, b, "full-access");
       expect((yield* a.handoff.options(threadId)).options).toEqual([
         { environmentId: box.environmentId, label: "Box", projectId: null, reason: null },
       ]);
@@ -876,7 +876,7 @@ it.live("moves only this No project folder and resumes once after a lost reply",
       expect(moved?.state).toBe("departed");
       if (moved?.state !== "departed") return;
       const there = yield* idle(b.orchestrator, moved.threadId);
-      expect(there.thread.runtimeMode).toBe("auto");
+      expect(there.thread.runtimeMode).toBe("full-access");
       expect(there.messages.some((message) => message.text.includes("LAPTOP_QUESTION"))).toBe(true);
       const cwd = there.thread.worktreePath!;
       const destination = path.join(boxState, "scratch");

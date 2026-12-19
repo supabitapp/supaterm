@@ -1,4 +1,3 @@
-import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
   formatFilePathForClipboard,

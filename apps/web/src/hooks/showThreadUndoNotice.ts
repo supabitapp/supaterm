@@ -21,7 +21,7 @@ type UndoResult =
 
 type UndoOptions = {
   action: "Done" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
-  undo: () => Promise<AtomCommandResult<unknown, unknown> | undefined>;
+  undo: () => Promise<UndoResult | undefined>;
   failureTitle: string;
   claim: ReturnType<typeof ThreadUndo.begin>;
   commit?: () => void;
@@ -146,7 +146,8 @@ function refreshNotice() {
       let undone = 0;
       const refused: UndoOptions[] = [];
       await Promise.all(
-        current.map(async ({ undo, failureTitle }) => {
+        current.map(async (entry) => {
+          const { claim, undo, failureTitle } = entry;
           const reportFailure = async (error: unknown) => {
             const m = await getMessages();
             toastManager.add(
@@ -159,8 +160,8 @@ function refreshNotice() {
           };
           try {
             const result = await undo();
-            if (result._tag === "Refused") {
-              reportFailure(new Error(result.message));
+            if (result?._tag === "Refused") {
+              await reportFailure(new Error(result.message));
               if (claim.isCurrent()) {
                 refused.push(entry);
               } else {

@@ -1537,6 +1537,10 @@ function FilePreviewPanelContent({
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const remoteOpenState = useRemoteOpenState(environmentId);
+  const canDownloadDraft = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.draftFileDownloads === true,
+  );
   const canRevealInFileManager = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.shellRevealInFileManager === true,
@@ -1701,7 +1705,7 @@ function FilePreviewPanelContent({
     !isDocument &&
     !renderMermaid &&
     file.data?.truncated === true &&
-    (!draft || serverConfig?.environment.capabilities.draftFileDownloads === true);
+    (!draft || canDownloadDraft);
   const copyLargeText = useRef<(() => Promise<string>) | null>(null);
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const { copyToClipboard, isCopied: hasCopied } = useCopyToClipboard<string>({
@@ -2021,6 +2025,11 @@ function FilePreviewPanelContent({
                       ? { path: relativePath, requestId: revealRequestId }
                       : null,
                   );
+                  if (pressed && requestedPath !== null && attachment === undefined) {
+                    useRightPanelStore
+                      .getState()
+                      .settleFileReveal(threadRef, requestedPath, revealRequestId);
+                  }
                 }}
                 icon={renderedMode === "table" ? TableIcon : EyeIcon}
               />

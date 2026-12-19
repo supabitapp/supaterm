@@ -15,7 +15,7 @@ import {
   buildDocJson,
   buildTiptapContent,
 } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
-import { serializeEditorDoc } from "./composer-rich-text-map";
+import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
 
 function makeEditor(value: string): Editor & Disposable {
   const editor = new Editor({

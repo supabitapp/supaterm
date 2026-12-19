@@ -42,10 +42,18 @@ import {
 } from "@tiptap/pm/state";
 import { canJoin, findWrapping, ReplaceStep } from "@tiptap/pm/transform";
 import { Check, iconSvgElements, ICON_SVG_ROOT_ATTRIBUTES } from "@supaterm/icons/nodes";
-import { contentColumn, indentWidth, nextOrderedMarkerText } from "~/composer-list-continuation";
-import { MARKDOWN_SOURCE_MARK } from "~/composer-rich-text";
-import { buildTiptapContent, LIST_NODE_NAMES, parseListPrefix } from "~/composer-rich-text-doc";
-import { serializeEditorDoc } from "~/composer-rich-text-map";
+import {
+  contentColumn,
+  indentWidth,
+  nextOrderedMarkerText,
+} from "@supaterm/client-runtime/composer-editor/list-continuation";
+import { MARKDOWN_SOURCE_MARK } from "@supaterm/client-runtime/composer-editor/rich-text";
+import {
+  buildTiptapContent,
+  LIST_NODE_NAMES,
+  parseListPrefix,
+} from "@supaterm/client-runtime/composer-editor/rich-text-doc";
+import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
 
 /**
  * Tiptap's code mark excludes every other mark, which rejects the `bold+code`

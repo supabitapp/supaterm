@@ -923,6 +923,13 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const listPaddingBottom = Math.max(
+    noticeClearance,
+    Platform.OS === "ios"
+      ? iosBottomClearance
+      : (workspace?.bottomClearance ??
+          Math.max(insets.bottom, 16) + (Platform.OS === "android" ? fabClearance : 88)),
+  );
   const recentSearchesOverlay = (
     <RecentSearchList
       active={Boolean(props.searchActive) && !hasSearchQuery}
@@ -1102,14 +1109,7 @@ export function HomeScreen(props: HomeScreenProps) {
                     (contentSideInsets?.left ?? 0) + (sidebarSurface ? 8 : 0) + androidListGutter,
                   paddingRight:
                     (contentSideInsets?.right ?? 0) + (sidebarSurface ? 8 : 0) + androidListGutter,
-                  paddingBottom: Math.max(
-                    noticeClearance,
-                    Platform.OS === "ios"
-                      ? iosBottomClearance
-                      : (workspace?.bottomClearance ??
-                          Math.max(insets.bottom, 16) +
-                            (Platform.OS === "android" ? fabClearance : 88)),
-                  ),
+                  paddingBottom: listPaddingBottom,
                 }}
               />
             </GestureDetector>

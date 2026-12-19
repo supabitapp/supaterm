@@ -1,6 +1,6 @@
 import {
   detectPastedSecret,
-  secretRequestPrivacyNote,
+  SECRET_REQUEST_PRIVACY_NOTE,
 } from "@supaterm/client-runtime/secret-request";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -9,7 +9,7 @@ import {
   EyeOffIcon,
   KeyRoundIcon,
   TriangleAlertIcon,
-} from "lucide-react";
+} from "@supaterm/icons";
 import { useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -167,9 +167,7 @@ function KeyDetails(props: PastedSecretChipsProps & { item: PastedKey; duplicate
           </Button>
         </div>
       ) : null}
-      <p className="text-muted-foreground">
-        {secretRequestPrivacyNote({ delivery: "file" }, messages)}
-      </p>
+      <p className="text-muted-foreground">{messages(SECRET_REQUEST_PRIVACY_NOTE)}</p>
       <div className="flex flex-wrap justify-between gap-1">
         <Button
           type="button"

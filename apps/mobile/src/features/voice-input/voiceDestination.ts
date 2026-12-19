@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { whenLaunchSettled } from "../../lib/launchSettled";
 import { translatableMessage } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react-native";

@@ -219,11 +219,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import {
-  composerRequiresModifier,
-  composerShortcutContext,
-  formatAssistantCitationForComposer,
-} from "../composer-logic";
+import { composerShortcutContext, formatAssistantCitationForComposer } from "../composer-logic";
 import {
   derivePhase,
   createTimelineEntriesProjector,
@@ -436,7 +432,6 @@ import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
-import { resolveThreadSyncPhase } from "../threadSync";
 import { hasAvailableCompactionProvider } from "./chat/ContextWindow.logic";
 import {
   deriveLatestContextWindowSnapshot,
@@ -3377,21 +3372,40 @@ export default function ChatView(props: ChatViewProps) {
     sideChat: isSideChat,
   });
   // A fork in flight keeps `/fork` recognized so a repeat is absorbed, not sent to the agent.
-  const forkCommandAvailable = forkSource !== null && forkAvailable && composerTakesCommands;
-  const forkThreadStable = useStableCallback(() => {
-    if (forkSource !== null) void onForkFromRunStable(forkSource);
+  const forkEnabled =
+    isServerThread && !isSideChat && forkAvailable && !forkDisabled && composerTakesCommands;
+  const forkTargetAtom = environmentThreadDetails.latestForkTargetAtom(
+    forkEnabled ? routeThreadDetailRef : null,
+  );
+  const canStillFork = useStableCallback(
+    (draftKey: string) => forkEnabled && composerDraftTargetKey === draftKey,
+  );
+  const forkTarget = useAtomValue(forkTargetAtom);
+  const forkLatest = useStableCallback(async (consumeCommand: () => boolean) => {
+    const target = await resolveLatestForkTarget(
+      appAtomRegistry,
+      forkTargetAtom,
+      threadEnvironment.loadEarlierHistory,
+    );
+    if (currentRouteThreadKeyRef.current !== routeThreadKey) return;
+    if (!target || !canStillFork(composerDraftTargetKey)) {
+      toastManager.add({ type: "info", title: messages(FORK_UNAVAILABLE) });
+    } else if (consumeCommand()) await onForkFromRunStable(target);
   });
-
+  const onForkLatest = forkTarget ? forkLatest : undefined;
   const turnRunning = phase === "running" || (deferredSteering && phase === "connecting");
-  const composerEmptyExceptPrompt = () =>
-    !queuedRunEdit.isEditing &&
-    !queuedRunEdit.outbox.isEditing &&
-    pendingUserInputs.length === 0 &&
-    !composerDraftHasNonPromptContent(
-      useComposerDraftStore.getState().getComposerDraft(composerDraftTarget),
-    ) &&
-    countPreparingComposerImages(composerDraftTargetKey) === 0 &&
-    !pendingDraftWork.has(composerDraftTargetKey);
+  const isComposerEmpty = (prompt: string, dictating = false) =>
+    composerShortcutEmpty({
+      editingQueuedMessage: queuedRunEdit.isEditing || queuedRunEdit.outbox.isEditing,
+      pendingQuestion: pendingUserInputs.length > 0,
+      hasNonPromptContent: composerDraftHasNonPromptContent(
+        useComposerDraftStore.getState().getComposerDraft(composerDraftTarget),
+      ),
+      preparingImages: countPreparingComposerImages(composerDraftTargetKey) > 0,
+      pendingDraftWork: pendingDraftWork.has(composerDraftTargetKey),
+      dictating,
+      prompt,
+    });
   const getShortcutContext = (target?: EventTarget | null) => {
     // Each window has its own focus: a thread pop-out's terminal and panel are in its window.
     const activeElement = ownerDocument.activeElement;
@@ -3409,10 +3423,7 @@ export default function ChatView(props: ChatViewProps) {
       draftThreadRoute: routeKind === "draft",
       turnRunning,
       // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
-      composerEmpty:
-        composerEmptyExceptPrompt() &&
-        !(composerRef.current?.isVoiceInputActive() ?? false) &&
-        promptRef.current.trim().length === 0,
+      composerEmpty: isComposerEmpty(promptRef.current, composerRef.current?.isVoiceInputActive()),
       composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
       paneClosable: paneSplit && !activeRightPanelSurface,
       isWeb: !isElectron,
@@ -3630,7 +3641,7 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable: freshSessionCommandAvailable,
-    onForkThread: forkCommandAvailable ? forkThreadStable : undefined,
+    onForkLatest,
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
@@ -3760,7 +3771,7 @@ export default function ChatView(props: ChatViewProps) {
           isRunning: turnRunning,
           requiresModifier: composerRequiresModifier(settings.sendShortcut, prompt),
         }),
-        composerEmpty: prompt.trim().length === 0 && composerEmptyExceptPrompt(),
+        composerEmpty: isComposerEmpty(prompt),
       };
     }),
   );
@@ -4062,7 +4073,8 @@ export default function ChatView(props: ChatViewProps) {
       onStartFromOriginChange={onStartFromOriginChange}
       envMode={envMode}
       activeThreadBranchOverride={activeThreadBranch}
-      envLocked={envLocked}
+      envLocked={workspaceLocked}
+      machineLocked={machineLocked}
       onComposerFocusRequest={scheduleComposerFocusStable}
       {...pullRequestCheckoutProps}
       {...(hasMultipleEnvironments && !isSideChat
@@ -4071,7 +4083,7 @@ export default function ChatView(props: ChatViewProps) {
       autoEnvironmentLabel={autoEnvironmentLabel}
       onAutoEnvironment={
         draftId &&
-        !envLocked &&
+        !machineLocked &&
         canAutoBalanceEnvironments &&
         loadBalancingSettings.loadBalancingEnabled
           ? onAutoEnvironmentStable
@@ -4108,7 +4120,9 @@ export default function ChatView(props: ChatViewProps) {
         </div>
       </TooltipProvider>
     ) : null,
-    widthStorageKey: `supaterm:preview-panel-width:${activeThreadKey}`,
+    widthStorageKey: settings.sharedPanelWidth
+      ? undefined
+      : `supaterm:preview-panel-width:${activeThreadKey}`,
     // A sheet is modal, so in a split only the pane in use shows its own.
     sheetOpen: rightPanelOpen && ownsPaneInput,
     sheetContainer: paneScope?.element,
@@ -4606,7 +4620,7 @@ export default function ChatView(props: ChatViewProps) {
                                   onFreshSession={
                                     freshSessionCommandAvailable ? armFreshSessionStable : undefined
                                   }
-                                  onForkThread={forkCommandAvailable ? forkThreadStable : undefined}
+                                  onForkLatest={onForkLatest}
                                   environmentUnavailable={activeEnvironmentUnavailableState}
                                   activePendingApproval={
                                     queuedRunEdit.outbox.isEditing ? null : activePendingApproval

@@ -17151,7 +17151,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             providerInstanceId,
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             activeProviderThreadId: null,
@@ -17414,6 +17413,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         assert.strictEqual(timelinePage.totalItems, runCount * itemsPerRun);
         assert.strictEqual(timelinePage.items[0]?.position, 500);
 
+        if (typeof NodeSqlite.StatementSync.prototype.stat !== "function") return;
         // Verify visibleBefore does not scale linearly with older runs.
         const copyPath = "file:/bounded-multi-run-history-steps?vfs=memdb";
         using copy = new NodeSqlite.DatabaseSync(copyPath);

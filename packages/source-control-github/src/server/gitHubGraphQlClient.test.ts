@@ -107,7 +107,7 @@ describe("GitHubGraphQlAuth", () => {
   );
 
   it.effect(
-    "batches a repository's lookups only with lookups read as the same account, which a rule picks over the app",
+    "batches a repository's lookups only with lookups read as the same account, including accounts selected by rules",
     () => {
       const requests: Array<HttpClientRequest.HttpClientRequest> = [];
       const layer = GitHubRest.layer.pipe(
@@ -121,11 +121,9 @@ describe("GitHubGraphQlAuth", () => {
                   token: Redacted.make(repository === "acme/web" ? "work-token" : "personal-token"),
                   source: "gh" as const,
                   fingerprint: `${host}:${repository === "acme/web" ? "work" : "personal"}`,
-                  ...(repository === "acme/web" ? { ruled: true } : {}),
                 }),
-              saved: () => Effect.succeedNone,
-              fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
               invalidate: () => Effect.void,
+              invalidateAll: Effect.void,
             }),
             Layer.succeed(
               HttpClient.HttpClient,
@@ -146,11 +144,6 @@ describe("GitHubGraphQlAuth", () => {
             ),
             GitHubQuota.layer,
             SourceControlRateLimit.layer,
-            Layer.mock(GitHubAppSignIn.GitHubAppSignIn)({
-              enabled: true,
-              token: () => Effect.succeedSome("app-token"),
-              invalidate: () => Effect.void,
-            }),
           ),
         ),
       );
@@ -182,14 +175,14 @@ describe("GitHubGraphQlAuth", () => {
           return body?._tag === "Uint8Array" ? new TextDecoder().decode(body.body) : "";
         };
         expect(requests.map((request) => request.headers["authorization"]).toSorted()).toEqual([
-          "Bearer app-token",
+          "Bearer personal-token",
           "Bearer work-token",
         ]);
         expect(bodyFor("work-token")).toContain('"acme"');
         expect(bodyFor("work-token")).not.toContain('"someone"');
-        expect(bodyFor("app-token")).toContain('"someone"');
-        expect(bodyFor("app-token")).toContain('"other"');
-        expect(bodyFor("app-token")).not.toContain('"acme"');
+        expect(bodyFor("personal-token")).toContain('"someone"');
+        expect(bodyFor("personal-token")).toContain('"other"');
+        expect(bodyFor("personal-token")).not.toContain('"acme"');
       }).pipe(Effect.provide(layer));
     },
   );

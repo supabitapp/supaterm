@@ -46,12 +46,12 @@ import {
   rememberComposerImageSource,
 } from "./composerAttachmentFiles";
 import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
-import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
+import type { ComposerAttachmentInsertion } from "@supaterm/client-runtime/composer-editor/attachment-insertion";
 import {
   collectInlineContextIds,
   stripInlineContextReferences,
   type ComposerContextReference,
-} from "~/lib/composerContextReferences";
+} from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { fileContextReference, imageContextReference } from "~/lib/composerContextRecords";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isMacPlatform, randomUUID } from "~/lib/utils";

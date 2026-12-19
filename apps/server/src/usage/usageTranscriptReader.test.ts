@@ -222,9 +222,11 @@ describe("usage marker gate", () => {
       Buffer.concat(lines.flatMap((line) => [line, Buffer.from("\n")])),
     );
     await readTranscriptRecords(path, format);
-    const expected = lines
-      .filter((line) => markers.some((marker) => line.includes(Buffer.from(marker))))
-      .map((line) => line.toString("utf8").replace(/\r$/, ""));
+    const expected = lines.flatMap((line) =>
+      markers.some((marker) => line.includes(Buffer.from(marker)))
+        ? [line.toString("utf8").replace(/\r$/, "")]
+        : [],
+    );
     assert.deepStrictEqual(admitted, expected);
   });
 });

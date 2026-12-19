@@ -183,7 +183,12 @@ function renameSavedCommand(entry: unknown): unknown {
 }
 
 function moveSavedDefault(saved: MovedSavedDefaults, move: SavedDefaultMove): MovedSavedDefaults {
-  const commandRules = saved.rules.filter((rule) => rule.command === move.from.command);
+  const commandRules = saved.rules.filter(
+    (rule) =>
+      rule.command === move.from.command &&
+      (move.to.command === move.from.command ||
+        (rule.key === move.from.key && rule.when === move.from.when)),
+  );
   const [previous] = commandRules;
   if (
     commandRules.length !== 1 ||

@@ -6,7 +6,7 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
-} from "./markdown-clipboard";
+} from "@supaterm/shared/markdownClipboard";
 
 import type { Nodes } from "mdast";
 import { unified } from "unified";

@@ -339,7 +339,7 @@ export function AppearanceSettingsPanel() {
           resetAction={
             settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
               <SettingResetButton
-                ariaLabel={gt`Reset shared panel width to default`}
+                label={gt({ context: "setting name in a reset button label" })`shared panel width`}
                 onClick={() =>
                   updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
                 }
@@ -347,7 +347,7 @@ export function AppearanceSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.sharedPanelWidth}
               onCheckedChange={(checked) => updateSettings({ sharedPanelWidth: Boolean(checked) })}
               aria-label={gt`Use the same right panel width in every thread`}

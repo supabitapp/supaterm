@@ -1029,7 +1029,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         }),
       settleFileReveal: (ref, requestedPath, revealRequestId) =>
         set((state) => {
-          const threadKey = scopedThreadKey(rightPanelHostRef(ref));
+          const threadKey = scopedThreadKey(ref);
           const surfaceId = `file:${normalizeWorkspaceFilePath(requestedPath)}` as const;
           const existing = state.byThreadKey[threadKey]?.surfaces.find(
             (surface): surface is FileSurface =>

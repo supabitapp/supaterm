@@ -1,5 +1,4 @@
 import { TimelineRowCtx } from "./timelineRowContext";
-import type { WorkEntryIconName } from "@supaterm/client-runtime/work-log/entry-icon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import type { ToolActivityIcon } from "@supaterm/contracts";
 import { toolActivityFaviconUrl } from "@supaterm/shared/favicon";

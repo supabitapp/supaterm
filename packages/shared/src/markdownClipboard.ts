@@ -329,8 +329,6 @@ function autolinksBare(label: string, href: string, following: () => string): bo
   if (!sameWebUrl(label, href)) return false;
   // Ask GFM where the link ends: a trailing "?" stays outside, but "?q" joins the URL.
   // A slash is never trimmed, so stop there too rather than rescanning adjacent URLs.
-  // Without the app's parser, keep the older rule: GFM can absorb a following escape.
-  if (measureBareLink === undefined) return !following().startsWith("\\");
   const suffix = /^[^ \t\r\n</]*\/?/.exec(following())?.[0];
   if (!suffix) return true;
   const [paragraph] = autolinkMarkdown.parse(label + suffix).children;

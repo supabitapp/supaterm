@@ -18,7 +18,6 @@ import {
   planComposerTurn,
   deriveComposerSendTitle,
   snapshotComposerSend,
-  deriveThreadPendingBackgroundTasks,
   resolveProactiveSubagentsOfferRevision,
 } from "./ChatView.logic";
 import {
@@ -30,7 +29,7 @@ import * as DateTime from "effect/DateTime";
 import { resolveThreadErrorBanner } from "./ChatView.logic";
 import { ProviderDriverKind, type ServerProvider } from "@supaterm/contracts";
 import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
-import { ensureInlineContextReferences } from "../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { terminalContextReference } from "../lib/composerContextRecords";
 import {
   CheckpointId,

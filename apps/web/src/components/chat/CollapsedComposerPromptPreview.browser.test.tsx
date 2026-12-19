@@ -6,7 +6,7 @@ import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations"
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { expect, it } from "vite-plus/test";
 
-import { formatInlineContextReference } from "~/lib/composerContextReferences";
+import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { referenceContextReference } from "~/lib/composerContextRecords";
 import { composerContextRecordsFromDraft } from "../composerContextPresentation";
 import { render } from "../../../test/render";

@@ -211,6 +211,7 @@ export function ConnectAgentSurface() {
             <T>Sign-in code</T>
           </label>
           <Input
+            data-broadcast-field
             id="connect-agent-pairing-code"
             autoCapitalize="none"
             autoComplete="one-time-code"

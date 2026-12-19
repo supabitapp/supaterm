@@ -1,3 +1,4 @@
+import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { foldSearchText } from "@supaterm/shared/path";
@@ -90,7 +91,7 @@ import {
   resolveAppModelSelectionState,
 } from "../../modelSelection";
 import { textGenerationTargets } from "../../textGenerators";
-import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
+import { useEnvironments } from "../../state/environments";
 import { useEnvironmentScope } from "../../state/session";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import {

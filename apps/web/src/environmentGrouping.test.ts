@@ -8,7 +8,6 @@ import {
   resolveSidebarScope,
   resolveSidebarProjectScopeKeys,
   filterSidebarProjectScopeKeysByEnvironment,
-  resolveSidebarProjectScope,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -246,12 +245,12 @@ describe("environment grouping", () => {
       keys: saved,
       excludedEnvironmentIds: remoteOnly,
     });
-    const scope = resolveSidebarProjectScope({
+    const scope = resolveSidebarScope({
       groups: buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: remoteOnly }),
       keys: restored,
     });
-    expect(scope.projectScopeKeys).toEqual(keys);
-    expect(scope.scopedProjectKeys).toEqual(new Set(["env-remote:project-1"]));
+    expect(scope.keys).toEqual(keys);
+    expect(scope.memberKeys).toEqual(new Set(["env-remote:project-1"]));
   });
 
   it("dedupes stale project rows before logical grouping", () => {

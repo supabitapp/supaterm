@@ -185,6 +185,9 @@ function useThreadActionItems(input: {
       return (
         <ThreadCommandSubtitle
           project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
+          projectIconFallbacks={
+            projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? []
+          }
           projectTitle={projectTitle ?? null}
           environmentLabel={
             projectEnvironmentLocationById.get(thread.environmentId)?.label ??

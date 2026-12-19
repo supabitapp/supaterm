@@ -11,7 +11,7 @@ import {
   replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
 
-import { restorePastedMarkdownLinks } from "~/markdown-clipboard";
+import { restorePastedMarkdownLinks } from "@supaterm/shared/markdownClipboard";
 
 // Matches ProseMirror's default clipboard parser, which a custom handlePaste bypasses. A leading
 // BOM is not content, and kept it would stop a first-line fence from opening a code block.

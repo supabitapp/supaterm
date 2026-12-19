@@ -19,7 +19,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
 import { canReferenceThread } from "@supaterm/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { collectComposerPromptInlineTokens } from "@supaterm/client-runtime/composer-editor/mentions";
 import {
   type ComposerFileAttachment,
   type ComposerThreadDraftState,
@@ -67,7 +67,7 @@ import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import {
   formatInlineContextReference,
   removeInlineContextReference,
-} from "~/lib/composerContextReferences";
+} from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import {
   asKnownContextRecord,
   isResponseContextRecord,
@@ -643,6 +643,7 @@ export function useComposerStash(input: {
     // so abort and leave the entry restorable where the user now is.
     if (
       !expiredAttachmentIds ||
+      currentEnvironment() !== environmentId ||
       composerTargetMovedFrom(targetKey) ||
       refuseRestoreDuringQuestion(menuEntry)
     ) {

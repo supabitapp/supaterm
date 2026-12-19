@@ -37,7 +37,7 @@ export function WelcomePhone({
   projectsOpen,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly config: ServerConfig;
+  readonly config: Pick<ServerConfig, "settings" | "managedPolicy" | "directEndpoints">;
   readonly projectsOpen: boolean;
 }) {
   const gt = useGT();
@@ -113,7 +113,7 @@ function PhonePairing({
   scopes,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly config: ServerConfig;
+  readonly config: Pick<ServerConfig, "settings" | "managedPolicy" | "directEndpoints">;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
 }) {
   const enabled = isPublicRelayActive(config.settings, config.managedPolicy);

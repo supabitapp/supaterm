@@ -808,6 +808,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     </View>
   );
 
+  const androidListPaddingBottom = Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
+  const iosListPaddingBottom = Math.max(
+    // The list ends this inset above the bottom the notice measures from.
+    noticeClearance - insets.bottom,
+    floatingTabsEnabled
+      ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
+      : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
+  );
   const recentSearchesOverlay = (
     <RecentSearchList
       active={searchActive && !searching}
@@ -850,7 +858,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 contentContainerStyle={[
                   styles.threadListContent,
                   {
-                    paddingBottom: Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16),
+                    paddingBottom: androidListPaddingBottom,
                     paddingTop: 6,
                   },
                 ]}
@@ -912,13 +920,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
                 contentContainerStyle={{
-                  paddingBottom: Math.max(
-                    // The list ends this inset above the bottom the notice measures from.
-                    noticeClearance - insets.bottom,
-                    floatingTabsEnabled
-                      ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
-                      : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
-                  ),
+                  paddingBottom: iosListPaddingBottom,
                   paddingTop: 6,
                 }}
                 keyboardDismissMode="on-drag"

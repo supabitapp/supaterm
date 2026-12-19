@@ -1,4 +1,4 @@
-import type { EnvironmentThreadStatus } from "@supaterm/client-runtime/state/threads";
+import type { ThreadSyncPhase } from "@supaterm/client-runtime/state/threads";
 import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "./i18n/messages";
 

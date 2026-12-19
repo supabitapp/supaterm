@@ -319,7 +319,6 @@ export function useSidebarDrafts(
   scope: SidebarScope,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
-  excludedEnvironmentIds?: ReadonlySet<string>,
 ): SidebarDrafts {
   const [expanded, setExpanded] = useLocalStorage(DRAFTS_SHELF_EXPANDED_KEY, true, Schema.Boolean);
   const paneDraftIdList = useChatPaneStore(
@@ -394,7 +393,6 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   const gt = useGT();
   const { draftIds, shownDraftIds, routeDraftComposer, paneDraftIds } = props.drafts;
   const pendingOwners = usePendingKeyOwners();
-  const gt = useGT();
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const draftsByThreadKey = useComposerDraftStore(
     useShallow((store) =>
@@ -440,7 +438,10 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
               branch={session.branch}
               draftId={draftId}
               composer={composer}
-              terminalLabel={draftTerminalLabel(session, props.drafts.terminalLabels)}
+              fallbackLabel={
+                draftTerminalLabel(session, props.drafts.terminalLabels) ??
+                (pendingOwners.has(draftId) ? gt`API key` : null)
+              }
               project={props.projectByKey.get(projectKey) ?? null}
               projectIconFallbacks={
                 props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS

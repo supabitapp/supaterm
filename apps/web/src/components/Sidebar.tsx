@@ -1,3 +1,4 @@
+import { providersByEnvironmentIgnoringCheckedAtAtom } from "../state/server";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import {
@@ -136,6 +137,7 @@ import {
 } from "@supaterm/client-runtime/state/project-grouping";
 import {
   ALL_SIDEBAR_SCOPE,
+  filterSidebarProjectScopeKeysByEnvironment,
   isInSidebarScope,
   projectGroupsInEnvironment,
   projectGroupsSpanEnvironments,
@@ -338,7 +340,7 @@ function sameSidebarProviderEntries(
 // own environment's config: default instance ids are driver slugs, so a flat
 // map would collide across environments.
 export const sidebarProviderEntriesAtom = Atom.make((get) => {
-  const providersByEnvironment = get(environmentPresentations.providersByEnvironmentAtom);
+  const providersByEnvironment = get(providersByEnvironmentIgnoringCheckedAtAtom);
   const derived = deriveProviderEntriesByEnvironment(
     [...get(environmentPresentations.serverConfigsAtom)].map(
       ([environmentId, config]) =>
@@ -964,7 +966,7 @@ function isOptimisticDropReleased(input: {
 
 // Sidebar() is large enough that the compiler cannot prove its local maps stay
 // unmutated; built inside a hook they reach it frozen and cached.
-function useSidebarLookups() {
+function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const gt = useGT();
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
@@ -1011,12 +1013,11 @@ function useSidebarLookups() {
   const environmentScopeItems = Array.from(knownEnvironments ?? [])
     .flatMap(([environmentId, enabled]) => (enabled ? [environmentId] : []))
     .map((environmentId) => ({
-      value: environmentId,
+      environmentId,
       label: environmentLabelById.get(environmentId) ?? environmentId,
     }))
     .toSorted((left, right) => left.label.localeCompare(right.label));
   return {
-    environments,
     projects,
     serverConfigs,
     projectGroups,
@@ -1094,8 +1095,9 @@ function readRouteThreadKey(router: AnyRouter): string | null {
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const messages = useMessages();
   const gt = useGT();
+  const excludedIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const excludedEnvironmentIds = new Set(excludedIds);
   const {
-    environments,
     projects,
     serverConfigs,
     projectGroups,
@@ -1108,7 +1110,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectScopeItems: lookupProjectScopeItems,
     knownEnvironments,
     environmentScopeItems,
-  } = useSidebarLookups();
+  } = useSidebarLookups(excludedEnvironmentIds);
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
@@ -1320,9 +1322,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedProjectScopeKeys(keys);
     scrollSidebarToTop(sidebarContentRef.current);
   };
-  const setEnvironmentScopeId = (environmentId: EnvironmentId | null) => {
+  const changeEnvironmentFilter = (next: ReadonlySet<EnvironmentId>) => {
+    const keys = filterSidebarProjectScopeKeysByEnvironment({
+      groups: projectGroups,
+      environmentIds: environmentScopeItems.map((item) => item.environmentId),
+      keys: persistedProjectScopeKeys,
+      settings: projectGroupingSettings,
+      excludedEnvironmentIds: next,
+    });
     clearSelection();
-    setPersistedEnvironmentScopeId(environmentId);
+    useUiStateStore.setState({
+      sidebarEnvironmentScopeId: null,
+      sidebarExcludedEnvironmentIds: [...next],
+      sidebarProjectScopeKeys: [...keys],
+    });
     scrollSidebarToTop(sidebarContentRef.current);
   };
   // A scope whose project or environment is gone reads as all. The stored scope is left
@@ -1335,7 +1348,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settings: projectGroupingSettings,
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
   });
-  const threads = useQuietSidebarThreadShells();
+  const allThreads = useQuietSidebarThreadShells();
+  const threads =
+    excludedEnvironmentIds.size === 0
+      ? allThreads
+      : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1385,7 +1402,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? threads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
-  const sidebarScope = revealWidensScope ? ALL_SIDEBAR_SCOPE : chosenScope;
+  const sidebarScope = {
+    ...(revealWidensScope ? ALL_SIDEBAR_SCOPE : chosenScope),
+    excludedEnvironmentIds,
+  };
   const {
     keys: projectScopeKeys,
     groups: scopedProjectGroups,
@@ -1409,13 +1429,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   ]);
   const revealActiveRow = useActiveRowReveal(routeReveal, routeRevealKey, routeKeyInPlace);
   const scopeKey =
-    scopedEnvironmentId === null && projectScopeKeys.length === 0
+    scopedEnvironmentId === null && projectScopeKeys.length === 0 && excludedIds.length === 0
       ? null
-      : [scopedEnvironmentId ?? "", ...projectScopeKeys].join("\n");
-  const scopedEnvironmentLabel =
+      : JSON.stringify([scopedEnvironmentId, projectScopeKeys, excludedIds]);
+  const menuExclusions =
     scopedEnvironmentId === null
+      ? excludedEnvironmentIds
+      : new Set(
+          environmentScopeItems
+            .filter((item) => item.environmentId !== scopedEnvironmentId)
+            .map((item) => item.environmentId),
+        );
+  const selectedEnvironments = environmentScopeItems.filter(
+    (item) => !menuExclusions.has(item.environmentId),
+  );
+  const scopedEnvironmentLabel =
+    selectedEnvironments.length === environmentScopeItems.length
       ? null
-      : (environmentLabelById.get(scopedEnvironmentId) ?? scopedEnvironmentId);
+      : selectedEnvironments.length === 0
+        ? gt`No environments`
+        : selectedEnvironments.map((item) => item.label).join(", ");
   const scopeLabel =
     [
       scopedProjectGroups.map((project) => project.displayName).join(", "),
@@ -1507,7 +1540,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
-  const connectedEnvironmentIds = useConnectedEnvironmentIds();
+  const connectedEnvironmentIds = useConnectedEnvironmentIds().filter(
+    (id) => !excludedEnvironmentIds.has(id),
+  );
   const operableEnvironments = useEnvironmentsWithScope(
     connectedEnvironmentIds.map((environmentId) => ({ environmentId })),
     AuthOrchestrationOperateScope,
@@ -3539,7 +3574,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               <SidebarThreadHeader
                 onNewThread={(event) => {
                   if (isMobile) setOpenMobile(false);
-                  void startNewThread(router, handleNewThread, scopedProjectGroups, event.shiftKey);
+                  void startNewThread(router, handleNewThread, {
+                    scope: sidebarScope,
+                    projectGroups,
+                    shiftKey: event.shiftKey,
+                  });
                 }}
                 newThreadActive={routeTarget?.kind === "draft"}
                 scopeLabel={scopeLabel}
@@ -3554,12 +3593,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       setThreadListMenuOpen(true);
                     }}
                     environmentFilter={
-                      environmentScopeItems.length > 1 || persistedEnvironmentScopeId !== null
+                      environmentScopeItems.length > 1 ||
+                      persistedEnvironmentScopeId !== null ||
+                      excludedIds.length > 0
                         ? {
-                            items: environmentScopeItems,
-                            value: scopedEnvironmentId,
-                            label: scopedEnvironmentLabel,
-                            onSelect: setEnvironmentScopeId,
+                            environments: environmentScopeItems,
+                            label: scopedEnvironmentLabel ?? gt`All environments`,
+                            excludedEnvironmentIds: menuExclusions,
+                            selectedCount: selectedEnvironments.length,
+                            primaryEnvironmentId,
+                            machineByEnvironmentId: environmentMachineById,
+                            onChange: changeEnvironmentFilter,
                           }
                         : null
                     }
@@ -3627,7 +3671,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     onClick={() =>
                       scopedProjectGroups.length > 0
                         ? setProjectScopeKeys([])
-                        : setEnvironmentScopeId(null)
+                        : changeEnvironmentFilter(new Set())
                     }
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >

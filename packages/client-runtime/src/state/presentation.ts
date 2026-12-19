@@ -258,7 +258,6 @@ export interface EnvironmentConnectionSummary {
   /** `connectionError` as marked text; display sites resolve it with `resolveMarkedText`. */
   readonly i18nConnectionError?: MarkedText;
   readonly connectionErrorTraceId: string | null;
-  readonly awaitingApproval?: true;
 }
 
 export function projectEnvironmentConnectionSummary(
@@ -277,7 +276,6 @@ export function projectEnvironmentConnectionSummary(
       ? {}
       : { i18nConnectionError: environment.connection.i18nError }),
     connectionErrorTraceId: environment.connection.traceId,
-    ...(environment.connection.awaitingApproval ? { awaitingApproval: true } : {}),
   };
 }
 

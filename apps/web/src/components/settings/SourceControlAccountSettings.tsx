@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProjectId, SourceControlProviderAuth } from "@supaterm/contracts";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
-import { BookMarkedIcon, EyeIcon, EyeOffIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
+import { BookOpenIcon, EyeIcon, EyeOffIcon, PlusIcon, UsersIcon, XIcon } from "@supaterm/icons";
 import { type ReactNode, useState } from "react";
 import { T, useGT, Var } from "gt-react";
 
@@ -15,7 +15,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import {
   accountOverrides,
   accountRuleCandidates,
@@ -36,8 +36,7 @@ import {
   type SourceControlHostCredentials,
 } from "@supaterm/client-runtime/source-control-clients";
 import { redactedPlaceholder } from "./RedactedSensitiveText";
-import { useEnvironmentScope } from "../../state/session";
-import { T, useGT, Var } from "gt-react";
+import * as Option from "effect/Option";
 
 /** Sentinel select value for "follow the CLI's active login"; logins never contain spaces. */
 const ACTIVE_ACCOUNT = "active cli account";
@@ -162,7 +161,7 @@ function AccountOverrideRow(props: {
 }) {
   const gt = useGT();
   const stale = !props.accounts.includes(props.account);
-  const Icon = props.kind === "owner" ? UsersIcon : BookMarkedIcon;
+  const Icon = props.kind === "owner" ? UsersIcon : BookOpenIcon;
   return (
     <div className="flex items-center gap-3 px-3 py-2">
       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -240,7 +239,7 @@ function AddAccountOverrideMenu(props: {
             </MenuGroupLabel>
             {props.repositories.map((repository) => (
               <MenuItem key={repository} onClick={() => props.onAdd("repository", repository)}>
-                <BookMarkedIcon aria-hidden />
+                <BookOpenIcon aria-hidden />
                 {repository}
               </MenuItem>
             ))}
@@ -275,12 +274,21 @@ export function SourceControlAccountSettings({
   });
   const [saving, setSaving] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const groups = groupHostAccounts(auth.accounts ?? [], [
-    ...Object.keys(hosts),
-    ...Object.keys(tokens),
-    ...(Option.isSome(auth.host) ? [auth.host.value] : []),
-  ]);
+  const writable = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const projects = useAtomValue(environmentProjects.projectsAtom);
+  const identities = credentials.accountRules
+    ? projects
+        .filter((project) => project.environmentId === environmentId)
+        .map((project) => project.repositoryIdentity)
+    : [];
+  const groups = withSavedRuleHosts(
+    groupHostAccounts(auth.accounts ?? [], [
+      ...Object.keys(hosts),
+      ...Object.keys(tokens),
+      ...(Option.isSome(auth.host) ? [auth.host.value] : []),
+    ]),
+    hosts,
+  );
 
   const save = async (host: string, change: Parameters<typeof nextHostAccountChoices>[2]) => {
     setSaving(true);
@@ -340,20 +348,6 @@ export function SourceControlAccountSettings({
         const stalePin =
           choice?.account !== undefined && !group.selectable.includes(choice.account);
         const pinned = choice?.account !== undefined && !stalePin ? choice.account : ACTIVE_ACCOUNT;
-        const activeAccountLabel = (
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1">
-            <span className="truncate">
-              <T>
-                Active <Var>{cliName}</Var> account
-              </T>
-            </span>
-            {group.activeAccount ? (
-              <span className="flex min-w-0 items-center">
-                (<RedactedLogin revealed={revealed} account={group.activeAccount} />)
-              </span>
-            ) : null}
-          </span>
-        );
         const disabled = saving || !enabled || !writable;
         const overrides = accountOverrides(choice);
         // Overrides only matter where there is more than one login; saved ones stay visible.
@@ -383,7 +377,7 @@ export function SourceControlAccountSettings({
               </div>
               <SettingsSwitch
                 checked={enabled}
-                disabled={saving || !canWriteSettings}
+                disabled={saving || !writable}
                 aria-label={gt`Use ${{ label }} on ${{ host: group.host }}`}
                 onCheckedChange={(checked) => void save(group.host, { enabled: checked })}
               />
@@ -473,7 +467,7 @@ export function SourceControlAccountSettings({
                 <Button
                   size="xs-multiline"
                   variant="outline"
-                  disabled={saving || !canWriteSettings}
+                  disabled={saving || !writable}
                   onClick={() => void save(group.host, { account: null })}
                 >
                   <T>Use active login</T>

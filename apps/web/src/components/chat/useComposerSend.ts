@@ -11,6 +11,8 @@ import {
 } from "@supaterm/contracts";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import {
+  FORK_UNAVAILABLE,
+  type ForkLatest,
   outboxDispatchMode,
   type ComposerDispatchMode,
 } from "@supaterm/client-runtime/state/composer-dispatch";
@@ -59,7 +61,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-requests";
 import { enqueueThreadOutboxTurn, enqueueThreadOutboxTurns } from "../../state/threadOutbox";
 import type { OutboxVoice } from "../../state/threadOutboxSchema";
-import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
 import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
@@ -184,7 +186,7 @@ interface ComposerSendInput {
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  readonly onForkThread: (() => void) | undefined;
+  readonly onForkLatest: ForkLatest | undefined;
   readonly usageLimitsKey: string | null;
   readonly usageLimitsOffered: UsageLimitsPanel["offered"];
   readonly openUsageLimits: UsageLimitsPanel["open"];
@@ -261,7 +263,7 @@ export function useComposerSend(input: ComposerSendInput) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable,
-    onForkThread,
+    onForkLatest,
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
@@ -363,30 +365,46 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     if (
-      (fork ||
-        (usageLimitsOffered && usageLimitsKey !== null && isUsageLimitsCommand(promptAtSend))) &&
+      !queuedRunEdit.isEditing &&
+      !activePendingUserInput &&
+      pendingApprovals.length === 0 &&
+      !directAnnotation &&
+      isForkComposerCommand(promptAtSend) &&
+      !draftHasNonPromptContent(composerDraftTarget) &&
+      countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0
+    ) {
+      if (!onForkLatest) {
+        toastManager.add({ type: "info", title: m(FORK_UNAVAILABLE) });
+        return;
+      }
+      await onForkLatest(() => {
+        if (
+          currentRouteThreadKeyRef.current !== routeThreadKey ||
+          promptRef.current !== promptAtSend ||
+          draftHasNonPromptContent(composerDraftTarget) ||
+          countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0
+        )
+          return false;
+        setComposerDraftPrompt(composerDraftTarget, "");
+        promptRef.current = "";
+        composerRef.current?.resetCursorState();
+        return true;
+      });
+      return;
+    }
+    if (
+      usageLimitsOffered &&
+      usageLimitsKey !== null &&
       !directAnnotation &&
       !draftHasNonPromptContent(composerDraftTarget) &&
       countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0 &&
       isUsageLimitsCommand(promptRef.current)
     ) {
-      const clearCommand = () => {
-        if (
-          fork &&
-          (promptRef.current !== promptAtSend ||
-            draftHasNonPromptContent(composerDraftTarget) ||
-            countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0)
-        )
-          return false;
+      if (openUsageLimits()) {
         promptRef.current = "";
         setComposerDraftPrompt(composerDraftTarget, "");
         composerRef.current?.resetCursorState();
-      };
-      if (!isCurrentRouteThread() || !onForkLatest) {
-        toastManager.add({ type: "info", title: m(FORK_UNAVAILABLE) });
-        return;
       }
-      await onForkLatest(clearCommand);
       return;
     }
 
@@ -806,14 +824,8 @@ export function useComposerSend(input: ComposerSendInput) {
 
       return;
     }
-    const localCommand =
-      freshSessionAvailable && isClearComposerCommand(trimmed)
-        ? () => armFreshSession(routeThreadKey)
-        : isForkComposerCommand(trimmed)
-          ? onForkThread
-          : undefined;
-    if (composerHoldsOnlyText && localCommand !== undefined) {
-      localCommand();
+    if (composerHoldsOnlyText && freshSessionAvailable && isClearComposerCommand(trimmed)) {
+      armFreshSession(routeThreadKey);
       promptRef.current = "";
       clearComposerDraftContent(composerDraftTarget);
       composerRef.current?.resetCursorState();

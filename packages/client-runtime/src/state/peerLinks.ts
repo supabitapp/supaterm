@@ -21,7 +21,7 @@ import {
   type LinkedThreadView,
 } from "../linkedThread.ts";
 import { request, subscribe } from "../rpc/client.ts";
-import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./models.ts";
+import { type EnvironmentThreadShell, threadRuntimeIsUnsettled } from "./models.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
@@ -268,7 +268,7 @@ export const threadCanMoveNow = (
   thread.archivedAt === null &&
   (thread.source.linkOrigin === undefined || !linkOriginIsFenced(thread.source.linkOrigin)) &&
   threadCanStartHandoff(thread.handoff) &&
-  !threadRuntimeIsActive(thread.runtime) &&
+  !threadRuntimeIsUnsettled(thread.runtime) &&
   thread.source.handoffBlocked !== true &&
   !thread.pendingBackgroundTasks.some((task) => task.kind === "subagent");
 

@@ -594,7 +594,7 @@ export default defineConfig({
         rules: Object.fromEntries(Object.keys(EFFECT_RULES).map((rule) => [rule, "off" as const])),
       },
       {
-        files: ["apps/web/**", "apps/mobile/**"],
+        files: ["apps/web/**", "apps/mobile/**", "packages/terminal-ghostty/**"],
         rules: {
           "effecttsgo/global-console": "off",
           "effecttsgo/global-date": "off",

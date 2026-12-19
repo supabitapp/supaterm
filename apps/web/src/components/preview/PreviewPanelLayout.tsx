@@ -60,7 +60,7 @@ export function PreviewPanelSibling(props: ComponentProps<typeof ResizablePanel>
 /** A collapsible panel resized from its left edge, with its width persisted under `widthStorageKey`. */
 export function PreviewPanelInline(props: {
   open: boolean;
-  widthStorageKey: string;
+  widthStorageKey: string | undefined;
   /** The initial width (px) before the user has resized the panel. */
   defaultWidth?: number;
   /** The user dragged the panel closed. */
@@ -70,7 +70,7 @@ export function PreviewPanelInline(props: {
   const gt = useGT();
   const maximized = use(MaximizedContext);
   const { panelProps, handleProps } = useCollapsiblePanel({
-    storageKey: props.widthStorageKey,
+    storageKey: props.widthStorageKey ?? "supaterm:preview-panel-width",
     defaultWidth: props.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth: PREVIEW_PANEL_MAX_WIDTH,

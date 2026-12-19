@@ -4,7 +4,7 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
-import { buildDocJson } from "./composer-rich-text-doc";
+import { buildDocJson } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   ComposerBlockExtensions,
   ComposerCodeBlockExtension,
@@ -12,7 +12,7 @@ import {
   ComposerTaskItemExtension,
   ComposerTaskListExtension,
 } from "./composer-rich-text-extensions";
-import { serializeEditorDoc } from "./composer-rich-text-map";
+import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
 
 const mac = typeof navigator !== "undefined" && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 

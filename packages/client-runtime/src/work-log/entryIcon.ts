@@ -10,7 +10,7 @@ import {
 /** The glyph a work-log row shows when no tool icon replaces it. */
 export type WorkEntryIconName =
   | "bot"
-  | "brain"
+  | "thinking"
   | "browser"
   | "check"
   | "list-todo"
@@ -63,7 +63,7 @@ export function toolGroupSummaryIconName(kind: ToolGroupSummaryKind): WorkEntryI
     case "dynamic-tool":
       return "hammer";
     case "reasoning":
-      return "brain";
+      return "thinking";
     case "agent-tool":
       return "bot";
     case "tone-tool":
@@ -80,7 +80,7 @@ function workToneIconName(tone: WorkLogPresentationEntry["tone"]): WorkEntryIcon
     case "error":
       return "circle-alert";
     case "thinking":
-      return "brain";
+      return "thinking";
     case "info":
       return "check";
     case "tool":

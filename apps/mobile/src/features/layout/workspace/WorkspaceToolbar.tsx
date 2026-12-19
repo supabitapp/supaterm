@@ -25,7 +25,7 @@ import type { WorkspaceFilterMenu } from "./workspace-filter-menu";
 import { workspaceFilterToolbarMenu } from "./WorkspaceFilterToolbarMenu.ios";
 import { workspaceListFilterMenu } from "./WorkspaceListHeader.types";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useRememberThreadSearch } from "../../home/useRememberThreadSearch";
+import { useRememberThreadSearch } from "../../home/useThreadSearchHistory";
 import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequestReference";
 
 const SEARCH_LABELS = {

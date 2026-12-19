@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { themeColorDistance, themeColorToHex } from "./themeColors.ts";
-import {
-  getThemeColorsForMode,
-  parseThemeFile,
-  serializeThemeFile,
-  THEME_FILE_VERSION,
-} from "./themeFile.ts";
+import { getThemeColorsForMode, parseThemeFile, THEME_FILE_VERSION } from "./themeFile.ts";
 import {
   pairVsCodeThemes,
   parseThemeImport,

@@ -47,7 +47,7 @@ import {
   releaseDraftAttachments,
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { collectComposerPromptInlineTokens } from "@supaterm/client-runtime/composer-editor/mentions";
 import {
   buildMessageContext,
   takeReplyFromText,

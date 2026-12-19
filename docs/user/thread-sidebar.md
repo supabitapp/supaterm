@@ -4,7 +4,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ## Filter the thread list
 
-On web and desktop, open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
+On web and desktop, open **Thread list options → Environment** and uncheck the environments you want to hide. Their threads and drafts disappear from the sidebar. Check **All environments** to show them again.
 
 The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
 
@@ -55,7 +55,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. **Thread list options** also filters the list to one environment or project.
+Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. Use **Thread list options** to show threads from one or more environments or projects.
 
 ### Working threads
 

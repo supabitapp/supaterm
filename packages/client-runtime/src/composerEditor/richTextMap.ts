@@ -287,7 +287,7 @@ function appendInlineRuns(
       .join("");
     const close = marks
       .slice(commonLength(marks, orderedMarks[index + 1] ?? []))
-      .toReversed()
+      .reverse()
       .map((mark) => RICH_TEXT_DELIMITERS[mark])
       .join("");
     const source = child.isText ? child.text! : readAtomSource(child);

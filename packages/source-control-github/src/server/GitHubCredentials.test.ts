@@ -212,13 +212,7 @@ describe("GitHubCredentials", () => {
         expect(yield* tokenFor("github.com", "other/web")).toBe("token-for-personal");
         expect(yield* tokenFor("github.com", "constructor/repo")).toBe("token-for-personal");
         expect(yield* tokenFor("ghe.example.test", "acme/web")).toBe("active-token");
-        // A rule is the reason a login acts, even one naming the host's own login.
-        const ruledFor = (repository: string) =>
-          credentials.get("github.com", repository).pipe(Effect.map((held) => held.ruled === true));
-        expect(yield* ruledFor("acme/web")).toBe(true);
-        expect(yield* ruledFor("departed/web")).toBe(false);
-        expect(yield* ruledFor("other/web")).toBe(false);
-        expect(yield* ruledFor("same/web")).toBe(true);
+        expect(yield* tokenFor("github.com", "same/web")).toBe("token-for-personal");
       }).pipe(Effect.provide(layer));
     },
   );

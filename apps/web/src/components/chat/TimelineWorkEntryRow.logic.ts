@@ -1,60 +1,12 @@
 import type { PluggableList } from "unified";
-import type { TimelineRow, TimelineWorkEntry } from "./timelineRowContext";
+import type { TimelineWorkEntry } from "./timelineRowContext";
 import type { WorkEntryIconName } from "./TimelineToolActivityIcon";
 import type { Root, RootContent } from "mdast";
-import {
-  resolveWorkEntryToolPresentation,
-  toolGroupAction,
-} from "@supaterm/client-runtime/work-log/presentation";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { markdownMathRanges } from "@supaterm/shared/markdownMath";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import type { MessageResolver } from "~/i18n/messages";
-import { msg, type M, mSource } from "gt-react";
-
-export function toolGroupSummaryIconName(
-  kind: Extract<TimelineRow, { kind: "work-toggle" }>["summaryKind"],
-): WorkEntryIconName {
-  switch (kind) {
-    case "pull-request":
-    case "link-pr":
-    case "unlink-pr":
-    case "list-prs":
-    case "watch-pr":
-    case "unwatch-pr":
-      return "pull-request";
-    case "read":
-      return "eye";
-    case "edit":
-      return "square-pen";
-    case "command":
-      return "terminal";
-    case "thread-create":
-      return "supaterm";
-    case "browser":
-      return "browser";
-    case "device":
-      return "device";
-    case "search":
-      return "globe";
-    case "file-search":
-    case "code-search":
-      return "search";
-    case "other":
-      return "wrench";
-    case "dynamic-tool":
-      return "hammer";
-    case "reasoning":
-      return "thinking";
-    case "agent-tool":
-      return "bot";
-    case "tone-tool":
-      return "zap";
-    case "update":
-    case "mixed":
-      return "hammer";
-  }
-}
+import { msg, mSource } from "gt-react";
 
 export function workToneIcon(tone: TimelineWorkEntry["tone"]): {
   iconName: WorkEntryIconName;

@@ -54,6 +54,7 @@ catalog:
   "@types/ws": 8.18.2
   culori: ^4.0.2
   effect: 4.2.0
+  jsonc-parser: 3.3.1
   jszip: 3.10.1
   lightningcss: 1.33.0
   react: 19.3.0

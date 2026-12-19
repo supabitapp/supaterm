@@ -47,8 +47,6 @@ export interface GitHubCredential {
   /** The gh login the token belongs to, when gh named it. */
   readonly account?: string;
   readonly fingerprint: string;
-  /** An owner or repository rule in Settings picked this login, not the host's own choice. */
-  readonly ruled?: boolean;
 }
 
 const SETTINGS = "Settings → Source control & issues";

@@ -1,4 +1,3 @@
-import "../../composer-markdown-math";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import {
   EnvironmentContextRecord,
@@ -16,7 +15,7 @@ import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens
 import { trimMessageText } from "@supaterm/shared/messageText";
 import { Schema } from "effect";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { collectComposerPromptInlineTokens } from "@supaterm/client-runtime/composer-editor/mentions";
 
 const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
 const LEGACY_CONTEXT_TAGS = ["terminal_context", "element_context", "preview_annotation"] as const;

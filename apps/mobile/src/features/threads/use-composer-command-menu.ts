@@ -1,3 +1,5 @@
+import type { ForkLatest } from "@supaterm/client-runtime/state/composer-dispatch";
+import { threadOpens } from "../../state/threadOpens";
 import { threadPullRequestKeyOf } from "@supaterm/client-runtime/thread-pull-requests";
 import * as Dialog from "../../components/ui/Dialog";
 import type {
@@ -298,7 +300,7 @@ export function useComposerCommandMenu({
   onUsageLimits,
   onOpenModelPicker,
   onFreshSession,
-  onForkThread,
+  onForkLatest,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -328,7 +330,7 @@ export function useComposerCommandMenu({
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  readonly onForkThread?: () => void;
+  readonly onForkLatest?: ForkLatest;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -438,7 +440,7 @@ export function useComposerCommandMenu({
           offersUsageLimits,
           offersSideChat,
           offersFreshSession: onFreshSession !== undefined,
-          offersFork: onForkThread !== undefined,
+          offersFork: onForkLatest !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -791,8 +793,19 @@ export function useComposerCommandMenu({
       clearTriggerThen(onFreshSession);
       return;
     }
-    if (item.type === "slash-command" && item.command === "fork" && onForkThread) {
-      clearTriggerThen(onForkThread);
+    if (item.type === "slash-command" && item.command === "fork" && onForkLatest) {
+      void onForkLatest(() => {
+        if (
+          !ownerKey ||
+          getComposerDraftSnapshot(ownerKey).text !== text ||
+          appAtomRegistry.get(composerContextImportsAtom)[ownerKey]
+        )
+          return false;
+        const cleared = replaceTextRange(text, active.rangeStart, active.rangeEnd, "");
+        setSelection({ start: cleared.cursor, end: cleared.cursor });
+        onChangeDraftMessage(cleared.text);
+        return true;
+      });
       return;
     }
     if (

@@ -49,11 +49,11 @@ export function splitMatchedLine<T extends { readonly content: string; readonly 
 ): ReadonlyArray<{ readonly text: string; readonly matched: boolean; readonly token: T }> {
   const merged: Array<{ start: number; end: number }> = [];
   for (const range of ranges
-    .map((range) => ({
-      start: Math.max(0, Math.min(line.length, range.start)),
-      end: Math.max(0, Math.min(line.length, range.end)),
-    }))
-    .filter((range) => range.end > range.start)
+    .flatMap((range) => {
+      const start = Math.max(0, Math.min(line.length, range.start));
+      const end = Math.max(0, Math.min(line.length, range.end));
+      return end > start ? [{ start, end }] : [];
+    })
     .sort((left, right) => left.start - right.start)) {
     const previous = merged.at(-1);
     if (previous && range.start <= previous.end) previous.end = Math.max(previous.end, range.end);

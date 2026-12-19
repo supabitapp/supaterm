@@ -16,10 +16,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thread-creation";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import {
-  useSelectedThreadComposerMetadata,
-  useThreadHasForkSource,
-} from "../../state/use-thread-detail";
+import { useSelectedThreadComposerMetadata } from "../../state/use-thread-detail";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { openThreadsAtLastUserMessageAtom, toolCallVisibilityAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
@@ -732,7 +729,6 @@ function ThreadDetailBody(
   const toolCallVisibility = useAtomValue(toolCallVisibilityAtom);
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
-  const threadHasForkSource = useThreadHasForkSource(selectedThreadDetailRef);
   const forkThread = useForkThread();
   const turnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
   const agentsSegment = resolveSubagentPillSegment(turnSubagents, messages);
@@ -1255,8 +1251,12 @@ function ThreadDetailBody(
     composerTakesCommands &&
     props.selectedThread.latestRun != null &&
     props.serverConfig?.environment.capabilities.freshContext === true;
-  const forkCommandRef =
-    composerTakesCommands && threadHasForkSource ? selectedThreadDetailRef : null;
+  const forkTarget = useAtomValue(
+    environmentThreadDetails.latestForkTargetAtom(
+      composerTakesCommands ? selectedThreadDetailRef : null,
+    ),
+  );
+  const forkCommandRef = forkTarget ? selectedThreadDetailRef : null;
   const hasCompactableConversation =
     (selectedThreadFeed !== undefined
       ? selectedThreadFeed.some(
@@ -1380,17 +1380,25 @@ function ThreadDetailBody(
     composerLift;
   const commandMenuRoom =
     commandMenuViewportHeight - composerBottomInset - COMPOSER_EXPANDED_CHROME;
-  const commandMenuMaxHeight = useDerivedValue(() =>
-    Math.max(
+  const { height: keyboardTranslation, progress: keyboardProgress } =
+    useReanimatedKeyboardAnimation();
+  const commandMenuMaxHeight = useDerivedValue(() => {
+    const keyboardOffset = keyboardStickyEnabled
+      ? keyboardTranslation.value + keyboardProgress.value * composerKeyboardOffset
+      : 0;
+    return Math.max(
       0,
-      commandMenuViewportHeight -
+      screenAreaHeight +
+        keyboardOffset -
+        navigationHeaderHeight -
+        COMMAND_MENU_HEADER_GAP -
+        controlInsets.bottom -
         Math.max(liveComposerHeight.value, composerChrome + composerBottomInset),
-    ),
-  );
+    );
+  });
   // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.
-  const { height: keyboardTranslation } = useReanimatedKeyboardAnimation();
   const measureComposerOverlay = () => {
     "worklet";
     const overlay = measure(composerOverlayRef);
@@ -2405,11 +2413,16 @@ function ThreadDetailBody(
                               onFreshSession: () => setFreshSessionPending(selectedThreadKey, true),
                             }
                           : {})}
+                        handlesFork={composerTakesCommands}
                         {...(forkCommandRef === null
                           ? {}
                           : {
-                              onForkThread: () =>
-                                forkThread(forkCommandRef, props.selectedThread.title),
+                              onForkLatest: (consumeCommand) =>
+                                forkThread(
+                                  forkCommandRef,
+                                  props.selectedThread.title,
+                                  consumeCommand,
+                                ),
                             })}
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}

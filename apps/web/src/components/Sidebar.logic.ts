@@ -1119,6 +1119,7 @@ export function resolveScopedNewThreadProjectRef<
   TRef extends { readonly environmentId: string; readonly projectId: string },
 >(input: {
   shiftKey: boolean;
+  environmentId?: string | null;
   scopedProjectGroups: readonly {
     readonly environmentId: string;
     readonly id: string;
@@ -1128,6 +1129,9 @@ export function resolveScopedNewThreadProjectRef<
 }): TRef | null {
   const [group, ...otherGroups] = input.scopedProjectGroups;
   if (input.shiftKey || !group || otherGroups.length > 0) return null;
+  if (input.environmentId != null) {
+    return group.memberProjectRefs.find((ref) => ref.environmentId === input.environmentId) ?? null;
+  }
   const memberAt = (environmentId: string, projectId: string) =>
     group.memberProjectRefs.find(
       (ref) => ref.environmentId === environmentId && ref.projectId === projectId,
@@ -1482,10 +1486,6 @@ function sortProjectsByActivity<TProject extends SidebarProject>(
   getProjectThreads: (project: TProject) => readonly ThreadSortInput[],
   compareTies: (left: TProject, right: TProject) => number,
 ): TProject[] {
-  if (sortOrder === "manual") {
-    return [...projects];
-  }
-
   // Each project's timestamp walks all of its threads, so compute it once
   // per project instead of once per comparison.
   return projects

@@ -12,7 +12,6 @@ import {
 } from "@supaterm/client-runtime/issue-list";
 import { issueTrackerDetailText } from "@supaterm/client-runtime/state/issue-trackers";
 import { issueEntryKey } from "@supaterm/client-runtime/state/issues";
-import { leftOutEnvironmentIds } from "@supaterm/client-runtime/state/workspace";
 import type {
   EnvironmentId,
   IssueInvolvement,
@@ -267,9 +266,17 @@ export function IssuesPage() {
       );
   const connections = useAtomValue(environmentSummaries.environmentsAtom);
   const targetIds = new Set(eligibleTargets.map((target) => target.environmentId));
-  const leftOut = leftOutEnvironmentIds(
-    connections.filter((connection) => targetIds.has(connection.environmentId)),
+  const offline = useAtomValue(environmentSummaries.offlineEnvironmentIdsAtom);
+  const hasAlternative = connections.some(
+    (connection) =>
+      targetIds.has(connection.environmentId) &&
+      connection.isEnabled &&
+      !offline.has(connection.environmentId) &&
+      (connection.connectionState === "connected" ||
+        connection.connectionState === "connecting" ||
+        connection.connectionState === "reconnecting"),
   );
+  const leftOut = new Set(hasAlternative ? [...targetIds].filter((id) => offline.has(id)) : []);
   const targets = eligibleTargets.filter((target) => !leftOut.has(target.environmentId));
   const list = useIssueList(targets);
   // Refreshing a list still loading would cancel it and start over, losing the scopes already read.

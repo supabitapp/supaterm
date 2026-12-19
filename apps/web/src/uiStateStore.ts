@@ -4,7 +4,6 @@ import * as Schema from "effect/Schema";
 import { create } from "zustand";
 
 export const PERSISTED_STATE_KEY = "supaterm:ui-state:v1";
-const isEnvironmentId = Schema.is(EnvironmentId);
 
 export interface PersistedUiState {
   projectOrder?: string[];

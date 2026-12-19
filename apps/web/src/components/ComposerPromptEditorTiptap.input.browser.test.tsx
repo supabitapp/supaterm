@@ -21,7 +21,7 @@ import { createElement, createRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { serializeEditorDoc } from "~/composer-rich-text-map";
+import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
 import "~/index.css";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { act, fakeTimers, render } from "../../test/render";

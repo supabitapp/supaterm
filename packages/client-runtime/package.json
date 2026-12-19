@@ -882,6 +882,7 @@
   "dependencies": {
     "@pierre/diffs": "catalog:",
     "@supaterm/contracts": "workspace:*",
+    "@supaterm/icons": "workspace:*",
     "@supaterm/issue-tracker-jira": "workspace:*",
     "@supaterm/issue-tracker-linear": "workspace:*",
     "@supaterm/mermaid": "workspace:*",

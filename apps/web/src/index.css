@@ -1571,7 +1571,7 @@ body {
   --window-corner-bottom-radius: 16px;
 }
 
-[data-window-fullscreen="true"] {
+[data-window-fullscreen] {
   --window-corner-top-radius: 0px;
   --window-corner-bottom-radius: 0px;
 }

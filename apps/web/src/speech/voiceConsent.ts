@@ -11,9 +11,8 @@ import {
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
 
-export type { AudioDestination };
-
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
+const AUDIO_KEY = "supaterm:voice-audio-grant:v1";
 const CLEANUP_KEY = "supaterm:voice-cleanup-grant:v1";
 const Grant = Schema.Struct({ id: Schema.String, destination: AudioDestination });
 const AudioGrant = Schema.NullOr(Grant);
@@ -37,6 +36,24 @@ function readStorageKey(key: string) {
   } catch {
     return undefined;
   }
+}
+
+function parseChoice(raw: string | null | undefined) {
+  try {
+    return raw ? decodeChoice(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+const readStoredChoice = () => readStorageKey(AUDIO_KEY);
+const readSaveMarker = (id: string | undefined) => (id ? readStorageKey(savedKey(id)) : null);
+
+function activeChoice(choice: AudioChoice, marker: string | null | undefined) {
+  if (!choice || choice === "off" || !("pending" in choice)) return choice;
+  // Only a confirmed missing marker means the previous grant still applies.
+  if (marker === null) return choice.previous;
+  return marker === "true" ? choice.pending : ("off" as const);
 }
 
 export function useAudioChoice() {

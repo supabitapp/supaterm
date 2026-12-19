@@ -3,7 +3,7 @@ import type { MathResolver } from "@supaterm/mermaid/diagram";
 import { use, useState } from "react";
 
 import { mountDiagram } from "../../diagrams/mountDiagram";
-import { serializeCodeBlockToMarkdown } from "../../markdown-clipboard";
+import { serializeCodeBlockToMarkdown } from "@supaterm/shared/markdownClipboard";
 import { T, useGT, Var } from "gt-react";
 
 let mathLoad: Promise<MathResolver | null> | null = null;

@@ -1,3 +1,5 @@
+import { hasPendingKeys } from "~/components/chat/pendingKeys";
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -301,7 +303,12 @@ export function moveDraftToProject(input: {
   const { draftId, project } = input;
   const store = useComposerDraftStore.getState();
   const draft = store.getDraftSession(draftId);
-  if (!draft || draft.promotedTo) {
+  if (
+    !draft ||
+    draft.promotedTo ||
+    (draft.environmentId !== project.environmentId &&
+      pastedSecretReferenceFiles(store.getComposerDraft(draftId)?.prompt ?? "").length > 0)
+  ) {
     return false;
   }
   const projectRef = scopeProjectRef(project.environmentId, project.id);
@@ -329,6 +336,7 @@ export async function moveWrittenDraftToProject(input: {
   const store = useComposerDraftStore.getState();
   if (
     !composerDraftHasUserContent(store.getComposerDraft(input.draftId)) &&
+    !hasPendingKeys(composerTargetKey(input.draftId)) &&
     !hasActiveVoiceInput(composerTargetKey(input.draftId))
   ) {
     return false;

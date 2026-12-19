@@ -212,12 +212,6 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const expiresAtMs = new Date(pairingLink.expiresAt).getTime();
   const [isRevealDialogOpen, setIsRevealDialogOpen] = useState(false);
   const [isQrPanelOpen, setIsQrPanelOpen] = useState(false);
-  // The new link's row can mount before it is marked as the one just created.
-  const [prevDefaultShareOpen, setPrevDefaultShareOpen] = useState(defaultShareOpen);
-  if (defaultShareOpen !== prevDefaultShareOpen) {
-    setPrevDefaultShareOpen(defaultShareOpen);
-    if (defaultShareOpen) setIsQrPanelOpen(true);
-  }
   const [qrEndpointId, setQrEndpointId] = useState<string | null>(null);
   const qrPanelId = useId();
 
@@ -342,8 +336,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               dotClassName="bg-warning"
             />
           </div>
-          <div className="min-w-0 space-y-1">
-            <h3 className="text-sm font-medium text-foreground wrap-anywhere">{primaryLabel}</h3>
+          <div data-broadcast-private className="min-w-0 space-y-1">
+            <h3
+              data-broadcast-private
+              className="text-sm font-medium text-foreground wrap-anywhere"
+            >
+              {primaryLabel}
+            </h3>
             <p className="text-xs text-muted-foreground tabular-nums">
               <SharedTooltipTrigger render={<span />} label={expiresAbsolute}>
                 {formatExpiresInLabel(pairingLink.expiresAt, nowMs, messages)}
@@ -628,9 +627,12 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
             />
           </div>
-          <div className="min-w-0 space-y-1">
+          <div data-broadcast-private className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+              <h3
+                data-broadcast-private
+                className="min-w-0 text-sm font-medium text-foreground wrap-anywhere"
+              >
                 {primaryLabel}
               </h3>
               {clientSession.current ? (

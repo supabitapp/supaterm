@@ -12,12 +12,12 @@ import {
 } from "@supaterm/client-runtime/composer-editor/code-block";
 import StarterKit from "@tiptap/starter-kit";
 
-import { buildTiptapContent } from "./composer-rich-text-doc";
+import { buildTiptapContent } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   ComposerCodeBlockExtension,
   ComposerListExtensions,
 } from "./composer-rich-text-extensions";
-import { serializeEditorDoc } from "./composer-rich-text-map";
+import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
 
 const extensions = [
   StarterKit.configure({ codeBlock: false, trailingNode: false }),

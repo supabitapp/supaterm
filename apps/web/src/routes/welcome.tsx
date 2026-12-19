@@ -46,16 +46,13 @@ function WelcomeRouteView() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environments = useEnvironmentIdentities();
   const isReady = useEnvironmentCatalogReady();
-  // Trust the id only once the catalog has it.
-  const waitingForCatalog =
-    !isReady && (resumeEnvironmentId !== undefined || primaryEnvironmentId === null);
-  const resumeKnown =
-    resumeEnvironmentId !== undefined &&
-    environments.some((environment) => environment.environmentId === resumeEnvironmentId);
-  // An import shortcut must never silently switch to a different computer.
-  const environmentId =
-    (resumeKnown ? resumeEnvironmentId : undefined) ??
-    (reviewProjects ? null : primaryEnvironmentId);
+  const target = resolveWelcomeTarget({
+    resumeEnvironmentId,
+    // An import shortcut must never silently switch to a different computer.
+    primaryEnvironmentId: reviewProjects ? null : primaryEnvironmentId,
+    knownEnvironmentIds: environments.map((environment) => environment.environmentId),
+    catalogReady: isReady,
+  });
   // A Set up asked for one computer never starts on another.
   const setupForEnvironment =
     resumeAgents && !(target._tag === "setup" && target.environmentId === resumeEnvironmentId)

@@ -11,7 +11,15 @@ import {
   type HtmlRenderBox,
   type HtmlRenderSelection,
 } from "@supaterm/shared/htmlRender";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type Ref,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   captureAssistantTextSelection,
@@ -186,7 +194,6 @@ export function AssistantSelectionToolbar({
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
     const position = resolveSelectionToolbarPosition({
       ...selection.placement,
-      release: onCite ? (selection.placement.release ?? null) : null,
       size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
       viewport,
     });
@@ -389,8 +396,19 @@ export function AssistantSelectionToolbar({
     }
     dismiss();
   };
-  const cite = () => {
-    const anchor = source._tag === "document" ? source.anchor : undefined;
+  const cite = (event: MouseEvent<HTMLButtonElement>) => {
+    let anchor = source._tag === "document" ? source.anchor : undefined;
+    if (
+      anchor &&
+      event.detail > 0 &&
+      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
+    ) {
+      const bounds = anchor.source.getBoundingClientRect();
+      anchor = {
+        ...anchor,
+        clickedAt: { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+      };
+    }
     if (tooLong || !onCite(shownSelection.citation, anchor)) return;
     release();
   };

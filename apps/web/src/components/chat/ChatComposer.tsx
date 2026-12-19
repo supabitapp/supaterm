@@ -1,10 +1,7 @@
+import { Button } from "../ui/button";
 import { composerAttachmentCancelGeneration } from "./preparingComposerImages";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
-import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@supaterm/client-runtime/composer-shortcut-context";
-import { voiceMessageDuration } from "@supaterm/shared/speech";
-import { recordingFile } from "../files/voiceWaveform";
-import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 import type { ComposerAttachmentInsertion } from "@supaterm/client-runtime/composer-editor/attachment-insertion";
@@ -235,7 +232,6 @@ import {
   type TerminalContextSelection,
 } from "../../lib/terminalContext";
 import {
-  environmentContextRecord,
   canReferenceThread,
   toKindScopedComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
@@ -458,7 +454,11 @@ export interface ChatComposerHandle {
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
     text: string,
-    options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
+    options?: {
+      ensureLeadingBoundary?: boolean;
+      reservedDraftKey?: string;
+      clipboardPaste?: PastedComposerClipboard;
+    },
   ) => boolean;
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
@@ -565,7 +565,7 @@ export interface ChatComposerProps {
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   onFreshSession?: (() => void) | undefined;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  onForkThread?: (() => void) | undefined;
+  onForkLatest?: ForkLatest | undefined;
   environmentUnavailable: {
     readonly label: string;
     readonly connection: EnvironmentConnectionPresentation;
@@ -1557,7 +1557,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     compactSlashCommandAvailable,
     sideChatAvailable: props.sideChatAvailable === true,
     freshSessionAvailable: props.onFreshSession !== undefined,
-    forkAvailable: props.onForkThread !== undefined,
+    forkAvailable: props.onForkLatest !== undefined,
     selectedProvider,
     selectedProviderSkills:
       composerTrigger &&
@@ -1690,7 +1690,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       props.onUsageLimitsCommand !== undefined && !composerDraftHasNonPromptContent(composerDraft),
     codexFeedback: codexFeedbackOffered,
     freshSession: props.onFreshSession !== undefined,
-    fork: props.onForkThread !== undefined,
+    fork: props.onForkLatest !== undefined,
   });
   // `/feedback` runs with a pending reply too, which then stays in the bar.
   const feedbackRunsLocally =
@@ -2541,7 +2541,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
   };
 
-  const { onUsageLimitsCommand, onFreshSession, onForkThread } = props;
+  const { onUsageLimitsCommand, onFreshSession, onForkLatest } = props;
   const skillTextSessionKey = `${environmentId}:${gitCwd}:${draftId ?? ""}:${activeThreadId ?? ""}:${isLiteralPendingAnswer}`;
   const insertSkillText = useStableCallback(
     (input: {
@@ -2628,13 +2628,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return;
       }
       if (item.command === "clear" || item.command === "fork") {
-        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
-          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-        });
-        if (applied) {
-          setComposerHighlightedItemId(null);
-          (item.command === "clear" ? onFreshSession : onForkThread)?.();
-        }
+        const clearCommand = () => {
+          if (readComposerSnapshot().value !== snapshot.value) return false;
+          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+          });
+          if (applied) setComposerHighlightedItemId(null);
+          return applied;
+        };
+        if (item.command === "fork") void onForkLatest?.(clearCommand);
+        else if (clearCommand()) onFreshSession?.();
         return;
       }
       if (item.command === "side" || item.command === "btw") {
@@ -2833,6 +2836,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       const deliverVoiceMessage =
         speechInput.state.phase === "recording" &&
         canSendVoiceMessage &&
+        !hasPendingKeys(attachmentTargetKey) &&
         readCanQueueComposerMessage(environmentId)
           ? onPrepareVoiceSend(
               dispatchMode ??
@@ -2861,6 +2865,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (
       (activePendingProgress?.isLastQuestion && otherQuestionVoiceActive) ||
       speechInput.preparing ||
+      hasPendingKeys(attachmentTargetKey) ||
       submissionBlocked ||
       !(activePendingProgress
         ? readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
@@ -3580,6 +3585,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     position: "cursor" | "end",
     options?: {
       ensureLeadingBoundary?: boolean;
+      reservedDraftKey?: string;
       citationComment?: { sourceAnchor: AssistantCitationSourceAnchor | undefined };
       clipboardPaste?: PastedComposerClipboard;
       focus?: boolean;
@@ -3588,6 +3594,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (
       text.length === 0 ||
       !canInsertComposerText ||
+      (speechInput.freezesEditor && options?.reservedDraftKey !== attachmentTargetKey) ||
       (options?.citationComment && !composerEditorRef.current)
     ) {
       return false;
@@ -3896,6 +3903,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       const inserted = insertComposerTextAtEndStable(`${serializeComposerFileLink(path)} `, {
         ensureLeadingBoundary: true,
+        reservedDraftKey: draftKey,
       });
       if (!inserted) {
         toastManager.add({
@@ -4516,7 +4524,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       );
       if (routed.handled) return true;
       const paste = routed.paste;
-      if (composerEditorRef.current?.pasteAtCodeBlockEnd(clipboardData)) return true;
+      if (composerEditorRef.current?.pasteAtCodeBlockEnd(paste.text)) return true;
       if (paste.context?.records.length) {
         return insertComposerTextAtEndStable(paste.text, { clipboardPaste: paste });
       }

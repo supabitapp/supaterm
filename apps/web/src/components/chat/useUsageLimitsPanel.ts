@@ -27,8 +27,15 @@ export function useUsageLimitsPanel(input: {
   readonly providers: readonly ServerProvider[];
 }) {
   const messages = useMessages();
-  const { environmentId, threadKey, panelKey, providerInstanceId, providerDriver, providers } =
-    input;
+  const {
+    environmentId,
+    providerEnvironmentId,
+    threadKey,
+    panelKey,
+    providerInstanceId,
+    providerDriver,
+    providers,
+  } = input;
   const [panel, setPanel] = useState<{
     readonly key: string;
     readonly threadKey: string;
@@ -53,13 +60,7 @@ export function useUsageLimitsPanel(input: {
     ) ?? providers;
   const report =
     activePanel !== null && providerInstanceId !== null
-      ? collectProviderUsageLimits(
-          providerInstanceId,
-          liveProviders,
-          sources,
-          activePanel.now,
-          model,
-        )
+      ? collectProviderUsageLimits(providerInstanceId, liveProviders, activePanel.now)
       : null;
   const banner =
     report !== null && activePanel !== null
@@ -83,7 +84,7 @@ export function useUsageLimitsPanel(input: {
       (liveProvidersAtom === null ? null : appAtomRegistry.get(liveProvidersAtom)) ?? providers;
     const nextReport =
       providerInstanceId !== null && panelKey !== null
-        ? collectProviderUsageLimits(providerInstanceId, live, sources, now, model)
+        ? collectProviderUsageLimits(providerInstanceId, live, now)
         : null;
     if (nextReport && panelKey !== null) {
       setPanel({ key: panelKey, threadKey, now });

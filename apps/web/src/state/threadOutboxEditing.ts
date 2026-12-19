@@ -21,7 +21,7 @@ import {
   type ComposerThreadTarget,
 } from "../composerDraftStore";
 import { isFileAttachment, isVideoAttachment } from "../types";
-import { removeInlineContextReference } from "../lib/composerContextReferences";
+import { removeInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { takeReplyFromText } from "../lib/composerContextRecords";
 import { getUploadedAttachments, releaseDraftAttachments } from "../lib/attachmentUploadQueue";
 import { replaceThreadOutboxTurn, webThreadOutbox, type PendingThreadTurn } from "./threadOutbox";

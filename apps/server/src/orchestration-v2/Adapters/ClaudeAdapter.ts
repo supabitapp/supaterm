@@ -16525,6 +16525,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const projectsDir = yield* claudeProjectsDir;
 
           let found = false;
+          let unreadable = false;
           for (const project of directoryCandidateNames(
             yield* fileSystem.readDirectoryEntries(projectsDir).pipe(
               Effect.catchIf(
@@ -16547,8 +16548,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 Stream.splitLines,
                 Stream.filter(isClaudeConversationLine),
                 Stream.runHead,
+                Effect.option,
               );
-            if (Option.isSome(conversationLine)) {
+            if (Option.isNone(conversationLine)) {
+              unreadable = true;
+              continue;
+            }
+            if (Option.isSome(conversationLine.value)) {
               return "conversation" as const;
             }
             found = true;

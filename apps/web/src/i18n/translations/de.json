@@ -2859,6 +2859,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
+  "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "faf9a54c3da0cfa0": "Geräte-Hub",
   "dd60f32ec278b01d": "Agenten-Tools",
@@ -5615,6 +5616,11 @@
   "adc1435d48c7bf60": "HTML-Seite rendern",
   "badd5d18a9ce67c5": "Nachricht senden",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "Die Farbe für „",
+    ["role"],
+    "“ muss eine literale CSS-Farbe sein, etwa oklch(0.62 0.2 280)."
+  ],
   "c6fd2848c9e031cd": ["Lizenzeintrag ", ["number"], " ist kein Objekt."],
   "2b05c9878fcc5d2a": ["Lizenzeintrag ", ["number"], " hat eine ungültige Struktur."],
   "16cb762620e33d30": "Das Manifest der Open-Source-Lizenzen hat ein nicht unterstütztes Format.",
@@ -5793,8 +5799,18 @@
   "2d4b659296aa63ad": "Erweiterungsmanifest",
   "f6984f01415c7949": "Open VSX hat unlesbare Design-Details zurückgegeben.",
   "97bc0c1adce990b6": "Die Design-Details von Open VSX sind gerade nicht verfügbar.",
+  "b1af34ecfb358375": [["description"], " ist kein gültiges JSON."],
   "d7c1bbca6cd628f4": "Der Design-Pfad ist kein sicherer relativer Paketpfad.",
   "ce1beeedeb1b46a6": "Der Design-Pfad verlässt das Erweiterungspaket.",
+  "9c16b6c4dda2ddbd": "Dieses Erweiterungspaket hat kein ZIP-Verzeichnis.",
+  "8960d0b3fbb841c4": "Dieses Erweiterungspaket hat ein ungültiges ZIP-Verzeichnis.",
+  "037fb626ffb2a749": "Dieses Erweiterungspaket enthält zu viele Dateien.",
+  "71a445a24349db4f": "Dieses Erweiterungspaket enthält nicht unterstützte ZIP64-Metadaten.",
+  "470973131e369710": "Dieses Erweiterungspaket überschreitet entpackt das sichere Importlimit.",
+  "d433b9cbdfdd059a": "Dieses Erweiterungspaket hat ein unsicheres Kompressionsverhältnis.",
+  "1c56b4b9364b22d4": [["description"], " fehlt im Erweiterungspaket."],
+  "95745db4630ee73f": [["description"], " hat unlesbare Größenangaben."],
+  "9d8ceefbe758be27": [["description"], " ist zu groß."],
   "331d927b0401fd43": "Design-Includes sind zu tief verschachtelt.",
   "a9fea5530c531a91": "Design-Includes enthalten einen Zyklus.",
   "fecee82bdd64ccc9": "Diese Erweiterung verweist auf zu viele Design-Dateien.",
@@ -5808,6 +5824,7 @@
   "0e3160abf579fbe3": "Die Prüfsummenantwort von Open VSX ist ungültig.",
   "d714ff16813afa89": "Dieses Open-VSX-Design hat eine ungültige Prüfsumme.",
   "5567f39cde88160b": "Dieses Open-VSX-Design hat die Integritätsprüfung nicht bestanden.",
+  "4d514e1225a5edba": "Dieses Open-VSX-Erweiterungspaket konnte nicht geöffnet werden.",
   "fa5e7cd6b78fa81f": "Dieses Erweiterungspaket passt nicht zum ausgewählten Open-VSX-Design.",
   "db8f903a7fe7f4bc": "Dieses Erweiterungspaket passt nicht zur angegebenen Lizenz.",
   "1e04834c2ea257b5": "Mindestens ein Farbdesign dieser Erweiterung konnte nicht sicher importiert werden.",
@@ -5934,13 +5951,29 @@
   "394d2bba8dd9a14b": "Diese Design-Sammlung ist ungültig.",
   "f37e463f2a53cc01": "Deine installierten Designs haben sich während des Downloads dieses Pakets geändert. Versuche es erneut.",
   "d5dfb268e502f3b3": "Design-Farben müssen Objekte sein.",
+  "dd60a46ac888eaea": ["„", ["role"], "“ ist keine unterstützte Design-Farbrolle."],
   "8a864eb35972718e": "Füge der Design-Datei mindestens eine Farbrolle hinzu.",
+  "e2d0451ba6d5d4b9": ["„", ["name"], "“ des Designs muss eine literale CSS-Farbe sein."],
   "3dd8c94d9649c4fd": "Design-Dateien müssen ein JSON-Objekt enthalten.",
+  "707881616f159f66": [
+    "Diese Design-Datei verwendet eine nicht unterstützte Version. Erwartet: ",
+    ["version"],
+    "."
+  ],
   "5b6419104919e4c6": "Design-Dateien brauchen einen Namen (höchstens 48 Zeichen).",
+  "fca3d4d32e9d71cf": "Design-Dateien brauchen eine Darstellung „light“ oder „dark“.",
   "5333882d6c788a59": "Design-Dateien brauchen ein colors-Objekt.",
   "0e8dde6012141c76": "Design-IDs dürfen nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
+  "3d51a008799623ef": ["Die Design-ID „", ["id"], "“ ist reserviert."],
   "1b5616c4e07395de": "Design-Sammlungen brauchen eine gültige ID und Bezeichnung.",
+  "ba7d611583efec3f": ["Design-CSS muss Text mit höchstens ", ["max"], " Zeichen sein."],
   "2824b01c94cdc642": "Design-Varianten müssen ein Objekt sein.",
+  "cae547f9f04e2b93": "Design-Varianten dürfen nur „light“ oder „dark“ heißen.",
+  "52655ea85f8fb5ab": [
+    "Design-Varianten dürfen die Basisdarstellung „",
+    ["appearance"],
+    "“ nicht wiederholen."
+  ],
   "353b3edce762f5cc": "Aus",
   "6218c3fb8624cbcd": "Nur Benachrichtigungen",
   "763ad513af5fa9d2": "Nur Ton",
@@ -5969,6 +6002,7 @@
   "2c71b812ba3d3492": "Versionskonflikt. Bringe Client und Server auf dieselbe Supaterm-Version.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
+  "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
   "d8c6ecae71665200": "Dieses Projekt richtet Worktrees mit einem eigenen Befehl ein, den in seiner jetzigen Form niemand genehmigt hat. Über diese Verbindung lässt er sich nicht genehmigen: Genehmige ihn in einem Client, der das Terminal verwenden darf.",
   "10daa080e8af2b4c": "Der Worktree-Layout-Befehl konnte nicht genehmigt werden.",
   "97b85134b9d73306": "Responsiv",
@@ -9210,6 +9244,8 @@
   "fd3d28e560342291": "Wartet",
   "d1def98deabfd57e": "Aktiv",
   "400a3b16d52edf6a": "Öffnen",
+  "f375755981ab2e2b": "Behebe vor dem Senden doppelte Schlüsselnamen.",
+  "32137d14e14a2f21": "Schütze oder entferne die ausstehenden Schlüssel vor dem Senden.",
   "8178a60ae9696668": "Aktualisiere diesen Server, um Dateien mit Antworten auf Fragen zu senden",
   "ed9c6eb7c5321dcf": "Hänge die unterbrochene Datei erneut an oder entferne sie",
   "9c1fd8d1616cfe23": "Hänge die unterbrochenen Dateien erneut an oder entferne sie",
@@ -9228,6 +9264,8 @@
   "bbe74fb72b580e54": "Ordner kann nicht hinzugefügt werden",
   "3d8f1885a3a44cc6": "Ordner können nur auf einem Server referenziert werden, der auf diesem Computer läuft",
   "06b27eebdd3f33be": "Ordnerauswahl konnte nicht geöffnet werden",
+  "107939c6a1f8b95e": "Diese Antwort erfordert eine Auswahl. Prüfe die eingefügten Schlüssel nach dem Antworten in deinem Entwurf.",
+  "ceb38970ff933095": "Nicht alle Schlüssel konnten geschützt werden. Versuche es erneut.",
   "e09777ac514010b6": "Thread-Kontext wird geladen…",
   "479375e8d537cea3": [
     [
@@ -9260,6 +9298,8 @@
   "5ab6871c01dee1db": "Gib deine eigene Antwort ein oder lass das Feld leer, um die ausgewählte Option zu verwenden",
   "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
+  "6f4555929091e289": "Schlüssel schützen",
+  "c26bcadea290b1d5": ["Alle schützen (", ["count"], ")"],
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
@@ -9996,6 +10036,7 @@
   "be4b06cff597f678": "Rechtes Panel umschalten, ein Gerät läuft",
   "38e8614f6df6aa4e": "Panelgröße wiederherstellen",
   "c49793ad30124210": "Panel maximieren",
+  "e899a947a2091ee6": "Schlüsselname",
   "c13eacff748c818e": "Nachricht loslösen",
   "e7f022b49476cf3f": "Nachricht anheften",
   "611f108bef62e01b": [
@@ -10125,6 +10166,11 @@
   "e3426df9c51dfdb9": "Ausführen",
   "05d9e1b5134052c8": "Zum Ende scrollen",
   "d11234c744676a1e": [["label"], " anzeigen"],
+  "fe7cbb7c366db384": "Der vollständige Schlüssel erscheint im Entwurf und nach dem Senden im Chatverlauf.",
+  "0754bbb9be3c7dbc": "Unverändert einfügen",
+  "9b20df3e21a3d401": "Umbenennen",
+  "8cbef9d49220e19b": "Doppelter Schlüsselname",
+  "8322e484448eb9c1": "Vorhandenen ersetzen",
   "653405e4ed498d9f": "Senden",
   "a45eb2b93ef43033": "Der Nebenchat konnte nicht hochgestuft werden",
   "a35ead4a249eb413": "Der Nebenchat konnte nicht gelöscht werden",
@@ -11299,8 +11345,8 @@
   "9b9e4718603d7ee4": "Antwortmodell für diesen Thread wechseln",
   "7622fc5f36567f48": "Eine Nebenfrage in einem neuen Nebenchat stellen",
   "fc03ea4f0b8998b7": "Wie /side",
+  "18617c48ad63b6fb": "Ab der letzten Antwort forken",
   "cdba0f49a3696806": "Eine neue Sitzung starten; frühere Nachrichten bleiben sichtbar",
-  "84d382c2292111f3": "Diesen Thread in einen neuen forken",
   "5b64e8bec77304dd": "Anbieterbefehl ausführen",
   "574819fc38a37ad1": "Anbieter-Skill ausführen",
   "aa0675d23935cd93": "Für dieses Projekt sind keine Pull Requests verfügbar.",
@@ -11364,6 +11410,7 @@
   "989a6088ad746efc": "Der Browserspeicher hat das Löschen abgelehnt, daher könnte dieser Prompt nach dem Neuladen wieder erscheinen.",
   "a34def4c3f125e31": [["sentCount"], " von ", ["total"], " zurückgelegten Prompts gesendet"],
   "10e1d413e083b6cf": "Die übrigen sind noch zurückgelegt.",
+  "fca93266dde179b4": "Schütze oder entferne die ausstehenden Schlüssel vor dem Zurücklegen.",
   "b345a9b725d6628f": "Lege erneut ab, sobald der Chip aufgelöst ist.",
   "eb62502ae9bd9efb": "Ein eingefügtes Bild wird noch komprimiert.",
   "007822d7fd32df98": "Lege erneut ab, sobald die Komprimierung abgeschlossen ist.",
@@ -15250,6 +15297,9 @@
   "3a33b12eaf43c6a3": "Gilt für Menüs, Dialoge und das Eingabefeld.",
   "90ecb89daa5f71d0": "Glasdeckkraft",
   "0652b727552bc684": "Glas-Deckkraft",
+  "b782e83d7a9d58a7": "In jedem Thread dieselbe Breite für das rechte Panel verwenden. Wenn deaktiviert, behält jeder Thread seine eigene Breite.",
+  "59f0dc83e2209280": "gemeinsame Bereichsbreite",
+  "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden",
   "8f2a223f35e15370": "Chatbreite",
   "32c32aa9d218981f": "Chatbreite",
   "178bafafeb9d19bb": "Komfortabel (Standard)",
@@ -15639,6 +15689,25 @@
     "Ein anderes supaterm unter ",
     ["path"],
     " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von Supaterm zu verwenden."
+  ],
+  "16c9c6d310538974": [
+    "Die CLI von Supaterm als `supaterm` in jedem Terminal in WSL (",
+    ["distro"],
+    ") ausführen."
+  ],
+  "985671631c3dd1db": [
+    "In WSL (",
+    ["distro"],
+    ") unter ",
+    ["path"],
+    " installiert. Öffne ein neues WSL-Terminal, um es zu verwenden."
+  ],
+  "8575d5a262e13edc": [
+    "In WSL (",
+    ["distro"],
+    ") unter ",
+    ["path"],
+    " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `supaterm` auszuführen."
   ],
   "e83c0fa65e9c878f": "Die CLI von Supaterm als `supaterm` in jedem Terminal ausführen.",
   "497204e7b2dfae2d": [
@@ -17010,7 +17079,6 @@
   "d188aae2ef2f1815": "Kein Tastenkürzel zugewiesen. Klicke auf „Nicht zugewiesen“, um eines festzulegen.",
   "d3866ead082d14e5": "Tastenkürzel hinzufügen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
-  "efeecf1a7af9dd5a": "Hier sind keine experimentellen Funktionen verfügbar.",
   "9d32746c0e493ffb": "Beta",
   "f033c7b30f841d28": "Gruppiere Thread-Seitenleisten projekt- und rechnerübergreifend. Klicke mit der rechten Maustaste auf einen Thread und wähle Zur Gruppe hinzufügen oder In Gruppe verschieben; Forks und von Agenten gestartete Threads kommen automatisch dazu. Agenten auf aktivierten Rechnern können Gruppen sehen und bearbeiten. Beim Ausschalten werden Gruppen ausgeblendet, aber nicht gelöscht.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
@@ -18233,6 +18301,7 @@
   "f969738f6417c716": "Bis zum Zurücksetzen der Limits zurückstellen",
   "d5110e041bd41b25": "Optionen zum Zurückstellen",
   "ce4c1599719b5fd0": "Zeilenumbruch",
+  "1774ab1bf4f8947d": "Gemeinsame Panelbreite",
   "5b0e2687bc15a535": "Thread-Zeilen der Seitenleiste",
   "fb920656e7f3dc28": "Diff-Dateien einklappen",
   "705185649eb930eb": "Leerzeichenänderungen im Diff",
@@ -18578,7 +18647,25 @@
   "ca77d995e6f1d5a0": [["label"], " auf ", ["host"], " verwenden"],
   "c8725cc6e6144255": [["label"], "-Konto für ", ["host"]],
   "988c50e4064bcff2": ["Konto ", ["number"]],
+  "aaa9c9ba42349d8f": ["Überschreibung entfernen für ", ["name"]],
   "c1645a1ac3027f29": [["cli"], " meldet diese Anmeldung als ungültig."],
+  "ecc1823f3b7b99dc": [["label"], " Konto für ", ["owner"], " auf ", ["host"]],
+  "371d90deafc56de4": [["label"], " Konto für ", ["repository"], " auf ", ["host"]],
+  "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
+  "54603e12d94d2b7d": [["label"], " Konto · ", ["environment"]],
+  "d9d03bb9f1e156ab": [["label"], " Konto"],
+  "3835b3c7433ed636": [
+    ["variable"],
+    " ist auf dem Server gesetzt und überschreibt diese Auswahl, bis es entfernt wird."
+  ],
+  "639231705b9eebf8": "Die gewählte Anmeldung ist nicht mehr angemeldet, daher wird das Standardkonto verwendet.",
+  "cdea84304882e4b6": [
+    "Die Anmeldung, mit der Pull Requests in ",
+    ["repository"],
+    " gelesen und geschrieben werden. Standard folgt dem Besitzer ",
+    ["owner"],
+    " in den Versionskontrolle-Einstellungen."
+  ],
   "b3951900097e0820": [
     "Melde dich mit",
     " ",
@@ -18621,6 +18708,20 @@
     "-Konto"
   ],
   "9e8b725de0072098": "Angemeldet als",
+  "a53fb5c2c4ea1862": "Standardkonto",
+  "ecb9684abcb07322": [
+    "Aktives ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-Konto (",
+    {
+      "t": "RedactedLogin",
+      "i": 2
+    },
+    ")"
+  ],
   "a39c8877c3a33fbc": [
     "Die gewählte Anmeldung ist nicht mehr angemeldet, daher wird die aktive ",
     {
@@ -18639,6 +18740,8 @@
       "v": "v"
     }
   ],
+  "db7510b9fd01d062": "Überschreibungen",
+  "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "745025392ac984d3": [
     {
       "i": 1,
@@ -18646,6 +18749,7 @@
     },
     " ist auf dem Server gesetzt und überschreibt daher das hier gewählte Konto, bis es entfernt wird."
   ],
+  "4e1b110c75783939": "Überschreibung entfernen",
   "da8d7ae9e8a04333": ["Gespeicherte Einstellungen für ", ["host"], " entfernen"],
   "7811ca07c9c61a1d": [
     "Klicke erneut, um die gespeicherten Einstellungen und Zugangsdaten für ",
@@ -18991,6 +19095,26 @@
     " zu ändern."
   ],
   "44b60fcd0e8fdf12": "Dieser Verbindung fehlt die Berechtigung, Einstellungen in der ausgewählten Umgebung zu ändern.",
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
+  "affaa9baf4210546": "Standard",
+  "9074ac3bf0bf490a": [
+    "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " das Standardkonto."
+  ],
+  "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
+  "d474542c17ada902": "Überschreibung hinzufügen",
+  "8c55d525001ecbb6": "Repository-Besitzer",
   "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
   "87fb0a5eaba4f3c3": ["Aktiv: ", ["url"]],
   "e5de18ea241cee1e": "Laufend: Deaktiviert",
@@ -19661,6 +19785,7 @@
   "1e665270ce85b8a5": "Vom Remote starten",
   "862a25e719995005": "neue worktrees neuester passender remote branch lokal",
   "06fc34ffaa476b64": "benachrichtigung ton hinweis abschluss eingabe genehmigung desktop",
+  "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "e53926e46882fb86": "benachrichtigung toast popup abschluss eingabe genehmigung fehler",
   "91e5a5c66217e7d0": "ausgabe token absatz gepuffert warten turn runde legacy",
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
@@ -20031,7 +20156,6 @@
   ],
   "c6359c3c0c9926f9": "Optionen der Thread-Liste, Offline-Umgebungen ausgeblendet",
   "f1f93588e6aae8ba": "Optionen der Thread-Liste",
-  "37028d8d79cc5843": "Alle",
   "30839878c6d4d317": "Gruppierung",
   "065cf8a8574e9095": "Offline-Umgebungen ausblenden",
   "1e873c0ae926ec7a": [
@@ -21245,7 +21369,10 @@
   "ce5ca2a15e248983": "Letzte Threads: Vorheriger",
   "ce10c93218c1a0df": "Eine Thread-Gruppe und ihre Threads in der Farbe des Gruppensymbols einfärben.",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
+  "45b09710cf223ed7": "Erkannte E-Mail-Adressen, IP-Adressen und API-Schlüssel auf dem Bildschirm ausblenden. Einige Details können sichtbar bleiben. Gesendeter und kopierter Text bleibt unverändert.",
   "0fe6e693462795bc": "beta thread gruppe tönung farbe hintergrund hervorhebung seitenleiste tint colour background",
+  "a81738c75c1f0847": "Übertragungsmodus",
+  "2b918a120ee107fa": "Streaming Bildschirmfreigabe Datenschutz Geheimnisse",
   "6a1b4100eb1d93cb": "Erreicht jedes Repository, auf das dein Atlassian-Konto zugreifen kann.",
   "f747f15315fb3022": "API-Token erstellen",
   "43ce31475247915b": "Anbieter-CLIs automatisch aktualisieren",

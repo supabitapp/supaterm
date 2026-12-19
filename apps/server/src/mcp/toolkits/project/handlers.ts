@@ -1,5 +1,4 @@
 import {
-  CommandId,
   GitRefName,
   linkOriginIsFenced,
   MessageId,

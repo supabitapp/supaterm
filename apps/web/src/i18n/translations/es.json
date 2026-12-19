@@ -2832,6 +2832,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' supera el límite de adjuntos de ", ["size"], "."],
+  "b4761d662bed1fc9": "No se puede bifurcar desde la última respuesta.",
   "2cab5cc58b8bf952": "No se han comprobado las versiones de las herramientas del dispositivo.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Herramientas del agente",
@@ -5564,6 +5565,11 @@
   "adc1435d48c7bf60": "Renderizar una página HTML",
   "badd5d18a9ce67c5": "Enviar un mensaje",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "El color de \"",
+    ["role"],
+    "\" debe ser un color CSS literal, como oklch(0.62 0.2 280)."
+  ],
   "c6fd2848c9e031cd": ["La entrada de licencia ", ["number"], " no es un objeto."],
   "2b05c9878fcc5d2a": ["La entrada de licencia ", ["number"], " tiene una forma no válida."],
   "16cb762620e33d30": "El manifiesto de licencias de código abierto tiene un formato no compatible.",
@@ -5748,8 +5754,18 @@
   "2d4b659296aa63ad": "Manifiesto de la extensión",
   "f6984f01415c7949": "Open VSX devolvió detalles del tema ilegibles.",
   "97bc0c1adce990b6": "Los detalles del tema de Open VSX no están disponibles ahora mismo.",
+  "b1af34ecfb358375": [["description"], " no es un JSON válido."],
   "d7c1bbca6cd628f4": "La ruta del tema no es una ruta relativa segura del paquete.",
   "ce1beeedeb1b46a6": "La ruta del tema sale del paquete de la extensión.",
+  "9c16b6c4dda2ddbd": "Ese paquete de extensión no tiene directorio ZIP.",
+  "8960d0b3fbb841c4": "Ese paquete de extensión tiene un directorio ZIP no válido.",
+  "037fb626ffb2a749": "Ese paquete de extensión tiene demasiados archivos.",
+  "71a445a24349db4f": "Ese paquete de extensión tiene metadatos ZIP64 no compatibles.",
+  "470973131e369710": "Ese paquete de extensión supera el límite seguro de importación al descomprimirse.",
+  "d433b9cbdfdd059a": "Ese paquete de extensión tiene una tasa de compresión insegura.",
+  "1c56b4b9364b22d4": ["Falta ", ["description"], " en el paquete de la extensión."],
+  "95745db4630ee73f": [["description"], " tiene metadatos de tamaño ilegibles."],
+  "9d8ceefbe758be27": [["description"], " es demasiado grande."],
   "331d927b0401fd43": "Los includes del tema están anidados demasiado profundamente.",
   "a9fea5530c531a91": "Los includes del tema contienen un ciclo.",
   "fecee82bdd64ccc9": "Esa extensión hace referencia a demasiados archivos de tema.",
@@ -5763,6 +5779,7 @@
   "0e3160abf579fbe3": "La respuesta de suma de comprobación de Open VSX no es válida.",
   "d714ff16813afa89": "Ese tema de Open VSX tiene una suma de comprobación no válida.",
   "5567f39cde88160b": "Ese tema de Open VSX no superó la comprobación de integridad.",
+  "4d514e1225a5edba": "No se pudo abrir ese paquete de extensión de Open VSX.",
   "fa5e7cd6b78fa81f": "Ese paquete de extensión no coincide con el tema de Open VSX seleccionado.",
   "db8f903a7fe7f4bc": "Ese paquete de extensión no coincide con la licencia que anuncia.",
   "1e04834c2ea257b5": "Uno o más temas de color de esa extensión no se pudieron importar de forma segura.",
@@ -5889,13 +5906,29 @@
   "394d2bba8dd9a14b": "Esa colección de temas no es válida.",
   "f37e463f2a53cc01": "Tus temas instalados cambiaron mientras se descargaba este paquete. Vuelve a intentarlo.",
   "d5dfb268e502f3b3": "Los colores del tema deben ser objetos.",
+  "dd60a46ac888eaea": ["\"", ["role"], "\" no es un rol de color de tema compatible."],
   "8a864eb35972718e": "Añade al menos un rol de color al archivo del tema.",
+  "e2d0451ba6d5d4b9": ["El \"", ["name"], "\" del tema debe ser un color CSS literal."],
   "3dd8c94d9649c4fd": "Los archivos de tema deben contener un objeto JSON.",
+  "707881616f159f66": [
+    "Este archivo de tema usa una versión no compatible. Se esperaba ",
+    ["version"],
+    "."
+  ],
   "5b6419104919e4c6": "Los archivos de tema necesitan un nombre (48 caracteres o menos).",
+  "fca3d4d32e9d71cf": "Los archivos de tema necesitan una apariencia \"light\" o \"dark\".",
   "5333882d6c788a59": "Los archivos de tema necesitan un objeto colors.",
   "0e8dde6012141c76": "Los id de tema solo pueden contener letras minúsculas, números y guiones.",
+  "3d51a008799623ef": ["El id de tema \"", ["id"], "\" está reservado."],
   "1b5616c4e07395de": "Las colecciones de temas necesitan un id y una etiqueta válidos.",
+  "ba7d611583efec3f": ["El CSS del tema debe ser texto de ", ["max"], " caracteres o menos."],
   "2824b01c94cdc642": "Las variantes del tema deben ser un objeto.",
+  "cae547f9f04e2b93": "Las variantes del tema solo pueden llamarse \"light\" o \"dark\".",
+  "52655ea85f8fb5ab": [
+    "Las variantes del tema no deben repetir la apariencia base \"",
+    ["appearance"],
+    "\"."
+  ],
   "353b3edce762f5cc": "Desactivado",
   "6218c3fb8624cbcd": "Solo notificaciones",
   "763ad513af5fa9d2": "Solo sonido",
@@ -5924,6 +5957,7 @@
   "2c71b812ba3d3492": "Las versiones no coinciden. Prueba a sincronizar el cliente y el servidor a la misma versión de Supaterm.",
   "5a9071da109c45cb": "Ese archivo de tema no es un JSON válido.",
   "891e0ec4c7b45484": "Tema de VS Code",
+  "a7bcc4ed3e4e3383": "Ese tema de VS Code no tiene el color \"editor.background\", así que no hay nada a partir de lo que crear una paleta.",
   "d8c6ecae71665200": "Este proyecto prepara los worktrees con su propio comando, que nadie ha aprobado tal como está escrito ahora. Esta conexión no puede aprobarlo: apruébalo desde un cliente que pueda usar el terminal.",
   "10daa080e8af2b4c": "No se pudo aprobar el comando de diseño de worktrees.",
   "97b85134b9d73306": "Adaptable",
@@ -9147,6 +9181,8 @@
   "fd3d28e560342291": "Esperando",
   "d1def98deabfd57e": "En ejecución",
   "400a3b16d52edf6a": "Abrir",
+  "f375755981ab2e2b": "Resuelve los nombres de clave duplicados antes de enviar.",
+  "32137d14e14a2f21": "Protege o elimina las claves pendientes antes de enviar.",
   "8178a60ae9696668": "Actualiza este servidor para enviar archivos con las respuestas a preguntas",
   "ed9c6eb7c5321dcf": "Vuelve a adjuntar el archivo interrumpido o quítalo",
   "9c1fd8d1616cfe23": "Vuelve a adjuntar los archivos interrumpidos o quítalos",
@@ -9165,6 +9201,8 @@
   "bbe74fb72b580e54": "No se puede añadir la carpeta",
   "3d8f1885a3a44cc6": "Solo se puede hacer referencia a carpetas en un servidor que se ejecuta en este equipo",
   "06b27eebdd3f33be": "No se pudo abrir el selector de carpetas",
+  "107939c6a1f8b95e": "Esta respuesta requiere una selección. Revisa las claves pegadas en el borrador después de responder.",
+  "ceb38970ff933095": "No se pudieron proteger todas las claves. Inténtalo de nuevo.",
   "e09777ac514010b6": "Cargando el contexto del hilo…",
   "479375e8d537cea3": [
     [
@@ -9197,6 +9235,8 @@
   "5ab6871c01dee1db": "Escribe tu propia respuesta o déjalo en blanco para usar la opción seleccionada",
   "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
+  "6f4555929091e289": "Proteger clave",
+  "c26bcadea290b1d5": ["Proteger todas (", ["count"], ")"],
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
   "3a630343c380cc91": "La salida de la terminal no se puede añadir a la respuesta de una pregunta.",
   "f18898795b277134": "Responde o descarta primero la pregunta y luego añádelo al chat.",
@@ -9928,6 +9968,7 @@
   "be4b06cff597f678": "Mostrar u ocultar el panel derecho, hay un dispositivo en ejecución",
   "38e8614f6df6aa4e": "Restaurar el tamaño del panel",
   "c49793ad30124210": "Maximizar el panel",
+  "e899a947a2091ee6": "Nombre de la clave",
   "c13eacff748c818e": "Desfijar mensaje",
   "e7f022b49476cf3f": "Fijar mensaje",
   "611f108bef62e01b": [
@@ -10051,6 +10092,11 @@
   "e3426df9c51dfdb9": "Ejecutar",
   "05d9e1b5134052c8": "Desplazarse al final",
   "d11234c744676a1e": ["Mostrar ", ["label"]],
+  "fe7cbb7c366db384": "La clave completa aparecerá en el borrador y, si lo envías, en el historial del chat.",
+  "0754bbb9be3c7dbc": "Pegar tal cual",
+  "9b20df3e21a3d401": "Renombrar",
+  "8cbef9d49220e19b": "Nombre de clave duplicado",
+  "8322e484448eb9c1": "Reemplazar la anterior",
   "653405e4ed498d9f": "Enviar",
   "a45eb2b93ef43033": "No se pudo promover el chat lateral",
   "a35ead4a249eb413": "No se pudo eliminar el chat lateral",
@@ -11205,8 +11251,8 @@
   "9b9e4718603d7ee4": "Cambiar el modelo de respuesta de este hilo",
   "7622fc5f36567f48": "Hacer una pregunta aparte en un chat lateral nuevo",
   "fc03ea4f0b8998b7": "Igual que /side",
+  "18617c48ad63b6fb": "Bifurcar desde la última respuesta",
   "cdba0f49a3696806": "Iniciar una sesión nueva; los mensajes anteriores siguen visibles",
-  "84d382c2292111f3": "Bifurcar este hilo en uno nuevo",
   "5b64e8bec77304dd": "Ejecutar comando del proveedor",
   "574819fc38a37ad1": "Ejecutar skill del proveedor",
   "aa0675d23935cd93": "Las pull requests no están disponibles para este proyecto.",
@@ -11270,6 +11316,7 @@
   "989a6088ad746efc": "El almacenamiento del navegador rechazó la eliminación, así que este prompt podría volver a aparecer tras recargar.",
   "a34def4c3f125e31": ["Se enviaron ", ["sentCount"], " de ", ["total"], " prompts del stash"],
   "10e1d413e083b6cf": "El resto sigue en el stash.",
+  "fca93266dde179b4": "Protege o elimina las claves pendientes antes de guardar el borrador.",
   "b345a9b725d6628f": "Vuelve a guardarlo en el stash cuando se resuelva su chip.",
   "eb62502ae9bd9efb": "Aún se está comprimiendo una imagen pegada.",
   "007822d7fd32df98": "Vuelve a guardarlo en el stash cuando termine de comprimirse.",
@@ -15213,6 +15260,9 @@
   "3a33b12eaf43c6a3": "Se aplica a menús, diálogos y al cuadro de mensaje.",
   "90ecb89daa5f71d0": "opacidad del cristal",
   "0652b727552bc684": "Opacidad del cristal",
+  "b782e83d7a9d58a7": "Usa un mismo ancho para el panel derecho en todos los hilos. Si está desactivado, cada hilo conserva su propio ancho.",
+  "59f0dc83e2209280": "ancho compartido del panel",
+  "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos",
   "8f2a223f35e15370": "ancho del chat",
   "32c32aa9d218981f": "Ancho del chat",
   "178bafafeb9d19bb": "Cómodo (predeterminado)",
@@ -15596,6 +15646,25 @@
     "Otro supaterm en ",
     ["path"],
     " se ejecuta primero en una terminal nueva. Quítalo para usar el de Supaterm."
+  ],
+  "16c9c6d310538974": [
+    "Ejecuta la CLI de Supaterm como `supaterm` desde cualquier terminal en WSL (",
+    ["distro"],
+    ")."
+  ],
+  "985671631c3dd1db": [
+    "Instalado en WSL (",
+    ["distro"],
+    ") en ",
+    ["path"],
+    ". Abre una terminal de WSL nueva para usarlo."
+  ],
+  "8575d5a262e13edc": [
+    "Instalado en WSL (",
+    ["distro"],
+    ") en ",
+    ["path"],
+    ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `supaterm`."
   ],
   "e83c0fa65e9c878f": "Ejecuta la CLI de Supaterm como `supaterm` desde cualquier terminal.",
   "497204e7b2dfae2d": ["Instalado en ", ["path"], ". Abre una terminal nueva para usarlo."],
@@ -16963,7 +17032,6 @@
   "d188aae2ef2f1815": "No hay atajo de teclado asignado. Haz clic en Sin asignar para definir uno.",
   "d3866ead082d14e5": "Añadir atajo de teclado",
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
-  "efeecf1a7af9dd5a": "Aquí no hay funciones experimentales disponibles.",
   "9d32746c0e493ffb": "Beta",
   "f033c7b30f841d28": "Agrupa los hilos de la barra lateral entre proyectos y máquinas. Haz clic derecho en un hilo y elige Añadir a un grupo o Mover a un grupo; las bifurcaciones y los hilos iniciados por agentes se unen automáticamente. Los agentes de las máquinas activadas pueden ver y editar los grupos. Al desactivarlo, los grupos se ocultan sin eliminarse.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
@@ -18206,6 +18274,7 @@
   "f969738f6417c716": "Posponer hasta que se restablezcan los límites",
   "d5110e041bd41b25": "Opciones de posponer",
   "ce4c1599719b5fd0": "Ajuste de línea",
+  "1774ab1bf4f8947d": "Ancho de panel compartido",
   "5b0e2687bc15a535": "Filas de hilos de la barra lateral",
   "fb920656e7f3dc28": "Contraer archivos del diff",
   "705185649eb930eb": "Cambios de espacios en blanco en el diff",
@@ -18543,7 +18612,25 @@
   "ca77d995e6f1d5a0": ["Usar ", ["label"], " en ", ["host"]],
   "c8725cc6e6144255": ["Cuenta de ", ["label"], " para ", ["host"]],
   "988c50e4064bcff2": ["Cuenta ", ["number"]],
+  "aaa9c9ba42349d8f": ["Quitar anulación de ", ["name"]],
   "c1645a1ac3027f29": [["cli"], " indica que este inicio de sesión no es válido."],
+  "ecc1823f3b7b99dc": ["Cuenta de ", ["label"], " para ", ["owner"], " en ", ["host"]],
+  "371d90deafc56de4": ["Cuenta de ", ["label"], " para ", ["repository"], " en ", ["host"]],
+  "a21254b9f28477f8": ["Cuenta de ", ["label"], " para ", ["repository"]],
+  "54603e12d94d2b7d": ["Cuenta de ", ["label"], " · ", ["environment"]],
+  "d9d03bb9f1e156ab": ["Cuenta de ", ["label"]],
+  "3835b3c7433ed636": [
+    ["variable"],
+    " está definido en el servidor, así que anula esta elección hasta que se quite."
+  ],
+  "639231705b9eebf8": "El inicio de sesión elegido ya no está activo, así que se usa la cuenta predeterminada.",
+  "cdea84304882e4b6": [
+    "El inicio de sesión con el que se leen y escriben las pull requests de ",
+    ["repository"],
+    ". Predeterminado sigue al propietario ",
+    ["owner"],
+    " en la configuración de Control de versiones."
+  ],
   "b3951900097e0820": [
     "Inicia sesión con",
     " ",
@@ -18585,6 +18672,20 @@
     }
   ],
   "9e8b725de0072098": "Sesión iniciada como",
+  "a53fb5c2c4ea1862": "Cuenta predeterminada",
+  "ecb9684abcb07322": [
+    "Cuenta activa de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "RedactedLogin",
+      "i": 2
+    },
+    ")"
+  ],
   "a39c8877c3a33fbc": [
     "El inicio de sesión elegido ya no está activo, así que se usa el inicio de sesión activo de ",
     {
@@ -18602,6 +18703,8 @@
       "v": "v"
     }
   ],
+  "db7510b9fd01d062": "Anulaciones",
+  "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
   "745025392ac984d3": [
     {
       "i": 1,
@@ -18609,6 +18712,7 @@
     },
     " está definido en el servidor, así que anula la cuenta elegida aquí hasta que se quite."
   ],
+  "4e1b110c75783939": "Quitar anulación",
   "da8d7ae9e8a04333": ["Quitar los ajustes guardados de ", ["host"]],
   "7811ca07c9c61a1d": [
     "Haz clic de nuevo para quitar los ajustes y credenciales guardados de ",
@@ -18954,6 +19058,26 @@
     "."
   ],
   "44b60fcd0e8fdf12": "Esta conexión no tiene permiso para cambiar los ajustes del entorno seleccionado.",
+  "ee6b90e6f14ca6b5": [
+    "Predeterminada (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
+  "affaa9baf4210546": "Predeterminada",
+  "9074ac3bf0bf490a": [
+    "Este inicio de sesión ya no está activo, así que ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " usa la cuenta predeterminada."
+  ],
+  "1c62629150f90c20": "Todos los repositorios de este propietario",
+  "d474542c17ada902": "Añadir anulación",
+  "8c55d525001ecbb6": "Propietarios de repositorios",
   "cf24fc99165c6b36": "Introduce un endpoint HTTP o HTTPS, o déjalo vacío para desactivar la exportación.",
   "87fb0a5eaba4f3c3": ["En ejecución: ", ["url"]],
   "e5de18ea241cee1e": "En ejecución: desactivado",
@@ -19608,6 +19732,7 @@
   "1e665270ce85b8a5": "Iniciar desde el remoto",
   "862a25e719995005": "nuevos worktrees último rama remota coincidente local",
   "06fc34ffaa476b64": "notificación sonido alerta finalización respuesta aprobación escritorio",
+  "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
   "e53926e46882fb86": "notificación aviso emergente finalización respuesta aprobación error",
   "91e5a5c66217e7d0": "salida token párrafo en búfer esperar turno heredado",
   "97159b8f9c3349a4": "uso cuota límite de uso restablecer recuperar continuar",
@@ -19978,7 +20103,6 @@
   ],
   "c6359c3c0c9926f9": "Opciones de la lista de hilos, entornos sin conexión ocultos",
   "f1f93588e6aae8ba": "Opciones de la lista de hilos",
-  "37028d8d79cc5843": "Todos",
   "30839878c6d4d317": "Agrupación",
   "065cf8a8574e9095": "Ocultar entornos sin conexión",
   "1e873c0ae926ec7a": [
@@ -21202,7 +21326,10 @@
   "ce5ca2a15e248983": "Hilos recientes: anterior",
   "ce10c93218c1a0df": "Tiñe un grupo de hilos y sus hilos con el color del icono del grupo.",
   "76d55f86413808ad": "Fondo con el color del grupo",
+  "45b09710cf223ed7": "Oculta en pantalla los correos electrónicos, las direcciones IP y las claves de API que se detecten. Algunos datos podrían seguir visibles. El texto enviado y copiado no cambia.",
   "0fe6e693462795bc": "beta grupo hilos tinte color fondo resaltar barra lateral tint colour background",
+  "a81738c75c1f0847": "Modo de transmisión",
+  "2b918a120ee107fa": "streaming compartir pantalla privacidad secretos",
   "6a1b4100eb1d93cb": "Llega a todos los repositorios a los que llega tu cuenta de Atlassian.",
   "f747f15315fb3022": "Crear un token de API",
   "43ce31475247915b": "Actualizar automáticamente las CLI de proveedores",

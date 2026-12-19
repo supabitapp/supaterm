@@ -502,6 +502,7 @@ it("copies the Markdown selected in a thread pop-out", async () => {
 });
 
 it("accepts a suggested prompt when clicking the Tab hint", async () => {
+  using _style = appendAppStylesheet();
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await using _viewport = {
     [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),

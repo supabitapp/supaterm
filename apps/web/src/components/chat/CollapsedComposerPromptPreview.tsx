@@ -1,4 +1,3 @@
-import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
 import type { ServerProviderSkill } from "@supaterm/contracts";
 import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";

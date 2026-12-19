@@ -36,11 +36,6 @@ import {
 } from "@supaterm/client-runtime/state/thread-execution";
 import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@supaterm/client-runtime/state/thread-repositories";
-import { derivePendingBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
-import {
-  latestUnheldRun,
-  usageLimitRunPresentedAsLatest,
-} from "@supaterm/shared/orchestrationV2ThreadError";
 import * as Option from "effect/Option";
 import {
   outboxDispatchMode,
@@ -49,8 +44,8 @@ import {
 import {
   formatInlineContextReference,
   removeInlineContextReference,
-} from "~/lib/composerContextReferences";
-import { stripInlineContextReferences } from "~/lib/composerContextReferences";
+} from "@supaterm/client-runtime/composer-editor/inline-context-references";
+import { stripInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import {
   previewAnnotationContextLabel,
   reviewCommentContextLabel,
@@ -79,11 +74,7 @@ import {
   codexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
 } from "@supaterm/shared/codexArtifactTemplates";
-import type {
-  EnvironmentThread,
-  EnvironmentThreadShell,
-  ThreadStructure,
-} from "@supaterm/client-runtime/state/shell";
+import type { EnvironmentThread, ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   type ChatMessage,

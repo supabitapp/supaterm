@@ -10,7 +10,15 @@ import {
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
 } from "@supaterm/shared/markdownClipboard";
-import { markdownTree, wordsHast } from "./markdown/wordsHast";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+
+const markdownProcessor = unified()
+  .use(remarkParse)
+  .use(remarkGfm, { singleTilde: false })
+  .use(remarkRehype);
 
 function selectionOf(range: Range): Selection {
   return { rangeCount: 1, getRangeAt: () => range } as unknown as Selection;
@@ -94,16 +102,8 @@ describe("restoring pasted Markdown links", () => {
 describe("copying tables with raised and lowered numbers", () => {
   it("keeps 10<sup>9</sup> and H<sub>2</sub>O apart from plain digits in every table copy", () => {
     const root = document.createElement("div");
-    const markdown = "| Value | Formula |\n| --- | --- |\n| 10<sup>9</sup> | H<sub>2</sub>O |";
-    root.innerHTML = toHtml(
-      wordsHast(markdown, {
-        math: false,
-        breaks: false,
-        escapeHtml: false,
-        insights: false,
-        extensions: {},
-      }),
-    );
+    root.innerHTML =
+      "<table><thead><tr><th>Value</th><th>Formula</th></tr></thead><tbody><tr><td>10<sup>9</sup></td><td>H<sub>2</sub>O</td></tr></tbody></table>";
     const table = root.querySelector("table")!;
     expect(serializeTableElementToMarkdown(table)).toContain("| 10⁹ | H₂O |");
     expect(serializeTableElementToCsv(table)).toBe("Value,Formula\n10⁹,H₂O");
@@ -124,7 +124,7 @@ describe("copying rendered links", () => {
   ])("keeps email destinations in a copied table cell $cell", ({ cell, text }) => {
     const root = document.createElement("div");
     const render = (markdown: string) => {
-      root.innerHTML = toHtml(markdownTree(markdown, { singleTilde: false }));
+      root.innerHTML = toHtml(markdownProcessor.runSync(markdownProcessor.parse(markdown)));
     };
     render(`| Team |\n| --- |\n| ${cell} |`);
     const hrefs = () => [...root.querySelectorAll("a")].map((link) => link.getAttribute("href"));

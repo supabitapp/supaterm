@@ -2,10 +2,7 @@ import { useEffect, useRef } from "react";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
-import {
-  dispatchHardwareKeyboardCommand,
-  useHardwareKeyboardCommand,
-} from "../../keyboard/hardwareKeyboardCommands";
+import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { getConnectionAwareBrandHeaderOptions } from "./brand-header-options";
 import { createWorkspaceListHeaderItems } from "./workspace-list-header-items";
 import { WorkspaceHeaderActions } from "./WorkspaceHeaderActions";

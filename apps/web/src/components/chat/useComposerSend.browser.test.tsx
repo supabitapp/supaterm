@@ -147,7 +147,7 @@ function sendInput(
     panelAnimationsActive: false,
     panelAnimationDurationMs: 0,
     freshSessionAvailable: false,
-    onForkThread: undefined,
+    onForkLatest: undefined,
     usageLimitsKey: null,
     usageLimitsOffered: false,
     openUsageLimits: () => false,
@@ -308,8 +308,8 @@ describe("useComposerSend with /fork", () => {
         ...sendInput(async () => AsyncResult.success({ sequence: 1 })),
         pendingApprovals: [],
         promptRef,
-        onForkThread: () => {
-          forks += 1;
+        onForkLatest: async (consumeCommand) => {
+          if (consumeCommand()) forks += 1;
         },
       });
       useLayoutEffect(() => {

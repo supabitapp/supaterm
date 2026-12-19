@@ -1,7 +1,7 @@
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { issueEventSentence, issueWriteAccess } from "@supaterm/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@supaterm/client-runtime/state/issues";
-import { workflowRunsAboutIssue } from "@supaterm/client-runtime/workflows";
 import {
   issueAssigneeHeld,
   issueAssigneeSearchView,
@@ -461,8 +461,8 @@ export function IssueDetailPanel({
   onSelectIssue?: ((reference: IssueRef & { readonly url: string }) => void) | undefined;
 }) {
   const messages = useMessages();
-  const gt = useGT();
   const locale = useFormattingLocale();
+  const gt = useGT();
   const detailAtom = issueEnvironment.detail({ environmentId, input: reference });
   const detailQuery = useEnvironmentQuery(detailAtom);
   const registry = useContext(RegistryContext);

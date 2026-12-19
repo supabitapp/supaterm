@@ -234,6 +234,9 @@ function sourceControlHostSearchItems(
           credentials
             ? msg`${{ names }} ${{ cli: credentials.cliName }} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
             : msg`${{ names }} ${{ fields: Object.keys(definition.settings.fields).join(" ") }} token credentials sign in`,
+          ...(credentials?.accountRules
+            ? ["owner organization org work company per repository"]
+            : []),
         ],
         environmentOnly: true,
         scope: "environment-defaults" as const,

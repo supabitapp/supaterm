@@ -108,30 +108,36 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
       : false;
   };
-  const readScopedProjectGroups = () => {
+  const readNewThreadOptions = (local = false) => {
     const settings = selectProjectGroupingSettings(getClientSettings());
-    const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId } = useUiStateStore.getState();
-    const { groups } = resolveSidebarScope({
-      groups: buildSidebarProjectSnapshots(
-        {
-          projects: readProjects(),
-          groupScratchProjects: true,
-          settings,
-          primaryEnvironmentId: primaryEnvironmentId(),
-          resolveEnvironmentLabel: () => null,
-        },
-        m,
-      ),
-      keys: sidebarProjectScopeKeys,
+    const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds } =
+      useUiStateStore.getState();
+    if (local && sidebarExcludedEnvironmentIds.length === 0 && sidebarEnvironmentScopeId === null)
+      return undefined;
+    const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
+    const projectGroups = buildSidebarProjectSnapshots(
+      {
+        projects: readProjects(),
+        excludedEnvironmentIds,
+        groupScratchProjects: true,
+        settings,
+        primaryEnvironmentId: primaryEnvironmentId(),
+        resolveEnvironmentLabel: () => null,
+      },
+      m,
+    );
+    const scope = resolveSidebarScope({
+      groups: projectGroups,
+      keys: local ? [] : sidebarProjectScopeKeys,
       environmentId: sidebarEnvironmentScopeId,
       settings,
     });
-    return groups;
+    return { scope: { ...scope, excludedEnvironmentIds }, projectGroups };
   };
 
   const commands: CommandHandlers = {
-    "chat.new": () => void startNewThread(router, handleNewThread, readScopedProjectGroups()),
-    "chat.newLocal": () => void startNewThread(router, handleNewThread),
+    "chat.new": () => void startNewThread(router, handleNewThread, readNewThreadOptions()),
+    "chat.newLocal": () => void startNewThread(router, handleNewThread, readNewThreadOptions(true)),
     "chat.newWithoutProject": () => {
       const { activeThread, activeDraftThread } = readRouteThreadContext(router);
       const environmentId = scratch.scratchEnvironmentId(

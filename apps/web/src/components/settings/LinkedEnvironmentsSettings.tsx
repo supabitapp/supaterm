@@ -62,7 +62,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
-import { linkNeedsAttention } from "./environmentsMap.logic";
+import { linkNeedsAttention } from "@supaterm/client-runtime/environments-map";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {

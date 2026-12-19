@@ -115,7 +115,11 @@ export function PairingLinkCreatedDialog({
               </div>
             ) : null}
             {kind === "words" ? (
-              <ol aria-label={gt`Pairing words`} className="grid grid-cols-2 gap-2">
+              <ol
+                data-broadcast-private
+                aria-label={gt`Pairing words`}
+                className="grid grid-cols-2 gap-2"
+              >
                 {numberedWords(value).map(({ key, word, position }) => (
                   <li
                     key={key}
@@ -134,6 +138,7 @@ export function PairingLinkCreatedDialog({
                   {kind === "link" ? gt`Pairing link` : gt`Pairing code`}
                 </span>
                 <Textarea
+                  data-broadcast-field
                   aria-label={kind === "link" ? gt`Pairing link` : gt`Pairing code`}
                   readOnly
                   value={value}

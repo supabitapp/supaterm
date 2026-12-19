@@ -1,4 +1,5 @@
 import { SourceControlProviderKind } from "@supaterm/contracts";
+import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import { removeAgentCredits } from "@supaterm/source-control-core/server/mergeMessage";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";

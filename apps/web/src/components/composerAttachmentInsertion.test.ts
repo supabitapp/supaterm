@@ -3,9 +3,9 @@ import StarterKit from "@tiptap/starter-kit";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, it, vi } from "vite-plus/test";
 
-import { serializeEditorDoc } from "../composer-rich-text-map";
-import { formatInlineContextReference } from "../lib/composerContextReferences";
-import { captureComposerAttachmentInsertion } from "./composerAttachmentInsertion";
+import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
+import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
+import { captureComposerAttachmentInsertion } from "@supaterm/client-runtime/composer-editor/attachment-insertion";
 
 const image = { kind: "image", contextId: "image_pending", label: "picture.png" } as const;
 

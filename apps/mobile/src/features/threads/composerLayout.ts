@@ -1,4 +1,6 @@
-export const COMMAND_ROW_HEIGHT = 44;
+import { Platform } from "react-native";
+
+export const COMMAND_ROW_HEIGHT = Platform.OS === "android" ? 48 : 44;
 export const EDITOR_MIN_HEIGHT = 72;
 export const ATTACHMENT_SIZE = 72;
 export const ATTACHMENT_GAP = 10;

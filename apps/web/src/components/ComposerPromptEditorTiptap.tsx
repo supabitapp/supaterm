@@ -1,4 +1,3 @@
-import "../composer-markdown-math";
 import { useNativeFileDrag } from "../useNativeFileDrag";
 import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
@@ -88,7 +87,11 @@ import {
   collectComposerPromptInlineTokens,
   selectionTouchesMentionBoundary,
 } from "@supaterm/client-runtime/composer-editor/mentions";
-import { buildDocJson, buildTiptapContent, type SkillMeta } from "~/composer-rich-text-doc";
+import {
+  buildDocJson,
+  buildTiptapContent,
+  type SkillMeta,
+} from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   ComposerBlockExtensions,
   ComposerCodeBlockExtension,
@@ -116,7 +119,7 @@ import {
   stepCaretAcrossStyledEdge,
   type RichDocMap,
   type RichRun,
-} from "~/composer-rich-text-map";
+} from "@supaterm/client-runtime/composer-editor/rich-text-map";
 import {
   convertCodeFenceOnEnter,
   exitCodeBlockOnClosingFence,
@@ -152,8 +155,8 @@ import { BackgroundThreadContext } from "./chat/backgroundThread";
 import {
   restoreComposerDraftEditorState,
   saveComposerDraftEditorState,
-} from "./chat/composerDraftHistory";
-import type { ComposerEditorMode } from "./chat/composerDraftHistoryCache";
+} from "@supaterm/client-runtime/composer-editor/draft-history";
+import type { ComposerEditorMode } from "@supaterm/client-runtime/composer-editor/draft-history-cache";
 import {
   getTimelinePageScrollKey,
   isTimelineScrollKey,
@@ -1369,7 +1372,6 @@ function ComposerPromptEditorTiptapInner(
     contextIds: literalText ? [] : collectInlineContextIds(value),
   });
   const selectionRangeRef = useRef({ start: initialExpandedCursor, end: initialExpandedCursor });
-  const suggestionHintMousePressRef = useRef(false);
   const isApplyingControlledUpdateRef = useRef(false);
   const hasAppliedControlledSelectionRef = useRef(false);
   const requestedRangeRef = useRef<{ value: string; start: number; end: number } | null>(null);
@@ -2648,20 +2650,8 @@ function ComposerPromptEditorTiptapInner(
                     type="button"
                     aria-label={placeholderAction.label}
                     className="pointer-events-auto relative ms-2 inline-flex cursor-pointer align-middle pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2"
-                    onPointerDown={(event) => {
-                      event.preventDefault();
-                      suggestionHintMousePressRef.current =
-                        event.pointerType === "mouse" &&
-                        !event.currentTarget.ownerDocument.defaultView?.matchMedia(
-                          "(pointer: coarse)",
-                        ).matches;
-                      if (suggestionHintMousePressRef.current) focusAt(0);
-                    }}
-                    onClick={(event) => {
-                      const focusOnly = suggestionHintMousePressRef.current;
-                      suggestionHintMousePressRef.current = false;
-                      if (!focusOnly || event.detail === 0) placeholderAction.onSelect();
-                    }}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => placeholderAction.onSelect()}
                   >
                     <span className="pointer-coarse:hidden">
                       <Kbd dir="ltr">{placeholderAction.shortcut}</Kbd>

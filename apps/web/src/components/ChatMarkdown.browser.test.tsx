@@ -186,7 +186,7 @@ import {
   serializeTableElementForChat,
   serializeTableElementToCsv,
   serializeTableElementToHtml,
-} from "../markdown-clipboard";
+} from "@supaterm/shared/markdownClipboard";
 
 const renderDiagram = vi.mocked(renderMermaidDiagram);
 const diagramResult = (label: string) => ({

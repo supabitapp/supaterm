@@ -1333,7 +1333,7 @@ describe("source file highlight quoting", () => {
       expect(root.querySelector("[data-caret]")).not.toBeNull();
     });
 
-    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{ArrowRight}{/Shift}");
+    await userEvent.keyboard("{Home}{ArrowRight}{Shift>}{ArrowDown}{ArrowDown}{/Shift}");
     const quoteButton = await vi.waitFor(() => {
       const toolbar = document.querySelector("[data-file-selection-toolbar]");
       expect(toolbar).not.toBeNull();
@@ -1368,7 +1368,7 @@ describe("source file highlight quoting", () => {
       expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
       expect(root.querySelector("[data-caret]")).not.toBeNull();
     });
-    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
+    await userEvent.keyboard("{Home}{ArrowRight}{Shift>}{ArrowDown}{/Shift}");
     const commentButton = await vi.waitFor(() => {
       const button = document.querySelector<HTMLButtonElement>(
         '[data-file-selection-toolbar] button[aria-label="Comment on selection"]',

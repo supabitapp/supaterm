@@ -512,10 +512,7 @@ it.effect("list resolves external tracked folders without overriding registered 
     projects = [first, other, registered];
     yield* list();
     assert.deepStrictEqual(calls, [first.id, first.id, other.id, registered.id]);
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer)),
-  ),
+  }).pipe(Effect.scoped, Effect.provide(layerCliRuntime)),
 );
 
 it.effect(

@@ -272,12 +272,14 @@ const handoffFrom = <A, E>(
 
     const marker = path.join(tmp, "ran");
     const hookMarker = path.join(tmp, "post-checkout-ran");
-    const hooks = path.join(project, ".git", "hooks");
-    const hook = path.join(hooks, "post-checkout");
-    yield* run(project, "config", "core.hooksPath", hooks);
-    yield* fileSystem.makeDirectory(hooks, { recursive: true });
-    yield* fileSystem.writeFileString(hook, `#!/bin/sh\ntouch "${hookMarker}"\n`);
-    yield* fileSystem.chmod(hook, 0o755);
+    if (options?.plainFolderRepositories === undefined) {
+      const hooks = path.join(project, ".git", "hooks");
+      const hook = path.join(hooks, "post-checkout");
+      yield* run(project, "config", "core.hooksPath", hooks);
+      yield* fileSystem.makeDirectory(hooks, { recursive: true });
+      yield* fileSystem.writeFileString(hook, `#!/bin/sh\ntouch "${hookMarker}"\n`);
+      yield* fileSystem.chmod(hook, 0o755);
+    }
 
     const toolkit = yield* WorktreeToolkit.pipe(
       Effect.provide(McpToolAccess.HandlersLayer.layer(WorktreeHandlers.layer)),

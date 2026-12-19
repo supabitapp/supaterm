@@ -3,10 +3,7 @@ import { randomUUID } from "../lib/utils";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import {
-  createListedThreadGroupsCache,
-  listedThreadGroups,
-} from "@supaterm/client-runtime/state/thread-groups";
+import { listedThreadGroups } from "@supaterm/client-runtime/state/thread-groups";
 import type { ThreadGroup } from "@supaterm/contracts";
 import { ListTreeIcon } from "@supaterm/icons";
 import { Atom } from "effect/reactivity";

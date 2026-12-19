@@ -468,7 +468,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         <BranchToolbarEnvironmentSelector
           autoEnvironmentLabel={autoEnvironmentLabel}
           onAutoEnvironment={onAutoEnvironment}
-          envLocked={envLocked}
+          envLocked={machineLocked}
           environmentId={environmentId}
           availableEnvironments={availableEnvironments}
           {...(onEnvironmentChange ? { onEnvironmentChange } : {})}

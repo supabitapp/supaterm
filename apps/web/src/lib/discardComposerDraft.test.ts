@@ -98,8 +98,9 @@ describe("discardComposerDraft", () => {
     useComposerDraftStore.getState().setPrompt(threadRef, "new reply");
     useComposerDraftStore.getState().addImage(threadRef, newPreview.image);
 
-    const result = await undoNotice().undo();
-    expect(result?._tag).toBe("Failure");
+    await undoNotice().undo();
+    expect(addToast).toHaveBeenCalledOnce();
+    expect(useThreadUndoNotice.getState().notice).toMatchObject({ action: "Discarded", count: 1 });
     expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt).toBe("new reply");
     expect(releaseDraftAttachments).not.toHaveBeenCalled();
     expect(await (await fetch(oldPreview.image.previewUrl)).text()).toBe("image bytes");

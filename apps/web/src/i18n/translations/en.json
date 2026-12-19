@@ -2771,6 +2771,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
+  "b4761d662bed1fc9": "Cannot fork from the last response.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Agent tools",
@@ -5491,6 +5492,11 @@
   "adc1435d48c7bf60": "Render an HTML page",
   "badd5d18a9ce67c5": "Send a message",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "The color for \"",
+    ["role"],
+    "\" must be a literal CSS color such as oklch(0.62 0.2 280)."
+  ],
   "c6fd2848c9e031cd": ["License entry ", ["number"], " is not an object."],
   "2b05c9878fcc5d2a": ["License entry ", ["number"], " has an invalid shape."],
   "16cb762620e33d30": "The open-source license manifest has an unsupported format.",
@@ -5658,8 +5664,18 @@
   "2d4b659296aa63ad": "Extension manifest",
   "f6984f01415c7949": "Open VSX returned unreadable theme details.",
   "97bc0c1adce990b6": "Open VSX theme details are unavailable right now.",
+  "b1af34ecfb358375": [["description"], " is not valid JSON."],
   "d7c1bbca6cd628f4": "Theme path is not a safe relative package path.",
   "ce1beeedeb1b46a6": "Theme path escapes the extension package.",
+  "9c16b6c4dda2ddbd": "That extension package has no ZIP directory.",
+  "8960d0b3fbb841c4": "That extension package has an invalid ZIP directory.",
+  "037fb626ffb2a749": "That extension package has too many files.",
+  "71a445a24349db4f": "That extension package has unsupported ZIP64 metadata.",
+  "470973131e369710": "That extension package expands beyond the safe import limit.",
+  "d433b9cbdfdd059a": "That extension package has an unsafe compression ratio.",
+  "1c56b4b9364b22d4": [["description"], " is missing from the extension package."],
+  "95745db4630ee73f": [["description"], " has unreadable size metadata."],
+  "9d8ceefbe758be27": [["description"], " is too large."],
   "331d927b0401fd43": "Theme includes are nested too deeply.",
   "a9fea5530c531a91": "Theme includes contain a cycle.",
   "fecee82bdd64ccc9": "That extension references too many theme files.",
@@ -5673,6 +5689,7 @@
   "0e3160abf579fbe3": "That Open VSX checksum response is invalid.",
   "d714ff16813afa89": "That Open VSX theme has an invalid checksum.",
   "5567f39cde88160b": "That Open VSX theme failed its integrity check.",
+  "4d514e1225a5edba": "That Open VSX extension package could not be opened.",
   "fa5e7cd6b78fa81f": "That extension package does not match the selected Open VSX theme.",
   "db8f903a7fe7f4bc": "That extension package does not match its advertised license.",
   "1e04834c2ea257b5": "One or more color themes in that extension could not be imported safely.",
@@ -5799,13 +5816,25 @@
   "394d2bba8dd9a14b": "That theme collection is invalid.",
   "f37e463f2a53cc01": "Your installed themes changed while this package was downloading. Try again.",
   "d5dfb268e502f3b3": "Theme colors must be objects.",
+  "dd60a46ac888eaea": ["\"", ["role"], "\" is not a supported theme color role."],
   "8a864eb35972718e": "Add at least one color role to the theme file.",
+  "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
   "3dd8c94d9649c4fd": "Theme files must contain a JSON object.",
+  "707881616f159f66": ["This theme file uses an unsupported version. Expected ", ["version"], "."],
   "5b6419104919e4c6": "Theme files need a name (48 characters or fewer).",
+  "fca3d4d32e9d71cf": "Theme files need an appearance of \"light\" or \"dark\".",
   "5333882d6c788a59": "Theme files need a colors object.",
   "0e8dde6012141c76": "Theme ids may only contain lowercase letters, numbers, and hyphens.",
+  "3d51a008799623ef": ["The theme id \"", ["id"], "\" is reserved."],
   "1b5616c4e07395de": "Theme collections need a valid id and label.",
+  "ba7d611583efec3f": ["Theme CSS must be text of ", ["max"], " characters or fewer."],
   "2824b01c94cdc642": "Theme variants must be an object.",
+  "cae547f9f04e2b93": "Theme variants may only be named \"light\" or \"dark\".",
+  "52655ea85f8fb5ab": [
+    "Theme variants must not repeat the base appearance \"",
+    ["appearance"],
+    "\"."
+  ],
   "353b3edce762f5cc": "Off",
   "6218c3fb8624cbcd": "Notifications only",
   "763ad513af5fa9d2": "Sound only",
@@ -5834,6 +5863,7 @@
   "2c71b812ba3d3492": "Version mismatch. Try syncing the client and server to the same Supaterm version.",
   "5a9071da109c45cb": "That theme file is not valid JSON.",
   "891e0ec4c7b45484": "VS Code theme",
+  "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
   "d8c6ecae71665200": "This project sets up worktrees with its own command, which nobody has approved as it is written now. This connection cannot approve it: approve it from a client that can use the terminal.",
   "10daa080e8af2b4c": "Could not approve the worktree layout command.",
   "97b85134b9d73306": "Responsive",
@@ -9039,6 +9069,8 @@
   "fd3d28e560342291": "Waiting",
   "d1def98deabfd57e": "Running",
   "400a3b16d52edf6a": "Open",
+  "f375755981ab2e2b": "Resolve duplicate key names before sending.",
+  "32137d14e14a2f21": "Secure or remove pending keys before sending.",
   "8178a60ae9696668": "Update this server to send files with question answers",
   "ed9c6eb7c5321dcf": "Attach the interrupted file again or remove it",
   "9c1fd8d1616cfe23": "Attach the interrupted files again or remove them",
@@ -9057,6 +9089,8 @@
   "bbe74fb72b580e54": "Unable to add folder",
   "3d8f1885a3a44cc6": "Folders can only be referenced on a server running on this computer",
   "06b27eebdd3f33be": "Couldn't open the folder picker",
+  "107939c6a1f8b95e": "This answer requires a selection. Review the pasted keys in your draft after answering.",
+  "ceb38970ff933095": "Could not secure all keys. Try again.",
   "e09777ac514010b6": "Loading thread context…",
   "479375e8d537cea3": [
     [
@@ -9089,6 +9123,8 @@
   "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
+  "6f4555929091e289": "Secure key",
+  "c26bcadea290b1d5": ["Secure all (", ["count"], ")"],
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
   "3a630343c380cc91": "Terminal output can't be added to a question answer.",
   "f18898795b277134": "Answer or dismiss the question first, then add it to chat.",
@@ -9818,6 +9854,7 @@
   "be4b06cff597f678": "Toggle right panel, a device is running",
   "38e8614f6df6aa4e": "Restore panel size",
   "c49793ad30124210": "Maximize panel",
+  "e899a947a2091ee6": "Key name",
   "c13eacff748c818e": "Unpin message",
   "e7f022b49476cf3f": "Pin message",
   "611f108bef62e01b": [
@@ -9937,6 +9974,11 @@
   "e3426df9c51dfdb9": "Run",
   "05d9e1b5134052c8": "Scroll to end",
   "d11234c744676a1e": ["Show ", ["label"]],
+  "fe7cbb7c366db384": "The full key will appear in your draft and chat history if you send it.",
+  "0754bbb9be3c7dbc": "Paste as is",
+  "9b20df3e21a3d401": "Rename",
+  "8cbef9d49220e19b": "Duplicate key name",
+  "8322e484448eb9c1": "Replace existing",
   "653405e4ed498d9f": "Send",
   "a45eb2b93ef43033": "Could not promote the side chat",
   "a35ead4a249eb413": "Could not delete the side chat",
@@ -11078,8 +11120,8 @@
   "9b9e4718603d7ee4": "Switch response model for this thread",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "fc03ea4f0b8998b7": "Same as /side",
+  "18617c48ad63b6fb": "Fork from the last response",
   "cdba0f49a3696806": "Start a fresh session; earlier messages stay visible",
-  "84d382c2292111f3": "Fork this thread into a new one",
   "5b64e8bec77304dd": "Run provider command",
   "574819fc38a37ad1": "Run provider skill",
   "aa0675d23935cd93": "Pull requests are not available for this project.",
@@ -11140,6 +11182,7 @@
   "989a6088ad746efc": "Browser storage rejected the delete, so this prompt could reappear after a reload.",
   "a34def4c3f125e31": ["Sent ", ["sentCount"], " of ", ["total"], " stashed prompts"],
   "10e1d413e083b6cf": "The rest are still in the stash.",
+  "fca93266dde179b4": "Secure or remove pending keys before stashing.",
   "b345a9b725d6628f": "Stash again once its chip resolves.",
   "eb62502ae9bd9efb": "Still compressing a pasted image.",
   "007822d7fd32df98": "Stash again once it finishes compressing.",
@@ -15072,6 +15115,9 @@
   "3a33b12eaf43c6a3": "Applies to menus, dialogs, and the composer.",
   "90ecb89daa5f71d0": "glass opacity",
   "0652b727552bc684": "Glass opacity",
+  "b782e83d7a9d58a7": "Use one right panel width in every thread. When off, each thread keeps its own width.",
+  "59f0dc83e2209280": "shared panel width",
+  "7617d40445b3d64c": "Use the same right panel width in every thread",
   "8f2a223f35e15370": "chat width",
   "32c32aa9d218981f": "Chat width",
   "178bafafeb9d19bb": "Comfortable (default)",
@@ -15456,6 +15502,25 @@
     "Another supaterm at ",
     ["path"],
     " runs first in a new terminal. Remove it to use Supaterm's."
+  ],
+  "16c9c6d310538974": [
+    "Run Supaterm's CLI as `supaterm` from any terminal in WSL (",
+    ["distro"],
+    ")."
+  ],
+  "985671631c3dd1db": [
+    "Installed in WSL (",
+    ["distro"],
+    ") at ",
+    ["path"],
+    ". Open a new WSL terminal to use it."
+  ],
+  "8575d5a262e13edc": [
+    "Installed in WSL (",
+    ["distro"],
+    ") at ",
+    ["path"],
+    ", which is not on your PATH yet. Add its folder to your PATH to run `supaterm`."
   ],
   "e83c0fa65e9c878f": "Run Supaterm's CLI as `supaterm` from any terminal.",
   "497204e7b2dfae2d": ["Installed at ", ["path"], ". Open a new terminal to use it."],
@@ -16798,7 +16863,6 @@
   "d188aae2ef2f1815": "No keyboard shortcut assigned. Click Unassigned to set one.",
   "d3866ead082d14e5": "Add keybinding",
   "e56a8d51219efaa0": "No keybindings match your search.",
-  "efeecf1a7af9dd5a": "No experimental features are available here.",
   "9d32746c0e493ffb": "Beta",
   "f033c7b30f841d28": "Group sidebar threads across projects and machines. Right-click a thread and choose Add to group or Move to group; forks and agent-started threads join automatically. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.",
   "2f50aa20dc2b1bf0": "Thread groups",
@@ -18029,6 +18093,7 @@
   "f969738f6417c716": "Snooze until limits reset",
   "d5110e041bd41b25": "Snooze options",
   "ce4c1599719b5fd0": "Word wrap",
+  "1774ab1bf4f8947d": "Shared panel width",
   "5b0e2687bc15a535": "Sidebar thread rows",
   "fb920656e7f3dc28": "Collapse diff files",
   "705185649eb930eb": "Diff whitespace changes",
@@ -18363,7 +18428,25 @@
   "ca77d995e6f1d5a0": ["Use ", ["label"], " on ", ["host"]],
   "c8725cc6e6144255": [["label"], " account for ", ["host"]],
   "988c50e4064bcff2": ["Account ", ["number"]],
+  "aaa9c9ba42349d8f": ["Remove override for ", ["name"]],
   "c1645a1ac3027f29": [["cli"], " reports this login as invalid."],
+  "ecc1823f3b7b99dc": [["label"], " account for ", ["owner"], " on ", ["host"]],
+  "371d90deafc56de4": [["label"], " account for ", ["repository"], " on ", ["host"]],
+  "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
+  "54603e12d94d2b7d": [["label"], " account · ", ["environment"]],
+  "d9d03bb9f1e156ab": [["label"], " account"],
+  "3835b3c7433ed636": [
+    ["variable"],
+    " is set on the server, so it overrides this choice until it is unset."
+  ],
+  "639231705b9eebf8": "The chosen login is no longer signed in, so the default account is used.",
+  "cdea84304882e4b6": [
+    "The login pull requests in ",
+    ["repository"],
+    " are read and written as. Default follows the ",
+    ["owner"],
+    " owner in Source control settings."
+  ],
   "b3951900097e0820": [
     "Sign in with",
     " ",
@@ -18406,6 +18489,20 @@
     " account"
   ],
   "9e8b725de0072098": "Signed in as",
+  "a53fb5c2c4ea1862": "Default account",
+  "ecb9684abcb07322": [
+    "Active ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " account (",
+    {
+      "t": "RedactedLogin",
+      "i": 2
+    },
+    ")"
+  ],
   "a39c8877c3a33fbc": [
     "The chosen login is no longer signed in, so the active ",
     {
@@ -18424,6 +18521,8 @@
       "v": "v"
     }
   ],
+  "db7510b9fd01d062": "Overrides",
+  "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "745025392ac984d3": [
     {
       "i": 1,
@@ -18431,6 +18530,7 @@
     },
     " is set on the server, so it overrides the account chosen here until it is unset."
   ],
+  "4e1b110c75783939": "Clear override",
   "da8d7ae9e8a04333": ["Remove the saved ", ["host"], " settings"],
   "7811ca07c9c61a1d": ["Click again to remove the saved ", ["host"], " settings and credentials."],
   "6eb9c6a93023568a": "This connection cannot change host settings.",
@@ -18766,6 +18866,26 @@
     "."
   ],
   "44b60fcd0e8fdf12": "This connection lacks permission to change settings on the selected environment.",
+  "ee6b90e6f14ca6b5": [
+    "Default (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
+  "affaa9baf4210546": "Default",
+  "9074ac3bf0bf490a": [
+    "This login is no longer signed in, so ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " uses the default account."
+  ],
+  "1c62629150f90c20": "All of this owner's repositories",
+  "d474542c17ada902": "Add override",
+  "8c55d525001ecbb6": "Repository owners",
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
   "87fb0a5eaba4f3c3": ["Running: ", ["url"]],
   "e5de18ea241cee1e": "Running: Disabled",
@@ -19406,6 +19526,7 @@
   "1e665270ce85b8a5": "Start from remote",
   "862a25e719995005": "new worktrees latest matching remote branch local",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
+  "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "91e5a5c66217e7d0": "output token paragraph buffered wait turn legacy",
   "97159b8f9c3349a4": "usage quota rate limit reset recover continue",
@@ -19761,7 +19882,6 @@
   ],
   "c6359c3c0c9926f9": "Thread list options, offline environments hidden",
   "f1f93588e6aae8ba": "Thread list options",
-  "37028d8d79cc5843": "All",
   "30839878c6d4d317": "Grouping",
   "065cf8a8574e9095": "Hide offline environments",
   "1e873c0ae926ec7a": [
@@ -20955,7 +21075,10 @@
   "ce5ca2a15e248983": "Recent Threads: Previous",
   "ce10c93218c1a0df": "Tint a thread group and its threads with the group's icon color.",
   "76d55f86413808ad": "Group color background",
+  "45b09710cf223ed7": "Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.",
   "0fe6e693462795bc": "beta thread group tint colour background highlight sidebar",
+  "a81738c75c1f0847": "Broadcast mode",
+  "2b918a120ee107fa": "streaming screen sharing privacy secrets",
   "6a1b4100eb1d93cb": "Reaches every repository your Atlassian account can.",
   "f747f15315fb3022": "Create an API token",
   "43ce31475247915b": "Automatically update provider CLIs",

@@ -77,11 +77,8 @@ import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
 import { readProjects, useProjects, waitForProject } from "../../state/entities";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
-import {
-  managedInstanceLocks,
-  managedTelemetryOffMessage,
-  useManagedPolicy,
-} from "../../state/managedPolicy";
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjectScans } from "../../onboarding/useProjectScans";
 import { projectEnvironment } from "../../state/projects";
@@ -458,7 +455,10 @@ interface AgentTerminalSession {
  * What the setup terminal types for an agent: the vendor's install script, or the CLI's sign-in
  * once installed. Null when the agent has no such command.
  */
-type WelcomeServerConfig = Pick<ServerConfig, "environment" | "managedPolicy" | "settings">;
+type WelcomeServerConfig = Pick<
+  ServerConfig,
+  "environment" | "managedPolicy" | "settings" | "directEndpoints"
+>;
 
 const welcomeServerConfigAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): WelcomeServerConfig | null => {
@@ -469,12 +469,14 @@ const welcomeServerConfigAtom = Atom.family((environmentId: EnvironmentId) =>
       previous !== null &&
       previous.environment === config.environment &&
       previous.managedPolicy === config.managedPolicy &&
-      previous.settings === config.settings
+      previous.settings === config.settings &&
+      previous.directEndpoints === config.directEndpoints
     ) {
       return previous;
     }
     return {
       environment: config.environment,
+      ...(config.directEndpoints !== undefined ? { directEndpoints: config.directEndpoints } : {}),
       settings: config.settings,
       ...(config.managedPolicy !== undefined ? { managedPolicy: config.managedPolicy } : {}),
     };

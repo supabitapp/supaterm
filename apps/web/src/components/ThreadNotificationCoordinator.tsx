@@ -503,9 +503,13 @@ export function startThreadNotifications(
   };
 
   const syncSidebarScope = () => {
-    const { sidebarProjectScopeKeys: keys, sidebarEnvironmentScopeId: environmentId } =
-      useUiStateStore.getState();
+    const {
+      sidebarProjectScopeKeys: keys,
+      sidebarEnvironmentScopeId: environmentId,
+      sidebarExcludedEnvironmentIds,
+    } = useUiStateStore.getState();
     const settings = selectProjectGroupingSettings(getClientSettings());
+    const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
     const scope =
       keys.length === 0 && environmentId === null
         ? ALL_SIDEBAR_SCOPE
@@ -513,6 +517,7 @@ export function startThreadNotifications(
             groups: buildSidebarProjectSnapshots(
               {
                 projects: registry.get(environmentProjects.projectsAtom),
+                excludedEnvironmentIds,
                 settings,
                 groupScratchProjects: true,
                 primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
@@ -529,13 +534,16 @@ export function startThreadNotifications(
               registry.get(environmentProjects.projectConfigsReadyAtom),
           });
     sidebarScope =
-      scope.environmentId === null && scope.memberKeys === null ? ALL_SIDEBAR_SCOPE : scope;
+      scope.environmentId === null && scope.memberKeys === null && excludedEnvironmentIds.size === 0
+        ? ALL_SIDEBAR_SCOPE
+        : { ...scope, excludedEnvironmentIds };
     closeHiddenPending();
   };
   const unsubscribeSidebarScope = useUiStateStore.subscribe((state, previous) => {
     if (
       state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
-      state.sidebarEnvironmentScopeId !== previous.sidebarEnvironmentScopeId
+      state.sidebarEnvironmentScopeId !== previous.sidebarEnvironmentScopeId ||
+      state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds
     )
       syncSidebarScope();
   });

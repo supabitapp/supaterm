@@ -7,7 +7,7 @@ import {
 import { stripInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import type { PullRequestDetailTab } from "~/rightPanelStore";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
-import { scriptNumber } from "@supaterm/shared/markdownClipboard";
+import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
@@ -895,7 +895,16 @@ function markdownExcerpt(
         }
       }
     }
-    if ("children" in node) for (const child of node.children) visit(child);
+    if ("children" in node) {
+      for (let index = 0; index < node.children.length; index++) {
+        const scripted = markdownScriptNumber(node.children, index);
+        if (scripted === null) visit(node.children[index]!);
+        else {
+          append(scripted);
+          index += 2;
+        }
+      }
+    }
     if (!EXCERPT_PHRASING.has(node.type)) append(" ");
   };
   visit(excerptParser.parse(body));

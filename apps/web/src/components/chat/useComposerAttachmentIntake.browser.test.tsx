@@ -305,6 +305,7 @@ it("keeps a file whose bytes differ from a held file with the same name, type an
         projectSelectionRequired: false,
         questionAttachmentTarget: null,
         attachmentTargetKey: target,
+        exitImage: (_id, remove) => remove(),
         attachmentDraftTarget: target,
         fileStagingLimit: 1024 * 1024,
         promptRef: { current: "" },

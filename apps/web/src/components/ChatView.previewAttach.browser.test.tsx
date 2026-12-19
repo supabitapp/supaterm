@@ -1,3 +1,4 @@
+import appCss from "~/index.css?inline";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
@@ -147,6 +148,10 @@ async function openThreadWithBrowser(threadIds: ReadonlyArray<string>) {
   // Wide enough for the docked right panel, as on a desktop window.
   await page.viewport(1600, 1000);
   await using stack = new AsyncDisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
   const threads = threadIds.map((id) => threadWithHistory(id, 1));
   stack.use(installFakeEnvironment(threads, { acceptCommands: true }));
   __setClientSettingsForTests({

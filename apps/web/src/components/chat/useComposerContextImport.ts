@@ -52,7 +52,7 @@ import type { ComposerContextClipboardFragment, ComposerContextRecord } from "@s
 import {
   collectInlineContextIds,
   formatInlineContextReference,
-} from "../../lib/composerContextReferences";
+} from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { assetEnvironment } from "~/state/assets";
 import { readPreparedConnection } from "~/state/session";

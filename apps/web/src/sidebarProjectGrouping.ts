@@ -101,7 +101,7 @@ export function getSidebarProjectSettingsKey(
   );
 }
 
-export function resolveSidebarProjectScopeKey(input: {
+function resolveSidebarProjectScopeKey(input: {
   readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
   readonly key: string | null;
   readonly settings?: ProjectGroupingSettings;
@@ -153,6 +153,7 @@ export function filterSidebarProjectScopeKeysByEnvironment(input: {
 
 /** What the sidebar lists: one environment or all, and the chosen projects' checkouts or every project. */
 export interface SidebarScope {
+  readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly environmentId: EnvironmentId | null;
   readonly memberKeys: ReadonlySet<string> | null;
 }
@@ -175,6 +176,7 @@ export function isInSidebarScope(
   projectId: string,
 ): boolean {
   return (
+    !scope.excludedEnvironmentIds?.has(environmentId) &&
     (scope.environmentId === null || scope.environmentId === environmentId) &&
     (scope.memberKeys === null || scope.memberKeys.has(`${environmentId}:${projectId}`))
   );

@@ -4613,6 +4613,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         let linearStatus: "needs-auth" | "connected" = "needs-auth";
         const counts: Array<number> = [];
         const h = yield* makeClaudeHarness({
+          environment: yield* savedClaudeHome(NATIVE_SESSION),
           query: {
             mcp: {
               mcpServerStatus: Effect.sync(() => [{ name: "linear", status: linearStatus }]),

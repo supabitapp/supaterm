@@ -6,7 +6,10 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { collapseExpandedComposerCursor, pastedPathQueryLength } from "./composer-logic";
 
-import { buildDocJson, buildTiptapContent } from "./composer-rich-text-doc";
+import {
+  buildDocJson,
+  buildTiptapContent,
+} from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   caretTakesMarksBefore,
   flatToMarkdown,
@@ -17,7 +20,7 @@ import {
   serializeSelection,
   skillChipReplacements,
   stepCaretAcrossStyledEdge,
-} from "./composer-rich-text-map";
+} from "@supaterm/client-runtime/composer-editor/rich-text-map";
 import {
   ComposerBlockExtensions,
   ComposerCodeBlockExtension,

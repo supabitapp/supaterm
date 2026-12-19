@@ -123,10 +123,12 @@ Open a delegated task or a thread link that points to a linked machine to follow
 
 Choose **Continue on another machine** from an idle thread's menu or the command palette (press and hold the thread on mobile), then pick the destination. If the project is missing there, choose **Add project and move** to clone it. An agent can also ask to move its thread; a card lets you pick the machine and accept or decline, and sending a message before the move starts cancels it.
 
-The destination continues in a new worktree with your unpushed commits, uncommitted edits, and new files. The copy here becomes read-only and links to the destination thread.
+A **No project** thread continues in its own new folder under **No project** on the other machine. Update Supaterm on both machines first. The folder can contain up to 10,000 files and folders and must fit in a 50 MiB transfer. Files excluded by `.gitignore`, `.env` files and their variants, and `node_modules` stay behind. The move stops if the folder contains links, special files, nested Git repositories, or names with colons or backslashes. If the other machine treats two names as the same file, the move also stops. In both cases the original thread stays active.
+
+A Git checkout continues in a new worktree with your unpushed commits, uncommitted edits, and new files. After either kind of move, the copy here becomes read-only and links to the destination thread.
 
 - Ignored files such as `.env` stay behind, and scheduled tasks that send to the thread turn off; create them again on the destination. A long conversation arrives with its most recent messages.
-- If the bundle exceeds 50 MiB, push the branch and retry. The folder must be a Git repository with at least one commit.
+- If the bundle exceeds 50 MiB, push the branch and retry. Moving a Git repository requires at least one commit.
 - If the branch is already checked out on the destination, the new worktree starts at the incoming commit with a detached HEAD. The existing checkout stays intact. A diverged branch that is free to check out blocks the move.
 - Commit and push changes inside submodules first; the destination checks them out from their remotes. Stage renames or deletions of Git LFS files and push new LFS content first; LFS files arrive as pointers.
 - Let subagents finish or stop them first. Unpushed subagent work travels as `supaterm/moved/…` branches. If the destination has one of those branches checked out at a different commit, switch that checkout to another branch before retrying.

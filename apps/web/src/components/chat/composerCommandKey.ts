@@ -12,7 +12,7 @@ import {
   listContinuationForEnter,
   listIndentForTab,
   listOutdentForTab,
-} from "../../composer-list-continuation";
+} from "@supaterm/client-runtime/composer-editor/list-continuation";
 import { composerTargetKey } from "../../composerDraftStore";
 import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";

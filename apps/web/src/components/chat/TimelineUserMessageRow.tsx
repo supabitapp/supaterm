@@ -43,6 +43,9 @@ import { serverEnvironment } from "../../state/server";
 import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
 import {
   collectComposerContextReferences,
+  formatComposerContextHref,
+  markdownLinkExclusionRanges,
+  toComposerContextId,
   formatComposerContextReference,
   replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
@@ -94,7 +97,7 @@ import {
   encodeComposerContextClipboardHtml,
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
 } from "@supaterm/shared/composerContextClipboard";
-import { chatMarkdownClipboardPayload } from "../../markdown-clipboard";
+import { chatMarkdownClipboardPayload } from "@supaterm/shared/markdownClipboard";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -664,8 +667,7 @@ function UserTimelineRow({
     (attachment) => !isImageAttachment(attachment) && !isFileAttachment(attachment),
   );
   const userMessage = resolveUserMessagePresentation(row.message);
-  const ownerAuthor =
-    use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
+  const ownerAuthor = gt({ context: "author of the user's own message" })`You`;
   const author = userMessage.attribution === "supaterm" ? "Supaterm" : ownerAuthor;
   // Messages from other agents fold to one line so the user's own messages stay easy to find.
   const folded = userMessage.attribution === "agent";

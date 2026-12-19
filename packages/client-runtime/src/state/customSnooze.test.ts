@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- Tests exercise local calendar and elapsed-time snooze input.
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { resolveCustomSnooze } from "./threadSnooze.ts";
+import { resolveCustomSnooze, resolveSnoozePreset } from "./threadSnooze.ts";
 
 const now = new Date(2026, 8, 14, 14, 30);
 

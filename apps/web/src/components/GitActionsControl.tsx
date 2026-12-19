@@ -953,10 +953,6 @@ function CheckoutGitActionsControl({
   const canOperateThread = useEnvironmentScope(activeEnvironmentId, AuthOrchestrationOperateScope);
   const configAtom = serverEnvironment.configValueAtom(activeEnvironmentId);
   const availableEditors = useAtomValue(configAtom, (config) => config?.availableEditors);
-  const offeredSourceControlProviders = useAtomValue(
-    configAtom,
-    (config) => config?.settings.offeredSourceControlProviders,
-  );
   const openInPreferredEditor = useOpenInPreferredEditor(
     activeEnvironmentId,
     availableEditors ?? [],
@@ -2051,7 +2047,6 @@ function CheckoutGitActionsControl({
           environmentId={activeEnvironmentId}
           threadRef={activeThreadRef}
           gitCwd={gitCwd}
-          offeredProviders={offeredSourceControlProviders}
         />
       ) : null}
 
