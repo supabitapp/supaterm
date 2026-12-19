@@ -136,6 +136,26 @@ Old Mac installers and existing updaters still trust SUPABIT. Release blocks oth
 teams for stable and nightly builds. Use a verification preview to test new credentials.
 Remove the release restriction only after verifying upgrades from installed Mac versions.
 
+### Preserve iOS pairings across a team transfer
+
+Ship the Keychain migration under SUPABIT before transferring the app. Register
+`group.com.supaterm.mobile.credentials` for the production app alone and refresh its App Store
+profile in EAS. Keep `group.com.supaterm.mobile` for extension data. The
+[signing check](../../.github/scripts/verify-ios-signing.cjs) requires the credentials group on
+the main app and its profile and rejects it on extensions. An OTA update cannot add this entitlement.
+
+Install the SUPABIT build over a paired App Store installation with notifications enabled and
+open it while unlocked. In Console, filter the device logs by the `credential-keychain` category.
+Before transferring, require `Credential Keychain migration complete.` in the logs of a fresh
+launch and verify saved connections and notification taps during that launch. If migration is
+pending, unlock or foreground the app to retry, then repeat the fresh-launch check.
+Allow time for users to install and open this release. Anyone who skips it may need to pair again.
+
+After the app transfer completes, [transfer both App Groups](https://developer.apple.com/forums/thread/706128)
+before signing the recipient build. Install that build through TestFlight over the migrated
+App Store version without uninstalling. Verify that existing connections work without pairing
+again and that encrypted notifications still open the right thread.
+
 ## Mobile store review
 
 By default, **Release** publishes a plain stable release and its npm launcher, then starts

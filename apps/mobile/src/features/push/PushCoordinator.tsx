@@ -2,12 +2,14 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import type { EnvironmentId } from "@supaterm/contracts";
 import native from "@supaterm/mobile-push";
+import { requireOptionalNativeModule } from "expo";
 import * as Notifications from "expo-notifications";
 import { useLocale } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
+import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { onThreadOutboxEnqueue } from "../../state/thread-outbox";
 import {
@@ -32,6 +34,8 @@ import {
   refreshPush,
   supportsLiveUpdates,
   refreshActivity,
+  recoverPushKeys,
+  recoverPushTap,
   repairPush,
   retireSubscriptions,
   listenForTokenRotation,
@@ -40,16 +44,16 @@ import {
 export function installPushTaps(navigate: (href: string) => void) {
   if (Platform.OS !== "ios" || !native || !gateway) return () => {};
   const module = native;
-  async function route({ request: { trigger } }: Notifications.Notification) {
-    if (!trigger || !("payload" in trigger) || !trigger.payload) return null;
-    return module.alertRoute(trigger.payload);
+  function payload({ request: { trigger } }: Notifications.Notification) {
+    return trigger && "payload" in trigger ? trigger.payload : null;
   }
   Notifications.setNotificationHandler({
     async handleNotification(notification) {
-      const visible = await route(notification).then(
-        (tap) => tap?.visible,
-        () => logDiagnostic("push.route"),
-      );
+      const info = payload(notification);
+      const tap = info
+        ? await module.alertRoute(info).catch(() => logDiagnostic("push.route"))
+        : null;
+      const visible = tap && "visible" in tap && tap.visible;
       const show = AppState.currentState !== "active" || !visible;
       return {
         shouldShowBanner: show,
@@ -60,36 +64,125 @@ export function installPushTaps(navigate: (href: string) => void) {
     },
   });
 
-  const handled: string[] = [];
-  const open = async (response: Notifications.NotificationResponse) => {
-    const { identifier } = response.notification.request;
-    if (handled.includes(identifier)) return;
-    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
-      const tap = await route(response.notification);
-      if (tap)
+  type Intent = {
+    response: Notifications.NotificationResponse;
+    state: "idle" | "running" | "retry";
+  };
+  const seen: string[] = [];
+  let pending: Intent | undefined;
+  let recovery: { next?: Intent } | undefined;
+  let restoring = false;
+  let navigationReady = false;
+  let stopped = false;
+
+  async function open(intent: Intent) {
+    const { notification, actionIdentifier } = intent.response;
+    const { identifier } = notification.request;
+    const info = payload(notification);
+    const fast =
+      info && actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER
+        ? await module.alertRoute(info)
+        : null;
+    if (pending !== intent) return;
+    let tap = fast;
+    if (info && fast && "keyId" in fast) {
+      if (recovery) {
+        recovery.next = intent;
+        return;
+      }
+      recovery = {};
+      try {
+        const recovered = await recoverPushTap(info, fast.keyId);
+        if (pending !== intent || recovered === undefined) return;
+        tap = recovered;
+      } finally {
+        const next = recovery.next;
+        recovery = undefined;
+        if (next && next === pending) attempt(next);
+      }
+    }
+    const last = Notifications.getLastNotificationResponse();
+    if (last && last.notification.request.identifier !== identifier && handle(last)) return;
+    if (tap && "threadId" in tap) {
+      const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+      if (
+        appAtomRegistry.get(pushPreferences)?.enabled !== false &&
+        (!catalog.isReady || catalog.entries.get(tap.environmentId as EnvironmentId)?.enabled)
+      ) {
+        if (!navigationReady) return;
         navigate(
           `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
         );
+      }
     }
-    handled.push(identifier);
-    if (handled.length > 32) handled.shift();
+    if (pending !== intent) return;
+    pending = undefined;
     if (Notifications.getLastNotificationResponse()?.notification.request.identifier === identifier)
       Notifications.clearLastNotificationResponse();
-  };
-  let queue = Promise.resolve();
-  const handle = (response: Notifications.NotificationResponse) => {
-    queue = queue.then(() => open(response)).catch(() => logDiagnostic("push.tap"));
-  };
-  const replay = () => {
+  }
+
+  function attempt(intent: Intent) {
+    if (intent.state !== "idle") {
+      intent.state = "retry";
+      return;
+    }
+    intent.state = "running";
+    void open(intent)
+      .catch(() => logDiagnostic("push.tap"))
+      .finally(() => {
+        const retry = intent.state === "retry";
+        intent.state = "idle";
+        if (retry && pending === intent) attempt(intent);
+      });
+  }
+
+  function handle(response: Notifications.NotificationResponse) {
+    const { identifier } = response.notification.request;
+    if (stopped || seen.includes(identifier)) return false;
+    seen.push(identifier);
+    if (seen.length > 32) seen.shift();
+    if (recovery) delete recovery.next;
+    pending = { response, state: "idle" };
+    attempt(pending);
+    return true;
+  }
+
+  function available() {
+    if (stopped) return;
     const last = Notifications.getLastNotificationResponse();
-    if (last) handle(last);
-  };
+    if ((!last || !handle(last)) && pending) attempt(pending);
+    if (!appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady || restoring) return;
+    restoring = true;
+    void recoverPushKeys()
+      .catch(() => logDiagnostic("push.enrollment"))
+      .finally(() => {
+        restoring = false;
+      });
+  }
+
   const subscription = Notifications.addNotificationResponseReceivedListener(handle);
-  const app = AppState.addEventListener("change", (state) => state === "active" && replay());
-  replay();
+  const app = AppState.addEventListener("change", (state) => {
+    if (state === "active") available();
+  });
+  const protectedData = requireOptionalNativeModule<{
+    addListener(event: "protectedDataAvailable", listener: () => void): { remove(): void };
+  }>("SupatermNativeControls")?.addListener("protectedDataAvailable", available);
+  const unsubscribe = appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, (catalog) => {
+    if (catalog.isReady) available();
+  });
+  whenRootNavigationReady(() => {
+    navigationReady = true;
+    if (pending) attempt(pending);
+  });
+  available();
   return () => {
+    stopped = true;
+    pending = undefined;
+    if (recovery) delete recovery.next;
+    unsubscribe();
     subscription.remove();
     app.remove();
+    protectedData?.remove();
     Notifications.setNotificationHandler(null);
   };
 }
