@@ -21,7 +21,7 @@ export function TerminalAgentBanner(props: {
     "terminal agent control",
   );
   const access = props.summary?.agentAccess;
-  if (access === undefined && props.summary?.openedByAgent !== true) return null;
+  if (access === undefined) return null;
   const agentControls = access === "control";
   return (
     <View className="flex-row items-center gap-2 border-b border-border bg-card-alt px-3 py-1.5">

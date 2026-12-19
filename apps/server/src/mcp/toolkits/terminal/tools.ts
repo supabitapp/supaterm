@@ -105,7 +105,7 @@ const TerminalWaitTool = Tool.make("terminal_wait", {
 
 const TerminalCloseTool = Tool.make("terminal_close", {
   description:
-    "Close a terminal you opened and stop what runs in it. Leave terminals the user asked to keep, such as a running dev server.",
+    "Close a terminal you control and stop what runs in it. Leave terminals the user asked to keep, such as a running dev server.",
   parameters: TerminalToolCloseInput,
   success: Schema.Record(Schema.String, Schema.Never),
   failure: TerminalToolFailure,

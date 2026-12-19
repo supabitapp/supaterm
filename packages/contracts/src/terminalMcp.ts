@@ -160,7 +160,6 @@ export const TerminalToolErrorReason = Schema.Literals([
   "not_found",
   "private",
   "user_has_control",
-  "not_opened_by_agent",
   "not_running",
   "too_many_terminals",
   "start_failed",
@@ -177,7 +176,6 @@ const TERMINAL_TOOL_ERROR_MESSAGES: Record<TerminalToolErrorReason, string> = {
     "The user has not shared this terminal. Open your own with terminal_open, or ask the user to choose Give agent control on it.",
   user_has_control:
     "The user has control of this terminal. Ask them to choose Give agent control when you should type again. You can still read it.",
-  not_opened_by_agent: "You can only close terminals you opened.",
   not_running: "The terminal's shell has exited. Open a new terminal.",
   too_many_terminals:
     "This thread already has 4 running agent terminals. Close one with terminal_close first.",

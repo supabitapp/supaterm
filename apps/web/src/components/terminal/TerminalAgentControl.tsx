@@ -22,7 +22,7 @@ export function terminalAgentState(
   summary: TerminalSummary | null | undefined,
 ): TerminalAgentState {
   if (summary?.agentAccess === "control") return { kind: "agent-control" };
-  if (summary?.agentAccess === "read" || summary?.openedByAgent === true) {
+  if (summary?.agentAccess === "read") {
     return { kind: "agent-read", awaitingUser: summary.awaitingUser === true };
   }
   return PRIVATE_TERMINAL;

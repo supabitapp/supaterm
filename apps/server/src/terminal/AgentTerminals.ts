@@ -101,8 +101,11 @@ const toolSummary = (summary: TerminalSummary): TerminalToolSummary => ({
   exitCode: summary.exitCode,
 });
 
-const fail = (reason: TerminalToolError["reason"], cause?: unknown) =>
-  Effect.fail(new TerminalToolError({ reason, ...(cause === undefined ? {} : { cause }) }));
+const fail = (reason: TerminalToolError["reason"]) =>
+  Effect.fail(new TerminalToolError({ reason }));
+
+const failAs = (reason: TerminalToolError["reason"]) =>
+  Effect.mapError((cause: unknown) => new TerminalToolError({ reason, cause }));
 
 const KEY_SEQUENCES: Readonly<Record<string, string>> = {
   enter: "\r",
@@ -356,7 +359,7 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.tapError(() => Effect.sync(() => screen.terminal.dispose())),
-        Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })),
+        failAs("not_found"),
       );
     return screen;
   });
@@ -409,29 +412,17 @@ const make = Effect.gen(function* () {
           ),
         ),
       )
-      .pipe(Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })));
+      .pipe(failAs("not_found"));
     if (Option.isSome(refusal)) return yield* Effect.fail(refusal.value);
     if (result === "user_control") return yield* fail("user_has_control");
     if (result === "not_running" || result === "denied") return yield* fail("not_running");
   });
 
   const workspace = Effect.fn("AgentTerminals.workspace")(function* (threadId: ThreadId) {
-    const shell = yield* threads
-      .getThreadShell(threadId)
-      .pipe(
-        Effect.mapError(
-          (cause) => new TerminalToolError({ reason: "workspace_unavailable", cause }),
-        ),
-      );
+    const shell = yield* threads.getThreadShell(threadId).pipe(failAs("workspace_unavailable"));
     if (shell === null) return yield* fail("workspace_unavailable");
     const project = Option.getOrUndefined(
-      yield* projects
-        .getById(shell.projectId)
-        .pipe(
-          Effect.mapError(
-            (cause) => new TerminalToolError({ reason: "workspace_unavailable", cause }),
-          ),
-        ),
+      yield* projects.getById(shell.projectId).pipe(failAs("workspace_unavailable")),
     );
     if (project === undefined) return yield* fail("workspace_unavailable");
     const worktreePath = shell.worktreePath ?? null;
@@ -548,7 +539,7 @@ const make = Effect.gen(function* () {
         openedByAgent: true,
         ...(input.label === undefined ? {} : { agentLabel: input.label }),
       })
-      .pipe(Effect.mapError((cause) => new TerminalToolError({ reason: "start_failed", cause })));
+      .pipe(failAs("start_failed"));
     if (opened.status === "error") return yield* fail("start_failed");
     const screen = yield* screenFor(threadId, terminalId);
     // Typed before the line editor starts, the command can land in an rc-file prompt instead.
@@ -578,7 +569,7 @@ const make = Effect.gen(function* () {
     if (input.handoff === true) {
       yield* terminals
         .handOffToUser({ threadId, terminalId: summary.terminalId })
-        .pipe(Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })));
+        .pipe(failAs("not_found"));
     }
     return { access: accessOf(yield* summaryOf(threadId, summary.terminalId)) };
   }, Effect.scoped);
@@ -730,8 +721,7 @@ const make = Effect.gen(function* () {
     const target = (yield* summaryOf(threadId, terminalId)).terminalId;
     const closed = yield* terminals
       .closeAsAgent({ threadId, terminalId: target })
-      .pipe(Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })));
-    if (closed === "not_opened_by_agent") return yield* fail("not_opened_by_agent");
+      .pipe(failAs("not_found"));
     if (closed === "user_control") return yield* fail("user_has_control");
     yield* RcMap.invalidate(screens, screenKey(threadId, target));
   });

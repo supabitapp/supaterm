@@ -272,10 +272,10 @@ export class TerminalManager extends Context.Service<
       input: TerminalSetAgentControlInput,
     ) => Effect.Effect<void, TerminalError>;
 
-    /** Closes a terminal the agent opened, unless its user has taken it over. */
+    /** Closes a terminal unless its user has taken control of it. */
     readonly closeAsAgent: (
       input: TerminalSessionInput,
-    ) => Effect.Effect<"closed" | "not_opened_by_agent" | "user_control", TerminalError>;
+    ) => Effect.Effect<"closed" | "user_control", TerminalError>;
 
     /** The agent gives control to the user and waits for them, such as at a password prompt. */
     readonly handOffToUser: (input: TerminalSessionInput) => Effect.Effect<void, TerminalError>;
@@ -4924,7 +4924,6 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       input.threadId,
       Effect.gen(function* () {
         const session = yield* requireSession(input.threadId, input.terminalId);
-        if (!session.openedByAgent) return "not_opened_by_agent" as const;
         if (session.agentAccess !== "control") return "user_control" as const;
         yield* closeSession(input.threadId, input.terminalId, true);
         return "closed" as const;
