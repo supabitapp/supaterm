@@ -21,7 +21,7 @@ To change what a guest can do, create a new link. A new link ends the current on
 
 ## Stop sharing
 
-Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets a higher permission mode than the one you shared. A mode you pick in the composer takes effect with your next message, and the link ends then. Plan mode is separate: a link made while the thread is in Plan mode stays when you leave Plan mode, and the guest's next message can then make changes.
+Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets a higher permission mode than the one you shared. A mode you pick in the composer takes effect with your next message, and the link ends then.
 
 When a **Can send** link ends or expires, messages the guest sent that have not started are cancelled. A turn that is already running keeps running.
 
