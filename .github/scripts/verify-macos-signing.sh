@@ -64,7 +64,7 @@ trap cleanup EXIT
 case "$archive" in
   *.dmg)
     # The desktop DMG can be an unsigned container for a signed app.
-    if [[ "$archive" == */supaterm-installer.dmg ]] || codesign -d "$archive" 2>/dev/null; then
+    if codesign -d "$archive" 2>/dev/null; then
       verify_code "$release_signer" "$archive"
     fi
     hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$archive" >/dev/null

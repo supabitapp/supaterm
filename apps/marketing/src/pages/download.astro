@@ -20,7 +20,7 @@ const imageProps = {
 ---
 
 <Layout title="Download | Supaterm" description="Download Supaterm for macOS, Windows, Linux, iOS, or Android.">
-  <div class="download-page" id="download-page" data-channel="stable" data-installer="true">
+  <div class="download-page" id="download-page" data-channel="stable">
     <script is:inline define:vars={{ ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL }}>
       if (location.hash === "#mobile") {
         const ua = navigator.userAgent;
@@ -32,9 +32,7 @@ const imageProps = {
     <script is:inline>
       // Set the channel before first paint so ?channel=nightly never flashes the stable page.
       if (new URLSearchParams(location.search).get("channel") === "nightly") {
-        const page = document.getElementById("download-page");
-        page.dataset.channel = "nightly";
-        page.dataset.installer = "false";
+        document.getElementById("download-page").dataset.channel = "nightly";
       }
     </script>
     <!-- The sky lives behind the header and fades to the page. It only shows on the nightly channel. -->
@@ -67,20 +65,18 @@ const imageProps = {
           <h2 class="platform-name">macOS</h2>
         </div>
         <div class="download-cards">
-          <a id="macos-download" class="download-card" data-asset="arm64.dmg" href={RELEASES_URL}>
+          <a class="download-card" data-asset="arm64.dmg" href={RELEASES_URL}>
             <span class="card-icon">
               <Image class="card-icon--stable" src={iconStable} width={28} height={28} loading="lazy" {...imageProps} />
               <Image class="card-icon--nightly" src={iconNightly} width={28} height={28} loading="lazy" {...imageProps} />
             </span>
             <span class="card-text">
-              <span class="card-arch with-installer">Apple Silicon and Intel</span>
-              <span class="card-arch without-installer">Apple Silicon (arm64)</span>
-              <span class="card-format with-installer">.dmg installer</span>
-              <span class="card-format without-installer">.dmg</span>
+              <span class="card-arch">Apple Silicon (arm64)</span>
+              <span class="card-format">.dmg</span>
             </span>
           </a>
         </div>
-        <p class="intel-note without-installer">
+        <p class="intel-note">
           On an Intel Mac? <a data-asset="x64.dmg" href={RELEASES_URL}>Download the x64 build</a>.
         </p>
         <p class="cli-note stable-only">Or install with Homebrew:</p>
@@ -186,7 +182,6 @@ const imageProps = {
   import { createLatestReleaseLoader, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
 
   const page = document.getElementById("download-page")!;
-  const macCard = document.getElementById("macos-download") as HTMLAnchorElement;
   const versionLabel = document.getElementById("version-label")!;
   const changelogLink = document.getElementById("changelog-link") as HTMLAnchorElement;
   const releasesPageLink = document.getElementById("releases-page-link") as HTMLAnchorElement;
@@ -217,8 +212,6 @@ const imageProps = {
     releasesPageLink.href = fallback;
     changelogLink.href = fallback;
     versionLabel.textContent = "\u00a0";
-    // Only stable releases ship the installer; assume it until the release says otherwise.
-    page.dataset.installer = String(channel === "stable");
     cards.forEach((card) => {
       card.href = fallback;
     });
@@ -234,16 +227,10 @@ const imageProps = {
           ? `Built ${relativeAge(release.published_at)}`
           : release.tag_name;
       if (release.html_url) changelogLink.href = release.html_url;
-      const findAsset = (suffix: string | undefined) =>
-        (release.assets ?? []).find((a) => a.name.endsWith(`-${suffix}`));
       cards.forEach((card) => {
-        card.href = findAsset(card.dataset.asset)?.browser_download_url ?? fallback;
+        const match = (release.assets ?? []).find((a) => a.name.endsWith(`-${card.dataset.asset}`));
+        card.href = match?.browser_download_url ?? fallback;
       });
-      // The installer picks the build for the Mac's chip; without it, the card
-      // keeps the arm64 DMG and the copy says so.
-      const installer = findAsset("installer.dmg");
-      page.dataset.installer = String(Boolean(installer));
-      if (installer) macCard.href = installer.browser_download_url;
     } catch {
       versionLabel.textContent = "Releases";
     }
@@ -458,12 +445,6 @@ const imageProps = {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-  }
-
-  /* The macOS copy follows whether the release ships the installer. */
-  .download-page[data-installer="true"] .without-installer,
-  .download-page:not([data-installer="true"]) .with-installer {
-    display: none;
   }
 
   /* Install commands differ per channel, and Homebrew only carries stable. */

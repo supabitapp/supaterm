@@ -1,12 +1,6 @@
 import * as Config from "effect/Config";
 import * as Option from "effect/Option";
 
-export interface NotaryCredentials {
-  readonly key: string;
-  readonly keyId: string;
-  readonly issuer: string;
-}
-
 const nonEmpty = (name: string) =>
   Config.String(name).pipe(
     Config.option,
@@ -33,7 +27,7 @@ export const MacSigningConfig = Config.all({
   })),
 );
 
-export function codesignArgs(identity: string, target: string, extra: ReadonlyArray<string> = []) {
+export function codesignArgs(identity: string, target: string, extra: ReadonlyArray<string>) {
   return [
     "--force",
     "--sign",
@@ -41,20 +35,5 @@ export function codesignArgs(identity: string, target: string, extra: ReadonlyAr
     ...(identity === "-" ? [] : ["--options", "runtime", "--timestamp"]),
     ...extra,
     target,
-  ];
-}
-
-export function notarytoolSubmitArgs(path: string, notary: NotaryCredentials) {
-  return [
-    "notarytool",
-    "submit",
-    path,
-    "--key",
-    notary.key,
-    "--key-id",
-    notary.keyId,
-    "--issuer",
-    notary.issuer,
-    "--wait",
   ];
 }

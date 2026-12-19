@@ -54,7 +54,7 @@ number. The public version and source commit are shared across platforms.
   - Linux `x64` and `arm64` AppImage and `.deb`, from one electron-builder run. The `.deb` updates in the app through electron-updater, which installs it with `dpkg`.
   - Windows `x64` and `arm64` NSIS installer
 - Opens the packaged Linux x64 AppImage (under Xvfb) and macOS arm64 DMG against a seeded database and opens a thread (`scripts/smoke-desktop-app.ts`). A build whose backend or bundle cannot start fails here, so nothing is published. The database in `scripts/fixtures/desktop-launch` comes from `apps/server/scripts/desktop-launch-fixture.ts` and stays old on purpose: the packaged server must migrate it forward, as it does for upgrading users. Do not regenerate it on schema changes.
-- The macOS arm64 CLI job also builds `supaterm-installer.dmg` from `native/mac-installer` (`scripts/build-mac-installer.ts`). Nightly builds it so a broken build shows up there first, but only stable releases publish it. It is a small universal app, and the website's macOS buttons link to it. When opened, it reads `latest-mac.yml` from the release marked latest, downloads the `-arm64.zip` or `-x64.zip` it lists from tag `v<version>`, and checks the sha512, our team ID, and notarization before installing. Copies people have already downloaded keep depending on that feed name, those zip suffixes, the tag format, and the team ID, so changing any of them breaks installers in the wild. It always installs stable, which is why nightly releases do not carry it.
+- Stable releases no longer publish `supaterm-installer.dmg`, but copies people already downloaded still read `latest-mac.yml` from the release marked latest, download the `-arm64.zip` or `-x64.zip` it lists from tag `v<version>`, and check our team ID. Changing that feed name, those zip suffixes, the tag format, or the team ID breaks them.
 - Publishes one GitHub Release with all produced files.
   - Stable tags with a suffix after `X.Y.Z` (for example `1.2.3-alpha.1`) are published as GitHub prereleases.
   - Only plain stable `X.Y.Z` releases are marked as the repository's latest release.
@@ -105,8 +105,8 @@ reruns can bypass a hold.
 Clear a variable to resume its automation. Other nonempty values for `IOS_RELEASE_MODE` also
 pause production iOS publication. Android continues in Mobile Production and Mobile Preview
 while the iOS controls are active. For a Mac verification run during a hold, dispatch **Release**
-with `channel=preview` and `verify_only=true`. This stores signed builds, including the installer,
-as Actions artifacts without creating a GitHub release.
+with `channel=preview` and `verify_only=true`. This stores signed builds as Actions
+artifacts without creating a GitHub release.
 
 Each signing variable defaults to SUPABIT (`9ZLSJ2GN2B`). Set the relevant variable to
 SUPATERM LIMITED (`48P5P2982K`) only when that path is ready. Grant the GitHub `release`
@@ -132,10 +132,9 @@ and check which TestFlight groups receive uploads automatically. The push deploy
 code deployment. Configure APNs credentials separately for each gateway.
 [Expo config](../../apps/mobile/app.config.ts) · [EAS profiles](../../apps/mobile/eas.json) · [Push setup](push.md#deploy-a-gateway)
 
-The Mac installer and existing updaters still trust SUPABIT. Release blocks other signing
+Old Mac installers and existing updaters still trust SUPABIT. Release blocks other signing
 teams for stable and nightly builds. Use a verification preview to test new credentials.
 Remove the release restriction only after verifying upgrades from installed Mac versions.
-[Installer signature check](../../native/mac-installer/Sources/InstallSteps.swift)
 
 ## Mobile store review
 
