@@ -78,6 +78,7 @@ vi.mock("../hooks/useScratchProject", () => ({
   }),
 }));
 vi.mock("../hooks/useHandleNewThread", () => ({
+  useNewThreadEnvironmentScope: () => ({ environmentId: null, excludedEnvironmentIds: new Set() }),
   useHandleNewThread: () => ({
     activeDraftThread: null,
     activeThread: null,

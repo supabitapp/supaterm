@@ -1,4 +1,4 @@
-import { translatableError } from "@supaterm/client-runtime/errors";
+import { errorI18nMessage, translatableError } from "@supaterm/client-runtime/errors";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { supportsThreadHandoff } from "@supaterm/client-runtime/link-request";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
@@ -79,7 +79,8 @@ export const threadHandoffEnvironment = {
             (file) => readHandoffFile(registry, file, signal),
             signal,
           ),
-        catch: (failure) => failure,
+        catch: (failure) =>
+          translatableError(...(errorI18nMessage(failure) ?? [msg("Could not read this file.")])),
       });
       if (!canMoveComposerDraft(from)) {
         return yield* Effect.fail(translatableError(REMOVE_PASTED_KEYS_BEFORE_HANDOFF));

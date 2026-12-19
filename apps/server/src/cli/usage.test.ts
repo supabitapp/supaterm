@@ -157,7 +157,7 @@ const config: ServerConfig = {
 const runCli = (args: ReadonlyArray<string>) =>
   runCliWith(args, { version: "0.0.0" }).pipe(
     Effect.provideService(FetchHttpClient.Fetch, async () => {
-      throw new Error("Unexpected HTTP request");
+      assert.fail("Unexpected HTTP request");
     }),
     Effect.provide(
       Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),

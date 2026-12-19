@@ -37,6 +37,7 @@ const decodeStringOnlyEnvironment = Schema.decodeUnknownSync(
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
+const encodeClientServerSettingsPatch = Schema.encodeSync(ClientServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("GitHub account updates", () => {
@@ -47,7 +48,7 @@ describe("GitHub account updates", () => {
         rule: { kind: "repository" as const, name: "acme/docs", account: null },
       },
     };
-    const encoded = Schema.encodeSync(ClientServerSettingsPatch)(patch);
+    const encoded = encodeClientServerSettingsPatch(patch);
     expect(decodeServerSettingsPatch(encoded)).toEqual(patch);
     expect(decodeServerSettings(encoded)).toEqual(DEFAULT_SERVER_SETTINGS);
   });

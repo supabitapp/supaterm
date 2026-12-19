@@ -70,6 +70,9 @@ const FOLLOW_MAX_BACKOFF = Duration.minutes(5);
 /** A follower that hits this many defects in a row fails its task instead of retrying. */
 const FOLLOW_MAX_DEFECTS = 3;
 const REMOTE_QUESTION_PREFIX = "remote-question:";
+const decodeQuestionTaskId = Option.liftThrowable((encoded: string) =>
+  NodeId.make(decodeURIComponent(encoded)),
+);
 /** How a follower retries; tests step it by hand. */
 export const FollowRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>(
   "supaterm/peer/RemoteDelegation/FollowRetrySchedule",
@@ -1525,13 +1528,8 @@ const make = Effect.gen(function* () {
           const id = message_id.slice(separator + 1);
           if (!id.trim()) continue;
           const encodedTaskId = message_id.slice(prefix.length, separator);
-          let taskId: NodeId;
-          try {
-            taskId = NodeId.make(decodeURIComponent(encodedTaskId));
-          } catch {
-            continue;
-          }
-          if (encodeURIComponent(taskId) !== encodedTaskId) continue;
+          const taskId = Option.getOrUndefined(decodeQuestionTaskId(encodedTaskId));
+          if (!taskId || encodeURIComponent(taskId) !== encodedTaskId) continue;
           const task = tasks.get(taskId) ?? {
             parentThreadId: ThreadId.make(thread_id),
             questions: new Set<RuntimeRequestId>(),
