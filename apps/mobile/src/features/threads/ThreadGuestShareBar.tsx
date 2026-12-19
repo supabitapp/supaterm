@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { guestMessagePreview } from "@supaterm/client-runtime/state/guest-share";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -124,25 +125,17 @@ export function ThreadGuestShareBar(props: {
   );
 }
 
-const PENDING_TEXT_FOLD_CHARS = 1_200;
-const PENDING_TEXT_FOLD_LINES = 12;
-
 /** A waiting message can be as long as one of the owner's own, so a long one opens on request. */
 function GuestPendingText({ text }: { readonly text: string }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
-  const start = text
-    .split("\n", PENDING_TEXT_FOLD_LINES + 1)
-    .slice(0, PENDING_TEXT_FOLD_LINES)
-    .join("\n")
-    .slice(0, PENDING_TEXT_FOLD_CHARS);
-  const foldable = start.length < text.length;
+  const preview = guestMessagePreview(text);
   return (
     <>
       <Text selectable className="text-base text-foreground">
-        {foldable && !expanded ? `${start}…` : text}
+        {expanded ? text : (preview ?? text)}
       </Text>
-      {foldable ? (
+      {preview === null ? null : (
         <View className="items-start">
           <Button
             label={expanded ? gt`Show less` : gt`Show all`}
@@ -150,7 +143,7 @@ function GuestPendingText({ text }: { readonly text: string }) {
             onPress={() => setExpanded((value) => !value)}
           />
         </View>
-      ) : null}
+      )}
     </>
   );
 }

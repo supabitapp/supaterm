@@ -3,7 +3,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import {
+  GUEST_ACCESS_COPY,
+  guestMessagePreview,
+  guestShareLevels,
+} from "@supaterm/client-runtime/state/guest-share";
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
@@ -50,6 +54,10 @@ function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShar
   return useQuietThreadProjection(threadRef)?.projection.thread.guestShare ?? null;
 }
 
+const PENDING_MESSAGES_NOTICE = msg(
+  "Send or dismiss pending guest messages in the thread before creating a new link.",
+);
+
 export function GuestShareDialogHost() {
   const request = useAtomValue(guestShareDialog.atom);
   if (request === null) return null;
@@ -60,19 +68,6 @@ export function GuestShareDialogHost() {
     </DialogWindow>
   );
 }
-
-const ACCESS_LEVELS = {
-  suggest: {
-    label: msg("Can suggest"),
-    description: msg("Each message they send waits for you."),
-  },
-  send: {
-    label: msg("Can send"),
-    description: msg(
-      "Their messages go straight to the agent. They can also stop it and answer its approvals and questions.",
-    ),
-  },
-} as const satisfies Record<GuestShareAccess, unknown>;
 
 type CreateState =
   | { readonly status: "idle" }
@@ -89,7 +84,12 @@ function GuestShareDialog({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const activeShare = useThreadGuestShare(threadRef);
+  // Opened from the thread list, the thread loads only now. Until it does, a live link is unknown
+  // and a new link would end it unannounced.
+  const thread = useQuietThreadProjection(threadRef);
+  const activeShare = thread?.projection.thread.guestShare ?? null;
+  const hasPendingMessages =
+    activeShare?.messages.some((message) => message.status === "pending") ?? false;
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(threadRef.environmentId),
   );
@@ -112,6 +112,7 @@ function GuestShareDialog({
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
   const choosing = canGrantSend && state.status !== "created";
+  const creatable = canCreate && thread !== null && !hasPendingMessages;
 
   const create = async () => {
     setState({ status: "creating" });
@@ -147,7 +148,7 @@ function GuestShareDialog({
           onSubmit={(event) => {
             event.preventDefault();
             if (state.status === "created") onClose();
-            else if (canCreate && state.status !== "creating") void create();
+            else if (creatable && state.status !== "creating") void create();
           }}
         >
           <DialogHeader>
@@ -159,7 +160,7 @@ function GuestShareDialog({
                 The guest sees the thread as you do, including command output and the agent&apos;s
                 reasoning.
               </T>
-              {choosing ? null : <> {m(ACCESS_LEVELS[access].description)}</>}
+              {choosing ? null : <> {m(GUEST_ACCESS_COPY[access].description)}</>}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -181,10 +182,10 @@ function GuestShareDialog({
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium">
-                          {m(ACCESS_LEVELS[level].label)}
+                          {m(GUEST_ACCESS_COPY[level].label)}
                         </span>
                         <span className="block text-pretty text-xs leading-5 text-muted-foreground">
-                          {m(ACCESS_LEVELS[level].description)}
+                          {m(GUEST_ACCESS_COPY[level].description)}
                         </span>
                       </span>
                       <Radio value={level} />
@@ -213,9 +214,13 @@ function GuestShareDialog({
               </div>
             ) : (
               <p className="text-muted-foreground text-sm">
-                {activeShare !== null
-                  ? gt`A new link ends the current one.`
-                  : gt`The link works once and expires in 24 hours.`}
+                {thread === null
+                  ? gt`Checking for an active link…`
+                  : hasPendingMessages
+                    ? m(PENDING_MESSAGES_NOTICE)
+                    : activeShare !== null
+                      ? gt`A new link ends the current one.`
+                      : gt`The link works once and expires in 24 hours.`}
               </p>
             )}
             {state.status === "failed" ? (
@@ -243,7 +248,7 @@ function GuestShareDialog({
                 <Button
                   size="sm"
                   type="submit"
-                  disabled={!canCreate || state.status === "creating"}
+                  disabled={!creatable || state.status === "creating"}
                 >
                   {state.status === "creating" ? gt`Creating...` : gt`Create link`}
                 </Button>
@@ -308,25 +313,17 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   );
 }
 
-const PENDING_TEXT_FOLD_CHARS = 1_200;
-const PENDING_TEXT_FOLD_LINES = 12;
-
 /** A waiting message can be as long as one of the owner's own, so a long one opens on request. */
 function GuestPendingText({ text }: { readonly text: string }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
-  const start = text
-    .split("\n", PENDING_TEXT_FOLD_LINES + 1)
-    .slice(0, PENDING_TEXT_FOLD_LINES)
-    .join("\n")
-    .slice(0, PENDING_TEXT_FOLD_CHARS);
-  const foldable = start.length < text.length;
+  const preview = guestMessagePreview(text);
   return (
     <>
       <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {foldable && !expanded ? `${start}…` : text}
+        {expanded ? text : (preview ?? text)}
       </p>
-      {foldable ? (
+      {preview === null ? null : (
         <div className="flex">
           <Button
             type="button"
@@ -338,7 +335,7 @@ function GuestPendingText({ text }: { readonly text: string }) {
             {expanded ? gt`Show less` : gt`Show all`}
           </Button>
         </div>
-      ) : null}
+      )}
     </>
   );
 }

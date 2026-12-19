@@ -414,6 +414,85 @@ describe("GuestPage", () => {
     await expect.element(composer).toHaveValue("Same text");
   });
 
+  it("resends a draft under the same id only when the first send got no answer", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    const refusal = { reason: "queue_full", message: "Wait for your earlier messages to start." };
+    const answers = [
+      () => Promise.reject(new TypeError("offline")),
+      () => Promise.resolve(Response.json(refusal, { status: 409 })),
+      () => Promise.resolve(new Response(null, { status: 204 })),
+    ];
+    using fetchSpy = vi
+      .spyOn(window, "fetch")
+      .mockImplementation((url) =>
+        url === `/api/guest/messages?share=${SHARE_ID}`
+          ? answers.shift()!()
+          : Promise.resolve(new Response(null, { status: 204 })),
+      );
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(fakeEventSource(opening([run("run-1", 1, "completed")], items)) as never);
+    await using screen = await render(<GuestPage />);
+
+    const composer = screen.getByRole("textbox");
+    await userEvent.fill(composer, "Run the tests");
+    const send = screen.getByRole("button", { name: "Send" });
+    await userEvent.click(send);
+    await expect.element(screen.getByText("Could not reach the server.")).toBeVisible();
+    await userEvent.click(send);
+    await expect.element(screen.getByText(refusal.message)).toBeVisible();
+    await userEvent.click(send);
+    await expect.element(composer).toHaveValue("");
+
+    const ids = fetchSpy.mock.calls.flatMap(([url, init]) =>
+      url === `/api/guest/messages?share=${SHARE_ID}`
+        ? [((init as RequestInit).body as FormData).get("submissionId")]
+        : [],
+    );
+    // No answer: the host may have taken it, so the id is kept. A refusal is final: a new id.
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
+  it("turns a guest's recording into text in their draft", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    const audio = new AudioContext();
+    const tone = audio.createOscillator();
+    const microphone = audio.createMediaStreamDestination();
+    tone.connect(microphone);
+    tone.start();
+    using _media = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockResolvedValue(microphone.stream);
+    // The page reads its own recording back through a blob URL, which stays real.
+    const readBlob = window.fetch.bind(window);
+    using fetchSpy = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async (url) =>
+        String(url).startsWith("blob:")
+          ? readBlob(url)
+          : url === `/api/guest/transcribe?share=${SHARE_ID}`
+            ? Response.json({ text: "add a test" })
+            : new Response(null, { status: 204 }),
+      );
+    const [, snapshot] = opening([run("run-1", 1, "completed")], items);
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource([{ type: "view", view: { ...view, voice: true } }, snapshot!]) as never,
+      );
+    await using screen = await render(<GuestPage />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Voice input" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+    await expect.element(screen.getByRole("textbox")).toHaveValue("add a test");
+    const sent = fetchSpy.mock.calls.find(
+      ([url]) => url === `/api/guest/transcribe?share=${SHARE_ID}`,
+    )?.[1]?.body;
+    expect((sent as Uint8Array).byteLength).toBeGreaterThan(0);
+    await audio.close();
+  });
+
   it("offers a guest who may only suggest no way to stop the agent or answer it", async () => {
     using _page = visit(`/guest?share=${SHARE_ID}`);
     using _session = vi

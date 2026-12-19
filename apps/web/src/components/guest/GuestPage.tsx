@@ -6,14 +6,9 @@ import {
   GUEST_SHARE_PARAM,
   GuestMessageId,
   guestShareAccess,
-  type GuestHoldRequest,
-  type GuestRedeemRequest,
-  type GuestRespondRequest,
   type GuestShareAccess,
   type GuestShareView,
-  type GuestStopRequest,
   type GuestThreadModel,
-  type GuestWithdrawRequest,
   OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadProjection,
   type ProviderApprovalDecision,
@@ -60,6 +55,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
+import { guestActionPath, guestRefusal, postGuest, postGuestRoute } from "./guestHttp";
 import { GuestQuestionCard } from "./GuestQuestionCard";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -141,7 +137,6 @@ function takeGuestEntry(): GuestEntry {
   return capturedEntry;
 }
 
-const decodeErrorBody = Schema.decodeUnknownOption(Schema.Struct({ message: Schema.String }));
 const decodeHistoryPage = Schema.decodeUnknownOption(
   Schema.toCodecJson(OrchestrationV2ThreadHistoryPage),
 );
@@ -158,54 +153,10 @@ async function fetchGuestHistoryPage(
       `${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&cursor=${encodeURIComponent(cursor)}&compactIds=1`,
     );
     const json: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      return Option.match(decodeErrorBody(json), {
-        onNone: () => failed,
-        onSome: ({ message }) => message,
-      });
-    }
+    if (!response.ok) return guestRefusal(json, failed);
     return Option.getOrElse(decodeHistoryPage(json), () => failed);
   } catch {
     return m(msg("Could not reach the server."));
-  }
-}
-
-type GuestAction = "messages" | "stop" | "respond" | "hold" | "withdraw";
-
-const guestActionPath = (action: GuestAction, shareId: string) =>
-  `${action}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}` as const;
-
-/** Resolves to null on success, or to a message the guest can read. */
-async function postGuest(
-  path: "redeem" | `${GuestAction}?${string}`,
-  body:
-    | typeof GuestRedeemRequest.Encoded
-    | typeof GuestStopRequest.Encoded
-    | typeof GuestRespondRequest.Encoded
-    | typeof GuestHoldRequest.Encoded
-    | typeof GuestWithdrawRequest.Encoded
-    | FormData,
-): Promise<string | null> {
-  const m = await getMessages();
-  try {
-    const response = await fetch(
-      `${GUEST_ROUTE_PREFIX}/${path}`,
-      body instanceof FormData
-        ? { method: "POST", body }
-        : {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(body),
-          },
-    );
-    if (response.ok) return null;
-    const json: unknown = await response.json().catch(() => null);
-    return Option.match(decodeErrorBody(json), {
-      onNone: () => m(msg("Something went wrong. Try again.")),
-      onSome: ({ message }) => message,
-    });
-  } catch {
-    return (await getMessages())(msg("Could not reach the server."));
   }
 }
 
@@ -777,8 +728,8 @@ function GuestComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileKey = useRef(0);
   const textEdits = useRef(0);
-  // A send that failed keeps its id, so sending the same draft again cannot run it twice.
-  const failedSend = useRef<{
+  // A send that got no answer keeps its id, so sending the same draft again cannot run it twice.
+  const unansweredSend = useRef<{
     readonly id: string;
     readonly text: string;
     readonly files: ReadonlyArray<StagedFile>;
@@ -811,7 +762,7 @@ function GuestComposer({
     setSending(true);
     const sentFiles = files;
     const sentTextEdit = textEdits.current;
-    const retried = failedSend.current;
+    const retried = unansweredSend.current;
     const submissionId =
       retried !== null && retried.text === trimmed && retried.files === sentFiles
         ? retried.id
@@ -821,9 +772,12 @@ function GuestComposer({
     form.append("submissionId", submissionId);
     form.append("text", trimmed);
     for (const staged of sentFiles) form.append("file", staged.file, staged.file.name);
-    const failure = await postGuest(guestActionPath("messages", shareId), form);
-    failedSend.current =
-      failure === null ? null : { id: submissionId, text: trimmed, files: sentFiles };
+    const outcome = await postGuestRoute(guestActionPath("messages", shareId), { body: form });
+    const failure = outcome.status === "done" ? null : outcome.message;
+    unansweredSend.current =
+      outcome.status === "unanswered"
+        ? { id: submissionId, text: trimmed, files: sentFiles }
+        : null;
     setSending(false);
     setError(failure);
     // Keep anything typed or attached while the request was in flight.
@@ -956,7 +910,7 @@ function GuestComposer({
           <ComposerControl
             aria-label={dictation.status === "recording" ? gt`Stop recording` : gt`Voice input`}
             aria-pressed={dictation.status === "recording"}
-            disabled={dictation.status === "transcribing"}
+            disabled={dictation.status === "starting" || dictation.status === "transcribing"}
             onClick={() => void dictation.toggle()}
           >
             {dictation.status === "recording" ? (

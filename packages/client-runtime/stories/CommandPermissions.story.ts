@@ -223,6 +223,14 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
           }),
         ),
 
+        // A link hands out what its guest may do, so one that lets the guest send needs operate.
+        Commands.grant(target, [AuthAccessWriteScope, AuthOrchestrationReadScope]),
+        Commands.expectAllowed(target, WS_METHODS.guestShareCreate, { input: { threadId } }),
+        Commands.expectDenied(target, WS_METHODS.guestShareCreate, {
+          input: { threadId, access: "send" },
+          requiredScope: AuthOrchestrationOperateScope,
+        }),
+
         Commands.setSession(target, {
           authenticated: true,
           scopes: [],
