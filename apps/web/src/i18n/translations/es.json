@@ -9541,6 +9541,7 @@
       }
     ]
   ],
+  "e99e4f88c2647948": "Envía o descarta los mensajes pendientes del invitado en el hilo antes de crear un enlace nuevo.",
   "8f67fd4c87aacd63": "Puede sugerir",
   "ae698f7a76566614": "Cada mensaje que envía espera tu aprobación.",
   "f930fb861cb0a137": "Puede enviar",
@@ -9550,6 +9551,7 @@
   "8d28dd7db37deb81": "No se pudo crear un enlace de invitado.",
   "f6c27c57a1184b52": "Enlace de invitado",
   "f6d06308dde2a062": "Copiar",
+  "1074b03709914a69": "Comprobando si hay un enlace activo…",
   "738d62a1279097dd": "Un enlace nuevo invalida el actual.",
   "790f22fda326432d": "El enlace funciona una vez y caduca en 24 horas.",
   "22b64f4a5b05269d": "Creando...",
@@ -21100,6 +21102,7 @@
   "c82c2e3732669c2f": "Los archivos adjuntos pueden sumar hasta 10 MB por mensaje.",
   "b8fa79bd3694a4d5": "Este archivo no se puede adjuntar. Las imágenes deben ser PNG, JPEG, GIF o WebP.",
   "4ac4425e9c5460e8": "No se pudo cargar este elemento.",
+  "39d29f49790b8832": "No se pudo terminar la grabación. Inténtalo de nuevo.",
   "174252b44cb6b36d": "El micrófono no está disponible. Permítelo para esta página e inténtalo de nuevo.",
   "bd04d5c8f0addf99": "Esperando tu respuesta",
   "b78dcc05f338ee4c": "Error",

@@ -9429,6 +9429,7 @@
       }
     ]
   ],
+  "e99e4f88c2647948": "Send or dismiss pending guest messages in the thread before creating a new link.",
   "8f67fd4c87aacd63": "Can suggest",
   "ae698f7a76566614": "Each message they send waits for you.",
   "f930fb861cb0a137": "Can send",
@@ -9438,6 +9439,7 @@
   "8d28dd7db37deb81": "Could not create a guest link.",
   "f6c27c57a1184b52": "Guest link",
   "f6d06308dde2a062": "Copy",
+  "1074b03709914a69": "Checking for an active link…",
   "738d62a1279097dd": "A new link ends the current one.",
   "790f22fda326432d": "The link works once and expires in 24 hours.",
   "22b64f4a5b05269d": "Creating...",
@@ -20859,6 +20861,7 @@
   "c82c2e3732669c2f": "Attached files can total up to 10 MB per message.",
   "b8fa79bd3694a4d5": "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
   "4ac4425e9c5460e8": "Could not load this item.",
+  "39d29f49790b8832": "The recording could not be finished. Try again.",
   "174252b44cb6b36d": "The microphone is not available. Allow it for this page and try again.",
   "bd04d5c8f0addf99": "Waiting for your response",
   "b78dcc05f338ee4c": "Error",

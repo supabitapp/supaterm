@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import { GUEST_ACCESS_COPY, guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -42,19 +42,6 @@ const COPY_FEEDBACK_DURATION_MS = 1200;
 const PENDING_MESSAGES_NOTICE = msg(
   "Send or dismiss pending guest messages in the thread before creating a new link.",
 );
-
-const ACCESS_LEVELS = {
-  suggest: {
-    label: msg("Can suggest"),
-    description: msg("Each message they send waits for you."),
-  },
-  send: {
-    label: msg("Can send"),
-    description: msg(
-      "Their messages go straight to the agent. They can also stop it and answer its approvals and questions.",
-    ),
-  },
-} as const satisfies Record<GuestShareAccess, unknown>;
 
 type CreateState =
   | { readonly status: "idle" }
@@ -220,7 +207,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                 The guest sees the thread as you do, including command output and the agent's
                 reasoning.
               </T>
-              {canGrantSend ? null : ` ${m(ACCESS_LEVELS.suggest.description)}`}
+              {canGrantSend ? null : ` ${m(GUEST_ACCESS_COPY.suggest.description)}`}
             </Text>
           </View>
           {canGrantSend ? (
@@ -229,8 +216,8 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                 {(["suggest", "send"] as const).map((level, index) => (
                   <ListChoiceRow
                     key={level}
-                    label={m(ACCESS_LEVELS[level].label)}
-                    description={m(ACCESS_LEVELS[level].description)}
+                    label={m(GUEST_ACCESS_COPY[level].label)}
+                    description={m(GUEST_ACCESS_COPY[level].description)}
                     selected={access === level}
                     separated={index > 0}
                     disabled={creating}

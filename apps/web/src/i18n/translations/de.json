@@ -9606,6 +9606,7 @@
       }
     ]
   ],
+  "e99e4f88c2647948": "Sende oder verwirf ausstehende Gastnachrichten im Thread, bevor du einen neuen Link erstellst.",
   "8f67fd4c87aacd63": "Kann vorschlagen",
   "ae698f7a76566614": "Jede Nachricht, die er sendet, wartet auf dich.",
   "f930fb861cb0a137": "Kann senden",
@@ -9615,6 +9616,7 @@
   "8d28dd7db37deb81": "Gastlink konnte nicht erstellt werden.",
   "f6c27c57a1184b52": "Gastlink",
   "f6d06308dde2a062": "Kopieren",
+  "1074b03709914a69": "Aktiver Link wird gesucht…",
   "738d62a1279097dd": "Ein neuer Link beendet den aktuellen.",
   "790f22fda326432d": "Der Link funktioniert einmal und läuft in 24 Stunden ab.",
   "22b64f4a5b05269d": "Wird erstellt...",
@@ -21151,6 +21153,7 @@
   "c82c2e3732669c2f": "Angehängte Dateien dürfen insgesamt bis zu 10 MB pro Nachricht groß sein.",
   "b8fa79bd3694a4d5": "Diese Datei kann nicht angehängt werden. Bilder müssen PNG, JPEG, GIF oder WebP sein.",
   "4ac4425e9c5460e8": "Dieses Element konnte nicht geladen werden.",
+  "39d29f49790b8832": "Die Aufnahme konnte nicht abgeschlossen werden. Versuche es erneut.",
   "174252b44cb6b36d": "Das Mikrofon ist nicht verfügbar. Erlaube es für diese Seite und versuche es erneut.",
   "bd04d5c8f0addf99": "Wartet auf deine Antwort",
   "b78dcc05f338ee4c": "Fehler",

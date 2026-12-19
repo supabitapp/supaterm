@@ -9591,6 +9591,7 @@
       }
     ]
   ],
+  "e99e4f88c2647948": "Envoyez ou ignorez les messages de l'invité en attente dans le fil avant de créer un nouveau lien.",
   "8f67fd4c87aacd63": "Peut suggérer",
   "ae698f7a76566614": "Chaque message qu’il envoie attend votre validation.",
   "f930fb861cb0a137": "Peut envoyer",
@@ -9600,6 +9601,7 @@
   "8d28dd7db37deb81": "Impossible de créer un lien invité.",
   "f6c27c57a1184b52": "Lien invité",
   "f6d06308dde2a062": "Copier",
+  "1074b03709914a69": "Recherche d'un lien actif…",
   "738d62a1279097dd": "Un nouveau lien remplace le lien actuel.",
   "790f22fda326432d": "Le lien fonctionne une seule fois et expire dans 24 heures.",
   "22b64f4a5b05269d": "Création...",
@@ -21177,6 +21179,7 @@
   "c82c2e3732669c2f": "Les fichiers joints peuvent totaliser jusqu’à 10 Mo par message.",
   "b8fa79bd3694a4d5": "Ce fichier ne peut pas être joint. Les images doivent être au format PNG, JPEG, GIF ou WebP.",
   "4ac4425e9c5460e8": "Impossible de charger cet élément.",
+  "39d29f49790b8832": "L’enregistrement n’a pas pu être terminé. Réessayez.",
   "174252b44cb6b36d": "Le micro n’est pas disponible. Autorisez-le pour cette page et réessayez.",
   "bd04d5c8f0addf99": "En attente de votre réponse",
   "b78dcc05f338ee4c": "Erreur",

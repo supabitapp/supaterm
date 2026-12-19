@@ -1,4 +1,5 @@
 import { maxGuestAccess, type GuestShareAccess, type ServerConfig } from "@supaterm/contracts";
+import { msg } from "gt-i18n";
 
 type GuestShareConfig =
   | {
@@ -25,4 +26,31 @@ export function guestShareLevels(
 
 export function canShareWithGuest(permitted: boolean, config: GuestShareConfig) {
   return guestShareLevels(permitted, false, config).length > 0;
+}
+
+/** What each access level lets a guest do, as the owner reads it when sharing. */
+export const GUEST_ACCESS_COPY = {
+  suggest: {
+    label: msg("Can suggest"),
+    description: msg("Each message they send waits for you."),
+  },
+  send: {
+    label: msg("Can send"),
+    description: msg(
+      "Their messages go straight to the agent. They can also stop it and answer its approvals and questions.",
+    ),
+  },
+} as const satisfies Record<GuestShareAccess, unknown>;
+
+const PREVIEW_LINES = 12;
+const PREVIEW_CHARS = 1_200;
+
+/** The start of a waiting message too long to show whole, or null for one that fits. */
+export function guestMessagePreview(text: string): string | null {
+  const start = text
+    .split("\n", PREVIEW_LINES + 1)
+    .slice(0, PREVIEW_LINES)
+    .join("\n")
+    .slice(0, PREVIEW_CHARS);
+  return start.length < text.length ? `${start}…` : null;
 }

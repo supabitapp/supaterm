@@ -9582,6 +9582,7 @@
       }
     ]
   ],
+  "e99e4f88c2647948": "Envie ou dispense as mensagens pendentes do convidado na thread antes de criar um novo link.",
   "8f67fd4c87aacd63": "Pode sugerir",
   "ae698f7a76566614": "Cada mensagem enviada por ele aguarda você.",
   "f930fb861cb0a137": "Pode enviar",
@@ -9591,6 +9592,7 @@
   "8d28dd7db37deb81": "Não foi possível criar um link de convidado.",
   "f6c27c57a1184b52": "Link de convidado",
   "f6d06308dde2a062": "Copiar",
+  "1074b03709914a69": "Verificando se há um link ativo…",
   "738d62a1279097dd": "Um novo link encerra o atual.",
   "790f22fda326432d": "O link funciona uma vez e expira em 24 horas.",
   "22b64f4a5b05269d": "Criando...",
@@ -21105,6 +21107,7 @@
   "c82c2e3732669c2f": "Os arquivos anexados podem somar até 10 MB por mensagem.",
   "b8fa79bd3694a4d5": "Este arquivo não pode ser anexado. As imagens precisam ser PNG, JPEG, GIF ou WebP.",
   "4ac4425e9c5460e8": "Não foi possível carregar este item.",
+  "39d29f49790b8832": "Não foi possível concluir a gravação. Tente de novo.",
   "174252b44cb6b36d": "O microfone não está disponível. Permita-o para esta página e tente de novo.",
   "bd04d5c8f0addf99": "Aguardando sua resposta",
   "b78dcc05f338ee4c": "Erro",

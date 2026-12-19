@@ -9514,6 +9514,7 @@
       }
     ]
   ],
+  "e99e4f88c2647948": "Skicka eller avvisa väntande gästmeddelanden i tråden innan du skapar en ny länk.",
   "8f67fd4c87aacd63": "Kan föreslå",
   "ae698f7a76566614": "Varje meddelande gästen skickar väntar på dig.",
   "f930fb861cb0a137": "Kan skicka",
@@ -9523,6 +9524,7 @@
   "8d28dd7db37deb81": "Kunde inte skapa en gästlänk.",
   "f6c27c57a1184b52": "Gästlänk",
   "f6d06308dde2a062": "Kopiera",
+  "1074b03709914a69": "Söker efter en aktiv länk…",
   "738d62a1279097dd": "En ny länk avslutar den nuvarande.",
   "790f22fda326432d": "Länken fungerar en gång och går ut om 24 timmar.",
   "22b64f4a5b05269d": "Skapar...",
@@ -20969,6 +20971,7 @@
   "c82c2e3732669c2f": "Bifogade filer får vara högst 10 MB totalt per meddelande.",
   "b8fa79bd3694a4d5": "Den här filen kan inte bifogas. Bilder måste vara PNG, JPEG, GIF eller WebP.",
   "4ac4425e9c5460e8": "Kunde inte läsa in det här objektet.",
+  "39d29f49790b8832": "Inspelningen kunde inte slutföras. Försök igen.",
   "174252b44cb6b36d": "Mikrofonen är inte tillgänglig. Tillåt den för den här sidan och försök igen.",
   "bd04d5c8f0addf99": "Väntar på ditt svar",
   "b78dcc05f338ee4c": "Fel",
