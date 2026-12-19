@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
@@ -111,6 +112,40 @@ beforeEach(() => {
 });
 
 it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
+  it.effect("preserves unreadable launchers and dangling links", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const environment = environmentFor(path, { home, baseDir: path.join(home, ".supaterm") });
+      const launcher = DesktopCliShim.launcherPath(environment);
+      const install = DesktopCliShim.install.pipe(
+        Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+      );
+      yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
+      yield* fs.writeFileString(launcher, "custom");
+      const denied = PlatformError.systemError({
+        _tag: "PermissionDenied",
+        module: "FileSystem",
+        method: "readFileString",
+      });
+      const installed = yield* install.pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          readFileString: () => Effect.fail(denied),
+        }),
+      );
+      expect(Option.isNone(installed)).toBe(true);
+      expect(yield* fs.readFileString(launcher)).toBe("custom");
+
+      yield* fs.remove(launcher);
+      const missing = path.join(home, "missing");
+      yield* fs.symlink(missing, launcher);
+      expect(Option.isNone(yield* install)).toBe(true);
+      expect(yield* fs.readLink(launcher)).toBe(missing);
+    }),
+  );
+
   it.effect("refreshes the launcher concurrently without losing an installation", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
