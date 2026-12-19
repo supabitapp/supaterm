@@ -96,6 +96,7 @@ import {
   ProviderInstanceId,
   RuntimeRequestId,
   userInputAutoDismissAt,
+  survivesProviderTurn,
   isOrchestrationV2RunInterruptible,
   isOrchestrationV2RunInProgress,
   type OrchestrationV2InProgressRunStatus,
@@ -831,7 +832,7 @@ export interface ProjectionStoreV2Shape {
     readonly snooze: boolean;
   }) => Effect.Effect<ReadonlyArray<ProjectionLimitRecoveryCandidate>, ProjectionStoreV2Error>;
   readonly getQuestionAutoDismissCandidates: (
-    createdBefore: DateTime.Utc,
+    now: DateTime.Utc,
   ) => Effect.Effect<ReadonlyArray<ProjectionQuestionAutoDismissCandidate>, ProjectionStoreV2Error>;
   /** Epoch ms of the next armed reset or snooze end after `now`, when a waiting thread becomes a candidate. */
   readonly getLimitRecoveryWakeAt: (
@@ -7799,9 +7800,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             const runtimeRequests = (yield* decodeRows(
               decodeRuntimeRequestPayload,
               threadId,
-            )(rows)).filter(
-              (request) => request.responseCapability.type !== "message" && !kept.has(request.id),
-            );
+            )(rows)).filter((request) => !kept.has(request.id) && !survivesProviderTurn(request));
             if (runtimeRequests.length === 0) return { runtimeRequests, nodes: [], turnItems: [] };
             const nodeIds = runtimeRequests.map((request) => request.nodeId);
             const nodeRows = yield* sql<PayloadRow>`
@@ -7863,7 +7862,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const getQuestionAutoDismissCandidates = Effect.fn(
       "ProjectionStore.getQuestionAutoDismissCandidates",
     )(
-      function* (createdBefore: DateTime.Utc) {
+      function* (now: DateTime.Utc) {
         const rows = yield* sql<{
           thread_id: string;
           payload_json: string;
@@ -7872,10 +7871,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           FROM orchestration_v2_projection_runtime_requests request
           JOIN orchestration_v2_projection_threads thread ON thread.thread_id = request.thread_id
           WHERE request.kind = 'user_input' AND request.status = 'pending'
-            AND request.created_at <= ${DateTime.formatIso(createdBefore)}
             AND thread.deleted_at IS NULL AND thread.archived_at IS NULL
-            AND json_extract(request.payload_json, '$.nativeRequestRef.driver') IN ('codex', 'claudeAgent')
-            AND json_extract(request.payload_json, '$.responseCapability.type') IN ('live', 'message')
+            AND json_extract(request.payload_json, '$.questionExpiry.atMs') <= ${DateTime.toEpochMillis(now)}
+            AND json_extract(request.payload_json, '$.responseCapability.type') = 'live'
             AND COALESCE(json_extract(request.payload_json, '$.autoDismissPaused'), 0) = 0
           ORDER BY request.created_at, request.runtime_request_id
           LIMIT 100

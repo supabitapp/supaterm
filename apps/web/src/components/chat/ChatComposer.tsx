@@ -543,6 +543,7 @@ export interface ChatComposerProps {
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   pendingUserInputs: PendingUserInput[];
   supportsQuestionAutoDismiss?: boolean;
+  onQuestionAttachment?: (() => void) | undefined;
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
 
@@ -835,6 +836,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentId,
     activeThreadId,
     activePendingUserInput: incomingPendingUserInputs[0] ?? null,
+    onQuestionAttachment: props.onQuestionAttachment,
     supportsQuestionAttachments,
   });
   const primaryEnvironmentId = usePrimaryEnvironmentId();

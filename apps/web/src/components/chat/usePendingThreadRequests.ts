@@ -18,7 +18,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { useRef, useState, type RefObject, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type RefObject, type SetStateAction } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   type ComposerThreadDraftState,
@@ -194,7 +194,9 @@ function deriveActivePendingDraft(
  * The open question's answers, position and progress. These change on every keystroke, so
  * the composer subscribes to them rather than the chat view.
  */
-export function usePendingUserInputDraft(scope: PendingUserInputDraftScope) {
+export function usePendingUserInputDraft(
+  scope: PendingUserInputDraftScope & { onQuestionAttachment?: (() => void) | undefined },
+) {
   const { requestKey, questionKeys: keys } = pendingUserInputDraftKeys(scope);
   const storedPendingAnswerDrafts = usePendingUserInputAnswers(
     (state) => state[requestKey] ?? EMPTY_PENDING_USER_INPUT_ANSWERS,
@@ -211,6 +213,20 @@ export function usePendingUserInputDraft(scope: PendingUserInputDraftScope) {
   const questionPreparations = useQuestionAttachmentPreparation(
     useShallow(selectQuestionPreparations(keys)),
   );
+  const { onQuestionAttachment } = scope;
+  const attachmentKey =
+    onQuestionAttachment !== undefined &&
+    keys.find((key) => {
+      const draft = questionComposerDrafts[key];
+      return (
+        (questionPreparations[key] ?? 0) > 0 ||
+        (draft !== undefined && (draft.images.length > 0 || draft.files.length > 0))
+      );
+    });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keep the server question open while an attachment is preparing or staged
+  useEffect(() => {
+    if (attachmentKey) onQuestionAttachment?.();
+  }, [attachmentKey, onQuestionAttachment]);
   return deriveActivePendingDraft(
     scope,
     storedPendingAnswerDrafts,

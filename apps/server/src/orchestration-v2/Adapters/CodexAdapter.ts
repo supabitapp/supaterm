@@ -56,6 +56,7 @@ import {
   parseGoalCommand,
   ProviderDriverKind,
   ProviderMcpSignInError,
+  questionExpiryFields,
   ProviderSetupError,
   type ServerProviderCompatibilityAdvisory,
   type ServerProviderModel,
@@ -5560,7 +5561,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           readonly nativeItemId: string;
           readonly nativeRequestId: string;
           readonly questions: ReadonlyArray<CodexSchema.ToolRequestUserInputParams__ToolRequestUserInputQuestion>;
-          readonly responseMode?: "message";
+          readonly responseMode: "message" | "blocking" | "nonblocking";
         }) {
           const createdAt = yield* DateTime.now;
           const requestId = yield* idAllocator.allocate.runtimeRequest({
@@ -5627,6 +5628,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             },
             kind: "user_input",
             status: "pending",
+            ...questionExpiryFields(
+              input.responseMode === "message"
+                ? "turnEnd"
+                : input.responseMode === "blocking"
+                  ? "never"
+                  : { atMs: DateTime.toEpochMillis(DateTime.add(createdAt, { minutes: 2 })) },
+            ),
             responseCapability:
               input.responseMode === "message"
                 ? { type: "message" }
@@ -5652,7 +5660,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             type: "user_input_request",
             requestId,
             questions,
-            ...(input.responseMode === undefined ? {} : { responseMode: input.responseMode }),
+            ...(input.responseMode === "message" ? { responseMode: input.responseMode } : {}),
           };
           return { node, request, turnItem, nativeQuestionIds };
         });
@@ -7329,6 +7337,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               context,
               nativeItemId: payload.itemId,
               nativeRequestId: payload.itemId,
+              responseMode: payload.isBlocking ? "blocking" : "nonblocking",
               questions: payload.questions,
             });
             const answers = yield* Deferred.make<ProviderUserInputAnswers, never>();

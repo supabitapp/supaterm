@@ -72,6 +72,7 @@ function restartContinuationBlockReason(
       (request.status === "pending" ||
         ((request.status === "expired" || request.status === "cancelled") &&
           request.responseCapability.type === "not_resumable" &&
+          request.questionExpiry !== "turnEnd" &&
           turn !== undefined &&
           turn.id === request.providerTurnId)),
   );

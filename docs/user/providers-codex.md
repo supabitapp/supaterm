@@ -50,7 +50,7 @@ Supaterm can also run its own Codex runtime on a ChatGPT account connection. Ope
 
 - Choose **Persistent** in the **Reasoning** menu to let Codex work longer on a task. This can use up your limits faster. Choose another level to turn it off. Only models and accounts that offer Persistent show it.
 - **Image generation**: Supported when your Codex version, model, and account allow it. If disabled in Codex config, add `-c features.image_generation=true` to the instance's **Launch arguments** (applies to new sessions).
-- **Async questions**: Codex can ask a question while continuing to work; answer in the question panel (steers the active turn or starts a new one) or dismiss it without sending.
+- **Async questions**: Codex can ask a question while continuing to work. Answer to steer the active turn, or choose **Skip** to dismiss the question without replying. Untouched questions close when the turn ends. If you started answering, you can finish afterward and send your reply as a new turn.
 - **App access approvals**: Respond to external app access requests directly in chat (one-time, session, or permanent depending on the tool).
 - **MCP OAuth sign-in**: Click **Sign in** on the thread notice, approve in your browser, and paste the final redirect URL into **Finish sign-in** (requires provider management permission).
 - **Daybreak**: Models with cyber access programs show a **Cyber Access** option (`Standard` or `Daybreak`, initialized from `daybreak = true` in `config.toml`).

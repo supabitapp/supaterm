@@ -56,7 +56,7 @@ export function QuestionAttachments(props: {
   value: string;
   onChangeText: (value: string) => void;
   onInputFocusChange?: ((focused: boolean) => void) | undefined;
-  onStartDictation: () => void;
+  onStartAnswer: () => void;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -157,6 +157,7 @@ export function QuestionAttachments(props: {
     const scope = pickerScope.current;
     if (!selectedThread || props.disabled || !configs.has(selectedThread.environmentId)) return;
     if (key === null) return;
+    props.onStartAnswer();
     const preparation = startQuestionImagePreparation(key);
     void loadResizeImageAttachments()
       .then((resizeImages) => convertPastedImagesToAttachments({ uris, resizeImages }))
@@ -197,6 +198,7 @@ export function QuestionAttachments(props: {
   const attachments = drafts[key]?.attachments ?? [];
   const pick = async (kind: ComposerMediaSource | "files") => {
     const scope = pickerScope.current;
+    props.onStartAnswer();
     const picked = await settlePromise(async () => {
       const result = await pickQuestionAttachments({
         key,
@@ -295,7 +297,7 @@ export function QuestionAttachments(props: {
               isAvailable={voice.isAvailable}
               disabled={props.disabled}
               onStart={() => {
-                props.onStartDictation();
+                props.onStartAnswer();
                 voice.start();
               }}
               onCancel={voice.cancel}

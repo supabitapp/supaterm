@@ -43,8 +43,7 @@ function makeQuestionTimerPause(input: {
   return () => {
     const { environmentId, activeThreadId, activePendingUserInput } = input;
     if (
-      !activePendingUserInput ||
-      activePendingUserInput.autoDismissAt == null ||
+      !activePendingUserInput?.pausesOnInteraction ||
       !activeThreadId ||
       !input.canPauseUserInputAutoDismiss
     )
@@ -124,6 +123,7 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
     setThreadError,
   });
 
+  const pauseOnAttachment = useStableCallback(pauseActiveQuestionTimer);
   const onSelectActivePendingUserInputOption = useStableCallback(
     (questionId: string, optionValue: string) => {
       pauseActiveQuestionTimer();
@@ -150,6 +150,12 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
 
   return {
     ...requests,
+    onQuestionAttachment:
+      questionTimerPermission &&
+      supportsQuestionAutoDismiss &&
+      activePendingUserInput?.pausesOnInteraction
+        ? pauseOnAttachment
+        : undefined,
     supportsQuestionAutoDismiss,
     onSelectActivePendingUserInputOption,
     onChangeActivePendingUserInputCustomAnswer,

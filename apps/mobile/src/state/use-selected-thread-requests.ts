@@ -318,7 +318,7 @@ export function useSelectedThreadRequests() {
   const pauseQuestionTimer = useCallback(
     (requestId: RuntimeRequestId) => {
       const request = activePendingUserInputs.find((entry) => entry.requestId === requestId);
-      if (!selectedThreadShell || !canPauseUserInputAutoDismiss || request?.autoDismissAt == null)
+      if (!selectedThreadShell || !canPauseUserInputAutoDismiss || !request?.pausesOnInteraction)
         return;
       void pauseOnInteraction(
         {

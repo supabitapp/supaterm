@@ -21,7 +21,11 @@ import {
 } from "./orchestrationV2Projection.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
-import { canAutoDismissUserInput, userInputAutoDismissAt } from "@supaterm/contracts";
+import {
+  canAutoDismissUserInput,
+  canDismissUserInput,
+  userInputAutoDismissAt,
+} from "@supaterm/contracts";
 import type { AtomCommandResult } from "./runtime.ts";
 import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.ts";
 import { mSource, msg } from "gt-i18n";
@@ -331,6 +335,7 @@ export interface ThreadPendingUserInput {
   readonly responseMode?: "message";
   readonly dismissible: boolean;
   readonly autoDismissAt?: string | null;
+  readonly pausesOnInteraction?: boolean;
 }
 
 export function questionAnswerModel(
@@ -491,6 +496,23 @@ export function makeThreadRequestsResolvedAnnouncer(
   };
 }
 
+function pendingQuestionTimer(request: OrchestrationV2RuntimeRequest) {
+  const driver = request.nativeRequestRef?.driver;
+  const legacyTimer =
+    request.questionExpiry === undefined &&
+    request.responseCapability.type !== "not_resumable" &&
+    (driver === "codex" || driver === "claudeAgent");
+  if (!legacyTimer && !canAutoDismissUserInput(request)) return {};
+  if (request.autoDismissPaused) return { autoDismissAt: null, pausesOnInteraction: false };
+  const deadline = legacyTimer
+    ? DateTime.add(request.createdAt, { minutes: 2 })
+    : userInputAutoDismissAt(request);
+  return {
+    autoDismissAt: deadline === null ? null : DateTime.formatIso(deadline),
+    pausesOnInteraction: true,
+  };
+}
+
 export function derivePendingThreadRequests(
   projection: Pick<ThreadStructure, "runtimeRequests" | "turnItems">,
 ): PendingThreadRequests {
@@ -506,7 +528,6 @@ export function derivePendingThreadRequests(
           candidate.type === "user_input_request" && candidate.requestId === request.id,
       );
       if (item === undefined || item.type !== "user_input_request") continue;
-      const autoDismissAt = userInputAutoDismissAt(request);
       userInputs.push({
         requestId: request.id,
         createdAt: DateTime.formatIso(request.createdAt),
@@ -515,10 +536,8 @@ export function derivePendingThreadRequests(
           multiSelect: question.multiSelect ?? false,
         })),
         responseCapability,
-        ...(canAutoDismissUserInput(request)
-          ? { autoDismissAt: autoDismissAt === null ? null : DateTime.formatIso(autoDismissAt) }
-          : {}),
-        dismissible: item.responseMode === "message" || responseCapability === "message",
+        ...pendingQuestionTimer(request),
+        dismissible: canDismissUserInput(request),
         ...(item.responseMode === "message" || responseCapability === "message"
           ? { responseMode: "message" as const }
           : {}),

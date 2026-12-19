@@ -724,6 +724,14 @@ const InstanceIdleCompaction = Schema.Literals(
   INSTANCE_IDLE_COMPACTION_MODES.map((mode) => mode.value),
 );
 
+const CLAUDE_QUESTION_TIMEOUTS = [
+  { value: "never", label: "Never" },
+  { value: "5", label: "5 minutes" },
+  { value: "15", label: "15 minutes" },
+  { value: "30", label: "30 minutes" },
+  { value: "60", label: "1 hour" },
+] as const;
+
 export const ClaudeSettings = makeProviderSettingsSchema(
   {
     enabled: Schema.Boolean.pipe(
@@ -775,6 +783,19 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    unattendedQuestionTimeout: Schema.optionalKey(
+      Schema.Literals(CLAUDE_QUESTION_TIMEOUTS.map((option) => option.value)),
+    ).pipe(
+      Schema.annotateKey({
+        title: "Skip unanswered questions",
+        description: "Only for scheduled tasks and agent-started turns. Approvals always wait.",
+        providerSettingsForm: {
+          control: "select",
+          options: CLAUDE_QUESTION_TIMEOUTS,
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
     idleCompaction: InstanceIdleCompaction.pipe(
       Schema.withDecodingDefault(Effect.succeed("default" as const)),
       Schema.annotateKey({
@@ -790,7 +811,14 @@ export const ClaudeSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "idleCompaction",
+      "unattendedQuestionTimeout",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;
