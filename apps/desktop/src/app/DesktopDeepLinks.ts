@@ -15,7 +15,7 @@ import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
-import { isExecutableFileWithNode } from "@supaterm/shared/shell";
+import { isExecutableFileSync, isExecutableFileWithNode } from "@supaterm/shared/shell";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@supaterm/shared/codexAuthHandoff";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
@@ -263,14 +263,10 @@ export const make = Effect.gen(function* () {
           if (relaunchAfterQuit) return;
           relaunchAfterQuit = true;
           const target = incomingChannel(event.additionalData);
-          void runPromise(
-            Effect.gen(function* () {
-              const executable =
-                target && (yield* Effect.promise(() => isExecutableFileWithNode(target.execPath)))
-                  ? target.execPath
-                  : execPath;
-              yield* electronApp.relaunch({ execPath: executable, args: event.argv.slice(1) });
-            }),
+          const executable =
+            target && isExecutableFileSync(target.execPath) ? target.execPath : execPath;
+          Effect.runSyncWith(context)(
+            electronApp.relaunch({ execPath: executable, args: event.argv.slice(1) }),
           );
           return;
         }

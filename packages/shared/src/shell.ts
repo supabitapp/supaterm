@@ -86,6 +86,10 @@ function isExplicitCommandPath(command: string, platform: NodeJS.Platform): bool
   return command.includes("/") || (platform === "win32" && command.includes("\\"));
 }
 
+export function isExecutableFileSync(filePath: string): boolean {
+  return isFileSync(filePath) && canExecuteFile(filePath);
+}
+
 export async function isExecutableFileWithNode(filePath: string): Promise<boolean> {
   try {
     if (!(await NodeFS.promises.stat(filePath)).isFile()) return false;
