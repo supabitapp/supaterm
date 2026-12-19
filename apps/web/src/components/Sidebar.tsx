@@ -3708,9 +3708,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
                             : null
                         }
-                        dragOverPinned={
-                          dragState?.activeKey === threadKey && dragTargetSection === "pinned"
-                        }
                         sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
                         snoozeWakeLabelText={
                           section === "snoozed" &&

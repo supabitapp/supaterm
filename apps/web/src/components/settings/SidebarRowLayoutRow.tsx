@@ -800,7 +800,6 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 pinningSupported
                 isPinned={sample.pinned}
                 dropVerb={null}
-                dragOverPinned={false}
                 sweepAction={null}
                 snoozeWakeLabelText={null}
                 wokeAt={sample.wokeAt}

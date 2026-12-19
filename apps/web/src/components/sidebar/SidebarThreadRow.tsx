@@ -853,7 +853,6 @@ type SidebarThreadRowProps = {
   isPinned: boolean;
   sortable?: SortableThreadRowBag | undefined;
   dropVerb: SidebarDropVerb | null;
-  dragOverPinned: boolean;
   sweepAction: SidebarSweepAction | null;
   snoozeWakeLabelText: string | null;
   wokeAt: string | null;
@@ -1483,24 +1482,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <SquarePenIcon aria-hidden className={draftPenClassName} />
     </SharedTooltipTrigger>
   ) : null;
-  const showPin =
-    props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
-  const pinIndicator = showPin ? (
-    props.pinningSupported && canOperateThread && !sortable?.isDragging ? (
-      <SidebarPinButton
-        pinned
-        shortcut={props.pinShortcut}
-        onPin={handlePin}
-        onUnpin={handleUnpin}
-      />
-    ) : (
-      <PinIcon
-        aria-label={gt`Pinned`}
-        role="img"
-        className="size-3 shrink-0 text-muted-foreground/65"
-      />
-    )
-  ) : null;
+  const hostPressureIcon = (
+    <SidebarThreadHostPressureIcon environmentId={thread.environmentId} threadId={thread.id} />
+  );
 
   const grouped = props.inThreadGroup === true;
   // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
@@ -1551,6 +1535,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ) : null;
 
   if (isParked) {
+    const pinIndicator =
+      props.isPinned && !sortable?.isDragging ? (
+        props.pinningSupported && canOperateThread ? (
+          <SidebarPinButton
+            pinned
+            shortcut={props.pinShortcut}
+            onPin={handlePin}
+            onUnpin={handleUnpin}
+          />
+        ) : (
+          <PinIcon
+            aria-label={gt`Pinned`}
+            role="img"
+            className="size-3 shrink-0 text-muted-foreground/65"
+          />
+        )
+      ) : null;
     return (
       <li
         data-thread-item={threadKey}
@@ -1611,10 +1612,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {draftIndicator}
           {title}
           {pinIndicator}
-          <SidebarThreadHostPressureIcon
-            environmentId={thread.environmentId}
-            threadId={thread.id}
-          />
           <span className={cn("contents", jumpHintIndicatorsClassName)}>{terminalStatusIcon}</span>
           {isRegeneratingTitle ? (
             <span role="status" className="sr-only">
@@ -1625,6 +1622,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <span className={cn("contents", jumpHintIndicatorsClassName)}>
             {prBadge}
             {issueBadge}
+            {hostPressureIcon}
           </span>
           {sortable?.isDragging ? (
             dragDestination
@@ -1752,12 +1750,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <span
       className={cn(
         "group/sidebar-status-slot grid h-5 shrink-0 items-center text-xs",
-        (showDragDestination || (!hasTime && !statusIconOnly && !showHoverActions)) && "invisible",
+        showDragDestination && "invisible",
       )}
     >
       <span
         className={cn(
-          !hasTime && !statusIconOnly && "invisible",
           "pointer-events-none col-start-1 row-start-1 flex items-center gap-1.5 justify-self-end transition-opacity motion-reduce:transition-none",
           showHoverActions &&
             "group-any-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0",
@@ -1765,7 +1762,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           jumpHintIndicatorsClassName,
         )}
       >
-        {pendingSync ? (
+        {hostPressureIcon}
+        {!hasTime && !statusIconOnly ? null : pendingSync ? (
           <PendingSyncLabel />
         ) : statusIconOnly ? (
           topStatus?.icon ? (
@@ -2008,15 +2006,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   key={line}
                   className="flex min-h-4 min-w-0 items-center gap-1.5 text-xs text-secondary-label"
                 >
-                  {line === "top" && (
-                    <>
-                      {pinIndicator}
-                      <SidebarThreadHostPressureIcon
-                        environmentId={thread.environmentId}
-                        threadId={thread.id}
-                      />
-                    </>
-                  )}
                   {lines[line].map((token) => {
                     const node = nodes.get(token.key);
                     return node == null ? null : (
@@ -2036,9 +2025,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       </span>
                     );
                   })}
-                  {line === "top" && !hasTime && (showHoverActions || statusIconOnly) && (
-                    <span className="ml-auto">{statusSlot}</span>
-                  )}
+                  {line === "top" && !hasTime && <span className="ml-auto">{statusSlot}</span>}
                   {line === titleLine && hasUnsentDraft && (
                     <SidebarDraftDiscardButton onClick={handleDiscardDraftClick}>
                       {draftIndicator}
