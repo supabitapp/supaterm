@@ -1060,7 +1060,7 @@ it.layer(
 
       const typedDuringAuthorization = manager
         .write({ ...agent, data: "y", userInput: true })
-        .pipe(Effect.as(true));
+        .pipe(Effect.as(true), Effect.orDie);
       expect(
         yield* manager.writeAsAgent({ ...agent, data: "late\r" }, typedDuringAuthorization),
       ).toBe("user_control");
