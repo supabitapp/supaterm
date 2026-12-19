@@ -245,8 +245,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
   it.effect("leaves plan and index repairs to the owner when the schema is current", () =>
     Effect.gen(function* () {
       const { dbPath } = yield* ServerConfig.ServerConfig;
-      const fs = yield* FileSystem.FileSystem;
       yield* migrateTo();
+      yield* ownSupatermHome();
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         yield* sql`PRAGMA journal_mode = WAL`;
@@ -255,15 +255,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
           (plan_id, thread_id, node_id, kind, status, payload_json)
           VALUES ('plan', 'thread', 'node', 'proposed_plan', 'active', '{}')`;
         yield* sql`ANALYZE effect_sql_migrations`;
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
-      yield* ownSupatermHome();
 
-      const before = yield* fs.readFile(dbPath);
-      yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
-      assert.deepEqual(yield* fs.readFile(dbPath), before);
+        const before = yield* sql`PRAGMA data_version`;
+        yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
+        assert.deepEqual(yield* sql`PRAGMA data_version`, before);
 
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
+        yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerConfig));
+        assert.notDeepEqual(yield* sql`PRAGMA data_version`, before);
         assert.isEmpty(yield* sql`SELECT 1 FROM orchestration_v2_projection_plans`);
         assert.lengthOf(
           yield* sql`SELECT 1 FROM sqlite_schema
@@ -271,7 +269,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
           1,
         );
         assert.isEmpty(yield* sql`SELECT 1 FROM sqlite_stat1`);
-      }).pipe(Effect.provide(SqlitePersistence.layerConfig));
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
     }).pipe(Effect.scoped, Effect.provide(layerSupatermHome)),
   );
 });

@@ -55,7 +55,7 @@ def main() -> int:
         if ours is None:
             problems.append(f"{id_}_{theirs}: missing; port it or register an empty entry for a skip")
         elif theirs is None:
-            problems.append(f"{id_}_{ours}: not an upstream migration; put fork-only schema in ensureUnrecordedSchema")
+            problems.append(f"{id_}_{ours}: migration ids are reserved for upstream. See SQLite migrations in SKILL.md")
         elif theirs != ours:
             problems.append(f"{id_}: named {ours}, upstream {theirs}")
         else:

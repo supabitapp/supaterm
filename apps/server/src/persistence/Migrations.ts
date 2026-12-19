@@ -79,9 +79,8 @@ import Migration0149 from "./Migrations/149_HomeWidgetInlineWorkOutput.ts";
 
 /**
  * Entries from 137 on carry upstream's id and name, and upstream skips keep an
- * empty entry. Fork-only schema goes in ensureUnrecordedSchema. Never
- * edit, renumber, or remove a shipped entry: the migrator skips every id up to
- * the highest one a database recorded.
+ * empty entry. Never edit, renumber, or remove a shipped entry. The migrator
+ * skips every id up to the highest one a database recorded.
  */
 const migrationEntries = [
   [1, "Baseline", Migration0001],
@@ -229,10 +228,6 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
   );
 });
 
-/**
- * Fork-only schema, kept out of the ledger so migration ids stay aligned with
- * upstream. Every statement must be safe to rerun on each startup.
- */
 const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`

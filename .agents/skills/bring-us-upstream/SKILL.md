@@ -55,9 +55,18 @@ Everything else proceeds on your recommendation. If you have no decisions, say s
 - Put Supaterm repairs and adaptations in separate commits on top.
 - Resolve conflicts by keeping both sides' intent. Never take upstream's copy of a file wholesale when Supaterm has its own edits there, tests included.
 - Apply renames with `scripts/rename_rules.py`. Run `--self-test` after changing it. Resolve every `settled` literal it reports on stderr; SQL and persisted values compare at runtime, so typecheck misses them.
-- Migrations from 137 on keep upstream's file name, id and entry line. A sweep ports every upstream migration in its range. When policy skips one, register an empty entry under its id and name; that id can never come back. A selective port that needs a migration resolves every upstream id below it first, the same way. Adapt only what the fork's schema needs, such as `done` literals or objects that `ensureUnrecordedSchema` used to create. Never give a fork-only change a migration id; put it in `ensureUnrecordedSchema` and make it safe to rerun. `scripts/migrations.py --ref <target>` must pass. Review each file it lists as differing from upstream.
 - Run `simplify` only on Supaterm-authored commits, never on upstream code.
 - A selective port that brings only some features uses authored cherry-picks with their original authors, adds policy entries for what it leaves, and never runs `advance`.
+
+### SQLite migrations
+
+Check changes to startup, persisted data and queries even when the port adds no migration file.
+
+- **Preserve history.** Keep Supaterm ids 1–50 frozen and 51–136 empty. From 137 on, port every upstream migration in order with its original filename, id, name and entry line. A policy skip gets a permanent empty entry. Selective ports resolve every earlier id first. Even an empty entry can block a downgrade.
+- **Check what shipped.** Inspect stable and nightly tags and the history of reverted ports. A Git revert leaves migrated databases behind. Never reuse a shipped id or rely on editing a recorded step or its helpers to repair existing databases.
+- **Prove equivalence.** Adapt SQL for fork differences such as `done` literals and objects earlier builds created outside the ledger. Before claiming an index already covers a query, compare the definitions, run the consuming SQL and inspect `EXPLAIN QUERY PLAN`. Check readers that force an index by name with `INDEXED BY`.
+- **Keep fork work separate.** Reserve migration ids for upstream. Use `ensureUnrecordedSchema` only to add indexes compatible with older builds. Recreate each missing index independently. Give each data repair its own transaction, check the stored data and make retries safe after a downgrade. Raise incompatible or irreversible changes in the proposal.
+- **Require ownership.** Only the database owner may perform persistent startup work, including journal changes, statistics cleanup and repairs. A current ledger says nothing about pending repairs. A CLI that needs to migrate must acquire ownership and recheck history first.
 
 ## 5. Verify
 
@@ -65,6 +74,12 @@ All of these hold before you report the port ready:
 
 - **Upstream landed.** Every Bring and Adapt row's added lines exist in the result, or the ledger note explains why not. Check against upstream's diff, never against the ledger alone.
 - **Fork preserved.** Lines Supaterm had that this sweep's upstream changes did not touch still exist, tests and translations included. Every removal has a reason.
+- **Migration history.** Run `python3 -I -B .agents/skills/bring-us-upstream/scripts/migrations.py --ref <target>` from the repo root. It must pass. Explain each reported difference from renamed upstream in the ledger.
+- **SQLite behavior.** For affected paths, record the following checks in the port checklist.
+  - Upgrade a populated previous-release database in place and reopen it. Seed rows before the step under test. A dev import copies rows after migrations. Exercise partial installs and interrupted retries where applicable.
+  - If downgrade is supported, run the previous build's reads and writes, then upgrade again. Otherwise verify refusal before any writes, including to the WAL.
+  - With another server holding ownership, open the CLI against a current ledger with a pending repair. Verify setup leaves the database unchanged and the next owner completes the repair.
+  - For slow work, verify desktop and SSH clients see migration progress and wait for startup to finish on a large database.
 - **Agent-facing text.** `scripts/prompt_candidates.py <base> <target>` lists candidates. Byte-compare every agent-facing prompt, tool description, MCP schema and returned instruction against upstream at the target, allowing only renames and policy entries.
 - **Checks.** `vp run check:changed` passes before you push. When a PR is authorized, CI on its final head must be green too, because CI runs suites `check:changed` does not.
 - **Real clients.** One pass on desktop, iOS and Android with [test-supaterm-app](../test-supaterm-app/SKILL.md) and [test-supaterm-mobile](../test-supaterm-mobile/SKILL.md). Keep one checklist line per user-visible change and per fork feature its conflicts touched. Use remote devices before asking the maintainer to test. Testers touch seeded state and scratch repositories only, never real projects, accounts or PRs. A line you cannot exercise stays on the checklist as unverified, with the reason.
