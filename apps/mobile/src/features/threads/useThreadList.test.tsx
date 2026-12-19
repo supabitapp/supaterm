@@ -12,7 +12,7 @@ import { createThreadListEnvironmentsAtom } from "../../state/thread-list-enviro
 import { olderDoneThreads } from "../../state/threads";
 import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
-import { buildThreadListRowItems } from "./threadList";
+import { buildThreadListRowItems, type ThreadListItem } from "./threadList";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
@@ -408,8 +408,9 @@ it("keeps list layout, resolvers, and rows stable across 12 hosts becoming ready
 
 it("anchors a scrolled thread list only when new active chats are inserted", () => {
   const env = EnvironmentId.make("environment-1");
-  const row = (id: string, variant: "card" | "slim" = "card", pinned = false) => ({
+  const row = (id: string, variant: "card" | "slim" = "card", pinned = false): ThreadListItem => ({
     thread: presentThreadShell(env, makeRawThreadShell({ id: ThreadId.make(id), title: id })),
+    shelf: pinned ? "pinned" : variant === "slim" ? "done" : "active",
     variant,
     snoozed: false,
     pinned,
