@@ -9,6 +9,7 @@
     "dev:built": "vp build --watch",
     "build": "vp build",
     "preview": "vp preview",
+    "render:voice-cues": "node scripts/render-voice-input-cues.ts",
     "test": "vp test run --passWithNoTests --project unit --project browser",
     "i18n:generate": "gt generate"
   },
