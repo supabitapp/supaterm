@@ -5,8 +5,7 @@ name: Release desktop build
 # client, Electron main) comes from the `js-bundle` artifact that build_bundle
 # produced; the build job only packages it and builds the native helpers.
 # Where `cli_archive` is set, the cli job builds the self-contained CLI archive
-# for its platform beside it. Where `mac_installer` is set, the cli job also
-# builds the "Install Supaterm" disk image.
+# for its platform beside it.
 
 on:
   workflow_call:
@@ -57,12 +56,6 @@ on:
       # platform/arch on `runner` and smoke-tests it. Every archive is built on
       # hardware of its own architecture.
       cli_archive:
-        required: false
-        default: false
-        type: boolean
-      # Whether the cli job also builds the "Install Supaterm" disk image. It always
-      # installs the latest stable build, so only stable releases publish it.
-      mac_installer:
         required: false
         default: false
         type: boolean
@@ -678,11 +671,11 @@ jobs:
           path: resource-monitor-publish/${{ inputs.resource_key }}/*
           if-no-files-found: error
 
-  # The CLI archive and the macOS installer need nothing the desktop build
-  # makes, so they build on a runner of their own beside it.
+  # The CLI archive needs nothing the desktop build makes, so it builds on a
+  # runner of its own beside it.
   cli:
-    name: Build ${{ inputs.label }} CLI${{ inputs.mac_installer && ' and installer' || '' }}
-    if: inputs.cli_archive || inputs.mac_installer
+    name: Build ${{ inputs.label }} CLI
+    if: inputs.cli_archive
     environment: release
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
@@ -715,7 +708,6 @@ jobs:
       # its own copy the same way (resolveDesktopWebAssetBrand in
       # scripts/build-desktop-artifact.ts).
       - name: Apply web client branding
-        if: inputs.cli_archive
         shell: bash
         run: |
           brand=production
@@ -731,7 +723,7 @@ jobs:
       # tsdown's cache with a retried, checksum-verified copy instead. A transfer
       # under 100 KB/s for 30s counts as failed, so a stall retries.
       - name: Download target Node.js for the CLI executable
-        if: inputs.cli_archive && inputs.platform == 'win'
+        if: inputs.platform == 'win'
         shell: bash
         run: |
           set -euo pipefail
@@ -751,7 +743,6 @@ jobs:
       # Node. Native builds embed that executable; cross-target builds download
       # the same version for their target.
       - name: Build CLI single-executable
-        if: inputs.cli_archive
         shell: bash
         env:
           # The executable bundles the server again, so it needs the same stamp
@@ -769,7 +760,7 @@ jobs:
           node apps/server/scripts/cli.ts "${args[@]}"
 
       - name: Upload Linux CLI symbols
-        if: inputs.cli_archive && inputs.platform == 'linux'
+        if: inputs.platform == 'linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: symbols-linux-${{ inputs.arch }}-${{ inputs.version }}
@@ -777,7 +768,7 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
-      - name: Import macOS signing certificate for the CLI archive and installer
+      - name: Import macOS signing certificate for the CLI archive
         if: inputs.platform == 'mac'
         shell: bash
         run: |
@@ -804,10 +795,9 @@ jobs:
           fi
           echo "::add-mask::$keychain_password"
           echo "SUPATERM_MAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
-          echo "macOS CLI and installer signing enabled."
+          echo "macOS CLI signing enabled."
 
       - name: Stage native helpers for the CLI archive
-        if: inputs.cli_archive
         shell: bash
         run: |
           set -euo pipefail
@@ -823,13 +813,12 @@ jobs:
 
       # The Linux archive ships libatomic.so.1 and points supaterm's RUNPATH at it.
       - name: Install patchelf
-        if: inputs.cli_archive && inputs.platform == 'linux'
+        if: inputs.platform == 'linux'
         shell: bash
         run: command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
 
       - name: Build CLI archive
         id: build_cli
-        if: inputs.cli_archive
         shell: bash
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -858,18 +847,18 @@ jobs:
             ${extra_args[@]+"${extra_args[@]}"}
 
       - name: Verify macOS CLI signatures
-        if: inputs.cli_archive && inputs.platform == 'mac'
+        if: inputs.platform == 'mac'
         shell: bash
         run: bash .github/scripts/verify-macos-signing.sh release-cli/supaterm-*-darwin-*.tar.gz
 
       - name: Smoke-test CLI archive
-        if: inputs.cli_archive && inputs.verify_runner == ''
+        if: inputs.verify_runner == ''
         shell: bash
         run: node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "${INPUTS_VERSION}"
 
       # macOS uploads its archive after "Await CLI notarization" instead.
       - name: Upload CLI archive
-        if: inputs.cli_archive && inputs.platform != 'mac'
+        if: inputs.platform != 'mac'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-${{ inputs.platform }}-${{ inputs.arch }}
@@ -878,28 +867,19 @@ jobs:
           # The archive is already gzip or zip; deflating it again saves under 2%.
           compression-level: 0
 
-      # Nightly builds it too, so a broken installer build fails a nightly
-      # before it can fail a stable release, but only stable publishes it.
-      - name: Build macOS installer
-        if: inputs.mac_installer
-        shell: bash
-        run: |
-          node scripts/build-mac-installer.ts --version "${INPUTS_VERSION}" --output-dir release-installer
-          bash .github/scripts/verify-macos-signing.sh release-installer/supaterm-installer.dmg
-
       # The CLI was submitted without waiting so Apple reviews it while the
-      # installer builds. Notarization does not change the archive bytes, but
+      # archive is verified. Notarization does not change the archive bytes, but
       # nothing uploads them, so nothing publishes them, until Apple accepts.
       # With signing configured, a missing submission id fails this step.
       - name: Await CLI notarization
-        if: inputs.cli_archive && inputs.platform == 'mac' && steps.build_cli.outputs.deferred_notarization == 'true'
+        if: inputs.platform == 'mac' && steps.build_cli.outputs.deferred_notarization == 'true'
         shell: bash
         run: |
           node scripts/build-cli-archive.ts await-notarization \
             --submission-file "$RUNNER_TEMP/supaterm-cli-notary-submission"
 
       - name: Upload notarized CLI archive
-        if: inputs.cli_archive && inputs.platform == 'mac'
+        if: inputs.platform == 'mac'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-${{ inputs.platform }}-${{ inputs.arch }}
@@ -907,14 +887,6 @@ jobs:
           if-no-files-found: error
           # The archive is already gzip or zip; deflating it again saves under 2%.
           compression-level: 0
-
-      - name: Upload macOS installer
-        if: inputs.mac_installer && inputs.release_channel != 'nightly'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-${{ inputs.platform }}-${{ inputs.arch }}-installer
-          path: release-installer/*
-          if-no-files-found: error
 
   verify:
     name: Verify

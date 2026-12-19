@@ -543,7 +543,6 @@ jobs:
       resource_key: darwin-arm64
       cli_archive: true
       launch_check: true
-      mac_installer: ${{ needs.preflight.outputs.release_channel != 'preview' || inputs.verify_only }}
 
   desktop_mac_x64:
     name: Desktop macOS x64

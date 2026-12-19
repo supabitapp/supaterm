@@ -224,16 +224,15 @@ const screenshot = await getImage({
     return os && os in PLATFORMS ? PLATFORMS[os as keyof typeof PLATFORMS] : null;
   }
 
-  // Macs get the installer, which picks the build for the Mac's chip itself. Browsers cannot
-  // reliably tell Apple Silicon from Intel, and a wrong guess hands an Apple Silicon user a broken
-  // app, so do not add arch detection here. Releases without the installer fall back to arm64.
+  // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
+  // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
+  // users pick their build on /download.
   function pickAsset(assets: ReleaseAsset[], platform: Platform): string | null {
     if (platform.os === "win") {
       return assets.find((a) => a.name.endsWith("-x64.exe"))?.browser_download_url ?? null;
     }
     if (platform.os === "mac") {
-      const installer = assets.find((a) => a.name.endsWith("-installer.dmg"));
-      return (installer ?? assets.find((a) => a.name.endsWith("-arm64.dmg")))?.browser_download_url ?? null;
+      return assets.find((a) => a.name.endsWith("-arm64.dmg"))?.browser_download_url ?? null;
     }
     return null;
   }
