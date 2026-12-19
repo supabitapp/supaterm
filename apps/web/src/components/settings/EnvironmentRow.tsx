@@ -9,6 +9,7 @@ import {
 } from "@supaterm/client-runtime/connection";
 import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@supaterm/contracts";
 import * as Option from "effect/Option";
+import { relayName } from "@supaterm/shared/relay/name";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -43,7 +44,8 @@ export function distinguishingAddress(
 ): string | undefined {
   return thisMachineLabel(environment, resolve) === null &&
     environments.some((other) => other !== environment && other.label === environment.label)
-    ? environmentTransportLabel(environment, null, resolve)
+    ? (relayName(environment.displayUrl ?? "") ??
+        environmentTransportLabel(environment, null, resolve))
     : undefined;
 }
 
