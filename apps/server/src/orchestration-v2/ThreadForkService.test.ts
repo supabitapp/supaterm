@@ -43,7 +43,6 @@ function makeSourceThread(): OrchestrationV2AppThread {
     providerInstanceId,
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "plan",
     branch: "feature/source",
     worktreePath: "/tmp/source-worktree",
     activeProviderThreadId: ProviderThreadId.make("provider-thread:fork-snoozed-source"),
@@ -195,7 +194,6 @@ it.effect("resets a fork's pin, snooze, done and delegation state but keeps its 
     assert.equal(result.targetThread.providerInstanceId, sourceThread.providerInstanceId);
     assert.deepEqual(result.targetThread.modelSelection, sourceThread.modelSelection);
     assert.equal(result.targetThread.runtimeMode, sourceThread.runtimeMode);
-    assert.equal(result.targetThread.interactionMode, sourceThread.interactionMode);
     assert.equal(result.targetThread.branch, sourceThread.branch);
     assert.equal(result.targetThread.worktreePath, sourceThread.worktreePath);
     assert.isNull(result.targetThread.activeProviderThreadId);
@@ -280,7 +278,6 @@ it.effect("marks only requested forks as side chats, which keep the parent's mod
     assert.isTrue(sideChat.targetThread.lineage.sideChat);
     assert.deepEqual(sideChat.targetThread.modelSelection, source.modelSelection);
     assert.equal(sideChat.targetThread.runtimeMode, source.runtimeMode);
-    assert.equal(sideChat.targetThread.interactionMode, source.interactionMode);
     assert.isNull(sideChat.targetThread.pinnedAt);
     assert.deepEqual(sideChat.targetThread.pinnedMessages, []);
 

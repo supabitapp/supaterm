@@ -74,7 +74,6 @@ const readBare = (
         title: id,
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -111,22 +110,17 @@ it.effect("points an attached thread's thread_ context id at the thread it names
 
 it.effect("identifies the target and effective caller ceiling when a thread write is refused", () =>
   Effect.gen(function* () {
-    for (const [runtimeMode, interactionMode, code] of [
-      ["approval-required", "default", "runtime_mode_escalation_denied"],
-      ["full-access", "plan", "interaction_mode_escalation_denied"],
-      ["approval-required", "plan", "runtime_mode_escalation_denied"],
-    ] as const) {
-      const target = liveThreadShell(bareId, { runtimeMode: "full-access" });
-      const error = yield* assertTargetWithinLimits({ runtimeMode, interactionMode }, target).pipe(
-        Effect.flip,
-      );
+    const target = liveThreadShell(bareId, { runtimeMode: "full-access" });
+    const error = yield* assertTargetWithinLimits(
+      { runtimeMode: "approval-required" },
+      target,
+    ).pipe(Effect.flip);
 
-      expect(error.code).toBe(code);
-      expect(error.message).toContain(bareId);
-      expect(error.message).toContain("full-access/default");
-      expect(error.message).toContain(`${runtimeMode}/${interactionMode}`);
-      expect(error.message).not.toMatch(/child|parent mode/i);
-    }
+    expect(error.code).toBe("runtime_mode_escalation_denied");
+    expect(error.message).toContain(bareId);
+    expect(error.message).toContain("runs in full-access");
+    expect(error.message).toContain("approval-required limit");
+    expect(error.message).not.toMatch(/child|parent mode/i);
   }),
 );
 

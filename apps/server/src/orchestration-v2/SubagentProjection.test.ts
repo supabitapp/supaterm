@@ -59,7 +59,6 @@ function makeParentThread(): OrchestrationV2AppThread {
     providerInstanceId: parentProviderInstanceId,
     modelSelection: parentModelSelection,
     runtimeMode: "full-access",
-    interactionMode: "plan",
     branch: "feature/source",
     worktreePath: "/tmp/source-worktree",
     activeProviderThreadId: ProviderThreadId.make("provider-thread:subagent-snoozed-parent"),

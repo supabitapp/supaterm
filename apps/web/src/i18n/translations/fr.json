@@ -5410,7 +5410,7 @@
   "1d97fd51ea7cfe62": "Lire les fichiers",
   "58d242340f308726": "Parcourir les fichiers de l’hôte, rechercher dans les espaces de travail et inspecter les modifications locales.",
   "96abb2b9f5588524": "Écrire des fichiers",
-  "47767104cca3319b": "Modifier les fichiers de l’espace de travail et enregistrer les plans sur le disque.",
+  "50c7e7818ad7800f": "Modifier les fichiers de l’espace de travail.",
   "5986a583df122852": "Voir les accès",
   "bff56e91e88129a9": "Inspecter les liens d’appairage et les clients autorisés.",
   "95379b7aea5e3958": "Gérer les accès",
@@ -5828,7 +5828,6 @@
   "55f0ea2207e185b2": "Pieuvre",
   "cef63eba7dc7839b": "Pousse",
   "9a8dda489915918e": ["image ", ["index"], " (non enregistrée avant le rechargement)"],
-  "cac09e9841b2fb51": "Aperçu du plan indisponible.",
   "16a8f79402aa42c5": "La connexion à ChatGPT n’a pas pu aboutir",
   "c1301f048c3acc87": "L’environnement auquel elle était destinée n’est pas disponible sur cet appareil.",
   "6e4e458bf87aab2f": "Revenez chez le fournisseur et réessayez.",
@@ -9989,50 +9988,8 @@
   "b47ce541bc17521b": ["Vous · ", ["time"]],
   "a30c0c3311abd999": "Messages épinglés",
   "351e5f2bd70acb68": "Désépingler le message",
-  "6235ffd3f9e6e53e": "L’API Presse-papiers n’est pas disponible pour copier le plan.",
-  "b2087513c8c98673": "Impossible de copier le plan dans le presse-papiers.",
-  "4ec45d8f95fdcfe2": "Impossible de copier le plan",
-  "80a67966e7dfb289": "Une erreur s’est produite lors de la copie.",
-  "16f96e4020f1904a": "Plan proposé",
-  "6daa4fed550a9d8e": "Le chemin de l’espace de travail est indisponible",
-  "59b1319c8aabaa79": "Ce fil n’a pas de chemin d’espace de travail où enregistrer.",
-  "6000c9d9d237a5f1": "Saisissez un chemin d’espace de travail",
-  "0cd7bc65f49511c7": "Plan enregistré dans l’espace de travail",
-  "63dd1b5421a581ed": "Impossible d’enregistrer le plan",
-  "a5f71ece2dcb7510": "Une erreur s’est produite lors de l’enregistrement.",
-  "aa777039f667dfd0": "Plan",
-  "edc383735f7efaa6": "Actions du plan",
   "b873028b281c2720": "Copié !",
-  "493f112918702671": "Copier dans le presse-papiers",
-  "83573caaca81c9e4": "Réduire le plan",
-  "ab327fb1fdb92a79": "Développer le plan",
   "0a9329ecdd07ae0d": "Enregistrement...",
-  "ac670afc4c280e6f": "Télécharger en Markdown",
-  "7b4d16e6e203579d": "Enregistrer dans l’espace de travail",
-  "2e6574ee1fa81515": "Enregistrer le plan dans l’espace de travail",
-  "954be62193f24a4c": [
-    "Saisissez un chemin relatif à",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "dcd203d82cc65b22": [
-    "Saisissez un chemin relatif à ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "l’espace de travail"
-    },
-    "."
-  ],
-  "fc3b6bf340ccc47b": "Chemin de l’espace de travail",
   "acd51e3666266cfb": "Choisir un modèle",
   "0be86227fb4a7c00": [["model"], " (indisponible)"],
   "d6a4c0d3faa2a88f": "Choisir des modèles",

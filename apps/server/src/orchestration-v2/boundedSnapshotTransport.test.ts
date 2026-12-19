@@ -145,7 +145,6 @@ function threadCreated(id: ThreadId, at: DateTime.Utc, forkOf?: RunId): Orchestr
       providerInstanceId: provider,
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,

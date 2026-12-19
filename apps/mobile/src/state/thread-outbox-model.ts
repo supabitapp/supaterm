@@ -22,13 +22,11 @@ import {
   NonNegativeInt,
   OrchestrationMessageContext,
   ProjectId,
-  ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
   VoiceTranscriptionDestination,
   type ModelSelection as ModelSelectionType,
   type ProjectId as ProjectIdType,
-  type ProviderInteractionMode as ProviderInteractionModeType,
   type RuntimeMode as RuntimeModeType,
   type ServerProvider,
   type ServerProviderModel,
@@ -43,7 +41,6 @@ import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
 import { withImplicitFastModeSelection } from "../lib/providerOptions";
 import type { ComposerDispatchMode } from "@supaterm/client-runtime/state/composer-dispatch";
 import type { DraftComposerAttachment } from "../lib/composerImages";
-import { resolveProviderInteractionMode } from "./provider-interaction-mode";
 
 const THREAD_OUTBOX_SCHEMA_VERSION = 5;
 
@@ -82,7 +79,6 @@ const QueuedThreadMessageSchema = Schema.Struct({
   dispatchMode: Schema.optional(Schema.Literals(["auto", "queue", "steer", "restart"])),
   freshContext: Schema.optional(Schema.Boolean),
   runtimeMode: Schema.optional(RuntimeMode),
-  interactionMode: Schema.optional(ProviderInteractionMode),
   creation: Schema.optional(QueuedThreadCreationSchema),
   voice: Schema.optional(QueuedVoiceRecordingSchema),
   failure: Schema.optional(Schema.String),
@@ -130,7 +126,6 @@ export interface QueuedThreadMessage {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly modelSelection?: ModelSelectionType;
   readonly runtimeMode?: RuntimeModeType;
-  readonly interactionMode?: ProviderInteractionModeType;
   /**
    * Captured at enqueue time because the drain can fire long after the tap.
    */
@@ -150,14 +145,13 @@ export interface QueuedThreadMessage {
 export interface ThreadSettingsSnapshot {
   readonly modelSelection: ModelSelectionType;
   readonly runtimeMode: RuntimeModeType;
-  readonly interactionMode: ProviderInteractionModeType;
 }
 
 export function resolveQueuedThreadSettings(
   message: QueuedThreadMessage,
   thread: ThreadSettingsSnapshot,
   providers: ReadonlyArray<
-    Pick<ServerProvider, "instanceId" | "showInteractionModeToggle"> & {
+    Pick<ServerProvider, "instanceId"> & {
       readonly driver?: ServerProvider["driver"];
       readonly models: ReadonlyArray<Pick<ServerProviderModel, "slug" | "capabilities">>;
     }
@@ -174,10 +168,6 @@ export function resolveQueuedThreadSettings(
           )
         : withImplicitFastModeSelection(selection, providers),
     runtimeMode: message.runtimeMode ?? thread.runtimeMode,
-    interactionMode: resolveProviderInteractionMode(
-      provider,
-      message.interactionMode ?? thread.interactionMode,
-    ),
   };
 }
 

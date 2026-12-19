@@ -71,7 +71,6 @@ it.effect("tells each thread transition once, with its lineage", () =>
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -99,7 +98,6 @@ it.effect("tells each thread transition once, with its lineage", () =>
       completionWake: "settled_only",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
     });

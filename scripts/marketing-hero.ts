@@ -240,7 +240,6 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       providerInstanceId: input.model.instanceId,
       modelSelection: input.model,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: input.branch,
       worktreePath: input.worktreePath,
       pullRequests: input.pullRequest
@@ -266,7 +265,6 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       default_provider: input.model.instanceId,
       provider_instance_id: input.model.instanceId,
       runtime_mode: payload.runtimeMode,
-      interaction_mode: payload.interactionMode,
       active_provider_thread_id: null,
       created_at: input.createdAt,
       updated_at: input.updatedAt,

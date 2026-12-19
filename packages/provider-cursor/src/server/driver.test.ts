@@ -157,7 +157,6 @@ it.layer(layerTest)("CursorDriver", (it) => {
         const modelSelection = { instanceId: input.instanceId, model: "auto" };
         const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           runtimeMode: "full-access",
-          interactionMode: "default",
           cwd: process.cwd(),
         });
         const runtime = yield* instance.orchestrationAdapter.openSession({
@@ -261,7 +260,6 @@ it.layer(layerTest)("CursorDriver", (it) => {
       const threadId = ThreadId.make("cursor-catalog-window-thread");
       const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "full-access",
-        interactionMode: "default",
         cwd: workspace,
       });
       const runtime = yield* instance.orchestrationAdapter.openSession({
@@ -301,7 +299,6 @@ it.layer(layerTest)("CursorDriver", (it) => {
             providerInstanceId: instanceId,
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             activeProviderThreadId: providerThread.id,

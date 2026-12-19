@@ -305,10 +305,7 @@ const wrapBoxLaunches = (seen: Ref.Ref<Seen>) =>
             Effect.as({
               threadId: input.threadId!,
               projection: idleThreadProjection({
-                ...liveThreadShell(input.threadId!, {
-                  runtimeMode: input.runtimeMode,
-                  interactionMode: input.interactionMode,
-                }),
+                ...liveThreadShell(input.threadId!, { runtimeMode: input.runtimeMode }),
                 projectId: input.projectId,
                 title: input.title,
                 modelSelection: input.modelSelection ?? {
@@ -499,9 +496,8 @@ const seedLaptopThreads = Layer.effectDiscard(
     const shells = [
       liveThreadShell(ThreadId.make("thread:laptop-full"), { runtimeMode: "full-access" }),
       liveThreadShell(ThreadId.make("thread:laptop-other"), { runtimeMode: "full-access" }),
-      liveThreadShell(ThreadId.make("thread:laptop-plan"), {
-        runtimeMode: "full-access",
-        interactionMode: "plan",
+      liveThreadShell(ThreadId.make("thread:laptop-supervised"), {
+        runtimeMode: "approval-required",
       }),
       {
         ...liveThreadShell(ThreadId.make("thread:laptop-from-desk"), {
@@ -679,14 +675,14 @@ it.effect("an agent here works on a linked environment's threads within its own 
         title: "thread:laptop-full",
       });
 
-      // A plan-mode agent here may not steer that thread there: the box
-      // refuses it, because the call carries the agent's own modes.
-      const planned = yield* a.call("thread:laptop-plan", "supaterm_thread_send", {
+      // An approval-required agent here may not steer that thread there: the box
+      // refuses it, because the call carries the agent's own mode.
+      const supervised = yield* a.call("thread:laptop-supervised", "supaterm_thread_send", {
         environmentId: box.environmentId,
         threadId: boxThread,
         message: "Change course.",
       });
-      expect(failureOf(planned)).toMatchObject({ code: "interaction_mode_escalation_denied" });
+      expect(failureOf(supervised)).toMatchObject({ code: "runtime_mode_escalation_denied" });
       expect((yield* Ref.get(seen)).sends).toHaveLength(1);
 
       // stop=true stops the thread there as its Stop button does: the whole
@@ -846,23 +842,23 @@ it.effect("launches in a linked environment with the caller's modes, retry-safe"
           ...args,
         });
 
-      const first = yield* launch("thread:laptop-plan", { notifyOnCompletion: true });
+      const first = yield* launch("thread:laptop-supervised", { notifyOnCompletion: true });
       expect(first.isError).toBe(false);
       expect(first.structuredContent).toMatchObject({
         projectId: boxProject,
         modelSelection: codex,
       });
-      const retried = yield* launch("thread:laptop-plan");
+      const retried = yield* launch("thread:laptop-supervised");
       const [launched, relaunched] = (yield* Ref.get(seen)).launches;
       // The thread there runs with the caller's own modes here, below the
       // link's full access, and a retry asks for the same thread.
-      expect(launched).toMatchObject({ runtimeMode: "full-access", interactionMode: "plan" });
+      expect(launched).toMatchObject({ runtimeMode: "approval-required" });
       expect(relaunched?.threadId).toBe(launched?.threadId);
       expect(retried.structuredContent).toEqual(first.structuredContent);
 
       // An escalation past the caller's own modes is refused here.
-      const escalated = yield* launch("thread:laptop-plan", { interactionMode: "default" });
-      expect(failureOf(escalated)).toMatchObject({ code: "interaction_mode_escalation_denied" });
+      const escalated = yield* launch("thread:laptop-supervised", { runtimeMode: "auto" });
+      expect(failureOf(escalated)).toMatchObject({ code: "runtime_mode_escalation_denied" });
       // A pending upload lives here, so it cannot go along.
       yield* Ref.set(b.bearers, []);
       const withUpload = yield* launch("thread:laptop-full", {
@@ -898,13 +894,13 @@ it.effect("brings a repository to a linked environment, only through full access
       expect((yield* Ref.get(seen)).clones).toEqual([clone]);
       expect((yield* Ref.get(seen)).projects).toMatchObject([register]);
 
-      // A plan-mode agent here may not, and nothing leaves.
+      // An approval-required agent here may not, and nothing leaves.
       yield* Ref.set(b.bearers, []);
-      const planned = yield* a.call("thread:laptop-plan", "supaterm_project_create", {
+      const supervised = yield* a.call("thread:laptop-supervised", "supaterm_project_create", {
         environmentId: box.environmentId,
         ...register,
       });
-      expect(failureOf(planned)).toMatchObject({ code: "capability_denied" });
+      expect(failureOf(supervised)).toMatchObject({ code: "capability_denied" });
       expect(yield* Ref.get(b.bearers)).toEqual([]);
 
       // Nor may a full-access agent through a link with less: the box holds it.

@@ -2893,7 +2893,6 @@ it.effect("thread resume replays a deleted thread's deletion and nothing recorde
       providerInstanceId: "codex",
       modelSelection: { instanceId: "codex", model: "default" },
       runtimeMode: "approval-required",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,
@@ -3522,7 +3521,6 @@ it.effect(
           providerInstanceId: ProviderInstanceId.make("codex"),
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "default" },
           runtimeMode: "approval-required",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
           activeProviderThreadId: null,
@@ -4033,7 +4031,6 @@ const seedOmittableShellThread = Effect.fn("test.seedOmittableShellThread")(func
     providerInstanceId: input.instanceId,
     modelSelection: { instanceId: input.instanceId, model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: input.worktreePath ?? null,
     activeProviderThreadId: null,
@@ -4236,7 +4233,6 @@ it.effect(
       assert.strictEqual(compactRows.length, 2);
       for (const row of compactRows) {
         assert.isFalse("runtimeMode" in row);
-        assert.isFalse("interactionMode" in row);
         assert.isFalse("providerInstanceId" in row);
         assert.isFalse("archivedAt" in row);
         assert.strictEqual(typeof row.projectId, "number");
@@ -5145,7 +5141,6 @@ it.effect(
         providerInstanceId,
         modelSelection: { instanceId: providerInstanceId, model: "claude-sonnet-4-5" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,
@@ -5198,7 +5193,6 @@ it.effect(
             streamsAssistantText: false,
             streamsReasoning: false,
             streamsToolOutput: false,
-            streamsPlanText: false,
             emitsMessageCompleted: false,
           },
           tools: {
@@ -5221,7 +5215,6 @@ it.effect(
           planning: {
             emitsPlanUpdated: false,
             emitsTodoList: false,
-            emitsProposedPlan: false,
             supportsStructuredQuestions: false,
             planDeltasHaveItemIds: false,
           },

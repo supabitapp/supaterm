@@ -5440,7 +5440,7 @@
   "1d97fd51ea7cfe62": "Dateien lesen",
   "58d242340f308726": "Dateien des Hosts durchsuchen, Arbeitsbereiche durchsuchen und lokale Änderungen prüfen.",
   "96abb2b9f5588524": "Dateien schreiben",
-  "47767104cca3319b": "Dateien im Arbeitsbereich bearbeiten und Pläne auf der Festplatte speichern.",
+  "50c7e7818ad7800f": "Dateien im Arbeitsbereich bearbeiten.",
   "5986a583df122852": "Zugriff ansehen",
   "bff56e91e88129a9": "Kopplungslinks und autorisierte Clients prüfen.",
   "95379b7aea5e3958": "Zugriff verwalten",
@@ -5854,7 +5854,6 @@
   "55f0ea2207e185b2": "Oktopus",
   "cef63eba7dc7839b": "Setzling",
   "9a8dda489915918e": ["Bild ", ["index"], " (vor dem Neuladen nicht gespeichert)"],
-  "cac09e9841b2fb51": "Planvorschau nicht verfügbar.",
   "16a8f79402aa42c5": "ChatGPT-Anmeldung konnte nicht abgeschlossen werden",
   "c1301f048c3acc87": "Die Umgebung, für die sie bestimmt war, ist auf diesem Gerät nicht verfügbar.",
   "6e4e458bf87aab2f": "Kehre zum Anbieter zurück und versuche es erneut.",
@@ -10006,50 +10005,8 @@
   "b47ce541bc17521b": ["Du · ", ["time"]],
   "a30c0c3311abd999": "Angeheftete Nachrichten",
   "351e5f2bd70acb68": "Nachricht loslösen",
-  "6235ffd3f9e6e53e": "Die Zwischenablage-API ist beim Kopieren des Plans nicht verfügbar.",
-  "b2087513c8c98673": "Der Plan konnte nicht in die Zwischenablage kopiert werden.",
-  "4ec45d8f95fdcfe2": "Plan konnte nicht kopiert werden",
-  "80a67966e7dfb289": "Beim Kopieren ist ein Fehler aufgetreten.",
-  "16f96e4020f1904a": "Vorgeschlagener Plan",
-  "6daa4fed550a9d8e": "Arbeitsbereichspfad ist nicht verfügbar",
-  "59b1319c8aabaa79": "Dieser Thread hat keinen Arbeitsbereichspfad zum Speichern.",
-  "6000c9d9d237a5f1": "Gib einen Arbeitsbereichspfad ein",
-  "0cd7bc65f49511c7": "Plan im Arbeitsbereich gespeichert",
-  "63dd1b5421a581ed": "Plan konnte nicht gespeichert werden",
-  "a5f71ece2dcb7510": "Beim Speichern ist ein Fehler aufgetreten.",
-  "aa777039f667dfd0": "Plan",
-  "edc383735f7efaa6": "Planaktionen",
   "b873028b281c2720": "Kopiert!",
-  "493f112918702671": "In die Zwischenablage kopieren",
-  "83573caaca81c9e4": "Plan einklappen",
-  "ab327fb1fdb92a79": "Plan ausklappen",
   "0a9329ecdd07ae0d": "Wird gespeichert...",
-  "ac670afc4c280e6f": "Als Markdown herunterladen",
-  "7b4d16e6e203579d": "Im Arbeitsbereich speichern",
-  "2e6574ee1fa81515": "Plan im Arbeitsbereich speichern",
-  "954be62193f24a4c": [
-    "Gib einen Pfad relativ zu",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ein."
-  ],
-  "dcd203d82cc65b22": [
-    "Gib einen Pfad relativ zum ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "Arbeitsbereich"
-    },
-    " ein."
-  ],
-  "fc3b6bf340ccc47b": "Arbeitsbereichspfad",
   "acd51e3666266cfb": "Modell wählen",
   "0be86227fb4a7c00": [["model"], " (nicht verfügbar)"],
   "d6a4c0d3faa2a88f": "Modelle wählen",

@@ -91,7 +91,6 @@ export function makeThread(
     providerInstanceId: TEST_PROVIDER_INSTANCE_ID,
     modelSelection: TEST_MODEL_SELECTION,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,

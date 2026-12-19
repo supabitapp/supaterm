@@ -153,7 +153,6 @@ const EMPTY_DRAFT: DraftState = {
   existingWorktreePath: "",
   modelSelection: null,
   runtimeMode: "full-access",
-  interactionMode: "default",
   gateScript: "",
 };
 
@@ -643,7 +642,6 @@ export function AutomationEditorDialog({
       runtimeMode:
         clampManagedRuntimeMode(environment?.serverConfig?.managedPolicy, draft.runtimeMode) ??
         draft.runtimeMode,
-      interactionMode: draft.interactionMode,
       ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: "web",
     };

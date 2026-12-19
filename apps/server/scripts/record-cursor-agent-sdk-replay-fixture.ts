@@ -26,7 +26,6 @@ import {
   MULTI_TURN_SECOND_PROMPT,
   PROVIDER_THREAD_RESUME_FIRST_PROMPT,
   PROVIDER_THREAD_RESUME_SECOND_PROMPT,
-  PROPOSED_PLAN_PROMPT,
   READ_ONLY_NEVER_POLICY,
   SIMPLE_PROMPT,
   SKILL_INVOCATION_CURSOR_MESSAGE,
@@ -65,12 +64,6 @@ const RECORDINGS = {
   queued_turn: {
     prompts: [MULTI_TURN_FIRST_PROMPT, MULTI_TURN_SECOND_PROMPT],
     output: "../testkit/fixtures/queued_turn/cursor_transcript.ndjson",
-  },
-  proposed_plan: {
-    prompts: [PROPOSED_PLAN_PROMPT],
-    output: "../testkit/fixtures/proposed_plan/cursor_transcript.ndjson",
-    interactionMode: "plan",
-    runtimePolicyOverride: READ_ONLY_NEVER_POLICY,
   },
   todo_list: {
     prompts: [TODO_LIST_PROMPT],
@@ -176,7 +169,6 @@ const recordScenario = Effect.fn("recordScenario")(function* (
     cwd,
     ...(transcriptCwd === undefined ? {} : { transcriptCwd }),
     apiKey: Redacted.value(apiKey),
-    ...("interactionMode" in recording ? { interactionMode: recording.interactionMode } : {}),
     ...("runtimePolicyOverride" in recording
       ? { runtimePolicyOverride: recording.runtimePolicyOverride }
       : {}),

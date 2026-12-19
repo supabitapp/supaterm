@@ -231,7 +231,6 @@ const task = (projectId: ProjectId): ScheduledTask =>
     workspaceStrategy: { type: "root" },
     modelSelection: { instanceId, model: "gpt-5-codex" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     createdBy: "user",
     creationSource: "web",
     lastRunStatus: "never",

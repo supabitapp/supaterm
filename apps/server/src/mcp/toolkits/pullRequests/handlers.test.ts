@@ -110,7 +110,6 @@ function makeThread(pullRequests: ReadonlyArray<ThreadPullRequestLink>): PullReq
     title: "Thread",
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     pullRequests,

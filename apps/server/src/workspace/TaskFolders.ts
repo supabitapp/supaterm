@@ -7,7 +7,6 @@ import {
   type OrchestrationV2LinkOrigin,
   type ProjectId,
   type ProjectTrackedFolder,
-  type ProviderInteractionMode,
   type RuntimeMode,
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   type TaskFolder,
@@ -311,17 +310,13 @@ export const projectCommandsForLink = (
 
 export const projectCommandsForAgent = (
   origin: OrchestrationV2LinkOrigin | undefined,
-  modes: {
-    readonly runtimeMode: RuntimeMode;
-    readonly interactionMode: ProviderInteractionMode;
-  },
+  modes: { readonly runtimeMode: RuntimeMode },
   maxRuntimeMode: RuntimeMode | undefined,
 ): ProjectCommands => {
   const link = projectCommandsForLink(origin);
   if (link !== "permitted") return link;
   return modes.runtimeMode === "full-access" &&
-    !isRuntimeModeAbove(modes.runtimeMode, maxRuntimeMode) &&
-    modes.interactionMode === "default"
+    !isRuntimeModeAbove(modes.runtimeMode, maxRuntimeMode)
     ? "permitted"
     : "agent-below-full-access";
 };

@@ -1,5 +1,4 @@
 // oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
-import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts";
 import { WORKING_EXIT_GRACE_MS } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { threadRuntimeIsUnsettled, type EnvironmentThreadShell } from "./models.ts";
 import {
@@ -15,12 +14,9 @@ import { effectiveSnoozed } from "./threadSnooze.ts";
 
 type WorkingThreadInput = Pick<
   EnvironmentThreadShell,
-  | "hasActionableProposedPlan"
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
-  | "interactionMode"
-  | "latestRun"
   | "runtime"
   | "remoteWorking"
 >;
@@ -29,13 +25,7 @@ export function isThreadWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;
-  if (!threadRuntimeIsUnsettled(thread.runtime) && thread.runtime?.status !== "idle") return false;
-  const run = thread.latestRun;
-  const runSettled =
-    run !== null &&
-    !isOrchestrationV2RunUnsettled(run.status) &&
-    thread.runtime?.activeRunId !== run.runId;
-  return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
+  return threadRuntimeIsUnsettled(thread.runtime) || thread.runtime?.status === "idle";
 }
 
 /**
@@ -288,7 +278,6 @@ export function createInboxReturnTracker() {
           thread.hasPendingApprovals ||
           thread.hasPendingUserInput ||
           thread.pendingSubagentRequest != null ||
-          (thread.interactionMode === "plan" && thread.hasActionableProposedPlan) ||
           thread.runtime?.lastError != null ||
           thread.latestRun?.status === "failed";
         const moved = previous !== undefined && previous.placement !== placement;

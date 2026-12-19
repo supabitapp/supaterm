@@ -20,7 +20,6 @@ import {
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
   ProviderApprovalDecision,
-  ProviderInteractionMode,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderMcpSignInError,
@@ -63,7 +62,6 @@ export type ProviderAdapterRuntimeWorkspace = typeof ProviderAdapterRuntimeWorks
 
 export const ProviderAdapterRuntimePolicy = Schema.Struct({
   runtimeMode: RuntimeMode,
-  interactionMode: ProviderInteractionMode,
   cwd: Schema.NullOr(Schema.String),
   approvalPolicy: Schema.optional(Schema.Unknown),
   sandboxPolicy: Schema.optional(Schema.Unknown),

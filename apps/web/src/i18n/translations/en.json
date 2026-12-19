@@ -5316,7 +5316,7 @@
   "1d97fd51ea7cfe62": "Read files",
   "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
   "96abb2b9f5588524": "Write files",
-  "47767104cca3319b": "Edit workspace files and save plans to disk.",
+  "50c7e7818ad7800f": "Edit workspace files.",
   "5986a583df122852": "View access",
   "bff56e91e88129a9": "Inspect pairing links and authorized clients.",
   "95379b7aea5e3958": "Manage access",
@@ -5719,7 +5719,6 @@
   "55f0ea2207e185b2": "Octopus",
   "cef63eba7dc7839b": "Seedling",
   "9a8dda489915918e": ["image ", ["index"], " (not saved before reload)"],
-  "cac09e9841b2fb51": "Plan preview unavailable.",
   "16a8f79402aa42c5": "ChatGPT sign-in couldn't finish",
   "c1301f048c3acc87": "The environment it was for isn't available on this device.",
   "6e4e458bf87aab2f": "Return to the provider and try again.",
@@ -9828,50 +9827,8 @@
   "b47ce541bc17521b": ["You · ", ["time"]],
   "a30c0c3311abd999": "Pinned messages",
   "351e5f2bd70acb68": "Unpin message",
-  "6235ffd3f9e6e53e": "Clipboard API is unavailable while copying plan.",
-  "b2087513c8c98673": "Failed to copy plan to the clipboard.",
-  "4ec45d8f95fdcfe2": "Could not copy plan",
-  "80a67966e7dfb289": "An error occurred while copying.",
-  "16f96e4020f1904a": "Proposed plan",
-  "6daa4fed550a9d8e": "Workspace path is unavailable",
-  "59b1319c8aabaa79": "This thread does not have a workspace path to save into.",
-  "6000c9d9d237a5f1": "Enter a workspace path",
-  "0cd7bc65f49511c7": "Plan saved to workspace",
-  "63dd1b5421a581ed": "Could not save plan",
-  "a5f71ece2dcb7510": "An error occurred while saving.",
-  "aa777039f667dfd0": "Plan",
-  "edc383735f7efaa6": "Plan actions",
   "b873028b281c2720": "Copied!",
-  "493f112918702671": "Copy to clipboard",
-  "83573caaca81c9e4": "Collapse plan",
-  "ab327fb1fdb92a79": "Expand plan",
   "0a9329ecdd07ae0d": "Saving...",
-  "ac670afc4c280e6f": "Download as markdown",
-  "7b4d16e6e203579d": "Save to workspace",
-  "2e6574ee1fa81515": "Save plan to workspace",
-  "954be62193f24a4c": [
-    "Enter a path relative to",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "dcd203d82cc65b22": [
-    "Enter a path relative to ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "the workspace"
-    },
-    "."
-  ],
-  "fc3b6bf340ccc47b": "Workspace path",
   "acd51e3666266cfb": "Choose model",
   "0be86227fb4a7c00": [["model"], " (Unavailable)"],
   "d6a4c0d3faa2a88f": "Choose models",

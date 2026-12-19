@@ -73,7 +73,6 @@ const threadCreated = (
     providerInstanceId: provider,
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,

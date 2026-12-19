@@ -43,7 +43,6 @@ import {
 
 const fxPresentation = (fullAccess: boolean) => ({
   displayName: "fx",
-  showInteractionModeToggle: false,
   supportedRuntimeModes: fullAccess
     ? [...FX_SUPPORTED_RUNTIME_MODES, "full-access" as const]
     : FX_SUPPORTED_RUNTIME_MODES,

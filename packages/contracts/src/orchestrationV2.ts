@@ -365,7 +365,7 @@ export const OrchestrationV2StreamingCapabilities = Schema.Struct({
   streamsAssistantText: Schema.Boolean,
   streamsReasoning: Schema.Boolean,
   streamsToolOutput: Schema.Boolean,
-  streamsPlanText: Schema.Boolean,
+  streamsPlanText: RetiredWireField(Schema.Boolean, false),
   emitsMessageCompleted: Schema.Boolean,
 });
 export type OrchestrationV2StreamingCapabilities = typeof OrchestrationV2StreamingCapabilities.Type;
@@ -983,12 +983,6 @@ export const OrchestrationV2Run = Schema.Struct({
   workStartedAt: Schema.optional(Schema.DateTimeUtc),
   restartCancelledBackgroundWork: Schema.optional(
     Schema.Array(OrchestrationV2RestartCancelledBackgroundWork),
-  ),
-  sourcePlanRef: Schema.optional(
-    Schema.Struct({
-      threadId: ThreadId,
-      planId: PlanId,
-    }),
   ),
   delegatedCompletion: Schema.optional(OrchestrationV2DelegatedCompletionCohort),
   workspacePreparation: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),

@@ -749,7 +749,7 @@ it.layer(layerUpdate)("OpenCodeDriver updates", (it) => {
             threadId: ThreadId.make("thread-upgraded"),
             providerSessionId: ProviderSessionId.make("session-upgraded"),
             modelSelection,
-            runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+            runtimePolicy: { runtimeMode: "full-access", cwd: null },
           })
           .pipe(Effect.scoped, Effect.flip);
 

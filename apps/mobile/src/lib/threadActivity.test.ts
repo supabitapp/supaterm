@@ -38,7 +38,6 @@ import {
   messageFoldRunId,
   threadFeedActivityIsVisible,
   threadFeedCompactionIdleAges,
-  threadFeedEntryMatchesSource,
   type ThreadFeedActivity,
   type ThreadFeedCache,
   type ThreadFeedEntry,
@@ -111,47 +110,6 @@ it("keeps an MCP app call's tool activity beside its app card", () => {
   );
   expect(activities).toHaveLength(1);
   expect(activities[0]?.getFullDetail()).toContain("@type:view");
-});
-
-it("keeps historical plan detail accessible from its paged turn item", () => {
-  const item = {
-    ...base("historical-plan", "2026-08-29T00:00:00.000Z", 1),
-    type: "proposed_plan",
-    planId: "plan-historical",
-    markdown: "Full historical plan text",
-    streaming: false,
-  } as OrchestrationV2TurnItem;
-
-  const entries = buildThreadFeed([projected(item, 0)]);
-  const activity = entries.flatMap((entry) =>
-    entry.type === "activity-group" ? entry.activities : [],
-  )[0];
-  expect(activity?.detail).toBe("Full historical plan text");
-  expect(activity?.getFullDetail()).toBe("Full historical plan text");
-  expect(activity?.getCopyText()).toBe("Full historical plan text\n");
-  expect(activity?.prominent).toBe(true);
-  const presented = deriveThreadFeedPresentation(
-    buildThreadFeed([
-      projected(userMessage(), 0),
-      projected(command(), 1),
-      projected(item, 2),
-      projected(assistantMessage(), 3),
-    ]),
-    null,
-    new Set(),
-  );
-  expect(presented.map((entry) => entry.type)).toEqual([
-    "message",
-    "run-fold",
-    "activity-group",
-    "message",
-  ]);
-  expect(presented[2]).toMatchObject({ activities: [{ projectedItem: { item } }] });
-  expect(presented.findIndex((entry) => threadFeedEntryMatchesSource(entry, item.id))).toBe(2);
-  expect(presented.some((entry) => threadFeedEntryMatchesSource(entry, "missing-plan"))).toBe(
-    false,
-  );
-  expect(messageFoldRunId(entries, item.id, presented)).toBe(runId);
 });
 
 it("shows only the structured path in expanded mobile read details", () => {
@@ -3511,24 +3469,22 @@ describe("subagent continued by a later turn", () => {
     expect(live.filter((entry) => entry.type === "run-fold")).toHaveLength(2);
   });
 
-  it("puts the live fold after a plan the settled fold leaves in view", () => {
-    const planned = buildThreadFeed(
+  it("puts the live fold after a notice the settled fold leaves in view", () => {
+    const noticed = buildThreadFeed(
       [
         user("prompt", run2, 1, 0),
         {
-          ...item("plan", run2, 2, 1),
-          type: "proposed_plan",
-          planId: "plan",
-          markdown: "The plan",
-          streaming: false,
-        } as OrchestrationV2TurnItem,
+          ...item("notice", run2, 2, 1),
+          type: "system_notice" as const,
+          message: "Extension notice",
+        },
         reasoning("reasoning", run2, 3, 2),
         assistant("closing", run2, 4, 9),
       ].map((entry, index) => projected(entry, index)),
     );
     const ids = (running: boolean) =>
       deriveThreadFeedPresentation(
-        planned,
+        noticed,
         running
           ? { runId: run2, status: "running", startedAt: at(0), completedAt: null }
           : { runId: run2, status: "completed", startedAt: at(0), completedAt: at(9) },

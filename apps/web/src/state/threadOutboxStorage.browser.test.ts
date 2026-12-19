@@ -23,7 +23,6 @@ function queuedEntry(id: string) {
           attachments: [],
         },
         runtimeMode: "full-access" as const,
-        interactionMode: "default" as const,
       },
       localAttachments: [],
     },

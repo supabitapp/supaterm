@@ -159,7 +159,6 @@ const seedOwner = Effect.fn(function* (
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: source.thread.model },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: providerThread.id,

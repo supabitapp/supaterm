@@ -135,7 +135,6 @@ const CLAUDE_TEST_RESTART_MODEL_SELECTION: ModelSelection = {
 };
 const CLAUDE_TEST_RUNTIME_POLICY = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
   runtimeMode: "full-access",
-  interactionMode: "default",
   cwd: "/workspace",
 });
 const NATIVE_SESSION = "11111111-1111-4111-8111-111111111111";
@@ -299,7 +298,6 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         ...thread.appThread,
         title: opts.title ?? thread.appThread.title,
         runtimeMode: policy.runtimeMode,
-        interactionMode: policy.interactionMode,
         modelSelection,
         activeProviderThreadId: providerThread.id,
         updatedAt: now,
@@ -721,7 +719,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
   ] as const)("maps canonical $name policy to Claude query policy", ({ policy, expected }) => {
     const queryPolicy = ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
       ProviderAdapter.ProviderAdapterRuntimePolicy.make({
-        interactionMode: "default",
         cwd: "/workspace",
         ...policy,
       }),
@@ -771,7 +768,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         Context.get(tool.annotations, Tool.Readonly) ? [`mcp__supaterm__${tool.name}`] : [],
       )
       .sort();
-    // regression: #32022 Claude Plan mode asks before every non-read-only MCP call
     assert.include(readOnlyToolNames, "mcp__supaterm__supaterm_background_wait");
     assert.deepEqual(
       [...ClaudeAdapter.CLAUDE_READ_ONLY_SUPATERM_MCP_ALLOWED_TOOLS].sort(),
@@ -785,7 +781,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     const queryPolicy = ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
       ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "approval-required",
-        interactionMode: "default",
         cwd: "/workspace",
       }),
     );
@@ -1563,7 +1558,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
   );
 });
 
-describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mode", () => {
+describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
   it("keeps the CLI's reason and offers no standing grant when Claude forbids one", () => {
     const presentation = ClaudeAdapter.claudeApprovalPresentation({
       prompt: 'Claude wants to run rm -r -- "$rr/$h"',
@@ -1833,7 +1828,7 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("handles AskUserQuestion, ExitPlanMode, and SDK resume dialog in Full access", () =>
+  it.effect("handles AskUserQuestion and SDK resume dialog in Full access", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();
       const turn = yield* h.startTurn("continue");
@@ -1881,24 +1876,6 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         },
         toolUseID: "tool-question-full-access",
       });
-
-      const longPlan = `# Deployment plan\n\n${"Validate every region before promotion.\n".repeat(120)}`;
-      const exitPlanResult = yield* h.claude.requestToolPermission({
-        toolName: "ExitPlanMode",
-        toolInput: { plan: longPlan },
-        toolUseID: "tool-exit-plan-full-access",
-      });
-      assert.deepEqual(exitPlanResult, {
-        behavior: "deny",
-        message:
-          "The client captured your proposed plan. Stop here and wait for the user's feedback or implementation request in a later turn.",
-        toolUseID: "tool-exit-plan-full-access",
-      });
-      const planEvent = yield* h.harness.awaitEventOf("plan.updated");
-      assert.equal(planEvent.plan.kind, "proposed_plan");
-      if (planEvent.plan.kind === "proposed_plan") {
-        assert.equal(planEvent.plan.markdown, longPlan.trim());
-      }
 
       const dialog = yield* h.claude
         .requestUserDialog(
@@ -1950,83 +1927,11 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect.each([
-    {
-      runtimeMode: "auto" as const,
-      approvalPolicy: undefined,
-      toolName: "Edit",
-      toolInput: { file_path: "/workspace/target.txt", old_string: "before", new_string: "after" },
-      kind: "file-change",
-      decision: "accept" as const,
-      behavior: "allow",
-    },
-    {
-      runtimeMode: "full-access" as const,
-      approvalPolicy: undefined,
-      toolName: "Bash",
-      toolInput: { command: "echo after > target.txt" },
-      kind: "command",
-      decision: "cancel" as const,
-      behavior: "deny",
-    },
-    {
-      runtimeMode: "full-access" as const,
-      approvalPolicy: "never" as const,
-      toolName: "Bash",
-      toolInput: { command: "echo after > target.txt" },
-      kind: "command",
-      decision: undefined,
-      behavior: "deny",
-    },
-  ])("Plan-mode tool approval: $toolName in $runtimeMode (policy=$approvalPolicy)", (row) =>
-    Effect.gen(function* () {
-      const h = yield* makeClaudeHarness({
-        runtimePolicy: {
-          runtimeMode: row.runtimeMode,
-          interactionMode: "plan",
-          ...(row.approvalPolicy === undefined ? {} : { approvalPolicy: row.approvalPolicy }),
-        },
-      });
-      yield* h.startTurn("Investigate before implementing.");
-      assert.equal(h.claude.latestOptions()?.permissionMode, "plan");
-
-      const perm = yield* h.claude
-        .requestToolPermission({
-          toolName: row.toolName,
-          toolInput: row.toolInput,
-          toolUseID: "tool-plan-write",
-        })
-        .pipe(Effect.forkScoped);
-      const first = yield* Effect.raceFirst(
-        h.harness.awaitRequest().pipe(Effect.map((req) => ({ type: "request", req }) as const)),
-        Fiber.join(perm).pipe(Effect.map((result) => ({ type: "decision", result }) as const)),
-      );
-      if (row.approvalPolicy === "never") {
-        assert.equal(first.type, "decision");
-        if (first.type === "decision") assert.equal(first.result?.behavior, "deny");
-        return;
-      }
-      assert.equal(first.type, "request");
-      if (first.type !== "request") return;
-      assert.equal(first.req.kind, row.kind);
-      yield* h.runtime.respondToRuntimeRequest({
-        requestId: first.req.id,
-        decision: row.decision!,
-      });
-      const result = yield* Fiber.join(perm);
-      assert.equal(result?.behavior, row.behavior);
-      if (result?.behavior === "allow") {
-        assert.deepEqual(result.updatedInput, row.toolInput);
-        assert.equal(result.toolUseID, "tool-plan-write");
-      }
-    }).pipe(Effect.provide(layerAdapterTest)),
-  );
-
   it.effect(
     "returns approval feedback to requesting tool (incl. subagent) without sending a parent prompt",
     () =>
       Effect.gen(function* () {
-        const h = yield* makeClaudeHarness({ runtimePolicy: { interactionMode: "plan" } });
+        const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "approval-required" } });
         yield* h.startTurn("Investigate.");
         const parentPerm = yield* h.claude
           .requestToolPermission({
@@ -5903,7 +5808,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     });
 
   it.effect(
-    "preserves typed TodoWrite, ExitPlanMode, and TaskCreate/TaskUpdate plans across turns and subagents",
+    "preserves typed TodoWrite and TaskCreate/TaskUpdate plans across turns and subagents",
     () =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
@@ -5922,21 +5827,12 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         yield* h.finishTurn("Todo recorded.");
 
         yield* h.startTurn("Finish the plan.");
-        const planMarkdown = "# Ready to implement\n\n1. Ship it.";
-        yield* h.claude.requestToolPermission({
-          toolName: "ExitPlanMode",
-          toolInput: { plan: planMarkdown },
-          toolUseID: "tool-exit-plan-1",
-        });
         yield* h.claude.emitAll([
-          F.assistantToolUse([
-            {
-              id: "tool-todo-2",
-              name: "TodoWrite",
-              input: { todos: [{ content: "Inspect", status: "completed" }] },
-            },
-            { id: "tool-exit-plan-1", name: "ExitPlanMode", input: { plan: planMarkdown } },
-          ]),
+          F.assistantToolUse({
+            id: "tool-todo-2",
+            name: "TodoWrite",
+            input: { todos: [{ content: "Inspect", status: "completed" }] },
+          }),
           F.assistantToolUse(
             {
               id: "tool-subagent-todo",
@@ -5945,10 +5841,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
             },
             { parentToolUseId: "tool-parent-agent" },
           ),
-          F.toolResult([
-            { toolUseId: "tool-todo-2", content: "ok" },
-            { toolUseId: "tool-exit-plan-1", content: "ok" },
-          ]),
+          F.toolResult({ toolUseId: "tool-todo-2", content: "ok" }),
           F.assistantToolUse({
             id: "tool-todo-3",
             name: "TodoWrite",
@@ -5956,10 +5849,9 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           }),
           F.toolResult({ toolUseId: "tool-todo-3", content: "ok" }),
         ]);
-        yield* h.finishTurn("Plan captured.");
+        yield* h.finishTurn("Todo updated.");
 
         const todoItems = h.harness.turnItems().filter((i) => i.type === "todo_list");
-        const proposedItems = h.harness.turnItems().filter((i) => i.type === "proposed_plan");
         assert.lengthOf(todoItems, 3);
         assert.deepEqual(todoItems[1]?.steps, [
           { id: "todo-0", text: "Inspect", status: "completed" },
@@ -5967,11 +5859,6 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         assert.deepEqual(todoItems[2]?.steps, [
           { id: "todo-0", text: "Implement", status: "pending" },
         ]);
-        assert.lengthOf(proposedItems, 1);
-        assert.equal(
-          proposedItems[0]?.type === "proposed_plan" && proposedItems[0].markdown,
-          planMarkdown,
-        );
         assert.deepEqual(h.claude.permissionModeWrites(), ["bypassPermissions"]);
 
         // TaskCreate + TaskUpdate + subagent shared task list (ignoring failed/cancelled updates)

@@ -302,7 +302,6 @@ it.layer(layerTest)("CodexDriver", (it) => {
             modelSelection: { instanceId, model: "gpt-5.4" },
             runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
               runtimeMode: "full-access",
-              interactionMode: "default",
               cwd: serverConfig.stateDir,
             }),
           })
@@ -518,7 +517,6 @@ it.layer(layerTest)("CodexDriver", (it) => {
           modelSelection: { instanceId: instance.instanceId, model: "gpt-5.4" },
           runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode: "full-access",
-            interactionMode: "default",
             cwd: tempDir,
           }),
         })

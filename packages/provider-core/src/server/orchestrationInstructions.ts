@@ -1,4 +1,3 @@
-import type { ProviderInteractionMode } from "@supaterm/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 
 const THEME_ROUTING = `- A user who asks by name to restyle Supaterm itself means the app they run: \`supaterm_theme_read\`, then \`supaterm_theme_set\`. One who says they are working on Supaterm's source, or on a project's own styles, wants a file edit.
@@ -80,33 +79,23 @@ const SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS =
 // its tools, so they need the terminal transport other harnesses never use.
 const SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS = `ACP fallback: if the Supaterm tools are absent and \`SUPATERM_ACP_MCP_NODE\` is present, call them through the terminal: \`ELECTRON_RUN_AS_NODE=1 "$SUPATERM_ACP_MCP_NODE" \${SUPATERM_ACP_MCP_ENTRYPOINT:+"$SUPATERM_ACP_MCP_ENTRYPOINT"} acp-mcp-call orchestrator_capabilities '{}'\` (\`SUPATERM_ACP_MCP_ENTRYPOINT\` is unset for a standalone executable). Delegate with \`acp-mcp-call delegate_task '{"task":"...","target":{"providerInstanceId":"...","model":"..."},"mode":"async","clientRequestId":"..."}'\`. On Windows, run \`SUPATERM_ACP_MCP_CALL\` instead and pipe the JSON to stdin, as in PowerShell \`'{}' | & $env:SUPATERM_ACP_MCP_CALL orchestrator_capabilities -\`, writing non-ASCII characters as \`\\uXXXX\` escapes.`;
 
-const SUPATERM_ACP_DEFAULT_MODE_INSTRUCTIONS = `## Supaterm interaction mode: Default
-
-Prefer making reasonable assumptions and carrying out the user's request. Ask a concise question only when a missing user decision would materially change the result. Treat this mode as active until Supaterm supplies a different interaction-mode instruction.`;
-
-const SUPATERM_ACP_PLAN_MODE_INSTRUCTIONS = `## Supaterm interaction mode: Plan
-
-Investigate with read-only actions and do not edit files or otherwise execute the implementation. Resolve discoverable facts before asking questions. When the requirements are decision complete, return a concrete implementation plan and do not start implementing it. Treat this mode as active until Supaterm supplies a different interaction-mode instruction.`;
-
 export interface SupatermAcpInstructionState {
-  readonly interactionMode: ProviderInteractionMode;
   readonly hasSupatermMcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
-/** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
+/** ACP lacks system/developer fields; inject context on first prompt and tool changes. */
 export function supatermAcpPromptWithInstructions(input: {
   readonly prompt: string;
   readonly state: SupatermAcpInstructionState;
   readonly previousState?: SupatermAcpInstructionState;
 }): string {
   // Native slash commands must remain at the start of the prompt.
-  if (input.prompt.trimStart().startsWith("/")) return input.prompt;
+  if (input.prompt.trimStart().startsWith("/") || !input.state.hasSupatermMcp) return input.prompt;
   if (
-    input.previousState?.interactionMode === input.state.interactionMode &&
-    input.previousState.hasSupatermMcp === input.state.hasSupatermMcp &&
+    input.previousState?.hasSupatermMcp === true &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
     input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
     input.previousState.toolExposure === input.state.toolExposure
@@ -114,20 +103,13 @@ export function supatermAcpPromptWithInstructions(input: {
     return input.prompt;
   }
   const instructions = [
-    input.state.interactionMode === "plan"
-      ? SUPATERM_ACP_PLAN_MODE_INSTRUCTIONS
-      : SUPATERM_ACP_DEFAULT_MODE_INSTRUCTIONS,
-    ...(input.state.hasSupatermMcp
-      ? [
-          ...(input.state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-          ...(input.state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
-          SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(input.state.toolExposure === "deferred-proxy"
-            ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
-          SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
-        ]
+    ...(input.state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+    ...(input.state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
+    SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
+    ...(input.state.toolExposure === "deferred-proxy"
+      ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
       : []),
+    SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
   ];
   return `<supaterm_instructions>\n${instructions.join("\n\n")}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }

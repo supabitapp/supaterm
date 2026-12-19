@@ -166,7 +166,6 @@ const PiProviderCapabilities = {
     streamsAssistantText: true,
     streamsReasoning: true,
     streamsToolOutput: true,
-    streamsPlanText: false,
     emitsMessageCompleted: true,
   },
   tools: {
@@ -189,7 +188,6 @@ const PiProviderCapabilities = {
   planning: {
     emitsPlanUpdated: false,
     emitsTodoList: false,
-    emitsProposedPlan: false,
     supportsStructuredQuestions: true,
     planDeltasHaveItemIds: false,
   },
@@ -546,8 +544,6 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
     openSession: Effect.fn("PiAdapter.openSession")(function* (
       input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     ) {
-      if (input.runtimePolicy.interactionMode === "plan")
-        return yield* protocolError("Pi does not support dedicated Plan mode");
       const scope = yield* Effect.scope;
       const cwd = input.runtimePolicy.cwd ?? host.paths.cwd;
       const mcpSession = yield* mcpSessions.read(input.threadId);
@@ -4276,8 +4272,6 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
         startTurn: Effect.fn("PiAdapter.startTurn")(
           function* (turnInput) {
-            if (turnInput.runtimePolicy.interactionMode === "plan")
-              return yield* protocolError("Pi does not support dedicated Plan mode");
             if (registrationInProgress)
               return yield* protocolError("Cannot start a Pi turn during registration");
             if (rollbackBarrier !== null)

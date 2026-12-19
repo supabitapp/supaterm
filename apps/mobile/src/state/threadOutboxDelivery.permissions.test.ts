@@ -23,7 +23,6 @@ const state = vi.hoisted(() => ({
   start: vi.fn(),
   metadata: vi.fn(),
   runtime: vi.fn(),
-  interaction: vi.fn(),
   prepare: vi.fn(),
   checkout: vi.fn(),
   // Delivery runs commands as Effects; tests steer them with the settled results the mocks return.
@@ -52,7 +51,6 @@ const state = vi.hoisted(() => ({
     id: "thread",
     modelSelection: { instanceId: "codex", model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     session: null,
   },
   config: {
@@ -105,7 +103,6 @@ vi.mock("./threads", async () => {
       startTurn: state.command(Effect, state.start),
       updateMetadata: state.command(Effect, state.metadata),
       setRuntimeMode: state.command(Effect, state.runtime),
-      setInteractionMode: state.command(Effect, state.interaction),
     },
     environmentThreadShells: { threadShellsAtom: state.threadShells },
     threadFamilies: {
@@ -269,13 +266,7 @@ beforeEach(() => {
   appAtomRegistry.set(state.manager.queuedMessagesByThreadKeyAtom, {});
   appAtomRegistry.set(dispatchingQueuedMessageIdsAtom, {});
   appAtomRegistry.set(editingQueuedMessageIdsAtom, {});
-  for (const command of [
-    state.start,
-    state.metadata,
-    state.runtime,
-    state.interaction,
-    state.checkout,
-  ]) {
+  for (const command of [state.start, state.metadata, state.runtime, state.checkout]) {
     command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   }
   state.start.mockResolvedValue(AsyncResult.success({}));

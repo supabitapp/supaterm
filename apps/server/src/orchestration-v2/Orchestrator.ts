@@ -84,7 +84,6 @@ import {
   orchestrationV2RunWorkStartedAt,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  ProviderInteractionMode,
   isRuntimeModeAbove,
   managedRuntimeModeCeilingMessage,
   resolveProviderInstanceEnabled,
@@ -202,7 +201,6 @@ import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import {
   DispatchModeLimit,
-  exceededDispatchModeLimit,
   narrowToCeiling,
   type RuntimeModeCeiling,
   runtimeModeCeilingRefusal,
@@ -377,13 +375,11 @@ export class OrchestratorThreadAboveModeLimitError extends Schema.TaggedError<Or
   {
     commandId: CommandId,
     threadId: ThreadId,
-    mode: Schema.Literals(["runtime", "interaction"]),
     runtimeMode: RuntimeMode,
-    interactionMode: ProviderInteractionMode,
   },
 ) {
   override get message(): string {
-    return `Thread ${this.threadId} now runs in ${this.runtimeMode}/${this.interactionMode} mode, above what this caller may change.`;
+    return `Thread ${this.threadId} now runs in ${this.runtimeMode} mode, above what this caller may change.`;
   }
 }
 
@@ -793,7 +789,6 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.workspace.move":
     case "thread.project.adopt-folder":
     case "thread.runtime-mode.set":
-    case "thread.interaction-mode.set":
     case "thread.model-selection.set":
     case "provider-session.detach":
     case "message.dispatch":
@@ -4571,7 +4566,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       providerInstanceId: command.modelSelection.instanceId,
       modelSelection: command.modelSelection,
       runtimeMode: command.runtimeMode,
-      interactionMode: command.interactionMode,
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
@@ -4858,7 +4852,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.title.regeneration.complete"
           | "thread.side-chat.promote"
           | "thread.runtime-mode.set"
-          | "thread.interaction-mode.set"
           | "thread.model-selection.set"
           | "provider.switch";
       }
@@ -6196,8 +6189,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           const { sideChat: _sideChat, ...lineage } = thread.lineage;
           return { ...thread, lineage, sideChatPromotedAt: now, updatedAt: now };
         }
-        case "thread.interaction-mode.set":
-          return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
         case "thread.model-selection.set":
         case "provider.switch":
           return {
@@ -6299,8 +6290,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.issue-synced" as const;
         case "thread.runtime-mode.set":
           return "thread.runtime-mode-updated" as const;
-        case "thread.interaction-mode.set":
-          return "thread.interaction-mode-updated" as const;
         case "thread.model-selection.set":
           return thread.providerInstanceId === command.modelSelection.instanceId
             ? ("thread.model-selection-updated" as const)
@@ -6729,40 +6718,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   ) =>
     attempts.find((attempt) => attempt.id === run?.activeAttemptId)?.startedModes ?? {
       runtimeMode: "full-access" as const,
-      interactionMode: "default" as const,
     };
 
   // A parked steer is delivered later by the server, without the caller's limit, into a turn
   // whose modes are not recorded yet. Only a caller allowed any turn may park or rewrite one.
   const limitForbidsParkedSteer = Effect.gen(function* () {
     const limit = yield* DispatchModeLimit;
-    return (
-      limit !== undefined &&
-      exceededDispatchModeLimit(limit, {
-        runtimeMode: "full-access",
-        interactionMode: "default",
-      }) !== undefined
-    );
+    return limit !== undefined && isRuntimeModeAbove("full-access", limit.runtimeMode);
   });
 
   const refuseAboveDispatchModeLimit = Effect.fn("orchestrationV2.dispatch.refuseAboveModeLimit")(
     function* (
       command: OrchestrationV2ServerCommand,
       threadId: ThreadId,
-      modes: {
-        readonly runtimeMode: RuntimeMode;
-        readonly interactionMode: ProviderInteractionMode;
-      },
+      modes: { readonly runtimeMode: RuntimeMode },
     ) {
       const limit = narrowToCeiling(yield* DispatchModeLimit, runtimeModeCeiling);
-      const exceeded = limit === undefined ? undefined : exceededDispatchModeLimit(limit, modes);
-      if (limit === undefined || exceeded === undefined) return;
-      const refusal = {
-        threadId,
-        mode: exceeded,
-        runtimeMode: modes.runtimeMode,
-        interactionMode: modes.interactionMode,
-      };
+      if (limit === undefined || !isRuntimeModeAbove(modes.runtimeMode, limit.runtimeMode)) return;
+      const refusal = { threadId, runtimeMode: modes.runtimeMode };
       if (limit.refused !== undefined) yield* Ref.set(limit.refused, refusal);
       return yield* new OrchestratorThreadAboveModeLimitError({
         commandId: command.commandId,
@@ -8845,56 +8818,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : delegatedCompletion === undefined
           ? command.text
           : delegatedCompletionWakeDetail(delegatedCompletion.taskIds, projection.subagents);
-    const sourcePlanProjection =
-      command.sourcePlanRef === undefined
-        ? null
-        : yield* getProjectionWithPendingEvents(command.sourcePlanRef.threadId, events);
-    const sourcePlanArtifact =
-      command.sourcePlanRef === undefined
-        ? undefined
-        : yield* projectionStore
-            .getPlan(command.sourcePlanRef.threadId, command.sourcePlanRef.planId)
-            .pipe(mapDispatchError(command));
-    const sourcePlan = sourcePlanArtifact?.kind === "proposed_plan" ? sourcePlanArtifact : null;
-    if (command.sourcePlanRef !== undefined && sourcePlan === null) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: `Proposed plan ${command.sourcePlanRef.planId} does not exist on thread ${command.sourcePlanRef.threadId}.`,
-      });
-    }
-    if (
-      sourcePlanProjection !== null &&
-      sourcePlanProjection.thread.projectId !== projection.thread.projectId
-    ) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: `Proposed plan ${command.sourcePlanRef?.planId} belongs to a different project.`,
-      });
-    }
-    if (sourcePlan !== null && sourcePlan.status !== "active") {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: `Proposed plan ${sourcePlan.id} is not active.`,
-      });
-    }
-    const completeSourcePlan = (occurredAt: DateTime.Utc) =>
-      sourcePlan === null
-        ? Effect.void
-        : emit(
-            events,
-            command,
-          )({
-            type: "plan.updated",
-            threadId: sourcePlan.threadId,
-            ...(sourcePlan.runId === null ? {} : { runId: sourcePlan.runId }),
-            nodeId: sourcePlan.nodeId,
-            occurredAt,
-            payload: { ...sourcePlan, status: "completed" },
-          });
-
     let steerWhenReadyRunId: RunId | undefined;
     if (dispatchMode.type === "steer_active") {
       const targetRunId = dispatchMode.targetRunId;
@@ -9229,7 +9152,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         completedAt: null,
         checkpointId: null,
         contextHandoffId: null,
-        ...(command.sourcePlanRef === undefined ? {} : { sourcePlanRef: command.sourcePlanRef }),
         ...(command.restartContinuationOfRunId === undefined
           ? {}
           : { restartContinuationOfRunId: command.restartContinuationOfRunId }),
@@ -9338,7 +9260,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         }
       }
-      yield* completeSourcePlan(now);
       yield* emitEvent({
         type: "run-attempt.created",
         threadId: command.threadId,
@@ -9648,7 +9569,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         completedAt: null,
         checkpointId: null,
         contextHandoffId: legacyImportHandoff?.id ?? null,
-        ...(command.sourcePlanRef === undefined ? {} : { sourcePlanRef: command.sourcePlanRef }),
         ...(command.restartContinuationOfRunId === undefined
           ? {}
           : { restartContinuationOfRunId: command.restartContinuationOfRunId }),
@@ -9805,7 +9725,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: run,
       });
-      yield* completeSourcePlan(now);
       const supersededForkTransfer = supersedesForkTransfer
         ? pendingForkTransferForThread(projection)
         : undefined;
@@ -10511,7 +10430,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         mergeBackHandoff?.id ??
         legacyImportRecoveryHandoff?.id ??
         null,
-      ...(command.sourcePlanRef === undefined ? {} : { sourcePlanRef: command.sourcePlanRef }),
       ...(command.restartContinuationOfRunId === undefined
         ? {}
         : { restartContinuationOfRunId: command.restartContinuationOfRunId }),
@@ -10894,7 +10812,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: run,
     });
-    yield* completeSourcePlan(now);
     yield* emitEvent({
       type: "run-attempt.created",
       threadId: command.threadId,
@@ -11126,7 +11043,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           creationSource: command.creationSource,
         }),
         runtimeMode: command.runtimeMode,
-        interactionMode: command.interactionMode,
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
       const task: OrchestrationV2Subagent = {
@@ -18507,7 +18423,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.side-chat.promote":
       case "thread.workspace.move":
       case "thread.runtime-mode.set":
-      case "thread.interaction-mode.set":
       case "thread.model-selection.set":
       case "provider.switch":
         yield* dispatchThreadMutation(command, events, effects);

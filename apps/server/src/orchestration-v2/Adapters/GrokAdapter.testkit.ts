@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";
 
 import * as TestProviderHost from "@supaterm/provider-testing/TestProviderHost";
@@ -42,7 +41,6 @@ function layerGrokProviderAdapterRegistryReplay(
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const hostPlatform = yield* HostProcess.Platform;
       const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
       const replayGate = options.replayGate;
       const replayDir = yield* fileSystem
@@ -58,7 +56,6 @@ function layerGrokProviderAdapterRegistryReplay(
         instanceId: GROK_DEFAULT_INSTANCE_ID,
         settings: DEFAULT_GROK_SETTINGS,
         environment: {},
-        hostPlatform,
         selfInvocation: yield* resolveSelfInvocation(),
         makeRuntime: (runtimeInput) =>
           makeAcpReplayRuntime({

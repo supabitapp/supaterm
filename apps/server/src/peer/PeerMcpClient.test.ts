@@ -105,13 +105,13 @@ const probeThrough = Effect.fn(function* (
     environmentId: box.environmentId,
     tool: "probe",
     arguments: {},
-    limits: { runtimeMode: "approval-required", interactionMode: "plan" },
+    limits: { runtimeMode: "approval-required" },
     success: Result,
   });
 });
 
 const probeResult = JSON.stringify({
-  result: { content: [{ type: "text", text: '{"modes":"approval-required/plan"}' }] },
+  result: { content: [{ type: "text", text: '{"modes":"approval-required"}' }] },
 });
 
 it.effect("reuses an initialized session before its first call finishes", () =>
@@ -122,7 +122,7 @@ it.effect("reuses an initialized session before its first call finishes", () =>
       const modes = McpInvocationContext.McpInvocationContext.pipe(
         Effect.map((scope) => {
           const ceiling = McpInvocationContext.clientModeCeiling(scope.client);
-          return { modes: `${ceiling.runtimeMode}/${ceiling.interactionMode}` };
+          return { modes: ceiling.runtimeMode };
         }),
       );
       const handlers = McpToolAccess.toLayer(toolkit, {
@@ -147,7 +147,7 @@ it.effect("reuses an initialized session before its first call finishes", () =>
           environmentId: box.environmentId,
           tool: "hold",
           arguments: {},
-          limits: { runtimeMode: "full-access", interactionMode: "default" },
+          limits: { runtimeMode: "full-access" },
           success: Result,
         })
         .pipe(Effect.forkScoped);
@@ -158,14 +158,14 @@ it.effect("reuses an initialized session before its first call finishes", () =>
           environmentId: box.environmentId,
           tool: "probe",
           arguments: {},
-          limits: { runtimeMode: "approval-required", interactionMode: "plan" },
+          limits: { runtimeMode: "approval-required" },
           success: Result,
         }),
-      ).toEqual({ modes: "approval-required/plan" });
+      ).toEqual({ modes: "approval-required" });
       // One tool POST; no second initialize or initialized notification.
       expect((yield* Ref.get(b.bearers)).length - before).toBe(1);
       yield* Deferred.succeed(release, undefined);
-      expect(yield* Fiber.join(held)).toEqual({ modes: "auto/default" });
+      expect(yield* Fiber.join(held)).toEqual({ modes: "auto" });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -190,7 +190,7 @@ it.effect("keeps the expiry the peer answers with, so a used link outlives its f
         environmentId: box.environmentId,
         tool: "probe",
         arguments: {},
-        limits: { runtimeMode: "full-access", interactionMode: "default" },
+        limits: { runtimeMode: "full-access" },
         success: Result,
       });
       const storedExpiry = links
@@ -242,7 +242,7 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
               : index >= 5
                 ? JSON.stringify({
                     result: {
-                      content: [{ type: "text", text: '{"modes":"approval-required/plan"}' }],
+                      content: [{ type: "text", text: '{"modes":"approval-required"}' }],
                     },
                   })
                 : "",
@@ -268,7 +268,7 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
         Effect.sync(() => expiries.push(DateTime.formatIso(expiresAt))),
     });
     for (let call = 0; call < 2; call++) {
-      expect(yield* probe).toEqual({ modes: "approval-required/plan" });
+      expect(yield* probe).toEqual({ modes: "approval-required" });
     }
     // An answer with neither a result nor an error is the link's problem, not the call's.
     const empty = yield* probe.pipe(Effect.flip);
@@ -326,7 +326,7 @@ it.effect("bounds the session handshake, not a tool call that waits longer", () 
     yield* Queue.takeN(arrived, 3);
     yield* TestClock.adjust(Duration.minutes(1));
     yield* Deferred.succeed(answer, undefined);
-    expect(yield* Fiber.join(waiting)).toEqual({ modes: "approval-required/plan" });
+    expect(yield* Fiber.join(waiting)).toEqual({ modes: "approval-required" });
   }),
 );
 

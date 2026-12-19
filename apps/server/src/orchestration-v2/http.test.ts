@@ -93,7 +93,6 @@ const thread = Schema.decodeSync(OrchestrationV2AppThread)({
   providerInstanceId: "codex",
   modelSelection: { instanceId: "codex", model: "gpt-5.4" },
   runtimeMode: "full-access",
-  interactionMode: "default",
   branch: null,
   worktreePath: null,
   activeProviderThreadId: null,

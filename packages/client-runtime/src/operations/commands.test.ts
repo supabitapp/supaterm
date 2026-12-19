@@ -316,7 +316,6 @@ describe("V2 environment commands", () => {
           attachments: [],
         },
         runtimeMode: "full-access",
-        interactionMode: "default",
         titleSeed: "Continue here",
         bootstrap: {
           createThread: {
@@ -324,7 +323,6 @@ describe("V2 environment commands", () => {
             title: "Thread",
             modelSelection: v2Projection.thread.modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: "feature",
             worktreePath: "/workspace/project-worktrees/feature",
             createdAt: "2026-06-20T00:00:00.000Z",
@@ -371,7 +369,6 @@ describe("V2 environment commands", () => {
             attachments: [],
           },
           runtimeMode: "full-access",
-          interactionMode: "default",
           titleSeed: mode,
           dispatchMode: mode,
         }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
@@ -406,7 +403,6 @@ describe("V2 environment commands", () => {
             attachments: [],
           },
           runtimeMode: "full-access",
-          interactionMode: "default",
           dispatchMode: "start",
         }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 
@@ -421,7 +417,6 @@ describe("V2 environment commands", () => {
             attachments: [],
           },
           runtimeMode: "full-access",
-          interactionMode: "default",
           dispatchMode: "start",
         }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 
@@ -435,7 +430,6 @@ describe("V2 environment commands", () => {
             attachments: [],
           },
           runtimeMode: "full-access",
-          interactionMode: "default",
           dispatchMode: "start",
         }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 
@@ -511,7 +505,6 @@ describe("V2 environment commands", () => {
           attachments: [],
         },
         runtimeMode: "full-access",
-        interactionMode: "default",
       }).pipe(
         Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         Effect.forkChild,
@@ -565,7 +558,6 @@ describe("V2 environment commands", () => {
           attachments: [],
         },
         runtimeMode: "full-access",
-        interactionMode: "default",
       }).pipe(
         Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         Effect.exit,
@@ -608,7 +600,6 @@ describe("V2 environment commands", () => {
           attachments: [],
         },
         runtimeMode: "full-access",
-        interactionMode: "default",
       }).pipe(
         Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         Effect.flip,
@@ -657,7 +648,6 @@ describe("V2 environment commands", () => {
               attachments: [],
             },
             runtimeMode: "full-access",
-            interactionMode: "default",
             resendAfterSocketLoss,
           }).pipe(
             Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
@@ -700,14 +690,12 @@ describe("V2 environment commands", () => {
             attachments: [],
           },
           runtimeMode: "full-access",
-          interactionMode: "default",
           bootstrap: {
             createThread: {
               projectId: ProjectId.make("project-1"),
               title: "Thread",
               modelSelection: v2Projection.thread.modelSelection,
               runtimeMode: "full-access",
-              interactionMode: "default",
               branch: null,
               worktreePath: null,
               createdAt: "2026-06-20T00:00:00.000Z",
@@ -1355,7 +1343,6 @@ describe("V2 environment commands", () => {
                   streamsAssistantText: false,
                   streamsReasoning: false,
                   streamsToolOutput: false,
-                  streamsPlanText: false,
                   emitsMessageCompleted: false,
                 },
                 tools: {
@@ -1378,7 +1365,6 @@ describe("V2 environment commands", () => {
                 planning: {
                   emitsPlanUpdated: false,
                   emitsTodoList: false,
-                  emitsProposedPlan: false,
                   supportsStructuredQuestions: false,
                   planDeltasHaveItemIds: false,
                 },
@@ -1505,7 +1491,6 @@ describe("V2 environment commands", () => {
           },
           modelSelection: v2Projection.thread.modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           bootstrap: {
             existingThread: {
               projectId: v2Projection.thread.projectId,
@@ -1528,7 +1513,6 @@ describe("V2 environment commands", () => {
             attachments: [],
           },
           runtimeMode: "full-access",
-          interactionMode: "default",
           bootstrap: {
             prepareWorktree: {
               projectCwd: "/workspace/project",

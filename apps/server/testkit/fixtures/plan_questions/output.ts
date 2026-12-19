@@ -18,7 +18,7 @@ import {
   projectionFor,
 } from "../shared.ts";
 
-function assertPlanQuestionsOutputBase(
+export function assertPlanQuestionsOutput(
   result: OrchestratorV2ScenarioResult,
   transcript: ProviderReplayTranscript,
 ) {
@@ -35,31 +35,7 @@ function assertPlanQuestionsOutputBase(
   assertTurnItemTypes(projection, ["user_message", "user_input_request", "assistant_message"]);
   assertUserMessagesInclude(projection, [PLAN_QUESTIONS_PROMPT]);
   assertAssistantTextIncludes(projection, "plan questions fixture complete");
-}
-
-function assertPlanQuestionId(
-  result: OrchestratorV2ScenarioResult,
-  transcript: ProviderReplayTranscript,
-  questionId: string,
-) {
-  const projection = projectionFor(result, transcript.scenario);
   const requestItem = projection.turnItems.find((item) => item.type === "user_input_request");
   assert.isDefined(requestItem);
-  assert.equal(requestItem?.questions[0]?.id, questionId);
-}
-
-export function assertPlanQuestionsOutput(
-  result: OrchestratorV2ScenarioResult,
-  transcript: ProviderReplayTranscript,
-) {
-  assertPlanQuestionsOutputBase(result, transcript);
-  assertPlanQuestionId(result, transcript, "schema_vs_ui_flexibility");
-}
-
-export function assertCodexPlanQuestionsOutput(
-  result: OrchestratorV2ScenarioResult,
-  transcript: ProviderReplayTranscript,
-) {
-  assertPlanQuestionsOutputBase(result, transcript);
-  assertPlanQuestionId(result, transcript, "schema_preference");
+  assert.equal(requestItem?.questions[0]?.id, "schema_vs_ui_flexibility");
 }

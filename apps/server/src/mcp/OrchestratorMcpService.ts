@@ -52,7 +52,6 @@ import {
   type OrchestratorMcpThreadTimelineItem,
   type OrchestratorMcpThreadWaitInput,
   type OrchestratorMcpThreadWaitResult,
-  type ProviderInteractionMode,
   ProviderDriverKind,
   type ProviderOptionDescriptor,
   type ProviderOptionSelection,
@@ -145,12 +144,7 @@ import {
 } from "./McpInvocationContext.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
-import {
-  refuseAgentModePick,
-  resolveInteractionMode,
-  resolveRuntimeMode,
-  taskPrompt,
-} from "./delegatedTaskModes.ts";
+import { refuseAgentModePick, resolveRuntimeMode, taskPrompt } from "./delegatedTaskModes.ts";
 import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -1127,7 +1121,6 @@ function listItemFromShell(
     providerInstanceId: shell.modelSelection.instanceId,
     model: shell.modelSelection.model,
     runtimeMode: shell.runtimeMode,
-    interactionMode: shell.interactionMode,
     linkedPullRequest: shell.linkedPullRequest ?? null,
     ...threadPullRequests(shell.pullRequests),
     ...threadDone(shell),
@@ -1200,7 +1193,6 @@ function threadDetail(
     providerInstanceId: projection.thread.modelSelection.instanceId,
     model: projection.thread.modelSelection.model,
     runtimeMode: projection.thread.runtimeMode,
-    interactionMode: projection.thread.interactionMode,
     linkedPullRequest: projection.thread.linkedPullRequest ?? null,
     ...threadDetailPullRequests(projection.thread.pullRequests, firstPage),
     titleRegeneration:
@@ -1290,8 +1282,6 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
     case "assistant_message":
     case "reasoning":
       return item.text;
-    case "proposed_plan":
-      return item.markdown;
     case "todo_list":
       return [item.explanation, ...item.steps.map((step) => `[${step.status}] ${step.text}`)]
         .filter((line): line is string => line !== undefined)
@@ -1606,13 +1596,7 @@ const make = Effect.gen(function* () {
       } as const;
     }
     const parent = yield* loadCallerRecords(scope.thread.threadId, fields);
-    return {
-      parent,
-      limits: {
-        runtimeMode: parent.thread.runtimeMode,
-        interactionMode: parent.thread.interactionMode,
-      },
-    } as const;
+    return { parent, limits: { runtimeMode: parent.thread.runtimeMode } } as const;
   });
 
   const loadThreadCaller = Effect.fn("OrchestratorMcpService.loadThreadCaller")(function* (
@@ -2587,7 +2571,7 @@ const make = Effect.gen(function* () {
 
   const scheduledTaskRunModes = Effect.fn("OrchestratorMcpService.scheduledTaskRunModes")(
     function* (task: ScheduledTask) {
-      const modes = [{ runtimeMode: task.runtimeMode, interactionMode: task.interactionMode }];
+      const modes = [{ runtimeMode: task.runtimeMode }];
       if (task.threadId === null) return modes;
       const bound = yield* threadManagement
         .getThreadShell(task.threadId)
@@ -2598,16 +2582,9 @@ const make = Effect.gen(function* () {
 
   const requireScheduledTaskWithinLimits = Effect.fn(
     "OrchestratorMcpService.requireScheduledTaskWithinLimits",
-  )(function* (
-    task: ScheduledTask,
-    limits: {
-      readonly runtimeMode: RuntimeMode;
-      readonly interactionMode: ProviderInteractionMode;
-    },
-  ) {
+  )(function* (task: ScheduledTask, limits: { readonly runtimeMode: RuntimeMode }) {
     for (const modes of yield* scheduledTaskRunModes(task)) {
       yield* resolveRuntimeMode(limits.runtimeMode, modes.runtimeMode);
-      yield* resolveInteractionMode(limits.interactionMode, modes.interactionMode);
     }
   });
 
@@ -2618,10 +2595,7 @@ const make = Effect.gen(function* () {
    */
   const loadScheduledTask = Effect.fn("OrchestratorMcpService.loadScheduledTask")(function* (
     scheduledTaskId: ScheduledTask["id"],
-    limits: {
-      readonly runtimeMode: RuntimeMode;
-      readonly interactionMode: ProviderInteractionMode;
-    },
+    limits: { readonly runtimeMode: RuntimeMode },
   ): Effect.fn.Return<ScheduledTask, OrchestratorMcpFailure> {
     const { tasks } = yield* scheduledTasks
       .list()
@@ -2685,7 +2659,6 @@ const make = Effect.gen(function* () {
         workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId),
         modelSelection,
         runtimeMode: limits.runtimeMode,
-        interactionMode: limits.interactionMode,
         ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
         createdBy: "agent",
         creationSource: "mcp",
@@ -2808,7 +2781,6 @@ const make = Effect.gen(function* () {
           ...(input.sendMode === undefined ? {} : { sendMode: input.sendMode }),
           modelSelection: existing.modelSelection,
           runtimeMode: existing.runtimeMode,
-          interactionMode: existing.interactionMode,
           createdBy: existing.createdBy,
           creationSource: existing.creationSource,
         };
@@ -3159,7 +3131,6 @@ const make = Effect.gen(function* () {
               ?.optionDescriptors,
           ) ?? [],
         runtimeMode: limits.runtimeMode,
-        interactionMode: limits.interactionMode,
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
           const constraints = providerConstraints(
@@ -3275,10 +3246,6 @@ const make = Effect.gen(function* () {
         input.runtimeMode,
         target,
       );
-      const interactionMode = yield* resolveInteractionMode(
-        parent.thread.interactionMode,
-        input.interactionMode,
-      );
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
       if (
         input.isolation === "worktree" &&
@@ -3367,7 +3334,6 @@ const make = Effect.gen(function* () {
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
               runtimeMode,
-              interactionMode,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
               completionWake: input.mode === "wait" ? "settled_only" : "always",
             })
@@ -3445,10 +3411,6 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(threadManagementFailure));
         if (shell !== null && shell.deletedAt === null) {
           yield* resolveRuntimeMode(parentProjection.thread.runtimeMode, shell.runtimeMode);
-          yield* resolveInteractionMode(
-            parentProjection.thread.interactionMode,
-            shell.interactionMode,
-          );
         }
         const childThreadIds = yield* threadManagement
           .listAppOwnedChildThreadIds(threadId)
@@ -3552,7 +3514,6 @@ const make = Effect.gen(function* () {
       const stopWithinLimit = stopChild.pipe(
         Effect.provideService(DispatchModeLimit, {
           runtimeMode: parentProjection.thread.runtimeMode,
-          interactionMode: parentProjection.thread.interactionMode,
           refused,
         }),
         Effect.catch((error) =>
@@ -3561,10 +3522,8 @@ const make = Effect.gen(function* () {
               refusal === undefined
                 ? error
                 : failure(
-                    refusal.mode === "runtime"
-                      ? "runtime_mode_escalation_denied"
-                      : "interaction_mode_escalation_denied",
-                    `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this thread's; its user changed it while the task was being cancelled.`,
+                    "runtime_mode_escalation_denied",
+                    `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode} mode, above this thread's; its user changed it while the task was being cancelled.`,
                   ),
             ),
           ),
@@ -3690,10 +3649,6 @@ const make = Effect.gen(function* () {
                 request.runtimeMode,
                 target,
               );
-              const interactionMode = yield* resolveInteractionMode(
-                parent.thread.interactionMode,
-                request.interactionMode,
-              );
               yield* assertTargetEnabledForProject(parent, commandId, target);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
@@ -3726,7 +3681,6 @@ const make = Effect.gen(function* () {
                   ...(request.title?.trim() ? { titleRenamed: true } : {}),
                   modelSelection: target.modelSelection,
                   runtimeMode,
-                  interactionMode,
                   branch: parent.thread.branch,
                   worktreePath: parent.thread.worktreePath,
                   ...(parent.thread.toolOverrides === undefined
@@ -3775,7 +3729,6 @@ const make = Effect.gen(function* () {
                   .pipe(
                     Effect.provideService(DispatchModeLimit, {
                       runtimeMode: currentParent.runtimeMode,
-                      interactionMode: currentParent.interactionMode,
                       refused,
                     }),
                     Effect.mapError((error) =>
@@ -3792,10 +3745,8 @@ const make = Effect.gen(function* () {
                           refusal === undefined
                             ? error
                             : failure(
-                                refusal.mode === "runtime"
-                                  ? "runtime_mode_escalation_denied"
-                                  : "interaction_mode_escalation_denied",
-                                `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this thread's.`,
+                                "runtime_mode_escalation_denied",
+                                `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode} mode, above this thread's.`,
                               ),
                         ),
                       ),
@@ -4250,10 +4201,8 @@ const make = Effect.gen(function* () {
                 ? stopFailed(error)
                 : Effect.fail(
                     failure(
-                      refusal.mode === "runtime"
-                        ? "runtime_mode_escalation_denied"
-                        : "interaction_mode_escalation_denied",
-                      `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this caller's.`,
+                      "runtime_mode_escalation_denied",
+                      `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode} mode, above this caller's.`,
                     ),
                   ),
             ),

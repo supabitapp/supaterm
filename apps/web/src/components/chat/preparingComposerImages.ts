@@ -205,8 +205,7 @@ function composerSendSettingsChanged(
   return (
     modelsChanged ||
     (before?.activeProvider ?? null) !== (after?.activeProvider ?? null) ||
-    (before?.runtimeMode ?? null) !== (after?.runtimeMode ?? null) ||
-    (before?.interactionMode ?? null) !== (after?.interactionMode ?? null)
+    (before?.runtimeMode ?? null) !== (after?.runtimeMode ?? null)
   );
 }
 

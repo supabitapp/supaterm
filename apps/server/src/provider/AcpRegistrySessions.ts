@@ -225,7 +225,6 @@ const make = Effect.gen(function* () {
           title: input.title ?? "Imported ACP session",
           modelSelection: { instanceId: input.instanceId, model },
           runtimeMode: "approval-required",
-          interactionMode: "default",
           workspaceStrategy: { type: "root" },
           importedNativeThread: {
             ref: {

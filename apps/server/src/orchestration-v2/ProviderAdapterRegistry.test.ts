@@ -82,7 +82,7 @@ const openOn = Effect.fn("openOn")(function* (instance: ProviderInstance) {
       threadId: ThreadId.make("gated-thread"),
       providerSessionId: ProviderSessionId.make("gated-session"),
       modelSelection: { instanceId: instance.instanceId, model: "test-model" },
-      runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: "/workspace" },
+      runtimePolicy: { runtimeMode: "full-access", cwd: "/workspace" },
     })
     .pipe(Effect.exit);
 });
@@ -133,7 +133,6 @@ it.effect(
           modelSelection: { instanceId: personalId, model: "test-model" },
           runtimePolicy: {
             runtimeMode: "full-access",
-            interactionMode: "default",
             cwd: "/workspace",
           },
         })

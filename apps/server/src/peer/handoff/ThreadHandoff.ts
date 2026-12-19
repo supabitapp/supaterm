@@ -702,7 +702,6 @@ const make = Effect.gen(function* () {
         title: thread.title,
         modelSelection: thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
-        interactionMode: thread.interactionMode,
         messages: yield* conversation(threadId, subagentReports(subagents, extras)),
         continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
@@ -756,8 +755,7 @@ const make = Effect.gen(function* () {
         isRemoteFailure(cause) &&
         (cause.code === "capability_denied" ||
           cause.code === "invalid_request" ||
-          cause.code === "runtime_mode_escalation_denied" ||
-          cause.code === "interaction_mode_escalation_denied");
+          cause.code === "runtime_mode_escalation_denied");
       if (uncertain && !destinationRefused) return yield* result.failure;
       yield* failMove(threadId, "departing", {
         state: "failed",

@@ -33,7 +33,6 @@ describe("fx permission prompts", () => {
       fxPermissionDisposition(
         ProviderAdapterRuntimePolicy.make({
           runtimeMode: "auto",
-          interactionMode: "default",
           cwd: "/work",
         }),
         editRequest,
@@ -45,7 +44,6 @@ describe("fx permission prompts", () => {
   it("answers Full access prompts itself unless an explicit policy confines them", () => {
     const fullAccess = {
       runtimeMode: "full-access",
-      interactionMode: "default",
       cwd: "/work",
     } as const;
     assert.equal(

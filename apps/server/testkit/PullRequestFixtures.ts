@@ -23,7 +23,6 @@ export interface PullRequestTestThread {
   readonly title: string;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly pullRequests: ReadonlyArray<ThreadPullRequestLink>;
@@ -46,7 +45,6 @@ export function v2PullRequestThread(thread: PullRequestTestThread): Orchestratio
     providerInstanceId: thread.modelSelection.instanceId,
     modelSelection: thread.modelSelection,
     runtimeMode: thread.runtimeMode,
-    interactionMode: thread.interactionMode,
     branch: thread.branch,
     worktreePath: thread.worktreePath,
     pullRequests: thread.pullRequests,
@@ -69,7 +67,6 @@ export function v2PullRequestThread(thread: PullRequestTestThread): Orchestratio
     latestUserMessageAt: thread.latestUserMessageAt
       ? DateTime.makeUnsafe(thread.latestUserMessageAt)
       : null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     createdAt: DateTime.makeUnsafe(thread.createdAt),

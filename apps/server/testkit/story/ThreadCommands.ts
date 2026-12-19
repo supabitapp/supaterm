@@ -11,7 +11,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type ProjectId,
   type ProviderApprovalDecision,
-  type ProviderInteractionMode,
   type ProviderUserInputAnswers,
   type RunId,
   type ScheduledTaskId,
@@ -149,7 +148,6 @@ export const Thread = {
       readonly title?: string;
       readonly modelSelection?: ModelSelection;
       readonly runtimeMode?: RuntimeMode;
-      readonly interactionMode?: ProviderInteractionMode;
       readonly branch?: string;
       readonly worktreePath?: string;
     } = {},
@@ -166,7 +164,6 @@ export const Thread = {
         title: options.title ?? tid,
         modelSelection: options.modelSelection ?? ctx.defaultModel,
         runtimeMode: options.runtimeMode ?? "full-access",
-        interactionMode: options.interactionMode ?? "default",
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
         createdBy: "user",
@@ -548,7 +545,6 @@ export const Thread = {
           task,
           modelSelection: ctx.defaultModel,
           runtimeMode: "full-access" as const,
-          interactionMode: "default" as const,
           completionWake: options.completionWake ?? "always",
           createdBy: "agent" as const,
           creationSource: "mcp" as const,

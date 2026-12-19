@@ -15,6 +15,7 @@ import {
   isDelegatedAppThread,
   isRemoteTask,
   isListedThreadLineage,
+  isRuntimeModeAbove,
   isOrchestrationV2WorkActive,
   MessageId,
   type OrchestrationV2ProjectedTurnItem,
@@ -80,7 +81,7 @@ import { projectedRowEncodedBytes } from "./threadHistoryPaging.ts";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
-import { DispatchModeLimit, exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
+import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import { projectTurnItemForDetail } from "./WireProjection.ts";
 import { contextBoundaryOrdinal } from "./contextBoundary.ts";
 import {
@@ -1593,15 +1594,14 @@ const make = Effect.gen(function* () {
             { stopRunIds: [] },
           );
           const limit = yield* DispatchModeLimit;
-          const exceeded =
-            limit === undefined ? undefined : exceededDispatchModeLimit(limit, records.thread);
-          if (limit !== undefined && exceeded !== undefined) {
+          if (
+            limit !== undefined &&
+            isRuntimeModeAbove(records.thread.runtimeMode, limit.runtimeMode)
+          ) {
             if (limit.refused !== undefined) {
               yield* Ref.set(limit.refused, {
                 threadId: input.threadId,
                 runtimeMode: records.thread.runtimeMode,
-                interactionMode: records.thread.interactionMode,
-                mode: exceeded,
               });
             }
             return yield* new OrchestrationV2ForceStopThreadError({ threadId: input.threadId });
@@ -1793,15 +1793,14 @@ const make = Effect.gen(function* () {
       // running above its own modes. Checked under the thread lock, where the
       // thread's user cannot raise the modes between this read and the stop.
       const limit = yield* DispatchModeLimit;
-      const exceeded =
-        limit === undefined ? undefined : exceededDispatchModeLimit(limit, records.thread);
-      if (limit !== undefined && exceeded !== undefined) {
+      if (
+        limit !== undefined &&
+        isRuntimeModeAbove(records.thread.runtimeMode, limit.runtimeMode)
+      ) {
         if (limit.refused !== undefined) {
           yield* Ref.set(limit.refused, {
             threadId: input.threadId,
             runtimeMode: records.thread.runtimeMode,
-            interactionMode: records.thread.interactionMode,
-            mode: exceeded,
           });
         }
         return yield* new OrchestrationV2StopWorkflowError({ ...input, reason: "unavailable" });

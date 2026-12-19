@@ -71,7 +71,6 @@ const createThread = (tid: ThreadId) =>
       title: tid,
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",

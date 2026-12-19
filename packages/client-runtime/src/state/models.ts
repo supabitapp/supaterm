@@ -16,7 +16,6 @@ import {
   type OrchestrationV2ProviderFailureClass,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type PlanId,
   type ProjectId,
   type ProviderDriverKind,
   type ProviderInstanceId,
@@ -107,10 +106,6 @@ export interface ThreadRunSummary {
     readonly instanceId: ProviderInstanceId;
     readonly driver: ProviderDriverKind;
   };
-  readonly sourcePlanRef?: {
-    readonly threadId: ThreadId;
-    readonly planId: PlanId;
-  };
 }
 
 export interface ThreadRuntimeSummary {
@@ -178,7 +173,6 @@ export interface EnvironmentThreadShell {
   readonly providerInstanceId: ProviderInstanceId;
   readonly modelSelection: OrchestrationV2ThreadShell["modelSelection"];
   readonly runtimeMode: OrchestrationV2ThreadShell["runtimeMode"];
-  readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly lineage: OrchestrationV2ThreadShell["lineage"];
@@ -199,7 +193,6 @@ export interface EnvironmentThreadShell {
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
   readonly pendingSubagentRequest?: PendingSubagentRequest | null;
-  readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: ReadonlyArray<
     NonNullable<OrchestrationV2ThreadShell["pendingBackgroundTasks"]>[number]
   >;
@@ -340,7 +333,6 @@ export function presentThreadShell(
     providerInstanceId: thread.providerInstanceId,
     modelSelection: thread.modelSelection,
     runtimeMode: thread.runtimeMode,
-    interactionMode: thread.interactionMode,
     branch: thread.branch,
     worktreePath: thread.worktreePath,
     pullRequests,
@@ -373,7 +365,6 @@ export function presentThreadShell(
     hasPendingUserInput: thread.pendingRuntimeRequest?.kind === "user_input" || waitsOnUserAction,
     pendingUserInputAt,
     pendingSubagentRequest,
-    hasActionableProposedPlan: thread.hasActionableProposedPlan,
     pendingBackgroundTasks: thread.pendingBackgroundTasks ?? [],
     runningSubagentCount:
       thread.runningSubagentCount ??

@@ -22,7 +22,6 @@ import {
   type ProviderApprovalDecision,
   type ProviderApprovalOption,
   type ProviderInstanceId,
-  type ProviderInteractionMode,
   type ProviderDriverKind,
   type ProviderRequestKind,
   type ProviderThreadId,
@@ -353,8 +352,6 @@ export interface AcpAdapterExtensionContext {
     },
     EffectAcpErrors.AcpError
   >;
-  readonly captureProposedPlan: (input: { readonly planMarkdown: string }) => Effect.Effect<void>;
-  readonly lastProposedPlanMarkdown: Effect.Effect<string | undefined>;
 }
 
 /**
@@ -793,7 +790,6 @@ export interface AcpAdapterFlavor {
   readonly isProvisionalSubagentTool?: (toolCall: AcpToolCallState) => boolean;
   readonly normalizeToolCall?: (toolCall: AcpToolCallState) => AcpToolCallState;
   readonly isCancelledToolCall?: (payload: unknown) => boolean;
-  readonly extractProposedPlanMarkdown?: (toolCall: AcpToolCallState) => string | undefined;
   readonly extractBackgroundTaskId?: (toolCall: AcpToolCallState) => string | undefined;
   /** Distinguishes commands from monitors when lifecycle notifications omit their kind. */
   readonly isBackgroundCommandTool?: (toolCall: AcpToolCallState) => boolean;
@@ -1089,7 +1085,6 @@ export const AcpProviderCapabilities = {
     streamsAssistantText: true,
     streamsReasoning: true,
     streamsToolOutput: true,
-    streamsPlanText: false,
     emitsMessageCompleted: true,
   },
   tools: {
@@ -1112,7 +1107,6 @@ export const AcpProviderCapabilities = {
   planning: {
     emitsPlanUpdated: true,
     emitsTodoList: true,
-    emitsProposedPlan: false,
     supportsStructuredQuestions: true,
     planDeltasHaveItemIds: false,
   },
@@ -1912,12 +1906,6 @@ function completedAtForStatus(status: ProjectedToolStatus, now: DateTime.Utc): D
   return status === "completed" || status === "failed" || status === "interrupted" ? now : null;
 }
 
-// Copilot advertises URL ids such as `https://agentclientprotocol.com/protocol/session-modes#plan`.
-function isAcpPlanModeId(id: string): boolean {
-  const name = id.slice(id.lastIndexOf("#") + 1);
-  return name === "plan" || name === "architect";
-}
-
 function selectPermissionOptionId(
   request: EffectAcpSchema.RequestPermissionRequest,
   decision: Exclude<ProviderApprovalDecision, "cancel">,
@@ -2027,11 +2015,6 @@ interface ActiveTextStream {
   current: ActiveTextSegment | null;
   nextSegment: number;
   readonly closedNamedSegments: Map<string, ActiveTextSegment>;
-}
-
-interface AcpNativeBuildConfiguration {
-  readonly modeId?: string;
-  readonly configOptions: ReadonlyArray<{ readonly id: string; readonly value: string }>;
 }
 
 export interface AcpPromptSteerBoundary {
@@ -3054,7 +3037,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const providerThreadByNativeSessionId = yield* Ref.make(
           new Map<string, OrchestrationV2ProviderThread>(),
         );
-        const nativeBuildConfigurationBySessionId = new Map<string, AcpNativeBuildConfiguration>();
         const plansBySessionId = new Map<string, ActiveAcpTurn["plans"]>();
         const initialSessionActivationFailure = yield* Ref.make<{
           readonly sessionId: string;
@@ -3120,7 +3102,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           yield* resetPublishedCatalogKey;
         });
         const activeSelection = yield* Ref.make<ModelSelection | null>(null);
-        const activeInteractionMode = yield* Ref.make<ProviderInteractionMode | null>(null);
         // Mode values configureSession left the agent in; a later difference is the agent's own change.
         const configuredModes = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
         const readModes = Effect.gen(function* () {
@@ -4121,114 +4102,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               (yield* resolveItemOrdinal(context, `terminal-failure:${context.providerTurnId}`)),
           };
           yield* emitProviderRetry(context, "running");
-        });
-
-        const lastCapturedProposedPlan = yield* Ref.make<{
-          readonly nativeTurnId: string;
-          readonly markdown: string;
-          readonly planId: OrchestrationV2PlanArtifact["id"];
-        } | null>(null);
-        const captureProposedPlan = Effect.fnUntraced(function* (input: {
-          readonly planMarkdown: string;
-        }) {
-          const context = yield* Ref.get(activeTurn);
-          if (context === null) return;
-          const markdown = input.planMarkdown.trim();
-          if (markdown.length === 0) return;
-          const previous = yield* Ref.get(lastCapturedProposedPlan);
-          if (
-            previous !== null &&
-            previous.nativeTurnId === context.nativeTurnId &&
-            previous.markdown === markdown
-          ) {
-            return;
-          }
-          const nativeItemId = `${context.nativeTurnId}:proposed-plan`;
-          const planId =
-            previous !== null && previous.nativeTurnId === context.nativeTurnId
-              ? previous.planId
-              : yield* idAllocator.allocate
-                  .plan({
-                    threadId: context.input.threadId,
-                    runId: context.input.runId,
-                    driver,
-                  })
-                  .pipe(Effect.orDie);
-          yield* Ref.set(lastCapturedProposedPlan, {
-            nativeTurnId: context.nativeTurnId,
-            markdown,
-            planId,
-          });
-          const now = yield* DateTime.now;
-          const nodeId = idAllocator.derive.nodeFromProviderItem({ driver, nativeItemId });
-          const turnItemId = idAllocator.derive.turnItemFromProviderItem({ driver, nativeItemId });
-          const ordinal = yield* resolveItemOrdinal(context, nativeItemId);
-          const nativeItemRef = { driver, nativeId: nativeItemId, strength: "weak" as const };
-          yield* emitProviderEvent({
-            type: "node.updated",
-            driver,
-            node: {
-              id: nodeId,
-              threadId: context.input.threadId,
-              runId: context.input.runId,
-              parentNodeId: context.input.rootNodeId,
-              rootNodeId: context.input.rootNodeId,
-              kind: "plan",
-              status: "completed",
-              countsForRun: false,
-              providerThreadId: context.input.providerThread.id,
-              providerTurnId: context.providerTurnId,
-              nativeItemRef,
-              runtimeRequestId: null,
-              checkpointScopeId: null,
-              startedAt: context.startedAt,
-              completedAt: now,
-            },
-          });
-          yield* emitProviderEvent({
-            type: "plan.updated",
-            driver,
-            plan: {
-              id: planId,
-              threadId: context.input.threadId,
-              runId: context.input.runId,
-              nodeId,
-              kind: "proposed_plan",
-              status: "completed",
-              markdown,
-            },
-          });
-          yield* emitProviderEvent({
-            type: "turn_item.updated",
-            driver,
-            turnItem: {
-              id: turnItemId,
-              threadId: context.input.threadId,
-              runId: context.input.runId,
-              nodeId,
-              providerThreadId: context.input.providerThread.id,
-              providerTurnId: context.providerTurnId,
-              nativeItemRef,
-              parentItemId: null,
-              ordinal,
-              status: "completed",
-              title: null,
-              startedAt: context.startedAt,
-              completedAt: now,
-              updatedAt: now,
-              type: "proposed_plan",
-              planId,
-              markdown,
-              streaming: false,
-            },
-          });
-        });
-        const lastProposedPlanMarkdown = Effect.gen(function* () {
-          const context = yield* Ref.get(activeTurn);
-          const previous = yield* Ref.get(lastCapturedProposedPlan);
-          return context !== null && previous?.nativeTurnId === context.nativeTurnId
-            ? previous.markdown
-            : undefined;
         });
 
         const rememberSnapshotMessage = (message: OrchestrationV2ConversationMessage) =>
@@ -7385,7 +7258,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (update.kind === "removed") {
             if (planState.latest === null) return;
             plan = { ...planState.latest, status: "superseded" };
-          } else if (update.kind === "items") {
+          } else {
             // A cancelled entry is not outstanding work, and plan steps have no
             // cancelled status, so drop it rather than show it as pending.
             const steps: ReadonlyArray<OrchestrationV2PlanStep> = update.plan.flatMap(
@@ -7414,24 +7287,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               steps,
               ...(update.explanation == null ? {} : { explanation: update.explanation }),
             };
-          } else {
-            const markdown =
-              update.kind === "markdown"
-                ? update.markdown
-                : update.kind === "file"
-                  ? `Plan file: ${update.uri}`
-                  : `[Unsupported ACP plan content: ${update.contentType}]`;
-            plan = {
-              ...base,
-              status: "active",
-              kind: "proposed_plan",
-              markdown,
-            };
           }
           planState.latest = plan;
           plans.set(update.nativePlanId, planState);
           const completed = plan.status === "completed" || plan.status === "superseded";
-          const nodeKind = plan.kind === "todo_list" ? "todo_list" : "plan";
           yield* emitProviderEvent({
             type: "node.updated",
             driver,
@@ -7441,7 +7300,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               runId: origin.runId,
               parentNodeId: origin.rootNodeId,
               rootNodeId: origin.rootNodeId,
-              kind: nodeKind,
+              kind: "todo_list",
               status: completed ? "completed" : "running",
               countsForRun: false,
               providerThreadId: origin.providerThreadId,
@@ -7472,19 +7331,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               startedAt: planState.startedAt,
               completedAt: completed ? now : null,
               updatedAt: now,
-              ...(plan.kind === "todo_list"
-                ? {
-                    type: "todo_list" as const,
-                    planId,
-                    steps: plan.steps,
-                    ...(plan.explanation === undefined ? {} : { explanation: plan.explanation }),
-                  }
-                : {
-                    type: "proposed_plan" as const,
-                    planId,
-                    markdown: plan.markdown,
-                    streaming: !completed,
-                  }),
+              type: "todo_list",
+              planId,
+              steps: plan.steps,
+              ...(plan.explanation === undefined ? {} : { explanation: plan.explanation }),
             },
           });
         });
@@ -7850,10 +7700,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             for (const event of parseSessionUpdateEvent(notification).events) {
               if (event._tag !== "ToolCallUpdated") continue;
               const toolCall = flavor.normalizeToolCall?.(event.toolCall) ?? event.toolCall;
-              const proposedPlanMarkdown = flavor.extractProposedPlanMarkdown?.(toolCall);
-              if (proposedPlanMarkdown !== undefined && proposedPlanMarkdown.length > 0) {
-                yield* captureProposedPlan({ planMarkdown: proposedPlanMarkdown });
-              }
               const toolTaskId = flavor.extractBackgroundTaskId?.(toolCall);
               if (
                 toolTaskId !== undefined &&
@@ -9710,7 +9556,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const adoptLateSessionSetup = Effect.fnUntraced(function* (
           targetRuntime: AcpSessionRuntime.AcpSessionRuntime["Service"],
           result: AcpSessionRuntime.AcpSessionRuntimeStartResult,
-          provisionalBuildSnapshot: AcpNativeBuildConfiguration | undefined,
         ) {
           const current = yield* Ref.get(activeSessionSetup);
           if (current === null || current.sessionId !== result.sessionId) {
@@ -9721,16 +9566,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           // The selection was configured against the provisional setup's
           // options, so the next turn re-applies it against the real ones.
           yield* Ref.set(activeSelection, null);
-          yield* Ref.set(activeInteractionMode, null);
-          // A build snapshot saved before the adoption was seen holds the
-          // provisional state; one saved by a deferred openSession
-          // configuration already read the adopted options and stays.
-          if (
-            provisionalBuildSnapshot !== undefined &&
-            nativeBuildConfigurationBySessionId.get(result.sessionId) === provisionalBuildSnapshot
-          ) {
-            nativeBuildConfigurationBySessionId.delete(result.sessionId);
-          }
           yield* refreshModelSwitchCapability;
           yield* publishSessionConfiguration(targetRuntime);
         });
@@ -9757,11 +9592,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     ? refreshModelSwitchCapability
                     : event._tag === "SessionSetupAdopted"
                       ? Effect.suspend(() => {
-                          const adopt = adoptLateSessionSetup(
-                            targetRuntime,
-                            event.result,
-                            nativeBuildConfigurationBySessionId.get(event.result.sessionId),
-                          );
+                          const adopt = adoptLateSessionSetup(targetRuntime, event.result);
                           if (lateSessionSetup.openSessionConfigured) return adopt;
                           lateSessionSetup.pending = adopt;
                           return Effect.void;
@@ -10154,8 +9985,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   Effect.asVoid,
                 ),
               requestUserInput,
-              captureProposedPlan,
-              lastProposedPlanMarkdown,
               finishSubagent: (notice) =>
                 runRuntimeCallbackAtGeneration(
                   handlerGeneration,
@@ -10499,7 +10328,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             yield* Ref.set(resumedSessionAwaitingFirstPrompt, null);
             yield* setActiveSessionSetup(candidate);
             yield* Ref.set(activeSelection, null);
-            yield* Ref.set(activeInteractionMode, null);
             yield* Ref.set(promptInstructionStates, new Map());
             yield* Ref.set(promptRuntimeInstructions, new Map());
             yield* Ref.set(deliveredAppContext, new Map());
@@ -10898,78 +10726,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           ) {
             yield* runtime.setMode(modeSelection.value);
           }
-          const effectiveModeState = yield* runtime.getModeState;
-          const effectiveConfigOptions = yield* runtime.getConfigOptions;
-          const planSensitiveOptions = effectiveConfigOptions.filter(
-            (
-              option,
-            ): option is Extract<
-              EffectAcpSchema.SessionConfigOption,
-              { readonly type: "select" }
-            > =>
-              option.type === "select" &&
-              (option.category === "mode" || option.category === "collaboration_mode"),
-          );
-          if (runtimePolicy.interactionMode === "plan") {
-            if (!nativeBuildConfigurationBySessionId.has(startResult.sessionId)) {
-              nativeBuildConfigurationBySessionId.set(startResult.sessionId, {
-                ...(effectiveModeState === undefined
-                  ? {}
-                  : { modeId: effectiveModeState.currentModeId }),
-                configOptions: planSensitiveOptions.map((option) => ({
-                  id: option.id,
-                  value: option.currentValue,
-                })),
-              });
-            }
-            const planMode = effectiveModeState?.availableModes.find((mode) =>
-              isAcpPlanModeId(mode.id),
-            );
-            if (planMode !== undefined && effectiveModeState?.currentModeId !== planMode.id) {
-              yield* runtime.setMode(planMode.id);
-            }
-            for (const option of planSensitiveOptions) {
-              const choices = option.options.flatMap((entry) =>
-                "value" in entry ? [entry.value] : entry.options.map((choice) => choice.value),
-              );
-              const requested = choices.find(isAcpPlanModeId);
-              if (requested !== undefined && option.currentValue !== requested) {
-                yield* runtime.setConfigOption(option.id, requested);
-              }
-            }
-          } else {
-            const nativeBuild = nativeBuildConfigurationBySessionId.get(startResult.sessionId);
-            if (nativeBuild !== undefined) {
-              if (
-                policyMode === undefined &&
-                nativeBuild.modeId !== undefined &&
-                effectiveModeState?.currentModeId !== nativeBuild.modeId &&
-                effectiveModeState?.availableModes.some(
-                  (mode) => mode.id === nativeBuild.modeId,
-                ) === true
-              ) {
-                yield* runtime.setMode(nativeBuild.modeId);
-              }
-              for (const saved of nativeBuild.configOptions) {
-                const option = effectiveConfigOptions.find(
-                  (candidate) => candidate.type === "select" && candidate.id === saved.id,
-                );
-                if (
-                  option === undefined ||
-                  option.type !== "select" ||
-                  (policyMode !== undefined && option.category === "mode")
-                )
-                  continue;
-                const choices = option.options.flatMap((entry) =>
-                  "value" in entry ? [entry.value] : entry.options.map((choice) => choice.value),
-                );
-                if (option.currentValue !== saved.value && choices.includes(saved.value)) {
-                  yield* runtime.setConfigOption(option.id, saved.value);
-                }
-              }
-              nativeBuildConfigurationBySessionId.delete(startResult.sessionId);
-            }
-          }
           yield* validateModelSelection(modelSelection);
           yield* Ref.set(configuredModes, yield* readModes);
           yield* Ref.set(configuredRuntimeMode, runtimePolicy.runtimeMode);
@@ -10983,7 +10739,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           started.sessionId !== input.initialNativeThreadId ? unsetOptionDefaults : [],
         );
         yield* Ref.set(activeSelection, input.modelSelection);
-        yield* Ref.set(activeInteractionMode, input.runtimePolicy.interactionMode);
         const createdAt = yield* DateTime.now;
         let providerSession: OrchestrationV2ProviderSession = {
           id: input.providerSessionId,
@@ -12046,7 +11801,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const mcpSession = yield* mcpSessions.read(turnInput.threadId);
           const toolExposure = mcpToolExposureMode(flavor.deferMcpTools);
           const instructionState = {
-            interactionMode: turnInput.runtimePolicy.interactionMode,
             hasSupatermMcp: mcpSession !== undefined,
             hasDeviceTools: mcpSession?.capabilities?.has("device") === true,
             hasBrowserTools: mcpSession?.capabilities?.has("preview") === true,
@@ -12150,7 +11904,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           yield* Ref.set(activeSessionSetup, null);
           yield* resetPublishedCatalogKey;
           yield* Ref.set(activeSelection, null);
-          yield* Ref.set(activeInteractionMode, null);
           // A failed prompt may have been dropped, so the fresh runtime sends Supaterm's notes again.
           yield* Ref.set(promptInstructionStates, new Map());
           yield* Ref.set(promptRuntimeInstructions, new Map());
@@ -12560,14 +12313,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 turnInput.runtimePolicy,
               ).pipe(Effect.onError(() => Ref.set(activeSessionId, null)));
               yield* Ref.set(activeSelection, turnInput.modelSelection);
-              yield* Ref.set(activeInteractionMode, turnInput.runtimePolicy.interactionMode);
             } else {
               const configuredSelection = yield* Ref.get(activeSelection);
-              const configuredInteractionMode = yield* Ref.get(activeInteractionMode);
               if (
                 configuredSelection === null ||
                 !modelSelectionsEqual(configuredSelection, turnInput.modelSelection) ||
-                configuredInteractionMode !== turnInput.runtimePolicy.interactionMode ||
                 (yield* Ref.get(configuredRuntimeMode)) !== turnInput.runtimePolicy.runtimeMode
               ) {
                 const currentSessionSetup = yield* Ref.get(activeSessionSetup);
@@ -12583,7 +12333,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   turnInput.runtimePolicy,
                 );
                 yield* Ref.set(activeSelection, turnInput.modelSelection);
-                yield* Ref.set(activeInteractionMode, turnInput.runtimePolicy.interactionMode);
               }
             }
             // Checked after activation: a loaded session advertises its own commands.
@@ -13614,7 +13363,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       Effect.onError(() => Ref.set(activeSessionId, null)),
                     );
                     yield* Ref.set(activeSelection, nextSelection);
-                    yield* Ref.set(activeInteractionMode, nextRuntimePolicy.interactionMode);
                   }
                   const now = yield* DateTime.now;
                   return {
@@ -14262,7 +14010,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     yield* Ref.set(loadingSessionId, null);
                     yield* setActiveSessionSetup(activated);
                     yield* Ref.set(activeSelection, null);
-                    yield* Ref.set(activeInteractionMode, null);
                   }
                   const state = yield* Ref.get(snapshot);
                   const messages = state.order.flatMap((key) => {
@@ -14398,7 +14145,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   yield* Ref.set(activeSessionId, forked.sessionId);
                   yield* setActiveSessionSetup(forked);
                   yield* Ref.set(activeSelection, null);
-                  yield* Ref.set(activeInteractionMode, null);
                   itemIdentityVersion = 2;
                   const now = yield* DateTime.now;
                   const providerThread = makeProviderThread({

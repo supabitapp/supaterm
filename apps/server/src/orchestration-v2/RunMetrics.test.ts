@@ -131,7 +131,6 @@ describe("EventSink run outcomes", () => {
         providerInstanceId: provider,
         modelSelection: { instanceId: provider, model: "gpt-6.1" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,

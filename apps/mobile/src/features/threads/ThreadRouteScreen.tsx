@@ -32,7 +32,6 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   isProviderNativeSubagentThread,
@@ -844,10 +843,6 @@ function ThreadRouteContent(
     label: "set thread runtime mode",
     reportFailure: false,
   });
-  const setThreadInteractionMode = useAtomCommand(threadEnvironment.setInteractionMode, {
-    label: "set thread interaction mode",
-    reportFailure: false,
-  });
   const loadEarlierHistory = useAtomCommand(threadEnvironment.loadEarlierHistory, {
     label: "load earlier thread history",
     reportFailure: false,
@@ -1284,12 +1279,10 @@ function ThreadRouteContent(
       resumableRunId: composer.resumableRunId,
       queueHeld: composer.queueHeld,
       runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
-      interactionMode: selectedThread.interactionMode,
       modelSelection: composer.modelSelection,
       messageId: MessageId.make(uuidv4()),
       createdAt: new Date().toISOString(),
       setRuntimeMode: setThreadRuntimeMode,
-      setInteractionMode: setThreadInteractionMode,
       startTurn: continueThreadRun,
       resumeQueue: resumeThreadQueue,
     });
@@ -1549,7 +1542,6 @@ function ThreadRouteContent(
           uploadedAttachments: setupMessage.attachments,
           modelSelection: selectedThread.modelSelection,
           runtimeMode: selectedThread.runtimeMode,
-          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
           workspaceMode: "local",
           branch: null,
           worktreePath: null,

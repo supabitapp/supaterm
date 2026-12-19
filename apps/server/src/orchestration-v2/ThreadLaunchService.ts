@@ -18,7 +18,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadLaunchInput,
   type ProviderDriverKind,
-  type ProviderInteractionMode,
   type ThreadGroup,
   type ThreadToolOverrides,
   ProjectId,
@@ -120,7 +119,6 @@ export interface ThreadLaunchInput {
   readonly titleRenamed?: boolean;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   readonly toolOverrides?: ThreadToolOverrides;
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
@@ -403,7 +401,7 @@ const make = Effect.gen(function* () {
     const asker = yield* live(input.askedByAgent.threadId ?? threadId);
     return TaskFolders.projectCommandsForAgent(
       input.linkOrigin,
-      asker ?? { runtimeMode: "approval-required", interactionMode: "default" },
+      asker ?? { runtimeMode: "approval-required" },
       maxRuntimeMode,
     );
   });
@@ -1707,7 +1705,6 @@ const make = Effect.gen(function* () {
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
               modelSelection: input.modelSelection,
               runtimeMode: input.runtimeMode,
-              interactionMode: input.interactionMode,
               branch: initialBranch,
               worktreePath: initialWorktreePath,
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
@@ -1769,10 +1766,7 @@ const make = Effect.gen(function* () {
               // refuses the message under the thread's lock; the user's own clients
               // launch into their own drafts, whatever modes those hold.
               input.createdBy === "agent"
-                ? Effect.provideService(DispatchModeLimit, {
-                    runtimeMode: input.runtimeMode,
-                    interactionMode: input.interactionMode,
-                  })
+                ? Effect.provideService(DispatchModeLimit, { runtimeMode: input.runtimeMode })
                 : (effect) => effect,
               Effect.mapError(mapError(input, "dispatch-message", threadId)),
             );

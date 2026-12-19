@@ -55,7 +55,6 @@ const input = {
   workspaceStrategy: { type: "root" },
   modelSelection: { instanceId: "codex", model: "gpt-5.4" },
   runtimeMode: "full-access",
-  interactionMode: "default",
 };
 
 it.effect.each([
@@ -316,7 +315,6 @@ it.effect.each([
                 providerInstanceId: ProviderInstanceId.make("codex"),
                 modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
                 runtimeMode: "full-access",
-                interactionMode: "default",
                 branch: null,
                 worktreePath,
                 activeProviderThreadId: null,

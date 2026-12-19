@@ -572,10 +572,6 @@
       "types": "./src/markdownListIndentation.ts",
       "import": "./src/markdownListIndentation.ts"
     },
-    "./proposedPlanText": {
-      "types": "./src/proposedPlanText.ts",
-      "import": "./src/proposedPlanText.ts"
-    },
     "./markdownWindowsPaths": {
       "types": "./src/markdownWindowsPaths.ts",
       "import": "./src/markdownWindowsPaths.ts"

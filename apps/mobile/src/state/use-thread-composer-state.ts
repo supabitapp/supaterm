@@ -29,7 +29,6 @@ import { useRef, useState } from "react";
 
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
@@ -636,7 +635,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
           draft.modelSelection ??
           resolveThreadModelSelection(selectedEnvironmentRuntime?.serverConfig, thread),
         runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
         ...(dispatchMode === null ? {} : { dispatchMode }),
         ...(freshContext ? { freshContext: true } : {}),
         createdAt: metadata.createdAt,
@@ -858,7 +856,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       context: draft.context,
       modelSelection,
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(followUpDispatchMode === null ? {} : { dispatchMode: followUpDispatchMode }),
       ...(freshContext ? { freshContext: true } : {}),
       createdAt: metadata.createdAt,
@@ -930,7 +927,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       attachments: [],
       modelSelection,
       runtimeMode: thread.runtimeMode,
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       createdAt: metadata.createdAt,
     });
     return messageId;

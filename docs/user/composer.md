@@ -77,7 +77,7 @@ On mobile, tap the model name to search or filter by provider. Star a model to k
 
 ## Quote an assistant response
 
-- **Web and desktop**: Select text in an assistant message, an expanded proposed plan, or a [page the agent published](./html-renders.md), and choose **Add annotation** in the toolbar next to the selection. Use the pencil on the chip to add or edit a comment; select the chip to jump back to the source.
+- **Web and desktop**: Select text in an assistant message or a [page the agent published](./html-renders.md), and choose **Add annotation** in the toolbar next to the selection. Use the pencil on the chip to add or edit a comment; select the chip to jump back to the source.
 - **Mobile**: Select text in a response, plan, or page and choose **Annotate**, then add an optional comment. Tap the chip to change the comment.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash). If the source changes, the saved quote stays readable.
@@ -95,7 +95,7 @@ On web and desktop, press `ArrowUp` in an empty composer to recall earlier promp
 After a turn completes, the empty composer can show the message you are likely to send next, for providers that support it. Press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it; on mobile, tap the suggestion button beside the composer. A suggestion only fills the draft; it is never sent for you.
 
 - Suggestions are on by default. Turn them off in **Settings → Threads → Suggest next prompt** (**Next prompt suggestions** on mobile). Each environment keeps its own setting.
-- Each suggestion reuses the turn's prompt cache, so it costs little, and predictions never run tools. Codex makes one small extra request after each completed reply. Claude skips the start of a thread and plan mode.
+- Each suggestion reuses the turn's prompt cache, so it costs little, and predictions never run tools. Codex makes one small extra request after each completed reply. Claude skips the start of a thread.
 - No suggestion appears after an error or in a thread another agent delegated.
 
 ## Edit an earlier prompt

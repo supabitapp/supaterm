@@ -8,7 +8,7 @@ import {
   TurnItemId,
 } from "@supaterm/contracts";
 import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
-import { searchableMessageSegments, searchablePlanSegments } from "@supaterm/shared/threadFindText";
+import { searchableMessageSegments } from "@supaterm/shared/threadFindText";
 import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
@@ -76,7 +76,7 @@ interface RenderedSnapshot {
 }
 class TextKey extends Data.Class<{
   text: string;
-  role: "user" | "assistant" | "plan";
+  role: "user" | "assistant";
   streaming: boolean;
   hasContext: boolean;
   cwd: string | undefined;
@@ -91,14 +91,8 @@ function textKey(
   theme: TextKey["theme"],
 ) {
   return new TextKey({
-    text:
-      item.type === "proposed_plan"
-        ? item.markdown
-        : item.type === "user_message" || item.type === "assistant_message"
-          ? item.text
-          : "",
-    role:
-      item.type === "proposed_plan" ? "plan" : item.type === "user_message" ? "user" : "assistant",
+    text: item.type === "user_message" || item.type === "assistant_message" ? item.text : "",
+    role: item.type === "user_message" ? "user" : "assistant",
     streaming: item.type === "assistant_message" && item.streaming,
     hasContext: item.type === "user_message" && item.context !== undefined,
     cwd,
@@ -112,21 +106,21 @@ function parseText(
   windowsDrivePaths: boolean,
   homeDirectory: string,
 ): readonly string[] {
-  return key.role === "plan"
-    ? searchablePlanSegments(key.text, key.cwd, key.theme, windowsDrivePaths, homeDirectory)
-    : (searchableMessageSegments(
-        {
-          role: key.role,
-          text: key.text,
-          streaming: key.streaming,
-          context: key.hasContext ? { version: 1, records: [] } : undefined,
-        },
-        key.cwd,
-        key.skills,
-        key.theme,
-        windowsDrivePaths,
-        homeDirectory,
-      ) ?? []);
+  return (
+    searchableMessageSegments(
+      {
+        role: key.role,
+        text: key.text,
+        streaming: key.streaming,
+        context: key.hasContext ? { version: 1, records: [] } : undefined,
+      },
+      key.cwd,
+      key.skills,
+      key.theme,
+      windowsDrivePaths,
+      homeDirectory,
+    ) ?? []
+  );
 }
 
 function documentFor(row: OrchestrationV2ProjectedTurnItem, count: number): FindDocument {
@@ -450,9 +444,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
       const candidates = index
         .map((row, position) => ({ ...row, position }))
         .filter((row) =>
-          ["user_message", "assistant_message", "proposed_plan", "user_input_request"].includes(
-            row.item.type,
-          ),
+          ["user_message", "assistant_message", "user_input_request"].includes(row.item.type),
         );
       const loadAll = Effect.fnUntraced(function* (rows: readonly FindRow[]) {
         const loaded: FindPayload[] = [];

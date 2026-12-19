@@ -58,7 +58,6 @@ const seedRequest = Effect.fnUntraced(function* (
     title: name,
     modelSelection: { instanceId, model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",

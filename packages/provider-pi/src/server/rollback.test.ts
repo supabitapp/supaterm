@@ -86,7 +86,7 @@ it.effect.each([
       threadId: ThreadId.make("pi-rollback"),
       providerSessionId: ProviderSessionId.make("pi-rollback"),
       model: "default",
-      runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: process.cwd() },
+      runtimePolicy: { runtimeMode: "full-access", cwd: process.cwd() },
     });
     const thread = yield* harness.ensureThread();
     const providerThread = thread.currentProviderThread();

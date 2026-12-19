@@ -132,7 +132,6 @@ import {
   type SourceControlProviderKind,
   type ThreadId,
   type ThreadPinnedMessage,
-  ProviderInteractionMode,
   RuntimeMode,
   isOrchestrationV2RunUnsettled,
 } from "@supaterm/contracts";
@@ -232,7 +231,7 @@ import {
 } from "@supaterm/client-runtime/state/models";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
-import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
+import { type ChatMessage } from "../types";
 import { useTheme } from "../hooks/useTheme";
 import { copyActiveReference } from "../lib/copyThreadReference";
 import { useIsPaneInputOwner, usePaneInputOwner, usePaneScope } from "../chatPanes/paneScope";
@@ -638,9 +637,6 @@ export default function ChatView(props: ChatViewProps) {
   });
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const setThreadRuntimeMode = useOrchestrationCommand(threadEnvironment.setRuntimeMode, {
-    reportFailure: false,
-  });
-  const setThreadInteractionMode = useOrchestrationCommand(threadEnvironment.setInteractionMode, {
     reportFailure: false,
   });
   const createAttachmentAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
@@ -1704,7 +1700,6 @@ export default function ChatView(props: ChatViewProps) {
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
-  const interactionMode = DEFAULT_INTERACTION_MODE;
   const conversationProviderStatus =
     providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
     activeProviderStatus;
@@ -1921,7 +1916,6 @@ export default function ChatView(props: ChatViewProps) {
       : {
           attempts: serverProjection.attempts,
           nodes: serverProjection.nodes,
-          plans: serverProjection.plans,
         }),
   };
   const needsChatViewWorkEntries =
@@ -2274,7 +2268,6 @@ export default function ChatView(props: ChatViewProps) {
           threadId: activeThreadId,
           message: { messageId: newMessageId(), role: "user", text, attachments: [] },
           runtimeMode,
-          interactionMode,
           dispatchMode: "queue",
           createdAt: new Date().toISOString(),
         },
@@ -2545,7 +2538,6 @@ export default function ChatView(props: ChatViewProps) {
     createdAt: string;
     branch?: string;
     runtimeMode: RuntimeMode;
-    interactionMode: ProviderInteractionMode;
   }): Promise<AtomCommandResult<void, unknown>> => {
     if (!serverThread) {
       return AsyncResult.success(undefined);
@@ -2580,23 +2572,6 @@ export default function ChatView(props: ChatViewProps) {
           input: {
             threadId: input.threadId,
             runtimeMode: input.runtimeMode,
-            createdAt: input.createdAt,
-          },
-        }),
-        () => undefined,
-      );
-      if (result._tag === "Failure") {
-        return result;
-      }
-    }
-
-    if (input.interactionMode !== serverThread.interactionMode) {
-      result = mapAtomCommandResult(
-        await setThreadInteractionMode({
-          environmentId,
-          input: {
-            threadId: input.threadId,
-            interactionMode: input.interactionMode,
             createdAt: input.createdAt,
           },
         }),
@@ -3550,7 +3525,6 @@ export default function ChatView(props: ChatViewProps) {
     threadDetailLoading,
     activeEnvironmentUnavailable,
     runtimeMode,
-    interactionMode,
     localCheckoutBranchMismatch,
     composerRef,
     persistThreadSettingsForNextTurn,

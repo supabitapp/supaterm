@@ -2121,7 +2121,6 @@ function renderFeedEntry(
     | "dispatchingMessageId"
     | "onEditPendingMessage"
     | "threadId"
-    | "workspaceRoot"
     | "worktreeSetup"
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
@@ -2984,7 +2983,6 @@ function renderFeedEntry(
       activities={entry.activities}
       continuesWorkLog={entry.continuesWorkLog}
       environmentId={props.environmentId}
-      workspaceRoot={props.workspaceRoot}
       anchorKey={entry.id}
       copiedRowId={props.copiedRowId}
       expandedRows={props.expandedWorkRows}
@@ -4971,7 +4969,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             contentWidth,
             threadTitle: props.threadTitle,
             skills: props.skills,
-            workspaceRoot: props.workspaceRoot,
             workflowOpening,
             pins: props.pins,
           })}

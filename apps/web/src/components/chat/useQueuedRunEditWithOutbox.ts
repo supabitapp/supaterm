@@ -87,7 +87,6 @@ export function useQueuedRunEditWithOutbox(input: Parameters<typeof useQueuedRun
           ...payload.input,
           modelSelection: sendContext.selectedModelSelection,
           runtimeMode: send.runtimeMode,
-          interactionMode: sendContext.interactionMode,
         },
       });
     });

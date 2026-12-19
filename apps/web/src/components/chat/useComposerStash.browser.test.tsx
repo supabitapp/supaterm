@@ -70,7 +70,6 @@ function stashInput(
       modelSelectionByProvider: {},
       activeProvider: null,
       runtimeMode: null,
-      interactionMode: null,
     },
     promptRef,
     composerImagesRef: { current: [] },

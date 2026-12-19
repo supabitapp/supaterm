@@ -652,12 +652,10 @@ function serializeCursorRecordingError(cause: unknown): unknown {
 
 function recordingRuntimePolicy(input: {
   readonly cwd: string;
-  readonly interactionMode: "default" | "plan";
   readonly override?: Pick<RuntimePolicyV2Override, "approvalPolicy" | "sandboxPolicy">;
 }): ProviderAdapter.ProviderAdapterRuntimePolicy {
   return {
     runtimeMode: "full-access",
-    interactionMode: input.interactionMode,
     cwd: input.cwd,
     approvalPolicy: input.override?.approvalPolicy ?? "never",
     sandboxPolicy: input.override?.sandboxPolicy ?? {
@@ -686,7 +684,6 @@ interface CursorReplayRecordingInput {
   readonly modelSelection: ModelSelection;
   readonly cwd: string;
   readonly transcriptCwd?: string;
-  readonly interactionMode?: "default" | "plan";
   readonly runtimePolicyOverride?: Pick<
     RuntimePolicyV2Override,
     "approvalPolicy" | "sandboxPolicy"
@@ -728,14 +725,12 @@ export const recordCursorAgentSdkReplayTranscript = Effect.fn(
   }
 
   const entries: Array<ProviderReplayEntry> = [];
-  const interactionMode = input.interactionMode ?? "default";
   const threadId = ThreadId.make("thread:cursor-replay");
   const options = makeCursorAgentOptions({
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
     modelSelection: input.modelSelection,
     runtimePolicy: recordingRuntimePolicy({
       cwd: input.cwd,
-      interactionMode,
       ...(input.runtimePolicyOverride === undefined
         ? {}
         : { override: input.runtimePolicyOverride }),
@@ -745,7 +740,7 @@ export const recordCursorAgentSdkReplayTranscript = Effect.fn(
   });
   const sendOptions = {
     model: cursorSdkModelSelection(input.modelSelection),
-    mode: interactionMode === "plan" ? "plan" : "agent",
+    mode: "agent",
   } as const;
   // Agents search parent directories too; normalize the recording host's temp layout.
   const replacements: ReadonlyArray<readonly [string, string]> = [

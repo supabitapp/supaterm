@@ -257,7 +257,6 @@ const makeHarness = (options: HarnessOptions = {}) => {
         title: "Worktree test thread",
         modelSelection: { instanceId: claudeInstanceId, model: "claude-test" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: thread.branch ?? null,
         worktreePath: thread.worktreePath ?? null,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),

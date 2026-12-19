@@ -56,7 +56,6 @@ const makeAppThread = (
   providerInstanceId: instanceId,
   modelSelection,
   runtimeMode: "full-access",
-  interactionMode: "default",
   branch: null,
   worktreePath: null,
   createdBy: "user",
@@ -229,7 +228,6 @@ const seedAppThread = Effect.fn("seedAppThread")(function* (
       runtimePolicy: {
         cwd: process.cwd(),
         runtimeMode: "full-access",
-        interactionMode: "default",
       },
     });
   }

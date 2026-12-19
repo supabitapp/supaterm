@@ -76,7 +76,6 @@ function shell(overrides: Partial<OrchestrationV2ThreadShell> = {}): Orchestrati
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     worktreePath: null,
     activeProviderThreadId: null,
     lineage: {
@@ -89,7 +88,6 @@ function shell(overrides: Partial<OrchestrationV2ThreadShell> = {}): Orchestrati
     creationSource: "web",
     activeRunId: null,
     latestVisibleMessage: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     lastVisitedAt: null,
@@ -747,7 +745,6 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       title: id,
       default_provider: "codex",
       runtime_mode: "full-access",
-      interaction_mode: "default",
       created_at: timestamp,
       updated_at: timestamp,
       archived_at: options.archived ? timestamp : null,
@@ -2506,9 +2503,9 @@ describe("orphan worktree reports", () => {
         ] as const) {
           yield* sql`
             INSERT INTO orchestration_v2_projection_threads
-              (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+              (thread_id, project_id, title, default_provider, runtime_mode,
                created_at, updated_at, archived_at, payload_json)
-            VALUES (${id}, 'project-1', ${id}, 'codex', 'full-access', 'default',
+            VALUES (${id}, 'project-1', ${id}, 'codex', 'full-access',
                     ${timestamp}, ${timestamp}, ${timestamp}, ${payload})
           `;
         }
@@ -2940,7 +2937,6 @@ describe("storage cleanup reports and local file policies", () => {
           title: "app",
           default_provider: "codex",
           runtime_mode: "full-access",
-          interaction_mode: "default",
           created_at: timestamp,
           updated_at: timestamp,
           deleted_at: timestamp,

@@ -23,7 +23,6 @@ AdapterContract.suite(
           instanceId: ProviderInstanceId.make("grok-contract"),
           settings: GROK_SETTINGS,
           environment: {},
-          hostPlatform: "linux",
           selfInvocation,
           makeRuntime: (input) => Effect.succeed(attach(input)),
         });

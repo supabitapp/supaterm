@@ -51,7 +51,6 @@ function makeThread(input: {
     providerInstanceId,
     modelSelection,
     runtimeMode: input.runtimeMode ?? "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: input.worktreePath,
     activeProviderThreadId: null,

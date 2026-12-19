@@ -274,12 +274,9 @@ it("queues a steer for a provider that cannot steer either way", () => {
 
 // regression: #27014 a Grok follow-up cancels the foreground tool the user wanted to finish
 it("does not steer a Grok follow-up by interrupting its running turn", () => {
-  const grok = makeGrokAcpAdapterFlavor(
-    { makeRuntime: () => Effect.never } as unknown as Parameters<
-      typeof makeGrokAcpAdapterFlavor
-    >[0],
-    "/home/ada",
-  ).capabilities;
+  const grok = makeGrokAcpAdapterFlavor({
+    makeRuntime: () => Effect.never,
+  } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]).capabilities;
   const projection = dispatchProjection(grok);
   for (const deliveryIntent of ["auto", "steer"] as const) {
     const mode = CommandPolicy.resolveMessageDispatchIntent(
@@ -296,12 +293,9 @@ it("does not steer a Grok follow-up by interrupting its running turn", () => {
 
 // regression: #37326 a steered Grok follow-up waits for the turn to end instead of interjecting
 it("steers a Grok follow-up into its running turn without restarting it", () => {
-  const grok = makeGrokAcpAdapterFlavor(
-    { makeRuntime: () => Effect.never } as unknown as Parameters<
-      typeof makeGrokAcpAdapterFlavor
-    >[0],
-    "/home/ada",
-  ).capabilities;
+  const grok = makeGrokAcpAdapterFlavor({
+    makeRuntime: () => Effect.never,
+  } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]).capabilities;
   const mode = CommandPolicy.resolveMessageDispatchIntent(
     dispatchProjection(grok),
     { type: "start_immediately" },

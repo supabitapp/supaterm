@@ -64,7 +64,6 @@ function fixtureEvents(now: DateTime.Utc): ReadonlyArray<OrchestrationV2DomainEv
         createdBy: "user",
         creationSource: "web",
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: "/workspace",
         activeProviderThreadId: providerThreadId,

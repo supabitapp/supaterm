@@ -80,7 +80,6 @@ describe("Supaterm device instructions", () => {
 
   it("reach ACP agents again when device access changes mid-thread", () => {
     const state = {
-      interactionMode: "default",
       hasSupatermMcp: true,
       hasDeviceTools: false,
       hasBrowserTools: false,

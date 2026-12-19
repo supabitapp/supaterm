@@ -8,7 +8,6 @@ import {
   type OrchestrationV2LinkOrigin,
   type OrchestratorMcpThreadImportInput,
   type OrchestratorMcpThreadImportResult,
-  type ProviderInteractionMode,
   ProjectId,
   type RuntimeMode,
   ThreadId,
@@ -73,7 +72,6 @@ export class ThreadImportService extends Context.Service<
     readonly importThread: <E = never>(
       input: OrchestratorMcpThreadImportInput & {
         readonly runtimeMode: RuntimeMode;
-        readonly interactionMode: ProviderInteractionMode;
         readonly linkOrigin: OrchestrationV2LinkOrigin | undefined;
         readonly workspace?: Effect.Effect<ImportedWorkspace, E>;
       },
@@ -144,7 +142,6 @@ const make = Effect.gen(function* () {
             providerInstanceId: input.modelSelection.instanceId,
             modelSelection: input.modelSelection,
             runtimeMode: input.runtimeMode,
-            interactionMode: input.interactionMode,
             branch: workspace === undefined ? (input.branch ?? null) : workspace.branch,
             worktreePath:
               workspace === undefined ? (input.worktreePath ?? null) : workspace.worktreePath,
@@ -261,10 +258,7 @@ const make = Effect.gen(function* () {
           creationSource: "mcp",
         })
         .pipe(
-          Effect.provideService(DispatchModeLimit, {
-            runtimeMode: input.runtimeMode,
-            interactionMode: input.interactionMode,
-          }),
+          Effect.provideService(DispatchModeLimit, { runtimeMode: input.runtimeMode }),
           Effect.catch((cause) =>
             Effect.logWarning("thread-import.continuation-failed", { threadId, cause }),
           ),

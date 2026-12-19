@@ -108,7 +108,6 @@ const insertRow = (
     workspace_strategy_json: '{"type":"root"}',
     model_selection_json: '{"instanceId":"codex","model":"gpt-5"}',
     runtime_mode: "full-access",
-    interaction_mode: "default",
     created_by: "user",
     creation_source: "web",
     created_at: now,
@@ -597,7 +596,6 @@ it.effect("thread cleanup notifies subscribers and a finishing run cannot recrea
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       yield* service.subscribeList().pipe(
         Stream.runForEach(({ tasks }) => {
@@ -743,7 +741,6 @@ it.effect.each([
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       yield* service.runNow({ id: task.id });
       if (outcome.mode === "auto") {
@@ -923,7 +920,6 @@ it.effect("a one-time task is removed once its turn completes", () =>
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       const dispatched = service.subscribeList().pipe(
         Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
@@ -1047,7 +1043,6 @@ it.effect("a declined steer reads as queued until its own run starts, however lo
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       const awaitQueued = (expected: boolean) =>
         service.subscribeList().pipe(
@@ -1180,7 +1175,6 @@ it.effect("a bound run follows its thread when promotion moves it mid-send", () 
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       };
       yield* service.upsert({ ...input, sendMode: "auto" });
       // A save from a client or tool that predates the mode keeps it.
@@ -1271,7 +1265,6 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       } as const;
       yield* service.upsert({ ...input, threadMode: "fresh_session" });
 
@@ -1336,7 +1329,6 @@ it.effect("a launch that fails because the project is gone records that reason",
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         threadMode: "new_thread",
       } as const);
       const { task } = yield* service.runNow({ id });
@@ -1401,7 +1393,6 @@ it.effect.each([
           workspaceStrategy: { type: "root" },
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
         } as const;
         const { task } = yield* service.upsert(input);
         const run = yield* service.runNow({ id: task.id }).pipe(Effect.forkChild);
@@ -1456,7 +1447,6 @@ const fullAccessTask = (enabled: boolean, threadId?: ThreadId) => ({
   workspaceStrategy: { type: "root" as const },
   modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
   runtimeMode: "full-access" as const,
-  interactionMode: "default" as const,
 });
 
 it.effect("refuses saving an enabled task above the policy ceiling", () =>
@@ -1538,7 +1528,6 @@ it.effect("checks a task's destination thread only when the destination changes"
           workspaceStrategy: { type: "root" },
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
         });
 
       for (const [threadId, message] of [
@@ -1630,7 +1619,6 @@ it.effect("a task paused while the scheduler checks for a queued run does not st
         workspaceStrategy: { type: "root" },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       yield* TestClock.adjust("61 seconds");
       const work = yield* Ref.get(dueWork);
@@ -1686,7 +1674,6 @@ it.effect(
           workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
         });
         assert.equal(task.workspaceStrategy.type, "worktree");
         yield* service.runNow({ id: task.id });

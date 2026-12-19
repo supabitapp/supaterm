@@ -65,14 +65,12 @@ export function DevReplayHost() {
         message: { messageId: newMessageId(), role: "user", text: title, attachments: [] },
         modelSelection,
         runtimeMode: "approval-required",
-        interactionMode: "default",
         bootstrap: {
           createThread: {
             projectId: project.id,
             title,
             modelSelection,
             runtimeMode: "approval-required",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             createdAt,

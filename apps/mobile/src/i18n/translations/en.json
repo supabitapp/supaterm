@@ -5307,7 +5307,7 @@
   "1d97fd51ea7cfe62": "Read files",
   "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
   "96abb2b9f5588524": "Write files",
-  "47767104cca3319b": "Edit workspace files and save plans to disk.",
+  "50c7e7818ad7800f": "Edit workspace files.",
   "5986a583df122852": "View access",
   "bff56e91e88129a9": "Inspect pairing links and authorized clients.",
   "95379b7aea5e3958": "Manage access",
@@ -5844,7 +5844,6 @@
   "fd895c390f33d87d": "Move this thread",
   "804788512db53b4b": ["Link ", ["target"]],
   "3731506899160dae": "Tool call",
-  "16f96e4020f1904a": "Proposed plan",
   "91fd96002f12aebc": "Plan updated",
   "dcd6d2153897f9d9": "User message",
   "f43267cdde770d6a": "Assistant message",
@@ -10671,14 +10670,6 @@
       "v": "v"
     }
   ],
-  "6000c9d9d237a5f1": "Enter a workspace path",
-  "0cd7bc65f49511c7": "Plan saved to workspace",
-  "63dd1b5421a581ed": "Could not save plan",
-  "640735abeed14519": "Copy plan",
-  "0a9329ecdd07ae0d": "Saving...",
-  "fb2c2749f06161e4": "Save to workspace",
-  "a9f9bb45dcc92624": "Save plan to workspace",
-  "5775e5e751d0b204": "Enter a path relative to the thread's workspace. A file already at that path is replaced.",
   "a4c719dc1000e7a4": [
     ["modelDescription"],
     " subagent, ",

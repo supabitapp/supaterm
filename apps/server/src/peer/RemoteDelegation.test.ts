@@ -100,7 +100,7 @@ const modelSelection = { instanceId, model: "gpt-5.4" };
 
 type LaunchedWith = Pick<
   ThreadLaunch.ThreadLaunchInput,
-  "modelSelection" | "runtimeMode" | "interactionMode" | "workspaceStrategy"
+  "modelSelection" | "runtimeMode" | "workspaceStrategy"
 >;
 
 /** The thread the box launches for the task, which the test finishes. */
@@ -738,7 +738,6 @@ const boxToolkitLayer = (thread: BoxThread) => {
                     workspaceStrategy: input.workspaceStrategy,
                     modelSelection: input.modelSelection,
                     runtimeMode: input.runtimeMode,
-                    interactionMode: input.interactionMode,
                   }),
                 ),
                 Effect.andThen(Effect.flatten(Ref.get(thread.afterLaunch))),
@@ -746,10 +745,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
                   threadId: input.threadId!,
                   projection: {
                     ...idleThreadProjection({
-                      ...liveThreadShell(input.threadId!, {
-                        runtimeMode: input.runtimeMode,
-                        interactionMode: input.interactionMode,
-                      }),
+                      ...liveThreadShell(input.threadId!, { runtimeMode: input.runtimeMode }),
                       projectId: input.projectId,
                       title: input.title,
                       modelSelection: input.modelSelection ?? modelSelection,
@@ -1052,7 +1048,6 @@ const seedParent = (
       title: "Laptop parent",
       modelSelection: parentModelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
     });
@@ -1461,7 +1456,6 @@ it.effect("a task named only by environment inherits the parent's model, within 
         workspaceStrategy: { type: "root" },
         modelSelection: parentModelSelection,
         runtimeMode: "auto-accept-edits",
-        interactionMode: "default",
       });
 
       // Asking for more than the link allows is still refused there.
@@ -2619,7 +2613,6 @@ const followUpsBehindEachOther = Effect.fnUntraced(function* (
       title: "Suite on the box",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
     });

@@ -5389,7 +5389,7 @@
   "1d97fd51ea7cfe62": "Leer archivos",
   "58d242340f308726": "Explorar archivos del host, buscar en espacios de trabajo e inspeccionar cambios locales.",
   "96abb2b9f5588524": "Escribir archivos",
-  "47767104cca3319b": "Editar archivos del espacio de trabajo y guardar planes en disco.",
+  "50c7e7818ad7800f": "Editar archivos del espacio de trabajo.",
   "5986a583df122852": "Ver acceso",
   "bff56e91e88129a9": "Inspeccionar enlaces de emparejamiento y clientes autorizados.",
   "95379b7aea5e3958": "Gestionar acceso",
@@ -5809,7 +5809,6 @@
   "55f0ea2207e185b2": "Pulpo",
   "cef63eba7dc7839b": "Brote",
   "9a8dda489915918e": ["imagen ", ["index"], " (no guardada antes de recargar)"],
-  "cac09e9841b2fb51": "La vista previa del plan no está disponible.",
   "16a8f79402aa42c5": "No se pudo completar el inicio de sesión en ChatGPT",
   "c1301f048c3acc87": "El entorno al que iba dirigido no está disponible en este dispositivo.",
   "6e4e458bf87aab2f": "Vuelve al proveedor e inténtalo de nuevo.",
@@ -9938,50 +9937,8 @@
   "b47ce541bc17521b": ["Tú · ", ["time"]],
   "a30c0c3311abd999": "Mensajes fijados",
   "351e5f2bd70acb68": "Desfijar mensaje",
-  "6235ffd3f9e6e53e": "La API del portapapeles no está disponible al copiar el plan.",
-  "b2087513c8c98673": "No se pudo copiar el plan al portapapeles.",
-  "4ec45d8f95fdcfe2": "No se pudo copiar el plan",
-  "80a67966e7dfb289": "Se produjo un error al copiar.",
-  "16f96e4020f1904a": "Plan propuesto",
-  "6daa4fed550a9d8e": "La ruta del espacio de trabajo no está disponible",
-  "59b1319c8aabaa79": "Este hilo no tiene una ruta de espacio de trabajo en la que guardar.",
-  "6000c9d9d237a5f1": "Introduce una ruta del espacio de trabajo",
-  "0cd7bc65f49511c7": "Plan guardado en el espacio de trabajo",
-  "63dd1b5421a581ed": "No se pudo guardar el plan",
-  "a5f71ece2dcb7510": "Se produjo un error al guardar.",
-  "aa777039f667dfd0": "Plan",
-  "edc383735f7efaa6": "Acciones del plan",
   "b873028b281c2720": "¡Copiado!",
-  "493f112918702671": "Copiar al portapapeles",
-  "83573caaca81c9e4": "Contraer el plan",
-  "ab327fb1fdb92a79": "Expandir el plan",
   "0a9329ecdd07ae0d": "Guardando...",
-  "ac670afc4c280e6f": "Descargar como markdown",
-  "7b4d16e6e203579d": "Guardar en el espacio de trabajo",
-  "2e6574ee1fa81515": "Guardar el plan en el espacio de trabajo",
-  "954be62193f24a4c": [
-    "Introduce una ruta relativa a",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "dcd203d82cc65b22": [
-    "Introduce una ruta relativa a ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "el espacio de trabajo"
-    },
-    "."
-  ],
-  "fc3b6bf340ccc47b": "Ruta del espacio de trabajo",
   "acd51e3666266cfb": "Elegir modelo",
   "0be86227fb4a7c00": [["model"], " (no disponible)"],
   "d6a4c0d3faa2a88f": "Elegir modelos",

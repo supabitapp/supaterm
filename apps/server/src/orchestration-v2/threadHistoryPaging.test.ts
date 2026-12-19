@@ -100,7 +100,6 @@ function makeProjection(visibleTurnItems: OrchestrationV2ProjectedTurnItem[]) {
       providerInstanceId: "codex",
       modelSelection: { instanceId: "codex", model: "gpt-5" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,
@@ -681,8 +680,9 @@ describe("threadHistoryPaging", () => {
         runId: null,
         nodeId: `node-${index}`,
         status: "completed",
-        kind: "proposed_plan",
-        markdown: "p".repeat(2_097_152),
+        kind: "todo_list",
+        steps: [],
+        explanation: "p".repeat(2_097_152),
       })),
       contextHandoffs: Array.from({ length: 120 }, (_, index) => ({
         id: `handoff-${index}`,
@@ -711,9 +711,7 @@ describe("threadHistoryPaging", () => {
     expect(bounded.projection.plans).toEqual([]);
     expect(bounded.projection.contextHandoffs).toEqual([]);
     expect(populated.plans).toHaveLength(120);
-    expect(
-      populated.plans[0]?.kind === "proposed_plan" ? populated.plans[0].markdown.length : 0,
-    ).toBe(2_097_152);
+    expect(populated.plans[0]?.explanation?.length).toBe(2_097_152);
   });
 
   it.each([40_000])(
@@ -790,8 +788,9 @@ describe("threadHistoryPaging", () => {
           runId: null,
           nodeId: "node-actionable",
           status: "active",
-          kind: "proposed_plan",
-          markdown: "a".repeat(2_097_152),
+          kind: "todo_list",
+          steps: [],
+          explanation: "a".repeat(2_097_152),
         },
       ],
     } as unknown as typeof projection;
@@ -802,15 +801,16 @@ describe("threadHistoryPaging", () => {
     expect(bounded.projection.visibleTurnItems).toEqual(actionable.visibleTurnItems);
   });
 
-  it("keeps paged historical plan detail in the turn item and only status in its artifact", () => {
-    const detail = "Implement the historical plan exactly.\n".repeat(1_000);
+  it("keeps paged historical task list detail in the turn item and only status in its artifact", () => {
+    const explanation = "Check the historical task list exactly.\n".repeat(1_000);
+    const steps = [{ id: "step-1", text: "Ship it", status: "completed" }];
     const item = {
       ...makeRow(0).item,
-      type: "proposed_plan",
+      type: "todo_list",
       planId: "plan-historical-visible",
-      markdown: detail,
-      streaming: false,
-    } as OrchestrationV2TurnItem;
+      steps,
+      explanation,
+    } as unknown as OrchestrationV2TurnItem;
     const row = {
       ...makeRow(0),
       sourceItemId: item.id,
@@ -826,8 +826,9 @@ describe("threadHistoryPaging", () => {
           runId: null,
           nodeId: "node-historical-visible",
           status: "completed",
-          kind: "proposed_plan",
-          markdown: detail,
+          kind: "todo_list",
+          steps,
+          explanation,
         },
       ],
     } as unknown as typeof base;
@@ -835,12 +836,12 @@ describe("threadHistoryPaging", () => {
     const bounded = buildBoundedThreadProjection({ projection, snapshotSequence: 9 });
 
     expect(bounded.projection.visibleTurnItems[0]?.item).toMatchObject({
-      type: "proposed_plan",
-      markdown: detail,
+      type: "todo_list",
+      explanation,
     });
     expect(bounded.projection.plans[0]).toMatchObject({
       status: "completed",
-      markdown: "",
+      explanation: undefined,
       detailInTurnItem: true,
     });
   });
@@ -1503,7 +1504,7 @@ describe("threadHistoryPaging", () => {
     };
     const typedRow = (
       ordinal: number,
-      type: "system_notice" | "todo_list" | "checkpoint" | "proposed_plan",
+      type: "system_notice" | "todo_list" | "checkpoint" | "error",
     ) => {
       const row = baseRow(ordinal);
       return {
@@ -1518,7 +1519,7 @@ describe("threadHistoryPaging", () => {
     // 1. system_notice, todo_list, and workspace-preparation command_execution must not block
     //    selectRetainedTurnFoldAssistantIds from retaining the substantive pre-steer reply, and
     //    a zen steer answer plus its immediately-following confirming reply both stay retained
-    //    even when a non-deferred item (e.g. proposed_plan) follows before the terminal reply.
+    //    even when a non-deferred item (e.g. an error) follows before the terminal reply.
     const parityTimeline = [
       userRow(0, "turn_start", "msg-u0"),
       ...Array.from({ length: 155 }, (_, i) => cmdRow(1 + i)),
@@ -1534,7 +1535,7 @@ describe("threadHistoryPaging", () => {
       cmdRow(161),
       assistantRow(162, "msg-zen-steer-answer", "Yes, checking that now."),
       assistantRow(163, "msg-after-steer-answer", "Running the remaining checks."),
-      typedRow(164, "proposed_plan"),
+      typedRow(164, "error"),
       ...Array.from({ length: 80 }, (_, i) => cmdRow(165 + i)),
       assistantRow(245, "msg-mid-deferred", "Still checking intermediate output."),
       ...Array.from({ length: 80 }, (_, i) => cmdRow(246 + i)),
@@ -1545,7 +1546,7 @@ describe("threadHistoryPaging", () => {
     const parityIds = new Set(foldedParity.map((row) => String(row.sourceItemId)));
     // Substantive pre-steer reply survived system_notice / todo_list / workspace preparation.
     expect(parityIds.has("item-156")).toBe(true);
-    // Zen steer answer and its confirming reply both stay retained across the proposed_plan.
+    // Zen steer answer and its confirming reply both stay retained across the error.
     expect(parityIds.has("item-162")).toBe(true);
     expect(parityIds.has("item-163")).toBe(true);
     expect(parityIds.has("item-164")).toBe(true);

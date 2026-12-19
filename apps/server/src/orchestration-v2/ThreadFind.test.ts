@@ -2,7 +2,6 @@ import { assert, it, describe } from "@effect/vitest";
 import {
   EventId,
   MessageId,
-  PlanId,
   RunId,
   TurnItemId,
   type OrchestrationV2TurnItem,
@@ -88,7 +87,6 @@ const thread = (
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,
@@ -112,12 +110,9 @@ function item(
   id: string,
   ordinal: number,
   text: string,
-  kind: "user_message" | "assistant_message" | "proposed_plan" = "assistant_message",
+  kind: "user_message" | "assistant_message" = "assistant_message",
   owner = threadId,
-): Extract<
-  OrchestrationV2TurnItem,
-  { type: "user_message" | "assistant_message" | "proposed_plan" }
-> {
+): Extract<OrchestrationV2TurnItem, { type: "user_message" | "assistant_message" }> {
   const base = {
     id: TurnItemId.make(id),
     threadId: owner,
@@ -135,8 +130,6 @@ function item(
     completedAt: at(100 - ordinal),
     updatedAt: at(1),
   };
-  if (kind === "proposed_plan")
-    return { ...base, type: kind, planId: PlanId.make(id), markdown: text, streaming: false };
   if (kind === "user_message")
     return {
       ...base,
@@ -308,30 +301,28 @@ describe("V2 thread find", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("searches visible rendered messages and plans in canonical item order", () =>
+  it.effect("searches visible rendered messages in canonical item order", () =>
     Effect.gen(function* () {
       const projection = yield* setup;
       yield* putItems([
         item("user", 1, "Check **the build**", "user_message"),
         item("assistant", 2, "check the build twice: check the build"),
-        item("plan-item", 3, "# Check the build\nShip it", "proposed_plan"),
-        item("url", 4, "[documentation](https://hidden.example/needle)"),
+        item("url", 3, "[documentation](https://hidden.example/needle)"),
       ]);
       const matches = [];
-      for (let index = 0; index < 4; index++) {
+      for (let index = 0; index < 3; index++) {
         const result = yield* projection.searchThread({
           threadId,
           query: "CHECK THE BUILD",
           index,
         });
-        assert.equal(result.totalMatches, 4);
+        assert.equal(result.totalMatches, 3);
         matches.push(result.match);
       }
       assert.deepEqual(matches, [
         { entryId: "user", runId, occurrence: 0 },
         { entryId: "assistant", runId, occurrence: 0 },
         { entryId: "assistant", runId, occurrence: 1 },
-        { entryId: "plan-item", runId, occurrence: 0 },
       ]);
       assert.equal(
         (yield* projection.searchThread({ threadId, query: "hidden.example" })).totalMatches,
@@ -339,7 +330,7 @@ describe("V2 thread find", () => {
       );
       assert.equal(
         (yield* projection.searchThread({ threadId, query: "check", index: 99 })).activeIndex,
-        3,
+        2,
       );
     }).pipe(Effect.provide(layerTest)),
   );

@@ -5361,7 +5361,7 @@
   "1d97fd51ea7cfe62": "Läsa filer",
   "58d242340f308726": "Bläddra bland värdens filer, söka i arbetsytor och granska lokala ändringar.",
   "96abb2b9f5588524": "Skriva filer",
-  "47767104cca3319b": "Redigera filer i arbetsytan och spara planer på disk.",
+  "50c7e7818ad7800f": "Redigera filer i arbetsytan.",
   "5986a583df122852": "Visa åtkomst",
   "bff56e91e88129a9": "Granska parkopplingslänkar och auktoriserade klienter.",
   "95379b7aea5e3958": "Hantera åtkomst",
@@ -5905,7 +5905,6 @@
   "fd895c390f33d87d": "Flytta den här tråden",
   "804788512db53b4b": ["Länka ", ["target"]],
   "3731506899160dae": "Verktygsanrop",
-  "16f96e4020f1904a": "Föreslagen plan",
   "91fd96002f12aebc": "Planen uppdaterades",
   "dcd6d2153897f9d9": "Användarmeddelande",
   "f43267cdde770d6a": "Assistentmeddelande",
@@ -10723,14 +10722,6 @@
       "v": "v"
     }
   ],
-  "6000c9d9d237a5f1": "Ange en sökväg i arbetsytan",
-  "0cd7bc65f49511c7": "Planen sparades i arbetsytan",
-  "63dd1b5421a581ed": "Kunde inte spara planen",
-  "640735abeed14519": "Kopiera plan",
-  "0a9329ecdd07ae0d": "Sparar...",
-  "fb2c2749f06161e4": "Spara i arbetsytan",
-  "a9f9bb45dcc92624": "Spara planen i arbetsytan",
-  "5775e5e751d0b204": "Ange en sökväg relativt trådens arbetsyta. En fil som redan finns på den sökvägen ersätts.",
   "a4c719dc1000e7a4": [
     "Subagent ",
     ["modelDescription"],

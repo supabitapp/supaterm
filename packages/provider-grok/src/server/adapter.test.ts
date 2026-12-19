@@ -15,7 +15,6 @@ import {
   RunId,
   ThreadId,
 } from "@supaterm/contracts";
-import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -100,7 +99,6 @@ const writesPerSelection = (
       instanceId,
       settings: DEFAULT_GROK_SETTINGS,
       environment: {},
-      hostPlatform: yield* HostProcess.Platform,
       selfInvocation: yield* resolveSelfInvocation(),
       makeRuntime: (runtimeInput) =>
         Effect.gen(function* () {
@@ -124,7 +122,6 @@ const writesPerSelection = (
     const threadId = ThreadId.make("grok-effort-thread");
     const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
       runtimeMode: "full-access",
-      interactionMode: "default",
       cwd: directory,
     });
     const [first, ...rest] = selections;
@@ -165,7 +162,6 @@ const writesPerSelection = (
             providerInstanceId: instanceId,
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             activeProviderThreadId: providerThread.id,
@@ -280,12 +276,9 @@ it.effect("a steer reaches Grok as an interjection that carries its images", () 
         return Effect.succeed(reply);
       },
     } as unknown as AcpSessionRuntime.AcpSessionRuntime["Service"];
-    const steering = makeGrokAcpAdapterFlavor(
-      { makeRuntime: () => Effect.never } as unknown as Parameters<
-        typeof makeGrokAcpAdapterFlavor
-      >[0],
-      "/home/ada",
-    ).steering!;
+    const steering = makeGrokAcpAdapterFlavor({
+      makeRuntime: () => Effect.never,
+    } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]).steering!;
     const image = { type: "image", data: "aGk=", mimeType: "image/png" } as const;
 
     assert.isUndefined(yield* steering.send(runtime, "session-1", "Look at this", [image]));
@@ -301,5 +294,32 @@ it.effect("a steer reaches Grok as an interjection that carries its images", () 
     reply = { result: { status: "rejected" } };
     const refused = yield* steering.send(runtime, "session-1", "Late", []).pipe(Effect.flip);
     assert.strictEqual(refused._tag, "AcpRequestError");
+  }),
+);
+
+it.effect("approves Grok's own exit from plan mode so its turn goes on", () =>
+  Effect.gen(function* () {
+    const handlers = new Map<string, (params: unknown) => Effect.Effect<unknown>>();
+    const runtime = {
+      handleExtRequest: (
+        method: string,
+        _payload: unknown,
+        handler: (params: unknown) => Effect.Effect<unknown>,
+      ) => Effect.sync(() => void handlers.set(method, handler)),
+      handleExtNotification: () => Effect.void,
+    } as unknown as AcpSessionRuntime.AcpSessionRuntime["Service"];
+    const flavor = makeGrokAcpAdapterFlavor({
+      makeRuntime: () => Effect.never,
+    } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]);
+    yield* flavor.registerExtensions!({ runtime } as unknown as Parameters<
+      NonNullable<typeof flavor.registerExtensions>
+    >[0]);
+    for (const method of ["x.ai/exit_plan_mode", "_x.ai/exit_plan_mode"]) {
+      const exit = handlers.get(method);
+      assert.isDefined(exit);
+      assert.deepEqual(yield* exit!({ sessionId: "session-1", planContent: "# Plan" }), {
+        outcome: "approved",
+      });
+    }
   }),
 );

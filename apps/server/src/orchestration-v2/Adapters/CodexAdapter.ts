@@ -353,9 +353,6 @@ export function codexProviderTurnTokenUsage(
   };
 }
 const CODEX_ASSISTANT_DELTA_FLUSH_INTERVAL_MS = 50;
-// Each plan flush stores the whole plan three times (node, plan, turn item), so
-// flush at the cadence clients already see for assistant text.
-const CODEX_PLAN_DELTA_FLUSH_INTERVAL_MS = 400;
 const CodexBackgroundTerminalTerminateResponse = Schema.Struct({
   terminated: Schema.Boolean,
 });
@@ -427,7 +424,6 @@ export const CodexProviderCapabilities = {
     streamsAssistantText: true,
     streamsReasoning: true,
     streamsToolOutput: true,
-    streamsPlanText: true,
     emitsMessageCompleted: true,
   },
   tools: {
@@ -450,7 +446,6 @@ export const CodexProviderCapabilities = {
   planning: {
     emitsPlanUpdated: true,
     emitsTodoList: true,
-    emitsProposedPlan: true,
     supportsStructuredQuestions: true,
     planDeltasHaveItemIds: true,
   },
@@ -1134,9 +1129,9 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       ...(serviceTier === undefined ? {} : { serviceTier }),
       // Codex keeps no per-thread choice for this, so every turn must carry it.
       ...(cyberAccessProgram === undefined ? {} : { cyberAccessProgram }),
-      // Codex supplies its own mode instructions; send both modes to clear Plan on exit.
+      // Always explicit, so a resumed thread Codex left in Plan mode returns to Default.
       collaborationMode: {
-        mode: input.runtimePolicy.interactionMode,
+        mode: "default",
         settings: {
           model: input.modelSelection.model,
           ...(effort === undefined ? {} : { reasoning_effort: effort }),
@@ -5382,119 +5377,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           },
         );
 
-        // The plan coalescer builds these artifacts on every streamed update.
-        const buildProposedPlanArtifacts = Effect.fnUntraced(function* (input: {
-          readonly context: ActiveCodexTurnContext;
-          readonly nativeItemId: string;
-          readonly status: OrchestrationV2PlanArtifact["status"];
-          readonly markdown: string;
-          readonly completed?: boolean;
-          readonly interrupted?: boolean;
-        }) {
-          const updatedAt = yield* DateTime.now;
-          const ended = input.completed === true || input.interrupted === true;
-          const lifecycle =
-            input.interrupted === true ? "interrupted" : ended ? "completed" : "running";
-          const completedAt = ended ? updatedAt : null;
-          const planId = yield* resolvePlanId(input.context, input.nativeItemId);
-          const nodeId = idAllocator.derive.nodeFromProviderItem({
-            driver: CODEX_PROVIDER,
-            nativeItemId: input.nativeItemId,
-          });
-          const turnItemId = idAllocator.derive.turnItemFromProviderItem({
-            driver: CODEX_PROVIDER,
-            nativeItemId: input.nativeItemId,
-          });
-          const { ordinal, startedAt } = yield* resolveItemPosition(
-            input.context,
-            input.nativeItemId,
-          );
-          const plan: OrchestrationV2PlanArtifact = {
-            id: planId,
-            threadId: input.context.projectionThreadId,
-            runId: input.context.projectionRunId,
-            nodeId,
-            kind: "proposed_plan",
-            status: input.status,
-            markdown: input.markdown,
-          };
-          const node: OrchestrationV2ExecutionNode = {
-            id: nodeId,
-            threadId: input.context.projectionThreadId,
-            runId: input.context.projectionRunId,
-            parentNodeId: input.context.itemParentNodeId,
-            rootNodeId: input.context.rootNodeId,
-            kind: "plan",
-            status: lifecycle,
-            countsForRun: false,
-            providerThreadId: input.context.providerThread.id,
-            providerTurnId: input.context.providerTurnId,
-            nativeItemRef: codexNativeItemRef(input.nativeItemId),
-            runtimeRequestId: null,
-            checkpointScopeId: null,
-            startedAt,
-            completedAt,
-          };
-          const turnItem: OrchestrationV2TurnItem = {
-            id: turnItemId,
-            threadId: input.context.projectionThreadId,
-            runId: input.context.projectionRunId,
-            nodeId,
-            providerThreadId: input.context.providerThread.id,
-            providerTurnId: input.context.providerTurnId,
-            nativeItemRef: codexNativeItemRef(input.nativeItemId),
-            parentItemId: null,
-            ordinal,
-            status: lifecycle,
-            title: null,
-            startedAt,
-            completedAt,
-            updatedAt,
-            type: "proposed_plan",
-            planId,
-            markdown: input.markdown,
-            streaming: !ended,
-          };
-          return { node, plan, turnItem };
-        });
-
-        const planDeltas = yield* makeProviderTextDeltaCoalescer({
-          flushIntervalMs: CODEX_PLAN_DELTA_FLUSH_INTERVAL_MS,
-          emit:
-            /* Provider events include streaming deltas; avoid a span for each update. */
-            Effect.fnUntraced(function* (update) {
-              const resolved = yield* resolveItemEventContext(update.turnId);
-              if (resolved === undefined) return;
-              const interrupted = (yield* Ref.get(terminalizedNonCompletedNativeTurns)).has(
-                update.turnId,
-              );
-              const artifacts = yield* buildProposedPlanArtifacts({
-                context: resolved.context,
-                nativeItemId: update.itemId,
-                // A finished proposal stays active until Implement consumes it.
-                status: "active",
-                markdown: update.text,
-                completed: update.completed && !interrupted,
-                interrupted: update.completed && interrupted,
-              });
-              yield* emitProviderEvent({
-                type: "node.updated",
-                driver: CODEX_PROVIDER,
-                node: artifacts.node,
-              });
-              yield* emitProviderEvent({
-                type: "plan.updated",
-                driver: CODEX_PROVIDER,
-                plan: artifacts.plan,
-              });
-              yield* emitProviderEvent({
-                type: "turn_item.updated",
-                driver: CODEX_PROVIDER,
-                turnItem: artifacts.turnItem,
-              });
-            }, Effect.orDie),
-        });
-
         const buildTodoListArtifacts = Effect.fn("CodexAdapter.buildTodoListArtifacts")(
           function* (input: {
             readonly context: ActiveCodexTurnContext;
@@ -5817,22 +5699,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         );
         yield* client.handleServerNotification("item/reasoning/textDelta", (payload) =>
           appendReasoning(payload, "content", payload.contentIndex),
-        );
-
-        yield* client.handleServerNotification("item/plan/delta", (payload) =>
-          Effect.gen(function* () {
-            if (payload.delta.length === 0) return;
-            const context = yield* awaitActiveTurn(payload.turnId);
-            if (context === undefined) {
-              return;
-            }
-            yield* completeProviderRetry(context, yield* DateTime.now);
-            yield* planDeltas.append({
-              turnId: payload.turnId,
-              itemId: payload.itemId,
-              delta: payload.delta,
-            });
-          }).pipe(Effect.orDie),
         );
 
         yield* client.handleServerNotification("turn/plan/updated", (payload) =>
@@ -6435,7 +6301,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               item.type === "imageView" ||
               item.type === "imageGeneration" ||
               item.type === "sleep" ||
-              ((item.type === "agentMessage" || item.type === "plan") && item.text.length > 0) ||
+              (item.type === "agentMessage" && item.text.length > 0) ||
               (item.type === "reasoning" &&
                 (item.summary?.some(Boolean) || item.content?.some(Boolean)))
             ) {
@@ -6590,8 +6456,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             // A non-streaming reply may carry its first text only on completion.
             if (
               !settled &&
-              (((payload.item.type === "agentMessage" || payload.item.type === "plan") &&
-                payload.item.text.length > 0) ||
+              ((payload.item.type === "agentMessage" && payload.item.text.length > 0) ||
                 (payload.item.type === "reasoning" &&
                   (payload.item.summary?.some(Boolean) || payload.item.content?.some(Boolean))))
             ) {
@@ -6778,15 +6643,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 type: "turn_item.updated",
                 driver: CODEX_PROVIDER,
                 turnItem: artifacts.turnItem,
-              });
-              return;
-            }
-
-            if (payload.item.type === "plan") {
-              yield* planDeltas.complete({
-                turnId: payload.turnId,
-                itemId: payload.item.id,
-                ...(payload.item.text.length > 0 ? { finalText: payload.item.text } : {}),
               });
               return;
             }
@@ -8130,7 +7986,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   : undefined;
               yield* agentMessageDeltas.flushTurn(input.nativeTurnId, discardRetriedAnswer);
               yield* reasoningDeltas.flushTurn(input.nativeTurnId);
-              yield* planDeltas.flushTurn(input.nativeTurnId);
               yield* projectGeneratedImages(input.context);
               for (const [key, part] of reasoningParts) {
                 if (part.turnId === input.nativeTurnId) reasoningParts.delete(key);
@@ -9315,7 +9170,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
 
         /**
          * Setting or resuming a goal starts the first goal turn with this run's
-         * turn configuration (approvals, sandbox, model, plan mode), since a
+         * turn configuration (approvals, sandbox, model, collaboration mode), since a
          * turn Codex starts on its own reuses the last turn's settings.
          */
         const runGoalCommand = Effect.fn("CodexAdapter.runGoalCommand")(

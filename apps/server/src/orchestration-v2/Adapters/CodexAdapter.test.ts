@@ -179,37 +179,35 @@ describe("CodexAdapter assistant message streaming", () => {
 
 describe("CodexAdapter runtime policy", () => {
   it.effect.each([false, true])(
-    "selects native collaboration modes without prompt overrides with hasSupatermMcp=%s",
+    "sends the Default collaboration mode without prompt overrides with hasSupatermMcp=%s",
     (hasSupatermMcp) =>
       Effect.gen(function* () {
-        for (const interactionMode of ["plan", "default"] as const) {
-          for (const reasoningEffort of [undefined, "high"] as const) {
-            const params = yield* CodexAdapter.buildCodexTurnStartParams({
-              nativeThreadId: "native-mode-switch",
-              codexInput: [{ type: "text", text: "test" }],
-              runtimePolicy: { runtimeMode: "full-access", interactionMode, cwd: null },
-              modelSelection: {
-                instanceId: ProviderInstanceId.make("codex"),
-                model: "gpt-5.4",
-                ...(reasoningEffort === undefined
-                  ? {}
-                  : { options: [{ id: "reasoningEffort", value: reasoningEffort }] }),
-              },
-              ...(hasSupatermMcp === undefined ? {} : { hasSupatermMcp }),
-            });
+        for (const reasoningEffort of [undefined, "high"] as const) {
+          const params = yield* CodexAdapter.buildCodexTurnStartParams({
+            nativeThreadId: "native-mode-switch",
+            codexInput: [{ type: "text", text: "test" }],
+            runtimePolicy: { runtimeMode: "full-access", cwd: null },
+            modelSelection: {
+              instanceId: ProviderInstanceId.make("codex"),
+              model: "gpt-5.4",
+              ...(reasoningEffort === undefined
+                ? {}
+                : { options: [{ id: "reasoningEffort", value: reasoningEffort }] }),
+            },
+            ...(hasSupatermMcp === undefined ? {} : { hasSupatermMcp }),
+          });
 
-            assert.deepEqual(params.collaborationMode, {
-              mode: interactionMode,
-              settings: {
-                model: "gpt-5.4",
-                ...(reasoningEffort === undefined ? {} : { reasoning_effort: reasoningEffort }),
-              },
-            });
-            assert.equal(params.effort, reasoningEffort);
-            // Some Responses providers reject `detailed`; `auto` is the most detailed a model supports.
-            assert.equal(params.summary, "auto");
-            assert.equal(params.additionalContext !== undefined, hasSupatermMcp === true);
-          }
+          assert.deepEqual(params.collaborationMode, {
+            mode: "default",
+            settings: {
+              model: "gpt-5.4",
+              ...(reasoningEffort === undefined ? {} : { reasoning_effort: reasoningEffort }),
+            },
+          });
+          assert.equal(params.effort, reasoningEffort);
+          // Some Responses providers reject `detailed`; `auto` is the most detailed a model supports.
+          assert.equal(params.summary, "auto");
+          assert.equal(params.additionalContext !== undefined, hasSupatermMcp === true);
         }
       }),
   );
@@ -224,7 +222,6 @@ describe("CodexAdapter runtime policy", () => {
           codexInput: [{ type: "text", text: "test" }],
           runtimePolicy: {
             runtimeMode,
-            interactionMode: "default",
             cwd: null,
           },
           modelSelection: {
@@ -271,7 +268,7 @@ describe("CodexAdapter runtime policy", () => {
         CodexAdapter.buildCodexTurnStartParams({
           nativeThreadId: `native-workspace-${runtimeMode}`,
           codexInput: [{ type: "text", text: "test" }],
-          runtimePolicy: { runtimeMode, interactionMode: "default", cwd: "/work/app", workspace },
+          runtimePolicy: { runtimeMode, cwd: "/work/app", workspace },
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
           hasSupatermMcp: false,
         });
@@ -296,7 +293,7 @@ describe("CodexAdapter runtime policy", () => {
 
   it.effect("sends MCP app model context as untrusted Codex context", () =>
     Effect.gen(function* () {
-      const policy = { runtimeMode: "full-access", interactionMode: "default", cwd: null } as const;
+      const policy = { runtimeMode: "full-access", cwd: null } as const;
       const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
       const appContext = [{ key: "mcp_app_todos_list_todos_item-1", text: "Filtered to overdue" }];
       const alone = yield* CodexAdapter.buildCodexTurnStartParams({
@@ -641,7 +638,6 @@ const CODEX_TEST_MODEL_SELECTION = {
 } satisfies ModelSelection;
 const CODEX_TEST_RUNTIME_POLICY = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
   runtimeMode: "full-access",
-  interactionMode: "default",
   cwd: "/workspace",
 });
 const SUPATERM_THREAD_ENV_KEY = "shell_environment_policy.set.SUPATERM_THREAD_ID";
@@ -1485,48 +1481,6 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
             : []),
         ],
       );
-    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
-  );
-
-  it.effect("stops a partial proposed plan when its turn is interrupted", () =>
-    Effect.gen(function* () {
-      const { harness, thread } = yield* openCodexHarness({
-        scenario: "partial-plan-interrupted",
-        client: {
-          onTurnStart: ({ threadId, turnId, controller }) =>
-            Effect.gen(function* () {
-              yield* controller.emitItem({
-                phase: "started",
-                threadId,
-                turnId,
-                item: { type: "plan", id: "probe-plan", text: "" },
-              });
-              yield* controller.emitNotification("item/plan/delta", {
-                threadId,
-                turnId,
-                itemId: "probe-plan",
-                delta: "Partial plan",
-              });
-              yield* controller.completeTurn({ threadId, turnId, status: "interrupted" });
-            }),
-        },
-      });
-      const { terminal } = yield* thread.turn("Plan the change.", {
-        runtimePolicy: { interactionMode: "plan" },
-      });
-      assert.equal(terminal.status, "interrupted");
-      const lastItem = harness.turnItems().findLast((item) => item.type === "proposed_plan");
-      const lastNode = harness
-        .eventsOf("node.updated")
-        .findLast((event) => event.node.kind === "plan")?.node;
-      assert.deepInclude(lastItem, {
-        markdown: "Partial plan",
-        status: "interrupted",
-        streaming: false,
-      });
-      assert.isNotNull(lastItem?.completedAt);
-      assert.equal(lastNode?.status, "interrupted");
-      assert.isNotNull(lastNode?.completedAt);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -3439,12 +3393,6 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
                 }
                 if (mode === "no-progress" && index === 1) {
                   yield* controller.emitAgentText({ threadId, turnId, text: "" });
-                  yield* controller.emitNotification("item/plan/delta", {
-                    threadId,
-                    turnId,
-                    itemId: "empty-plan",
-                    delta: "",
-                  });
                 }
                 if (beforeGoal || (mode === "no-progress" && index === 0)) {
                   yield* controller.emitAgentText({ threadId, turnId, text: "Progress" });

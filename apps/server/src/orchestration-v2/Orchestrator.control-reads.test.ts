@@ -8,7 +8,6 @@ import {
   NodeId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
-  PlanId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -115,7 +114,6 @@ it.effect.each([
         title: "Startup delivery",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: "feature",
         worktreePath: "/repo/worktree",
         createdBy: "user",
@@ -284,7 +282,6 @@ it.effect.each(
       title: "Instance switch",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -464,7 +461,6 @@ it.effect(
         title: "Parent",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -638,7 +634,6 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
       title: "Tools",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -726,7 +721,6 @@ it.effect("marks a never-visited thread's first completion unread", () =>
       title: "Background task",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -790,7 +784,6 @@ const completeAndSnoozeThread = Effect.fn("test.completeAndSnoozeThread")(functi
     title: "Snoozed completion",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -874,7 +867,6 @@ it.effect(
         title: "Before",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -1192,60 +1184,6 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("implements a proposed plan that the command projection leaves out", () =>
-  Effect.gen(function* () {
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const threadId = ThreadId.make("thread:implement-plan");
-    const planId = PlanId.make("plan:implement-plan");
-    const now = yield* DateTime.now;
-    yield* orchestrator.dispatch({
-      type: "thread.create",
-      commandId: CommandId.make("create-implement-plan"),
-      threadId,
-      projectId: ProjectId.make("project:implement-plan"),
-      title: "Plan",
-      modelSelection,
-      runtimeMode: "full-access",
-      interactionMode: "plan",
-      branch: null,
-      worktreePath: null,
-      createdBy: "user",
-      creationSource: "web",
-    });
-    yield* projections.apply({
-      id: EventId.make("plan:implement-plan"),
-      type: "plan.updated",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: planId,
-        threadId,
-        runId: null,
-        nodeId: NodeId.make("node:implement-plan"),
-        kind: "proposed_plan",
-        status: "active",
-        markdown: "# Plan\n\n1. Do the thing.",
-      },
-    });
-
-    yield* orchestrator.dispatch({
-      type: "message.dispatch",
-      commandId: CommandId.make("implement-plan"),
-      threadId,
-      messageId: MessageId.make("implement-plan-input"),
-      text: "Implement the plan.",
-      attachments: [],
-      sourcePlanRef: { threadId, planId },
-      dispatchMode: { type: "defer_start" },
-      createdBy: "user",
-      creationSource: "web",
-    });
-
-    assert.equal((yield* projections.getPlan(threadId, planId))?.status, "completed");
-  }).pipe(Effect.provide(layerTest)),
-);
-
 it.effect("settles only the stopped run's background work, once", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -1261,7 +1199,6 @@ it.effect("settles only the stopped run's background work, once", () =>
       title: "Settle binding",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -1454,7 +1391,6 @@ it.effect("wakes the parent once when its delegated task asks a question", () =>
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -1482,7 +1418,6 @@ it.effect("wakes the parent once when its delegated task asks a question", () =>
       completionWake: "settled_only",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
     });
@@ -1792,7 +1727,6 @@ it.effect.each([false])("drops a stale question wake (missed terminal event: %s)
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -1820,7 +1754,6 @@ it.effect.each([false])("drops a stale question wake (missed terminal event: %s)
       completionWake: "settled_only",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
     });
@@ -2043,7 +1976,6 @@ it.effect.each(["after deletion"] as const)(
             title: "Imported session",
             modelSelection,
             runtimeMode: "approval-required",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             createdBy: "user",
@@ -2101,7 +2033,6 @@ it.effect.each([false])("rejects thread.create for an existing id (deleted: %s)"
       title: "Original",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -2172,7 +2103,6 @@ it.effect("records a new thread and delegates work without reading the parent's 
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -2266,7 +2196,6 @@ it.effect("records a new thread and delegates work without reading the parent's 
         completionWake: "always",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         createdBy: "agent",
         creationSource: "mcp",
       })
@@ -2431,7 +2360,6 @@ it.effect("replays a thread.create receipt without changing the thread", () =>
       title: "Original",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -2461,7 +2389,6 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
       title: "Snoozed thread",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -2561,7 +2488,6 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
       title: "Long history",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -2919,7 +2845,6 @@ it.effect(
         title: "Bind active",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "agent",
@@ -3052,7 +2977,6 @@ it.effect("a message waits for the worktree a launch is still preparing", () =>
       title: "Send before bind",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "agent",
@@ -3110,7 +3034,6 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
       title: "Unknown answer key",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -3245,7 +3168,6 @@ it.effect("keeps a live question's answer after the provider reports it resolved
       title: "Live answer kept",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -3416,7 +3338,6 @@ it.effect("deletes a thread without reading its finished runs' history", () =>
       title: "Long history",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -3487,7 +3408,6 @@ it.effect(
         title: "Marker",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",

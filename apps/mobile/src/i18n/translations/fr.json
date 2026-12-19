@@ -5401,7 +5401,7 @@
   "1d97fd51ea7cfe62": "Lire les fichiers",
   "58d242340f308726": "Parcourir les fichiers de l’hôte, rechercher dans les espaces de travail et inspecter les modifications locales.",
   "96abb2b9f5588524": "Écrire des fichiers",
-  "47767104cca3319b": "Modifier les fichiers de l’espace de travail et enregistrer les plans sur le disque.",
+  "50c7e7818ad7800f": "Modifier les fichiers de l’espace de travail.",
   "5986a583df122852": "Voir les accès",
   "bff56e91e88129a9": "Inspecter les liens d’appairage et les clients autorisés.",
   "95379b7aea5e3958": "Gérer les accès",
@@ -5960,7 +5960,6 @@
   "fd895c390f33d87d": "Déplacer ce fil",
   "804788512db53b4b": ["Associer ", ["target"]],
   "3731506899160dae": "Appel d’outil",
-  "16f96e4020f1904a": "Plan proposé",
   "91fd96002f12aebc": "Plan mis à jour",
   "dcd6d2153897f9d9": "Message de l’utilisateur",
   "f43267cdde770d6a": "Message de l’assistant",
@@ -10826,14 +10825,6 @@
       "v": "v"
     }
   ],
-  "6000c9d9d237a5f1": "Saisissez un chemin d’espace de travail",
-  "0cd7bc65f49511c7": "Plan enregistré dans l’espace de travail",
-  "63dd1b5421a581ed": "Impossible d’enregistrer le plan",
-  "640735abeed14519": "Copier le plan",
-  "0a9329ecdd07ae0d": "Enregistrement...",
-  "fb2c2749f06161e4": "Enregistrer dans l’espace de travail",
-  "a9f9bb45dcc92624": "Enregistrer le plan dans l’espace de travail",
-  "5775e5e751d0b204": "Saisissez un chemin relatif à l’espace de travail du fil. Un fichier existant à ce chemin sera remplacé.",
   "a4c719dc1000e7a4": [
     "Sous-agent ",
     ["modelDescription"],

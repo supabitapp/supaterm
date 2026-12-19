@@ -6,7 +6,7 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
   const story = Story.make({ name: "checkpoint-rollback" });
 
   it.effect(
-    "rolls back later completed runs, retires their plans and task lists, and keeps earlier plans active",
+    "rolls back later completed runs, retires their task lists, and keeps earlier task lists active",
     () => {
       const t1 = Thread.ref("rollback-plans");
       return story(
@@ -14,7 +14,6 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
         Story.emit(
           Provider.plan(t1, {
             id: "plan-kept-tasks",
-            kind: "todo_list",
             steps: [{ id: "step-1", text: "Kept step", status: "completed" }],
           }),
         ),
@@ -26,15 +25,7 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
         Story.emit(
           Provider.plan(t1, {
             id: "plan-discarded-tasks",
-            kind: "todo_list",
             steps: [{ id: "step-2", text: "Discarded step", status: "running" }],
-          }),
-        ),
-        Story.emit(
-          Provider.plan(t1, {
-            id: "plan-discarded-proposed",
-            kind: "proposed_plan",
-            markdown: "# Discarded plan",
           }),
         ),
         Story.emit(Provider.turnCompleted(t1)),
@@ -48,7 +39,6 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
           const byId = new Map<string, string>(p.plans.map((plan) => [plan.id, plan.status]));
           assert.equal(byId.get("plan-kept-tasks"), "active");
           assert.equal(byId.get("plan-discarded-tasks"), "superseded");
-          assert.equal(byId.get("plan-discarded-proposed"), "superseded");
         }),
       );
     },

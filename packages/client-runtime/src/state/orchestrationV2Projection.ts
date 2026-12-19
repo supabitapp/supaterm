@@ -9,7 +9,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadTextDelta,
   type OrchestrationV2TurnItem,
-  type PlanId,
   type TurnItemId,
 } from "@supaterm/contracts";
 import type * as DateTime from "effect/DateTime";
@@ -533,8 +532,8 @@ function applyTurnItemTextDelta(
   projection: OrchestrationV2ThreadProjection,
   input: {
     readonly id: TurnItemId;
-    readonly expectedType: "any" | "assistant_message" | "proposed_plan";
-    readonly expectedRecordId?: MessageId | PlanId;
+    readonly expectedType: "any" | "assistant_message";
+    readonly expectedRecordId?: MessageId;
     readonly offset: number;
     readonly chunk: string;
     readonly occurredAt: DateTime.Utc;
@@ -549,11 +548,7 @@ function applyTurnItemTextDelta(
   }
   if (itemIndex === -1) return null;
   const existing = projection.turnItems[itemIndex]!;
-  if (
-    existing.type !== "assistant_message" &&
-    existing.type !== "reasoning" &&
-    existing.type !== "proposed_plan"
-  ) {
+  if (existing.type !== "assistant_message" && existing.type !== "reasoning") {
     return null;
   }
   if (input.expectedType !== "any" && existing.type !== input.expectedType) {
@@ -566,40 +561,17 @@ function applyTurnItemTextDelta(
   ) {
     return null;
   }
-  if (
-    input.expectedType === "proposed_plan" &&
-    existing.type === "proposed_plan" &&
-    existing.planId !== input.expectedRecordId
-  ) {
-    return null;
-  }
   if (!existing.streaming || existing.status !== "running") return null;
+  if (existing.text.length !== input.offset) return null;
 
-  const previousText = existing.type === "proposed_plan" ? existing.markdown : existing.text;
-  if (previousText.length !== input.offset) return null;
-
-  const nextText = `${previousText}${input.chunk}`;
-  const nextStatus = input.done === true ? ("completed" as const) : existing.status;
-  const nextStreaming = input.done === true ? false : existing.streaming;
-  const nextCompletedAt = input.done === true ? input.updatedAt : existing.completedAt;
-  const nextItem: OrchestrationV2TurnItem =
-    existing.type === "proposed_plan"
-      ? {
-          ...existing,
-          status: nextStatus,
-          streaming: nextStreaming,
-          completedAt: nextCompletedAt,
-          markdown: nextText,
-          updatedAt: input.updatedAt,
-        }
-      : {
-          ...existing,
-          status: nextStatus,
-          streaming: nextStreaming,
-          completedAt: nextCompletedAt,
-          text: nextText,
-          updatedAt: input.updatedAt,
-        };
+  const nextItem: OrchestrationV2TurnItem = {
+    ...existing,
+    status: input.done === true ? "completed" : existing.status,
+    streaming: input.done === true ? false : existing.streaming,
+    completedAt: input.done === true ? input.updatedAt : existing.completedAt,
+    text: `${existing.text}${input.chunk}`,
+    updatedAt: input.updatedAt,
+  };
 
   const partialTimeline = options?.partialTimeline === true;
   const latestLocalTurnOrdinal = options?.latestLocalTurnOrdinal;
@@ -672,44 +644,5 @@ export function applyOrchestrationV2ThreadTextDelta(
         },
         options,
       );
-    case "plan": {
-      let planIndex = projection.plans.length - 1;
-      while (planIndex >= 0 && projection.plans[planIndex]!.id !== delta.id) {
-        planIndex -= 1;
-      }
-      if (planIndex === -1) return null;
-      const existing = projection.plans[planIndex]!;
-      if (
-        existing.kind !== "proposed_plan" ||
-        (existing.status !== "draft" && existing.status !== "active") ||
-        existing.markdown.length !== delta.offset
-      ) {
-        return null;
-      }
-      const nextPlan = {
-        ...existing,
-        markdown: `${existing.markdown}${delta.chunk}`,
-      };
-      const plans = replaceProjectionArrayItem(projection.plans, planIndex, nextPlan);
-      const nextProjection: OrchestrationV2ThreadProjection = {
-        ...projection,
-        updatedAt: delta.occurredAt,
-        plans,
-      };
-      if (delta.mirrorItemId === undefined) return nextProjection;
-      return applyTurnItemTextDelta(
-        nextProjection,
-        {
-          id: delta.mirrorItemId,
-          expectedType: "proposed_plan",
-          expectedRecordId: delta.id,
-          offset: delta.offset,
-          chunk: delta.chunk,
-          occurredAt: delta.occurredAt,
-          updatedAt: delta.mirrorUpdatedAt ?? delta.occurredAt,
-        },
-        options,
-      );
-    }
   }
 }

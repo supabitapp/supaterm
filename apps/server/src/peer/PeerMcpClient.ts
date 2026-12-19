@@ -2,7 +2,6 @@ import {
   type EnvironmentId,
   OrchestratorMcpFailure,
   type PeerLinkError,
-  type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
   type RuntimeMode,
 } from "@supaterm/contracts";
@@ -31,7 +30,6 @@ const SENDER_TITLE_MAX_LENGTH = 200;
 /** The limits a call carries to the peer: the calling agent's modes here. */
 export interface PeerCallLimits {
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
 }
 
 /**
@@ -267,7 +265,8 @@ const make = Effect.gen(function* () {
         input.linkedAt === undefined ? undefined : { linkedAt: input.linkedAt },
       );
       const limitHeader = {
-        [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
+        // Older servers require a second `/default` part.
+        [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/default`,
       };
       const senderHeader =
         input.sender === undefined

@@ -41,7 +41,6 @@ const startRun = Effect.gen(function* () {
     title: "Run execution",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",

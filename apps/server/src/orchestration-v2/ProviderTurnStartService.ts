@@ -2849,10 +2849,7 @@ export const layer: Layer.Layer<
           : { nativeThreadId: runningProviderThread.nativeThreadRef.nativeId }),
         status: "running",
         startedAt: now,
-        startedModes: {
-          runtimeMode: projection.thread.runtimeMode,
-          interactionMode: projection.thread.interactionMode,
-        },
+        startedModes: { runtimeMode: projection.thread.runtimeMode },
       };
       const runningRootNode: OrchestrationV2ExecutionNode = {
         ...rootNode,

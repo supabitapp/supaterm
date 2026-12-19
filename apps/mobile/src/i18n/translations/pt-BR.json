@@ -5378,7 +5378,7 @@
   "1d97fd51ea7cfe62": "Ler arquivos",
   "58d242340f308726": "Navegar pelos arquivos do host, pesquisar workspaces e inspecionar alterações locais.",
   "96abb2b9f5588524": "Gravar arquivos",
-  "47767104cca3319b": "Editar arquivos do workspace e salvar planos no disco.",
+  "50c7e7818ad7800f": "Editar arquivos do workspace.",
   "5986a583df122852": "Ver acesso",
   "bff56e91e88129a9": "Inspecionar links de pareamento e clientes autorizados.",
   "95379b7aea5e3958": "Gerenciar acesso",
@@ -5925,7 +5925,6 @@
   "fd895c390f33d87d": "Mover esta conversa",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Chamada de ferramenta",
-  "16f96e4020f1904a": "Plano proposto",
   "91fd96002f12aebc": "Plano atualizado",
   "dcd6d2153897f9d9": "Mensagem do usuário",
   "f43267cdde770d6a": "Mensagem do assistente",
@@ -10784,14 +10783,6 @@
       "v": "v"
     }
   ],
-  "6000c9d9d237a5f1": "Informe um caminho do workspace",
-  "0cd7bc65f49511c7": "Plano salvo no workspace",
-  "63dd1b5421a581ed": "Não foi possível salvar o plano",
-  "640735abeed14519": "Copiar plano",
-  "0a9329ecdd07ae0d": "Salvando...",
-  "fb2c2749f06161e4": "Salvar no workspace",
-  "a9f9bb45dcc92624": "Salvar plano no workspace",
-  "5775e5e751d0b204": "Informe um caminho relativo ao workspace da thread. Um arquivo que já esteja nesse caminho será substituído.",
   "a4c719dc1000e7a4": [
     "Subagente ",
     ["modelDescription"],

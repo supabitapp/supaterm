@@ -415,7 +415,6 @@ export function makeStubLaunchResult(
       providerInstanceId: input.modelSelection.instanceId,
       modelSelection: input.modelSelection,
       runtimeMode: input.runtimeMode,
-      interactionMode: input.interactionMode,
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,

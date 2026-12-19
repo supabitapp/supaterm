@@ -46,7 +46,6 @@ it.effect.each(["sqlite"] as const)(
         providerInstanceId: instanceId,
         modelSelection: { instanceId, model: "test" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,

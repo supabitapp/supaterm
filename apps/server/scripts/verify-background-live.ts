@@ -329,7 +329,6 @@ try {
       title: `Background verification: ${values.scenario}`,
       modelSelection: { instanceId: ProviderInstanceId.make(values.provider), model: values.model },
       runtimeMode: "full-access",
-      interactionMode: "default",
       workspaceStrategy: { type: "root" },
       initialMessage: { text: prompt, attachments: [] },
     });

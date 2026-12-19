@@ -77,7 +77,6 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     worktreePath: null,
     activeProviderThreadId: null,
     lineage: {
@@ -90,7 +89,6 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     creationSource: "web",
     activeRunId: null,
     latestVisibleMessage: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     lastVisitedAt: null,
@@ -1062,7 +1060,6 @@ const appThread = (
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath,
     activeProviderThreadId: null,

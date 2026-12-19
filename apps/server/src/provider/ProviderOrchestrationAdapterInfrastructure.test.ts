@@ -27,10 +27,10 @@ it.effect("subagent threads stored under a legacy id keep it when re-derived", (
         const sql = yield* SqlClient.SqlClient;
         yield* sql`
           INSERT INTO orchestration_v2_projection_threads (
-            thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+            thread_id, project_id, title, default_provider, runtime_mode,
             created_at, updated_at, payload_json
           ) VALUES (
-            ${legacyId}, 'project-1', 'Subagent', 'claudeAgent', 'full-access', 'default',
+            ${legacyId}, 'project-1', 'Subagent', 'claudeAgent', 'full-access',
             '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '{}'
           )
         `;

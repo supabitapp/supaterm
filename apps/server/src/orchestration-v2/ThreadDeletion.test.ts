@@ -54,7 +54,6 @@ function makeProjection(): OrchestrationV2ThreadProjection {
       providerInstanceId,
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: "feature",
       worktreePath: "/workspace/feature",
       activeProviderThreadId: null,

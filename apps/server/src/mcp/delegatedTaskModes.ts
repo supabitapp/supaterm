@@ -2,9 +2,7 @@ import {
   type ModelSelection,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
-  type OrchestratorMcpInteractionMode,
   type OrchestratorMcpRuntimeMode,
-  type ProviderInteractionMode,
   type ProviderOptionDescriptor,
   type ProviderOptionSelection,
   type RuntimeMode,
@@ -24,11 +22,6 @@ export function runtimeModeRank(mode: RuntimeMode): number {
     case "full-access":
       return 3;
   }
-}
-
-/** How much an interaction mode allows: plan, then default. */
-function interactionModeRank(mode: ProviderInteractionMode): number {
-  return mode === "plan" ? 0 : 1;
 }
 
 /**
@@ -72,22 +65,6 @@ export function resolveRuntimeMode(
       .toSorted((left, right) => runtimeModeRank(right) - runtimeModeRank(left))[0] ??
       "approval-required",
   );
-}
-
-/** The same, for interaction modes. */
-export function resolveInteractionMode(
-  parentMode: ProviderInteractionMode,
-  requested: OrchestratorMcpInteractionMode | undefined,
-): Effect.Effect<ProviderInteractionMode, OrchestratorMcpFailure> {
-  const resolved = requested === undefined || requested === "inherit" ? parentMode : requested;
-  return interactionModeRank(resolved) > interactionModeRank(parentMode)
-    ? Effect.fail(
-        new OrchestratorMcpFailure({
-          code: "interaction_mode_escalation_denied",
-          message: `Child interaction mode ${resolved} is broader than parent mode ${parentMode}.`,
-        }),
-      )
-    : Effect.succeed(resolved);
 }
 
 /** True for the option that sets an agent's own session mode. */

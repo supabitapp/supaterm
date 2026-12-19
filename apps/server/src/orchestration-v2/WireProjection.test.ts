@@ -120,7 +120,6 @@ describe("orchestration V2 wire projection", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         modelSelection: null,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         lineage: {

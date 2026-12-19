@@ -50,7 +50,6 @@ const parent = {
   worktreePath: null,
   modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt" },
   runtimeMode: "full-access",
-  interactionMode: "default",
 } as const;
 const parentRef: ScopedThreadRef = scopeThreadRef(environmentId, parent.id);
 

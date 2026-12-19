@@ -33,7 +33,6 @@ function queuedWorktree() {
           attachments: [],
         },
         runtimeMode: "full-access" as const,
-        interactionMode: "default" as const,
       },
       pendingWorktree: { projectCwd: "/project", startFromOrigin: true },
       localAttachments: [

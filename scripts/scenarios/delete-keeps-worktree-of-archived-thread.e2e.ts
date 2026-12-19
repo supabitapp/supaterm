@@ -28,7 +28,6 @@ const shareThenArchive = Effect.fn("scenario.shareThenArchive")(
       title: "Active thread",
       modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model },
       runtimeMode: "full-access",
-      interactionMode: "default",
       workspaceStrategy: { type: "existing_worktree", worktreePath },
     });
     yield* client["orchestration.dispatchCommand"]({
