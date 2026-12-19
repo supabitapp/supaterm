@@ -35,14 +35,15 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as RcMap from "effect/RcMap";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { TerminalManager } from "./Manager.ts";
 
 const MAX_RUNNING_AGENT_TERMINALS = 4;
-const MAX_SCREENS = 16;
-const SCREEN_IDLE_MS = 10 * 60_000;
+// An idle emulator is rebuilt from retained history the next time the agent reads.
+const SCREEN_IDLE_TTL = "10 minutes";
 const SCROLLBACK_BYTES = 4 * 1024 * 1024;
 // Bounds the history a shared terminal replays into its emulator.
 const REPLAY_HISTORY_BYTES = 1024 * 1024;
@@ -80,7 +81,6 @@ interface Screen {
   /** Lines the agent typed since that mark, so a match skips their echo. */
   typed: Array<string>;
   lastOutputAt: number;
-  lastUsedAt: number;
   exitCode: number | null;
   exited: boolean;
   closed: boolean;
@@ -138,13 +138,26 @@ const encodeKey = (name: string, applicationCursor: boolean): string | undefined
 const plainOutput = (raw: string) =>
   terminalOutputPlainText(appendTerminalOutput(EMPTY_TERMINAL_OUTPUT, raw).text);
 
-const withoutEcho = (text: string, typed: ReadonlyArray<string>) =>
-  typed.length === 0
-    ? text
-    : text
-        .split("\n")
-        .filter((line) => !typed.some((entry) => line.includes(entry)))
-        .join("\n");
+const PROMPT_END = /[\s>$%#:]$/;
+
+/** Drops the shell's echo of each typed line: a line ending with it right after a prompt. */
+const withoutEcho = (text: string, typed: ReadonlyArray<string>) => {
+  const unseen = [...typed];
+  return text
+    .split("\n")
+    .filter((line) => {
+      const trimmed = line.trimEnd();
+      const echoed = unseen.findIndex(
+        (entry) =>
+          trimmed === entry ||
+          (trimmed.endsWith(entry) && PROMPT_END.test(trimmed.slice(0, -entry.length))),
+      );
+      if (echoed === -1) return true;
+      unseen.splice(echoed, 1);
+      return false;
+    })
+    .join("\n");
+};
 
 const tail = (text: string, max: number) =>
   text.length <= max ? { text, truncated: false } : { text: text.slice(-max), truncated: true };
@@ -179,11 +192,12 @@ export class AgentTerminals extends Context.Service<
       threadId: ThreadId,
       input: TerminalToolListInput,
     ) => Effect.Effect<ReadonlyArray<TerminalToolSummary>>;
-    readonly open: (
+    /** `authorize` runs again right before each PTY write. */
+    readonly open: <E>(
       threadId: ThreadId,
       input: TerminalToolOpenInput,
-    ) => Effect.Effect<TerminalToolOpenResult, TerminalToolError>;
-    /** `authorize` runs again right before the PTY write. */
+      authorize: Effect.Effect<void, E>,
+    ) => Effect.Effect<TerminalToolOpenResult, TerminalToolError | E>;
     readonly send: <E>(
       threadId: ThreadId,
       input: TerminalToolSendInput,
@@ -211,7 +225,6 @@ const make = Effect.gen(function* () {
   const clock = yield* Clock.Clock;
   const random = yield* SecureRandom.SecureRandom;
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
-  const screens = new Map<string, Screen>();
   let wasm: Promise<{
     readonly vt: Uint8Array<ArrayBuffer>;
     readonly writePty: Uint8Array<ArrayBuffer>;
@@ -247,10 +260,7 @@ const make = Effect.gen(function* () {
     Deferred.doneUnsafe(changed, Effect.void);
   };
 
-  const disposeScreen = (screen: Screen) => {
-    if (screens.get(screenKey(screen.threadId, screen.terminalId)) === screen) {
-      screens.delete(screenKey(screen.threadId, screen.terminalId));
-    }
+  const releaseScreen = (screen: Screen) => {
     screen.closed = true;
     screen.stop();
     screen.terminal.dispose();
@@ -296,33 +306,16 @@ const make = Effect.gen(function* () {
         screen.exited = true;
         break;
       case "closed":
-        disposeScreen(screen);
-        return Effect.void;
+        screen.closed = true;
+        runFork(RcMap.invalidate(screens, screenKey(screen.threadId, screen.terminalId)));
+        break;
     }
     signal(screen);
     return Effect.void;
   };
 
-  // A disposed screen is rebuilt from retained history the next time the agent reads.
-  const evictScreens = (now: number) => {
-    const ordered = [...screens.values()].sort((a, b) => a.lastUsedAt - b.lastUsedAt);
-    ordered.forEach((screen, index) => {
-      if (ordered.length - index > MAX_SCREENS || now - screen.lastUsedAt >= SCREEN_IDLE_MS) {
-        disposeScreen(screen);
-      }
-    });
-  };
-
-  const screenFor = Effect.fn("AgentTerminals.screenFor")(function* (
-    threadId: string,
-    terminalId: string,
-  ) {
-    const now = clock.currentTimeMillisUnsafe();
-    const existing = screens.get(screenKey(threadId, terminalId));
-    if (existing !== undefined) {
-      existing.lastUsedAt = now;
-      return existing;
-    }
+  const acquireScreen = Effect.fn("AgentTerminals.acquireScreen")(function* (key: string) {
+    const [threadId = "", terminalId = ""] = key.split("\u0000");
     const runtime = yield* newRuntime;
     const screen: Screen = {
       threadId,
@@ -337,8 +330,7 @@ const make = Effect.gen(function* () {
       pending: "",
       pendingTruncated: false,
       typed: [],
-      lastOutputAt: now,
-      lastUsedAt: now,
+      lastOutputAt: clock.currentTimeMillisUnsafe(),
       exitCode: null,
       exited: false,
       closed: false,
@@ -358,19 +350,28 @@ const make = Effect.gen(function* () {
         ),
       );
     });
-    screens.set(screenKey(threadId, terminalId), screen);
-    const stop = yield* terminals
+    screen.stop = yield* terminals
       .observeStream({ threadId, terminalId, maxHistoryBytes: REPLAY_HISTORY_BYTES }, (event) =>
         onEvent(screen, event),
       )
       .pipe(
-        Effect.tapError(() => Effect.sync(() => disposeScreen(screen))),
+        Effect.tapError(() => Effect.sync(() => screen.terminal.dispose())),
         Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })),
       );
-    screen.stop = stop;
-    evictScreens(now);
     return screen;
   });
+
+  // One emulator per terminal while any tool call holds it, released after it sits idle.
+  const screens = yield* RcMap.make({
+    lookup: (key: string) =>
+      Effect.acquireRelease(acquireScreen(key), (screen) =>
+        Effect.sync(() => releaseScreen(screen)),
+      ),
+    idleTimeToLive: SCREEN_IDLE_TTL,
+  });
+
+  const screenFor = (threadId: string, terminalId: string) =>
+    RcMap.get(screens, screenKey(threadId, terminalId));
 
   const readable = Effect.fn("AgentTerminals.readable")(function* (
     threadId: string,
@@ -487,8 +488,22 @@ const make = Effect.gen(function* () {
         : typedText;
     const data = body + keys + (enter ? "\r" : "");
     if (data.length === 0) return;
+    const before = {
+      pending: screen.pending,
+      truncated: screen.pendingTruncated,
+      typed: screen.typed,
+    };
     markSent(screen, text.split("\n"));
-    yield* writeAsAgent(screen.threadId, screen.terminalId, data, authorize);
+    yield* writeAsAgent(screen.threadId, screen.terminalId, data, authorize).pipe(
+      // Nothing was typed, so the output since the last mark still belongs to the next wait.
+      Effect.tapError(() =>
+        Effect.sync(() => {
+          screen.pending = before.pending + screen.pending;
+          screen.pendingTruncated ||= before.truncated;
+          screen.typed = before.typed;
+        }),
+      ),
+    );
   });
 
   const list: AgentTerminals["Service"]["list"] = (threadId, input) =>
@@ -504,9 +519,10 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const open = Effect.fn("AgentTerminals.open")(function* (
+  const open = Effect.fn("AgentTerminals.open")(function* <E>(
     threadId: ThreadId,
     input: TerminalToolOpenInput,
+    authorize: Effect.Effect<void, E>,
   ) {
     const summaries = (yield* terminals.listMetadata).filter(
       (summary) => summary.threadId === threadId,
@@ -540,7 +556,7 @@ const make = Effect.gen(function* () {
       screen.terminal.isBracketedPaste(),
     );
     if (command.length > 0) {
-      yield* sendInput(screen, { terminalId, text: command, submit: true }, Effect.void);
+      yield* sendInput(screen, { terminalId, text: command, submit: true }, authorize);
       yield* settle(screen, OPEN_SETTLE_QUIET_MS, OPEN_SETTLE_MAX_MS);
     }
     const summary = yield* summaryOf(threadId, terminalId);
@@ -549,7 +565,7 @@ const make = Effect.gen(function* () {
       label: summary.label,
       screen: tail(screen.terminal.text(), WAIT_OUTPUT_CHARS).text,
     };
-  });
+  }, Effect.scoped);
 
   const send = Effect.fn("AgentTerminals.send")(function* <E>(
     threadId: ThreadId,
@@ -565,7 +581,7 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })));
     }
     return { access: accessOf(yield* summaryOf(threadId, summary.terminalId)) };
-  });
+  }, Effect.scoped);
 
   const capture = Effect.fn("AgentTerminals.capture")(function* (
     threadId: ThreadId,
@@ -582,7 +598,7 @@ const make = Effect.gen(function* () {
       access: accessOf(summary),
       exitCode: summary.exitCode,
     };
-  });
+  }, Effect.scoped);
 
   const matcherFor = (input: TerminalToolWaitInput) => {
     const needle = input.match;
@@ -692,8 +708,10 @@ const make = Effect.gen(function* () {
 
     const output = tail(plainOutput(screen.pending), WAIT_OUTPUT_CHARS);
     const truncated = output.truncated || screen.pendingTruncated;
-    if (reason !== "timeout") markSent(screen, []);
     const summary = yield* summaryOf(threadId, target.terminalId);
+    // The user took the terminal back while this waited; what it printed since is theirs.
+    if (accessOf(summary) === "private") return yield* fail("private");
+    if (reason !== "timeout") markSent(screen, []);
     return {
       reason,
       ...(evidence === undefined ? {} : { evidence }),
@@ -703,27 +721,20 @@ const make = Effect.gen(function* () {
       access: accessOf(summary),
       exitCode: reason === "exit" ? summary.exitCode : exitCode,
     };
-  });
+  }, Effect.scoped);
 
   const close = Effect.fn("AgentTerminals.close")(function* (
     threadId: ThreadId,
     terminalId: string,
   ) {
-    const summary = yield* summaryOf(threadId, terminalId);
-    if (summary.openedByAgent !== true) return yield* fail("not_opened_by_agent");
-    if (accessOf(summary) !== "control") return yield* fail("user_has_control");
-    const screen = screens.get(screenKey(threadId, summary.terminalId));
-    if (screen !== undefined) disposeScreen(screen);
-    yield* terminals
-      .close({ threadId, terminalId: summary.terminalId })
+    const target = (yield* summaryOf(threadId, terminalId)).terminalId;
+    const closed = yield* terminals
+      .closeAsAgent({ threadId, terminalId: target })
       .pipe(Effect.mapError((cause) => new TerminalToolError({ reason: "not_found", cause })));
+    if (closed === "not_opened_by_agent") return yield* fail("not_opened_by_agent");
+    if (closed === "user_control") return yield* fail("user_has_control");
+    yield* RcMap.invalidate(screens, screenKey(threadId, target));
   });
-
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      for (const screen of screens.values()) disposeScreen(screen);
-    }),
-  );
 
   return AgentTerminals.of({ list, open, send, capture, wait, close });
 });

@@ -272,6 +272,11 @@ export class TerminalManager extends Context.Service<
       input: TerminalSetAgentControlInput,
     ) => Effect.Effect<void, TerminalError>;
 
+    /** Closes a terminal the agent opened, unless its user has taken it over. */
+    readonly closeAsAgent: (
+      input: TerminalSessionInput,
+    ) => Effect.Effect<"closed" | "not_opened_by_agent" | "user_control", TerminalError>;
+
     /** The agent gives control to the user and waits for them, such as at a password prompt. */
     readonly handOffToUser: (input: TerminalSessionInput) => Effect.Effect<void, TerminalError>;
 
@@ -424,7 +429,7 @@ function nextAgentAccess(
   switch (event.type) {
     case "userInput":
       return {
-        agentAccess: session.agentAccess === "control" ? released : session.agentAccess,
+        agentAccess: session.agentAccess === "private" ? "private" : released,
         awaitingUser: false,
       };
     case "setAgentControl":
@@ -4898,10 +4903,11 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     const written = yield* performWrite(
       { ...input, expectedPid: process.pid },
       undefined,
-      Effect.suspend(() => {
-        if (session.agentAccess === "control") return canWrite;
-        lostControl = true;
-        return Effect.succeed(false);
+      // Checked after `canWrite`, which can wait: a person who typed meanwhile keeps control.
+      Effect.map(canWrite, (allowed) => {
+        if (!allowed) return false;
+        lostControl = session.agentAccess !== "control";
+        return !lostControl;
       }),
     ).pipe(
       Effect.catchTags({
@@ -4912,6 +4918,18 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     if (written === "not_running") return written;
     return written === true ? "written" : lostControl ? "user_control" : "denied";
   });
+
+  const closeAsAgent = (input: TerminalSessionInput) =>
+    withThreadLock(
+      input.threadId,
+      Effect.gen(function* () {
+        const session = yield* requireSession(input.threadId, input.terminalId);
+        if (!session.openedByAgent) return "not_opened_by_agent" as const;
+        if (session.agentAccess !== "control") return "user_control" as const;
+        yield* closeSession(input.threadId, input.terminalId, true);
+        return "closed" as const;
+      }),
+    );
 
   const setAgentControl = Effect.fn("terminal.setAgentControl")(function* (
     input: TerminalSetAgentControlInput,
@@ -5153,6 +5171,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     write,
     writeAuthorized,
     writeAsAgent,
+    closeAsAgent,
     setAgentControl,
     handOffToUser,
     hasViewers,

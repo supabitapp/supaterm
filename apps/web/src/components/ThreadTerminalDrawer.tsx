@@ -596,8 +596,8 @@ function TerminalSessionViewport({
   const environmentId = threadRef.environmentId;
   const setTerminalAgentControl = useSetTerminalAgentControl(environmentId);
   const readAgentState = useEffectEvent(() => agentState);
-  const toggleAgentControl = useEffectEvent(() =>
-    setTerminalAgentControl(threadId, terminalId, agentState.kind !== "agent-control"),
+  const setAgentControl = useEffectEvent((agentControl: boolean) =>
+    setTerminalAgentControl(threadId, terminalId, agentControl),
   );
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const hasTerminalWriteAccess = useEffectEvent(() =>
@@ -1039,6 +1039,8 @@ function TerminalSessionViewport({
         clearSelectionAction();
         const selectionAction = readSelectionAction();
         const requestId = selectionActionRequestIdRef.current;
+        // The item names an action; apply that one even if control changes while the menu is open.
+        const giveAgentControl = readAgentState().kind !== "agent-control";
         let clicked: TerminalContextMenuAction | null;
         try {
           clicked = await localApi.contextMenu.show(
@@ -1046,7 +1048,7 @@ function TerminalSessionViewport({
               hasSelection: selectionAction !== null,
               canAddToChat: canAddSelectionToChat(),
               readOnly: !hasTerminalWriteAccess(),
-              agentControl: readAgentState().kind === "agent-control" ? "take" : "give",
+              agentControl: giveAgentControl ? "give" : "take",
             }),
             { x: event.clientX, y: event.clientY },
             contextMenuSourceOf(event),
@@ -1065,7 +1067,7 @@ function TerminalSessionViewport({
         }
         switch (clicked) {
           case "agent-control":
-            toggleAgentControl();
+            setAgentControl(giveAgentControl);
             return;
           case "add-to-chat":
             if (selectionAction && canAddSelectionToChat()) {

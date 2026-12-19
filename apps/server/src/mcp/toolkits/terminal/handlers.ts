@@ -17,6 +17,14 @@ const fullAccess = loadCaller().pipe(
   Effect.asVoid,
 );
 
+/** `fullAccess`, runnable inside a service that does not carry the MCP call's services. */
+const recheck = Effect.map(
+  Effect.context<
+    McpInvocationContext.McpInvocationContext | ThreadManagementService.ThreadManagementService
+  >(),
+  (context) => fullAccess.pipe(Effect.provideContext(context)),
+);
+
 const callingThread = Effect.gen(function* () {
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const thread = yield* McpInvocationContext.requireThreadScope(scope, "Terminal tools");
@@ -35,20 +43,15 @@ const handlers = {
   terminal_open: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const threadId = yield* callingThread;
-      return yield* (yield* AgentTerminals.AgentTerminals).open(threadId, input);
+      const authorize = yield* recheck;
+      return yield* (yield* AgentTerminals.AgentTerminals).open(threadId, input, authorize);
     }),
   ),
   terminal_send: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const threadId = yield* callingThread;
-      const context = yield* Effect.context<
-        McpInvocationContext.McpInvocationContext | ThreadManagementService.ThreadManagementService
-      >();
-      return yield* (yield* AgentTerminals.AgentTerminals).send(
-        threadId,
-        input,
-        fullAccess.pipe(Effect.provideContext(context)),
-      );
+      const authorize = yield* recheck;
+      return yield* (yield* AgentTerminals.AgentTerminals).send(threadId, input, authorize);
     }),
   ),
   terminal_capture: McpToolAccess.readsAsCaller((input) =>

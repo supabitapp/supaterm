@@ -1052,8 +1052,21 @@ it.layer(
       yield* manager.write({ ...user, data: "x", userInput: true });
       expect(yield* access).toEqual(["control", "private"]);
 
-      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q"]);
-      expect(userProcess!.writes).toEqual(["ls\r", "x"]);
+      yield* manager.setAgentControl({ ...user, agentControl: true });
+      yield* manager.handOffToUser(user);
+      expect(yield* access).toEqual(["control", "read"]);
+      yield* manager.write({ ...user, data: "secret\r", userInput: true });
+      expect(yield* access).toEqual(["control", "private"]);
+
+      const typedDuringAuthorization = manager
+        .write({ ...agent, data: "y", userInput: true })
+        .pipe(Effect.as(true));
+      expect(
+        yield* manager.writeAsAgent({ ...agent, data: "late\r" }, typedDuringAuthorization),
+      ).toBe("user_control");
+
+      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q", "y"]);
+      expect(userProcess!.writes).toEqual(["ls\r", "x", "secret\r"]);
     }),
   );
 
