@@ -52,23 +52,47 @@ export function simlockLeaseLimits(
 }
 
 export interface SimlockHostMember {
+  readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly state: DeviceServiceState | undefined;
 }
 
-export type SimlockPlatformReport = DevicePlatformAvailability & { readonly label: string };
+export type SimlockPlatformReport = DevicePlatformAvailability &
+  Pick<SimlockHostMember, "environmentId" | "label">;
 
 export function simlockHostStanding(hostId: string, members: ReadonlyArray<SimlockHostMember>) {
-  const standings = members.map(({ label, state }) => ({
-    label,
-    platforms: state?.hosts.find((host) => host.id === hostId)?.platforms ?? [],
-    status: state?.hostStatuses[hostId],
-  }));
+  const standings = members.map(({ state, ...member }) => {
+    const status = state?.hostStatuses[hostId];
+    const reported = state?.hosts.find((host) => host.id === hostId)?.platforms ?? [];
+    const reasons = reported.some((platform) => platform.available)
+      ? []
+      : [...new Set(reported.flatMap((platform) => platform.reason ?? []))];
+    if (status?.status === "failed") {
+      const detail = reasons.length === 1 ? reasons[0] : status.detail;
+      return {
+        member,
+        status,
+        platforms: reported.map(({ platform }) => ({ platform, available: false, reason: detail })),
+        problem: { tone: "error" as const, detail },
+      };
+    }
+    return {
+      member,
+      status,
+      platforms: reported,
+      problem:
+        reasons.length > 0
+          ? { tone: "error" as const, detail: reasons.join(" ") }
+          : status?.status === "ready" && status.detail
+            ? { tone: "warning" as const, detail: status.detail }
+            : undefined,
+    };
+  });
   return {
     platforms: (["ios", "android"] as const).flatMap((platform) => {
-      const reports = standings.flatMap(({ label, platforms }) =>
+      const reports = standings.flatMap(({ member, platforms }) =>
         platforms.flatMap((candidate): ReadonlyArray<SimlockPlatformReport> =>
-          candidate.platform === platform ? [{ label, ...candidate }] : [],
+          candidate.platform === platform ? [{ ...member, ...candidate }] : [],
         ),
       );
       return reports.length > 0 ? [{ platform, reports }] : [];
@@ -76,16 +100,9 @@ export function simlockHostStanding(hostId: string, members: ReadonlyArray<Simlo
     connecting: standings.some(
       ({ status }) => status?.status === "installing" || status?.status === "starting",
     ),
-    problems: standings.flatMap(({ label, platforms, status }) => {
-      const reasons = platforms.some((candidate) => candidate.available)
-        ? []
-        : [...new Set(platforms.flatMap((candidate) => candidate.reason ?? []))];
-      if (reasons.length > 0) return [{ label, failed: true, detail: reasons.join(" ") }];
-      if (status?.status === "failed") return [{ label, failed: true, detail: status.detail }];
-      if (status?.status === "ready" && status.detail)
-        return [{ label, failed: false, detail: status.detail }];
-      return [];
-    }),
+    problems: standings.flatMap(({ member, problem }) =>
+      problem ? [{ ...member, ...problem }] : [],
+    ),
   };
 }
 

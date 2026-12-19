@@ -16,9 +16,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SimlockDeviceHostEditor } from "./SimlockDeviceHostEditor";
 import { SettingsRow } from "./settingsLayout";
@@ -60,9 +60,19 @@ export function SimlockDeviceHostsSettings() {
   const canEdit =
     scope.kind !== "project" && scope.kind !== "checkout" && writable.size === environments.length;
   const disabled = !canEdit || busy;
-  const hosts = new Map<string, SimlockDeviceHostConfig>();
-  for (const environment of environments)
-    for (const host of environment.hosts) if (!hosts.has(host.id)) hosts.set(host.id, host);
+  const rows = new Map<string, { host: SimlockDeviceHostConfig; members: SimlockHostMember[] }>();
+  environments.forEach((environment, index) => {
+    const member = {
+      environmentId: environment.environmentId,
+      label: environment.label,
+      state: AsyncResult.getOrElse(states[index]!, () => undefined),
+    };
+    for (const host of environment.hosts) {
+      const row = rows.get(host.id);
+      if (row) row.members.push(member);
+      else rows.set(host.id, { host, members: [member] });
+    }
+  });
 
   const write = async (patches: ReadonlyArray<SimlockHostPatch>, title: string) => {
     if (disabled) return;
@@ -125,51 +135,39 @@ export function SimlockDeviceHostsSettings() {
         </Button>
       }
     >
-      {hosts.size > 0 ? (
+      {rows.size > 0 ? (
         <ul className="divide-y divide-border/40 pt-1 pb-2">
-          {Array.from(hosts.values(), (host) => {
-            const members = environments.flatMap((environment, index) =>
-              environment.hosts.some((candidate) => candidate.id === host.id)
-                ? [
-                    {
-                      label: environment.label,
-                      state: AsyncResult.getOrElse(states[index]!, () => undefined),
-                    },
-                  ]
-                : [],
-            );
-            return (
-              <SimlockHostRow
-                key={host.id}
-                host={host}
-                members={members}
-                everywhere={members.length === environments.length}
-              >
-                <Menu>
-                  <MenuTrigger
-                    render={
-                      <Button
-                        size="icon-sm"
-                        variant="ghost-muted"
-                        disabled={disabled}
-                        aria-label={gt`${{ host: host.label }} options`}
-                      />
-                    }
-                  >
-                    <EllipsisVerticalIcon />
-                  </MenuTrigger>
-                  <MenuPopup align="end">
-                    <MenuItem onClick={() => setEditing({ host, isNew: false })}>
-                      <T context="verb, menu item">Edit</T>
-                    </MenuItem>
-                    <MenuItem variant="destructive" {...confirm.bind(host.id, () => remove(host))}>
-                      {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
-                    </MenuItem>
-                  </MenuPopup>
-                </Menu>
-              </SimlockHostRow>
-            );
-          })}
+          {Array.from(rows.values(), ({ host, members }) => (
+            <SimlockHostRow
+              key={host.id}
+              host={host}
+              members={members}
+              everywhere={members.length === environments.length}
+            >
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      size="icon-sm"
+                      variant="ghost-muted"
+                      disabled={disabled}
+                      aria-label={gt`${{ host: host.label }} options`}
+                    />
+                  }
+                >
+                  <EllipsisVerticalIcon />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuItem onClick={() => setEditing({ host, isNew: false })}>
+                    <T context="verb, menu item">Edit</T>
+                  </MenuItem>
+                  <MenuItem variant="destructive" {...confirm.bind(host.id, () => remove(host))}>
+                    {confirm.armed === host.id ? gt`Confirm remove` : gt`Remove`}
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
+            </SimlockHostRow>
+          ))}
         </ul>
       ) : null}
       {editing && canEdit ? (
@@ -177,7 +175,7 @@ export function SimlockDeviceHostsSettings() {
           key={`${editing.host.id}:${ids}`}
           host={editing.host}
           isNew={editing.isNew}
-          removed={!editing.isNew && !hosts.has(editing.host.id)}
+          removed={!editing.isNew && !rows.has(editing.host.id)}
           environments={environments}
           busy={busy}
           onSave={(patches) => void write(patches, gt`Simlock host not saved everywhere`)}
@@ -214,7 +212,12 @@ function SimlockHostRow({
           <p className="text-sm font-medium wrap-anywhere">{host.label}</p>
           <div className="flex h-5 shrink-0 items-center gap-2">
             {platforms.map(({ platform, reports }) => (
-              <SimlockPlatformMark key={platform} platform={platform} reports={reports} />
+              <SimlockPlatformMark
+                key={platform}
+                platform={platform}
+                reports={reports}
+                complete={reports.length === members.length}
+              />
             ))}
             {connecting ? <Spinner size="xs" tone="muted" aria-label={gt`Connecting…`} /> : null}
           </div>
@@ -227,13 +230,13 @@ function SimlockHostRow({
             {gt`Only on ${{ environments: members.map(({ label }) => label).join(", ") }}`}
           </p>
         )}
-        {problems.map(({ label, failed, detail }) => (
+        {problems.map(({ environmentId, label, tone, detail }) => (
           <p
-            key={label}
+            key={environmentId}
             role="status"
             className={cn(
               "mt-1 text-xs whitespace-pre-line wrap-anywhere",
-              failed ? "text-destructive-foreground" : "text-warning-foreground",
+              tone === "error" ? "text-destructive-foreground" : "text-warning-foreground",
             )}
           >
             {members.length > 1 ? `${label}: ` : ""}
@@ -249,9 +252,11 @@ function SimlockHostRow({
 function SimlockPlatformMark({
   platform,
   reports,
+  complete,
 }: {
   platform: keyof typeof PLATFORM_MARKS;
   reports: ReadonlyArray<SimlockPlatformReport>;
+  complete: boolean;
 }) {
   const gt = useGT();
   const { name, Icon, className } = PLATFORM_MARKS[platform];
@@ -262,35 +267,26 @@ function SimlockPlatformMark({
   const anyAvailable = reports.some((report) => report.available);
   const [description, ...differing] = new Set(reports.map(describe));
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            tabIndex={0}
-            role="img"
-            aria-label={anyAvailable ? available : unavailable}
-            className={cn(
-              "shrink-0",
-              anyAvailable ? "text-muted-foreground" : "text-muted-foreground/40",
-            )}
-          />
-        }
-      >
-        <Icon className={className} />
-      </TooltipTrigger>
-      <TooltipPopup>
-        {differing.length === 0 ? (
-          description
-        ) : (
-          <div className="space-y-1">
-            {reports.map((report) => (
-              <p key={report.label}>
-                {report.label}: {describe(report)}
-              </p>
-            ))}
-          </div>
-        )}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      label={
+        complete && differing.length === 0
+          ? description
+          : reports.map((report) => `${report.label}: ${describe(report)}`).join("\n")
+      }
+      className="whitespace-pre-line"
+      render={
+        <span
+          tabIndex={0}
+          role="img"
+          aria-label={anyAvailable ? available : unavailable}
+          className={cn(
+            "shrink-0",
+            anyAvailable ? "text-muted-foreground" : "text-muted-foreground/40",
+          )}
+        />
+      }
+    >
+      <Icon className={className} />
+    </SharedTooltipTrigger>
   );
 }
