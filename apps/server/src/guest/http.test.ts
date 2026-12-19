@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -20,11 +21,12 @@ import {
 } from "@supaterm/contracts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { assert, it } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http";
 
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -39,6 +41,8 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { isRelayPath } from "../relay/RelayIngress.ts";
+import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GuestAddress from "./GuestAddress.ts";
 import * as GuestVoice from "./GuestVoice.ts";
@@ -340,4 +344,45 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       assert.isTrue(decodedHistory.items.some((row) => row.item.id === olderItemId));
     }),
   ).pipe(Effect.provide(makeLayerGuest())),
+);
+
+it.live("answers guests only through the HTTPS front, and writes only from its own page", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const services = yield* Layer.build(
+        HttpRouter.serve(Layer.merge(GuestHttp.layer, ServerHttp.layerBrowserApiCors), {
+          disableListenLog: true,
+          disableLogger: true,
+        }).pipe(Layer.provide(makeLayerGuest()), Layer.provideMerge(NodeHttpServer.layerTest)),
+      );
+      const client = Context.get(services, HttpClient.HttpClient);
+      const { address } = Context.get(services, HttpServer.HttpServer);
+      if (address._tag === "UnixPathAddress") return assert.fail("Expected a TCP test server.");
+      const front = { "x-forwarded-proto": "https" };
+      const session = `${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=none`;
+      const join = (origin: string) =>
+        client.execute(
+          HttpClientRequest.post(`${GUEST_ROUTE_PREFIX}/redeem`, {
+            headers: { ...front, origin },
+          }).pipe(HttpClientRequest.bodyJsonUnsafe({ credential: "none.none", name: "Sam" })),
+        );
+
+      // Straight to the port, as a LAN client or a local page would come: no answer at all.
+      assert.strictEqual((yield* client.get(session)).status, 404);
+      // Through the front, the route itself answers.
+      const reached = yield* client.get(session, { headers: front });
+      assert.strictEqual(reached.status, 403);
+      assert.include(yield* reached.text, "invalid");
+      assert.isUndefined(reached.headers["access-control-allow-origin"]);
+
+      const own = yield* join(`https://127.0.0.1:${address.port}`);
+      assert.include(yield* own.text, "invalid");
+      const other = yield* join("https://elsewhere.test");
+      assert.strictEqual(other.status, 403);
+      assert.strictEqual(yield* other.text, "");
+      assert.isUndefined(other.headers["access-control-allow-origin"]);
+
+      assert.isFalse(isRelayPath(`${GUEST_ROUTE_PREFIX}/redeem`));
+    }),
+  ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
