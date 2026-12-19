@@ -1756,6 +1756,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usou um terminal ", ["count"], " vez"],
+        "other": ["Usou um terminal ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou usar um terminal ", ["count"], " vez"],
+        "other": ["Tentou usar um terminal ", ["count"], " vezes"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",

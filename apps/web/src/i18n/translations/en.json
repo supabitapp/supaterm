@@ -1724,6 +1724,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used a terminal ", ["count"], " time"],
+        "other": ["Used a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use a terminal ", ["count"], " time"],
+        "other": ["Tried to use a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",

@@ -1765,6 +1765,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Terminal ", ["count"], "-mal verwendet"],
+        "other": ["Terminal ", ["count"], "-mal verwendet"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ein Terminal ", ["count"], "-mal zu verwenden"],
+        "other": ["Versucht, ein Terminal ", ["count"], "-mal zu verwenden"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",

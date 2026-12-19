@@ -1751,6 +1751,26 @@
       }
     ]
   ],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Använde en terminal ", ["count"], " gång"],
+        "other": ["Använde en terminal ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte använda en terminal ", ["count"], " gång"],
+        "other": ["Försökte använda en terminal ", ["count"], " gånger"]
+      }
+    ]
+  ],
   "44ffe89f0d8b4186": [
     [
       "count",
