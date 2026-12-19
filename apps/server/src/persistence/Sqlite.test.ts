@@ -144,7 +144,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
   it.effect("does not migrate a Supaterm home a running server owns", () =>
     Effect.gen(function* () {
       const recorded = BUILD_MIGRATION_HEAD - 1;
+      const { dbPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
       yield* migrateTo(recorded);
+      const before = yield* fs.readFile(dbPath);
       yield* ownSupatermHome();
 
       const opened = yield* Effect.void.pipe(
@@ -152,6 +155,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
         Effect.result,
       );
 
+      assert.deepEqual(yield* fs.readFile(dbPath), before);
       assert.equal(yield* latestRecordedMigrationId, recorded);
       assert.equal(opened._tag, "Failure");
       if (opened._tag === "Failure") {
@@ -238,12 +242,36 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
     }).pipe(Effect.provide(layerSupatermHome)),
   );
 
-  it.effect("opens a current Supaterm home while a running server owns it", () =>
+  it.effect("leaves plan and index repairs to the owner when the schema is current", () =>
     Effect.gen(function* () {
+      const { dbPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
       yield* migrateTo();
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`PRAGMA journal_mode = WAL`;
+        yield* sql`DROP INDEX idx_orchestration_events_sequence_aggregate`;
+        yield* sql`INSERT INTO orchestration_v2_projection_plans
+          (plan_id, thread_id, node_id, kind, status, payload_json)
+          VALUES ('plan', 'thread', 'node', 'proposed_plan', 'active', '{}')`;
+        yield* sql`ANALYZE effect_sql_migrations`;
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
       yield* ownSupatermHome();
 
+      const before = yield* fs.readFile(dbPath);
       yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
+      assert.deepEqual(yield* fs.readFile(dbPath), before);
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        assert.isEmpty(yield* sql`SELECT 1 FROM orchestration_v2_projection_plans`);
+        assert.lengthOf(
+          yield* sql`SELECT 1 FROM sqlite_schema
+          WHERE name = 'idx_orchestration_events_sequence_aggregate'`,
+          1,
+        );
+        assert.isEmpty(yield* sql`SELECT 1 FROM sqlite_stat1`);
+      }).pipe(Effect.provide(SqlitePersistence.layerConfig));
     }).pipe(Effect.scoped, Effect.provide(layerSupatermHome)),
   );
 });

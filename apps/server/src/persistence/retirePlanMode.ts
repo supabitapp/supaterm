@@ -3,6 +3,7 @@ import {
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
 } from "@supaterm/shared/databaseMigrationLog";
 import * as Effect from "effect/Effect";
+import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { readableSearchText } from "../orchestration-v2/messageSearchIndex.ts";
@@ -65,8 +66,8 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
       threadIds.add(row.thread_id);
       // Older clients cited a plan by its item id.
       const messageId = row.turn_item_id;
-      yield* sql`
-        INSERT INTO orchestration_v2_projection_messages (
+      const saved = yield* sql`
+        INSERT INTO orchestration_v2_projection_messages AS message (
           message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at,
           payload_json, search_text
         ) VALUES (
@@ -88,7 +89,31 @@ const keepProposedPlansAsMessages = Effect.gen(function* () {
           ),
           ${readableSearchText(row.markdown)}
         )
+        ON CONFLICT(message_id) DO UPDATE SET
+          payload_json = json_set(message.payload_json, '$.text', ${row.markdown}, '$.updatedAt', excluded.updated_at),
+          search_text = excluded.search_text,
+          updated_at = excluded.updated_at
+        WHERE message.thread_id = excluded.thread_id
+          AND message.run_id IS excluded.run_id
+          AND message.node_id IS excluded.node_id
+          AND message.role = 'assistant'
+          AND message.streaming = 0
+          AND json_extract(message.payload_json, '$.createdBy') = 'agent'
+          AND json_extract(message.payload_json, '$.creationSource') = 'provider'
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_turn_items
+            WHERE thread_id = message.thread_id
+              AND type IN ('user_message', 'assistant_message') AND json_valid(payload_json)
+              AND json_extract(payload_json, '$.messageId') = message.message_id
+          )
+        RETURNING message_id
       `;
+      if (saved.length === 0) {
+        return yield* new Migrator.MigrationError({
+          kind: "BadState",
+          message: `Cannot convert proposed plan ${messageId} because its ID belongs to another message.`,
+        });
+      }
       yield* sql`
         UPDATE orchestration_v2_projection_turn_items
         SET type = 'assistant_message',

@@ -233,7 +233,7 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
  * Fork-only schema, kept out of the ledger so migration ids stay aligned with
  * upstream. Every statement must be safe to rerun on each startup.
  */
-export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
+const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`
     CREATE INDEX IF NOT EXISTS orchestration_v2_provider_turns_codex_native_id_idx
@@ -273,7 +273,6 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
     ON orchestration_events(sequence, aggregate_kind, stream_id)
   `;
   if (indexesEvents) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
-  yield* retirePlanMode();
 });
 
 const run = Migrator.make({});
@@ -330,5 +329,6 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
   yield* ensureUnrecordedSchema();
+  yield* retirePlanMode();
   return executedMigrations;
 });

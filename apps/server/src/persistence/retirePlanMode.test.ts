@@ -13,7 +13,7 @@ import {
 } from "../../testkit/PersistenceFixtures.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { ensureUnrecordedSchema } from "./Migrations.ts";
+import { runMigrations } from "./Migrations.ts";
 import * as OrchestrationEventStore from "./OrchestrationEventStore.ts";
 import { planModeRetirementPending } from "./retirePlanMode.ts";
 
@@ -112,7 +112,7 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
       const threadId = ThreadId.make("thread:plan-mode");
       const itemId = yield* storeProposedPlan(threadId);
 
-      yield* ensureUnrecordedSchema();
+      yield* runMigrations();
 
       const projection = yield* projections.getThreadProjection(threadId);
       const [message] = projection.messages;
@@ -165,10 +165,30 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
       assert.deepEqual(columns, [{ dflt_value: "'default'" }, { dflt_value: "'default'" }]);
       assert.isFalse(yield* planModeRetirementPending);
 
-      const afterDowngrade = ThreadId.make("thread:after-downgrade");
-      yield* storeProposedPlan(afterDowngrade);
-      yield* ensureUnrecordedSchema();
-      const reopened = yield* projections.getThreadProjection(afterDowngrade);
+      const revised = "Publish the annual report";
+      yield* sql`INSERT INTO orchestration_v2_projection_plans
+        (plan_id, thread_id, node_id, kind, status, payload_json)
+        VALUES (${`${threadId}:proposed`}, ${threadId}, ${nodeId}, 'proposed_plan', 'active', '{}')`;
+      yield* sql`UPDATE orchestration_v2_projection_turn_items
+        SET type = 'proposed_plan', payload_json = json_set(
+          json_remove(payload_json, '$.messageId', '$.text'),
+          '$.type', 'proposed_plan', '$.markdown', ${revised}
+        ) WHERE turn_item_id = ${itemId}`;
+      yield* runMigrations();
+      const reopened = yield* projections.getThreadProjection(threadId);
+      assert.deepEqual(
+        reopened.messages.map(({ id, text }) => ({ id, text })),
+        [{ id: message!.id, text: revised }],
+      );
+      assert.isEmpty(
+        yield* sql`SELECT 1 FROM orchestration_v2_message_search
+        WHERE orchestration_v2_message_search MATCH '"quarterly ledger"'`,
+      );
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM orchestration_v2_message_search
+        WHERE orchestration_v2_message_search MATCH '"annual report"'`,
+        1,
+      );
       assert.deepEqual(
         reopened.turnItems.map((item) => item.type),
         ["assistant_message"],
@@ -180,3 +200,28 @@ it.layer(makePersistenceLayers().layerAll)("retirePlanMode", (it) => {
     }),
   );
 });
+
+it.effect("rolls back earlier conversions when an unrelated message owns the plan ID", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const first = yield* storeProposedPlan(ThreadId.make("thread:first"));
+    const second = yield* storeProposedPlan(ThreadId.make("thread:second"));
+    yield* sql`INSERT INTO orchestration_v2_projection_messages
+      (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+      VALUES (${second}, 'thread:first', 'user', 0, '2026-12-01', '2026-12-01', '{"text":"original"}')`;
+
+    const failure = yield* Effect.flip(runMigrations());
+
+    assert.equal(failure._tag, "MigrationError");
+    assert.deepEqual(
+      yield* sql`SELECT message_id, json_extract(payload_json, '$.text') AS text
+        FROM orchestration_v2_projection_messages`,
+      [{ message_id: second, text: "original" }],
+    );
+    assert.deepEqual(
+      yield* sql`SELECT turn_item_id FROM orchestration_v2_projection_turn_items
+        WHERE type = 'proposed_plan' ORDER BY rowid`,
+      [{ turn_item_id: first }, { turn_item_id: second }],
+    );
+  }).pipe(Effect.provide(makePersistenceLayers().layerAll)),
+);
