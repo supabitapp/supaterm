@@ -18505,50 +18505,20 @@
   "589fd089a068b764": ["Akzeptiert als ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Agent-Token entfernen",
   "5e2462b7cffbb1ec": "Gateway-URL",
-  "421783b2de6419f4": [
-    "Leiht, steuert und streamt Geräte. Erstelle eines pro Umgebung mit",
-    " ",
+  "b2dade6e5e526524": "Agent-Tokens",
+  "d35de2506ad585ef": "Erstelle eines pro Umgebung mit diesem Befehl oder lass es leer, um es später hinzuzufügen.",
+  "94db722de0f7822e": "Erstelle eines mit diesem Befehl oder lass es leer, um es später hinzuzufügen.",
+  "cac4f586efc0dbd7": [
+    "Ein leeres Token verwendet das ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    " oder lass es leer, um es später hinzuzufügen. Ein leeres Token verwendet das",
-    " ",
+    " des Rechners, wenn dessen ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " des Rechners, wenn dessen",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " dieses Gateway ist."
-  ],
-  "74f3dd9df612bf6b": [
-    "Leiht, steuert und streamt Geräte. Erstelle eines mit",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    " oder lass es leer, um es später hinzuzufügen. Ein leeres Token verwendet das",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " des Rechners, wenn dessen",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " dieses Gateway ist."

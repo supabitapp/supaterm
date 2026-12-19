@@ -17549,50 +17549,20 @@
   "589fd089a068b764": [["signedInAs"], "(으)로 수락되었습니다."],
   "b4490fea03b670c8": "에이전트 토큰 지우기",
   "5e2462b7cffbb1ec": "게이트웨이 URL",
-  "421783b2de6419f4": [
-    "기기를 임대하고, 조작하고, 스트리밍합니다. 환경마다",
-    " ",
+  "b2dade6e5e526524": "에이전트 토큰",
+  "d35de2506ad585ef": "환경마다 이 명령으로 하나씩 만들거나, 비워 두고 나중에 추가하세요.",
+  "94db722de0f7822e": "이 명령으로 만들거나, 비워 두고 나중에 추가하세요.",
+  "cac4f586efc0dbd7": [
+    "토큰을 비워 두면 머신의 ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    "로 하나씩 만들거나, 비워 두고 나중에 추가하세요. 토큰을 비워 두면 머신의",
-    " ",
+    "을 사용합니다. 단, 머신의 ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    "을 사용합니다. 단, 머신의",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    "이 이 게이트웨이여야 합니다."
-  ],
-  "74f3dd9df612bf6b": [
-    "기기를 임대하고, 조작하고, 스트리밍합니다.",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    "로 만들거나, 비워 두고 나중에 추가하세요. 토큰을 비워 두면 머신의",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    "을 사용합니다. 단, 머신의",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     "이 이 게이트웨이여야 합니다."

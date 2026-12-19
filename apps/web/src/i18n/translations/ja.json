@@ -17732,50 +17732,20 @@
   "589fd089a068b764": [["signedInAs"], " として受け入れられました。"],
   "b4490fea03b670c8": "エージェントトークンをクリア",
   "5e2462b7cffbb1ec": "ゲートウェイ URL",
-  "421783b2de6419f4": [
-    "デバイスの貸し出し、操作、ストリーミングに使います。環境ごとに",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    " で作成するか、空のままにして後で追加してください。空のトークンの場合、マシンの",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " がこのゲートウェイであれば",
-    " ",
+  "b2dade6e5e526524": "エージェントトークン",
+  "d35de2506ad585ef": "環境ごとにこのコマンドで作成するか、空のままにして後で追加してください。",
+  "94db722de0f7822e": "このコマンドで作成するか、空のままにして後で追加してください。",
+  "cac4f586efc0dbd7": [
+    "空のトークンの場合、マシンの ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
-    " を使用します。"
-  ],
-  "74f3dd9df612bf6b": [
-    "デバイスの貸し出し、操作、ストリーミングに使います。",
-    " ",
+    " がこのゲートウェイであれば ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    " で作成するか、空のままにして後で追加してください。空のトークンの場合、マシンの",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " がこのゲートウェイであれば",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
       "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
     " を使用します。"

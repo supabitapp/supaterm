@@ -18489,50 +18489,20 @@
   "589fd089a068b764": ["Aceito como ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Limpar token de agente",
   "5e2462b7cffbb1ec": "URL do gateway",
-  "421783b2de6419f4": [
-    "Reserva, controla e transmite dispositivos. Crie um por ambiente com",
-    " ",
+  "b2dade6e5e526524": "Tokens de agente",
+  "d35de2506ad585ef": "Crie um por ambiente com este comando ou deixe em branco para adicionar depois.",
+  "94db722de0f7822e": "Crie um com este comando ou deixe em branco para adicionar depois.",
+  "cac4f586efc0dbd7": [
+    "Um token em branco usa o ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    " ou deixe em branco para adicionar depois. Um token em branco usa o",
-    " ",
+    " da máquina quando o ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " da máquina quando o",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " dela é este gateway."
-  ],
-  "74f3dd9df612bf6b": [
-    "Reserva, controla e transmite dispositivos. Crie um com",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    " ou deixe em branco para adicionar depois. Um token em branco usa o",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " da máquina quando o",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " dela é este gateway."

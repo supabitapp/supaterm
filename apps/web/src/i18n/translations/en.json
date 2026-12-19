@@ -18293,50 +18293,21 @@
   "589fd089a068b764": ["Accepted as ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Clear agent token",
   "5e2462b7cffbb1ec": "Gateway URL",
-  "421783b2de6419f4": [
-    "Leases, drives, and streams devices. Create one per environment with",
-    " ",
+  "b2dade6e5e526524": "Agent tokens",
+  "d35de2506ad585ef": "Create one per environment with this command, or leave it blank to add it later.",
+  "94db722de0f7822e": "Create one with this command, or leave it blank to add it later.",
+  "cac4f586efc0dbd7": [
+    "A blank token uses the machine's ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    ", or leave it blank to add it later. A blank token uses the machine's",
     " ",
+    "when its ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " when its",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " is this gateway."
-  ],
-  "74f3dd9df612bf6b": [
-    "Leases, drives, and streams devices. Create one with",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    ", or leave it blank to add it later. A blank token uses the machine's",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " when its",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " is this gateway."

@@ -18385,50 +18385,20 @@
   "589fd089a068b764": ["Godkänd som ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Rensa agenttoken",
   "5e2462b7cffbb1ec": "Gateway-URL",
-  "421783b2de6419f4": [
-    "Hyr, styr och strömmar enheter. Skapa en per miljö med",
-    " ",
+  "b2dade6e5e526524": "Agenttokens",
+  "d35de2506ad585ef": "Skapa en per miljö med det här kommandot, eller lämna tomt för att lägga till den senare.",
+  "94db722de0f7822e": "Skapa en med det här kommandot, eller lämna tomt för att lägga till den senare.",
+  "cac4f586efc0dbd7": [
+    "En tom token använder datorns ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    ", eller lämna tomt för att lägga till den senare. En tom token använder datorns",
-    " ",
+    " när dess ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " när dess",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " är den här gatewayen."
-  ],
-  "74f3dd9df612bf6b": [
-    "Hyr, styr och strömmar enheter. Skapa en med",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    ", eller lämna tomt för att lägga till den senare. En tom token använder datorns",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " när dess",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " är den här gatewayen."
