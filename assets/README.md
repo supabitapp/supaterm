@@ -7,7 +7,7 @@ The app icon is the v3c keycap: a backlit key with a dithered B on it, yellow fo
 
 `packages/brand/art/edge.png`, the dark rim around the housing and the key's well, is the one layer painted by hand. Each channel is Latest with every warm colour turned round the hue circle by the channel's `hueShift` in `CHANNEL_GOLD` (`packages/brand/src/channels.ts`). B's own pixels can turn by the channel's `core` instead, in OKLCH with its lightness set, where the HSV turn reads too dark: purple at gold's HSV value is far dimmer than gold.
 
-Run `vp run icons:export` from the repository root after changing any of these. It writes the `app-icon.icon` project under `prod`, `nightly` and `dev`, then renders every tracked icon from them: macOS, iOS, Android, Linux, Windows, web, and the icons embedded in installer and store artwork. Do not edit anything it writes. The one hand-edited file of the projects is `prod/app-icon.icon/icon.json`, the appearance settings; edit it in Icon Composer and the export copies it to the other channels. That includes the website's and the docs' favicons and the docs' logo, the footer and download page icons (`app-icon*.webp`), and the link preview card, which is `social-card-template.webp` with Latest's icon set into it. Run `vp run icons:check` to detect stale outputs without modifying files.
+Run `vp run icons:export` from the repository root after changing any of these. It writes the `app-icon.icon` project under `prod`, `nightly` and `dev`, then renders every tracked icon from them: macOS, iOS, Android, Linux, Windows, web, and the icon embedded in the Play Store feature graphic. The DMG window art has its own export, below. Do not edit anything it writes. The one hand-edited file of the projects is `prod/app-icon.icon/icon.json`, the appearance settings; edit it in Icon Composer and the export copies it to the other channels. That includes the website's and the docs' favicons and the docs' logo, the footer and download page icons (`app-icon*.webp`), and the link preview card, which is `social-card-template.webp` with Latest's icon set into it. Run `vp run icons:check` to detect stale outputs without modifying files.
 
 Where the keycap is too small to read, the bolt stands alone: its outline drawn solid, from the same grid. Each channel gets one in its gold, `bolt.svg` for the web client and a 96px PNG for the mobile app, and Android gets white ones for its notification and themed launcher icons.
 
@@ -22,6 +22,8 @@ Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newe
 [Wake](../packages/brand/art/app-store-header.png) is the 3840 × 1646 PNG for the App Store product page. Import it as `@supaterm/brand/app-store-header.png`. The full bolt and its background share an 18 px grid.
 
 Run `vp run app-store-header:export` from the repository root to regenerate the PNG. The [renderer](../scripts/export-app-store-header.ts) uses the brand package's bolt and icon palette and requires Playwright's Chromium headless shell. The icon export leaves this header alone.
+
+The macOS disk image window paints the same scene, recolored per channel, into `apps/desktop/resources/dmg/dmg-background-{latest,nightly}@2x.png`. Run `vp run dmg-backgrounds:export` after changing the [shared renderer](../scripts/lib/wake-art.ts) or the [window art](../scripts/export-dmg-backgrounds.ts).
 
 ## Platform appearances
 

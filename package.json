@@ -20,6 +20,7 @@
     "screenshots:marketing": "node scripts/marketing-hero.ts",
     "screenshots:marketing-devices": "node scripts/marketing-devices.ts",
     "app-store-header:export": "node scripts/export-app-store-header.ts",
+    "dmg-backgrounds:export": "node scripts/export-dmg-backgrounds.ts",
     "icons:export": "node scripts/export-brand-icons.ts",
     "icons:check": "node scripts/export-brand-icons.ts --check",
     "icons:check-inputs": "node scripts/check-icon-inputs.ts",
