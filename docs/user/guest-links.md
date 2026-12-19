@@ -21,7 +21,7 @@ To change what a guest can do, create a new link. A new link ends the current on
 
 ## Stop sharing
 
-Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets more than the mode you shared.
+Choose **Stop sharing** on the thread to end the link at once. Archiving the thread or creating a new link also ends it. Raising the thread's permission mode ends a **Can send** link, so a guest never gets more than the mode you shared. A mode you pick in the composer takes effect with your next message, and the link ends then.
 
 When a **Can send** link ends, messages the guest sent that have not started are cancelled. A turn that is already running keeps running.
 
@@ -33,6 +33,7 @@ Turning Tailscale HTTPS off pauses the link. It resumes if the same address retu
 - **Does not get**: diffs or the text of file changes, the file browser, the terminal, the model or permission mode, forking, reverting, or any other thread.
 - **Answers at Can send**: approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays with you.
 - **Attachments**: up to 4 files and 10 MB per message. Waiting suggestions hold up to 20 MB in total, and a **Can send** link carries up to 100 MB in total. Dismissing a message or ending the link deletes the files of waiting messages.
-- **Waiting messages**: up to 3 suggestions waiting for you, or 3 sent messages waiting behind running work.
+- **Waiting messages**: up to 3 suggestions waiting for you, or 3 sent messages waiting behind running work. A guest can take back their own message while it waits.
+- **Voice**: when the host has a speech model installed, the guest can dictate. The host turns the recording into text in the guest's draft, and nothing is sent until they send it.
 
 An administrator can limit guest links or turn them off with [`maxGuestAccess`](./managed-policy.md).
