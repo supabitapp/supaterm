@@ -272,6 +272,8 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
     case "thread.metadata-updated":
     case "thread.model-selection-updated":
     case "thread.provider-switched":
+    // Raising the mode ends a link that lets its guest send.
+    case "thread.runtime-mode-updated":
       return event.payload;
     default:
       return null;
