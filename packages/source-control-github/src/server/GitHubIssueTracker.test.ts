@@ -148,7 +148,7 @@ const decodeVariables = Schema.decodeUnknownSync(
   ),
 );
 
-function transport(httpClient: HttpClient.HttpClient) {
+function transport(httpClient: HttpClient.HttpClient, repositoryAccount = () => "julius") {
   return GitHubRest.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -156,7 +156,7 @@ function transport(httpClient: HttpClient.HttpClient) {
         SourceControlRateLimit.layer,
         Layer.mock(GitHubCredentials.GitHubCredentials)({
           get: (host, repository) => {
-            const account = repository === "acme/web" ? "julius" : "default";
+            const account = repository === "acme/web" ? repositoryAccount() : "default";
             return Effect.succeed({
               host,
               token: Redacted.make(account),
@@ -583,20 +583,32 @@ describe("GitHubIssueTracker", () => {
           ),
         );
       });
-      const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
+      let selected = "julius";
+      const api = yield* GitHubIssueTracker.make.pipe(
+        Effect.provide(transport(http, () => selected)),
+      );
       const target = { cwd: "/w", host: "github.com", scope: "acme/web", key: "42" };
-      expect(yield* api.getViewer(target)).toBe("julius");
       expect(yield* api.getViewer({ cwd: target.cwd, host: target.host })).toBe("default");
-      const listing = yield* api.listIssues({
-        ...target,
-        state: "open",
-        involvement: "all",
-        sort: "updated",
-        limit: 10,
-      });
-      expect(listing.items).toEqual([]);
-      const issue = yield* api.getIssue(target);
-      expect(issue.key).toBe("42");
+      yield* api.withCredentialScope(target.host, target.scope, (fingerprint) =>
+        Effect.gen(function* () {
+          selected = "other";
+          const viewer = yield* api.getViewer(target);
+          expect(viewer).toBe(fingerprint);
+          const listing = yield* api.listIssues({
+            ...target,
+            state: "open",
+            involvement: "authored",
+            viewer,
+            sort: "updated",
+            limit: 10,
+          });
+          expect(listing.items).toEqual([]);
+          const issue = yield* api.getIssue(target);
+          expect(issue.key).toBe("42");
+        }),
+      );
+      expect(yield* api.getViewer(target)).toBe("other");
+      selected = "julius";
       const comments = yield* api.getComments({ ...target, cursor: "Y3Vyc29y" });
       expect(comments).toMatchObject({ comments: [{ body: "Repro attached." }] });
       expect(operations).toEqual([

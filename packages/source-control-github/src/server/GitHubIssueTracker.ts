@@ -16,6 +16,7 @@ import {
   type IssueScopeTarget,
   type IssueTrackerApi,
 } from "@supaterm/source-control-core/server/IssueTracker";
+import { normalizeHost } from "@supaterm/source-control-core/server/pullRequestUtils";
 
 import * as GitHubRest from "./GitHubRest.ts";
 import { readIssueTemplates } from "./gitHubIssueTemplates.ts";
@@ -237,7 +238,19 @@ export const make = Effect.gen(function* () {
   const tracker = {
     kind: KIND,
     capabilities: CAPABILITIES,
-    credentialScope: policy.credentialScope,
+    withCredentialScope: (host, scope, read) =>
+      policy.credential(host, { repository: scope }).pipe(
+        Effect.mapError(fail("credential")),
+        Effect.flatMap((held) =>
+          read(held.fingerprint).pipe(
+            Effect.provideService(GitHubRequestPolicy.GitHubCredentialRepository, {
+              host: normalizeHost(host),
+              repository: scope,
+              held,
+            }),
+          ),
+        ),
+      ),
 
     getViewer: (input: Omit<IssueScopeTarget, "scope"> & { readonly scope?: string | undefined }) =>
       client.IssueViewer({}).pipe(
@@ -615,7 +628,7 @@ export const make = Effect.gen(function* () {
   return {
     kind: tracker.kind,
     capabilities: tracker.capabilities,
-    credentialScope: tracker.credentialScope,
+    withCredentialScope: tracker.withCredentialScope,
     getViewer: inRepository(tracker.getViewer),
     listIssues: inRepository(tracker.listIssues),
     getIssue: inRepository(tracker.getIssue),

@@ -69,30 +69,40 @@ const SCOPE_CONCURRENCY = 4;
 const DETAIL_CACHE_TTL = Duration.seconds(30);
 const DETAIL_CACHE_CAPACITY = 512;
 
-/** Equal by `key` alone, so the cache can run the read it carries on a miss. */
 class DetailRead implements Equal.Equal {
   readonly key: string;
-  readonly lookup: Effect.Effect<TrackerIssueDetail, IssueError>;
-  constructor(key: string, lookup: Effect.Effect<TrackerIssueDetail, IssueError>) {
+  readonly credential: string;
+  readonly lookup: Effect.Effect<TrackerIssueDetail, IssueTrackerError>;
+  constructor(
+    key: string,
+    credential: string,
+    lookup: Effect.Effect<TrackerIssueDetail, IssueTrackerError>,
+  ) {
     this.key = key;
+    this.credential = credential;
     this.lookup = lookup;
   }
   [Equal.symbol](that: unknown): boolean {
-    return that instanceof DetailRead && that.key === this.key;
+    return (
+      that instanceof DetailRead && that.key === this.key && that.credential === this.credential
+    );
   }
   [Hash.symbol](): number {
-    return Hash.string(this.key);
+    return Hash.string(`${this.key} ${this.credential}`);
   }
 }
 
-const credentialScope = (project: SupportedProject) =>
-  project.api.credentialScope?.(project.host, project.scope) ?? Effect.succeed("");
+function withCredentialScope<A>(
+  project: SupportedProject,
+  read: (fingerprint: string) => Effect.Effect<A, IssueTrackerError>,
+) {
+  return project.api.withCredentialScope?.(project.host, project.scope, read) ?? read("");
+}
 
 function detailCacheKey(project: SupportedProject, key: string) {
-  const identity = [project.tracker, project.host, project.accountId ?? "", project.scope, key]
+  return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
     .map((part) => part.toLowerCase())
     .join(" ");
-  return credentialScope(project).pipe(Effect.map((account) => `${identity} ${account}`));
 }
 
 const interactive =
@@ -257,12 +267,12 @@ const make = Effect.gen(function* () {
     timeToLive: (exit) => (Exit.isSuccess(exit) ? DETAIL_CACHE_TTL : Duration.zero),
   });
   /** After a write, the next read must see it. */
-  const invalidateDetail = (project: SupportedProject, key: string) =>
-    detailCacheKey(project, key).pipe(
-      Effect.flatMap((cacheKey) =>
-        Cache.invalidate(details, new DetailRead(cacheKey, Effect.never)),
-      ),
-    );
+  const invalidateDetail = Effect.fnUntraced(function* (project: SupportedProject, key: string) {
+    const changed = detailCacheKey(project, key);
+    for (const read of yield* Cache.keys(details)) {
+      if (read.key === changed) yield* Cache.invalidate(details, read);
+    }
+  });
 
   const resolveStandaloneBindings = Effect.fn("IssueService.resolveStandaloneBindings")(function* (
     binding: IssueTrackerProjectBinding | undefined,
@@ -490,9 +500,9 @@ const make = Effect.gen(function* () {
     const sort = input.sort ?? "updated";
     // Only a narrowed listing compares against the signed-in account; `all` never reads it.
     const viewerRequests = new Map<string, Effect.Effect<string, IssueTrackerError>>();
-    const viewerFor = Effect.fnUntraced(function* (project: SupportedProject) {
+    const viewerFor = Effect.fnUntraced(function* (project: SupportedProject, fingerprint: string) {
       const hostKey = viewerKey(project);
-      const key = `${hostKey} ${yield* credentialScope(project)}`;
+      const key = `${hostKey} ${fingerprint}`;
       const previous = viewerRequests.get(key);
       if (previous) return yield* previous;
       const request = yield* Effect.cached(
@@ -557,29 +567,32 @@ const make = Effect.gen(function* () {
           // A continuation names the scopes it wants; one not named has nothing to add.
           if (continuing !== undefined && continuing[key] === undefined) return;
           const cursor = continuing?.[key];
-          const filter: Effect.Effect<IssueInvolvementFilter, IssueTrackerError> =
-            involvement === "all"
-              ? Effect.succeed({ involvement })
-              : viewerFor(project).pipe(Effect.map((viewer) => ({ involvement, viewer })));
-          const page = yield* filter.pipe(
-            Effect.flatMap((filter) =>
-              project.api.listIssues({
-                ...filter,
-                cwd: project.project.workspaceRoot,
-                host: project.host,
-                scope: project.scope,
-                state: input.state,
-                limit,
-                query: input.query,
-                labels: input.labels,
-                assignee: input.assignee,
-                sort,
-                cursor,
-                refresh: input.refresh,
-              }),
-            ),
-            Effect.result,
-          );
+          const page = yield* withCredentialScope(project, (fingerprint) => {
+            const filter: Effect.Effect<IssueInvolvementFilter, IssueTrackerError> =
+              involvement === "all"
+                ? Effect.succeed({ involvement })
+                : viewerFor(project, fingerprint).pipe(
+                    Effect.map((viewer) => ({ involvement, viewer })),
+                  );
+            return filter.pipe(
+              Effect.flatMap((filter) =>
+                project.api.listIssues({
+                  ...filter,
+                  cwd: project.project.workspaceRoot,
+                  host: project.host,
+                  scope: project.scope,
+                  state: input.state,
+                  limit,
+                  query: input.query,
+                  labels: input.labels,
+                  assignee: input.assignee,
+                  sort,
+                  cursor,
+                  refresh: input.refresh,
+                }),
+              ),
+            );
+          }).pipe(Effect.result);
           if (page._tag === "Failure") {
             if (cursor !== undefined) nextCursors[key] = cursor;
             recordFailure(project, page.failure);
@@ -685,25 +698,24 @@ const make = Effect.gen(function* () {
   const detail: IssueService["Service"]["detail"] = (input) =>
     requireProject(input).pipe(
       Effect.flatMap((project) =>
-        Effect.gen(function* () {
-          const cacheKey = yield* detailCacheKey(project, input.key);
-          if (input.refresh === true)
-            yield* Cache.invalidate(details, new DetailRead(cacheKey, Effect.never));
-          return yield* Cache.get(
-            details,
-            new DetailRead(
-              cacheKey,
-              project.api
-                .getIssue({
-                  cwd: project.project.workspaceRoot,
-                  host: project.host,
-                  scope: project.scope,
-                  key: input.key,
-                })
-                .pipe(Effect.mapError(toIssueError("detail"))),
-            ),
-          ).pipe(Effect.map((issue) => toDetail(project, issue)));
-        }),
+        withCredentialScope(project, (fingerprint) => {
+          const read = new DetailRead(
+            detailCacheKey(project, input.key),
+            fingerprint,
+            project.api.getIssue({
+              cwd: project.project.workspaceRoot,
+              host: project.host,
+              scope: project.scope,
+              key: input.key,
+            }),
+          );
+          return input.refresh === true
+            ? Cache.invalidate(details, read).pipe(Effect.andThen(Cache.get(details, read)))
+            : Cache.get(details, read);
+        }).pipe(
+          Effect.mapError(toIssueError("detail")),
+          Effect.map((issue) => toDetail(project, issue)),
+        ),
       ),
     );
 

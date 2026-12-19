@@ -475,6 +475,45 @@ describe("IssueService", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("keeps an issue read under the login that supplied its cache key", () =>
+    Effect.gen(function* () {
+      const login = Context.Reference<string>("test/issue-login", {
+        defaultValue: () => "unbound",
+      });
+      let selected = "work";
+      let reads = 0;
+      const service = yield* makeService({
+        projects: [project({ id: "web", repository: "acme/web" })],
+        trackers: [
+          fakeTracker({
+            withCredentialScope: (_, __, read) =>
+              Effect.suspend(() => {
+                const atStart = selected;
+                selected = "home";
+                return read(atStart).pipe(Effect.provideService(login, atStart));
+              }),
+            getIssue: (input) =>
+              Effect.map(login, (title) => {
+                reads++;
+                return { ...issue(input.key), title };
+              }),
+          }),
+        ],
+      });
+      const ref = { projectId: "web" as ProjectId, tracker: GITHUB, scope: "acme/web", key: "42" };
+      expect((yield* service.detail(ref)).title).toBe("work");
+      expect((yield* service.detail(ref)).title).toBe("home");
+      selected = "work";
+      expect((yield* service.detail(ref)).title).toBe("work");
+      expect(reads).toBe(2);
+      yield* service.comment({ ...ref, body: "New comment" });
+      expect((yield* service.detail(ref)).title).toBe("home");
+      selected = "work";
+      expect((yield* service.detail(ref)).title).toBe("work");
+      expect(reads).toBe(4);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("shares issue viewer reads only across repositories using the same account", () =>
     Effect.gen(function* () {
       const filters = new Map<string, string>();
@@ -488,7 +527,7 @@ describe("IssueService", () => {
         ],
         trackers: [
           fakeTracker({
-            credentialScope: (_, scope) => Effect.succeed(`key-${account(scope)}`),
+            withCredentialScope: (_, scope, read) => read(`key-${account(scope)}`),
             getViewer: ({ scope }) =>
               Effect.sync(() => {
                 const login = account(scope ?? "");
