@@ -333,6 +333,7 @@ describe("Markdown fence previews", () => {
 describe("ChatMarkdown code block language", () => {
   it("labels a gitignore fence as gitignore while it highlights as ini", async () => {
     setup();
+    await getSyntaxHighlighterPromise("ini");
     await using screen = await render(
       <ChatMarkdown cwd="/tmp/project" text={"```gitignore\n# deps\nnode_modules/\n```"} />,
     );
