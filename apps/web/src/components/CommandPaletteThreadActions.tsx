@@ -131,6 +131,7 @@ const THREAD_PALETTE_COMMANDS: Record<
     icon: MailUnreadIcon,
     searchTerms: ["unread", "mark", "thread"],
   },
+  "share-guest": null,
   "copy-path": {
     title: msg("Copy workspace path"),
     icon: FolderIcon,

@@ -48,9 +48,11 @@ vi.mock(import("../state/linkedThreadView"), () => ({
     connect,
     addWithCode: () => {},
   }),
-  linkedThreadItemSource: () => () => {
-    throw new Error("Unexpected timeline item read");
-  },
+  linkedThreadItemSource: () => ({
+    detail: () => {
+      throw new Error("Unexpected timeline item read");
+    },
+  }),
 }));
 vi.mock("./chat/ReadOnlyThreadTimeline", () => ({ ReadOnlyThreadTimeline: () => null }));
 

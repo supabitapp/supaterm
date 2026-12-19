@@ -553,6 +553,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "guest-links",
+    title: msg("Guest links"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta share guest invite link teammate watch tailscale https")],
+  },
+  {
     id: "background-compaction-beta",
     title: msg("Background compaction"),
     to: "/settings/labs",

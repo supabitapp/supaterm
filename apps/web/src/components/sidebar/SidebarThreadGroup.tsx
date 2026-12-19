@@ -89,6 +89,7 @@ const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
   input: 0,
   action: 0,
   approval: 1,
+  request: 2,
   limited: 2,
   failed: 3,
   working: 4,

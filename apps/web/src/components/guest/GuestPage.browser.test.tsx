@@ -5,12 +5,17 @@ import {
   GuestShareId,
   GuestStreamEvent,
   MessageId,
+  NodeId,
   OrchestrationV2ThreadHistoryPage,
   ProviderDriverKind,
+  ProviderSessionId,
   RunId,
+  RuntimeRequestId,
   TurnItemId,
   type GuestShareView,
+  type OrchestrationV2ExecutionNode,
   type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -118,13 +123,19 @@ const view: GuestShareView = {
   model: { driver: ProviderDriverKind.make("codex"), name: "GPT-5.4", shortName: "5.4" },
 };
 
+/** What the agent waits on, and whether the link lets its guest answer. */
+interface Waiting extends Pick<OrchestrationV2ThreadProjection, "nodes" | "runtimeRequests"> {
+  readonly access: NonNullable<GuestShareView["access"]>;
+}
+
 /** The stream's opening, as the server sends it: the share, then the owner's snapshot. */
 const opening = (
   runs: ReadonlyArray<OrchestrationV2Run>,
   turnItems: ReadonlyArray<OrchestrationV2TurnItem>,
   historyCursor?: string,
+  { access, ...waiting }: Waiting = { access: "suggest", nodes: [], runtimeRequests: [] },
 ): ReadonlyArray<GuestStreamEvent> => [
-  { type: "view", view },
+  { type: "view", view: { ...view, access } },
   {
     type: "thread",
     item: {
@@ -133,6 +144,7 @@ const opening = (
       ...(historyCursor === undefined ? {} : { historyCursor, hasMoreHistory: true }),
       projection: {
         ...fixture,
+        ...waiting,
         runs,
         turnItems,
         visibleTurnItems: turnItems.map((item, position) => ({
@@ -146,6 +158,110 @@ const opening = (
     },
   },
 ];
+
+const node = (id: string, kind: OrchestrationV2ExecutionNode["kind"], parent: string | null) =>
+  ({
+    id: NodeId.make(id),
+    threadId,
+    runId: RunId.make("run-1"),
+    parentNodeId: parent === null ? null : NodeId.make(parent),
+    rootNodeId: NodeId.make("turn"),
+    kind,
+    status: "running",
+    countsForRun: true,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    runtimeRequestId: null,
+    checkpointScopeId: null,
+    startedAt: started,
+    completedAt: null,
+  }) satisfies OrchestrationV2ExecutionNode;
+
+type RuntimeRequest = OrchestrationV2ThreadProjection["runtimeRequests"][number];
+
+const pendingRequest = (id: string, kind: RuntimeRequest["kind"], nodeId: string) =>
+  ({
+    id: RuntimeRequestId.make(id),
+    nodeId: NodeId.make(nodeId),
+    providerTurnId: null,
+    nativeRequestRef: {
+      driver: ProviderDriverKind.make("codex"),
+      nativeId: id,
+      strength: "strong",
+    },
+    kind,
+    status: "pending",
+    responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
+    createdAt: started,
+    resolvedAt: null,
+  }) satisfies RuntimeRequest;
+
+const approvalItem = (requestId: string, ordinal: number, prompt: string) =>
+  ({
+    ...itemBase(requestId, ordinal),
+    status: "waiting",
+    type: "approval_request",
+    requestId: RuntimeRequestId.make(requestId),
+    requestKind: "command",
+    prompt,
+    // Every way the owner can answer; a guest gets the one-time two.
+    options: [
+      { decision: "accept", label: "Run once" },
+      { decision: "acceptForSession", label: "Always allow this session" },
+      { decision: "acceptAlways", label: "Always allow in this project", scope: "project" },
+      { decision: "cancel", label: "Cancel the turn" },
+    ],
+  }) satisfies OrchestrationV2TurnItem;
+
+const questionItem: OrchestrationV2TurnItem = {
+  ...itemBase("question", 3),
+  status: "waiting",
+  type: "user_input_request",
+  requestId: RuntimeRequestId.make("question"),
+  questions: [
+    {
+      id: "scope",
+      header: "Scope",
+      question: "Which files should it check?",
+      options: [
+        { label: "Every file", description: "The whole project", value: "all" },
+        { label: "Changed files", description: "Only this branch", value: "changed" },
+      ],
+    },
+    {
+      id: "note",
+      header: "Note",
+      question: "What should the commit say?",
+      options: [],
+    },
+  ],
+};
+
+/**
+ * A running turn that waits on a command, on a command a subagent raised, which stays the
+ * owner's, and on two questions.
+ */
+const waiting = (access: Waiting["access"]) =>
+  opening(
+    [run("run-1", 1, "running")],
+    [
+      items[0]!,
+      approvalItem("approval", 1, "vp run check:changed"),
+      approvalItem("subagent-approval", 2, "vp run deploy"),
+      questionItem,
+    ],
+    undefined,
+    {
+      access,
+      nodes: [node("turn", "root_turn", null), node("subagent", "subagent", "turn")],
+      runtimeRequests: [
+        pendingRequest("approval", "command", "turn"),
+        pendingRequest("subagent-approval", "command", "subagent"),
+        pendingRequest("question", "user_input", "turn"),
+      ],
+    },
+  );
 
 const finalOutput = JSON.stringify({
   kind: "replace",
@@ -180,6 +296,17 @@ function fakeEventSource(
     }
   };
 }
+
+/** The JSON bodies the page posted to one guest action. */
+const posted = (
+  fetchSpy: { readonly mock: { readonly calls: ReadonlyArray<unknown[]> } },
+  action: string,
+) =>
+  fetchSpy.mock.calls.flatMap(([url, init]) =>
+    url === `/api/guest/${action}?share=${SHARE_ID}`
+      ? [JSON.parse(String((init as RequestInit).body)) as unknown]
+      : [],
+  );
 
 function visit(path: string): Disposable {
   const previous = `${window.location.pathname}${window.location.search}`;
@@ -287,6 +414,90 @@ describe("GuestPage", () => {
     await expect.element(composer).toHaveValue("Same text");
   });
 
+  it("offers a guest who may only suggest no way to stop the agent or answer it", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _session = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(fakeEventSource(waiting("suggest")) as never);
+    await using screen = await render(<GuestPage />);
+
+    await expect.element(screen.getByText("The owner approves each message")).toBeVisible();
+    await expect.element(screen.getByText("Run the checks")).toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Stop generation" }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Run once" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Decline" })).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("form", { name: "Questions from the agent" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("lets a guest who may send stop the run and answer its own approvals, once each", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using fetchSpy = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(fakeEventSource(waiting("send")) as never);
+    using socket = vi.spyOn(window, "WebSocket");
+    await using screen = await render(<GuestPage />);
+
+    await expect.element(screen.getByText("Messages go straight to the agent")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Stop generation" }));
+    await vi.waitFor(() =>
+      expect(posted(fetchSpy, "stop")).toEqual([{ shareId: SHARE_ID, runId: "run-1" }]),
+    );
+
+    // The subagent's command stays the owner's, so each label names one button.
+    await expect.element(screen.getByRole("button", { name: "Decline" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Run once" }).elements()).toHaveLength(1);
+    await expect
+      .element(screen.getByRole("button", { name: "More approval options" }))
+      .not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run once" }));
+    await vi.waitFor(() =>
+      expect(posted(fetchSpy, "respond")).toEqual([
+        { shareId: SHARE_ID, requestId: "approval", decision: "accept" },
+      ]),
+    );
+    // Accepted, the buttons wait for the stream to resolve the request.
+    await expect.element(screen.getByRole("button", { name: "Run once" })).toBeDisabled();
+    expect(socket).not.toHaveBeenCalled();
+  });
+
+  it("holds the agent's questions on the first touch and posts the guest's answers", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using fetchSpy = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(fakeEventSource(waiting("send")) as never);
+    await using screen = await render(<GuestPage />);
+
+    const submit = screen.getByRole("button", { name: "Submit answers" });
+    await expect.element(submit).toBeDisabled();
+    await userEvent.click(screen.getByText("Changed files"));
+    await userEvent.fill(screen.getByRole("textbox", { name: "Type your answer" }), "Fix login");
+    await userEvent.click(submit);
+
+    await vi.waitFor(() =>
+      expect(posted(fetchSpy, "respond")).toEqual([
+        {
+          shareId: SHARE_ID,
+          requestId: "question",
+          answers: { scope: "changed", note: "Fix login" },
+        },
+      ]),
+    );
+    expect(posted(fetchSpy, "hold")).toEqual([{ shareId: SHARE_ID, requestId: "question" }]);
+  });
+
   it("loads earlier guest turns past notifications until reaching the earlier user message", async () => {
     using _page = visit(`/guest?share=${SHARE_ID}`);
     const notice: OrchestrationV2TurnItem = {
@@ -350,7 +561,7 @@ describe("GuestPage", () => {
       );
     await using screen = await render(<GuestPage />);
     await expect.element(screen.getByText("Latest reply")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Load earlier turns" }));
+    // The timeline asks for earlier turns itself once its start is near.
     await expect.element(screen.getByText("Original user request")).toBeInTheDocument();
     expect(cursors).toEqual(["cursor-2", "cursor-1"]);
   });

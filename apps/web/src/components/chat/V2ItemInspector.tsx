@@ -29,7 +29,7 @@ import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { orchestrationEnvironment } from "../../state/orchestration";
-import { type TurnItemDetailSource, useTurnItemDetail } from "../../state/queries";
+import { useTurnItemDetail } from "../../state/queries";
 import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
@@ -40,6 +40,7 @@ import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPa
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
+import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileChangeInspectorPaths,
   fileReadNotFoundText,
@@ -51,8 +52,7 @@ import { T, useGT, Var } from "gt-react";
 interface V2ItemInspectorProps {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly environmentId: EnvironmentId;
-  /** Where the item's detail comes from when not from the environment; its output never streams. */
-  readonly source?: TurnItemDetailSource | undefined;
+  readonly source?: TurnItemSource | undefined;
   readonly cwd?: string | undefined;
   readonly workspaceRoot?: string | undefined;
   readonly onOpenToolDiff?: ((target: ToolCallDiffTarget) => void) | undefined;
@@ -137,7 +137,7 @@ function StructuredValue({
 function useFetchedTurnItem(
   projectedItem: OrchestrationV2ProjectedTurnItem,
   environmentId: EnvironmentId,
-  source: TurnItemDetailSource | undefined,
+  source: TurnItemSource | undefined,
   skip = false,
 ) {
   const gt = useGT();
@@ -152,7 +152,7 @@ function useFetchedTurnItem(
           revision: turnItemDetailRevision(wireItem),
         }
       : null,
-    source,
+    source?.detail,
   );
   const fetchedItem = detail.data?.item;
   const item = fetchedItem?.type === wireItem.type ? fetchedItem : wireItem;
@@ -253,7 +253,7 @@ function ToolOutput(props: ToolOutputState) {
 export function FetchedToolOutput(props: {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly environmentId: EnvironmentId;
-  readonly source?: TurnItemDetailSource | undefined;
+  readonly source?: TurnItemSource | undefined;
   readonly fileRead: boolean;
   readonly cwd: string | undefined;
   readonly workspaceRoot: string | undefined;
@@ -380,11 +380,20 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   const gt = useGT();
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
   // Command rows stream their output, including the final output, from the server.
-  const streamsOutput = useCommandOutputStreaming(
+  const environmentStreamsOutput = useCommandOutputStreaming(
     props.environmentId,
     props.projectedItem,
     props.source === undefined,
   );
+  const sourceCommandOutput = props.source?.commandOutput;
+  const streamsOutput =
+    props.source === undefined
+      ? environmentStreamsOutput
+      : sourceCommandOutput !== undefined && props.projectedItem.item.type === "command_execution";
+  const commandOutputTarget = {
+    threadId: props.projectedItem.sourceThreadId,
+    itemId: props.projectedItem.sourceItemId,
+  };
   const fetched = useFetchedTurnItem(
     props.projectedItem,
     props.environmentId,
@@ -432,13 +441,14 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           outputSlot={
             streamsOutput ? (
               <CommandOutputPanel
-                output={orchestrationEnvironment.v2.commandOutput({
-                  environmentId: props.environmentId,
-                  input: {
-                    threadId: props.projectedItem.sourceThreadId,
-                    itemId: props.projectedItem.sourceItemId,
-                  },
-                })}
+                output={
+                  sourceCommandOutput
+                    ? sourceCommandOutput(commandOutputTarget)
+                    : orchestrationEnvironment.v2.commandOutput({
+                        environmentId: props.environmentId,
+                        input: commandOutputTarget,
+                      })
+                }
               />
             ) : undefined
           }

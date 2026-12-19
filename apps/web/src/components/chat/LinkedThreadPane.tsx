@@ -72,6 +72,8 @@ function LinkedThreadComposer(props: {
 
 const autoConnectTried = new Set<string>();
 
+const NO_ATTACHMENT_URLS: ReadonlyMap<string, string> = new Map();
+const noAttachmentUrls = () => NO_ATTACHMENT_URLS;
 const ignore = () => {};
 
 /**
@@ -227,27 +229,33 @@ export function LinkedThread(props: {
           projection={projection}
           historyControls={historyControls}
           turnItemSource={turnItemSource}
+          attachmentUrls={noAttachmentUrls}
           onImageExpand={ignore}
+          onFileOpen={ignore}
           renderHtmlRender={renderHtmlRender}
         >
-          {failure === null ? null : (
-            <div className="shrink-0 px-3 pb-2">
-              <Alert variant="warning">
-                <AlertTitle>{failure.title}</AlertTitle>
-                <AlertDescription>
-                  {failure.detail} <T>Showing what was read before.</T>
-                </AlertDescription>
-                {retryAction}
-              </Alert>
-            </div>
+          {() => (
+            <>
+              {failure === null ? null : (
+                <div className="shrink-0 px-3 pb-2">
+                  <Alert variant="warning">
+                    <AlertTitle>{failure.title}</AlertTitle>
+                    <AlertDescription>
+                      {failure.detail} <T>Showing what was read before.</T>
+                    </AlertDescription>
+                    {retryAction}
+                  </Alert>
+                </div>
+              )}
+              <LinkedThreadComposer
+                label={label}
+                via={via}
+                working={working}
+                notice={connectNotice}
+                action={connectAction}
+              />
+            </>
           )}
-          <LinkedThreadComposer
-            label={label}
-            via={via}
-            working={working}
-            notice={connectNotice}
-            action={connectAction}
-          />
         </ReadOnlyThreadTimeline>
       )}
     </div>

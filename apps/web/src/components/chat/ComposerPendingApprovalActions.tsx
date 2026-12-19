@@ -10,10 +10,10 @@ import { memo } from "react";
 import { EllipsisIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { DEFAULT_APPROVAL_OPTIONS } from "./approvalOptions";
 import { composerFloatingLayerProps } from "./composerEventScope";
-import { msg, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { Unresolved } from "~/i18n/messages";
 import { useEnvironmentScope } from "../../state/session";
 
 interface ComposerPendingApprovalActionsProps {
@@ -28,22 +28,6 @@ interface ComposerPendingApprovalActionsProps {
     decision: ProviderApprovalDecision,
   ) => Promise<unknown>;
 }
-
-const DEFAULT_APPROVAL_OPTIONS = [
-  {
-    decision: "cancel",
-    label: msg({ context: "verb, response to an approval request" })`Cancel`,
-  },
-  {
-    decision: "decline",
-    label: msg({ context: "verb, response to an approval request" })`Decline`,
-  },
-  { decision: "acceptForSession", label: msg("Always allow this session") },
-  {
-    decision: "accept",
-    label: msg({ context: "verb, response to an approval request" })`Approve`,
-  },
-] satisfies ReadonlyArray<Unresolved<ProviderApprovalOption>>;
 
 export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
   environmentId,

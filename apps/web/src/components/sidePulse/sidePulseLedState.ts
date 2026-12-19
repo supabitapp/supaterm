@@ -19,7 +19,9 @@ import { hasUnseenCompletion, resolveSidebarThreadStatus } from "../Sidebar.logi
 
 function threadLedState(thread: EnvironmentThreadShell, seen: boolean): SidePulseLedState {
   const status = resolveSidebarThreadStatus(thread);
-  if (status === "approval" || status === "input" || status === "action") return "attention";
+  if (status === "approval" || status === "input" || status === "action" || status === "request") {
+    return "attention";
+  }
   if (
     threadRuntimeIsUnsettled(thread.runtime) ||
     backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks)

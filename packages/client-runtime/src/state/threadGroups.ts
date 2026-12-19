@@ -213,7 +213,13 @@ function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): Thre
   let hasWorking = false;
   for (const thread of threads) {
     const status = resolveThreadRowShownStatus(thread);
-    if (status === "input" || status === "action" || status === "approval" || status === "limited")
+    if (
+      status === "input" ||
+      status === "action" ||
+      status === "approval" ||
+      status === "request" ||
+      status === "limited"
+    )
       return "attention";
     if (status === "failed") hasFailed = true;
     else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
