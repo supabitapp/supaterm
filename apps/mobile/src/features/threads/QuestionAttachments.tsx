@@ -259,8 +259,9 @@ export function QuestionAttachments(props: {
             key={seed.revision}
             ref={inputRef}
             defaultValue={seed.text}
-            multiline={props.question.initialAnswer !== undefined}
-            submitBehavior={props.question.initialAnswer !== undefined ? "newline" : undefined}
+            accessibilityLabel={props.question.question}
+            multiline
+            submitBehavior="newline"
             editable={!props.disabled && !voice.freezesEditor}
             onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
             onChangeText={(text) => {
@@ -276,11 +277,13 @@ export function QuestionAttachments(props: {
               onInputFocusChange?.(false);
             }}
             placeholder={gt`Or type a custom answer`}
-            className={canAttach ? "min-h-[54px] pl-12 pr-12" : "min-h-[54px] pr-12"}
+            className={
+              canAttach ? "min-h-[48px] max-h-24 pl-12 pr-12" : "min-h-[48px] max-h-24 pr-12"
+            }
           />
         </TextInputWrapper>
         {canAttach ? (
-          <View className="absolute bottom-[5px] left-1">
+          <View className="absolute bottom-0.5 left-1">
             <ComposerAttachmentButton
               disabled={props.disabled}
               supportsFiles={capabilities.fileAttachments !== undefined}
@@ -290,7 +293,7 @@ export function QuestionAttachments(props: {
           </View>
         ) : null}
         {voice.isAvailable && !showsDictation ? (
-          <View className="absolute right-1 bottom-[5px]">
+          <View className="absolute right-1 bottom-0.5">
             <ComposerDictationButton
               ref={dictationStartRef}
               state={voice.state}
