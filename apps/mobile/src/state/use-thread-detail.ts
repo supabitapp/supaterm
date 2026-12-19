@@ -21,7 +21,7 @@ import type {
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 
-import { environmentThreadDetails, useEnvironmentThread } from "./threads";
+import { environmentThreadDetails } from "./threads";
 import { useThreadSelection } from "./use-thread-selection";
 
 const EMPTY_THREAD_PROJECTION_ATOM = Atom.make<EnvironmentThread | null>(null).pipe(
@@ -51,14 +51,6 @@ export interface ThreadDetailTarget {
   readonly threadId: ThreadId | null;
 }
 
-export function useSelectedThreadDetailState() {
-  const { selectedThreadRef } = useThreadSelection();
-  return useEnvironmentThread(
-    selectedThreadRef?.environmentId ?? null,
-    selectedThreadRef?.threadId ?? null,
-  );
-}
-
 export function useSelectedThreadDetailStatus(): EnvironmentThreadState["status"] {
   const { selectedThreadRef } = useThreadSelection();
   return useAtomValue(
@@ -86,7 +78,7 @@ export function useSelectedThreadDetailHistory(): EnvironmentThreadState["histor
   );
 }
 
-export function useThreadProjection(target: ThreadDetailTarget): EnvironmentThread | null {
+function useThreadProjection(target: ThreadDetailTarget): EnvironmentThread | null {
   return useAtomValue(
     target.environmentId === null || target.threadId === null
       ? EMPTY_THREAD_PROJECTION_ATOM
@@ -149,27 +141,6 @@ export function useSelectedThreadComposerMetadata() {
       : environmentThreadDetails.queuedCountAtom(selectedThreadRef),
   );
   return { reportedModelSelection, queuedCount };
-}
-
-function useThreadVisibleTurnItems(
-  target: ThreadDetailTarget,
-): OrchestrationV2ThreadProjection["visibleTurnItems"] {
-  return useAtomValue(
-    target.environmentId === null || target.threadId === null
-      ? EMPTY_VISIBLE_TURN_ITEMS_ATOM
-      : environmentThreadDetails.visibleTurnItemsAtom({
-          environmentId: target.environmentId,
-          threadId: target.threadId,
-        }),
-  );
-}
-
-export function useSelectedThreadVisibleTurnItems(): OrchestrationV2ThreadProjection["visibleTurnItems"] {
-  const { selectedThreadRef } = useThreadSelection();
-  return useThreadVisibleTurnItems({
-    environmentId: selectedThreadRef?.environmentId ?? null,
-    threadId: selectedThreadRef?.threadId ?? null,
-  });
 }
 
 /** Keeps its value through streamed assistant text and reasoning deltas. */

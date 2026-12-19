@@ -1066,12 +1066,14 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
       }
       return value;
     };
+    const sharedEventId = (kind: string) =>
+      EventId.make(`event:shared-live:${kind}:${"x".repeat(64)}`);
     const live: ReadonlyArray<OrchestrationV2StoredEvent> = freeze([
       {
         sequence: 1,
         commandId: null,
         event: {
-          id: EventId.make("event:shared-live:message"),
+          id: sharedEventId("message"),
           type: "message.updated",
           threadId,
           occurredAt: at,
@@ -1091,7 +1093,7 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
         sequence: 2,
         commandId: null,
         event: {
-          id: EventId.make("event:shared-live:reply"),
+          id: sharedEventId("reply"),
           type: "turn-item.updated",
           threadId,
           occurredAt: at,
@@ -1352,7 +1354,9 @@ it.effect("shell snapshots omit idle children and older done threads only on req
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+import { checkpointStoreTestLayer } from "../testkit/CheckpointFixtures.ts";
 const layerConfigSources = Layer.mergeAll(
+  checkpointStoreTestLayer({ prepareProjectCheckpoint: () => Effect.void }),
   Keybindings.layer,
   AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
   WorkspacePreviewRevisions.layer,

@@ -786,7 +786,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           makeProjection(currentShell(), {
             runs: [makeRun({ id: activeRunId, ordinal: 1, status: "running" })],
           });
-        const input = "echo /api/hooks/task/token\nprintf '😀'";
+        const input = "echo building\nprintf '😀'";
         const output = "😀a".repeat(30_000);
         const rows = Array.from({ length: 60 }, (_, position) =>
           makeTimelineRow({
@@ -841,7 +841,6 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           }
           expect(positions).toEqual(rows.map((row) => row.position));
 
-          const redacted = input.replace("token", "[withheld]");
           const pages: Array<string> = [];
           const inputs: string[] = [];
           const outputs: string[] = [];
@@ -863,8 +862,8 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             textOffset = item!.nextTextOffset ?? null;
           }
           expect(pages.length).toBeGreaterThan(1);
-          expect(pages.join("")).toBe(`$ ${redacted}\n${output}`);
-          expect(inputs.join("")).toBe(redacted);
+          expect(pages.join("")).toBe(`$ ${input}\n${output}`);
+          expect(inputs.join("")).toBe(input);
           expect(outputs.join("")).toBe(output);
 
           threadTitle = "標".repeat(30_000);

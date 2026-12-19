@@ -3356,7 +3356,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
           onOpen: (input, ctrl, processIndex) =>
             Effect.gen(function* () {
               const copyId = input.options.resume;
-              if (copyId === undefined) return;
+              if (processIndex === 0 || copyId === undefined) return;
               copyPath = NodePath.join(projectDir, `${copyId}.jsonl`);
               const copied = (yield* fileSystem.readFileString(copyPath)).trimEnd().split("\n");
               const head = JSON.parse(copied.findLast((line) => line.includes('"uuid"'))!).uuid;

@@ -6,7 +6,15 @@ import { createBrowserThreadOutbox, type ThreadOutboxEntry } from "./threadOutbo
 import { isDirectUploadConnection } from "@supaterm/client-runtime/connection";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { StartThreadTurnInput } from "@supaterm/client-runtime/operations";
-import { runAtomCommand, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import { EnvironmentThreads } from "@supaterm/client-runtime/state/threads";
+import { connectionAtomRuntime } from "../connection/runtime";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import {
+  provideAtomRuntime,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@supaterm/client-runtime/state/runtime";
 import {
   runAttachmentUploadCycle,
   verifyPersistedAttachmentUpload,
@@ -196,6 +204,37 @@ async function linkCheckoutPullRequest(payload: OutboxTurn, url: string) {
   });
 }
 
+const startComposerTurn: typeof directThreadEnvironment.startTurn = {
+  label: directThreadEnvironment.startTurn.label,
+  run: (registry, target) => {
+    const dispatch = directThreadEnvironment.startTurn.run(registry, target);
+    const { environmentId, input } = target;
+    if (input.bootstrap) return dispatch;
+    const runEnded = Stream.unwrap(
+      Effect.map(EnvironmentThreads.EnvironmentThreads, (threads) =>
+        threads.changes({ environmentId, threadId: input.threadId }),
+      ),
+    ).pipe(
+      Stream.filter((state) =>
+        Option.exists(state.data, (thread) =>
+          thread.runs.some(
+            (run) => run.userMessageId === input.message.messageId && run.completedAt !== null,
+          ),
+        ),
+      ),
+      Stream.runHead,
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.never,
+          onSome: ({ sequence }) => Effect.succeed({ sequence }),
+        }),
+      ),
+      provideAtomRuntime(registry, connectionAtomRuntime),
+    );
+    return Effect.raceFirst(dispatch, runEnded);
+  },
+};
+
 export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
   storage: browserThreadOutboxStorage,
   registry: appAtomRegistry,
@@ -333,7 +372,7 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
     if (!appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId))
       throw new Error("Environment is not connected.");
     const { context: _, ...message } = payload.input.message;
-    await command(directThreadEnvironment.startTurn, {
+    await command(startComposerTurn, {
       ...target,
       input: {
         ...payload.input,

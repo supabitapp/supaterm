@@ -22,7 +22,11 @@ export function resolveProjectFaviconColorScheme(url: string, scheme: MobileThem
   const decoded = Base64.decodeString(url.slice(SVG_DATA_URL_PREFIX.length));
   if (Result.isFailure(decoded)) return url;
   const svg = decoded.success;
+  const resolved = resolveSvgColorScheme(svg, scheme);
+  return resolved === svg ? url : `${SVG_DATA_URL_PREFIX}${Base64.encode(resolved)}`;
+}
 
+export function resolveSvgColorScheme(svg: string, scheme: MobileThemeAppearance) {
   let stylesheet = "";
   const styled = svg.replace(
     STYLE_ELEMENT_RE,
@@ -47,8 +51,7 @@ export function resolveProjectFaviconColorScheme(url: string, scheme: MobileThem
     },
   );
   const rootColor = lastRootColor(stylesheet);
-  const resolved = rootColor === undefined ? styled : withRootColor(styled, rootColor);
-  return resolved === svg ? url : `${SVG_DATA_URL_PREFIX}${Base64.encode(resolved)}`;
+  return rootColor === undefined ? styled : withRootColor(styled, rootColor);
 }
 
 function withRootColor(svg: string, color: string) {

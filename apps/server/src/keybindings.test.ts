@@ -673,7 +673,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         command: "composer.dictation",
       });
       assert.deepEqual(yield* persisted, [
-        { key: "mod+r", command: "script.run-tests.run" },
+        { key: "mod+r", command: "script.run-tests.run", note: "mine" },
         futureCommand,
         badShortcut,
         { key: "mod+shift+r", command: "script.run-tests.run" },

@@ -54,6 +54,8 @@ import {
   type ThreadListRowItem,
 } from "./threadList";
 
+import { threadTitleActions } from "./threadTitleActions";
+
 const environmentId = EnvironmentId.make("environment-1");
 
 function makeThread(
@@ -79,6 +81,13 @@ const linkedPullRequest = {
   number: 42,
   url: "https://github.com/supabitapp/supaterm/pull/42",
 };
+
+it("offers the matching pin action in the title menu only for eligible threads", () => {
+  const thread = makeThread({ id: ThreadId.make("pin"), title: "Pin" });
+  expect(threadTitleActions(thread, NOW)?.pin).toBe("pinThread");
+  expect(threadTitleActions({ ...thread, pinnedAt: NOW }, NOW)?.pin).toBe("unpinThread");
+  expect(threadTitleActions({ ...thread, archivedAt: NOW }, NOW)).toBeNull();
+});
 
 describe("resolveThreadListSnoozeMenuSelection", () => {
   it("resolves a duration from the environment's own snooze options", () => {
