@@ -13,6 +13,7 @@ import {
   type GuestShareView,
   type GuestStopRequest,
   type GuestThreadModel,
+  type GuestWithdrawRequest,
   OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadProjection,
   type ProviderApprovalDecision,
@@ -29,7 +30,7 @@ import {
   nextEarlierHistoryContinuationBudget,
 } from "@supaterm/client-runtime/state/thread-history-merge";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from "@supaterm/icons";
+import { ArrowUpIcon, MicIcon, PaperclipIcon, SquareIcon, XIcon } from "@supaterm/icons";
 import {
   useEffect,
   useReducer,
@@ -45,7 +46,7 @@ import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
-import { cn } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { ComposerControl, ComposerControlIcon } from "../chat/ComposerControl";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
@@ -78,6 +79,7 @@ import {
   unplacedGuestMessages,
 } from "./guestStream.logic";
 import { guestTurnItemSource } from "./guestTurnItemSource";
+import { useGuestVoice } from "./guestVoice";
 
 interface GuestEntry {
   /** Unspent invite from the URL hash, if this load came from a link. */
@@ -168,7 +170,7 @@ async function fetchGuestHistoryPage(
   }
 }
 
-type GuestAction = "messages" | "stop" | "respond" | "hold";
+type GuestAction = "messages" | "stop" | "respond" | "hold" | "withdraw";
 
 const guestActionPath = (action: GuestAction, shareId: string) =>
   `${action}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}` as const;
@@ -181,6 +183,7 @@ async function postGuest(
     | typeof GuestStopRequest.Encoded
     | typeof GuestRespondRequest.Encoded
     | typeof GuestHoldRequest.Encoded
+    | typeof GuestWithdrawRequest.Encoded
     | FormData,
 ): Promise<string | null> {
   const m = await getMessages();
@@ -594,6 +597,7 @@ function GuestThread({
                 shareId={shareId}
                 model={model}
                 access={access}
+                voice={view.voice === true}
                 stopRunId={access === "send" ? activeRunId : null}
                 onSent={scrollToEnd}
               />
@@ -626,7 +630,7 @@ const openExpandedImage = (preview: ExpandedImagePreview) => {
   if (src) openInNewTab(src);
 };
 
-/** A guest message the owner has not sent yet, or chose not to send. */
+/** A guest message that has not started: waiting for the owner or behind running work, or not sent. */
 function UnplacedGuestMessage({
   shareId,
   message,
@@ -638,6 +642,18 @@ function UnplacedGuestMessage({
   const served = message.status !== "dismissed";
   const gt = useGT();
   const m = useMessages();
+  const [takingBack, setTakingBack] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const takeBack = async () => {
+    setTakingBack(true);
+    setFailure(
+      await postGuest(guestActionPath("withdraw", shareId), {
+        shareId,
+        guestMessageId: message.id,
+      }),
+    );
+    setTakingBack(false);
+  };
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
   return (
     <div className="flex flex-col items-end gap-1">
@@ -657,7 +673,25 @@ function UnplacedGuestMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <p className="me-1 text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
+      <div className="me-1 flex items-center gap-2">
+        {failure === null ? (
+          <p className="text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
+        ) : (
+          <p role="alert" className="text-2xs text-destructive">
+            {failure}
+          </p>
+        )}
+        {served ? (
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            disabled={takingBack}
+            onClick={() => void takeBack()}
+          >
+            <T>Take back</T>
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -718,12 +752,15 @@ function GuestComposer({
   shareId,
   model,
   access,
+  voice,
   stopRunId,
   onSent,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly model: GuestThreadModel;
   readonly access: GuestShareAccess;
+  /** The host can turn speech into text, so the composer offers a microphone. */
+  readonly voice: boolean;
   /** The active run a guest who may send can stop, else null: Stop does not render. */
   readonly stopRunId: RunId | null;
   /** The guest's own message comes into view even if they had scrolled up, as the owner's does. */
@@ -740,6 +777,20 @@ function GuestComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileKey = useRef(0);
   const textEdits = useRef(0);
+  // A send that failed keeps its id, so sending the same draft again cannot run it twice.
+  const failedSend = useRef<{
+    readonly id: string;
+    readonly text: string;
+    readonly files: ReadonlyArray<StagedFile>;
+  } | null>(null);
+  const dictation = useGuestVoice({
+    shareId,
+    onHeard: (heard) => {
+      textEdits.current += 1;
+      setText((current) => (current.trim() === "" ? heard : `${current.trimEnd()} ${heard}`));
+    },
+    onError: setError,
+  });
   const { resolvedTheme } = useTheme();
   const addFiles = (added: ReadonlyArray<File>) => {
     if (added.length === 0) return;
@@ -760,11 +811,19 @@ function GuestComposer({
     setSending(true);
     const sentFiles = files;
     const sentTextEdit = textEdits.current;
+    const retried = failedSend.current;
+    const submissionId =
+      retried !== null && retried.text === trimmed && retried.files === sentFiles
+        ? retried.id
+        : randomUUID();
     const form = new FormData();
     form.append("shareId", shareId);
+    form.append("submissionId", submissionId);
     form.append("text", trimmed);
     for (const staged of sentFiles) form.append("file", staged.file, staged.file.name);
     const failure = await postGuest(guestActionPath("messages", shareId), form);
+    failedSend.current =
+      failure === null ? null : { id: submissionId, text: trimmed, files: sentFiles };
     setSending(false);
     setError(failure);
     // Keep anything typed or attached while the request was in flight.
@@ -893,6 +952,20 @@ function GuestComposer({
         >
           <ComposerControlIcon icon={PaperclipIcon} />
         </ComposerControl>
+        {voice ? (
+          <ComposerControl
+            aria-label={dictation.status === "recording" ? gt`Stop recording` : gt`Voice input`}
+            aria-pressed={dictation.status === "recording"}
+            disabled={dictation.status === "transcribing"}
+            onClick={() => void dictation.toggle()}
+          >
+            {dictation.status === "recording" ? (
+              <SquareIcon weight="fill" aria-hidden className="size-3 text-destructive" />
+            ) : (
+              <ComposerControlIcon icon={MicIcon} />
+            )}
+          </ComposerControl>
+        ) : null}
         <GuestModelLabel model={model} />
         {error !== null ? (
           <p role="alert" className={cn(COMPOSER_NOTE, "text-destructive")}>
@@ -900,7 +973,11 @@ function GuestComposer({
           </p>
         ) : (
           <p className={cn(COMPOSER_NOTE, "truncate text-muted-foreground")}>
-            {access === "send" ? (
+            {dictation.status === "recording" ? (
+              <T>Recording. Press the microphone again to stop.</T>
+            ) : dictation.status === "transcribing" ? (
+              <T>Turning your recording into text…</T>
+            ) : access === "send" ? (
               <T>Messages go straight to the agent</T>
             ) : (
               <T>The owner approves each message</T>
