@@ -11,6 +11,10 @@ import * as NodeProcess from "node:process";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import { FetchHttpClient } from "effect/http";
+import { waitForHttpReady } from "@supaterm/shared/httpReadiness";
 import type { Browser } from "playwright-core";
 import { PNG } from "pngjs";
 import { BUILT_IN_THEMES, getThemeColorsForAppearance } from "@supaterm/shared/themePalettes";
@@ -32,7 +36,6 @@ import {
   SHOWCASE_PROJECTS,
   SHOWCASE_THREADS,
   seedShowcaseEnvironment,
-  waitForSeedableSchema,
 } from "./mobile-showcase-environment.ts";
 import { launchShowcaseBrowser, renderShowcaseSlide } from "./mobile-showcase-frame.ts";
 
@@ -750,28 +753,29 @@ async function startShowcaseEnvironments(
     await NodeFSP.mkdir(workspaceRoot, { recursive: true });
     const shellPath = await createShowcaseShell(baseDir);
     const labelProbeDirectory = await createShowcaseLabelProbe(baseDir, environment.label);
-    const server = startShowcaseServer(
-      baseDir,
-      workspaceRoot,
-      port,
-      shellPath,
-      labelProbeDirectory,
-    );
-    track(server);
-    await waitForPort(port, `${environment.label} server`);
-    const dbPath = NodePath.join(baseDir, "userdata", "statev2.sqlite");
-    await waitForSeedableSchema(dbPath);
+    const startServer = async () => {
+      const server = startShowcaseServer(
+        baseDir,
+        workspaceRoot,
+        port,
+        shellPath,
+        labelProbeDirectory,
+      );
+      track(server);
+      await waitForHttpReady({
+        baseUrl: `http://127.0.0.1:${port}`,
+        path: "/.well-known/supaterm/environment",
+        timeoutMs: 60_000,
+        makeError: ({ cause }) =>
+          new Cause.UnknownError(cause, `${environment.label} server did not become ready.`),
+      }).pipe(Effect.provide(FetchHttpClient.layer), Effect.runPromise);
+      return server;
+    };
+    const server = await startServer();
     await stopProcess(server);
     await seedShowcaseEnvironment({ baseDir, projectIds: environment.projectIds });
-    const captureServer = startShowcaseServer(
-      baseDir,
-      workspaceRoot,
-      port,
-      shellPath,
-      labelProbeDirectory,
-    );
-    track(captureServer);
-    await waitForPort(port, `${environment.label} capture server`);
+    await startServer();
+    const dbPath = NodePath.join(baseDir, "userdata", "statev2.sqlite");
     await waitForShowcaseThreads(dbPath, environment.projectIds);
     // The server begins listening before the ServerEnvironment layer
     // persists the environment id, so poll rather than read once.
