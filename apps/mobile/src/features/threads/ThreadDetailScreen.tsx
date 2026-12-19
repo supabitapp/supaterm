@@ -233,6 +233,7 @@ import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { SideChatActionsRow } from "./SideChatActionsRow";
+import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
@@ -2057,6 +2058,10 @@ function ThreadDetailBody(
                     <ChildThreadApprovals
                       threadRef={selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}
+                    />
+                    <ThreadGuestShareBar
+                      threadRef={selectedThreadDetailRef}
+                      canOperateThread={props.canOperateThread}
                     />
                     {props.draftMode ? null : props.selectedThread.lineage.sideChat === true &&
                       props.selectedThread.lineage.parentThreadId !== null ? (
