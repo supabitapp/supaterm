@@ -36,7 +36,6 @@ describe("ScheduledTaskListResult", () => {
     workspaceStrategy: { type: "root" },
     modelSelection: { instanceId: "codex", model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     createdBy: "user",
     creationSource: "web",
     createdAt: "2026-10-01T00:00:00.000Z",
