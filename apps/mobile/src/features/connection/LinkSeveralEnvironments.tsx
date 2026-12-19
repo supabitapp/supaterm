@@ -1,4 +1,4 @@
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkBatchBlockLabel,
   linkBatchCandidates,
@@ -30,6 +30,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
+import { environmentActionLabelsAtom } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -42,7 +43,7 @@ const NO_OUTCOMES: ReadonlyMap<EnvironmentId, LinkBatchOutcome> = new Map();
 export function LinkEnvironmentsAction({
   sources,
 }: {
-  readonly sources: ReadonlyArray<EnvironmentPresentation>;
+  readonly sources: ReadonlyArray<Pick<EnvironmentPresentation, "environmentId" | "label">>;
 }) {
   const gt = useGT();
   const [sourceId, setSourceId] = useState<EnvironmentId | null>(null);
@@ -110,6 +111,7 @@ function LinkSeveralSheet(props: {
   const m = useMessages();
   const registry = useContext(RegistryContext);
   const insets = useSafeAreaInsets();
+  const actionLabels = useAtomValue(environmentActionLabelsAtom);
   const machines = useLinkableMachines(props.environmentId, true);
   const links = useEnvironmentQuery(
     peerLinkEnvironment.list({ environmentId: props.environmentId, input: {} }),
@@ -179,9 +181,11 @@ function LinkSeveralSheet(props: {
     setSelected(new Set(linkBatchSummary(results).failed));
   };
 
+  const sourceTitle = gt`Link from ${{ environment: props.environmentLabel }}`;
+  const showSourceInBody = actionLabels.has(props.environmentId);
   return (
     <Sheet
-      title={gt`Link from ${{ environment: props.environmentLabel }}`}
+      title={showSourceInBody ? gt`Linked environments` : sourceTitle}
       onClose={props.onClose}
       dismissDisabled={busy}
     >
@@ -192,6 +196,11 @@ function LinkSeveralSheet(props: {
         contentContainerClassName="gap-5 p-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
+        {showSourceInBody ? (
+          <Text textRole="body" className="font-supaterm-semibold">
+            {sourceTitle}
+          </Text>
+        ) : null}
         <Text className="font-sans text-sm leading-5 text-foreground-muted">
           <T>
             Agents here can then launch, message and wait on threads on each machine you pick. Each
@@ -231,6 +240,7 @@ function LinkSeveralSheet(props: {
             <SettingsSection title={gt`Machines`}>
               {candidates.map(({ machine, blocked }, index) => {
                 const id = machine.environmentId;
+                const label = actionLabels.get(id) ?? machine.label;
                 const outcome = outcomes.get(id);
                 const available = blocked === null && outcome?.kind !== "linked";
                 const checked = available && selected.has(id);
@@ -247,7 +257,7 @@ function LinkSeveralSheet(props: {
                   <Pressable
                     key={id}
                     accessibilityRole="checkbox"
-                    accessibilityLabel={machine.label}
+                    accessibilityLabel={label}
                     accessibilityHint={status ?? undefined}
                     accessibilityState={{ checked, disabled: busy || !available }}
                     className={
@@ -270,9 +280,8 @@ function LinkSeveralSheet(props: {
                             ? "text-lg text-foreground android:text-base"
                             : "text-lg text-foreground-muted android:text-base"
                         }
-                        numberOfLines={1}
                       >
-                        {machine.label}
+                        {label}
                       </Text>
                       {status === null ? null : (
                         <Text

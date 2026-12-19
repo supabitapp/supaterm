@@ -1,4 +1,6 @@
 import {
+  AuthAccessReadScope,
+  type AuthSessionState,
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
@@ -25,6 +27,7 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
+import { sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -273,6 +276,19 @@ export const threadHandoffClosesComposer = (
   handoff: ThreadHandoff | null | undefined,
 ): handoff is Extract<ThreadHandoff, { state: "departing" | "departed" }> =>
   handoff?.state === "departing" || handoff?.state === "departed";
+
+export function peerLinkListState(
+  session: AsyncResult.AsyncResult<AuthSessionState, unknown>,
+  result:
+    | AsyncResult.AsyncResult<{ readonly links: ReadonlyArray<PeerLinkSummary> }, unknown>
+    | undefined,
+) {
+  if (sessionDeniesScope(session, AuthAccessReadScope)) return { state: "unknown" } as const;
+  const list = session._tag === "Failure" ? session : result;
+  if (list?._tag === "Success") return { state: "loaded", links: list.value.links } as const;
+  if (list?._tag === "Failure") return { state: "error", cause: list.cause } as const;
+  return { state: "loading" } as const;
+}
 
 const EXPIRY_WARNING_DAYS = 5;
 

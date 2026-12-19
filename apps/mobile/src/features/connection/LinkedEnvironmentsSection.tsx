@@ -1,6 +1,4 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { useFocusEffect } from "@react-navigation/native";
-import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
+import { useAtomValue } from "@effect/atom-react";
 import {
   peerLinkAddresses,
   peerLinkHealth,
@@ -10,18 +8,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { sessionDeniesScope } from "@supaterm/client-runtime/state/session";
-import {
-  AuthAccessReadScope,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type PeerLinkSummary,
-} from "@supaterm/contracts";
+import { resolveEnvironmentMachineKind, type PeerLinkSummary } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
-import { useContext, useState } from "react";
+import { useState } from "react";
 import { T, Var, useGT, useMessages } from "gt-react-native";
-import { AppState, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -30,135 +21,63 @@ import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { useNowMinuteMs } from "../../lib/clock";
-import { type EnvironmentPresentation, useEnvironments } from "../../state/environments";
-import { peerLinkEnvironment } from "../../state/peerLinks";
+import type { EnvironmentPresentation } from "../../state/environments";
+import { peerLinkEnvironment, usePeerLinkLists } from "../../state/peerLinks";
 import { formatEnvironmentQueryError } from "../../state/query";
-import { environmentSession, sessionHasScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { linkAccessLabel } from "../threads/thread-settings-options";
 import { LinkEnvironmentsAction } from "./LinkSeveralEnvironments";
 
-const linkListsAtom = Atom.family((key: string) => {
-  const ids: ReadonlyArray<EnvironmentId> = JSON.parse(key);
-  return Atom.make((get) =>
-    ids.map((environmentId) => {
-      const session = get(environmentSession.sessionStateAtom(environmentId));
-      const canLink = get(peerLinkEnvironment.link.permissionAtom(environmentId));
-      const list = sessionHasScope(session, AuthAccessReadScope)
-        ? peerLinkEnvironment.list({ environmentId, input: {} })
-        : null;
-      return {
-        canLink,
-        list,
-        denied: sessionDeniesScope(session, AuthAccessReadScope),
-        result: list ? get(list) : session._tag === "Failure" ? session : null,
-      };
-    }),
-  );
-});
-
-function useLinkLists(hosts: ReadonlyArray<EnvironmentPresentation>) {
-  const atom = linkListsAtom(JSON.stringify(hosts.map((host) => host.environmentId)));
-  const registry = useContext(RegistryContext);
-  useFocusEffect(() => {
-    const refresh = () => {
-      for (const { list } of registry.get(atom)) {
-        if (list && !registry.get(list).waiting) registry.refresh(list);
-      }
-    };
-    refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  });
-  return useAtomValue(atom);
-}
-
 export function LinkedEnvironmentsSections() {
   const gt = useGT();
   const messages = useMessages();
-  const { environments, presentationById } = useEnvironments();
-  const hosts = environments.filter(
-    (host) => host.connection.phase === "connected" && supportsPeerLinks(host.serverConfig),
-  );
-  const lists = useLinkLists(hosts);
+  const { hosts, labels } = usePeerLinkLists();
   if (hosts.length === 0) return null;
-  const sources = hosts.filter((_, index) => lists[index]?.canLink);
-  const groups = hosts.flatMap((source, index) => {
-    const { denied, result } = lists[index]!;
-    const { environmentId, label } = source;
-    if (denied || result?._tag === "Failure") {
-      return (
-        <View key={environmentId} className="gap-1 px-4 py-3">
-          <Text textRole="footnote" className="text-foreground-secondary">
-            {denied
-              ? gt`This app may not read the links ${{ label }} holds.`
-              : gt`Could not load links from ${{ source: label }}`}
-          </Text>
-          {!denied && result?._tag === "Failure" ? (
-            <Text selectable textRole="footnote" className="text-danger-foreground">
-              {formatEnvironmentQueryError(result.cause, messages)}
-            </Text>
-          ) : null}
-        </View>
-      );
-    }
-    if (result?._tag !== "Success" || result.value.links.length === 0) return [];
-    return (
-      <View key={environmentId} className="pt-3 pb-1.5">
-        <View className="flex-row items-center gap-2 px-4 pb-1">
-          <View
-            className="size-5 items-center justify-center"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <SymbolView
-              name={ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(source.serverConfig)]}
-              size={18}
-              tintColorClassName="accent-icon-muted"
-              type="monochrome"
-            />
-          </View>
-          <Text
-            accessibilityRole="header"
-            textRole="body"
-            className="flex-1 font-supaterm-semibold"
-          >
-            <T>
-              Agents on <Var>{label}</Var>
-            </T>
-          </Text>
-        </View>
-        {result.value.links.map((link) => (
-          <LinkedEnvironmentRow
-            key={link.environmentId}
-            source={source}
-            link={link}
-            label={presentationById.get(link.environmentId)?.entry.target.label ?? link.label}
-          />
-        ))}
-      </View>
-    );
-  });
-  const pending = lists.some(
-    ({ denied, result }) => !denied && (!result || result._tag === "Initial"),
+  const sources = hosts.filter((host) => host.canLink).map((host) => host.source);
+  const showLink = sources.length > 0 && labels.size > 1;
+  const pending = hosts.some(({ outgoing }) => outgoing.state === "loading");
+  const visible = hosts.filter(
+    ({ outgoing }) =>
+      outgoing.state !== "loading" && (outgoing.state !== "loaded" || outgoing.links.length > 0),
   );
-  const canLink = sources.length > 0 && environments.length > 1;
   return (
-    <View className={canLink ? "mt-2" : "mt-5"}>
+    <View className={showLink ? "mt-2" : "mt-5"}>
       <SettingsSection
         title={gt`Linked environments`}
-        trailing={canLink ? <LinkEnvironmentsAction sources={sources} /> : null}
+        trailing={showLink ? <LinkEnvironmentsAction sources={sources} /> : null}
       >
-        {groups.map((group, index) => (
-          <View key={group.key}>
+        {visible.map(({ source, outgoing }, index) => (
+          <View key={source.environmentId}>
             {index > 0 ? <ListRowSeparator /> : null}
-            {group}
+            {outgoing.state === "loaded" ? (
+              <LinkedEnvironmentGroup source={source}>
+                {outgoing.links.map((link) => (
+                  <LinkedEnvironmentRow
+                    key={link.environmentId}
+                    source={source}
+                    link={link}
+                    label={labels.get(link.environmentId) ?? link.label}
+                  />
+                ))}
+              </LinkedEnvironmentGroup>
+            ) : outgoing.state === "unknown" ? (
+              <Text textRole="footnote" className="px-4 py-3 text-foreground-secondary">
+                {gt`This app may not read the links ${{ label: source.label }} holds.`}
+              </Text>
+            ) : outgoing.state === "error" ? (
+              <View className="gap-1 px-4 py-3">
+                <Text textRole="footnote" className="text-foreground-secondary">
+                  {gt`Could not load links from ${{ source: source.label }}`}
+                </Text>
+                <Text selectable textRole="footnote" className="text-danger-foreground">
+                  {formatEnvironmentQueryError(outgoing.cause, messages)}
+                </Text>
+              </View>
+            ) : null}
           </View>
         ))}
-        {pending || groups.length === 0 ? (
+        {pending || visible.length === 0 ? (
           <Text
             accessibilityLiveRegion="polite"
             textRole="footnote"
@@ -166,7 +85,7 @@ export function LinkedEnvironmentsSections() {
           >
             {pending
               ? gt`Loading linked environments…`
-              : canLink
+              : showLink
                 ? gt`Link two machines so agents on one can work on the other.`
                 : gt`Links go one way. To add a link, @mention another machine in a thread and approve the request.`}
           </Text>
@@ -176,8 +95,41 @@ export function LinkedEnvironmentsSections() {
   );
 }
 
+function LinkedEnvironmentGroup({
+  source,
+  children,
+}: {
+  readonly source: Pick<EnvironmentPresentation, "label" | "serverConfig">;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <View className="pt-3 pb-1.5">
+      <View className="flex-row items-center gap-2 px-4 pb-1">
+        <View
+          className="size-5 items-center justify-center"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <SymbolView
+            name={ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(source.serverConfig)]}
+            size={18}
+            tintColorClassName="accent-icon-muted"
+            type="monochrome"
+          />
+        </View>
+        <Text accessibilityRole="header" textRole="body" className="flex-1 font-supaterm-semibold">
+          <T>
+            Agents on <Var>{source.label}</Var>
+          </T>
+        </Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 function LinkedEnvironmentRow(props: {
-  readonly source: EnvironmentPresentation;
+  readonly source: Pick<EnvironmentPresentation, "environmentId" | "label">;
   readonly link: PeerLinkSummary;
   readonly label: string;
 }) {
@@ -207,7 +159,8 @@ function LinkedEnvironmentRow(props: {
       );
     }
   };
-  const healthy = health.kind === "reachable" && health.expiresInDays === null;
+  const reachable = health.kind === "reachable";
+  const healthy = reachable && health.expiresInDays === null;
   const status = peerLinkHealthText(health, messages);
   const access = linkAccessLabel(link.access, messages);
   const addresses = healthy ? "" : peerLinkAddresses(link).join(", ");
@@ -288,21 +241,17 @@ function LinkedEnvironmentRow(props: {
             importantForAccessibility="no-hide-descendants"
           >
             <SymbolView
-              name={health.kind === "reachable" ? "clock" : "exclamationmark.triangle"}
+              name={reachable ? "clock" : "exclamationmark.triangle"}
               size={14}
               tintColorClassName={
-                health.kind === "reachable"
-                  ? "accent-warning-foreground"
-                  : "accent-danger-foreground"
+                reachable ? "accent-warning-foreground" : "accent-danger-foreground"
               }
               type="monochrome"
             />
             <Text
               textRole="label"
               className={
-                health.kind === "reachable"
-                  ? "flex-1 text-warning-foreground"
-                  : "flex-1 text-danger-foreground"
+                reachable ? "flex-1 text-warning-foreground" : "flex-1 text-danger-foreground"
               }
             >
               {status}
