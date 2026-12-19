@@ -1778,7 +1778,6 @@ code,
 
 :is(.chat-markdown, .composer-tiptap) h4 {
   margin: 1.15em 0 0.3em;
-  font-size: 1em;
 }
 
 :is(.chat-markdown, .composer-tiptap) h5 {
@@ -1794,8 +1793,8 @@ code,
 }
 
 /* Otherwise the next block's larger top margin wins the collapse and the heading's
-   own gap never applies. */
-.chat-markdown :is(h1, h2, h3, h4, h5, h6) + * {
+   or alert label's own gap never applies. */
+.chat-markdown :is(h1, h2, h3, h4, h5, h6, [data-markdown-alert-label]) + * {
   margin-top: 0;
 }
 
@@ -2024,10 +2023,6 @@ code,
   margin: 0 0 0.15rem;
 }
 
-.chat-markdown [data-markdown-alert-label] + * {
-  margin-top: 0;
-}
-
 :is(.chat-markdown, .composer-tiptap) hr {
   border-color: var(--markdown-hairline);
 }
@@ -2237,6 +2232,7 @@ code,
    flush with the surrounding prose. */
 .chat-markdown th,
 .chat-markdown td {
+  border-bottom: 1px solid var(--markdown-hairline);
   padding: 0.45rem 0.75rem;
   text-wrap: pretty;
   text-align: start;
@@ -2252,13 +2248,8 @@ code,
 }
 
 .chat-markdown thead th {
-  border-bottom: 1px solid var(--markdown-hairline);
   font-weight: 500;
   color: var(--markdown-muted);
-}
-
-.chat-markdown tbody td {
-  border-bottom: 1px solid var(--markdown-hairline);
 }
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
