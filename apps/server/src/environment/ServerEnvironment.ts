@@ -3,6 +3,7 @@ import {
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
+  type ServerSettingsError,
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@supaterm/shared/socketFrameParts";
@@ -181,8 +182,9 @@ const makeIdentity = Effect.gen(function* () {
   });
 });
 
-/** @public */
-export const make = Effect.gen(function* () {
+const make = Effect.fn("ServerEnvironment.make")(function* <R>(
+  readName: Effect.Effect<string, ServerSettingsError, R>,
+) {
   const path = yield* Path.Path;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const identity = yield* ServerEnvironmentIdentity;
@@ -199,7 +201,6 @@ export const make = Effect.gen(function* () {
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.forkScoped);
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
   const launcher = yield* resolveServiceLauncherMode();
   const serverSelfUpdate = resolveServerSelfUpdateCapability({
     desktopManaged: serverConfig.mode === "desktop",
@@ -292,9 +293,10 @@ export const make = Effect.gen(function* () {
   // A settings `environmentName` renames this environment live; empty uses the machine's name.
   // Settings are cached in memory, but a reload can wait on disk, so a stall keeps the last name.
   let lastEnvironmentName = "";
-  const environmentName = serverSettings.getSettings.pipe(
-    Effect.map((settings) => {
-      lastEnvironmentName = settings.environmentName.trim();
+  const environmentName = readName.pipe(
+    Effect.provideContext(yield* Effect.context<R>()),
+    Effect.map((name) => {
+      lastEnvironmentName = name.trim();
       return lastEnvironmentName;
     }),
     Effect.timeoutOption("1 second"),
@@ -329,7 +331,16 @@ export const layerIdentity = Layer.effect(ServerEnvironmentIdentity, makeIdentit
  * state. It intentionally has no fallback Layer.succeed value: callers must
  * provide the external platform services and a ServerConfig.
  */
-export const layer = Layer.effect(ServerEnvironment, make).pipe(
-  Layer.provideMerge(layerIdentity),
-  Layer.provide(ProcessRunner.layer),
+const layerWithName = <R>(readName: Effect.Effect<string, ServerSettingsError, R>) =>
+  Layer.effect(ServerEnvironment, make(readName)).pipe(
+    Layer.provideMerge(layerIdentity),
+    Layer.provide(ProcessRunner.layer),
+  );
+
+export const layer = layerWithName(
+  ServerSettings.ServerSettingsService.use((settings) =>
+    settings.getSettings.pipe(Effect.map((value) => value.environmentName)),
+  ),
 );
+
+export const layerCli = layerWithName(ServerSettings.readEnvironmentName);
