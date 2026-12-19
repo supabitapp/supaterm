@@ -360,6 +360,7 @@ export function consumeVcsActionProgress<E, R>(
 export function applyVcsActionProgressEvent(
   current: VcsActionState,
   event: GitActionProgressEvent,
+  cancelPush?: () => void,
 ): VcsActionState {
   if (current.actionId !== event.actionId) {
     return current;
@@ -388,6 +389,10 @@ export function applyVcsActionProgressEvent(
         action: event.action,
         operation: "run_change_request",
         currentLabel: event.label,
+        cancel:
+          event.phase === "push" && (event.action === "push" || event.action === "commit_push")
+            ? cancelPush
+            : undefined,
         currentPhaseLabel: event.label,
         phaseStartedAtMs: now,
         hookStartedAtMs: null,
@@ -490,15 +495,15 @@ export function createVcsActionManager<R, E>(
         }
         const transportActionId = createVcsActionTransportId(target, input.actionId);
         const fiber = yield* Effect.fiber;
-        const canCancel = input.action === "push" || input.action === "commit_push";
-        registry.set(stateAtom, {
-          ...beginVcsActionState({
+        const cancelPush = () => fiber.interruptUnsafe();
+        registry.set(
+          stateAtom,
+          beginVcsActionState({
             operation: "run_change_request",
             label: RUN_ACTION_LABEL,
             actionId: input.actionId,
           }),
-          cancel: canCancel ? () => fiber.interruptUnsafe() : undefined,
-        });
+        );
 
         const rpcInput: GitRunStackedActionInput = {
           actionId: transportActionId,
@@ -533,7 +538,7 @@ export function createVcsActionManager<R, E>(
                 if (current.actionId !== input.actionId) {
                   return;
                 }
-                registry.set(stateAtom, applyVcsActionProgressEvent(current, event));
+                registry.set(stateAtom, applyVcsActionProgressEvent(current, event, cancelPush));
                 if (input.onProgress !== undefined) {
                   try {
                     input.onProgress(event);

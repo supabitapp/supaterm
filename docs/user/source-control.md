@@ -37,7 +37,7 @@ Update the server and all connected clients before setting these rules. An older
 
 Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
 
-Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
+Once **Push** or **Commit & push** starts pushing, select **Cancel** to stop it. This keeps any completed commits and won't undo a push the remote already accepted.
 
 ## Start, clone, or publish a project
 

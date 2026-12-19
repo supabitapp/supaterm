@@ -1754,11 +1754,7 @@ function CheckoutGitActionsControl({
                 </TooltipPopup>
               </Tooltip>
             ) : null}
-            <span
-              role="group"
-              aria-label={gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`}
-              className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums"
-            >
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums">
               {resolvedChangesTotals ? (
                 <span
                   role="group"
