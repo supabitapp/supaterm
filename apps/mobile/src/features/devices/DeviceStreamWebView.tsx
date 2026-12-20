@@ -189,6 +189,8 @@ function DeviceStreamDocumentView({
         originWhitelist={["*"]}
         scrollEnabled={false}
         bounces={false}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
         mixedContentMode="always"
         allowUniversalAccessFromFileURLs
         contentInsetAdjustmentBehavior="never"

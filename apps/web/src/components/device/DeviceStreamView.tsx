@@ -135,7 +135,7 @@ export function DeviceStreamView(props: {
       : NO_SESSION_ATOM,
   );
   const client = session?.stream ?? null;
-  const canvas = session?.canvas ?? null;
+  const display = session?.display.element ?? null;
   const { status, detail, hasFrame, screen, mjpegUrl, mjpegGeneration, duoControl } =
     session?.state ?? IDLE_DEVICE_STREAM_STATE;
   const inputState = session?.state.input ?? IDLE_DEVICE_STREAM_STATE.input;
@@ -148,18 +148,18 @@ export function DeviceStreamView(props: {
     client.setMjpegImage(image);
     return () => client.setMjpegImage(null);
   };
-  const mountCanvas = (node: HTMLDivElement | null) => {
-    if (!node || !canvas) return;
-    node.append(canvas);
-    return () => canvas.remove();
+  const mountDisplay = (node: HTMLDivElement | null) => {
+    if (!node || !display) return;
+    node.append(display);
+    return () => display.remove();
   };
 
   const aspect = screenAspect(props.platform, screen);
 
   const retainingFrame =
     status === "connecting" && hasFrame && inputState.connected && screen !== null;
-  // MJPEG draws into an <img> that goes blank while it reconnects, so only a canvas is kept.
-  const retainingCanvasFrame = retainingFrame && !mjpegUrl;
+  // MJPEG draws into an <img> that goes blank while it reconnects, so only the stream display is kept.
+  const retainingStreamFrame = retainingFrame && !mjpegUrl;
   const showPhone =
     props.allowPhoneView &&
     (status === "streaming" || retainingFrame) &&
@@ -367,7 +367,7 @@ export function DeviceStreamView(props: {
         }}
       >
         <div
-          className={cn("relative select-none", showPhone && "invisible pointer-events-none")}
+          className={cn("relative select-none", showPhone && "pointer-events-none opacity-0")}
           style={{ width: frame.width, height: frame.height }}
           onPointerDown={(event) => {
             if (event.button !== 0 || !inputState.connected || activePointer.current !== null)
@@ -395,7 +395,7 @@ export function DeviceStreamView(props: {
           onLostPointerCapture={endPointer}
         >
           <div
-            ref={mountCanvas}
+            ref={mountDisplay}
             className={cn("absolute top-0 left-0", mjpegUrl && "hidden")}
             style={mediaStyle}
           />
@@ -434,13 +434,13 @@ export function DeviceStreamView(props: {
         </div>
         {session && showPhone && isDuo && model ? (
           <DeviceDuoViewport
-            onFrameListener={session.setFrameListener}
+            onFrameListener={session.display.setFrameListener}
             onControlRejectedListener={session.setControlRejectedListener}
             model={model}
             hingePreview={
               duoControl.requested?.control === "angle" ? duoControl.requested.value : null
             }
-            source={session.canvas}
+            source={session.display.canvas}
             client={session.stream}
             onInputCancel={onInputCancel}
             onResetReady={onResetReady}
@@ -452,8 +452,8 @@ export function DeviceStreamView(props: {
             profile={profile}
             model={deviceModel(props.platform, props.deviceName ?? "")}
             accessory={keyboardAttached ? keyboardSource : null}
-            source={session.canvas}
-            onFrameListener={session.setFrameListener}
+            source={session.display.canvas}
+            onFrameListener={session.display.setFrameListener}
             client={session.stream}
             onInputCancel={onInputCancel}
             onResetReady={onResetReady}
@@ -493,7 +493,7 @@ export function DeviceStreamView(props: {
             </span>
           </div>
         ) : null}
-        {retainingCanvasFrame ? (
+        {retainingStreamFrame ? (
           // Shown only once the device has been silent for two seconds.
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-2 transition-opacity delay-2000 duration-0 starting:opacity-0">
             <span className="rounded-md bg-background/85 px-2 py-1 text-xs text-muted-foreground">
@@ -501,7 +501,7 @@ export function DeviceStreamView(props: {
             </span>
           </div>
         ) : null}
-        {status !== "streaming" && !retainingCanvasFrame ? (
+        {status !== "streaming" && !retainingStreamFrame ? (
           <div className="absolute inset-0">
             <DeviceLoadingView
               name={props.deviceName ?? gt`Device`}

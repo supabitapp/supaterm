@@ -92,7 +92,7 @@ describe("native device stream transport", () => {
           query: { wsTicket: "stream-ticket", hostId: "ssh-host" },
         },
       },
-      { getContext: () => null } as unknown as HTMLCanvasElement,
+      { present: () => false },
       events,
     );
     return { client, opened, waitForSocket, events, fetch };
@@ -193,6 +193,19 @@ describe("native device stream transport", () => {
     },
   );
 
+  it("keeps Android video on the WebSocket when WebCodecs is available", async () => {
+    const { client, opened, fetch } = setup("android");
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        stream: { transport: "websocket" },
+        viewerTransports: { webrtc: { transport: "webrtc" } },
+      }),
+    );
+    client.start();
+    expect((await opened).url).toContain("frame-meta=1");
+    client.stop();
+  });
+
   it("renews an expired Android ticket when the HTTP upgrade is rejected instead of retrying it forever", async () => {
     const { client, opened, events } = setup("android");
     client.start();
@@ -255,7 +268,7 @@ describe("iOS keypad protocol", () => {
           query: {},
         },
       },
-      { getContext: () => null } as unknown as HTMLCanvasElement,
+      { present: () => false },
       {
         onStatus() {},
         onScreen() {},
@@ -355,6 +368,7 @@ describe("WebRTC device streams", () => {
   function setup(
     platform: "ios" | "android" = "android",
     stream: unknown = { transport: "webrtc" },
+    viewerTransports?: unknown,
   ) {
     vi.useFakeTimers();
     // The iOS cases model an Android WebView on a plain-http origin: no WebCodecs.
@@ -422,7 +436,7 @@ describe("WebRTC device streams", () => {
     const fetch = vi.fn((url: string, _init?: RequestInit) =>
       Promise.resolve(
         url.includes("/api?")
-          ? Response.json({ serial: "emulator-5554", stream })
+          ? Response.json({ serial: "emulator-5554", stream, viewerTransports })
           : Response.json({ type: "answer", sdp: "answer-sdp" }),
       ),
     );
@@ -432,7 +446,7 @@ describe("WebRTC device streams", () => {
       onScreen: vi.fn(),
       onUnauthorized: vi.fn(),
       onMjpegFallback: vi.fn(),
-      onCanvasVideo: vi.fn(),
+      onWebRtcVideo: vi.fn(),
       onInputConnected: vi.fn(),
     };
     const present = vi.fn(() => true);
@@ -488,6 +502,22 @@ describe("WebRTC device streams", () => {
     expect(peers).toHaveLength(1);
     expect(peers[0]?.close).not.toHaveBeenCalled();
     expect(events.onStatus).not.toHaveBeenCalled();
+    client.stop();
+  });
+
+  it("uses the optional Android WebRTC profile without WebCodecs on a WebSocket host", async () => {
+    const iceServers = [{ urls: ["stun:example.test"] }];
+    const { client, peers, sockets } = setup(
+      "android",
+      { transport: "websocket" },
+      {
+        webrtc: { transport: "webrtc", codec: "h264", iceServers },
+      },
+    );
+    client.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(peers[0]?.config).toMatchObject({ iceServers });
+    expect(sockets[0]?.url).toContain("video=0");
     client.stop();
   });
 

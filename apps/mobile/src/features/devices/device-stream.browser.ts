@@ -1,3 +1,4 @@
+import { createDeviceDisplay } from "@supaterm/client-runtime/device/frame";
 import {
   createDeviceStreamClient,
   type DeviceScreenSize,
@@ -63,7 +64,7 @@ export function start(configuration: DeviceStreamConfiguration) {
     webkitTouchCallout: "none",
     outline: "none",
   });
-  const canvas = document.createElement("canvas");
+  const display = createDeviceDisplay();
   const image = document.createElement("img");
   image.alt = "";
   image.draggable = false;
@@ -82,7 +83,7 @@ export function start(configuration: DeviceStreamConfiguration) {
     color: colors.muted,
     background: colors.background,
   });
-  frame.append(canvas, image);
+  frame.append(display.element, image);
   container.append(frame);
   document.body.replaceChildren(container, inputStatus);
 
@@ -116,7 +117,7 @@ export function start(configuration: DeviceStreamConfiguration) {
     const sideways = Math.abs(rotation) === 90;
     frame.style.width = `min(100cqw, ${aspect * 100}cqh)`;
     frame.style.height = `min(100cqh, ${100 / aspect}cqw)`;
-    for (const media of [canvas, image]) {
+    for (const media of [display.element, image]) {
       Object.assign(media.style, {
         position: "absolute",
         width: sideways ? `${100 / aspect}%` : "100%",
@@ -134,17 +135,17 @@ export function start(configuration: DeviceStreamConfiguration) {
   };
   const client = createDeviceStreamClient(
     configuration,
-    canvas,
+    display.sink,
     {
       onStatus: reportStatus,
       onScreen: layout,
       onMjpegFallback: () => {
-        canvas.style.display = "none";
+        display.element.style.display = "none";
         image.style.display = "block";
       },
-      onCanvasVideo: () => {
+      onWebRtcVideo: () => {
         image.style.display = "none";
-        canvas.style.display = "";
+        display.element.style.display = "";
       },
       onUnauthorized: unauthorized,
       onInputConnected: (connected) => {

@@ -8,7 +8,7 @@ import {
 } from "./duoControl.ts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
-import { createCanvasFrameSink, type DeviceFrameSink } from "./frame.ts";
+import { attachHiddenVideo, type DeviceFrameSink } from "./frame.ts";
 import { type DeviceHubAccess, withDeviceHubQuery } from "./hubAccess.ts";
 import type { DevicePlatform } from "@supaterm/contracts";
 import { mSource, msg } from "gt-i18n";
@@ -72,8 +72,12 @@ const webRtcSettingsSchema = Schema.Struct({
 const serveSimApiSchema = Schema.Struct({
   streamSettings: Schema.optionalKey(Schema.Unknown),
   stream: Schema.optionalKey(Schema.Unknown),
+  viewerTransports: Schema.optionalKey(Schema.Unknown),
 });
 const decodeServeSimApi = Schema.decodeUnknownOption(serveSimApiSchema);
+const decodeViewerTransports = Schema.decodeUnknownOption(
+  Schema.Struct({ webrtc: webRtcSettingsSchema }),
+);
 const decodeWebRtcSettings = Schema.decodeUnknownOption(webRtcSettingsSchema);
 type WebRtcSettings = typeof webRtcSettingsSchema.Type;
 const decodeLeaseEnd = Schema.decodeUnknownOption(
@@ -104,15 +108,11 @@ export interface DeviceStreamEvents {
   readonly onUnauthorized: () => void;
   /**
    * H.264 cannot be decoded here (no WebCodecs, or the simulator's profile is
-   * unsupported); the owner should show an `<img>` instead of the canvas
+   * unsupported); the owner should show an `<img>` instead of the stream display
    * and attach it with `setMjpegImage` so the client can observe real frames.
    */
   readonly onMjpegFallback: (url: string) => void;
-  /**
-   * The stream moved from MJPEG back to painting the canvas, because the
-   * device serves WebRTC only; the owner should show the canvas again.
-   */
-  readonly onCanvasVideo?: () => void;
+  readonly onWebRtcVideo?: () => void;
   readonly onInputConnected: (connected: boolean, detail?: string) => void;
 }
 
@@ -411,12 +411,11 @@ const IOS_ORIENTATIONS: ReadonlyArray<DeviceScreenSize["orientation"]> = [
 
 export function createDeviceStreamClient(
   target: DeviceStreamTarget,
-  output: HTMLCanvasElement | DeviceFrameSink,
+  sink: DeviceFrameSink,
   events: DeviceStreamEvents,
   resolve: M = mSource,
 ): DeviceStreamClient {
   const { access, platform, deviceId } = target;
-  const sink = "present" in output ? output : createCanvasFrameSink(output);
   const pooled = target.pooled === true;
   const avcc = platform === "ios" || pooled;
   const vendor = avcc ? "/vendor/serve-sim" : "/vendor/serve-emu";
@@ -458,8 +457,7 @@ export function createDeviceStreamClient(
   let rotationCursor: DeviceScreenSize["orientation"] | null = null;
   let pendingOrientation: { requestId: number } | null = null;
   let iceGatheringDeadlineMs = ICE_GATHERING_TIMEOUT_MS;
-  let peer: { connection: RTCPeerConnection; sessionId: string; video: HTMLVideoElement } | null =
-    null;
+  let peer: { connection: RTCPeerConnection; sessionId: string; detach: () => void } | null = null;
   const duoControl = createDuoControl({
     resolve,
     send(request) {
@@ -888,7 +886,7 @@ export function createDeviceStreamClient(
     }
   };
 
-  const probeStreamSettings = async (): Promise<WebRtcSettings | null> => {
+  const probeStreamSettings = async () => {
     const probe = new AbortController();
     const timeout = setTimeout(() => probe.abort(), TRANSPORT_PROBE_TIMEOUT_MS);
     try {
@@ -899,8 +897,12 @@ export function createDeviceStreamClient(
       if (!response.ok) return null;
       const api = decodeServeSimApi(await response.json());
       if (Option.isNone(api)) return null;
-      const settings = decodeWebRtcSettings(api.value.streamSettings ?? api.value.stream);
-      return Option.isSome(settings) ? settings.value : null;
+      return {
+        primary: Option.getOrNull(
+          decodeWebRtcSettings(api.value.streamSettings ?? api.value.stream),
+        ),
+        viewer: Option.getOrNull(decodeViewerTransports(api.value.viewerTransports))?.webrtc,
+      };
     } catch {
       return null;
     } finally {
@@ -914,7 +916,7 @@ export function createDeviceStreamClient(
    * unreadable answer keeps the default path.
    */
   const probeWebRtc = async () => {
-    const settings = await probeStreamSettings();
+    const settings = (await probeStreamSettings())?.primary;
     return settings?.transport === "webrtc" ? settings : null;
   };
 
@@ -925,9 +927,8 @@ export function createDeviceStreamClient(
     const current = peer;
     if (!current) return;
     peer = null;
+    current.detach();
     current.connection.close();
-    current.video.srcObject = null;
-    current.video.remove();
     // Releases the capture session; best effort because the page may be unloading.
     void fetch(webRtcUrl("close"), {
       method: "POST",
@@ -953,16 +954,19 @@ export function createDeviceStreamClient(
         : {}),
       iceTransportPolicy: settings.iceTransportPolicy ?? "all",
     });
-    // Frames only reach requestVideoFrameCallback from a video that is in the
-    // document; it stays invisible because the sink paints them.
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.setAttribute("aria-hidden", "true");
-    video.style.cssText =
-      "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0";
-    document.body.append(video);
-    const current = { connection, sessionId: webRtcSessionId(), video };
+    const detachVideo = (sink.attachVideo ?? attachHiddenVideo)(video);
+    const current = {
+      connection,
+      sessionId: webRtcSessionId(),
+      detach() {
+        detachVideo();
+        video.srcObject = null;
+      },
+    };
     peer = current;
     const isCurrent = () =>
       !stopped &&
@@ -1103,20 +1107,20 @@ export function createDeviceStreamClient(
     // serve-sim answers WebRTC offers whatever transport /api reports; a
     // hub started without `--transport` reports "http" and may still carry
     // ICE servers.
-    const settings = (await probeStreamSettings()) ?? {};
+    const settings = (await probeStreamSettings())?.primary ?? {};
     if (stopped || generation !== session || videoGeneration !== feedGeneration) return;
     // A host that reports "webrtc" refuses MJPEG, so only the others get the fallback.
     mjpegIfWebRtcStalls = settings.transport !== "webrtc";
     // The probe used part of the first-frame window; the WebRTC attempt gets its own.
     clearFrameTimer();
     connecting();
-    // A restart can follow an MJPEG fallback that left the canvas hidden.
+    // A restart can follow an MJPEG fallback that left the display hidden.
     if (mjpeg) {
       mjpeg = false;
       releaseImage?.();
       releaseImage = null;
     }
-    events.onCanvasVideo?.();
+    events.onWebRtcVideo?.();
     void readWebRtc(settings);
   };
 
@@ -1134,10 +1138,10 @@ export function createDeviceStreamClient(
       mjpeg = false;
       releaseImage?.();
       releaseImage = null;
-      events.onCanvasVideo?.();
+      events.onWebRtcVideo?.();
     }
     // MJPEG may have shown frames already: say the stream is connecting again
-    // rather than leave a blank canvas until the first WebRTC frame.
+    // rather than leave a blank display until the first WebRTC frame.
     connecting(resolve(msg("Switching to WebRTC.")));
     void readWebRtc(settings);
   };
@@ -1355,9 +1359,13 @@ export function createDeviceStreamClient(
 
   const startAndroid = async () => {
     const session = generation;
-    const settings = await probeWebRtc();
+    const profiles = await probeStreamSettings();
     if (stopped || generation !== session) return;
-    if (settings) {
+    const settings =
+      useWebCodecs || profiles?.primary?.transport === "webrtc"
+        ? profiles?.primary
+        : profiles?.viewer;
+    if (settings?.transport === "webrtc") {
       if (typeof RTCPeerConnection === "undefined")
         return fail(resolve(msg("This browser cannot receive the device's WebRTC stream.")));
       if (!target.videoOnly) connectAndroid(true);

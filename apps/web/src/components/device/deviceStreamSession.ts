@@ -1,4 +1,4 @@
-import { createCanvasFrameSink } from "@supaterm/client-runtime/device/frame";
+import { createDeviceDisplay } from "@supaterm/client-runtime/device/frame";
 import type { DuoControlState } from "@supaterm/client-runtime/device/duo-control";
 import {
   createDeviceStreamClient,
@@ -29,9 +29,7 @@ export interface DeviceStreamState {
 
 export interface DeviceStreamSession {
   readonly stream: DeviceStreamClient;
-  /** The stream draws here; the view mounts it and the 3D viewers sample it. */
-  readonly canvas: HTMLCanvasElement;
-  readonly setFrameListener: (listener: (() => void) | null) => void;
+  readonly display: ReturnType<typeof createDeviceDisplay>;
   /** Called when the hub rejects a Duo control, so the 3D viewer drops its optimistic pose. */
   readonly setControlRejectedListener: (listener: (() => void) | null) => void;
   readonly markPhoneUnavailable: () => void;
@@ -67,11 +65,7 @@ export const IDLE_DEVICE_STREAM_STATE: DeviceStreamState = {
 export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
   Atom.make((get): DeviceStreamSession => {
     const screenAtom = deviceStreamScreenAtom(key.viewId);
-    const canvas = document.createElement("canvas");
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    let frameListener: (() => void) | null = null;
+    const display = createDeviceDisplay();
     let controlRejectedListener: (() => void) | null = null;
     let state = IDLE_DEVICE_STREAM_STATE;
     let session: DeviceStreamSession;
@@ -87,7 +81,7 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
         access: key.access,
         pooled: key.pooled,
       },
-      createCanvasFrameSink(canvas, () => frameListener?.()),
+      display.sink,
       {
         onDuoControl: (duoControl) => {
           if (duoControl.error && duoControl.error !== state.duoControl.error)
@@ -104,7 +98,7 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
         onUnauthorized: () => refreshDeviceHubAccess(key.environmentId),
         onMjpegFallback: (mjpegUrl) =>
           update({ mjpegUrl, mjpegGeneration: state.mjpegGeneration + 1 }),
-        onCanvasVideo: () => update({ mjpegUrl: null }),
+        onWebRtcVideo: () => update({ mjpegUrl: null }),
         onInputConnected: (connected, detail) =>
           update({ input: { connected, ...(detail ? { detail } : {}) } }),
       },
@@ -112,10 +106,7 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
     );
     session = {
       stream: client,
-      canvas,
-      setFrameListener: (listener) => {
-        frameListener = listener;
-      },
+      display,
       setControlRejectedListener: (listener) => {
         controlRejectedListener = listener;
       },
