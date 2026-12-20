@@ -4066,7 +4066,7 @@ export default function ChatView(props: ChatViewProps) {
       />
     );
   let headerTrailingControls: 1 | 2 | 3 | 4 = canSplitRight ? 4 : 3;
-  if (splitPaneId !== null) headerTrailingControls = rightPanelOpen ? 1 : 2;
+  if (splitPaneId !== null) headerTrailingControls = 2;
   else if (inlineRightPanelOwnsTitleBar) headerTrailingControls = 1;
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
@@ -4143,7 +4143,7 @@ export default function ChatView(props: ChatViewProps) {
     getShortcutContext: getShortcutContextStable,
     layoutControls: rightPanelOpen ? (
       <TooltipProvider>
-        <div className="mr-px flex items-center gap-1">
+        <div className="relative mr-px flex items-center gap-1">
           <RightPanelMaximizeControl
             maximized={rightPanelMaximized}
             onToggle={toggleRightPanelMaximizedStable}

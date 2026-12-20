@@ -19,6 +19,7 @@ import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel"
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
+import { Separator } from "../ui/separator";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T, useGT } from "gt-react";
 
@@ -97,10 +98,11 @@ export function ChatPaneActions({
   const attention = showThreadPanelControl && threadPanelHasAttention;
   return (
     <div
-      className="relative flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+      className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
       <PaneFocusHint paneId={paneId} />
+      {rightPanelOpen ? <Separator orientation="vertical" className="h-4 me-0.5" /> : null}
       <Menu>
         <Tooltip>
           <TooltipTrigger
@@ -186,8 +188,7 @@ export function ChatPaneActions({
           </MenuItem>
         </MenuPopup>
       </Menu>
-      {/* Beside the right panel's own controls, a close button would read as closing the panel. */}
-      {rightPanelOpen ? null : <ChatPaneCloseButton paneId={paneId} shortcut={closeShortcut} />}
+      <ChatPaneCloseButton paneId={paneId} shortcut={closeShortcut} />
     </div>
   );
 }
