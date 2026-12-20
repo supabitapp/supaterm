@@ -1302,6 +1302,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         )
           yield* Ref.set(pendingProbe, "mobile-resume");
         if (probeEvent.signal._tag === "NetworkChanged" && probeEvent.signal.wasOffline) {
+          yield* requestBetterRouteCheck(lease);
           const now = yield* Clock.monotonicTimeNanos;
           const back: ProbePlan =
             raceEnd === undefined ? networkChangePlan(routeKind) : RELAY_LONG_RESUME_PROBE;

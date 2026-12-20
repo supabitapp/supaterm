@@ -2337,6 +2337,34 @@ describe("EnvironmentSupervisor", () => {
       }),
   );
 
+  it.effect("checks for LAN when the network returns during a relay resume probe", () =>
+    Effect.gen(function* () {
+      let lanAvailable = false;
+      const harness = yield* makeHarness({
+        checkRoute: (route) =>
+          Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+        probe: () => Effect.never,
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...LAN_ENTRY, alternateRoutes: [RELAY_ROUTE] },
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* harness.setNetworkStatus("offline");
+      yield* harness.resumeAfterLongBackground();
+      yield* TestClock.adjust("20 seconds");
+      lanAvailable = true;
+      yield* harness.setNetworkStatus("online");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+        LAN_TARGET,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect.each(["startup", "resume"] as const)(
     "returns to LAN on %s without waiting for a slower backup route",
     (trigger) =>
