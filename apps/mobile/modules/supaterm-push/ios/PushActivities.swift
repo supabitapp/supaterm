@@ -75,6 +75,11 @@ final class PushActivities {
     try ActivityRecord(recipient: recipient, channel: attributes.channel, preview: preview, previewOnly: previewOnly).save(id)
   }
 
+  private func refreshPreview(_ card: Card) async {
+    guard card.content.state.isStarting, card.pushToken == nil, boundCard != card.id else { return }
+    await card.update(card.content)
+  }
+
   func setPreview(_ id: String, preview text: String?) async throws {
     let preview = try text.map { try JSONDecoder().decode(ActivitySnapshot.self, from: Data($0.utf8)) }
     previews[id] = preview
@@ -94,7 +99,7 @@ final class PushActivities {
     } else {
       return
     }
-    if !received { await card.update(card.content) }
+    await refreshPreview(card)
   }
 
   private func prepareCard(_ id: String, channel: String) throws -> Card? {
@@ -161,7 +166,11 @@ final class PushActivities {
     record.recipient = recipient.forActivity(record.channel)
     try? record.save(id)
     guard let card = current, card.attributes.channel == record.channel else { return }
-    await card.update(card.content)
+    if card.content.state.isStarting {
+      await refreshPreview(card)
+    } else {
+      await card.update(card.content)
+    }
   }
 
   func end(_ id: String) async {
@@ -179,7 +188,7 @@ final class PushActivities {
       let state = PushActivity.ContentState(updates: updates.filter { $0.keyId != id }, more: card.content.state.more)
       await card.update(ActivityContent(state: state, staleDate: card.content.staleDate))
     } else if record.preview != nil {
-      await card.update(card.content)
+      await refreshPreview(card)
     }
   }
 }

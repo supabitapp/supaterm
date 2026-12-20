@@ -277,7 +277,11 @@ private struct ActivityWidget: Widget {
           summary.mark.padding(4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          summary.indicators(limit: 5).padding(4)
+          if summary.counts.isEmpty {
+            Text(summary.status).font(.caption).foregroundStyle(summary.tint).padding(4)
+          } else {
+            summary.indicators(limit: 5).padding(4)
+          }
         }
         DynamicIslandExpandedRegion(.bottom) {
           summary.rows(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
