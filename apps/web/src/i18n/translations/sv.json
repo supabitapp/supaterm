@@ -17252,7 +17252,7 @@
   "af52f21d4bb04853": "Återställ till senast vald",
   "2d16a9e7dc76fa4f": "Standardmetod för merge av pull requests",
   "6654edf7c3238f59": "Senast vald",
-  "d0a96ec9247e9993": "Låt agenter styra den delade webbläsaren. Gäller när en agentsession startar.",
+  "9abdf4a0f8768dc0": "Låt agenter använda förhandsvisningswebbläsaren. Nya Claude-sessioner kan också komma åt webbplatser där du är inloggad via Claude in Chrome.",
   "c1197b798a412665": "standardåtkomst till webbläsaren",
   "cc274ca68179cb42": "Agenters webbläsaråtkomst",
   "1096afe340a30978": "submoduler i worktrees",
