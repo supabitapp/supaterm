@@ -98,11 +98,12 @@ jobs:
           IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         with:
           script: |
-            if (process.env.REPLACE_WITHDRAWN_IOS && process.env.MOBILE_PLATFORM !== 'ios') {
-              throw new Error('Only iOS supports replacing a withdrawn draft.');
+            const withdrawn = process.env.REPLACE_WITHDRAWN_IOS;
+            if (withdrawn && (process.env.MOBILE_PLATFORM !== 'ios' || !/^\d+\.\d+\.\d+ \(\d+(\.\d+){0,2}\)$/.test(withdrawn))) {
+              throw new Error('For iOS only, enter the withdrawn version and build as 26.12.1 (68).');
             }
             if (process.env.MOBILE_PLATFORM === 'ios' &&
-                (process.env.IOS_MANUAL_RELEASE === 'true' || process.env.IOS_BUILD_NUMBER || process.env.REPLACE_WITHDRAWN_IOS) &&
+                (process.env.IOS_MANUAL_RELEASE === 'true' || process.env.IOS_BUILD_NUMBER || withdrawn) &&
                 !/^\d+(\.\d+){0,2}$/.test(process.env.IOS_BUILD_NUMBER)) {
               throw new Error('Enter the exact iOS build number from Mobile Production.');
             }

@@ -65,6 +65,29 @@ def ios_review_blocker(app, except_version: nil)
   "iOS #{pending.version_string} (#{pending.get_build&.version}) is #{pending.app_version_state}. Release or withdraw it before submitting a new version."
 end
 
+def prepare_ios_draft(draft, version, qr_path)
+  withdrawn = ENV["REPLACE_WITHDRAWN_IOS"].to_s
+  unless draft
+    UI.user_error!("No editable iOS draft was found to replace") unless withdrawn.empty?
+    return
+  end
+  replacing = draft.version_string != version
+  if replacing
+    build = draft.get_build
+    label = "#{draft.version_string} (#{build&.version})"
+    unless draft.app_version_state == "DEVELOPER_REJECTED" && build && withdrawn == label &&
+        Gem::Version.new(draft.version_string) < Gem::Version.new(version)
+      UI.user_error!("iOS draft #{label} is #{draft.app_version_state}. Only an explicitly selected withdrawn draft can be replaced with a newer version.")
+    end
+  end
+  review_detail_for_qr(draft, qr_path) if draft.app_store_review_detail
+  return unless replacing
+
+  updated = draft.update(attributes: {"versionString" => version})
+  UI.user_error!("Apple did not confirm the draft version change") unless updated.version_string == version
+  UI.success("Updated the withdrawn iOS draft #{withdrawn} to #{version}")
+end
+
 def manage_ios_version(allowed:, completed:)
   version = required_store_env("MOBILE_VERSION")
   number = required_store_env("MOBILE_BUILD_NUMBER")
@@ -251,22 +274,7 @@ platform :ios do
       next
     end
     editable = app.get_edit_app_store_version(platform: "IOS", includes: "appStoreReviewDetail")
-    withdrawn = ENV["REPLACE_WITHDRAWN_IOS"].to_s
-    if !withdrawn.empty? && !editable
-      UI.user_error!("No editable iOS draft was found to replace")
-    end
-    review_detail_for_qr(editable, qr_path) if editable&.app_store_review_detail
-    if editable && editable.version_string != version
-      old_build = editable.get_build
-      unless editable.app_version_state == "DEVELOPER_REJECTED" &&
-          old_build && withdrawn == "#{editable.version_string} (#{old_build.version})" &&
-          Gem::Version.new(editable.version_string) < Gem::Version.new(version)
-        UI.user_error!("iOS has a different editable version (#{editable.version_string}). Only an explicitly selected withdrawn draft can be replaced.")
-      end
-      updated = editable.update(attributes: {"versionString" => version})
-      UI.user_error!("Apple did not confirm the draft version change") unless updated.version_string == version
-      UI.success("Updated the withdrawn iOS draft #{withdrawn} to #{version}")
-    end
+    prepare_ios_draft(editable, version, qr_path)
 
     submission_options = {
       api_key: api_key,
