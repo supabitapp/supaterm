@@ -1,44 +1,14 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
-import {
-  createWidgetPresenceTracker,
-  installGatedWidgetRefresh,
-  resolveWidgetInstalled,
-} from "./widgetRefreshGate";
+import { createWidgetPresenceTracker, installGatedWidgetRefresh } from "./widgetRefreshGate";
 
-describe("resolveWidgetInstalled", () => {
-  it("falls back to true on older native binaries without hasInstalledWidget or on probe failure", async () => {
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "ios",
-      }),
-    ).toBe(true);
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "android",
-      }),
-    ).toBe(true);
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "ios",
-        checkIos: async () => {
-          throw new Error("WidgetKit unavailable");
-        },
-      }),
-    ).toBe(true);
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "android",
-        checkAndroid: () => {
-          throw new Error("AppWidgetManager unavailable");
-        },
-      }),
-    ).toBe(true);
+describe("createWidgetPresenceTracker", () => {
+  it("keeps refreshing when the system cannot report installed widgets", async () => {
+    const tracker = createWidgetPresenceTracker(async () => {
+      throw new Error("AppWidgetManager unavailable");
+    });
+    expect(await tracker.refresh()).toBe(true);
   });
 });
 

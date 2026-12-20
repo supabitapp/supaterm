@@ -20,7 +20,7 @@ One lock screen card brings together up to five threads across environments. Req
 
 - On iPhone, start a run on your phone or open Supaterm during a run to see the card. iOS limits how long a card can stay on the Lock Screen. If cards never appear, update Supaterm on both the phone and the host.
 - On Android 8 and later, live updates can start in the background. On Android 16 and later, if the status chip is missing while a thread needs you, check **Live Update settings**.
-- Add the **Agent activity** widget to your Home Screen. It ranks threads from every connected environment, works with live updates off, and shows what the app saw when you last used it.
+- On Android, add the **Agent activity** widget to your Home Screen. It ranks threads from every connected environment, works with live updates off, and shows what the app saw when you last used it.
 
 ## If alerts don’t arrive
 

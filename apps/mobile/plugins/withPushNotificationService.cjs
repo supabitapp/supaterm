@@ -144,6 +144,7 @@ function withExtension(config, widget) {
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.SupatermPushKeychainGroup = sharedKeychainGroup;
     modConfig.modResults.NSSupportsLiveActivities = true;
+    modConfig.modResults.NSSupportsLiveActivitiesFrequentUpdates = true;
     if (widget) modConfig.modResults.SupatermActivityGroup = activityGroup;
     return modConfig;
   });

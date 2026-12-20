@@ -4,7 +4,6 @@ import { enumerateDays } from "@supaterm/shared/usageFormat";
 import * as Linking from "expo-linking";
 import { useMessages } from "gt-react-native";
 import { useEffect } from "react";
-import { Platform } from "react-native";
 
 import { environmentCatalog } from "../connection/catalog";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
@@ -42,7 +41,6 @@ function UsageSpendingPublisher() {
   );
   const readAt = usageReadAt(selectedEnvironments, merged);
   const publishable = readAt !== null;
-  // Usage re-derives on every presentation change; publishing only on new content spares WidgetKit reloads.
   const snapshot = JSON.stringify(
     buildUsageSpendingSnapshot({
       days: enumerateDays(window.sinceDay, window.untilDay),
@@ -53,7 +51,6 @@ function UsageSpendingPublisher() {
       resolve,
     }),
   );
-  const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes spending and theme to the native home screen widgets
   useEffect(() => {
     if (!catalog.isReady || !appearanceReady || !publishable) return;
@@ -75,7 +72,7 @@ function UsageSpendingPublisher() {
     themeMode,
     themeVariablesByAppearance,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Android stores resolved colors; System appearance changes must republish them.
-    androidAppearance,
+    themeAppearance,
   ]);
   return null;
 }

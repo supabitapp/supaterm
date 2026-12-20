@@ -18,7 +18,7 @@ import {
   pushPreferences,
 } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
-import { liveActivityPreview } from "../../widgets/agentActivitySnapshot";
+import { liveActivityPreview } from "./liveActivityPreview";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { environmentShell } from "../../state/shell";

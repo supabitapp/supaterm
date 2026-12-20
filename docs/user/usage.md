@@ -62,11 +62,11 @@ On web and desktop, **Usage → Limits** shows all connected environments togeth
   - **Muse Code**: Reports session and weekly limits once it has run in a thread. Readings are not kept across a server restart.
   - API-key accounts, including Claude through a proxy with `ANTHROPIC_AUTH_TOKEN`, generally do not report subscription limits.
 
-## Mobile widgets
+## Android widgets
 
-- **Subscription usage**: Shows remaining Codex and Claude quotas on iOS or Android, and opens **Usage → Limits** when tapped. On iOS, **Edit Widget** chooses Session, Weekly, or both per provider.
-- **Spending**: Shows what your agents cost compared with the period before, split by provider. On iOS, **Edit Widget** totals today, 7 days, or 30 days; Android shows today.
-- **Usage heatmap**: Shows daily spending across the last 90 days.
+- **Subscription usage** shows remaining Codex and Claude quotas. Tap it to open **Usage → Limits**.
+- **Spending** compares today’s costs with yesterday’s and shows a breakdown by provider.
+- **Usage heatmap** shows daily spending across the last 90 days.
 
 ## Connect a CLIProxyAPI hub
 

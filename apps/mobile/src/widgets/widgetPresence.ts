@@ -1,14 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { Platform } from "react-native";
 
-import { createWidgetPresenceTracker, resolveWidgetInstalled } from "./widgetRefreshGate";
+import { createWidgetPresenceTracker } from "./widgetRefreshGate";
 
 interface AndroidWidgetExpiryNativeModule {
   readonly hasInstalledWidget?: (name: string) => boolean;
-}
-
-interface IosNativeControlsWidgetModule {
-  readonly hasInstalledWidget?: (kind: string) => Promise<boolean>;
 }
 
 async function checkAnyWidgetInstalled(names: readonly string[]): Promise<boolean> {
@@ -19,35 +14,10 @@ async function checkAnyWidgetInstalled(names: readonly string[]): Promise<boolea
   } catch {
     return false;
   }
-  const hasExpoWidgets = requireOptionalNativeModule("ExpoWidgets") !== null;
-  const androidModule =
-    Platform.OS === "android"
-      ? requireOptionalNativeModule<AndroidWidgetExpiryNativeModule>("SupatermWidgetExpiry")
-      : null;
-  const iosModule =
-    Platform.OS === "ios"
-      ? requireOptionalNativeModule<IosNativeControlsWidgetModule>("SupatermNativeControls")
-      : null;
-  return resolveWidgetInstalled({
-    hasExpoWidgets,
-    platform: Platform.OS,
-    ...(typeof androidModule?.hasInstalledWidget === "function"
-      ? {
-          checkAndroid: () =>
-            names.some((name) => androidModule.hasInstalledWidget?.(name) ?? true),
-        }
-      : {}),
-    ...(typeof iosModule?.hasInstalledWidget === "function"
-      ? {
-          checkIos: async () =>
-            (
-              await Promise.all(
-                names.map((name) => iosModule.hasInstalledWidget?.(name) ?? Promise.resolve(true)),
-              )
-            ).includes(true),
-        }
-      : {}),
-  });
+  if (!requireOptionalNativeModule("ExpoWidgets")) return false;
+  const expiry =
+    requireOptionalNativeModule<AndroidWidgetExpiryNativeModule>("SupatermWidgetExpiry");
+  return names.some((name) => expiry?.hasInstalledWidget?.(name) ?? true);
 }
 
 export const subscriptionUsageWidgetPresence = createWidgetPresenceTracker(() =>

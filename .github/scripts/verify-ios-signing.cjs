@@ -20,9 +20,7 @@ try {
   const extensions = readdirSync(join(app, "PlugIns")).filter((name) => name.endsWith(".appex"));
   const targets = [app, ...extensions.map((name) => join(app, "PlugIns", name))];
   const expected = new Set(
-    ["", ".widgets", ".sharing", ".live-activity", ".notification-service"].map(
-      (suffix) => bundleId + suffix,
-    ),
+    ["", ".sharing", ".live-activity", ".notification-service"].map((suffix) => bundleId + suffix),
   );
   const signingTargets = {};
   for (const target of targets) {

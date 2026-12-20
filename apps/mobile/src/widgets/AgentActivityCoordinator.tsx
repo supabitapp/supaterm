@@ -5,7 +5,7 @@ import { Atom } from "effect/reactivity";
 import * as Linking from "expo-linking";
 import { useLocale, useMessages } from "gt-react-native";
 import { useEffect } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 
 import { environmentCatalog } from "../connection/catalog";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
@@ -68,7 +68,6 @@ function AgentActivityPublisher({
   } = useAppearancePreferences();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const snapshot = useAtomValue(snapshotAtom(locale, resolve));
-  const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes agent activity and theme to the native home screen widget
   useEffect(() => {
     if (!catalog.isReady || !appearanceReady) return;
@@ -96,7 +95,7 @@ function AgentActivityPublisher({
     themeMode,
     themeVariablesByAppearance,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Android stores resolved colors; System appearance changes must republish them.
-    androidAppearance,
+    themeAppearance,
   ]);
   return null;
 }

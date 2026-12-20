@@ -13,10 +13,6 @@ const harness = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("react-native", () => ({
-  Platform: { OS: "ios" },
-}));
-
 vi.mock("expo-linking", () => ({
   createURL: (path: string) => `supaterm://${path}`,
 }));

@@ -4,11 +4,7 @@ import type { DailyTotals } from "@supaterm/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentUsageStatus } from "../state/usage";
-import {
-  buildUsageSpendingSnapshot,
-  usageReadAt,
-  usageSpendingTimeline,
-} from "./usageSpendingSnapshot";
+import { buildUsageSpendingSnapshot, usageReadAt } from "./usageSpendingSnapshot";
 
 const days = enumerateDays("2026-09-08", "2026-12-06");
 const now = new Date(2026, 11, 6, 15, 30).getTime();
@@ -38,7 +34,7 @@ const build = (daily: readonly DailyTotals[] | null) =>
   });
 
 describe("buildUsageSpendingSnapshot", () => {
-  it("totals each period against the one before it, split by provider", () => {
+  it("compares today with yesterday and summarizes the last 7 and 30 days", () => {
     const { periods } = build([
       day("2026-12-06", { claude: 6, codex: 2 }),
       day("2026-12-05", { codex: 10 }),
@@ -49,34 +45,25 @@ describe("buildUsageSpendingSnapshot", () => {
     expect(periods?.today).toMatchObject({
       label: "Today",
       total: "$8.00",
-      inline: "$8.00 today",
       comparison: "$2.00 less than yesterday",
       bars: [0.4, 0, 0, 0, 0, 1, 0.8].map((value, index) => ({
         day: days.at(index - 7),
         value,
       })),
       providers: [
-        { name: "Claude Code", cost: "$6.00", share: 0.75 },
-        { name: "Codex", cost: "$2.00", share: 0.25 },
+        { name: "Claude Code", cost: "$6.00" },
+        { name: "Codex", cost: "$2.00" },
       ],
     });
-    expect(periods?.week).toMatchObject({
-      total: "$22.00",
-      comparison: "$21.00 more than the 7 days before",
-      providers: [
-        { name: "Codex", cost: "$12.00" },
-        { name: "Claude Code", cost: "$10.00" },
-      ],
-    });
-    expect(periods?.month.bars).toHaveLength(30);
-    expect(periods?.month.comparison).toBe("$23.00 more than the 30 days before");
+    expect(periods?.week.inline).toBe("$22.00 in 7 days");
+    expect(periods?.month.inline).toBe("$23.00 in 30 days");
   });
 
   it("omits the comparison when both periods spent the same", () => {
     const { periods } = build([day("2026-12-06", { codex: 3 }), day("2026-12-05", { codex: 3 })]);
 
     expect(periods?.today.comparison).toBe("");
-    expect(periods?.week.bars.slice(-2).map((bar) => bar.value)).toEqual([1, 1]);
+    expect(periods?.today.bars.slice(-2).map((bar) => bar.value)).toEqual([1, 1]);
   });
 
   it("lays the window out as Monday-first weeks of heat levels", () => {
@@ -95,7 +82,6 @@ describe("buildUsageSpendingSnapshot", () => {
     expect(heatmap).toMatchObject({
       label: "Last 90 days",
       total: "$43.00",
-      peak: "Busiest Dec 6, $40.00",
     });
   });
 
@@ -107,13 +93,10 @@ describe("buildUsageSpendingSnapshot", () => {
     expect(snapshot).toMatchObject({ asOf: "", noUsage: "Open Supaterm to see spending" });
   });
 
-  it("re-renders at local midnight so today's total cannot outlive the day", () => {
+  it("expires today's total at local midnight", () => {
     const snapshot = build([day("2026-12-06", { codex: 1 })]);
 
-    expect(usageSpendingTimeline(snapshot, now).map((entry) => entry.date.getTime())).toEqual([
-      now,
-      new Date(2026, 11, 7).getTime(),
-    ]);
+    expect(snapshot.expiresAt).toBe(new Date(2026, 11, 7).getTime());
   });
 });
 

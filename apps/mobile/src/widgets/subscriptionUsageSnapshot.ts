@@ -8,7 +8,7 @@ import {
   type LimitPresentations,
 } from "@supaterm/shared/usageLimits";
 
-import { msg, plural, part, type M, mSource } from "gt-react-native";
+import { msg, plural, part, mSource } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
 
@@ -21,19 +21,9 @@ import type { WidgetTheme } from "./widgetTheme";
  */
 export interface SubscriptionUsageText {
   refresh: string;
-  noSessionLimit: string;
-  noWeeklyLimit: string;
-  subscriptionRemaining: string;
-  percentLeft: string;
-  windowPercentLeft: string;
   left: string;
-  notApplicable: string;
-  openApp: string;
-  noLimits: string;
   asOf: string;
   tapToConnect: string;
-  providerAccessibility: string;
-  windowAccessibility: string;
   moreInApp: Record<string, string>;
 }
 
@@ -61,7 +51,6 @@ export interface SubscriptionUsageSnapshot {
       kind?: string;
       label: string;
       remaining: number;
-      reset: string;
       accounts?: WidgetLimitAccount[];
     }>;
     expiresAt: number;
@@ -160,41 +149,15 @@ function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): Widg
 const isUpcoming = (reset: LimitPoolWindow["resets"][number]) =>
   reset.at > Date.parse(reset.member.account.limits.checkedAt);
 
-const resetTime = (at: number) =>
-  new Date(at).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-
 function subscriptionUsageText(
   resolve: MessageResolver,
   maxHiddenWindows: number,
 ): SubscriptionUsageText {
   return {
     refresh: resolve(msg`Open ${{ app: "Supaterm" }} to refresh`),
-    noSessionLimit: resolve(msg("No session limit reported")),
-    noWeeklyLimit: resolve(msg("No weekly limit reported")),
-    subscriptionRemaining: resolve(msg("Subscription remaining")),
-    percentLeft: resolve(msg`${{ remaining: "{remaining}" }}% left`),
-    windowPercentLeft: resolve(
-      msg`${{ window: "{window}" }} · ${{ remaining: "{remaining}" }}% left`,
-    ),
     left: resolve(msg({ context: "follows a bold percentage, as in 40% left" })`left`),
-    notApplicable: resolve(msg({ context: "no usage limit for the chosen period" })`N/A`),
-    openApp: resolve(msg`Open ${{ app: "Supaterm" }}`),
-    noLimits: resolve(msg("No subscription limits available.")),
     asOf: resolve(msg`As of ${{ time: "{time}" }}`),
     tapToConnect: resolve(msg`Tap to connect in ${{ app: "Supaterm" }}`),
-    providerAccessibility: resolve(
-      // oxlint-disable-next-line supaterm/no-untranslated-copy -- placeholders the widget fills in
-      msg`${{ provider: "{provider}" }}. ${{ detail: "{detail}" }}.`,
-    ),
-    windowAccessibility: resolve(
-      // oxlint-disable-next-line supaterm/no-untranslated-copy -- placeholders the widget fills in
-      msg`${{ provider: "{provider}" }}, ${{ window: "{window}" }}, ${{ remaining: "{remaining}" }} percent remaining. ${{ reset: "{reset}" }}. ${{ detail: "{detail}" }}.`,
-    ),
     moreInApp: Object.fromEntries(
       Array.from({ length: maxHiddenWindows }, (_, index) => [
         String(index + 1),
@@ -216,7 +179,6 @@ function subscriptionUsageProps(
   accounts: readonly LimitAccount[],
   now: number,
   configuredDrivers: ReadonlySet<string>,
-  maxWindowsPerProvider: number,
   resolve: MessageResolver,
 ): SubscriptionUsageSnapshot {
   const pools = collectLimitPools(accounts, now);
@@ -260,16 +222,6 @@ function subscriptionUsageProps(
       const sortedWindows = [...pool.windows].sort(
         (a, b) => a.remainingPercent - b.remainingPercent,
       );
-      const selectedWindows = [
-        ...new Set([
-          sortedWindows.find((window) => window.kind === "session"),
-          sortedWindows.find((window) => window.kind === "weekly"),
-          ...sortedWindows,
-        ]),
-      ]
-        .filter((window) => window !== undefined)
-        .slice(0, maxWindowsPerProvider)
-        .sort((a, b) => a.remainingPercent - b.remainingPercent);
       return [
         {
           name,
@@ -290,15 +242,10 @@ function subscriptionUsageProps(
           expiresAt: fresh ? expiresAt : 0,
           totalWindows: fresh ? pool.windows.length : 0,
           windows: fresh
-            ? selectedWindows.map((window) => ({
+            ? sortedWindows.map((window) => ({
                 kind: window.kind,
                 label: window.label,
                 remaining: Math.round(window.remainingPercent),
-                reset: window.resets[0]
-                  ? isUpcoming(window.resets[0])
-                    ? resolve(msg`Next reset ${{ time: resetTime(window.resets[0].at) }}`)
-                    : resolve(msg`Reset ${{ time: resetTime(window.resets[0].at) }}`)
-                  : resolve(msg("Reset time unavailable")),
                 accounts: widgetAccounts(window, resolve),
               }))
             : [],
@@ -311,7 +258,6 @@ function subscriptionUsageProps(
 export function buildSubscriptionUsageSnapshot(
   presentations: LimitPresentations,
   url: string,
-  maxWindowsPerProvider = 6,
   resolve: MessageResolver = mSource,
 ): SubscriptionUsageSnapshot {
   const configuredDrivers = new Set(
@@ -331,7 +277,6 @@ export function buildSubscriptionUsageSnapshot(
     collectLimitAccounts(presentations),
     0,
     configuredDrivers,
-    maxWindowsPerProvider,
     resolve,
   );
   return {
@@ -343,26 +288,4 @@ export function buildSubscriptionUsageSnapshot(
       props.providers.reduce((sum, provider) => sum + Math.max(1, provider.totalWindows), 0),
     ),
   };
-}
-
-export function subscriptionUsageTimeline(snapshot: SubscriptionUsageSnapshot, now: number, m: M) {
-  const deadlines = [...new Set(snapshot.providers.map((p) => p.expiresAt))]
-    .filter((deadline) => deadline > now)
-    .sort((a, b) => a - b);
-  return [now, ...deadlines].map((date) => ({
-    date: new Date(date),
-    props: {
-      ...snapshot,
-      providers: snapshot.providers.map((provider) =>
-        provider.windows.length > 0 && provider.expiresAt <= date
-          ? {
-              ...provider,
-              detail: snapshot.text?.refresh ?? m(msg`Open ${{ app: "Supaterm" }} to refresh`),
-              windows: [],
-              totalWindows: 0,
-            }
-          : provider,
-      ),
-    },
-  }));
 }

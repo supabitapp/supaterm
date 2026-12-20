@@ -91,11 +91,7 @@ import {
 } from "./features/prompt-links/threadPromptLink";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
-import { AgentActivityCoordinator } from "./widgets/AgentActivityCoordinator";
-import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
-import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
-import { installUsageSpendingRefresh } from "./widgets/usageSpendingRefresh";
-import { UsageSpendingCoordinator } from "./widgets/UsageSpendingCoordinator";
+import { HomeScreenWidgets, installWidgetRefresh } from "./widgets/HomeScreenWidgets";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
@@ -274,8 +270,7 @@ const appServiceDisposers = [
   }),
   installAppearanceRuntime(),
   installAgentThreadRowLayout(),
-  installSubscriptionUsageRefresh(),
-  installUsageSpendingRefresh(),
+  ...installWidgetRefresh(),
   installThreadOutboxDelivery(),
   installOfflineEnvironmentMemory(),
   installIdleThreadPages(),
@@ -402,9 +397,7 @@ function AppContent() {
     <>
       <SplashScreenCoordinator />
       <PushCoordinator />
-      <SubscriptionUsageCoordinator />
-      <UsageSpendingCoordinator />
-      <AgentActivityCoordinator />
+      <HomeScreenWidgets />
       <GestureHandlerRootView
         className="flex-1"
         onTouchStart={disarmInlineConfirmsOnTouch}

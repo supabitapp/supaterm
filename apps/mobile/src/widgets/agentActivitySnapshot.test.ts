@@ -10,12 +10,9 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
+import { liveActivityPreview } from "../features/push/liveActivityPreview";
 import { mSource } from "gt-react-native";
-import {
-  agentActivityTimeline,
-  buildAgentActivitySnapshot,
-  liveActivityPreview,
-} from "./agentActivitySnapshot";
+import { buildAgentActivitySnapshot } from "./agentActivitySnapshot";
 
 const now = 1_800_000_000_000;
 const instance = ProviderInstanceId.make("codex");
@@ -125,10 +122,5 @@ describe("buildAgentActivitySnapshot", () => {
       ["home/build", "working"],
     ]);
     expect(result.rows[0]?.url).toBe("supaterm://threads/work/deploy");
-    const [, later] = agentActivityTimeline(result, now);
-    expect(later?.props.rows.map((row) => row.label)).toEqual([
-      result.rows[0]?.label,
-      result.stale,
-    ]);
   });
 });

@@ -6,39 +6,6 @@ export interface WidgetPresenceTracker {
   readonly refresh: () => Promise<boolean>;
 }
 
-interface WidgetInstallationProbe {
-  readonly hasExpoWidgets: boolean;
-  readonly platform: string;
-  readonly checkAndroid?: (() => boolean) | undefined;
-  readonly checkIos?: (() => Promise<boolean>) | undefined;
-}
-
-/**
- * Resolves whether a home-screen widget is installed.
- * Falls back to `true` when `ExpoWidgets` is present on an older native binary
- * without `hasInstalledWidget`, so OTA updates never break active widgets.
- */
-export async function resolveWidgetInstalled(probe: WidgetInstallationProbe): Promise<boolean> {
-  if (!probe.hasExpoWidgets) return false;
-  if (probe.platform === "android") {
-    if (probe.checkAndroid === undefined) return true;
-    try {
-      return probe.checkAndroid();
-    } catch {
-      return true;
-    }
-  }
-  if (probe.platform === "ios") {
-    if (probe.checkIos === undefined) return true;
-    try {
-      return await probe.checkIos();
-    } catch {
-      return true;
-    }
-  }
-  return false;
-}
-
 export function createWidgetPresenceTracker(
   checkInstalled: () => Promise<boolean>,
 ): WidgetPresenceTracker {

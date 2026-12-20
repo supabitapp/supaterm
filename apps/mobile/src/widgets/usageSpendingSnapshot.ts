@@ -1,5 +1,4 @@
-import type { UsageProviderKind } from "@supaterm/contracts";
-import { buildUsageCalendar, formatDayShort, formatUsd } from "@supaterm/shared/usageFormat";
+import { buildUsageCalendar, formatUsd } from "@supaterm/shared/usageFormat";
 import type { DailyTotals, MergedUsage } from "@supaterm/shared/usageMerge";
 import { msg, mSource } from "gt-react-native";
 
@@ -10,19 +9,15 @@ import type { WidgetTheme } from "./widgetTheme";
 
 export const USAGE_WIDGET_DAYS = 90;
 
-export type SpendingPeriod = "today" | "week" | "month";
-
 export interface SpendingProviderShare {
   name: string;
   colors: { light: string; dark: string };
   cost: string;
-  share: number;
 }
 
 export interface SpendingPeriodSummary {
   label: string;
   total: string;
-  inline: string;
   /** Empty when there is nothing to compare against. */
   comparison: string;
   /** Daily spend scaled to the busiest day shown, oldest first, ending today. */
@@ -34,11 +29,8 @@ export interface UsageHeatmapSummary {
   label: string;
   total: string;
   average: string;
-  /** Empty when no day had spend. */
-  peak: string;
   /** Monday-first weeks of heat levels 0 to 4; -1 marks a day outside the window. */
   weeks: { day: string; level: number }[][];
-  months: { week: number; label: string }[];
 }
 
 export interface UsageSpendingSnapshot {
@@ -51,11 +43,13 @@ export interface UsageSpendingSnapshot {
   asOf: string;
   /** Local midnight, when the periods stop describing today. */
   expiresAt: number;
-  periods?: Record<SpendingPeriod, SpendingPeriodSummary>;
+  periods?: {
+    today: SpendingPeriodSummary;
+    week: { inline: string };
+    month: { inline: string };
+  };
   heatmap?: UsageHeatmapSummary;
 }
-
-const PERIOD_DAYS: Record<SpendingPeriod, number> = { today: 1, week: 7, month: 30 };
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
@@ -68,97 +62,45 @@ function midnightAfter(day: string) {
   return new Date(year, month - 1, date + 1).getTime();
 }
 
-function periodText(period: SpendingPeriod, total: string, resolve: MessageResolver) {
-  switch (period) {
-    case "today":
-      return {
-        label: resolve(msg({ context: "spending period" })`Today`),
-        inline: resolve(msg`${{ total }} today`),
-      };
-    case "week":
-      return {
-        label: resolve(msg({ context: "spending period" })`Last 7 days`),
-        inline: resolve(msg`${{ total }} in 7 days`),
-      };
-    case "month":
-      return {
-        label: resolve(msg({ context: "spending period" })`Last 30 days`),
-        inline: resolve(msg`${{ total }} in 30 days`),
-      };
-  }
-}
-
-function comparisonText(
-  period: SpendingPeriod,
-  difference: number,
-  locale: string,
-  resolve: MessageResolver,
-) {
+function comparisonText(difference: number, locale: string, resolve: MessageResolver) {
   if (Math.abs(difference) < 0.005) return "";
   const amount = formatUsd(Math.abs(difference), locale);
-  const more = difference > 0;
-  switch (period) {
-    case "today":
-      return resolve(
-        more ? msg`${{ amount }} more than yesterday` : msg`${{ amount }} less than yesterday`,
-      );
-    case "week":
-      return resolve(
-        more
-          ? msg`${{ amount }} more than the 7 days before`
-          : msg`${{ amount }} less than the 7 days before`,
-      );
-    case "month":
-      return resolve(
-        more
-          ? msg`${{ amount }} more than the 30 days before`
-          : msg`${{ amount }} less than the 30 days before`,
-      );
-  }
+  return resolve(
+    difference > 0
+      ? msg`${{ amount }} more than yesterday`
+      : msg`${{ amount }} less than yesterday`,
+  );
 }
 
-function periodSummary(
-  period: SpendingPeriod,
+function todaySummary(
   days: readonly string[],
   costs: readonly number[],
-  byDay: ReadonlyMap<string, DailyTotals>,
+  today: DailyTotals | undefined,
   locale: string,
   resolve: MessageResolver,
 ): SpendingPeriodSummary {
-  const length = PERIOD_DAYS[period];
-  const current = costs.slice(-length);
-  const previous = costs.slice(-2 * length, -length);
-  const total = sum(current);
-  const providerCosts = new Map<UsageProviderKind, number>();
-  for (const day of days.slice(-length)) {
-    for (const [provider, totals] of byDay.get(day)?.byProvider ?? []) {
-      providerCosts.set(provider, (providerCosts.get(provider) ?? 0) + totals.costUsd);
-    }
-  }
-  const barCount = Math.max(7, length);
-  const bars = costs.slice(-barCount);
-  const barDays = days.slice(-barCount);
+  const total = today?.costUsd ?? 0;
+  const bars = costs.slice(-7);
+  const barDays = days.slice(-7);
   const busiest = Math.max(...bars);
-  const formattedTotal = formatUsd(total, locale);
   return {
-    ...periodText(period, formattedTotal, resolve),
-    total: formattedTotal,
-    comparison: comparisonText(period, total - sum(previous), locale, resolve),
+    label: resolve(msg({ context: "spending period" })`Today`),
+    total: formatUsd(total, locale),
+    comparison: comparisonText(total - (costs.at(-2) ?? 0), locale, resolve),
     bars: bars.map((cost, index) => ({
       day: barDays[index] ?? "",
       value: busiest > 0 ? cost / busiest : 0,
     })),
-    providers: [...providerCosts]
-      .filter(([, cost]) => cost > 0)
-      .sort((a, b) => b[1] - a[1])
-      .map(([provider, cost]) => ({
+    providers: [...(today?.byProvider ?? [])]
+      .filter(([, totals]) => totals.costUsd > 0)
+      .sort((a, b) => b[1].costUsd - a[1].costUsd)
+      .map(([provider, totals]) => ({
         name: PROVIDER_LABEL[provider],
         colors: {
           light: providerColors("light")[provider],
           dark: providerColors("dark")[provider],
         },
-        cost: formatUsd(cost, locale),
-        share: total > 0 ? cost / total : 0,
+        cost: formatUsd(totals.costUsd, locale),
       })),
   };
 }
@@ -172,24 +114,16 @@ function heatmapSummary(
   const calendar = buildUsageCalendar(days, costs, locale);
   const lead = calendar.weeks[0]?.findIndex((cell) => cell !== null) ?? 0;
   const total = sum(costs);
-  const { peak } = calendar;
   return {
     label: resolve(msg({ context: "spending period" })`Last 90 days`),
     total: formatUsd(total, locale),
     average: resolve(msg`${{ amount: formatUsd(total / days.length, locale) }} a day`),
-    peak:
-      peak === null
-        ? ""
-        : resolve(
-            msg`Busiest ${{ day: formatDayShort(peak.day, locale) }}, ${{ amount: formatUsd(peak.value, locale) }}`,
-          ),
     weeks: calendar.weeks.map((week, column) =>
       week.map((cell, slot) => ({
         day: cell?.day ?? shiftDay(days[0] ?? "", column * 7 + slot - lead),
         level: cell?.level ?? -1,
       })),
     ),
-    months: [...calendar.months],
   };
 }
 
@@ -220,8 +154,7 @@ export function buildUsageSpendingSnapshot({
   if (daily === null) return { ...text, asOf: "" };
   const byDay = new Map(daily.map((totals) => [totals.day, totals]));
   const costs = days.map((day) => byDay.get(day)?.costUsd ?? 0);
-  const summary = (period: SpendingPeriod) =>
-    periodSummary(period, days, costs, byDay, locale, resolve);
+  const totalForDays = (count: number) => formatUsd(sum(costs.slice(-count)), locale);
   return {
     ...text,
     asOf: resolve(
@@ -234,7 +167,11 @@ export function buildUsageSpendingSnapshot({
         }),
       }}`,
     ),
-    periods: { today: summary("today"), week: summary("week"), month: summary("month") },
+    periods: {
+      today: todaySummary(days, costs, byDay.get(days.at(-1) ?? ""), locale, resolve),
+      week: { inline: resolve(msg`${{ total: totalForDays(7) }} in 7 days`) },
+      month: { inline: resolve(msg`${{ total: totalForDays(30) }} in 30 days`) },
+    },
     heatmap: heatmapSummary(days, costs, locale, resolve),
   };
 }
@@ -267,11 +204,4 @@ export function usageReadAt(
     contributing.has(id) || summary.buckets.length === 0 ? [Date.parse(summary.readAt)] : [],
   );
   return readAt.length > 0 || environments.length === 0 ? readAt : null;
-}
-
-export function usageSpendingTimeline(snapshot: UsageSpendingSnapshot, now: number) {
-  return (snapshot.expiresAt > now ? [now, snapshot.expiresAt] : [now]).map((date) => ({
-    date: new Date(date),
-    props: snapshot,
-  }));
 }

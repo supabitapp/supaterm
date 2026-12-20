@@ -140,54 +140,14 @@ const mesloFonts = {
   bold: "./assets/fonts/MesloLGS-NF-Bold.ttf",
 } as const;
 
-const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
-  "expo-widgets",
+const androidWidgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
+  "expo-widgets/plugin/build/android/withAndroidWidgets.js",
   {
-    bundleIdentifier: `${iosBundleIdentifier}.widgets`,
-    groupIdentifier: `group.${iosBundleIdentifier}`,
-    frequentUpdates: iosPush,
-    enableAndroid: true,
     widgets: [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
         description: "Subscription quotas from your connected Supaterm environments.",
-        ios: {
-          configuration: {
-            title: "Subscription usage",
-            description:
-              "Both shows Session and Weekly when available. The Lock Screen shows the tightest selected limit.",
-            parameters: {
-              codexPeriod: {
-                title: "Codex limits",
-                type: "enum",
-                default: "auto",
-                values: [
-                  { name: "Both", value: "auto" },
-                  { name: "Session", value: "session" },
-                  { name: "Weekly", value: "weekly" },
-                ],
-              },
-              claudePeriod: {
-                title: "Claude limits",
-                type: "enum",
-                default: "auto",
-                values: [
-                  { name: "Both", value: "auto" },
-                  { name: "Session", value: "session" },
-                  { name: "Weekly", value: "weekly" },
-                ],
-              },
-            },
-          },
-          supportedFamilies: [
-            "systemSmall",
-            "systemMedium",
-            "systemLarge",
-            "systemExtraLarge",
-            "accessoryRectangular",
-          ],
-        },
         android: {
           minWidth: 250,
           minHeight: 180,
@@ -204,34 +164,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "Spending",
         displayName: "Spending",
-        description: "What your agents cost today, this week, or this month.",
-        ios: {
-          configuration: {
-            title: "Spending",
-            description: "Choose the period the widget totals.",
-            parameters: {
-              period: {
-                title: "Period",
-                type: "enum",
-                default: "today",
-                values: [
-                  { name: "Today", value: "today" },
-                  { name: "Last 7 days", value: "week" },
-                  { name: "Last 30 days", value: "month" },
-                ],
-              },
-            },
-          },
-          supportedFamilies: [
-            "systemSmall",
-            "systemMedium",
-            "systemLarge",
-            "systemExtraLarge",
-            "accessoryRectangular",
-            "accessoryInline",
-          ],
-          initialLayout: "./src/widgets/Spending.tsx",
-        },
+        description: "What your agents cost today compared with yesterday.",
         android: {
           minWidth: 180,
           minHeight: 110,
@@ -247,10 +180,6 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
         name: "AgentActivity",
         displayName: "Agent activity",
         description: "Follow working threads and see which need you.",
-        ios: {
-          supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "accessoryRectangular"],
-          initialLayout: "./src/widgets/AgentActivity.tsx",
-        },
         android: {
           minWidth: 250,
           minHeight: 110,
@@ -266,10 +195,6 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
         name: "UsageHeatmap",
         displayName: "Usage heatmap",
         description: "Daily spending across the last 90 days.",
-        ios: {
-          supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "systemExtraLarge"],
-          initialLayout: "./src/widgets/UsageHeatmap.tsx",
-        },
         android: {
           minWidth: 250,
           minHeight: 150,
@@ -554,7 +479,7 @@ const config: ExpoConfig = {
     // Only the accelerometer is used (device viewer shake). Compile out the
     // pedometer so iOS needs no motion purpose string.
     ["expo-sensors", { motionPermission: false }],
-    ...(!isIosPersonalTeamBuild ? [widgetsPlugin] : []),
+    androidWidgetsPlugin,
     ...(iosPush ? ["./plugins/withPushNotificationService.cjs"] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
