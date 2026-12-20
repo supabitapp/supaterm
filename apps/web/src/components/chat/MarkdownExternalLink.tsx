@@ -108,35 +108,54 @@ function MarkdownPullRequestIcon({
   );
 }
 
-export function MarkdownExternalLinkContent({
+export function markdownLinkIcon({
   host,
+  href,
+  environmentId,
+  ambiguous,
+  isPullRequest,
   pullRequest,
   issue,
-  href,
-  plainText,
-  children,
 }: {
-  host: string | null;
-  pullRequest: InlinePullRequestTarget | null;
-  issue: InlineIssueTarget | null;
+  host: string;
   href: string;
-  plainText: string | null;
-  children: ReactNode;
+  environmentId: EnvironmentId | null;
+  ambiguous: boolean;
+  isPullRequest: boolean;
+  pullRequest: InlinePullRequestTarget | null;
+  issue: ThreadIssueKey | undefined;
 }) {
-  const fallback = issue ? (
-    <MarkdownIssueIcon target={issue} href={href} ambiguous={host === null} />
-  ) : host === null ? null : pullRequest || sourceControlClients.parseChangeRequestUrl(href) ? (
-    <PullRequestGlyph.pullRequest aria-hidden className={unknownClass} />
-  ) : sourceControlClients.parseIssueUrl(href) ? (
-    <CircleIcon aria-hidden className={unknownClass} />
-  ) : (
-    <MarkdownLinkFavicon host={host} />
-  );
-  const icon = pullRequest ? (
+  let fallback: ReactNode = null;
+  if (issue && environmentId) {
+    fallback = (
+      <MarkdownIssueIcon
+        target={{ environmentId, input: issue }}
+        href={href}
+        ambiguous={ambiguous}
+      />
+    );
+  } else if (!ambiguous) {
+    if (isPullRequest)
+      fallback = <PullRequestGlyph.pullRequest aria-hidden className={unknownClass} />;
+    else if (issue) fallback = <CircleIcon aria-hidden className={unknownClass} />;
+    else fallback = <MarkdownLinkFavicon host={host} />;
+  }
+  return pullRequest ? (
     <MarkdownPullRequestIcon target={pullRequest} fallback={fallback} />
   ) : (
     fallback
   );
+}
+
+export function MarkdownExternalLinkContent({
+  icon,
+  plainText,
+  children,
+}: {
+  icon: ReactNode;
+  plainText: string | null;
+  children: ReactNode;
+}) {
   if (plainText) {
     const leadingLength = leadingExternalLinkTextLength(plainText);
     return (

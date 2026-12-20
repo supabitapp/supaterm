@@ -1,3 +1,5 @@
+import type { ScopedThreadRef } from "@supaterm/contracts";
+
 export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;
   readonly selectionHandleColor?: string;
@@ -79,7 +81,7 @@ export interface MarkdownSelectionMenuItem {
 }
 
 export interface SelectableMarkdownTextProps {
-  readonly threadRef?: import("@supaterm/contracts").ScopedThreadRef;
+  readonly threadRef?: ScopedThreadRef;
   readonly markdown: string;
   readonly userMessage?: boolean;
   readonly textStyle: NativeMarkdownTextStyle;

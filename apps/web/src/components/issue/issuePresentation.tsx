@@ -1,3 +1,4 @@
+import { issueStateKind } from "@supaterm/client-runtime/issue-presentation";
 import type { IssueState, IssueTrackerKind } from "@supaterm/contracts";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "@supaterm/icons";
@@ -32,14 +33,15 @@ export function issueTrackerPresentation(tracker: IssueTrackerKind | string) {
  * so a workflow tracker's "In Review" reads as itself.
  */
 export function issueStatePresentation(state: IssueState) {
-  if (state.category === "open") {
+  const kind = issueStateKind(state);
+  if (kind === "open") {
     return {
       ...PULL_REQUEST_STATE_PRESENTATION.open,
       label: state.name,
       Icon: CircleDotIcon,
     };
   }
-  if (state.closeReason !== undefined && state.closeReason !== "completed") {
+  if (kind === "stopped") {
     return {
       ...PULL_REQUEST_STATE_PRESENTATION.draft,
       label: state.name,

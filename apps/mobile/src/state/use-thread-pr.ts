@@ -12,7 +12,7 @@ import { use, useMemo } from "react";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
 import {
-  observePullRequestSummary,
+  observePullRequestSummaries,
   useReconciledThreadPullRequests,
 } from "./pull-request-observations";
 import { environmentThreadShells } from "./threads";
@@ -53,7 +53,7 @@ const pullRequestSummaryAtom = createLinkedPullRequestSummaryAtomFamily(
   undefined,
   ({ environmentId, input }, summary, registry) =>
     Effect.sync(() => {
-      observePullRequestSummary(registry, environmentId, summary);
+      observePullRequestSummaries(registry, environmentId, [summary]);
       registry.update(pullRequestSnapshotsAtom, (current) =>
         rememberBounded(
           current,

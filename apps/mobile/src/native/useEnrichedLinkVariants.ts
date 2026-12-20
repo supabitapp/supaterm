@@ -14,7 +14,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
-import { useInlineLinkStates } from "../state/pull-request-observations";
+import { useInlineLinkStates } from "../state/inline-link-states";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
@@ -151,7 +151,6 @@ export function useEnrichedLinkVariants(
     for (const [url, state] of states) {
       const link = baseLinks.get(url);
       const { icon, accent } = inlineLinkIcon(state);
-      if (!icon) continue;
       result.set(url, {
         ...link,
         color: link?.color ?? textStyle.linkColor,

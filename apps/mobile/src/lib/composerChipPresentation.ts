@@ -1,9 +1,10 @@
+import { issueStateKind } from "@supaterm/client-runtime/issue-presentation";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { mSource, msg } from "gt-react-native";
 
-import type { InlineLinkState } from "../state/pull-request-observations";
+import type { IssueState, PullRequestState } from "@supaterm/contracts";
 import type { MessageResolver } from "../i18n/messages";
 
 import type { CONTEXT_CHIP_ICON_SOURCES } from "./contextChipIcons.generated";
@@ -128,15 +129,22 @@ const PULL_REQUEST_CHIP_PRESENTATIONS = {
   closed: { accent: "#d55665", icon: "git-pull-request-closed" },
 } as const satisfies Record<string, ContextChipPresentation>;
 
-export function inlineLinkIcon(state: InlineLinkState): ContextChipPresentation {
-  const { open, merged } = PULL_REQUEST_CHIP_PRESENTATIONS;
-  if (state === "unknown-pr") return { icon: open.icon };
-  if (state === "unknown-issue") return { icon: "circle" };
-  if (state === "draft") return { icon: PULL_REQUEST_CHIP_PRESENTATIONS.draft.icon };
-  if (typeof state === "string") return PULL_REQUEST_CHIP_PRESENTATIONS[state];
-  if (state.category === "open") return { icon: "circle-dot", accent: open.accent };
-  if (state.closeReason !== undefined && state.closeReason !== "completed")
-    return { icon: "circle-slash" };
+export type InlineLinkState =
+  | { readonly kind: "pull-request"; readonly state: PullRequestState | "draft" | null }
+  | { readonly kind: "issue"; readonly state: IssueState | null };
+
+export function inlineLinkIcon(link: InlineLinkState): { icon: ContextChipIcon; accent?: string } {
+  const { open, merged, draft } = PULL_REQUEST_CHIP_PRESENTATIONS;
+  if (link.kind === "pull-request") {
+    if (!link.state) return { icon: open.icon };
+    if (link.state === "draft") return { icon: draft.icon };
+    return PULL_REQUEST_CHIP_PRESENTATIONS[link.state];
+  }
+  const state = link.state;
+  if (!state) return { icon: "circle" };
+  const kind = issueStateKind(state);
+  if (kind === "open") return { icon: "circle-dot", accent: open.accent };
+  if (kind === "stopped") return { icon: "circle-slash" };
   return { icon: "circle-check", accent: merged.accent };
 }
 

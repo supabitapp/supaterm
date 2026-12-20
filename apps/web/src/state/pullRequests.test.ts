@@ -67,6 +67,7 @@ import {
   rememberPullRequestListAnswer,
   restorePullRequestList,
   usePullRequestList,
+  useInlinePullRequestState,
   useSharedPullRequestSummary,
 } from "./pullRequests";
 
@@ -361,6 +362,19 @@ describe("pull request list answers across a reload", () => {
       } finally {
         projectLookup.mockRestore();
       }
+    }),
+  );
+
+  effectIt.effect("updates a passive inline reference from existing previews and details", () =>
+    Effect.gen(function* () {
+      const target = { environmentId: EnvironmentId.make("inline"), input: hosted };
+      const handlers = observations.handlers!;
+      expect(useInlinePullRequestState(target)).toBeNull();
+      yield* handlers.preview!(target, { ...openMergeRequest, isDraft: true }, registry);
+      expect(useInlinePullRequestState(target)).toBe("draft");
+      yield* handlers.detail!(target, mergedMergeRequest, registry);
+      yield* handlers.preview!(target, openMergeRequest, registry);
+      expect(useInlinePullRequestState(target)).toBe("merged");
     }),
   );
 

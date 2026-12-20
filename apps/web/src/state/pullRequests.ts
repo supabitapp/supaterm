@@ -844,30 +844,22 @@ export type InlinePullRequestTarget = EnvironmentQueryTarget<PullRequestRef>;
 
 const inlinePullRequestStateAtom = Atom.family((key: string) => {
   const [environmentId, input] = JSON.parse(key) as [EnvironmentId, PullRequestRef];
+  const summary = sharedPullRequestSummaryAtom(environmentId, input);
   return Atom.make((get) => {
     const reference = pullRequestObservationReference(
       input,
       projectRepositoryIdentity(get, environmentId, input),
     );
-    const observationKey = pullRequestSummaryKey(environmentId, reference);
-    const saved = get(savedPullRequestSummariesAtom).summaries.get(
-      savedPullRequestKey(environmentId, reference),
-    );
-    const observed = get(pullRequestObservationsAtom(observationKey)).metadata?.summary;
-    return inlinePullRequestState(
-      newestPullRequestSummary(saved ?? null, observed ?? null),
-      get(observedPreviewAtom(observationKey)),
-    );
+    const preview = get(observedPreviewAtom(pullRequestSummaryKey(environmentId, reference)));
+    return inlinePullRequestState(get(summary), preview);
   });
 });
-
-const emptyInlinePullRequestState = Atom.make(null);
 
 export function useInlinePullRequestState(target: InlinePullRequestTarget | null) {
   return useAtomValue(
     target
       ? inlinePullRequestStateAtom(JSON.stringify([target.environmentId, target.input]))
-      : emptyInlinePullRequestState,
+      : emptyPullRequestSummaryAtom,
   );
 }
 

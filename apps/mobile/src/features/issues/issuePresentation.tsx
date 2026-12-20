@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { issueWriteAccess } from "@supaterm/client-runtime/issue-presentation";
+import { issueStateKind, issueWriteAccess } from "@supaterm/client-runtime/issue-presentation";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -27,14 +27,15 @@ export function issueStatus(state: IssueState): {
   readonly text: string;
 } {
   const label = state.name;
-  if (state.category === "open")
+  const kind = issueStateKind(state);
+  if (kind === "open")
     return {
       label,
       icon: "git.issue",
       tint: "accent-adaptive-emerald-600-400",
       text: "text-adaptive-emerald-600-400",
     };
-  if (state.closeReason !== undefined && state.closeReason !== "completed")
+  if (kind === "stopped")
     return {
       label,
       icon: "slash.circle",

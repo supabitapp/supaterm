@@ -111,30 +111,30 @@ export function resolvePullRequestPreviewTarget({
   projects,
   pullRequestsEnabled,
   url,
+  link = sourceControlClients.parseChangeRequestUrl(url)?.link ?? null,
   projectId,
 }: {
   environmentId: EnvironmentId | null;
   projects: ReadonlyArray<ChangeRequestProject>;
   pullRequestsEnabled: boolean;
   url: string;
+  link?: ChangeRequestLink | null;
   projectId?: ProjectId | undefined;
 }): { environmentId: EnvironmentId; input: PullRequestRef } | null {
-  if (!pullRequestsEnabled || environmentId === null) return null;
-  const parsed = sourceControlClients.parseChangeRequestUrl(url)?.link;
-  if (parsed === undefined) return null;
+  if (!pullRequestsEnabled || environmentId === null || !link) return null;
   const candidates = projects.filter((candidate) => candidate.environmentId === environmentId);
   const project =
-    findProjectForChangeRequest(candidates, parsed) ??
+    findProjectForChangeRequest(candidates, link) ??
     candidates.find((candidate) => candidate.id === projectId && !candidate.repositoryIdentity);
   if (project === undefined) return null;
   return {
     environmentId,
     input: {
       projectId: project.id,
-      host: parsed.authority ?? parsed.host,
+      host: link.authority ?? link.host,
       repository:
-        sourceControlClients.repositorySelector(project.repositoryIdentity) ?? parsed.repository,
-      number: parsed.number,
+        sourceControlClients.repositorySelector(project.repositoryIdentity) ?? link.repository,
+      number: link.number,
     },
   };
 }
@@ -147,9 +147,9 @@ export function resolvePullRequestPreviewTarget({
 export function changeRequestReferenceLabel(
   url: string,
   identity: RepositoryIdentity | null | undefined,
+  link: ChangeRequestLink | null = sourceControlClients.parseChangeRequestUrl(url)?.link ?? null,
 ): string | null {
-  const link = sourceControlClients.parseChangeRequestUrl(url)?.link;
-  if (link === undefined) return null;
+  if (!link) return null;
   const { pathname, search, hash } = new URL(url);
   if (search || hash || !pathname.replace(/\/+$/u, "").endsWith(`/${link.number}`)) return null;
   const own =
