@@ -1538,22 +1538,31 @@ process.disconnect();
     }),
   );
 
-  it.effect("restarts an installed service when repair fails", () =>
+  it.effect("restores the previous settings before restarting a failed repair", () =>
     Effect.gen(function* () {
       const { service, commands, control } = yield* makeHarness();
       yield* service.install();
       commands.length = 0;
       control.failCommand = "systemctl --user daemon-reload";
 
-      const error = yield* service.install().pipe(Effect.flip);
+      const error = yield* service
+        .install({
+          beforeRecovery: Effect.sync(() => {
+            commands.push("restore service.env");
+          }),
+        })
+        .pipe(Effect.flip);
       expect(error._tag).toBe("BootServiceCommandError");
       expect(
         commands.filter(
-          (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
+          (command) =>
+            command === "restore service.env" ||
+            (command.startsWith("systemctl ") && !command.includes("show-environment")),
         ),
       ).toEqual([
         "systemctl --user stop supaterm.service",
         "systemctl --user daemon-reload",
+        "restore service.env",
         "systemctl --user reset-failed supaterm.service",
         "systemctl --user restart supaterm.service",
       ]);

@@ -27,6 +27,7 @@ The installer tells you if `~/.local/bin` is not on your `PATH` yet, and stops r
 | Start server and open web app | `supaterm` (or `supaterm ./my-project`)                                       |
 | Start server without browser  | `supaterm serve`                                                              |
 | Pair another device           | `supaterm pair` ([Remote access](./remote-access.md))                         |
+| Set up remote access          | `supaterm up` ([Remote access](./remote-access.md))                           |
 | Run in the background         | `supaterm service install` ([Background service](./background-service.md))    |
 | Update                        | `supaterm update`                                                             |
 | Reclaim database space        | `supaterm doctor` ([Details](./background-service.md#reclaim-database-space)) |

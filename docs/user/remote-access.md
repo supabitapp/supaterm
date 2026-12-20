@@ -2,6 +2,12 @@
 
 Drive Supaterm from your phone, a browser, or another desktop app while your agents run on a host computer or server. The host must stay running and reachable while you work.
 
+## Set up a host from the terminal
+
+Run `supaterm up` on the machine where your agents will run. Use the arrow keys to move, Space to select or clear a choice, and Enter to continue. Encrypted Relay is enabled by default. Choose **Local network** only on networks you trust. Direct LAN connections use plain HTTP, so someone on the network could read a pairing code or session token.
+
+Supaterm installs or updates the [background service](./background-service.md) and shows the pairing command for each route. Run `supaterm pair` for Encrypted Relay or `supaterm pair --no-relay` for a direct link. Run `supaterm status` to see the configured choices, or `supaterm up` again to change them. A restart interrupts running turns.
+
 ## Pair through the Encrypted Relay
 
 The Encrypted Relay is the recommended way to connect: it reaches your devices across networks without opening a port on the host, and it is on by default.
@@ -40,7 +46,7 @@ After pairing, see [Mobile notifications](./mobile-notifications.md) to turn on 
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network & server → Network access** (restarts the desktop app) and create an invitation. If you also use the relay, open **Other addresses** under **Authorized clients** to copy a direct link.
-- **CLI host**: Run `supaterm serve --host <private-ip>` with the host's LAN or tailnet address, then `supaterm pair --no-relay` to print a fresh link without restarting. A loopback address such as `127.0.0.1` only reaches the host itself. On a computer with the desktop app, the printed `supaterm://pair` link opens the app directly.
+- **CLI host**: Run `supaterm up --lan` for background access, `supaterm serve --lan` for this terminal, or `supaterm serve --host <private-ip>` for a specific interface, then `supaterm pair --no-relay` to print a fresh link without restarting. A loopback address such as `127.0.0.1` only reaches the host itself. On a computer with the desktop app, the printed `supaterm://pair` link opens the app directly.
 - **Browsers**: A pairing link opens the server's own web app, so the browser must reach that address. A browser opened over HTTPS cannot connect to plain HTTP addresses.
 - **Custom certificate authority on Android**: Install the CA as a **CA certificate** in Android's security settings.
 - **Session lifetime**: Apps paired with a link stay signed in while active; one unused for 30 days has to pair again. Browsers sign in again every 30 days.

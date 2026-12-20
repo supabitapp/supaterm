@@ -2,6 +2,15 @@
 
 Run Supaterm as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
+## Set up remote access
+
+Run `supaterm up` to choose [remote access](./remote-access.md) and install or repair the service. Run `supaterm status` or `supaterm status --json` to inspect the configuration. This does not test connectivity. Use `supaterm service status` for service health and logs.
+
+- `supaterm up --relay --no-lan` enables Encrypted Relay and disables the LAN listener. `supaterm up --lan --no-relay` chooses direct access on a trusted network. A flag changes only the route it names. Existing services keep their current network behavior on upgrade.
+- Changing LAN access restarts the service. Changing only Encrypted Relay applies live. Clearing both choices leaves an installed service in place and skips installation on a new machine. Tailscale Serve and explicit host bindings are independent.
+- For scripts, pass `--yes` to keep unspecified settings and skip prompts. Without a terminal, first setup requires an access flag or `--yes`. A needed restart runs automatically and interrupts running turns.
+- For a custom home, pass the same `--base-dir <path>` to setup, status and pairing. If the system cannot run a background service, use the foreground command setup prints.
+
 ## Manage the service
 
 Install the `supaterm` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
@@ -28,6 +37,7 @@ SUPATERM_PORT=3773
 SUPATERM_HOST=127.0.0.1
 ```
 
+- `supaterm up` saves the LAN choice as `SUPATERM_LAN`. An explicit `SUPATERM_HOST` takes precedence even with `--no-lan`. Remove that override and restart the service to use the LAN setting.
 - `PATH`, `SUPATERM_HOME`, `SUPATERM_BOOT_SERVICE_UNIT`, and `SUPATERM_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
 - Run `supaterm service restart` after editing (and `chmod 600 ~/.supaterm/service.env` if it holds secrets). A missing file is ignored; any other read failure stops the service from starting.
 

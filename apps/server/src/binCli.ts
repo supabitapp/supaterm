@@ -37,6 +37,7 @@ import type { threadCommand } from "./cli/thread.ts";
 import type { traceCommand } from "./cli/trace.ts";
 import type { triageCommand } from "./cli/triage.ts";
 import type { uninstallCommand } from "./cli/uninstall.ts";
+import type { upCommand, statusCommand } from "./cli/up.ts";
 import type { updateCommand } from "./cli/update.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 
@@ -98,6 +99,8 @@ type LoadedCliSubcommand =
   | typeof projectCommand
   | typeof threadCommand
   | typeof serviceCommand
+  | typeof upCommand
+  | typeof statusCommand
   | typeof updateCommand
   | typeof installCommand
   | typeof uninstallCommand
@@ -191,6 +194,18 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
     name: "thread",
     description: "Start, message, and read threads on the running server.",
     load: () => import("./cli/thread.ts").then((m) => m.threadCommand),
+  },
+  {
+    name: "up",
+    shortDescription: "Set up remote access and the Supaterm background service.",
+    description:
+      "Choose how other devices connect and set up the background service. Access flags keep other routes unchanged. Without a terminal, a needed restart runs without asking and stops running turns.",
+    load: () => import("./cli/up.ts").then((m) => m.upCommand),
+  },
+  {
+    name: "status",
+    description: "Show service setup and remote access settings.",
+    load: () => import("./cli/up.ts").then((m) => m.statusCommand),
   },
   {
     name: "service",
