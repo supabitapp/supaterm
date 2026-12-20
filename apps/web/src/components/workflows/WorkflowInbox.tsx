@@ -31,12 +31,23 @@ import {
   ArrowLeftIcon,
   CheckIcon,
   CircleDotIcon,
+  ChevronRightIcon,
+  Clock3Icon,
+  CircleAlertIcon,
   ExternalLinkIcon,
   MaximizeIcon,
   PanelsTopLeftIcon,
   WorkflowIcon,
 } from "@supaterm/icons";
-import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -48,7 +59,6 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { textDirection } from "../../textDirection";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -57,7 +67,8 @@ import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
-import { Textarea } from "../ui/textarea";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { WorkflowAnswerFields } from "./WorkflowAnswerFields";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import {
   useOpenReferencePage,
@@ -71,7 +82,7 @@ import {
   WorkflowRunFeed,
   type WorkflowThreadTarget,
 } from "./WorkflowRunFeed";
-import { useWorkflowRunPhase, WORKFLOW_TONE_TEXT, WorkflowRunTrack } from "./WorkflowRunProgress";
+import { useWorkflowRunPhase, WORKFLOW_TONE_TEXT } from "./WorkflowRunProgress";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import {
   workflowInboxLinks,
@@ -173,10 +184,6 @@ type FocusArea =
 const LETTER_WIDGETS =
   "[role=combobox],[role=listbox],[role=menu],[role=menubar],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=grid],[role=tree],[role=treegrid],[role=slider],[role=spinbutton],[role=textbox],[role=searchbox],[role=application]";
 
-// Where the numbers arm a choice. Not in a field or letter-taking widget, nor on a control of the
-// run or linked item: those are another view's, whose own Enter must stay theirs.
-const KEY_AREAS: ReadonlySet<FocusArea> = new Set<FocusArea>(["list", "viewer", "control", "page"]);
-
 const rowId = (key: string) => `workflow-inbox-${encodeURIComponent(key)}`;
 
 interface Answered {
@@ -206,6 +213,7 @@ const showsReference = (tab: WorkflowPaneTab | null, reference: WorkflowRunSubje
 export function WorkflowInbox({
   environmentId,
   scope,
+  onSwitchView,
   selectedRunId,
   runOpen,
   onOpenRunDetail,
@@ -219,6 +227,7 @@ export function WorkflowInbox({
 }: {
   readonly environmentId: EnvironmentId;
   readonly scope: WorkflowsScope;
+  readonly onSwitchView: (view: "queue" | "all") => void;
   /** The run the address names: the list opens on it, and moves to it when it changes. */
   readonly selectedRunId: string | null;
   /** The picked question's run shows in place of the question, with the decision below. */
@@ -754,7 +763,7 @@ export function WorkflowInbox({
     }
     const escape = event.key === "Escape";
     // J, K and L move from anywhere they mean nothing else, and the numbers arm from the areas
-    // in KEY_AREAS. A number only arms a choice and Enter sends it, so a stray key never answers.
+    // outside fields. A number only arms a choice and Enter sends it, so a stray key never answers.
     // A focused button's own Enter must not answer too, so arming from one hands focus to the
     // list, where the Enter that follows confirms.
     const arm = (toList: boolean) => {
@@ -1057,7 +1066,7 @@ export function WorkflowInbox({
       }
     />
   );
-  if (snapshot !== undefined && snapshot.runs.length === 0 && snapshot.workflows.length === 0) {
+  if (snapshot !== undefined && snapshot.runs.length === 0 && snapshot.questions.length === 0) {
     // A link to an item or a run still shows, saying why it cannot, rather than vanishing.
     if (viewer !== null) {
       return <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{viewer}</div>;
@@ -1069,26 +1078,25 @@ export function WorkflowInbox({
         <WorkflowsEmpty
           title={gt`No workflow runs yet`}
           description={
-            <T>
-              A workflow ties agents, code, schedules and questions to you into one run that
-              survives restarts. Write one under{" "}
-              <button
-                type="button"
-                className="underline underline-offset-2 hover:text-foreground"
-                onClick={onOpenDefinitions}
-              >
-                Definitions
-              </button>
-              , or ask an agent to.{" "}
+            snapshot.workflows.length === 0
+              ? gt`Start with an approval or write your own workflow. Each step is saved as it finishes.`
+              : gt`Your workflows are ready. Runs appear here when they start.`
+          }
+          actions={
+            <>
+              <Button size="sm" onClick={onOpenDefinitions}>
+                <T context="workflow definition files">Definitions</T>
+              </Button>
               <a
                 href={WORKFLOWS_GUIDE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="underline underline-offset-2 hover:text-foreground"
+                className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
               >
-                Read the guide
+                <T>Read the guide</T>
+                <ExternalLinkIcon aria-hidden className="size-3.5" />
               </a>
-            </T>
+            </>
           }
         />
       </div>
@@ -1132,16 +1140,38 @@ export function WorkflowInbox({
           aria-label={allRuns ? gt`Workflow runs` : gt`Questions waiting on you`}
           // An attribute, not a class: focus returns to the list once it is no longer hidden.
           hidden={listHidden}
-          className="flex min-h-0 w-full flex-col border-r md:w-[42%] md:max-w-[620px] md:min-w-[340px]"
+          className="flex min-h-0 w-full flex-col border-e bg-muted/20 md:w-[32%] md:max-w-[440px] md:min-w-[304px]"
         >
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
-            <div className="relative min-w-36 flex-1">
+          <div className="flex shrink-0 flex-col gap-3 px-3 pt-3 pb-1">
+            <ToggleGroup
+              aria-label={gt`How to show workflows`}
+              size="sm"
+              value={[allRuns ? "all" : "queue"]}
+              onValueChange={(next) => {
+                if (next[0] === "queue" || next[0] === "all") onSwitchView(next[0]);
+              }}
+            >
+              <Toggle value="queue">
+                <T context="workflow runs that wait on the user, worked through one by one">
+                  Needs you
+                </T>
+                {waiting > 0 ? (
+                  <span className="inline-flex min-w-4 justify-center rounded-full bg-warning/15 px-1 text-xs font-medium text-warning-foreground tabular-nums">
+                    {waiting}
+                  </span>
+                ) : null}
+              </Toggle>
+              <Toggle value="all">
+                <T context="every workflow run">All runs</T>
+              </Toggle>
+            </ToggleGroup>
+            <div className="relative min-w-0">
               <Input
                 ref={filterInput}
                 size="sm"
                 type="search"
                 value={filter.text}
-                placeholder={gt`Filter`}
+                placeholder={allRuns ? gt`Filter runs` : gt`Filter questions`}
                 aria-label={allRuns ? gt`Filter runs` : gt`Filter questions`}
                 onChange={(event) => setFilter({ ...filter, text: event.currentTarget.value })}
                 onKeyDown={(event) => {
@@ -1156,6 +1186,8 @@ export function WorkflowInbox({
                 <Kbd className="absolute top-1/2 right-1.5 -translate-y-1/2">/</Kbd>
               ) : null}
             </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-1.5 pb-1 empty:hidden">
             {allRuns ? (
               workflowNames.length > 1 ? (
                 <Select
@@ -1167,8 +1199,9 @@ export function WorkflowInbox({
                   }}
                 >
                   <SelectTrigger
-                    size="sm"
-                    className="w-auto"
+                    size="compact"
+                    variant="ghost"
+                    className="max-w-full"
                     aria-label={gt({ context: "picker that filters runs by workflow" })`Workflow`}
                   >
                     <SelectValue>{section === null ? gt`All workflows` : section.name}</SelectValue>
@@ -1201,7 +1234,12 @@ export function WorkflowInbox({
                     });
                   }}
                 >
-                  <SelectTrigger size="sm" className="w-auto" aria-label={gt`Kind of question`}>
+                  <SelectTrigger
+                    size="compact"
+                    variant="ghost"
+                    className="min-w-0 max-w-full"
+                    aria-label={gt`Kind of question`}
+                  >
                     <SelectValue>
                       {filter.kind === null ? gt`All kinds` : kindLabel(filter.kind)}
                     </SelectValue>
@@ -1228,7 +1266,12 @@ export function WorkflowInbox({
                     setFilter({ ...filter, sort: value === "newest" ? "newest" : "oldest" });
                   }}
                 >
-                  <SelectTrigger size="sm" className="w-auto" aria-label={gt`Order`}>
+                  <SelectTrigger
+                    size="compact"
+                    variant="ghost"
+                    className="min-w-0 max-w-full"
+                    aria-label={gt`Order`}
+                  >
                     <SelectValue>
                       {filter.sort === "oldest" ? gt`Oldest first` : gt`Newest first`}
                     </SelectValue>
@@ -1250,7 +1293,7 @@ export function WorkflowInbox({
           {snapshot === undefined ? (
             <div role="status" aria-label={gt`Loading workflow runs`} className="flex-1 py-1">
               {SKELETON_ROWS.map((index) => (
-                <div key={index} className="flex h-8 items-center gap-2 px-3">
+                <div key={index} className="flex h-14 items-center gap-2 px-3">
                   <span className="size-3.5 rounded-full bg-muted" />
                   <span
                     className="h-2.5 rounded bg-muted"
@@ -1388,7 +1431,6 @@ export function WorkflowInbox({
               links={links ?? { inApp: [], external: [] }}
               isShown={(reference) => showsReference(shownTab, reference)}
               onOpenLink={openLink}
-              keysHere={KEY_AREAS.has(focusArea)}
               viewer={viewer}
               narrow={!wide}
               onBack={() => setReading(false)}
@@ -1475,8 +1517,7 @@ function InboxList({
         if (event.target !== event.currentTarget) return;
         event.currentTarget.closest<HTMLElement>("[role=listbox]")?.focus({ preventScroll: true });
       }}
-      // Measured, not fixed: the row is 2rem, which the interface font size setting scales.
-      estimatedItemSize={32}
+      estimatedItemSize={64}
       // Legend counts style padding (not class padding) in its size and row positions.
       style={{ paddingTop: 4, paddingBottom: 4 }}
       className="min-h-0 flex-1 overflow-x-hidden overscroll-y-contain"
@@ -1516,6 +1557,8 @@ function InboxRowItem({
   readonly failed: boolean;
   readonly onPick: () => void;
 }) {
+  const gt = useGT();
+  const waitingLabel = gt`Needs you`;
   const title = row.run?.title ?? row.ask?.view.title ?? row.runId;
   return (
     <div
@@ -1527,44 +1570,59 @@ function InboxRowItem({
       aria-setsize={count}
       data-inbox-row={row.key}
       className={cn(
-        "group flex h-8 cursor-pointer items-center gap-2 border-l-2 pr-3 pl-2.5 text-sm",
+        "mx-1.5 my-0.5 flex min-h-15 cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm",
         current
-          ? "border-l-primary bg-accent group-focus-visible/list:ring-1 group-focus-visible/list:ring-ring group-focus-visible/list:ring-inset forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-          : "border-l-transparent hover:bg-accent/50",
+          ? "bg-accent group-focus-visible/list:ring-1 group-focus-visible/list:ring-ring group-focus-visible/list:ring-inset forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+          : "hover:bg-accent/55",
         answered !== null && "text-muted-foreground",
       )}
       onClick={onPick}
     >
-      {answered !== null ? (
-        <CheckIcon aria-hidden className="size-3.5 shrink-0 text-success" />
-      ) : pending !== null ? (
-        <Spinner className="size-3.5 shrink-0" />
-      ) : (
-        <ItemGlyph item={row.item} />
-      )}
-      <span className={cn("min-w-0 flex-1 truncate", answered !== null && "line-through")}>
-        {title}
+      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
+        {answered !== null ? (
+          <CheckIcon aria-hidden className="size-4 text-success-foreground" />
+        ) : pending !== null ? (
+          <Spinner className="size-3.5" />
+        ) : row.item === "other" && row.run ? (
+          <WorkflowChip name={row.run.workflow} />
+        ) : (
+          <ItemGlyph item={row.item} />
+        )}
       </span>
-      {node === null ? null : <WorkflowRunTrack node={node} className="hidden sm:flex" />}
-      {answered !== null || pending !== null || asks || node === null ? (
-        <>
-          <span
-            className={cn(
-              "w-28 shrink-0 truncate text-xs",
-              failed
-                ? "text-destructive-foreground"
-                : asks && pending === null
-                  ? "text-warning-foreground"
-                  : "text-muted-foreground",
-            )}
-          >
-            {answered ?? pending ?? kindLabel}
-          </span>
-          <RowAge value={row.ask?.question.askedAt ?? row.run?.updatedAt ?? null} nowMs={nowMs} />
-        </>
-      ) : (
-        <RunPhase node={node} nowMs={nowMs} />
-      )}
+      <div className="min-w-0 flex-1">
+        <div className={cn("truncate font-medium leading-5", answered !== null && "line-through")}>
+          <bdi>{title}</bdi>
+        </div>
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs">
+          {answered !== null || pending !== null || asks || node === null ? (
+            <>
+              <span
+                className={cn(
+                  "flex min-w-0 items-center gap-1.5",
+                  failed
+                    ? "text-destructive-foreground"
+                    : asks && pending === null
+                      ? "text-warning-foreground"
+                      : "text-muted-foreground",
+                )}
+              >
+                {asks && pending === null && answered === null ? (
+                  <Clock3Icon aria-hidden className="size-3 shrink-0" />
+                ) : null}
+                <span className="truncate">
+                  {answered ?? pending ?? (row.ask?.kind ? kindLabel : waitingLabel)}
+                </span>
+              </span>
+              <RowAge
+                value={row.ask?.question.askedAt ?? row.run?.updatedAt ?? null}
+                nowMs={nowMs}
+              />
+            </>
+          ) : (
+            <RunPhase node={node} nowMs={nowMs} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1573,8 +1631,15 @@ function RunPhase({ node, nowMs }: { readonly node: WorkflowRunNode; readonly no
   const phase = useWorkflowRunPhase(node, nowMs);
   return (
     <>
-      <span className={cn("w-28 shrink-0 truncate text-xs", WORKFLOW_TONE_TEXT[phase.tone])}>
-        {phase.text}
+      <span
+        className={cn("inline-flex min-w-0 items-center gap-1.5", WORKFLOW_TONE_TEXT[phase.tone])}
+      >
+        {phase.tone === "done" ? (
+          <CheckIcon aria-hidden className="size-3 shrink-0" />
+        ) : (
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
+        )}
+        <span className="truncate">{phase.text}</span>
       </span>
       <RowAge value={phase.since} nowMs={nowMs} />
     </>
@@ -1586,7 +1651,7 @@ function RowAge({ value, nowMs }: { readonly value: string | null; readonly nowM
   return (
     <span
       data-row-age
-      className="w-16 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+      className="ms-auto shrink-0 text-end text-xs whitespace-nowrap text-muted-foreground tabular-nums"
     >
       {value === null ? null : formatRelativeTimeLabel(value, nowMs, m)}
     </span>
@@ -1609,7 +1674,6 @@ function InboxPreview({
   links,
   isShown,
   onOpenLink,
-  keysHere,
   viewer,
   narrow,
   onBack,
@@ -1635,8 +1699,6 @@ function InboxPreview({
   readonly links: WorkflowInboxLinks;
   readonly isShown: (reference: WorkflowRunSubject) => boolean;
   readonly onOpenLink: (reference: WorkflowRunSubject, opener: HTMLButtonElement) => void;
-  /** Focus is where the queue's keys work, so the decision hint can offer them. */
-  readonly keysHere: boolean;
   /** The linked item's own view, shown over the question; the decision below stays. */
   readonly viewer: ReactNode;
   readonly narrow: boolean;
@@ -1651,30 +1713,40 @@ function InboxPreview({
 }) {
   const gt = useGT();
   const reason = useAtomValue(workflowReasonsAtom(environmentId)).get(ask.key) ?? "";
+  const reasonId = useId();
   const [reasonFocused, setReasonFocused] = useState(false);
   const { view } = ask;
   const { run } = row;
   const armedChoice = view.choices.find((choice) => choice.value === armed) ?? null;
   const needsReason = armedChoice?.requireReason === true && reason.trim() === "";
   const locked = answered !== null || closedElsewhere || pending !== null || !canAnswer;
+  const covered = runDetail !== null || viewer !== null;
   if (locked && reasonFocused) setReasonFocused(false);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The run's own header stands in for this one while the run shows; kept mounted so the
           button that opened the run takes focus back when it closes. */}
-      <header hidden={runOpen} className="flex shrink-0 items-start gap-2 border-b px-4 py-2.5">
+      <header
+        hidden={runOpen}
+        className="flex max-h-[28dvh] shrink-0 items-start gap-2 overflow-y-auto border-b px-4 py-3 md:px-6 md:py-4"
+      >
         {narrow ? (
           <Button size="icon-sm" variant="ghost" aria-label={gt`Back to the list`} onClick={onBack}>
             <ArrowLeftIcon />
           </Button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm leading-5 font-semibold break-words">
+          <h2 className="text-base leading-6 font-semibold break-words">
             {run?.title ?? view.title}
           </h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground/80">{kindLabel}</span>
-            <span>{run?.workflow}</span>
+            {run ? (
+              <>
+                <WorkflowChip name={run.workflow} />
+                <span className="break-all">{run.workflow}</span>
+                <span aria-hidden>·</span>
+              </>
+            ) : null}
             <span>
               <T>
                 asked{" "}
@@ -1731,18 +1803,30 @@ function InboxPreview({
           >
             <PanelsTopLeftIcon aria-hidden />
             <T>Open run</T>
-            <Kbd>O</Kbd>
+            <span className="hidden lg:inline">
+              <Kbd>O</Kbd>
+            </span>
           </Button>
         </div>
       </header>
       {/* The linked item covers the question rather than replacing it, so the question keeps
           its scroll and nothing around it moves when the item opens or closes. */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <ScrollArea className="min-h-0 flex-1" inert={viewer !== null || runDetail !== null}>
-          <div className="max-w-[72ch] px-4 py-3">
-            <h3 className="text-sm font-medium">{view.title}</h3>
+      <div className={cn("relative flex min-h-0 flex-col", covered && "flex-1")}>
+        <ScrollArea className="min-h-0" inert={covered}>
+          <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 md:px-8 md:pt-8">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-warning-foreground">
+              <Clock3Icon aria-hidden className="size-3.5" />
+              {ask.kind ? kindLabel : gt`Needs you`}
+            </p>
+            <h3 className="text-xl leading-7 font-semibold text-balance wrap-anywhere">
+              {view.title}
+            </h3>
             {view.body ? (
-              <ChatMarkdown text={view.body} cwd={undefined} className="mt-1.5 text-sm" />
+              <ChatMarkdown
+                text={view.body}
+                cwd={undefined}
+                className="mt-3 max-w-[65ch] text-sm leading-relaxed"
+              />
             ) : null}
             <Evidence steps={steps} />
           </div>
@@ -1750,123 +1834,95 @@ function InboxPreview({
         {runDetail}
         {viewer}
       </div>
-      <div className="shrink-0 border-t bg-card px-4 py-3">
-        {closedElsewhere ? (
-          <p className="text-sm text-muted-foreground">
-            <T>
-              This question was closed somewhere else, so nothing here can answer it. Press J for
-              the next one.
-            </T>
-          </p>
-        ) : answered !== null ? (
-          <p className="flex items-center gap-2 text-sm">
-            <CheckIcon aria-hidden className="size-4 text-success" />
-            <T>
-              Answered <Var>{answered}</Var>. The run goes on without you.
-            </T>
-          </p>
-        ) : (
-          <>
-            <div className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-              {view.choices.map((choice, index) => {
-                const isArmed = choice.value === armed;
-                const isPending = choice.value === pending;
-                return (
-                  <button
-                    key={choice.value}
-                    type="button"
-                    disabled={locked}
-                    aria-pressed={isArmed}
-                    onClick={() => onSubmit(choice)}
-                    className={cn(
-                      "flex cursor-pointer flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60",
-                      isArmed
-                        ? "border-primary bg-primary/8 ring-1 ring-primary"
-                        : "hover:border-foreground/25 hover:bg-accent/50",
-                    )}
-                  >
-                    <span className="flex w-full items-center gap-2 text-sm font-medium">
-                      <Kbd variant="raised">{index + 1}</Kbd>
-                      <span className="min-w-0 flex-1 truncate">{choice.value}</span>
-                      {isPending ? <Spinner className="size-3.5" /> : null}
-                    </span>
-                    {choice.description === null ? null : (
-                      <span className="line-clamp-2 text-xs text-muted-foreground">
-                        {choice.description}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <Textarea
-              ref={reasonRef}
-              size="sm"
-              rows={2}
-              className="mt-2"
-              value={reason}
-              dir={textDirection(reason) ?? "auto"}
-              disabled={locked}
-              aria-label={gt`Reason for ${{ title: view.title }}`}
-              placeholder={gt`Reason (r). Goes with whichever answer you pick.`}
-              onFocus={() => setReasonFocused(true)}
-              onBlur={() => setReasonFocused(false)}
-              onChange={(event) => onReason(event.currentTarget.value)}
-            />
-            <div className="mt-2 flex min-h-5 items-center gap-2 text-xs" aria-live="polite">
-              {pending !== null ? (
-                <span className="text-muted-foreground">
-                  <T>
-                    Sending <Var>{pending}</Var>…
-                  </T>
-                </span>
-              ) : error !== null ? (
-                <span className="text-destructive-foreground">
-                  <T>
-                    Not answered: <Var>{error}</Var>. Nothing changed; try again.
-                  </T>
-                </span>
-              ) : armedChoice !== null ? (
-                <>
-                  <span>
-                    {needsReason ? (
-                      <T>
-                        <Var>{armedChoice.value}</Var> needs a reason. Write it, then press
-                      </T>
-                    ) : (
-                      <T>
-                        Answer <Var>{armedChoice.value}</Var>? Press
-                      </T>
-                    )}
-                  </span>
-                  <Kbd>
-                    {needsReason || reasonFocused
-                      ? isMacPlatform(navigator.platform)
-                        ? "⌘ Enter"
-                        : "Ctrl Enter"
-                      : "Enter"}
-                  </Kbd>
-                  <Button size="xs" variant="ghost" onClick={() => onArm(null)}>
-                    <T>Cancel</T>
-                    <Kbd>Esc</Kbd>
-                  </Button>
-                </>
-              ) : !canAnswer ? (
-                <span className="text-muted-foreground">
-                  <T>You can read this question but not answer it here.</T>
-                </span>
-              ) : (
-                <span className="text-muted-foreground">
-                  {keysHere ? (
-                    <T>Pick with a number, then confirm with Enter, or click a choice.</T>
-                  ) : (
-                    <T>Click a choice, or press Esc and pick with a number.</T>
-                  )}
-                </span>
-              )}
-            </div>
-          </>
+      <div
+        className={cn(
+          "max-h-[48dvh] shrink-0 overflow-auto scrollbar-gutter-both pb-4",
+          covered && "border-t bg-background",
         )}
+      >
+        <div className="mx-auto w-full max-w-3xl px-4 md:px-8">
+          <div className={cn("py-4", !covered && "border-t")}>
+            {closedElsewhere ? (
+              <p className="text-sm text-muted-foreground">
+                <T>
+                  This question was closed somewhere else, so nothing here can answer it. Press J
+                  for the next one.
+                </T>
+              </p>
+            ) : answered !== null ? (
+              <p className="flex items-center gap-2 text-sm">
+                <CheckIcon aria-hidden className="size-4 text-success" />
+                <T>
+                  Answered <Var>{answered}</Var>. The run goes on without you.
+                </T>
+              </p>
+            ) : (
+              <>
+                <WorkflowAnswerFields
+                  view={view}
+                  reasonId={reasonId}
+                  reasonRef={reasonRef}
+                  reason={reason}
+                  locked={locked}
+                  pending={pending}
+                  armed={armed}
+                  onReason={onReason}
+                  onReasonFocus={setReasonFocused}
+                  onSubmit={onSubmit}
+                />
+                <div
+                  id={reasonId + "-hint"}
+                  className="mt-3 flex flex-wrap items-center gap-2 text-xs empty:hidden"
+                  aria-live="polite"
+                >
+                  {pending !== null ? (
+                    <span className="text-muted-foreground">
+                      <T>
+                        Sending <Var>{pending}</Var>…
+                      </T>
+                    </span>
+                  ) : error !== null ? (
+                    <span className="inline-flex items-center gap-1.5 text-destructive-foreground">
+                      <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
+                      <T>
+                        Not answered: <Var>{error}</Var>. Nothing changed; try again.
+                      </T>
+                    </span>
+                  ) : armedChoice !== null ? (
+                    <>
+                      <span>
+                        {needsReason ? (
+                          <T>
+                            <Var>{armedChoice.value}</Var> needs a reason. Write it, then press
+                          </T>
+                        ) : (
+                          <T>
+                            Answer <Var>{armedChoice.value}</Var>? Press
+                          </T>
+                        )}
+                      </span>
+                      <Kbd>
+                        {needsReason || reasonFocused
+                          ? isMacPlatform(navigator.platform)
+                            ? "⌘ Enter"
+                            : "Ctrl Enter"
+                          : "Enter"}
+                      </Kbd>
+                      <Button size="xs" variant="ghost" onClick={() => onArm(null)}>
+                        <T>Cancel</T>
+                        <Kbd>Esc</Kbd>
+                      </Button>
+                    </>
+                  ) : !canAnswer ? (
+                    <span className="text-muted-foreground">
+                      <T>You can read this question but not answer it here.</T>
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -2078,34 +2134,36 @@ function Evidence({ steps: all }: { readonly steps: ReadonlyArray<WorkflowStep> 
   const steps = all.filter((step) => step.kind !== "ask");
   if (steps.length === 0) return null;
   return (
-    <section className="mt-4 border-t pt-3">
-      <h4 className="text-xs font-medium text-muted-foreground">
+    <details className="group/evidence mt-4 text-sm">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <ChevronRightIcon aria-hidden className="size-3.5 group-open/evidence:rotate-90" />
         <T>What the run did</T>
-      </h4>
-      <ul className="mt-1.5 space-y-1 text-xs">
+        <span className="tabular-nums">{steps.length}</span>
+      </summary>
+      <ul className="mt-2 space-y-3 border-s ps-4">
         {steps.map((step) => (
-          <li key={step.name} className="flex min-w-0 gap-2">
-            <span
+          <li key={step.name} className="min-w-0 space-y-1 wrap-anywhere">
+            <div
               className={cn(
-                "w-24 shrink-0 truncate font-medium",
+                "font-medium",
                 step.status === "failed" && "text-destructive-foreground",
               )}
             >
               {step.name}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            </div>
+            <div className="max-w-[65ch] text-sm whitespace-pre-wrap text-muted-foreground">
               {(step.said ??
                 workflowResultLines(step.result)
                   .map((line) =>
                     line.label === null ? line.value : `${line.label}: ${line.value}`,
                   )
-                  .join(", ")) ||
+                  .join("\n")) ||
                 step.status}
-            </span>
+            </div>
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
 
@@ -2189,7 +2247,7 @@ function ShortcutLegend({
   return (
     <footer
       aria-label={gt`Keyboard shortcuts`}
-      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-1.5 text-xs text-muted-foreground"
+      className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground pointer-coarse:hidden"
     >
       {area === "viewer" ? (
         <>

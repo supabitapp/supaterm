@@ -21593,7 +21593,6 @@
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
   "c4a57796810f295b": "Workflows öffnen",
-  "2eb339f571caa1f7": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Supaterm-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
   "a8db80235fa5f820": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
@@ -21602,7 +21601,6 @@
   "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
   "ce090394867122c2": "Ohne Speichern verlassen? Deine Änderungen an dieser Datei gehen verloren.",
   "b2b0196ed100a298": "Ungespeicherte Änderungen",
-  "e2c568e32501dd8e": "Gespeichert und aktiv",
   "b02e4541d711fc02": "Die Datei auf der Festplatte lässt sich nicht laden. Die letzte funktionierende Version läuft weiter.",
   "9bede76932d0f612": "Gespeichert, läuft aber noch nicht.",
   "a452844ccad82afd": "Nicht gespeichert. Auf dem Server hat sich nichts geändert.",
@@ -21636,23 +21634,6 @@
   "5912d817be03247a": "Die Datei wurde auf der Festplatte geändert, während du sie bearbeitet hast. Speichern ersetzt diese Änderung.",
   "0b1e6f5608826387": "Datei laden und meine Änderungen verwerfen",
   "f47b4c06aeb77c1c": "Workflow-Dateien werden geladen…",
-  "c7e4523200298174": [
-    "Jede Datei in",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "definiert Workflows. Änderungen werden ohne Neustart übernommen."
-  ],
-  "0c165251a06f10f1": "Neue Datei",
-  "8e97cf734b4463e7": "Erstellen",
-  "2ec0d5108fd6cebe": "Noch keine Workflows. Erstelle hier die erste Datei oder bitte einen Agenten, eine in diesem Ordner zu schreiben.",
   "5601350626e8cfe9": "Lässt sich nicht laden",
   "4ac409f8bf70ce6e": "Sonstige",
   "7d6347e616f3d1dd": "Workflow-Ausführungen konnten nicht geladen werden",
@@ -21662,7 +21643,6 @@
   "fe37795066feca8e": "Noch keine Workflow-Ausführungen",
   "7f9ba1635ae9dda1": "Workflow-Ausführungen",
   "7782481f5c90d8ae": "Fragen, die auf dich warten",
-  "929542200fbf35bf": "Filtern",
   "6ab17ee6d574224b": "Läufe filtern",
   "d3f471b112c784d1": "Fragen filtern",
   "7a14fd27fb7d2023": "Workflow",
@@ -21697,7 +21677,6 @@
   "1a0156884c000be7": "Die gewählte Frage",
   "e9a2106deb26d981": "Zurück zur Liste",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
-  "f12c220132c148da": "Begründung (r). Gilt für die Antwort, die du wählst.",
   "df319c2f329d9589": "Der Lauf",
   "e9fa2a9e07bc739a": "Auf eigener Seite öffnen",
   "43940245d18474c4": "Im Web öffnen",
@@ -21736,22 +21715,6 @@
     }
   ],
   "7934a79b6cf5cf3e": "Zurück zur Liste",
-  "783e616cb0476c17": [
-    "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen unter",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitionen"
-    },
-    ", oder bitte einen Agenten darum.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Anleitung lesen"
-    }
-  ],
   "4af0894e3bf41cce": "Lauf wird geladen…",
   "5d8d278ff828102d": "Alle Workflows",
   "3b0f1659172107e4": "Alle Arten",
@@ -21807,8 +21770,6 @@
     " antworten? Drück"
   ],
   "5dcc608130058a91": "Du kannst diese Frage lesen, aber hier nicht beantworten.",
-  "5a67b54b4d3b5e88": "Wähl mit einer Zahl und bestätige mit Enter, oder klick eine Option an.",
-  "2c88228dcf68136f": "Klick eine Option an, oder drück Esc und wähl mit einer Zahl.",
   "a0853e7a9b995cd3": "Zurück zur Entscheidung",
   "1513a15edb785f58": "Zurück zum Lauf",
   "a9daa49a2cea608e": "Zurück zur Frage",
@@ -21903,7 +21864,6 @@
   "00bca85ab38e38e2": "Grund der Pause",
   "8c4411e98c9b2ba2": ["Pausiert bei ", ["step"]],
   "cd3a5d96dda4cc72": "Die Frage konnte nicht beantwortet werden",
-  "b309ef79a47395cb": "Warum, in einem Satz. Gilt für die Antwort, die du wählst.",
   "004c41aff9c97873": "Ausführungen",
   "2996e0b92cb5a68f": [
     "Teil von ",
@@ -22020,7 +21980,6 @@
     " ",
     "· die Ausführung wartet auf dich"
   ],
-  "02dfe6c63fd0b8a1": "Begründung hinzufügen",
   "19abd94828a3bdbc": "Erst den Agenten fragen",
   "15cf3d003cde7ed7": [
     {
@@ -22055,5 +22014,26 @@
     },
     "."
   ],
-  "ac227ebb48ddb3d0": "Aktualisiere den Server, um Workflows zu verwenden."
+  "ac227ebb48ddb3d0": "Aktualisiere den Server, um Workflows zu verwenden.",
+  "42fd5d9659de2bc1": "Führe mehrstufige Aufgaben mit Agenten und Freigaben aus. Wenn du die Funktion ausschaltest, pausieren laufende Workflows.",
+  "821fc951ec1c53b0": "Ersten Lauf auf diesem Server starten",
+  "1152b3af8527c932": "Verwende Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche. Beginne mit einem Buchstaben, einer Ziffer oder einem Unterstrich.",
+  "cbc21a51ab5d1740": "Diese Datei existiert bereits. Wähle einen anderen Namen.",
+  "9761a7e659ae0748": "Neuer Workflow",
+  "8e12824b5a8b229e": "Workflow-Vorlage",
+  "a400c4040bb2a105": "Freigabe",
+  "fa04db605a873228": "Workflow-Dateien",
+  "6e2b7492a40272ee": "Frage zur Freigabe",
+  "9e352c799b527bb7": "Diese Versionshinweise freigeben?",
+  "cb3082f339bebb0f": "Gib eine Frage ein.",
+  "a316acaed55833d1": "Prüfe den Code, bevor du ihn auf diesem Server speicherst.",
+  "3873b046990ef870": "Code prüfen",
+  "fc4671fd69516fcc": "Dieser Server verwendet eine einzelne Workflow-Datei.",
+  "1e3665ea45b017d9": "Änderungen an Dateien in diesem Ordner werden automatisch geladen.",
+  "567d67312d631b36": "Noch keine Workflow-Dateien.",
+  "bdc2f21da8672b9a": "Beginne mit einer Freigabe oder schreibe deinen eigenen Workflow. Jeder abgeschlossene Schritt wird gespeichert.",
+  "34b9beb7c5d1084f": "Deine Workflows sind bereit. Läufe erscheinen hier, sobald sie starten.",
+  "e861546c2df47d46": "Begründung",
+  "7828e75710f16d8d": "Begründung (optional)",
+  "987d69e7d0f8bcf8": "Anleitung lesen"
 }

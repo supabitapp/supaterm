@@ -21550,7 +21550,6 @@
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
   "c4a57796810f295b": "Abrir flujos de trabajo",
-  "2eb339f571caa1f7": "Ejecuta flujos de trabajo de varios pasos a partir de archivos en la carpeta workflows del directorio Supaterm de este servidor. Ábrelos desde la paleta de comandos. Mientras está desactivado, no se ejecuta nada de esa carpeta; las ejecuciones esperan hasta que se vuelva a activar.",
   "b43641ed4dc3539a": "Flujos de trabajo",
   "1740c3938dd7faa9": "Cuántas ejecuciones omitidas conserva cada flujo de trabajo en su historial. Las ejecuciones omitidas más antiguas se eliminan; las que hicieron algo se conservan siempre.",
   "a8db80235fa5f820": "Restablecer las ejecuciones omitidas conservadas al valor predeterminado",
@@ -21559,7 +21558,6 @@
   "ad9c3407cab83d7a": "workflow flujo historial retención eliminar antiguas ejecuciones omitidas webhook history retention skipped runs",
   "ce090394867122c2": "¿Salir sin guardar? Se perderán tus cambios en este archivo.",
   "b2b0196ed100a298": "Cambios sin guardar",
-  "e2c568e32501dd8e": "Guardado y en ejecución",
   "b02e4541d711fc02": "El archivo en disco no se carga. Sigue en ejecución la última versión que sí cargó.",
   "9bede76932d0f612": "Guardado, pero todavía no se ejecuta.",
   "a452844ccad82afd": "No se guardó. No cambió nada en el servidor.",
@@ -21594,23 +21592,6 @@
   "5912d817be03247a": "El archivo cambió en disco mientras lo editabas. Al guardar se reemplaza ese cambio.",
   "0b1e6f5608826387": "Cargar el archivo y descartar mis cambios",
   "f47b4c06aeb77c1c": "Cargando los archivos de flujos de trabajo…",
-  "c7e4523200298174": [
-    "Cada archivo de",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "define flujos de trabajo. Los cambios se aplican sin reiniciar."
-  ],
-  "0c165251a06f10f1": "Nuevo archivo",
-  "8e97cf734b4463e7": "Crear",
-  "2ec0d5108fd6cebe": "Aún no hay flujos de trabajo. Crea aquí el primer archivo o pide a un agente que escriba uno en esa carpeta.",
   "5601350626e8cfe9": "No se carga",
   "4ac409f8bf70ce6e": "Otras",
   "7d6347e616f3d1dd": "No se pudieron cargar las ejecuciones de flujos de trabajo",
@@ -21620,7 +21601,6 @@
   "fe37795066feca8e": "Aún no hay ejecuciones de flujos de trabajo",
   "7f9ba1635ae9dda1": "Ejecuciones de flujos de trabajo",
   "7782481f5c90d8ae": "Preguntas que esperan tu respuesta",
-  "929542200fbf35bf": "Filtrar",
   "6ab17ee6d574224b": "Filtrar ejecuciones",
   "d3f471b112c784d1": "Filtrar preguntas",
   "7a14fd27fb7d2023": "Flujo de trabajo",
@@ -21655,7 +21635,6 @@
   "1a0156884c000be7": "La pregunta elegida",
   "e9a2106deb26d981": "Volver a la lista",
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
-  "f12c220132c148da": "Motivo (r). Acompaña a la respuesta que elijas.",
   "df319c2f329d9589": "La ejecución",
   "e9fa2a9e07bc739a": "Abrir en su propia página",
   "43940245d18474c4": "Abrir en la web",
@@ -21694,22 +21673,6 @@
     }
   ],
   "7934a79b6cf5cf3e": "Volver a la lista",
-  "783e616cb0476c17": [
-    "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definiciones"
-    },
-    ", o pídeselo a un agente.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Leer la guía"
-    }
-  ],
   "4af0894e3bf41cce": "Cargando la ejecución…",
   "5d8d278ff828102d": "Todos los flujos de trabajo",
   "3b0f1659172107e4": "Todos los tipos",
@@ -21765,8 +21728,6 @@
     "? Pulsa"
   ],
   "5dcc608130058a91": "Puedes leer esta pregunta, pero no responderla aquí.",
-  "5a67b54b4d3b5e88": "Elige con un número y confirma con Enter, o haz clic en una opción.",
-  "2c88228dcf68136f": "Haz clic en una opción, o pulsa Esc y elige con un número.",
   "a0853e7a9b995cd3": "Volver a la decisión",
   "1513a15edb785f58": "Volver a la ejecución",
   "a9daa49a2cea608e": "Volver a la pregunta",
@@ -21862,7 +21823,6 @@
   "00bca85ab38e38e2": "Por qué se pausó",
   "8c4411e98c9b2ba2": ["En pausa en ", ["step"]],
   "cd3a5d96dda4cc72": "No se pudo responder a la pregunta",
-  "b309ef79a47395cb": "El porqué, en una frase. Acompaña a la respuesta que elijas.",
   "004c41aff9c97873": "Ejecuciones",
   "2996e0b92cb5a68f": [
     "Parte de ",
@@ -21979,7 +21939,6 @@
     " ",
     "· la ejecución te espera"
   ],
-  "02dfe6c63fd0b8a1": "Añadir un motivo",
   "19abd94828a3bdbc": "Preguntar antes al agente",
   "15cf3d003cde7ed7": [
     {
@@ -22014,5 +21973,26 @@
     },
     "."
   ],
-  "ac227ebb48ddb3d0": "Actualiza el servidor para usar los flujos de trabajo."
+  "ac227ebb48ddb3d0": "Actualiza el servidor para usar los flujos de trabajo.",
+  "42fd5d9659de2bc1": "Ejecuta tareas de varios pasos con agentes y aprobaciones. Al desactivar esta opción, se pausan las ejecuciones en curso.",
+  "821fc951ec1c53b0": "Inicia la primera ejecución en este servidor",
+  "1152b3af8527c932": "Usa letras, números, puntos, guiones o guiones bajos. Empieza con una letra, un número o un guion bajo.",
+  "cbc21a51ab5d1740": "Este archivo ya existe. Elige otro nombre.",
+  "9761a7e659ae0748": "Nuevo flujo de trabajo",
+  "8e12824b5a8b229e": "Plantilla de flujo de trabajo",
+  "a400c4040bb2a105": "Aprobación",
+  "fa04db605a873228": "Archivos de flujos de trabajo",
+  "6e2b7492a40272ee": "Pregunta de aprobación",
+  "9e352c799b527bb7": "¿Apruebas estas notas de la versión?",
+  "cb3082f339bebb0f": "Escribe una pregunta.",
+  "a316acaed55833d1": "Revisa el código antes de guardarlo en este servidor.",
+  "3873b046990ef870": "Revisar código",
+  "fc4671fd69516fcc": "Este servidor usa un solo archivo de flujos de trabajo.",
+  "1e3665ea45b017d9": "Los cambios en los archivos de esta carpeta se cargan automáticamente.",
+  "567d67312d631b36": "Todavía no hay archivos de flujos de trabajo.",
+  "bdc2f21da8672b9a": "Empieza con una aprobación o escribe tu propio flujo de trabajo. Cada paso se guarda al terminar.",
+  "34b9beb7c5d1084f": "Tus flujos de trabajo están listos. Las ejecuciones aparecerán aquí cuando empiecen.",
+  "e861546c2df47d46": "Motivo",
+  "7828e75710f16d8d": "Motivo (opcional)",
+  "987d69e7d0f8bcf8": "Leer la guía"
 }

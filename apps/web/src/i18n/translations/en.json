@@ -21295,7 +21295,6 @@
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
   "c4a57796810f295b": "Open workflows",
-  "2eb339f571caa1f7": "Run multi-step workflows from files in the workflows folder of this server's Supaterm home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
   "a8db80235fa5f820": "Reset skipped runs kept to default",
@@ -21304,7 +21303,6 @@
   "ad9c3407cab83d7a": "workflow history retention delete old skipped runs webhook",
   "ce090394867122c2": "Leave without saving? Your changes to this file are lost.",
   "b2b0196ed100a298": "Unsaved changes",
-  "e2c568e32501dd8e": "Saved and running",
   "b02e4541d711fc02": "The file on disk does not load. The last version that did keeps running.",
   "9bede76932d0f612": "Saved, but it does not run yet.",
   "a452844ccad82afd": "Not saved. Nothing changed on the server.",
@@ -21335,23 +21333,6 @@
   "5912d817be03247a": "The file changed on disk while you were editing. Saving replaces that change.",
   "0b1e6f5608826387": "Load the file and drop my changes",
   "f47b4c06aeb77c1c": "Loading the workflow files…",
-  "c7e4523200298174": [
-    "Every file in",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "defines workflows. A change to one is picked up without a restart."
-  ],
-  "0c165251a06f10f1": "New file",
-  "8e97cf734b4463e7": "Create",
-  "2ec0d5108fd6cebe": "No workflows yet. Make the first file here, or ask an agent to write one in that folder.",
   "5601350626e8cfe9": "Does not load",
   "4ac409f8bf70ce6e": "Other",
   "7d6347e616f3d1dd": "Could not load workflow runs",
@@ -21361,7 +21342,6 @@
   "fe37795066feca8e": "No workflow runs yet",
   "7f9ba1635ae9dda1": "Workflow runs",
   "7782481f5c90d8ae": "Questions waiting on you",
-  "929542200fbf35bf": "Filter",
   "6ab17ee6d574224b": "Filter runs",
   "d3f471b112c784d1": "Filter questions",
   "7a14fd27fb7d2023": "Workflow",
@@ -21396,7 +21376,6 @@
   "1a0156884c000be7": "The picked question",
   "e9a2106deb26d981": "Back to the list",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
-  "f12c220132c148da": "Reason (r). Goes with whichever answer you pick.",
   "df319c2f329d9589": "The run",
   "e9fa2a9e07bc739a": "Open on its own page",
   "43940245d18474c4": "Open on the web",
@@ -21435,22 +21414,6 @@
     }
   ],
   "7934a79b6cf5cf3e": "Back to the list",
-  "783e616cb0476c17": [
-    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitions"
-    },
-    ", or ask an agent to.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Read the guide"
-    }
-  ],
   "4af0894e3bf41cce": "Loading the run…",
   "5d8d278ff828102d": "All workflows",
   "3b0f1659172107e4": "All kinds",
@@ -21506,8 +21469,6 @@
     "? Press"
   ],
   "5dcc608130058a91": "You can read this question but not answer it here.",
-  "5a67b54b4d3b5e88": "Pick with a number, then confirm with Enter, or click a choice.",
-  "2c88228dcf68136f": "Click a choice, or press Esc and pick with a number.",
   "a0853e7a9b995cd3": "Back to decision",
   "1513a15edb785f58": "Back to run",
   "a9daa49a2cea608e": "Back to question",
@@ -21599,7 +21560,6 @@
   "00bca85ab38e38e2": "Why it paused",
   "8c4411e98c9b2ba2": ["Paused at ", ["step"]],
   "cd3a5d96dda4cc72": "Could not answer the question",
-  "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
   "004c41aff9c97873": "Runs",
   "2996e0b92cb5a68f": [
     "Part of ",
@@ -21716,7 +21676,6 @@
     " ",
     "· the run waits for you"
   ],
-  "02dfe6c63fd0b8a1": "Add a reason",
   "19abd94828a3bdbc": "Ask the agent first",
   "15cf3d003cde7ed7": [
     {
@@ -21751,5 +21710,26 @@
     },
     "."
   ],
-  "ac227ebb48ddb3d0": "Update the server to use Workflows."
+  "ac227ebb48ddb3d0": "Update the server to use Workflows.",
+  "42fd5d9659de2bc1": "Run multi-step tasks with agents and approvals. Turning this off pauses existing runs.",
+  "821fc951ec1c53b0": "Start the first run on this server",
+  "1152b3af8527c932": "Use letters, numbers, dots, dashes or underscores. Start with a letter, number or underscore.",
+  "cbc21a51ab5d1740": "This file already exists. Choose another name.",
+  "9761a7e659ae0748": "New workflow",
+  "8e12824b5a8b229e": "Workflow template",
+  "a400c4040bb2a105": "Approval",
+  "fa04db605a873228": "Workflow files",
+  "6e2b7492a40272ee": "Approval question",
+  "9e352c799b527bb7": "Approve these release notes?",
+  "cb3082f339bebb0f": "Enter a question.",
+  "a316acaed55833d1": "Review the code before saving it to this server.",
+  "3873b046990ef870": "Review code",
+  "fc4671fd69516fcc": "This server uses a single workflow file.",
+  "1e3665ea45b017d9": "Changes to files in this folder load automatically.",
+  "567d67312d631b36": "No workflow files yet.",
+  "bdc2f21da8672b9a": "Start with an approval or write your own workflow. Each step is saved as it finishes.",
+  "34b9beb7c5d1084f": "Your workflows are ready. Runs appear here when they start.",
+  "e861546c2df47d46": "Reason",
+  "7828e75710f16d8d": "Reason (optional)",
+  "987d69e7d0f8bcf8": "Read the guide"
 }

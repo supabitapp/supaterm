@@ -21408,7 +21408,6 @@
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
   "c4a57796810f295b": "Öppna arbetsflöden",
-  "2eb339f571caa1f7": "Kör arbetsflöden i flera steg från filer i mappen workflows i serverns Supaterm-hemkatalog. Öppna dem från kommandopaletten. När det är av körs inget i mappen; körningar väntar tills det slås på igen.",
   "b43641ed4dc3539a": "Arbetsflöden",
   "1740c3938dd7faa9": "Hur många överhoppade körningar varje arbetsflöde behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
   "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
@@ -21417,7 +21416,6 @@
   "ad9c3407cab83d7a": "arbetsflöde historik lagring ta bort gamla överhoppade körningar webhook workflow history retention skipped runs",
   "ce090394867122c2": "Lämna utan att spara? Dina ändringar i filen går förlorade.",
   "b2b0196ed100a298": "Osparade ändringar",
-  "e2c568e32501dd8e": "Sparad och körs",
   "b02e4541d711fc02": "Filen på disken går inte att läsa in. Den senaste versionen som gick att läsa in körs vidare.",
   "9bede76932d0f612": "Sparad, men den körs inte än.",
   "a452844ccad82afd": "Inte sparad. Inget ändrades på servern.",
@@ -21452,23 +21450,6 @@
   "5912d817be03247a": "Filen ändrades på disken medan du redigerade. Om du sparar ersätts den ändringen.",
   "0b1e6f5608826387": "Läs in filen och släng mina ändringar",
   "f47b4c06aeb77c1c": "Läser in arbetsflödesfilerna…",
-  "c7e4523200298174": [
-    "Varje fil i",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "definierar arbetsflöden. En ändring i någon av dem plockas upp utan omstart."
-  ],
-  "0c165251a06f10f1": "Ny fil",
-  "8e97cf734b4463e7": "Skapa",
-  "2ec0d5108fd6cebe": "Inga arbetsflöden än. Skapa den första filen här, eller be en agent skriva en i den mappen.",
   "5601350626e8cfe9": "Går inte att läsa in",
   "4ac409f8bf70ce6e": "Övrigt",
   "7d6347e616f3d1dd": "Kunde inte läsa in arbetsflödeskörningarna",
@@ -21478,7 +21459,6 @@
   "fe37795066feca8e": "Inga arbetsflödeskörningar än",
   "7f9ba1635ae9dda1": "Arbetsflödeskörningar",
   "7782481f5c90d8ae": "Frågor som väntar på dig",
-  "929542200fbf35bf": "Filtrera",
   "6ab17ee6d574224b": "Filtrera körningar",
   "d3f471b112c784d1": "Filtrera frågor",
   "7a14fd27fb7d2023": "Arbetsflöde",
@@ -21513,7 +21493,6 @@
   "1a0156884c000be7": "Den valda frågan",
   "e9a2106deb26d981": "Tillbaka till listan",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
-  "f12c220132c148da": "Motivering (r). Följer med svaret du väljer.",
   "df319c2f329d9589": "Körningen",
   "e9fa2a9e07bc739a": "Öppna på en egen sida",
   "43940245d18474c4": "Öppna på webben",
@@ -21552,22 +21531,6 @@
     }
   ],
   "7934a79b6cf5cf3e": "Tillbaka till listan",
-  "783e616cb0476c17": [
-    "Ett arbetsflöde knyter ihop agenter, kod, scheman och frågor till dig i en enda körning som överlever omstarter. Skriv ett under",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitioner"
-    },
-    ", eller be en agent göra det.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Läs guiden"
-    }
-  ],
   "4af0894e3bf41cce": "Läser in körningen…",
   "5d8d278ff828102d": "Alla arbetsflöden",
   "3b0f1659172107e4": "Alla typer",
@@ -21623,8 +21586,6 @@
     "? Tryck på"
   ],
   "5dcc608130058a91": "Du kan läsa frågan men inte besvara den här.",
-  "5a67b54b4d3b5e88": "Välj med en siffra och bekräfta med Enter, eller klicka på ett alternativ.",
-  "2c88228dcf68136f": "Klicka på ett alternativ, eller tryck på Esc och välj med en siffra.",
   "a0853e7a9b995cd3": "Tillbaka till beslutet",
   "1513a15edb785f58": "Tillbaka till körningen",
   "a9daa49a2cea608e": "Tillbaka till frågan",
@@ -21720,7 +21681,6 @@
   "00bca85ab38e38e2": "Varför den pausades",
   "8c4411e98c9b2ba2": ["Pausad vid ", ["step"]],
   "cd3a5d96dda4cc72": "Kunde inte svara på frågan",
-  "b309ef79a47395cb": "Varför, i en mening. Det följer med vilket svar du än väljer.",
   "004c41aff9c97873": "Körningar",
   "2996e0b92cb5a68f": [
     "Del av ",
@@ -21837,7 +21797,6 @@
     " ",
     "· körningen väntar på dig"
   ],
-  "02dfe6c63fd0b8a1": "Lägg till ett skäl",
   "19abd94828a3bdbc": "Fråga agenten först",
   "15cf3d003cde7ed7": [
     {
@@ -21872,5 +21831,26 @@
     },
     "."
   ],
-  "ac227ebb48ddb3d0": "Uppdatera servern för att använda arbetsflöden."
+  "ac227ebb48ddb3d0": "Uppdatera servern för att använda arbetsflöden.",
+  "42fd5d9659de2bc1": "Kör uppgifter i flera steg med agenter och godkännanden. Om du stänger av funktionen pausas pågående körningar.",
+  "821fc951ec1c53b0": "Starta den första körningen på den här servern",
+  "1152b3af8527c932": "Använd bokstäver, siffror, punkter, bindestreck eller understreck. Börja med en bokstav, en siffra eller ett understreck.",
+  "cbc21a51ab5d1740": "Filen finns redan. Välj ett annat namn.",
+  "9761a7e659ae0748": "Nytt arbetsflöde",
+  "8e12824b5a8b229e": "Mall för arbetsflöde",
+  "a400c4040bb2a105": "Godkännande",
+  "fa04db605a873228": "Arbetsflödesfiler",
+  "6e2b7492a40272ee": "Fråga för godkännande",
+  "9e352c799b527bb7": "Godkänna dessa versionsanteckningar?",
+  "cb3082f339bebb0f": "Ange en fråga.",
+  "a316acaed55833d1": "Granska koden innan du sparar den på den här servern.",
+  "3873b046990ef870": "Granska kod",
+  "fc4671fd69516fcc": "Den här servern använder en enda arbetsflödesfil.",
+  "1e3665ea45b017d9": "Ändringar i filerna i den här mappen läses in automatiskt.",
+  "567d67312d631b36": "Inga arbetsflödesfiler än.",
+  "bdc2f21da8672b9a": "Börja med ett godkännande eller skriv ett eget arbetsflöde. Varje steg sparas när det är klart.",
+  "34b9beb7c5d1084f": "Dina arbetsflöden är klara. Körningar visas här när de startar.",
+  "e861546c2df47d46": "Anledning",
+  "7828e75710f16d8d": "Anledning (valfritt)",
+  "987d69e7d0f8bcf8": "Läs guiden"
 }

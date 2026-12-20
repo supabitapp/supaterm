@@ -2,15 +2,26 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import { type EnvironmentId, type WorkflowDefinitionProblem } from "@supaterm/contracts";
+import {
+  type EnvironmentId,
+  type WorkflowDefinitionProblem,
+  type WorkflowDefinitionFile,
+} from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
 } from "@supaterm/client-runtime/state/runtime";
 import { useBlocker } from "@tanstack/react-router";
 import { getMessages, T, useGT, Var } from "gt-react";
-import { FileCodeIcon, PlusIcon } from "@supaterm/icons";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  FileCodeIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@supaterm/icons";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -23,6 +34,9 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "../files/useEditableAfterHighlight";
+import { CommandBlock } from "../CommandBlock";
+import { Label } from "../ui/label";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -30,6 +44,8 @@ import {
   diskChange,
   isSaveChord,
   staleAfterSave,
+  workflowFileName,
+  workflowStarter,
 } from "./WorkflowDefinitionEditor.logic";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 
@@ -136,6 +152,7 @@ function Surface({
   const [staleAt, setStaleAt] = useState<DiskChange | null>(null);
   const stale = staleAt !== null;
   const [shown, setShown] = useState(() => fileOf(path, draft ?? source, revision));
+  const [starter] = useState(draft);
   const [edited, setEdited] = useState<string | null>(draft ?? null);
   const [problems, setProblems] = useState<ReadonlyArray<WorkflowDefinitionProblem>>([]);
   // The last save wrote the file, so its problems are why it does not run, not why it was refused.
@@ -257,7 +274,7 @@ function Surface({
       : dirty
         ? gt`Unsaved changes`
         : savedOnce && problems.length === 0 && onDisk.length === 0 && failure === null
-          ? gt`Saved and running`
+          ? gt`Saved`
           : null;
 
   return (
@@ -266,19 +283,9 @@ function Surface({
         ? null
         : createPortal(
             <>
-              <span className="shrink-0 text-xs text-muted-foreground" role="status">
+              <span className="min-w-0 truncate text-xs text-muted-foreground" role="status">
                 {canSave || offline ? status : gt`Read-only`}
               </span>
-              {canSave && onDelete !== undefined ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={saving || deleting || offline}
-                  onClick={() => void deleteNow()}
-                >
-                  <T context="verb, delete the workflow file">Delete</T>
-                </Button>
-              ) : null}
               {canSave ? (
                 <Button
                   size="sm"
@@ -320,6 +327,24 @@ function Surface({
       {failure === null ? null : (
         <ProblemList title={gt`Could not save`} problems={[{ message: failure }]} />
       )}
+      {starter !== undefined &&
+      baseline === starter &&
+      !dirty &&
+      !offline &&
+      !stale &&
+      failure === null &&
+      savedOnce &&
+      onDisk.length === 0 &&
+      problems.length === 0 &&
+      workflowFileName(name) === name ? (
+        <div className="space-y-2 border-b px-4 py-3">
+          <p className="text-sm font-medium">{gt`Start the first run on this server`}</p>
+          <CommandBlock
+            command={`supaterm workflow start ${name.replace(/\.[^.]+$/, "")} --key first-run`}
+            wrap
+          />
+        </div>
+      ) : null}
       <EditProvider createEditor={createEditor}>
         <Virtualizer
           className="min-h-0 flex-1 overflow-auto"
@@ -348,20 +373,154 @@ function Surface({
           />
         </Virtualizer>
       </EditProvider>
+      <footer className="flex min-h-10 shrink-0 items-center gap-3 border-t px-4 py-1">
+        <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground" dir="rtl">
+          <bdi>{path}</bdi>
+        </code>
+        {canSave && onDelete !== undefined ? (
+          <Button
+            size="xs"
+            variant="ghost-destructive"
+            disabled={saving || deleting || offline}
+            onClick={() => void deleteNow()}
+          >
+            <TrashIcon aria-hidden />
+            <T context="verb, delete the workflow file">Delete</T>
+          </Button>
+        ) : null}
+      </footer>
     </div>
   );
 }
 
-const NEW_FILE = `const { workflow, step, agent, ask, stop } = Supaterm;
-
-workflow(
-  "my-workflow",
-  { version: 1, payload: Schema.Struct({}) },
-  Effect.fn(function* () {
-    // yield* agent("first", { project: "/path/to/project", brief: "What to do." });
-  }),
-);
-`;
+function NewWorkflow({
+  files,
+  onCreate,
+  onCancel,
+}: {
+  readonly files: ReadonlyArray<WorkflowDefinitionFile>;
+  readonly onCreate: (name: string, source: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const gt = useGT();
+  const id = useId();
+  const [name, setName] = useState("");
+  const [approval, setApproval] = useState(true);
+  const [question, setQuestion] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const file = workflowFileName(name);
+  const error =
+    file === null
+      ? gt`Use letters, numbers, dots, dashes or underscores. Start with a letter, number or underscore.`
+      : files.some((candidate) => candidate.name.toLowerCase() === file.toLowerCase())
+        ? gt`This file already exists. Choose another name.`
+        : null;
+  const approve = gt`Approve`;
+  const decline = gt`Request changes`;
+  return (
+    <form
+      className="space-y-5 rounded-xl border bg-card p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setSubmitted(true);
+        if (!file || error !== null || (approval && !question.trim())) return;
+        const starter = workflowStarter(
+          file,
+          approval ? { question: question.trim(), approve, decline } : undefined,
+        );
+        onCreate(file, starter);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{gt`New workflow`}</h2>
+        <ToggleGroup
+          size="sm"
+          aria-label={gt`Workflow template`}
+          value={[approval ? "approval" : "code"]}
+          onValueChange={([value]) => {
+            if (value) setApproval(value === "approval");
+          }}
+        >
+          <Toggle value="approval">
+            <CheckIcon aria-hidden />
+            {gt`Approval`}
+          </Toggle>
+          <Toggle value="code">
+            <FileCodeIcon aria-hidden />
+            {gt`Code`}
+          </Toggle>
+        </ToggleGroup>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={id}>{gt`File name`}</Label>
+        <Input
+          id={id}
+          value={name}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="release-notes.ts"
+          autoFocus={window.matchMedia("(pointer: fine)").matches}
+          onChange={(event) => setName(event.currentTarget.value)}
+          aria-invalid={submitted && error !== null}
+          aria-describedby={submitted && error !== null ? id + "-error" : undefined}
+        />
+        {submitted && error !== null ? (
+          <p
+            id={id + "-error"}
+            role="alert"
+            className="flex items-center gap-2 text-xs text-destructive-foreground"
+          >
+            <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {approval ? (
+        <div className="space-y-2">
+          <Label htmlFor={id + "-question"}>{gt`Approval question`}</Label>
+          <Input
+            id={id + "-question"}
+            value={question}
+            placeholder={gt`Approve these release notes?`}
+            onChange={(event) => setQuestion(event.currentTarget.value)}
+            aria-invalid={submitted && !question.trim()}
+            aria-describedby={submitted && !question.trim() ? id + "-missing" : undefined}
+          />
+          {submitted && !question.trim() ? (
+            <p
+              role="alert"
+              id={id + "-missing"}
+              className="flex items-center gap-2 text-xs text-destructive-foreground"
+            >
+              <CircleAlertIcon aria-hidden className="size-4" />
+              {gt`Enter a question.`}
+            </p>
+          ) : null}
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <CheckIcon aria-hidden className="size-3.5 text-success-foreground" />
+            {approve}
+            <span aria-hidden>·</span>
+            {decline}
+          </p>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <p className="me-auto max-w-sm text-xs text-muted-foreground">{gt`Review the code before saving it to this server.`}</p>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{gt`Cancel`}</Button>
+        <Button type="submit" size="sm">
+          {gt`Review code`}
+          <ChevronRightIcon aria-hidden />
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 /**
  * The files that define this server's workflows: the list of them, or `file` in an editor. A
@@ -393,7 +552,8 @@ export default function WorkflowDefinitionEditor({
     label: "workflow definition delete",
   });
   const gt = useGT();
-  const [naming, setNaming] = useState<string | null>(null);
+  const [naming, setNaming] = useState<boolean | null>(null);
+  const [starter, setStarter] = useState<{ name: string; source: string } | null>(null);
   // What the last delete said, on the page it belongs to: the file, or the list once it is gone.
   const [refusal, setRefusal] = useState<{
     readonly at: string | null;
@@ -422,15 +582,11 @@ export default function WorkflowDefinitionEditor({
     );
   }
   const { directory, single, files, problems, revision } = query.data;
+  const creating =
+    !single && canChange && (naming ?? (!grouped && files.length === 0 && away === null));
   const open = (next: string | null) => {
     setRefusal(null);
     onOpen(next);
-  };
-  const begin = () => {
-    const wanted = (naming ?? "").trim();
-    if (wanted === "") return;
-    setNaming(null);
-    open(/\.(ts|mts|js|mjs)$/.test(wanted) ? wanted : `${wanted}.ts`);
   };
   const removeFile = async (target: string) => {
     const confirmed = await (requestConfirmDialog(
@@ -500,7 +656,9 @@ export default function WorkflowDefinitionEditor({
             source={shown?.source ?? ""}
             revision={revision}
             onDisk={shown?.problems ?? []}
-            {...(shown === null ? { draft: NEW_FILE } : {})}
+            {...(shown === null
+              ? { draft: starter?.name === file ? starter.source : workflowStarter(file) }
+              : {})}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
             onClose={() => onOpen(null)}
@@ -520,73 +678,55 @@ export default function WorkflowDefinitionEditor({
           grouped ? "contents" : "min-h-0 flex-1 overflow-auto",
         )}
       >
-        <div className={grouped ? "space-y-3" : "mx-auto w-full max-w-3xl space-y-3 p-4 sm:p-6"}>
-          <div className="flex items-start gap-3">
-            {grouped ? (
-              <code className="min-w-0 flex-1 self-center break-all text-xs text-muted-foreground">
-                {directory}
-              </code>
-            ) : (
-              <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                <T>
-                  Every file in{" "}
-                  <code className="font-mono text-foreground">
-                    <Var>{directory}</Var>
-                  </code>{" "}
-                  defines workflows. A change to one is picked up without a restart.
-                </T>
-              </p>
-            )}
-            {single || !canChange ? null : naming === null ? (
-              <Button size="sm" variant="outline" onClick={() => setNaming("")}>
-                <PlusIcon />
-                <T>New file</T>
+        <div
+          className={
+            grouped ? "space-y-4" : "mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-8 sm:py-10"
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">{gt`Workflow files`}</h2>
+            {single || !canChange || creating ? null : (
+              <Button size="sm" disabled={away !== null} onClick={() => setNaming(true)}>
+                <PlusIcon aria-hidden />
+                {gt`New workflow`}
               </Button>
-            ) : (
-              <form
-                className="flex shrink-0 items-center gap-1"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  begin();
-                }}
-              >
-                <Input
-                  autoFocus
-                  size="sm"
-                  aria-label={gt`File name`}
-                  placeholder="release.ts"
-                  value={naming}
-                  onChange={(event) => setNaming(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") setNaming(null);
-                  }}
-                />
-                <Button size="sm" type="submit" variant="outline">
-                  <T context="verb, create the workflow file">Create</T>
-                </Button>
-              </form>
             )}
           </div>
+          {creating ? (
+            <NewWorkflow
+              files={files}
+              onCancel={() => setNaming(false)}
+              onCreate={(name, source) => {
+                setStarter({ name, source });
+                setNaming(false);
+                open(name);
+              }}
+            />
+          ) : null}
           {files.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-              <T>
-                No workflows yet. Make the first file here, or ask an agent to write one in that
-                folder.
-              </T>
-            </p>
+            creating ? null : (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
+                <FileCodeIcon className="size-6 text-muted-foreground" aria-hidden />
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  <T>No workflow files yet.</T>
+                </p>
+              </div>
+            )
           ) : (
-            <ul className="divide-y rounded-lg border">
+            <ul className="divide-y overflow-hidden rounded-xl border">
               {files.map((candidate) => (
                 <li key={candidate.name}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-start hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-start hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={() => open(candidate.name)}
                   >
-                    <FileCodeIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
+                      <FileCodeIcon aria-hidden className="size-4 text-muted-foreground" />
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-mono text-sm">{candidate.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span className="block truncate text-sm font-medium">{candidate.name}</span>
+                      <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
                         {candidate.workflows.length === 0
                           ? gt`Defines no workflows`
                           : candidate.workflows.map((tag) => tag.replace(/@\d+$/, "")).join(", ")}
@@ -597,11 +737,23 @@ export default function WorkflowDefinitionEditor({
                         <T>Does not load</T>
                       </span>
                     ) : null}
+                    <ChevronRightIcon
+                      aria-hidden
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
                   </button>
                 </li>
               ))}
             </ul>
           )}
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>
+              {single
+                ? gt`This server uses a single workflow file.`
+                : gt`Changes to files in this folder load automatically.`}
+            </p>
+            <code className="block break-all">{directory}</code>
+          </div>
         </div>
       </div>
     </div>

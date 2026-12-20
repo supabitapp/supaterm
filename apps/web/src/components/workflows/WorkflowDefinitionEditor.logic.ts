@@ -33,3 +33,37 @@ export const isSaveChord = (
   !event.shiftKey &&
   !event.altKey &&
   resolveEventKeys(event).has("s");
+
+export function workflowFileName(value: string) {
+  const trimmed = value.trim();
+  const file = /\.(ts|mts|js|mjs)$/.test(trimmed) ? trimmed : `${trimmed}.ts`;
+  return /^[A-Za-z0-9_][\w.-]*\.(ts|mts|js|mjs)$/.test(file) ? file : null;
+}
+
+export function workflowStarter(
+  file: string,
+  approval?: { readonly question: string; readonly approve: string; readonly decline: string },
+) {
+  const name = file.replace(/\.[^.]+$/, "");
+  const body = approval
+    ? `const answer = yield* ask("review", {
+      title: ${JSON.stringify(approval.question)},
+      choices: ${JSON.stringify([approval.approve, approval.decline])},
+    });
+    if (Option.isNone(answer) || answer.value.choice !== ${JSON.stringify(approval.approve)}) {
+      return yield* stop(${JSON.stringify(approval.decline)});
+    }
+    return answer.value;`
+    : 'return yield* step("first", { returns: Schema.String }, Effect.succeed("Done"));';
+  const source = `const { workflow, ${approval ? "ask, stop" : "step"} } = Supaterm;
+
+workflow(
+  ${JSON.stringify(name)},
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fn(function* () {
+    ${body}
+  }),
+);
+`;
+  return source;
+}

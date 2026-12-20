@@ -42,6 +42,7 @@ import { secondTick } from "@supaterm/client-runtime/clock";
 import {
   createContext,
   useContext,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -63,7 +64,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { WorkflowAnswerFields } from "./WorkflowAnswerFields";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   buildWorkflowFeed,
@@ -517,8 +518,11 @@ export function WorkflowRunFeed({
 
   return (
     <AnswerDrafts.Provider value={answerDrafts}>
-      <article aria-label={run.title} className="flex w-full min-w-0 flex-col px-5 pt-5 pb-10">
-        <header className="space-y-1">
+      <article
+        aria-label={run.title}
+        className="mx-auto flex w-full max-w-6xl min-w-0 flex-col px-4 pt-5 pb-10 md:px-7 md:pt-7"
+      >
+        <header className="space-y-2 border-b pb-4">
           {context}
           <Button
             size="sm"
@@ -542,7 +546,7 @@ export function WorkflowRunFeed({
             </button>
           )}
           <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">
+            <h2 className="min-w-0 flex-1 text-xl font-semibold text-pretty wrap-anywhere">
               <bdi dir={textDirection(run.title)}>{run.title}</bdi>
             </h2>
             <WorkflowStateWord node={node} />
@@ -643,7 +647,7 @@ export function WorkflowRunFeed({
           </div>
         ))}
         {withoutSteps ? null : (
-          <div className="mt-4 flex flex-col gap-4 @2xl/feed:flex-row @2xl/feed:items-start">
+          <div className="mt-5 flex flex-col gap-5 @3xl/feed:flex-row @3xl/feed:items-start">
             <WorkflowTimeline
               environmentId={environmentId}
               rows={feed}
@@ -661,7 +665,7 @@ export function WorkflowRunFeed({
             <section
               ref={panel}
               aria-label={gt`What happened`}
-              className="min-w-0 flex-1 border-t border-border pt-4 @2xl/feed:sticky @2xl/feed:top-4 @2xl/feed:self-stretch @2xl/feed:border-t-0 @2xl/feed:border-s @2xl/feed:ps-6 @2xl/feed:pt-1"
+              className="min-w-0 flex-1 rounded-xl border bg-muted/20 p-4 @3xl/feed:sticky @3xl/feed:top-4 empty:hidden"
             >
               {shownBeat !== undefined ? (
                 // Keyed by the step: a reason typed for one question must not follow to the next.
@@ -862,7 +866,7 @@ function TimelineRow({
       aria-current={selected}
       className={cn(
         "group/row relative flex w-full min-w-0 cursor-pointer items-center gap-2.5 pe-2 text-left",
-        sub ? "py-1 ps-1" : "py-1.5",
+        sub ? "py-1.5 ps-1" : "py-2.5",
         enters ? "motion-safe:animate-step-in" : null,
       )}
       onClick={onPick}
@@ -873,7 +877,7 @@ function TimelineRow({
         className={cn(
           "pointer-events-none absolute inset-y-0 end-0 rounded-lg",
           "start-6",
-          selected ? "bg-accent" : "group-hover/row:bg-accent/60",
+          selected ? "bg-accent" : current ? "bg-muted/60" : "group-hover/row:bg-accent/60",
         )}
       />
       {sub ? (
@@ -929,7 +933,7 @@ function TimelineRow({
         {duration ?? ""}
       </span>
       {/* Points at the pane beside the timeline; no background moves on its own. */}
-      <span aria-hidden className="relative hidden w-3 shrink-0 place-items-center @2xl/feed:grid">
+      <span aria-hidden className="relative hidden w-3 shrink-0 place-items-center @3xl/feed:grid">
         {selected || current ? (
           <ChevronRightIcon
             className={cn("size-3", selected ? "text-foreground" : "text-muted-foreground")}
@@ -1143,7 +1147,7 @@ function WorkflowTimeline({
                   locale,
                 )}
               </span>
-              <span aria-hidden className="hidden w-3 shrink-0 @2xl/feed:block" />
+              <span aria-hidden className="hidden w-3 shrink-0 @3xl/feed:block" />
             </div>
             <BranchOut />
             <ol className="relative ms-[9px] ps-4">
@@ -1231,7 +1235,7 @@ function WorkflowTimeline({
   }
   const live = end === null;
   return (
-    <nav aria-label={gt`Steps so far`} className="w-full shrink-0 @2xl/feed:w-[max(24rem,40%)]">
+    <nav aria-label={gt`Steps so far`} className="w-full shrink-0 @3xl/feed:w-[max(20rem,42%)]">
       <ol>
         {items.map((item, index) => (
           <li key={item.key} className="relative">
@@ -1491,7 +1495,7 @@ function CardHead({
         {mark === null || mark === undefined ? null : (
           <span className="grid h-6 shrink-0 place-items-center">{mark}</span>
         )}
-        <div className="min-w-0 flex-1 truncate text-base leading-6 font-semibold">{name}</div>
+        <div className="min-w-0 flex-1 text-base leading-6 font-semibold wrap-anywhere">{name}</div>
         {action === undefined || action === null ? null : <div className="shrink-0">{action}</div>}
       </div>
       {sub === undefined || sub === null || sub === "" ? null : (
@@ -2001,7 +2005,9 @@ function WorkflowQuestionCard({
   const reason = drafts === null ? ownReason : drafts.get(draftKey);
   const setReason = (next: string | null) =>
     drafts === null ? setOwnReason(next) : drafts.set(draftKey, next);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const reasonId = useId();
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
   );
@@ -2016,15 +2022,15 @@ function WorkflowQuestionCard({
     useWorkflowThreadOpen(environmentId, threadEnvironmentId).open !== "unavailable";
   const [reasonFor, setReasonFor] = useState<string | null>(null);
   const choose = async (choice: WorkflowQuestionChoice) => {
-    if (busy) return;
+    if (pending !== null || !canAnswer) return;
     const given = reason?.trim() ?? "";
-    // The server refuses it without a reason, so the field opens and says so instead.
     if (choice.requireReason && given === "") {
       setReasonFor(choice.value);
-      if (reason === null) setReason("");
+      reasonRef.current?.focus();
       return;
     }
-    setBusy(true);
+    setReasonFor(null);
+    setPending(choice.value);
     const result = await answer({
       environmentId,
       input: {
@@ -2034,7 +2040,7 @@ function WorkflowQuestionCard({
         ...(given === "" ? {} : { reason: given }),
       },
     });
-    setBusy(false);
+    setPending(null);
     reportFailure(gt`Could not answer the question`, result);
   };
   return (
@@ -2053,7 +2059,7 @@ function WorkflowQuestionCard({
           </T>
         </span>
       </p>
-      <h3 className="mt-1 text-sm font-semibold break-words">{view.title}</h3>
+      <h3 className="mt-2 text-base font-semibold wrap-anywhere">{view.title}</h3>
       {view.body ? (
         <ChatMarkdown text={view.body} cwd={undefined} className="mt-1 text-sm" />
       ) : null}
@@ -2072,67 +2078,39 @@ function WorkflowQuestionCard({
           ))}
         </div>
       )}
-      <div className="mt-2.5 flex flex-wrap items-start gap-2">
-        {view.choices.map((choice, index) => (
-          <div key={choice.value} className="flex flex-col items-start gap-1">
-            <Button
-              size="sm"
-              variant={index === 0 ? "default" : "outline"}
-              disabled={busy || !canAnswer}
-              onClick={() => void choose(choice)}
-            >
-              {choice.value}
-            </Button>
-            {choice.description === null ? null : (
-              <span className="max-w-60 text-xs text-muted-foreground">{choice.description}</span>
-            )}
-          </div>
-        ))}
-      </div>
-      {reason === null || (question.thread !== null && reachable) ? (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {reason === null ? (
-            <button
-              type="button"
-              disabled={busy}
-              className="cursor-pointer hover:text-foreground disabled:cursor-default"
-              onClick={() => setReason("")}
-            >
-              <T>Add a reason</T>
-            </button>
-          ) : null}
-          {question.thread === null || !reachable ? null : (
-            <button
-              type="button"
-              className="cursor-pointer hover:text-foreground"
-              onClick={() => question.thread !== null && onOpenThread(question.thread)}
-            >
-              <T>Ask the agent first</T>
-            </button>
-          )}
-        </div>
-      ) : null}
-      {reason === null ? null : (
-        <div className="mt-2">
-          <Input
-            size="sm"
-            autoFocus
-            value={reason}
-            dir={textDirection(reason) ?? "auto"}
-            disabled={busy || !canAnswer}
-            aria-label={gt`Reason for ${{ title: view.title }}`}
-            placeholder={gt`Why, in a sentence. It goes with whichever answer you pick.`}
-            onChange={(event) => setReason(event.currentTarget.value)}
-          />
-          {reasonFor === null || (reason?.trim() ?? "") !== "" ? null : (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <T>
-                <Var>{reasonFor}</Var> needs a reason.
-              </T>
-            </p>
-          )}
-        </div>
+      {question.thread === null || !reachable ? null : (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => question.thread !== null && onOpenThread(question.thread)}
+        >
+          <T>Ask the agent first</T>
+        </Button>
       )}
+      <div className="mt-4 border-t pt-4">
+        <WorkflowAnswerFields
+          view={view}
+          reasonId={reasonId}
+          reasonRef={reasonRef}
+          reason={reason ?? ""}
+          locked={pending !== null || !canAnswer}
+          pending={pending}
+          armed={reasonFor}
+          onReason={setReason}
+          onSubmit={(choice) => void choose(choice)}
+        />
+        {reasonFor === null || reason?.trim() ? null : (
+          <p
+            id={reasonId + "-hint"}
+            role="alert"
+            className="mt-2 text-xs text-destructive-foreground"
+          >
+            <T>
+              <Var>{reasonFor}</Var> needs a reason.
+            </T>
+          </p>
+        )}
+      </div>
     </FeedCard>
   );
 }

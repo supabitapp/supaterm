@@ -24,7 +24,6 @@ import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarInset, useSidebar } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -309,7 +308,7 @@ export function WorkflowsPage() {
               >
                 <SelectTrigger
                   size="sm"
-                  className="w-auto max-w-72"
+                  className="w-auto max-w-32 sm:max-w-60"
                   aria-label={gt({ context: "a Supaterm server to pick" })`Environment`}
                 >
                   <SelectValue>{serverLabel}</SelectValue>
@@ -328,25 +327,6 @@ export function WorkflowsPage() {
             ) : null}
             {search.file === undefined ? null : (
               <div ref={setFileActions} className="flex shrink-0 items-center gap-2" />
-            )}
-            {environmentId === null || editing ? null : (
-              <ToggleGroup
-                aria-label={gt`How to show workflows`}
-                size="sm"
-                value={[queue ? "queue" : "all"]}
-                onValueChange={(next) => {
-                  if (next[0] === "queue" || next[0] === "all") switchView(next[0]);
-                }}
-              >
-                <Toggle value="queue">
-                  <T context="workflow runs that wait on the user, worked through one by one">
-                    Needs you
-                  </T>
-                </Toggle>
-                <Toggle value="all">
-                  <T context="every workflow run">All runs</T>
-                </Toggle>
-              </ToggleGroup>
             )}
             {environmentId === null || editing ? null : (
               <Button
@@ -436,6 +416,7 @@ export function WorkflowsPage() {
             <WorkflowInbox
               key={environmentId}
               environmentId={environmentId}
+              onSwitchView={switchView}
               scope={queue ? "needs-you" : "all"}
               selectedRunId={search.run ?? null}
               runOpen={runOpen}

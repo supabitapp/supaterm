@@ -21625,7 +21625,6 @@
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
   "c4a57796810f295b": "Ouvrir les workflows",
-  "2eb339f571caa1f7": "Exécutez des workflows en plusieurs étapes à partir des fichiers du dossier workflows du répertoire Supaterm de ce serveur. Ouvrez-les depuis la palette de commandes. Tant que c'est désactivé, rien dans ce dossier ne s'exécute ; les exécutions attendent sa réactivation.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Nombre d’exécutions ignorées que chaque workflow conserve dans son historique. Les exécutions ignorées plus anciennes sont supprimées ; celles qui ont fait quelque chose sont toujours conservées.",
   "a8db80235fa5f820": "Rétablir la valeur par défaut des exécutions ignorées conservées",
@@ -21634,7 +21633,6 @@
   "ad9c3407cab83d7a": "workflow historique rétention supprimer anciennes exécutions ignorées webhook history retention skipped runs",
   "ce090394867122c2": "Quitter sans enregistrer ? Vos modifications de ce fichier seront perdues.",
   "b2b0196ed100a298": "Modifications non enregistrées",
-  "e2c568e32501dd8e": "Enregistré et en service",
   "b02e4541d711fc02": "Le fichier sur le disque ne se charge pas. La dernière version valide continue de s’exécuter.",
   "9bede76932d0f612": "Enregistré, mais il ne s’exécute pas encore.",
   "a452844ccad82afd": "Non enregistré. Rien n’a changé sur le serveur.",
@@ -21669,23 +21667,6 @@
   "5912d817be03247a": "Le fichier a changé sur le disque pendant votre modification. L’enregistrement remplace ce changement.",
   "0b1e6f5608826387": "Charger le fichier et abandonner mes modifications",
   "f47b4c06aeb77c1c": "Chargement des fichiers de workflow…",
-  "c7e4523200298174": [
-    "Chaque fichier de",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "définit des workflows. Toute modification est prise en compte sans redémarrage."
-  ],
-  "0c165251a06f10f1": "Nouveau fichier",
-  "8e97cf734b4463e7": "Créer",
-  "2ec0d5108fd6cebe": "Aucun workflow pour l’instant. Créez le premier fichier ici ou demandez à un agent d’en écrire un dans ce dossier.",
   "5601350626e8cfe9": "Ne se charge pas",
   "4ac409f8bf70ce6e": "Autres",
   "7d6347e616f3d1dd": "Impossible de charger les exécutions de workflow",
@@ -21695,7 +21676,6 @@
   "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
   "7f9ba1635ae9dda1": "Exécutions de workflow",
   "7782481f5c90d8ae": "Questions en attente de votre réponse",
-  "929542200fbf35bf": "Filtrer",
   "6ab17ee6d574224b": "Filtrer les exécutions",
   "d3f471b112c784d1": "Filtrer les questions",
   "7a14fd27fb7d2023": "Workflow",
@@ -21731,7 +21711,6 @@
   "1a0156884c000be7": "La question sélectionnée",
   "e9a2106deb26d981": "Retour à la liste",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
-  "f12c220132c148da": "Motif (r). Joint à la réponse que vous choisissez.",
   "df319c2f329d9589": "L'exécution",
   "e9fa2a9e07bc739a": "Ouvrir sur sa propre page",
   "43940245d18474c4": "Ouvrir sur le web",
@@ -21771,22 +21750,6 @@
     }
   ],
   "7934a79b6cf5cf3e": "Retour à la liste",
-  "783e616cb0476c17": [
-    "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un dans",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Définitions"
-    },
-    ", ou demandez-le à un agent.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Lire le guide"
-    }
-  ],
   "4af0894e3bf41cce": "Chargement de l'exécution…",
   "5d8d278ff828102d": "Tous les workflows",
   "3b0f1659172107e4": "Tous les types",
@@ -21842,8 +21805,6 @@
     " ? Appuyez sur"
   ],
   "5dcc608130058a91": "Vous pouvez lire cette question, mais pas y répondre ici.",
-  "5a67b54b4d3b5e88": "Choisissez avec un chiffre puis confirmez avec Entrée, ou cliquez sur un choix.",
-  "2c88228dcf68136f": "Cliquez sur un choix, ou appuyez sur Esc et choisissez avec un chiffre.",
   "a0853e7a9b995cd3": "Retour à la décision",
   "1513a15edb785f58": "Retour à l'exécution",
   "a9daa49a2cea608e": "Retour à la question",
@@ -21939,7 +21900,6 @@
   "00bca85ab38e38e2": "Raison de la pause",
   "8c4411e98c9b2ba2": ["En pause à ", ["step"]],
   "cd3a5d96dda4cc72": "Impossible de répondre à la question",
-  "b309ef79a47395cb": "Pourquoi, en une phrase. Elle accompagne la réponse que vous choisissez.",
   "004c41aff9c97873": "Exécutions",
   "2996e0b92cb5a68f": [
     "Fait partie de ",
@@ -22056,7 +22016,6 @@
     " ",
     "· l’exécution vous attend"
   ],
-  "02dfe6c63fd0b8a1": "Ajouter une raison",
   "19abd94828a3bdbc": "Demander d’abord à l’agent",
   "15cf3d003cde7ed7": [
     {
@@ -22091,5 +22050,26 @@
     },
     "."
   ],
-  "ac227ebb48ddb3d0": "Mettez à jour le serveur pour utiliser les workflows."
+  "ac227ebb48ddb3d0": "Mettez à jour le serveur pour utiliser les workflows.",
+  "42fd5d9659de2bc1": "Exécutez des tâches en plusieurs étapes avec des agents et des validations. Désactiver cette option suspend les exécutions en cours.",
+  "821fc951ec1c53b0": "Lancer la première exécution sur ce serveur",
+  "1152b3af8527c932": "Utilisez des lettres, des chiffres, des points, des tirets ou des traits de soulignement. Commencez par une lettre, un chiffre ou un trait de soulignement.",
+  "cbc21a51ab5d1740": "Ce fichier existe déjà. Choisissez un autre nom.",
+  "9761a7e659ae0748": "Nouveau workflow",
+  "8e12824b5a8b229e": "Modèle de workflow",
+  "a400c4040bb2a105": "Validation",
+  "fa04db605a873228": "Fichiers de workflows",
+  "6e2b7492a40272ee": "Question de validation",
+  "9e352c799b527bb7": "Valider ces notes de version ?",
+  "cb3082f339bebb0f": "Saisissez une question.",
+  "a316acaed55833d1": "Vérifiez le code avant de l’enregistrer sur ce serveur.",
+  "3873b046990ef870": "Vérifier le code",
+  "fc4671fd69516fcc": "Ce serveur utilise un seul fichier de workflows.",
+  "1e3665ea45b017d9": "Les modifications des fichiers de ce dossier sont chargées automatiquement.",
+  "567d67312d631b36": "Aucun fichier de workflow pour le moment.",
+  "bdc2f21da8672b9a": "Commencez par une validation ou écrivez votre propre workflow. Chaque étape est enregistrée dès qu’elle se termine.",
+  "34b9beb7c5d1084f": "Vos workflows sont prêts. Les exécutions s’afficheront ici dès leur lancement.",
+  "e861546c2df47d46": "Motif",
+  "7828e75710f16d8d": "Motif (facultatif)",
+  "987d69e7d0f8bcf8": "Lire le guide"
 }

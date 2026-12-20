@@ -186,6 +186,7 @@ function SimlockHostsRow() {
 }
 
 function WorkflowsRow() {
+  const { connectedEnvironments } = useSettingsScope();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -195,7 +196,26 @@ function WorkflowsRow() {
       serverScoped
       {...searchableSetting("workflows-beta")}
       settingKeys={["workflowsEnabled"]}
-      description={gt`Run multi-step workflows from files in the workflows folder of this server's Supaterm home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
+      description={
+        <>
+          {gt`Run multi-step tasks with agents and approvals. Turning this off pauses existing runs.`}
+          {settings.workflowsEnabled ? (
+            <>
+              {" "}
+              <Link
+                to="/workflows"
+                search={{
+                  env:
+                    connectedEnvironments.length === 1
+                      ? connectedEnvironments[0]?.environmentId
+                      : undefined,
+                }}
+                className="underline underline-offset-2"
+              >{gt`Open workflows`}</Link>
+            </>
+          ) : null}
+        </>
+      }
       control={
         <ScopedSwitch
           settingKeys={["workflowsEnabled"]}

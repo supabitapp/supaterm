@@ -10,10 +10,16 @@ Turn on **Settings → Labs → Workflows** on the server that will run them (or
 
 ## Create a workflow
 
-Place `.ts` files in `~/.supaterm/workflows/` (or the path in `SUPATERM_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.
+Open **Workflows** from Settings → Labs or the command palette. Choose **Definitions** on the server you want to use. The first file opens a setup form automatically. For another file, choose **New workflow**.
 
-- **With an agent (recommended)**: Copy the [`supaterm-workflows` skill](https://github.com/supabitapp/supaterm/blob/main/skills/supaterm-workflows/SKILL.md) into your agent's skills folder (e.g. `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
-- **Directly**: Edit files in `~/.supaterm/workflows/` or use **Definitions** on the Workflows page (**Open workflows** in the command palette; saving/deleting in the app requires terminal access).
+1. Choose **Approval** to ask a question, or **Code** for a single step you can customize.
+2. Give the file a name such as `release-notes.ts`. For an approval, enter the question.
+3. Choose **Review code**. Check the generated script, then **Save**. Saving and deleting require terminal access.
+4. To try the unchanged starter, copy the command shown after saving and run it on that server. Open **Needs you** to answer the question or **All runs** to inspect the result. Use a different `--key` for each new run.
+
+You can also place `.ts` files in `~/.supaterm/workflows/` (or the path in `SUPATERM_WORKFLOWS`). The server watches the folder and loads valid edits automatically.
+
+To have an agent write the workflow, copy the [`supaterm-workflows` skill](https://github.com/supabitapp/supaterm/blob/main/skills/supaterm-workflows/SKILL.md) into your agent's skills folder (e.g. `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
 
 Example (`~/.supaterm/workflows/release.ts`):
 

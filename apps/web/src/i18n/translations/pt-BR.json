@@ -21549,7 +21549,6 @@
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
   "c4a57796810f295b": "Abrir workflows",
-  "2eb339f571caa1f7": "Execute workflows de várias etapas a partir de arquivos na pasta workflows da pasta Supaterm deste servidor. Abra-os pela paleta de comandos. Enquanto estiver desativado, nada dessa pasta é executado; as execuções aguardam até que seja ativado novamente.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Quantas execuções ignoradas cada workflow mantém no histórico. Execuções ignoradas mais antigas são excluídas; execuções que fizeram algo são sempre mantidas.",
   "a8db80235fa5f820": "Redefinir execuções ignoradas mantidas para o padrão",
@@ -21558,7 +21557,6 @@
   "ad9c3407cab83d7a": "workflow histórico retenção excluir antigas execuções ignoradas webhook history retention skipped runs",
   "ce090394867122c2": "Sair sem salvar? Suas alterações neste arquivo serão perdidas.",
   "b2b0196ed100a298": "Alterações não salvas",
-  "e2c568e32501dd8e": "Salvo e em execução",
   "b02e4541d711fc02": "O arquivo no disco não carrega. A última versão que carregou continua em execução.",
   "9bede76932d0f612": "Salvo, mas ainda não está em execução.",
   "a452844ccad82afd": "Não salvo. Nada mudou no servidor.",
@@ -21593,23 +21591,6 @@
   "5912d817be03247a": "O arquivo mudou no disco enquanto você editava. Salvar substitui essa alteração.",
   "0b1e6f5608826387": "Carregar o arquivo e descartar minhas alterações",
   "f47b4c06aeb77c1c": "Carregando os arquivos de workflow…",
-  "c7e4523200298174": [
-    "Cada arquivo em",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "define workflows. Uma alteração em qualquer um deles é aplicada sem reiniciar."
-  ],
-  "0c165251a06f10f1": "Novo arquivo",
-  "8e97cf734b4463e7": "Criar",
-  "2ec0d5108fd6cebe": "Nenhum workflow ainda. Crie o primeiro arquivo aqui ou peça a um agente para escrever um nessa pasta.",
   "5601350626e8cfe9": "Não carrega",
   "4ac409f8bf70ce6e": "Outras",
   "7d6347e616f3d1dd": "Não foi possível carregar as execuções de workflow",
@@ -21619,7 +21600,6 @@
   "fe37795066feca8e": "Nenhuma execução de workflow ainda",
   "7f9ba1635ae9dda1": "Execuções de workflow",
   "7782481f5c90d8ae": "Perguntas esperando por você",
-  "929542200fbf35bf": "Filtrar",
   "6ab17ee6d574224b": "Filtrar execuções",
   "d3f471b112c784d1": "Filtrar perguntas",
   "7a14fd27fb7d2023": "Workflow",
@@ -21655,7 +21635,6 @@
   "1a0156884c000be7": "A pergunta selecionada",
   "e9a2106deb26d981": "Voltar para a lista",
   "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
-  "f12c220132c148da": "Motivo (r). Vai junto com a resposta que você escolher.",
   "df319c2f329d9589": "A execução",
   "e9fa2a9e07bc739a": "Abrir na própria página",
   "43940245d18474c4": "Abrir na web",
@@ -21695,22 +21674,6 @@
     }
   ],
   "7934a79b6cf5cf3e": "Voltar para a lista",
-  "783e616cb0476c17": [
-    "Um workflow reúne agentes, código, agendamentos e perguntas para você em uma única execução que sobrevive a reinicializações. Escreva um em",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definições"
-    },
-    ", ou peça a um agente.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Leia o guia"
-    }
-  ],
   "4af0894e3bf41cce": "Carregando a execução…",
   "5d8d278ff828102d": "Todos os workflows",
   "3b0f1659172107e4": "Todos os tipos",
@@ -21766,8 +21729,6 @@
     "? Pressione"
   ],
   "5dcc608130058a91": "Você pode ler esta pergunta, mas não pode respondê-la aqui.",
-  "5a67b54b4d3b5e88": "Escolha com um número e confirme com Enter, ou clique em uma opção.",
-  "2c88228dcf68136f": "Clique em uma opção ou pressione Esc e escolha com um número.",
   "a0853e7a9b995cd3": "Voltar para a decisão",
   "1513a15edb785f58": "Voltar para a execução",
   "a9daa49a2cea608e": "Voltar para a pergunta",
@@ -21863,7 +21824,6 @@
   "00bca85ab38e38e2": "Por que pausou",
   "8c4411e98c9b2ba2": ["Pausada em ", ["step"]],
   "cd3a5d96dda4cc72": "Não foi possível responder à pergunta",
-  "b309ef79a47395cb": "O motivo, em uma frase. Ele acompanha a resposta que você escolher.",
   "004c41aff9c97873": "Execuções",
   "2996e0b92cb5a68f": [
     "Parte de ",
@@ -21980,7 +21940,6 @@
     " ",
     "· a execução aguarda você"
   ],
-  "02dfe6c63fd0b8a1": "Adicionar um motivo",
   "19abd94828a3bdbc": "Perguntar ao agente primeiro",
   "15cf3d003cde7ed7": [
     {
@@ -22015,5 +21974,26 @@
     },
     "."
   ],
-  "ac227ebb48ddb3d0": "Atualize o servidor para usar os workflows."
+  "ac227ebb48ddb3d0": "Atualize o servidor para usar os workflows.",
+  "42fd5d9659de2bc1": "Execute tarefas em várias etapas com agentes e aprovações. Desativar esta opção pausa as execuções em andamento.",
+  "821fc951ec1c53b0": "Inicie a primeira execução neste servidor",
+  "1152b3af8527c932": "Use letras, números, pontos, hifens ou sublinhados. Comece com uma letra, um número ou um sublinhado.",
+  "cbc21a51ab5d1740": "Este arquivo já existe. Escolha outro nome.",
+  "9761a7e659ae0748": "Novo workflow",
+  "8e12824b5a8b229e": "Modelo de workflow",
+  "a400c4040bb2a105": "Aprovação",
+  "fa04db605a873228": "Arquivos de workflow",
+  "6e2b7492a40272ee": "Pergunta de aprovação",
+  "9e352c799b527bb7": "Aprovar estas notas de versão?",
+  "cb3082f339bebb0f": "Digite uma pergunta.",
+  "a316acaed55833d1": "Revise o código antes de salvá-lo neste servidor.",
+  "3873b046990ef870": "Revisar código",
+  "fc4671fd69516fcc": "Este servidor usa um único arquivo de workflow.",
+  "1e3665ea45b017d9": "As alterações nos arquivos desta pasta são carregadas automaticamente.",
+  "567d67312d631b36": "Ainda não há arquivos de workflow.",
+  "bdc2f21da8672b9a": "Comece com uma aprovação ou escreva seu próprio workflow. Cada etapa é salva ao terminar.",
+  "34b9beb7c5d1084f": "Seus workflows estão prontos. As execuções aparecerão aqui quando começarem.",
+  "e861546c2df47d46": "Motivo",
+  "7828e75710f16d8d": "Motivo (opcional)",
+  "987d69e7d0f8bcf8": "Ler o guia"
 }
