@@ -98,7 +98,7 @@ const ThreadCliError = Schema.Union([
   ThreadNeedsInputError,
   ThreadRunEndedError,
 ]);
-const reportThreadErrors = reportExpectedErrors(Schema.is(ThreadCliError));
+export const reportThreadErrors = reportExpectedErrors(Schema.is(ThreadCliError));
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 export const printJson = (value: unknown) => Console.log(encodeJson(value));
@@ -598,7 +598,7 @@ export const launchModelSelection = Effect.fn("cli.thread.launchModelSelection")
   };
 });
 
-const jsonFlag = Flag.Boolean("json").pipe(
+export const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDescription("Print JSON instead of text."),
   Flag.withDefault(false),
 );

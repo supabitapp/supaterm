@@ -144,3 +144,10 @@ export function useIssuesSupported() {
 export function useEnvironmentMachines() {
   return useAtomValue(environmentSummaries.machineByIdAtom);
 }
+
+export function useEnvironmentLabel(environmentId: EnvironmentId) {
+  return useAtomValue(
+    environmentPresentations.presentationAtom(environmentId),
+    (presentation) => presentation?.entry.target.label ?? null,
+  );
+}

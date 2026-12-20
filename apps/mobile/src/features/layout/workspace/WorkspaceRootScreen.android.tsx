@@ -79,9 +79,9 @@ function WorkspaceRoot() {
   const renderPane = (tab: WorkspaceTab) =>
     tab === "threads" ? (
       <HomeRouteScreen />
-    ) : tab === "usage" ? (
+    ) : tab === "usage" || tab === "workflows" ? (
       <WorkspacePageFrame width={workspacePageWidth ?? null}>
-        <WorkspaceExtraTab />
+        <WorkspaceExtraTab tab={tab} />
       </WorkspacePageFrame>
     ) : layout.usesSplitView ? (
       <>

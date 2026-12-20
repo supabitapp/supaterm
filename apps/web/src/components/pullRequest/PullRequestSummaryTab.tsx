@@ -3,6 +3,7 @@ import { parsePullRequestAnchor } from "@supaterm/shared/pullRequestAnchor";
 import { holdLinkedNodeInView, holdScrollTop } from "./holdLinkedNodeInView";
 import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { workflowRunsAboutPullRequest } from "@supaterm/client-runtime/workflows";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
   type EnvironmentId,
@@ -118,6 +119,7 @@ import {
 } from "./PullRequestSummaryTab.logic";
 import { msg, T, useGT, Var, useMessages, plural, select, part, type Msg } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
+import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { type MessageResolver } from "~/i18n/messages";
 
 function reviewerKey(login: string): string {
@@ -1094,6 +1096,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
             </PullRequestMetaRow>
           ) : null}
         </div>
+        <WorkflowRunsAbout item={workflowRunsAboutPullRequest(reference, detail.url)} />
       </section>
 
       <PullRequestSection

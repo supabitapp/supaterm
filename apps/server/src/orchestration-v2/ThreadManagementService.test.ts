@@ -123,6 +123,12 @@ it("stamps authoritative provenance on commands that create threads or messages"
       text: "Forged",
       attachments: [],
     },
+    workflowRun: {
+      environmentId: EnvironmentId.make("environment:elsewhere"),
+      runId: "run-1",
+      workflow: "fix",
+      step: "write",
+    },
   };
 
   const stamped = ThreadManagementService.withCreationProvenance(command, {
@@ -134,6 +140,7 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("linkOrigin");
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
+  expect(stamped).not.toHaveProperty("workflowRun");
 });
 
 it.effect(

@@ -12640,5 +12640,176 @@
         "other": [["count"], " agents done"]
       }
     ]
-  ]
+  ],
+  "50bf2c8a1914d74d": "No longer registered on this server",
+  "ff740b9a85183f7a": "Runs as part of other workflows",
+  "3a22d6e521b377c5": "Started by hand",
+  "8aa55921887920b0": ["Starts on ", ["triggers"]],
+  "a39bd5adbd093b60": "Needs you",
+  "8f12754030c723ca": "Working",
+  "295506a7f56f39ef": "Paused",
+  "4e534d11043e22f2": "Sleeping",
+  "02f1544098540869": "Queued",
+  "55023ba0bf45e03e": "Waiting",
+  "ec64197f38b8217c": "Done",
+  "f2d69af8bb8ab95f": "Stopped",
+  "942cf8575f9f220f": "Skipped",
+  "f00677a25c67c859": "Cancelled",
+  "ad45a833487361a1": ["Asks: ", ["question"], " and ", ["more"], " more"],
+  "afbd60f79b703561": ["Asks: ", ["question"]],
+  "794853f6ca41f68e": "A step failed",
+  "fad02ca165bc267f": "Running its own steps",
+  "a341e665c0919cf8": [["step"], " is working"],
+  "fa8574804caba656": ["Sleeping at ", ["step"]],
+  "2f83677044ff3a39": ["Queued for ", ["pool"]],
+  "9857884318f5d36c": ["Runs ", ["run"]],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run under way"],
+        "other": [["count"], " runs under way"]
+      }
+    ]
+  ],
+  "6826ad7049c1da32": "Waiting",
+  "3f4c4394275ba960": ["Waiting for ", ["step"]],
+  "96e261ec462ae465": "Finished",
+  "8ba17ef39c0af4ea": "Ended early",
+  "bbf9a49fb1803539": "Run",
+  "d5c3087874b4aaba": "Could not send the answer",
+  "60fbd9ca94b40a70": ["Reason for ", ["title"]],
+  "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
+  "c1b3a8d67bf48697": "Ask the agent first",
+  "c28f63d5f6bd956f": "Could not resume the run",
+  "bb53c53d1ef3df5f": "Cancel this run?",
+  "0b82e56a1396f9d4": "Its agents stop and the run cannot be resumed.",
+  "21237eb6b59ebd67": "Keep it",
+  "653d4c0672c71cf7": "Cancel run",
+  "74f297a7ce3240b7": "Could not cancel the run",
+  "bba28cfada090552": "A step failed.",
+  "c5b5baa12282ba8b": "It cannot go on until its workflow version is registered again.",
+  "3c1a42111c032ddc": "It waits for you to resume it.",
+  "a5c7dbc7c3a4452d": "It tries again by itself, or resume it now.",
+  "cc1e7cb932c643db": "Loading the run's steps…",
+  "2f5a7fc2b59e90be": "Loading the run…",
+  "1560ba9b106abab6": "Could not load the run",
+  "a8ee96b0bd7d584c": "One moment.",
+  "0f06b04571a97324": "This run is not in the list",
+  "38913777e08a3d12": "It may be older than the runs this server still lists.",
+  "5609160185fd6322": [
+    "asked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " needs a reason."
+  ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
+  "de0fac3298075778": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · started",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "7f9ba1635ae9dda1": "Workflow runs",
+  "b44898ac71701021": "Working",
+  "aaf400e28af2acba": "Failed",
+  "6f9212ed860d178f": "Done",
+  "8594db67359d5fac": ["Answered ", ["choice"]],
+  "65ce18ed9e68a629": ["Answered ", ["choice"], ": ", ["reason"]],
+  "cd29db2808e23bcb": ["Withdrawn by ", ["by"], "."],
+  "f6f26af74f5e9ec3": ["Withdrawn by ", ["by"], ": ", ["reason"]],
+  "5cf1711f75abaf49": "Watch live",
+  "f7fe8b092bcd2ed7": "Transcript",
+  "dbd3febb5f3e109a": "Open run",
+  "4706e84535c91ec9": [
+    "by you,",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "182751b6ee839a4a": [
+    "answered",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9697d26849df3c8d": [
+    "by ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ",",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "7dfd2f1c373f0024": "Loading the step…",
+  "f93922a9de93c2fb": "working",
+  "788d0566160636f0": "sleeping",
+  "702991d004304b1c": "waiting",
+  "2d6ab186583e49a7": "queued, next in line",
+  "3b6b67cac10b6869": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["queued, ", ["count"], " ahead"],
+        "other": ["queued, ", ["count"], " ahead"]
+      }
+    ]
+  ],
+  "7683b63e2ea3d965": "under way",
+  "165a1c9ccc2ccb64": "failed",
+  "85eb2ef19c9f27ee": ["You answered ", ["choice"]],
+  "a759bbcb11b10e8c": [["who"], " answered ", ["choice"]],
+  "5d909061745095f6": "nobody answered",
+  "db1c267a8ced14b6": ["withdrawn by ", ["by"]],
+  "7ac83c5d3de4625e": [["names"], " and ", ["count"], " more"],
+  "2b2b26d531b9208f": [["count"], " in parallel"],
+  "fcec2af28d2309e2": [["count"], " running"],
+  "68bbd009a6d1b2d9": "Stopped",
+  "e7306bac986e531e": "Skipped",
+  "381cb077d77f652c": "Cancelled",
+  "5d89f2d97c963ea7": "Needs you",
+  "583c6fd9e617f5b5": "Running",
+  "0d1ccc6c6b96a0d4": "All",
+  "faddd2cd3785f761": "Nothing waits on you.",
+  "d7f98b25055ea418": "Nothing is running.",
+  "bda714d03cbf0785": "No runs yet.",
+  "343254bd9478dcea": "No questions of this kind wait on you.",
+  "63b544ca065ab8d5": "Hide skipped",
+  "8ee0c7ef7b01eb58": ["Show ", ["count"], " skipped"],
+  "6b3d4937bd201f1a": "No environment connected",
+  "1f4cbbe2dbf718ea": "Connect an environment to see its workflow runs.",
+  "fe37795066feca8e": "No workflow runs yet",
+  "ae256243ff39801c": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
+  "4a5656545d7afcc7": "All kinds",
+  "4ac409f8bf70ce6e": "Other",
+  "7fff1526d95995cd": "Workflows",
+  "ac227ebb48ddb3d0": "Update the server to use Workflows.",
+  "97c2f81dfd3f97c7": "Workflows are off",
+  "efc6451b22e5034e": "Settings → Labs → Workflows"
 }

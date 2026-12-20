@@ -45,6 +45,7 @@ import {
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { projectChangeRequestUrl } from "@supaterm/client-runtime/change-request-links";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
+import { workflowRunsAboutPullRequest } from "@supaterm/client-runtime/workflows";
 import {
   EnvironmentId,
   ProjectId,
@@ -118,6 +119,7 @@ import {
   sourceControlClients,
 } from "@supaterm/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
+import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { T, useGT, useMessages, Var, plural, part, select } from "gt-react-native";
 
 function usePullRequestActivityRows(params: PullRequestParams, filter: ActivityFilter) {
@@ -354,6 +356,17 @@ function PullRequestOverview(props: {
           footer={<PullRequestReactions params={props.params} />}
         />
       </Animated.View>
+      <WorkflowRunsAbout
+        item={workflowRunsAboutPullRequest(
+          {
+            projectId: ProjectId.make(props.params.projectId),
+            repository: props.params.repository,
+            number: props.params.number,
+            host: props.params.host,
+          },
+          pr.url,
+        )}
+      />
     </View>
   );
 }

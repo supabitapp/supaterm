@@ -27,13 +27,14 @@ const excludedThreadSql = (alias: string) => `
     AND (
       json_extract(${alias}.payload_json, '$.lineage.relationshipToParent') IS 'subagent'
       OR json_extract(${alias}.payload_json, '$.lineage.sideChat') IS 1
+      OR json_extract(${alias}.payload_json, '$.lineage.workflowStep') IS 1
       OR json_type(${alias}.payload_json, '$.delegatedFrom') IS 'object'
       OR json_extract(${alias}.payload_json, '$.handoff.state') IS 'departed'
     )
   )
 `;
 
-/** Threads eligible for thread search (not archived, deleted, delegated, subagent, side chat, or departed). */
+/** Threads eligible for thread search (not archived, deleted, delegated, subagent, side chat, workflow step, or departed). */
 export const searchableThreadCondition = (sql: SqlClient.SqlClient, alias = "threads") =>
   sql.literal(`(
   ${alias}.deleted_at IS NULL
@@ -43,7 +44,8 @@ export const searchableThreadCondition = (sql: SqlClient.SqlClient, alias = "thr
   AND NOT (
     json_valid(${alias}.payload_json) IS 1
     AND (
-      json_type(${alias}.payload_json, '$.delegatedFrom') IS 'object'
+      json_extract(${alias}.payload_json, '$.lineage.workflowStep') IS 1
+      OR json_type(${alias}.payload_json, '$.delegatedFrom') IS 'object'
       OR json_extract(${alias}.payload_json, '$.handoff.state') IS 'departed'
     )
   )

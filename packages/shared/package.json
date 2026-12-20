@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./workflowRunLinks": "./src/workflowRunLinks.ts",
     "./directoryEntries": "./src/directoryEntries.ts",
     "./mobilePush": {
       "types": "./src/mobilePush.ts",

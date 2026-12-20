@@ -168,6 +168,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadHandoffBlocked: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
+  workflows: Schema.optionalKey(Schema.Boolean),
   /** Server honors `dismissMcpSignIn`; older servers drop it, so clients hide "Don't ask again". */
   mcpSignInDismissal: Schema.optionalKey(Schema.Boolean),
   backgroundCompaction: Schema.optionalKey(Schema.Boolean),

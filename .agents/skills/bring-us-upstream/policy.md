@@ -26,12 +26,6 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Upstream's eval suite needs credentials and blocked a merge in #597. Supaterm keeps its own `evals/`.
 - revisit: never
 
-### workflows
-
-- paths: `apps/server/src/workflows/**`, `apps/web/src/components/workflows/**`, `packages/client-runtime/src/workflows*`, `docs/user/workflows.md`
-- reason: Durable workflows engine and inbox. Supaterm has scheduled tasks and its automations UI instead.
-- revisit: Upstream automations depend on workflows.
-
 ### hosted-services
 
 - paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`, `docs/internals/06_t3-connect.md`, `docs/operations/02_connect-setup.md`, `docs/operations/05_relay-observability.md`, `docs/user/t3-connect-troubleshooting.md`, `docs/user/guest-links.md`
@@ -117,6 +111,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### sqlite-history
 
 - reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes.
+- Supaterm installs the workflow schema in migration 169. Preserve its call to `installWorkflows` and leave the earlier skipped workflow migrations empty, including the index migrations.
 - revisit: A later migration rebuilds the affected tables or changes these reads.
 
 ### done-not-settled

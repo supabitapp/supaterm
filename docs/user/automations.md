@@ -4,6 +4,8 @@ Automations send a prompt to an agent on a schedule or when a webhook receives a
 
 To hide or restore the clock on web and desktop, toggle **Automations** in **Settings → Appearance → Sidebar → Navigation entries**. To give the page a shortcut, bind `automations.open` in **Settings → Keybindings**.
 
+For work that needs multiple steps or approval before it continues, see [Workflows](./workflows.md).
+
 ## Create an automation
 
 Select **New automation**, then choose the environment it runs on, its project, workspace, model, and prompt. The automation runs with that project's settings on that environment.

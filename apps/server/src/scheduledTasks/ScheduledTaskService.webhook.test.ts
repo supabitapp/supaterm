@@ -20,6 +20,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -31,6 +32,8 @@ import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
 } from "../../testkit/ScheduledTaskHarness.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as Workflows from "../workflows/Workflows.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
@@ -172,6 +175,13 @@ it.effect("routes public requests through token checks to the rendered task prom
         const { task } = yield* service.upsert(yield* webhookTaskInput());
         const routes = HttpApiBuilder.layer(WebhookTestApi).pipe(
           Layer.provide(WebhookRoute.layer),
+          Layer.provide(ManagedPolicy.layerTest()),
+          Layer.provide(
+            Layer.succeed(Workflows.Workflows, {
+              ...Workflows.disabled,
+              deliver: ({ request }) => Effect.succeed(Option.some({ runId: request.body })),
+            }),
+          ),
           Layer.provide(Layer.succeed(ScheduledTaskService.ScheduledTaskService, service)),
           Layer.provide(
             HttpPlatform.layer.pipe(
@@ -185,6 +195,12 @@ it.effect("routes public requests through token checks to the rendered task prom
         const url = "http://env.local" + task.webhook!.path;
         const send = (target: string, init: RequestInit) =>
           Effect.promise(() => handler(new Request(target, init)));
+        const workflow = yield* send("http://env.local/api/hooks/wf-review.push/token", {
+          method: "POST",
+          body: "review-run",
+        });
+        assert.equal(workflow.status, 202);
+        assert.deepEqual(yield* Effect.promise(() => workflow.json()), { runId: "review-run" });
         assert.equal((yield* send(url, { method: "HEAD" })).status, 405);
         assert.equal((yield* send(url + "wrong", { method: "POST" })).status, 404);
         assert.equal(

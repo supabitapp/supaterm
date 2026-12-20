@@ -380,6 +380,7 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     ["Handle", "Handling", "Handled", "pending questions"],
     "question-respond",
   ),
+  supaterm_workflow: tool(["Use", "Using", "Used", "workflow runs"], "thread-send"),
   supaterm_submit_output: tool(["Submit", "Submitting", "Submitted", "the result"], "thread-send"),
   supaterm_queue_list: tool(["List", "Listing", "Listed", "queued messages"], "queue-list"),
   supaterm_queue_read: tool(["Read", "Reading", "Read", "a queued message"], "queue-read"),

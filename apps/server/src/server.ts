@@ -210,6 +210,7 @@ import * as UsageService from "./usage/UsageService.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as WorkflowForge from "./workflows/WorkflowForge.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as PendingDoneScripts from "./orchestration-v2/PendingDoneScripts.ts";
@@ -619,7 +620,17 @@ const layerTaskFolders = TaskFolders.layer.pipe(
   Layer.provide(layerGitWorkflow),
 );
 
+const layerRelayCompanion = RelayCompanion.layer();
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(layerRelayCompanion),
+  Layer.provide(ManagedPolicy.layer),
+  Layer.provide(
+    WorkflowForge.layer.pipe(
+      Layer.provide(layerIssueService),
+      Layer.provide(layerPullRequestService),
+      Layer.provide(RuntimeLayer.layerProjectService),
+    ),
+  ),
   Layer.provide(layerTaskFolders),
   Layer.provide(layerCheckpointStore),
   Layer.provide(layerGitWorkflow),
@@ -751,7 +762,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderInstallation.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
-  Layer.provideMerge(Layer.merge(MilestoneHub.layer, layerOrchestrationApplication)),
+  Layer.provideMerge(layerOrchestrationApplication.pipe(Layer.provideMerge(MilestoneHub.layer))),
   Layer.provideMerge(LayoutCommandApprovalWrites.layer.pipe(Layer.provideMerge(layerTaskFolders))),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
   // Marking done registers queued done scripts in PendingDoneScripts; storage cleanup reads them.
@@ -932,7 +943,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provideMerge(PeerMcpClient.layer),
       Layer.provideMerge(
         PeerLinks.layer.pipe(
-          Layer.provide(RelayCompanion.layer()),
+          Layer.provide(layerRelayCompanion),
           Layer.provide(ManagedPolicy.layer),
         ),
       ),

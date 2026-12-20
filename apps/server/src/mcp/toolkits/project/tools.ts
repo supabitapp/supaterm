@@ -9,6 +9,7 @@ import {
   ThreadId,
   RunId,
   OrchestrationV2DelegatedFrom,
+  OrchestrationV2WorkflowOrigin,
   OrchestrationV2RunStatus,
   RuntimeMode,
   Project,
@@ -206,6 +207,8 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
     ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+    /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
+    workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     /** Set by a linked environment asking which thread an earlier launch started; starts nothing. */
     replayOnly: Schema.optional(Schema.Boolean),
   }),

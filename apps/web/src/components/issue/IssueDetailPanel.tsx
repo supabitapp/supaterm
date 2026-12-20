@@ -2,6 +2,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { issueEventSentence, issueWriteAccess } from "@supaterm/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@supaterm/client-runtime/state/issues";
+import { workflowRunsAboutIssue } from "@supaterm/client-runtime/workflows";
 import {
   issueAssigneeHeld,
   issueAssigneeSearchView,
@@ -83,6 +84,7 @@ import {
 import { IssueCommentComposer } from "./IssueCommentComposer";
 import { IssueDetailGhost } from "./IssueDetailGhost";
 import { IssueThreadLinks } from "./IssueThreadLinks";
+import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { ReactionBar } from "../pullRequest/PullRequestReactions";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { issueTrackerPresentation, issueStatePresentation } from "./issuePresentation";
@@ -844,6 +846,8 @@ export function IssueDetailPanel({
               </span>
             )}
           </PullRequestMetaLine>
+
+          <WorkflowRunsAbout item={workflowRunsAboutIssue(reference, detail)} />
         </div>
 
         <PullRequestSection

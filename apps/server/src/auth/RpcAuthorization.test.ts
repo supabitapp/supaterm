@@ -119,6 +119,17 @@ describe("RPC authorization scopes", () => {
     );
     expect(mcpClientScopes("full-access")).not.toContain(AuthTerminalOperateScope);
   });
+
+  it("lets readers inspect workflow runs while keeping steering behind operate scope", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.workflowsGet)).toBe(AuthOrchestrationReadScope);
+    for (const method of [
+      WS_METHODS.workflowsAnswer,
+      WS_METHODS.workflowsResume,
+      WS_METHODS.workflowsCancel,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+    }
+  });
 });
 
 it("requires operate permission for host retry while preserving read-only listing", () => {

@@ -40,6 +40,7 @@ import type { uninstallCommand } from "./cli/uninstall.ts";
 import { statusDescription, upDescription } from "./cli/upHelp.ts";
 import type { upCommand, statusCommand } from "./cli/up.ts";
 import type { updateCommand } from "./cli/update.ts";
+import type { workflowCommand } from "./cli/workflow.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 
 export const layerCliRuntime = Layer.mergeAll(
@@ -110,6 +111,7 @@ type LoadedCliSubcommand =
   | typeof browserCommand
   | typeof projectCommand
   | typeof threadCommand
+  | typeof workflowCommand
   | typeof serviceCommand
   | typeof upCommand
   | typeof statusCommand
@@ -142,6 +144,11 @@ interface LazySubcommandDescriptor {
 
 const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor> = [
   helpCommand,
+  {
+    name: "workflow",
+    description: "Start, inspect and steer durable workflow runs on the running server.",
+    load: () => import("./cli/workflow.ts").then((m) => m.workflowCommand),
+  },
   {
     name: "acp-mcp-bridge",
     description: "Bridge Supaterm's MCP endpoint to stdio for ACP agents.",

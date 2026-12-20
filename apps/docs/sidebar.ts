@@ -39,6 +39,7 @@ export const SIDEBAR = [
       "supaterm-json",
       "multi-repo-projects",
       "automations",
+      "workflows",
       "text-generation",
       "tools",
       "appearance",

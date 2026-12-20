@@ -12827,5 +12827,176 @@
         "other": [["count"], " agents terminés"]
       }
     ]
-  ]
+  ],
+  "50bf2c8a1914d74d": "N’est plus enregistré sur ce serveur",
+  "ff740b9a85183f7a": "S’exécute dans le cadre d’autres workflows",
+  "3a22d6e521b377c5": "Démarré à la main",
+  "8aa55921887920b0": ["Démarre sur ", ["triggers"]],
+  "a39bd5adbd093b60": "Vous attendent",
+  "8f12754030c723ca": "En cours",
+  "295506a7f56f39ef": "En pause",
+  "4e534d11043e22f2": "En veille",
+  "02f1544098540869": "En file d’attente",
+  "55023ba0bf45e03e": "En attente",
+  "ec64197f38b8217c": "Terminée",
+  "f2d69af8bb8ab95f": "Arrêtée",
+  "942cf8575f9f220f": "Ignorée",
+  "f00677a25c67c859": "Annulée",
+  "ad45a833487361a1": ["Demande : ", ["question"], " et ", ["more"], " de plus"],
+  "afbd60f79b703561": ["Demande : ", ["question"]],
+  "794853f6ca41f68e": "Une étape a échoué",
+  "fad02ca165bc267f": "Exécute ses propres étapes",
+  "a341e665c0919cf8": [["step"], " est en cours"],
+  "fa8574804caba656": ["En veille à ", ["step"]],
+  "2f83677044ff3a39": ["En attente de ", ["pool"]],
+  "9857884318f5d36c": ["Exécute ", ["run"]],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution en cours"],
+        "other": [["count"], " exécutions en cours"]
+      }
+    ]
+  ],
+  "6826ad7049c1da32": "En attente",
+  "3f4c4394275ba960": ["En attente de ", ["step"]],
+  "96e261ec462ae465": "Terminée",
+  "8ba17ef39c0af4ea": "Terminée prématurément",
+  "bbf9a49fb1803539": "Exécution",
+  "d5c3087874b4aaba": "Impossible d’envoyer la réponse",
+  "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
+  "b309ef79a47395cb": "Pourquoi, en une phrase. Elle accompagne la réponse que vous choisissez.",
+  "c1b3a8d67bf48697": "Demander d’abord à l’agent",
+  "c28f63d5f6bd956f": "Impossible de reprendre l’exécution",
+  "bb53c53d1ef3df5f": "Annuler cette exécution ?",
+  "0b82e56a1396f9d4": "Ses agents s’arrêtent et l’exécution ne pourra pas être reprise.",
+  "21237eb6b59ebd67": "La conserver",
+  "653d4c0672c71cf7": "Annuler l’exécution",
+  "74f297a7ce3240b7": "Impossible d’annuler l’exécution",
+  "bba28cfada090552": "Une étape a échoué.",
+  "c5b5baa12282ba8b": "Elle ne peut pas continuer tant que sa version du workflow n’est pas de nouveau enregistrée.",
+  "3c1a42111c032ddc": "Elle attend que vous la repreniez.",
+  "a5c7dbc7c3a4452d": "Elle réessaie d’elle-même, ou reprenez-la maintenant.",
+  "cc1e7cb932c643db": "Chargement des étapes de l’exécution…",
+  "2f5a7fc2b59e90be": "Chargement de l’exécution…",
+  "1560ba9b106abab6": "Impossible de charger l’exécution",
+  "a8ee96b0bd7d584c": "Un instant.",
+  "0f06b04571a97324": "Cette exécution n’est pas dans la liste",
+  "38913777e08a3d12": "Elle est peut-être plus ancienne que les exécutions que ce serveur liste encore.",
+  "5609160185fd6322": [
+    "question posée",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nécessite une raison."
+  ],
+  "9de4e24c9273b496": "Cette connexion peut lire les exécutions, mais pas y répondre.",
+  "de0fac3298075778": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · démarrée",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "7f9ba1635ae9dda1": "Exécutions de workflow",
+  "b44898ac71701021": "En cours",
+  "aaf400e28af2acba": "Échec",
+  "6f9212ed860d178f": "Terminé",
+  "8594db67359d5fac": ["A répondu ", ["choice"]],
+  "65ce18ed9e68a629": ["A répondu ", ["choice"], " : ", ["reason"]],
+  "cd29db2808e23bcb": ["Retirée par ", ["by"], "."],
+  "f6f26af74f5e9ec3": ["Retirée par ", ["by"], " : ", ["reason"]],
+  "5cf1711f75abaf49": "Suivre en direct",
+  "f7fe8b092bcd2ed7": "Transcription",
+  "dbd3febb5f3e109a": "Ouvrir l’exécution",
+  "4706e84535c91ec9": [
+    "par vous,",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "182751b6ee839a4a": [
+    "répondue",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9697d26849df3c8d": [
+    "par ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ",",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "7dfd2f1c373f0024": "Chargement de l’étape…",
+  "f93922a9de93c2fb": "en cours",
+  "788d0566160636f0": "en veille",
+  "702991d004304b1c": "en attente",
+  "2d6ab186583e49a7": "en attente, le prochain",
+  "3b6b67cac10b6869": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["en attente, ", ["count"], " devant"],
+        "other": ["en attente, ", ["count"], " devant"]
+      }
+    ]
+  ],
+  "7683b63e2ea3d965": "en cours",
+  "165a1c9ccc2ccb64": "échec",
+  "85eb2ef19c9f27ee": ["Vous avez répondu ", ["choice"]],
+  "a759bbcb11b10e8c": [["who"], " a répondu ", ["choice"]],
+  "5d909061745095f6": "personne n’a répondu",
+  "db1c267a8ced14b6": ["retirée par ", ["by"]],
+  "7ac83c5d3de4625e": [["names"], " et ", ["count"], " de plus"],
+  "2b2b26d531b9208f": [["count"], " en parallèle"],
+  "fcec2af28d2309e2": [["count"], " en cours"],
+  "68bbd009a6d1b2d9": "Arrêtée",
+  "e7306bac986e531e": "Ignorée",
+  "381cb077d77f652c": "Annulée",
+  "5d89f2d97c963ea7": "Vous attendent",
+  "583c6fd9e617f5b5": "En cours",
+  "0d1ccc6c6b96a0d4": "Toutes",
+  "faddd2cd3785f761": "Rien n’attend votre réponse.",
+  "d7f98b25055ea418": "Rien n’est en cours.",
+  "bda714d03cbf0785": "Aucune exécution pour l’instant.",
+  "343254bd9478dcea": "Aucune question de ce type ne vous attend.",
+  "63b544ca065ab8d5": "Masquer les éléments ignorés",
+  "8ee0c7ef7b01eb58": ["Afficher ", ["count"], " ignorés"],
+  "6b3d4937bd201f1a": "Aucun environnement connecté",
+  "1f4cbbe2dbf718ea": "Connectez un environnement pour voir ses exécutions de workflow.",
+  "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
+  "ae256243ff39801c": "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un sur votre ordinateur, dans Workflows, puis Définitions.",
+  "4a5656545d7afcc7": "Tous les types",
+  "4ac409f8bf70ce6e": "Autres",
+  "7fff1526d95995cd": "Workflows",
+  "ac227ebb48ddb3d0": "Mettez à jour le serveur pour utiliser les workflows.",
+  "97c2f81dfd3f97c7": "Les workflows sont désactivés",
+  "efc6451b22e5034e": "Paramètres → Labs → Workflows"
 }

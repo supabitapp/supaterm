@@ -277,6 +277,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       peerLinks: true,
       threadHandoffBlocked: true,
       threadGroups: true,
+      workflows: true,
       mcpSignInDismissal: true,
       backgroundCompaction: true,
       simlockDeviceHosts: true,

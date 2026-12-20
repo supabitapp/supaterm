@@ -160,6 +160,8 @@ function managedCapabilityDeniedMessage(
       );
     case "relay":
       return resolve(msg`${{ organization }}'s policy does not allow the Encrypted Relay.`);
+    case "webhookTasks":
+      return resolve(msg`${{ organization }}'s policy does not allow webhook tasks.`);
     case "browserCookieImport":
       return resolve(msg`${{ organization }}'s policy does not allow importing browser cookies.`);
     case "webhookTasks":
