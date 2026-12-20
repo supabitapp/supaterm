@@ -1517,11 +1517,14 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.toolsList,
       refreshTrigger: ({ environmentId }) => toolsListInputs(environmentId),
     }),
-    /** The environment's MCP servers as the Labs gateway sees them, sign-in state included. */
+    /** The environment's MCP servers, or a project's own, as the Labs gateway sees them. */
     mcpGatewayServers: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:mcp-gateway-servers",
       tag: WS_METHODS.mcpGatewayServers,
-      refreshTrigger: ({ environmentId }) => mcpGatewayInputs(environmentId),
+      refreshTrigger: ({ environmentId, input }) =>
+        input.projectId === undefined
+          ? mcpGatewayInputs(environmentId)
+          : projectMcpGatewayInputs(JSON.stringify([environmentId, input.projectId])),
     }),
     /**
      * Each server's icon by name, fetched once per environment and shared by every transcript row

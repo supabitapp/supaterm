@@ -415,12 +415,12 @@ it.effect("signs a server in and out from Settings, and only while Supaterm can 
     const logs = { server: McpServerName.make("logs") };
     yield* service.gatewaySignInStart(logs);
     yield* service.gatewaySignInComplete({ ...logs, callbackUrl });
-    const signedIn = (yield* service.gatewayServers).servers.find((s) => s.name === "logs");
+    const signedIn = (yield* service.gatewayServers({})).servers.find((s) => s.name === "logs");
     assert.strictEqual(signedIn?.signIn, "signed-in");
 
     // Signing out ends open relays, so routed agents ask for a sign-in again.
     yield* service.gatewaySignOut(logs);
-    const signedOut = (yield* service.gatewayServers).servers.find((s) => s.name === "logs");
+    const signedOut = (yield* service.gatewayServers({})).servers.find((s) => s.name === "logs");
     assert.strictEqual(signedOut?.signIn, "signed-out");
     // Only that server's relays end.
     assert.deepStrictEqual(calls.serverChanged, ["logs"]);
@@ -435,7 +435,7 @@ it.effect("signs a server in and out from Settings, and only while Supaterm can 
     const off = yield* toolsHarness(false).signIn;
     assert.include((yield* Effect.flip(off.gatewaySignInStart(logs))).detail, "Turn on Labs");
     assert.strictEqual(
-      (yield* off.gatewayServers).servers.find((s) => s.name === "logs")?.unavailable,
+      (yield* off.gatewayServers({})).servers.find((s) => s.name === "logs")?.unavailable,
       "labs-off",
     );
   }),
@@ -447,7 +447,7 @@ it.effect("signs a switched-off server out, and says when signing out fails", ()
     const old = { server: McpServerName.make("old") };
     assert.include((yield* Effect.flip(service.gatewaySignInStart(old))).detail, "can't sign");
     yield* service.gatewaySignOut(old);
-    const listed = (yield* service.gatewayServers).servers.find((s) => s.name === "old");
+    const listed = (yield* service.gatewayServers({})).servers.find((s) => s.name === "old");
     assert.notStrictEqual(listed?.signIn, "signed-in");
 
     const failing = yield* toolsHarness(true, { signOutFails: true }).signIn;
@@ -483,7 +483,7 @@ it.effect("asks an agent's thread to sign in to a server it adds, and forgets on
     assert.deepStrictEqual(calls.serverChanged, ["added"]);
     // Added back, it starts signed out: no grant outlives its server.
     yield* service.saveServer({ threadId: undefined, name, config: added });
-    const readded = (yield* service.gatewayServers).servers.find((s) => s.name === "added");
+    const readded = (yield* service.gatewayServers({})).servers.find((s) => s.name === "added");
     assert.strictEqual(readded?.signIn, "signed-out");
   }),
 );
@@ -527,7 +527,7 @@ it.effect("removing a project server signs out only its unshared address", () =>
     yield* service.gatewaySignOut({ server: "old", removingFrom: project });
     yield* service.gatewaySignOut({ server: "old", removingFrom: null });
     assert.strictEqual(
-      (yield* service.gatewayServers).servers.find((s) => s.name === "old")?.signIn,
+      (yield* service.gatewayServers({})).servers.find((s) => s.name === "old")?.signIn,
       "signed-in",
     );
     yield* service.gatewaySignOut({ server: "private", removingFrom: project });
@@ -551,7 +551,7 @@ it.effect("keeps a sign-in a project's own server at the same address still uses
     yield* service.saveServer({ threadId: undefined, name, config: null });
     // Added back, the environment's server finds the project's grant still there.
     yield* service.saveServer({ threadId: undefined, name, config: shared });
-    const listed = (yield* service.gatewayServers).servers.find((s) => s.name === "shared");
+    const listed = (yield* service.gatewayServers({})).servers.find((s) => s.name === "shared");
     assert.strictEqual(listed?.signIn, "signed-in");
   }),
 );
@@ -581,7 +581,7 @@ it.effect(
         yield* service.gatewaySignInComplete({ server: name, callbackUrl });
         yield* service.saveServer({ threadId: undefined, name, config: null });
         yield* service.saveServer({ threadId: undefined, name, config: shared });
-        const listed = (yield* service.gatewayServers).servers.find((s) => s.name === "shared");
+        const listed = (yield* service.gatewayServers({})).servers.find((s) => s.name === "shared");
         assert.strictEqual(listed?.signIn, "signed-in");
       }).pipe(Effect.provideService(HostProcess.Environment, { SUPATERM_TEST_SHARED_URL: url }));
     }),
@@ -604,7 +604,7 @@ it.effect("keeps the sign-in when a server's address is saved as the variable na
           transport: { type: "http", url: "${SUPATERM_TEST_NAMED_URL}", headers: [] },
         },
       });
-      const listed = (yield* service.gatewayServers).servers.find((s) => s.name === "named");
+      const listed = (yield* service.gatewayServers({})).servers.find((s) => s.name === "named");
       assert.strictEqual(listed?.signIn, "signed-in");
     }).pipe(Effect.provideService(HostProcess.Environment, { SUPATERM_TEST_NAMED_URL: url }));
   }),
@@ -633,7 +633,7 @@ it.effect("signs out a grant a project's server at the same address can't use", 
     yield* service.gatewaySignInComplete({ server: name, callbackUrl });
     yield* service.saveServer({ threadId: undefined, name, config: null });
     yield* service.saveServer({ threadId: undefined, name, config: shared });
-    const listed = (yield* service.gatewayServers).servers.find((s) => s.name === "shared");
+    const listed = (yield* service.gatewayServers({})).servers.find((s) => s.name === "shared");
     assert.strictEqual(listed?.signIn, "signed-out");
   }),
 );
