@@ -134,10 +134,9 @@ export type InlineLinkState =
   | { readonly kind: "issue"; readonly state: IssueState | null };
 
 export function inlineLinkIcon(link: InlineLinkState): { icon: ContextChipIcon; accent?: string } {
-  const { open, merged, draft } = PULL_REQUEST_CHIP_PRESENTATIONS;
+  const { open, merged } = PULL_REQUEST_CHIP_PRESENTATIONS;
   if (link.kind === "pull-request") {
     if (!link.state) return { icon: open.icon };
-    if (link.state === "draft") return { icon: draft.icon };
     return PULL_REQUEST_CHIP_PRESENTATIONS[link.state];
   }
   const state = link.state;

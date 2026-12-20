@@ -144,7 +144,7 @@ export function useEnrichedLinkVariants(
     fileHrefs,
     fileEmbedLabel,
   ]);
-  const states = useInlineLinkStates(props.threadRef, urls, baseLinks);
+  const states = useInlineLinkStates(props.environmentId, urls, baseLinks);
   const links = useMemo(() => {
     if (states.size === 0) return baseLinks;
     const result = new Map(baseLinks);

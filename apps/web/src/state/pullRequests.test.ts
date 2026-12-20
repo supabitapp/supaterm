@@ -2,6 +2,7 @@ import { SourceControlProviderKind } from "@supaterm/contracts";
 import { it as effectIt } from "@effect/vitest";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import {
+  deriveSavedPullRequestSummaries,
   pullRequestPendingEditsAtom,
   type PullRequestAnswerHandlers,
 } from "@supaterm/client-runtime/state/pull-requests";
@@ -59,7 +60,6 @@ vi.mock("@supaterm/client-runtime/state/pull-requests", async (importOriginal) =
 });
 import { environmentProjects } from "./projects";
 import {
-  deriveSavedPullRequestSummaries,
   withObservedMergeability,
   newestPullRequestObservation,
   observedPullRequestSummary,
@@ -531,6 +531,17 @@ describe("pull request list answers across a reload", () => {
     expect(updated).not.toBe(unchanged);
     expect([...updated.summaries.values()][0]?.title).toBe("Improve widget v2");
 
+    const dismissed = deriveSavedPullRequestSummaries(
+      [
+        {
+          environmentId: local,
+          projectId,
+          pullRequests: [{ ...pullRequests[0]!, source: "stack-dismissed" }],
+        },
+      ],
+      updated,
+    );
+    expect(dismissed.summaries.size).toBe(0);
     const cleared = deriveSavedPullRequestSummaries(
       [{ environmentId: local, projectId, pullRequests: [] }],
       updated,

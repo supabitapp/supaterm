@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@supaterm/contracts";
+import type { EnvironmentId } from "@supaterm/contracts";
 
 export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;
@@ -81,7 +81,7 @@ export interface MarkdownSelectionMenuItem {
 }
 
 export interface SelectableMarkdownTextProps {
-  readonly threadRef?: ScopedThreadRef;
+  readonly environmentId?: EnvironmentId;
   readonly markdown: string;
   readonly userMessage?: boolean;
   readonly textStyle: NativeMarkdownTextStyle;

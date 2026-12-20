@@ -21,6 +21,8 @@ export {
   type ThreadPullRequestChain,
 } from "@supaterm/source-control-core/shared/threadPullRequests";
 
+export const UNDATED_PULL_REQUEST_UPDATED_AT = "1970-01-01T00:00:00.000Z";
+
 export const {
   normalizeThreadPullRequestKey,
   legacyThreadPullRequestKey,
