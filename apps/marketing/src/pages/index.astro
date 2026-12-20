@@ -1,7 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight, Check, EyeOff, iconSvgElements, Lock, LockOpen, Monitor, Smartphone } from "@supaterm/icons/nodes";
 import { SUPATERM_DARK_THEME_COLORS as theme } from "@supaterm/shared/themePalettes";
-import { getImage } from "astro:assets";
 // Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
 import desktopScreenshot from "../assets/app-desktop.webp";
 import CommandLine from "../components/CommandLine.astro";
@@ -26,13 +25,6 @@ const colors = {
   "--action-fg": theme.messageActionForeground,
   "--action-hover": theme.messageActionHover,
 };
-
-const screenshot = await getImage({
-  src: desktopScreenshot,
-  widths: [864, 1180, 1728, 2360],
-  format: "webp",
-  quality: 90,
-});
 ---
 
 <Layout colors={colors}>
@@ -112,29 +104,24 @@ const screenshot = await getImage({
         </div>
       </div>
 
-      <!-- The rise wrapper is separate so its animated transform does not override the preview tilt. -->
-      <div data-rise style="--d:520ms">
-        <div class="hero-preview">
-          <figure class="hero-screenshot-frame">
-            <picture>
-              <!-- Match the hidden mobile layout without requesting a screenshot. -->
-              <source
-                media="(max-width: 820px)"
-                srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-              />
-              <img
-                src={desktopScreenshot.src}
-                srcset={`${screenshot.srcSet.attribute}, ${desktopScreenshot.src} ${desktopScreenshot.width}w`}
-                sizes="(max-width: 960px) min(864px, calc(100vw - 20px)), min(1180px, calc(100vw - 60px))"
-                alt="Supaterm with an agent thread that opened a pull request, beside the diff of its latest turn"
-                width={desktopScreenshot.width}
-                height={desktopScreenshot.height}
-                loading="eager"
-                decoding="async"
-              />
-            </picture>
-          </figure>
-        </div>
+      <div class="hero-preview" data-rise style="--d:520ms">
+        <figure class="hero-screenshot-frame">
+          <picture>
+            <!-- Match the hidden mobile layout without requesting a screenshot. -->
+            <source
+              media="(max-width: 820px)"
+              srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            />
+            <img
+              src={desktopScreenshot.src}
+              alt="Supaterm with an agent thread that opened a pull request, beside the diff of its latest turn"
+              width={desktopScreenshot.width}
+              height={desktopScreenshot.height}
+              loading="eager"
+              decoding="async"
+            />
+          </picture>
+        </figure>
       </div>
 
       <p class="hero-note">
@@ -453,37 +440,21 @@ const screenshot = await getImage({
   :global(html:not([data-platform])) .dl-icon--apple { display: block; }
 
   .hero-preview {
-    max-width: 1180px;
-    margin: 0 auto;
-    transform: perspective(2000px) rotateX(2deg);
-    transition: transform 0.6s ease;
-  }
-
-  .hero-preview:hover {
-    transform: perspective(2000px) rotateX(0deg);
+    position: relative;
+    z-index: calc(var(--grain-layer) + 1);
   }
 
   .hero-screenshot-frame {
-    position: relative;
     overflow: hidden;
-    aspect-ratio: 2880 / 1800;
+    margin-inline: auto;
     border-radius: 14px;
     background: var(--sidebar);
     box-shadow: 0 28px 64px -28px rgba(0, 0, 0, 0.75);
   }
 
-  .hero-screenshot-frame picture {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
   .hero-screenshot-frame img {
-    width: calc(100% + 4px);
-    height: calc(100% + 4px);
-    margin: -2px;
-    object-fit: cover;
-    object-position: center top;
+    width: 100%;
+    height: auto;
   }
 
   .hero-note {
@@ -639,14 +610,8 @@ const screenshot = await getImage({
 
   /* ── Responsive ────────────────────────────────────────── */
   @media (max-width: 960px) {
-    .hero-preview {
-      width: min(860px, calc(100vw - 24px));
-      margin-left: 50%;
-      transform: translateX(-50%) perspective(1600px) rotateX(1.5deg);
-    }
-    .hero-preview:hover {
-      transform: translateX(-50%) perspective(1600px) rotateX(0deg);
-    }
+    .hero-preview { margin-inline: -20px; }
+    .hero-screenshot-frame { max-width: 860px; }
   }
 
   @media (max-width: 820px) {
