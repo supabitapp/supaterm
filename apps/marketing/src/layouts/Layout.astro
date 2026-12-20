@@ -6,7 +6,7 @@ import { Image } from "astro:assets";
 import appIcon from "../assets/app-icon.webp";
 import alloLatinUrl from "../assets/fonts/allo-latin.woff2?url";
 import "../styles/fonts.css";
-import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL, PREVIOUS_ICON_DESIGNER_URL } from "../lib/site";
+import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL, PREVIOUS_ICON_DESIGNER_URL, TAGLINE } from "../lib/site";
 
 interface Props {
   title?: string;
@@ -15,7 +15,7 @@ interface Props {
   colors?: Record<`--${string}`, string>;
 }
 
-const socialImageAlt = "Supaterm. Run your coding agents from any device.";
+const socialImageAlt = `Supaterm. ${TAGLINE.join(" ")}`;
 
 const {
   title = "Supaterm",

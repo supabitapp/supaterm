@@ -8,7 +8,7 @@ import Hardware from "../components/Hardware.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
-import { GITHUB_REPOSITORY_URL, TELEMETRY_DOCS_URL } from "../lib/site";
+import { GITHUB_REPOSITORY_URL, TAGLINE, TELEMETRY_DOCS_URL } from "../lib/site";
 
 const colors = {
   "--bg": theme.canvas,
@@ -47,14 +47,15 @@ const colors = {
     <div class="container hero-inner">
       <div class="hero-mark"><FloatingB state="thinking" intro dock /></div>
       <h1 class="hero-title display">
-        <span data-rise>Run your</span>{" "}
-        <span class="hero-agents" data-rise style="--d:90ms">coding agents</span><br />
-        <span data-rise style="--d:180ms">from any device.</span>
+        {TAGLINE.map((line, index) => (
+          <span data-rise style={{ "--d": `${index * 90}ms` }}>{line}</span>
+        ))}
       </h1>
 
       <div class="hero-sub" data-rise style="--d:300ms">
         <p>
-          Use Claude&nbsp;Code, Codex, Antigravity, OpenCode, Cursor, Grok, and Muse&nbsp;Code with your existing subscriptions.
+          An open-source agentic development environment for desktop, web, and mobile.
+          No&nbsp;signup. No&nbsp;telemetry.
         </p>
         <div class="hero-providers" aria-hidden="true">
           <img src="/harnesses/claude-ai-icon.svg" alt="" />
@@ -277,16 +278,14 @@ const colors = {
   }
 
   .hero-title {
-    font-size: min(10.5vw, clamp(56px, 6.2vw, 88px));
+    font-size: min(9.5vw, clamp(52px, 5.6vw, 80px));
     font-weight: 600;
     letter-spacing: -0.03em;
     padding-inline: 0.3em;
     margin-bottom: 22px;
   }
-  /* Inline boxes ignore transforms, so each rising line needs its own block. */
-  .hero-title span { display: inline-block; }
-
-  .hero-agents { color: var(--accent); }
+  .hero-title span { display: block; }
+  .hero-title span:last-child { color: var(--accent); }
 
   .hero-sub {
     text-wrap: balance;

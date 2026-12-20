@@ -1,3 +1,4 @@
+export const TAGLINE = ["Your coding agents.", "Your machines.", "Everywhere."];
 export const GITHUB_REPOSITORY_URL = "https://github.com/supabitapp/supaterm";
 export const TELEMETRY_DOCS_URL = `${GITHUB_REPOSITORY_URL}/blob/main/docs/user/telemetry.md`;
 export const IOS_APP_STORE_URL = "https://apps.apple.com/app/supaterm/id6823077549";
