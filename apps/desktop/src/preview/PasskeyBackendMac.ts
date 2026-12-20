@@ -1,3 +1,4 @@
+import type { CreateCredentialErrorResult, GetCredentialErrorResult } from "electron-webauthn";
 import { getPublicSuffix } from "tldts";
 
 import type { PasskeyBackend, PasskeyCeremonyContext } from "./PasskeyBackend.ts";
@@ -10,7 +11,7 @@ const isPublicSuffix = (domain: string) =>
   domain !== "localhost" && getPublicSuffix(domain, { allowPrivateDomains: true }) === domain;
 
 const nativeOptions = async (context: PasskeyCeremonyContext) => ({
-  webauthn: await import("electron-webauthn"),
+  webauthn: await import("electron-webauthn").catch(() => undefined),
   options: {
     signal: context.signal,
     currentOrigin: context.origin,
@@ -19,6 +20,14 @@ const nativeOptions = async (context: PasskeyCeremonyContext) => ({
     isPublicSuffix,
   },
 });
+
+const nativeFailure = (
+  result: CreateCredentialErrorResult | GetCredentialErrorResult,
+): PasskeyCeremonyResult =>
+  result.errorObject?.message ===
+  "electron-webauthn is only available on macOS. Install @electron-webauthn/macos on Darwin hosts."
+    ? { useBrowser: true }
+    : { success: false, error: result.error };
 
 const isBufferSource = (value: unknown): value is BufferSource =>
   value instanceof ArrayBuffer || ArrayBuffer.isView(value);
@@ -49,11 +58,12 @@ export const macPasskeyBackend: PasskeyBackend = {
       );
     if (!allowsEs256) return { success: false, error: "NotSupportedError" };
     const { webauthn, options } = await nativeOptions(context);
+    if (!webauthn) return { useBrowser: true };
     const result = await webauthn.createCredential(
       { ...publicKey, pubKeyCredParams: [{ type: "public-key", alg: ES256 }] },
       options,
     );
-    if (!result.success) return { success: false, error: result.error };
+    if (!result.success) return nativeFailure(result);
     const authData = authenticatorDataFromAttestation(
       Buffer.from(result.data.attestationObject, "base64url"),
     );
@@ -69,6 +79,7 @@ export const macPasskeyBackend: PasskeyBackend = {
   },
   get: async (publicKey, context): Promise<PasskeyCeremonyResult> => {
     const { webauthn, options } = await nativeOptions(context);
+    if (!webauthn) return { useBrowser: true };
     const credentials = publicKey.allowCredentials ?? [];
     if (!Array.isArray(credentials)) return { success: false, error: "TypeError" };
     const allowed = credentials
@@ -79,7 +90,7 @@ export const macPasskeyBackend: PasskeyBackend = {
       { ...publicKey, rpId: publicKey.rpId ?? new URL(context.origin).hostname },
       options,
     );
-    if (!result.success) return { success: false, error: result.error };
+    if (!result.success) return nativeFailure(result);
     if (allowed.length > 0 && !allowed.includes(result.data.credentialId)) {
       return { success: false, error: "NotAllowedError" };
     }

@@ -150,7 +150,7 @@ export const make = Effect.fn("PreviewPasskeys.make")(function* (
       }).pipe(Effect.catch((error) => Effect.logWarning(error.message, { cause: error.cause })));
     }).pipe(Effect.withSpan("desktop.previewPasskeys.configure")),
     installSessionHandlers: (session) => {
-      if (keychainAccessGroup === undefined || sessionsWithHandlers.has(session)) return;
+      if (sessionsWithHandlers.has(session)) return;
       sessionsWithHandlers.add(session);
       session.on("select-webauthn-account", (_event, details, callback) => {
         void chooseAccount(details).then(

@@ -76,7 +76,8 @@ it.effect.each([
       const on = vi.fn();
       service.installSessionHandlers({ on } as unknown as Session);
       assert.equal(configure.mock.calls.length, 0);
-      assert.equal(on.mock.calls.length, 0);
+      assert.equal(on.mock.calls.length, 1);
+      assert.equal(on.mock.calls[0]?.[0], "select-webauthn-account");
     }),
 );
 
@@ -217,6 +218,22 @@ describe("system passkeys", () => {
       assert.isFalse(service.touchIdMenuItem(page.guest)?.checked);
       detach();
       assert.isUndefined(service.touchIdMenuItem(page.guest));
+    }),
+  );
+
+  it.effect("uses the browser for both operations if the macOS module cannot load", () =>
+    Effect.gen(function* () {
+      native.__setMacosLoaderForTesting(async () => {
+        throw new Error("Native module unavailable");
+      });
+      const service = yield* bridge;
+      const page = makeGuest();
+      service.attachGuest(page.guest);
+      for (const channel of [PASSKEY_CREATE_CHANNEL, PASSKEY_GET_CHANNEL]) {
+        assert.deepStrictEqual(yield* page.call(channel, { challenge: new Uint8Array([1]) }), {
+          useBrowser: true,
+        });
+      }
     }),
   );
 
