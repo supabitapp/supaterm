@@ -4,6 +4,7 @@ export const INLINE_CONFIRM_TIMEOUT_MS = 5000;
 export type InlineConfirmSchedule = (ms: number, run: () => void) => () => void;
 
 export interface InlineConfirm<Key extends string> {
+  readonly arm: (key: Key, at: number) => void;
   readonly press: (key: Key, at: number) => boolean;
   readonly disarm: (key?: Key) => void;
   readonly attach: (key: Key) => () => () => void;
@@ -30,11 +31,16 @@ export function createInlineConfirm<Key extends string>(
     if (armed !== null && (key === undefined || key === armed)) set(null);
   };
 
+  const arm = (key: Key, at: number) => {
+    armedAt = at;
+    set(key);
+  };
+
   return {
+    arm,
     press: (key, at) => {
       if (armed !== key) {
-        armedAt = at;
-        set(key);
+        arm(key, at);
         return false;
       }
       if (at - armedAt < INLINE_CONFIRM_GUARD_MS) return false;
@@ -45,7 +51,13 @@ export function createInlineConfirm<Key extends string>(
     attach: (key) => {
       let attachment = attachments.get(key);
       if (attachment === undefined) {
-        attachment = () => () => disarm(key);
+        attachment = function attach() {
+          attachments.set(key, attach);
+          return () => {
+            attachments.delete(key);
+            disarm(key);
+          };
+        };
         attachments.set(key, attachment);
       }
       return attachment;

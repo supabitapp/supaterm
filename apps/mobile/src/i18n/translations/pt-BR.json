@@ -8209,8 +8209,6 @@
   "b0c86e4e8675d6f6": "Escreva um feedback sobre esta linha…",
   "66673ba251a6b2e3": "Excluir rascunho",
   "f0bfc2f4382b2a6c": "Excluir este rascunho?",
-  "06e55e9e27679d55": "Seus outros comentários de revisão serão mantidos.",
-  "dda0b75fc5854fda": "Excluir",
   "f286c9e7cc8566bc": "Os comentários salvos são privados até você enviar sua revisão.",
   "6abedddab8d0c2ae": "O branch mudou. Volte ao diff atual e selecione a linha novamente.",
   "52e32ff8e57a6026": "Reconecte para alterar os rótulos.",
@@ -8316,29 +8314,7 @@
     ". Atualize antes de mesclar."
   ],
   "ae986f9761174092": "Não foi possível concluir a ação de merge",
-  "7ee6245234479da9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Mesclar ", ["count"], " camada da pilha?"],
-        "other": ["Mesclar ", ["count"], " camadas da pilha?"]
-      }
-    ]
-  ],
-  "4d9d14fdf6313400": [
-    "Mesclar ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "a solicitação de alteração",
-        "mr": "o merge request",
-        "other": "o pull request"
-      }
-    ],
-    "?"
-  ],
+  "18bd73747fce5ed3": "Confirmar merge",
   "bea462493b01cdc4": "Ativar o merge automático?",
   "a8edc9a3b31cf829": "Remover da fila?",
   "9fa1f2b28f48c18f": "Desativar o merge automático?",
@@ -8432,6 +8408,7 @@
     "."
   ],
   "407cf5c07f44ac11": "Ativar merge automático",
+  "c511b4b91023f021": "Para confirmar, ative o botão antes de “Opções de merge”.",
   "cb1660ea32c16e1b": "Trabalhando…",
   "1dd41005f49e42f4": "Reconecte para mesclar",
   "1aa5cbd1d8ce8285": "Opções de merge",
@@ -8684,7 +8661,9 @@
   ],
   "e6b6d7c2d3ae4edf": ["Verificações, ", ["summary"]],
   "c61f219027f06384": "Corrigir verificações com falha",
+  "9598dc497c8111b2": "Confirmar aprovação",
   "abe99a26b344810d": "Aprovar workflows",
+  "8753fbb7c8234db2": "Revise primeiro as alterações nos fluxos de trabalho.",
   "b0476c8482e006fa": [
     [
       "count",
@@ -8694,19 +8673,6 @@
         "other": [["count"], " aguardando aprovação"]
       }
     ]
-  ],
-  "8b0e2886155800bd": [
-    "Permitir que os workflows ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "desta solicitação de alteração",
-        "mr": "deste merge request",
-        "other": "deste pull request"
-      }
-    ],
-    " sejam executados? Revise as alterações nos workflows primeiro."
   ],
   "45694dc925ebd69f": "Abrir verificações no provedor",
   "d1bc613329880d96": ["Branch, ", ["summary"]],

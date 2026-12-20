@@ -1,6 +1,6 @@
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
-import * as Dialog from "../../components/ui/Dialog";
+import { useInlineConfirm } from "../../lib/useInlineConfirm";
 import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -151,29 +151,34 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
         <Text className="text-sm text-danger-foreground">{store.error ?? detail.error}</Text>
       ) : null}
       {saved ? (
-        <Button
-          label={gt`Delete draft`}
-          onPress={() =>
-            Dialog.alert(gt`Delete this draft?`, gt`Your other review comments will be kept.`, [
-              {
-                text: gt`Cancel`,
-                style: "cancel",
-              },
-              {
-                text: gt`Delete`,
-                style: "destructive",
-                onPress: () => {
-                  store.update((draft) => ({
-                    ...draft,
-                    comments: draft.comments.filter((comment) => comment.id !== saved.id),
-                  }));
-                  navigation.goBack();
-                },
-              },
-            ])
-          }
+        <DeleteDraftButton
+          key={saved.id}
+          disabled={busy}
+          onDelete={() => {
+            store.update((draft) => ({
+              ...draft,
+              comments: draft.comments.filter((comment) => comment.id !== saved.id),
+            }));
+            navigation.goBack();
+          }}
         />
       ) : null}
     </PullRequestSheetContent>
+  );
+}
+
+function DeleteDraftButton(props: { readonly disabled: boolean; readonly onDelete: () => void }) {
+  const gt = useGT();
+  const confirm = useInlineConfirm<"delete">();
+  const { ref, onTouchStart, ...button } = confirm.bind("delete", props.onDelete);
+  return (
+    <View ref={ref} onTouchStart={onTouchStart} className="self-start">
+      <Button
+        disabled={props.disabled}
+        tone={confirm.armed ? "danger" : "secondary"}
+        label={confirm.armed ? gt`Delete this draft?` : gt`Delete draft`}
+        {...button}
+      />
+    </View>
   );
 }

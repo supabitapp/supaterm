@@ -9,6 +9,7 @@ import { PR_ROW_LAYOUT, PR_DISCLOSURE_ENTER, PR_ROW_EXIT } from "./pullRequestAn
 import { T, useGT, useMessages, plural, select, part } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { useInlineConfirm } from "../../lib/useInlineConfirm";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -126,6 +127,32 @@ export function PullRequestStatusMenu(props: RowProps) {
   );
 }
 
+function ApproveWorkflowsRow(props: { readonly count: number; readonly onApprove: () => void }) {
+  const gt = useGT();
+  const confirm = useInlineConfirm<"approve">();
+  const { ref, onTouchStart, ...approval } = confirm.bind("approve", props.onApprove);
+  return (
+    <View ref={ref} onTouchStart={onTouchStart}>
+      <PullRequestCardRow
+        title={confirm.armed ? gt`Confirm approval` : gt`Approve workflows`}
+        icon="checkmark"
+        detail={
+          confirm.armed
+            ? gt`Review the workflow changes first.`
+            : gt`${plural(
+                { count: props.count },
+                {
+                  one: part`${{ count: props.count }} waiting for approval`,
+                  other: part`${{ count: props.count }} waiting for approval`,
+                },
+              )}`
+        }
+        {...approval}
+      />
+    </View>
+  );
+}
+
 export function PullRequestChecksRow(props: RowProps) {
   const linked = parsePullRequestAnchor(props.params.navigationUrl)?.kind === "checks";
   const [expanded, setExpanded] = useState(linked);
@@ -162,30 +189,14 @@ export function PullRequestChecksRow(props: RowProps) {
             <PullRequestAgentRow {...props} task="feedback" title={gt`Fix failing checks`} />
           ) : null}
           {action.available("approve-workflows") ? (
-            <PullRequestCardRow
-              title={gt`Approve workflows`}
-              icon="checkmark"
-              detail={gt`${plural(
-                { count: props.pr.workflowApprovalsRequired ?? 0 },
-                {
-                  one: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
-                  other: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
-                },
-              )}`}
-              onPress={() =>
-                action.confirm(
-                  "approve-workflows",
-                  gt`Approve workflows`,
-                  gt`Allow this ${select(
-                    { term: changeRequestTermKind(definition.changeRequest) },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}'s workflows to run? Review the workflow changes first.`,
-                )
-              }
+            <ApproveWorkflowsRow
+              key={JSON.stringify([
+                pullRequestTarget(props.params),
+                props.pr.headSha,
+                props.pr.workflowApprovalsRequired,
+              ])}
+              count={props.pr.workflowApprovalsRequired ?? 0}
+              onApprove={() => void action.perform("approve-workflows")}
             />
           ) : null}
           {[...props.pr.checks]
