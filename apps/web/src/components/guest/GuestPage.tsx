@@ -16,8 +16,6 @@ import {
   type ProviderApprovalDecision,
   type RunId,
   type RuntimeRequestId,
-  type ThreadGuestMessage,
-  type ThreadGuestMessageStatus,
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -37,7 +35,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { getMessages, msg, T, useGT, useLocale, useMessages, type Msg } from "gt-react";
+import { getMessages, msg, T, useGT, useLocale, useMessages } from "gt-react";
 
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -163,10 +161,9 @@ async function fetchGuestHistoryPage(
   }
 }
 
-const STATUS_LABEL: Record<ThreadGuestMessageStatus, string | Msg> = {
+const STATUS_LABEL = {
   pending: msg("Waiting for approval"),
   sent: msg({ context: "message status" })`Sent`,
-  dismissed: msg("Not sent"),
 };
 
 /** Same column as the owner's timeline, so both views wrap text at the same width. */
@@ -572,16 +569,14 @@ const openExpandedImage = (preview: ExpandedImagePreview) => {
   if (src) openInNewTab(src);
 };
 
-/** A guest message that has not started: waiting for the owner or behind running work, or not sent. */
+/** A guest message that has not started: waiting for the owner or behind running work. */
 function UnplacedGuestMessage({
   shareId,
   message,
 }: {
   readonly shareId: GuestShareView["shareId"];
-  readonly message: ThreadGuestMessage;
+  readonly message: ReturnType<typeof unplacedGuestMessages>[number];
 }) {
-  // A dismissed message's files are deleted, so only their names remain.
-  const served = message.status !== "dismissed";
   const gt = useGT();
   const m = useMessages();
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
@@ -592,14 +587,14 @@ function UnplacedGuestMessage({
         className={cn(
           BUBBLE,
           guestBubbleClassName(message.status !== "sent"),
-          message.status === "dismissed" ? "text-muted-foreground" : "text-message-foreground",
+          "text-message-foreground",
         )}
       >
         <GuestMessageAttachments
           attachments={message.attachments ?? []}
-          imageUrl={(attachment) => (served ? url(attachment) : undefined)}
+          imageUrl={url}
           onOpenImage={(attachment) => openInNewTab(url(attachment))}
-          {...(served ? { fileHref: url } : {})}
+          fileHref={url}
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
