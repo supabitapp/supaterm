@@ -595,17 +595,23 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         const id = connectionRouteId(route.target);
         return (cooldowns.get(id) ?? 0n) <= now && (silent.routes.get(id)?.until ?? 0n) <= now;
       });
-    const results = yield* Effect.forEach(
-      better,
-      (route: ConnectionRoute) => driver.preflight(latest, route),
-      { concurrency: "unbounded" },
-    );
+    if (better.length === 0) return;
+    const results =
+      better.length === 1
+        ? [yield* driver.preflight(latest, better[0]!)]
+        : yield* Stream.fromIterable(better).pipe(
+            Stream.mapEffect((route) => driver.preflight(latest, route), {
+              concurrency: "unbounded",
+            }),
+            Stream.takeUntil((result) => typeof result !== "string"),
+            Stream.runCollect,
+          );
     yield* Ref.update(silentRoutes, (previous) => {
       if (previous.generation !== silent.generation) return previous;
       const routes = new Map(previous.routes);
-      for (const [position, route] of better.entries()) {
-        const id = connectionRouteId(route.target);
-        if (typeof results[position] !== "string") routes.delete(id);
+      for (const [position, result] of results.entries()) {
+        const id = connectionRouteId(better[position]!.target);
+        if (typeof result !== "string") routes.delete(id);
         else routes.set(id, backOffSilentRoute(previous.routes.get(id), now));
       }
       return { generation: previous.generation, routes };
@@ -1296,9 +1302,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         )
           yield* Ref.set(pendingProbe, "mobile-resume");
         if (probeEvent.signal._tag === "NetworkChanged" && probeEvent.signal.wasOffline) {
-          const back = networkChangePlan(routeKind);
-          deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(back.timeout);
-          raceEnd = undefined;
+          const now = yield* Clock.monotonicTimeNanos;
+          const back: ProbePlan =
+            raceEnd === undefined ? networkChangePlan(routeKind) : RELAY_LONG_RESUME_PROBE;
+          deadline = now + Duration.toNanosUnsafe(back.timeout);
+          if (back.racesUntil !== undefined)
+            raceEnd = now + Duration.toNanosUnsafe(back.racesUntil);
           // A host check from before the outage has spent its silence allowance offline.
           yield* stopSilentSocketCheck;
           silentSocket = undefined;

@@ -2122,7 +2122,13 @@ describe("EnvironmentSupervisor", () => {
 
   it.effect.each([
     { trigger: "an offline report", resume: false, answersAfter: "21 seconds", expected: 1 },
-    { trigger: "a resume while offline", resume: true, answersAfter: "31 seconds", expected: 1 },
+    { trigger: "a resume while offline", resume: true, answersAfter: "22 seconds", expected: 1 },
+    {
+      trigger: "a resume with a faster replacement",
+      resume: true,
+      answersAfter: "31 seconds",
+      expected: 2,
+    },
     { trigger: "an offline report", resume: false, answersAfter: "1 hour", expected: 2 },
   ] as const)(
     "a relay session rides out $trigger and keeps it once the network is back unless replaced",
@@ -2183,6 +2189,7 @@ describe("EnvironmentSupervisor", () => {
   it.effect.each([
     { resume: "short", deadline: 15_000 },
     { resume: "long", deadline: 3_000 },
+    { resume: "long while offline", deadline: 3_000 },
   ])("replaces a silent relay socket at the $resume resume deadline", ({ resume, deadline }) =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness({ awaitingReply: () => false });
@@ -2191,16 +2198,21 @@ describe("EnvironmentSupervisor", () => {
       }).pipe(Effect.provide(harness.dependencies));
 
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-      if (resume === "long") yield* harness.resumeAfterLongBackground();
+      if (resume === "long while offline") {
+        yield* harness.setNetworkStatus("offline");
+        yield* harness.resumeAfterLongBackground();
+        yield* TestClock.adjust("20 seconds");
+        yield* harness.setNetworkStatus("online");
+      } else if (resume === "long") yield* harness.resumeAfterLongBackground();
       else yield* harness.wake("application-resumed");
       yield* TestClock.adjust(deadline - 1);
       expect(yield* Ref.get(harness.sessionCount)).toBe(1);
 
       yield* TestClock.adjust(1);
-      yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "connected" && state.generation === 2,
-      );
+      expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+        phase: "connected",
+        generation: 2,
+      });
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
@@ -2323,6 +2335,42 @@ describe("EnvironmentSupervisor", () => {
         expect(yield* Ref.get(harness.sessionCount)).toBe(1);
         expect(yield* SubscriptionRef.get(harness.releaseCount)).toBe(0);
       }),
+  );
+
+  it.effect.each(["startup", "resume"] as const)(
+    "returns to LAN on %s without waiting for a slower backup route",
+    (trigger) =>
+      Effect.gen(function* () {
+        let lanAvailable = trigger === "startup";
+        const harness = yield* makeHarness({
+          checkRoute: (route) => {
+            if (route.target === TAILNET_TARGET)
+              return lanAvailable ? Effect.never : Effect.succeed("silent");
+            return Effect.succeed(
+              route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered",
+            );
+          },
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(
+          { ...LAN_ENTRY, alternateRoutes: [TAILNET_ROUTE, RELAY_ROUTE] },
+          {
+            initiallyDesired: true,
+            initialPreferredRouteId: trigger === "startup" ? Option.some("relay") : Option.none(),
+          },
+        ).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        if (trigger === "resume") {
+          lanAvailable = true;
+          yield* harness.wake("application-resumed");
+        }
+        yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 2,
+        );
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+          LAN_TARGET,
+        );
+      }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect.each([LAN_ROUTE, TAILNET_ROUTE])(
