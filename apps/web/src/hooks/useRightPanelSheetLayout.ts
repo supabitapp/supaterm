@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
+import { type ThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { useOwnerWindow } from "../lib/ownerWindow";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 
@@ -30,4 +31,29 @@ export function useRightPanelSheetLayout(): boolean {
     };
   };
   return useSyncExternalStore(subscribe, () => readSheetLayout(view), getServerSnapshot);
+}
+
+export function useRightPanelVisibility(
+  { isOpen, maximized }: ThreadRightPanelState,
+  sheetKey: string | null,
+  ownsPaneInput: boolean,
+) {
+  const revision = useRightPanelStore((state) =>
+    sheetKey ? (state.openRevisionByThreadKey[sheetKey] ?? 0) : 0,
+  );
+  const [sheet, setSheet] = useState({ key: sheetKey, revision, visible: false });
+  const visible =
+    isOpen &&
+    ownsPaneInput &&
+    sheetKey !== null &&
+    (maximized === true ||
+      (sheet.key === sheetKey && (sheet.visible || revision !== sheet.revision)));
+  if (
+    sheet.key !== sheetKey ||
+    sheet.visible !== visible ||
+    (!isOpen && sheet.revision !== revision)
+  ) {
+    setSheet({ key: sheetKey, revision, visible });
+  }
+  return isOpen && (sheetKey === null || maximized === true || visible);
 }

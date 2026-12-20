@@ -249,14 +249,16 @@ import {
 import { useChatPaneStore } from "../chatPanes/store";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
-import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
+import {
+  useRightPanelSheetLayout,
+  useRightPanelVisibility,
+} from "../hooks/useRightPanelSheetLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   withoutConversationSurfaces,
   selectThreadPanelPopoverOpen,
   selectThreadRightPanelState,
   type RightPanelSurface,
-  type ThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { useThreadDetailsOpen } from "../threadDetailsOpen";
@@ -616,31 +618,6 @@ function createPromptHistoryReader(input: {
 }
 
 const selectShellTitle = (shell: EnvironmentThreadShell | null) => shell?.title ?? null;
-
-function usePanelVisible(
-  { isOpen, maximized }: ThreadRightPanelState,
-  sheetKey: string | null,
-  ownsPaneInput: boolean,
-) {
-  const revision = useRightPanelStore((state) =>
-    sheetKey ? (state.openRevisionByThreadKey[sheetKey] ?? 0) : 0,
-  );
-  const [sheet, setSheet] = useState({ key: sheetKey, revision, visible: false });
-  const visible =
-    isOpen &&
-    ownsPaneInput &&
-    sheetKey !== null &&
-    (maximized === true ||
-      (sheet.key === sheetKey && (sheet.visible || revision !== sheet.revision)));
-  if (
-    sheet.key !== sheetKey ||
-    sheet.visible !== visible ||
-    (!isOpen && sheet.revision !== revision)
-  ) {
-    setSheet({ key: sheetKey, revision, visible });
-  }
-  return isOpen && (sheetKey === null || maximized === true || visible);
-}
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -1438,7 +1415,7 @@ export default function ChatView(props: ChatViewProps) {
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const rightPanelOpen = usePanelVisible(
+  const rightPanelOpen = useRightPanelVisibility(
     rightPanelState,
     splitPaneId !== null && prefersPlanSidebarSheet ? activeThreadKey : null,
     ownsPaneInput,

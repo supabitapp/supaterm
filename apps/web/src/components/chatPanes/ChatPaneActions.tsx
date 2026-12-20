@@ -19,7 +19,15 @@ import { useChatPaneStore } from "../../chatPanes/store";
 import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuGroup,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuShortcut,
+  MenuTrigger,
+} from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T, useGT } from "gt-react";
 
@@ -62,6 +70,7 @@ export function ChatPaneActions({
     <div
       className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
+      data-defer-pane-focus
     >
       <PaneFocusHint paneId={paneId} />
       <Menu>
@@ -92,30 +101,32 @@ export function ChatPaneActions({
             <T>Pane actions</T>
           </TooltipPopup>
         </Tooltip>
-        <MenuPopup align="end" side="bottom">
-          <MenuItem
-            disabled={scope?.canSplitRight === false}
-            onClick={() => openThreadPickerBeside("right")}
-          >
-            <ColumnsIcon />
-            <T>Split right</T>
-            {splitRightShortcut ? <MenuShortcut>{splitRightShortcut}</MenuShortcut> : null}
-          </MenuItem>
-          <MenuItem
-            disabled={scope?.canSplitDown === false}
-            onClick={() => openThreadPickerBeside("bottom")}
-          >
-            <RowsIcon />
-            <T>Split down</T>
-            {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
-          </MenuItem>
-          <MenuSeparator />
-          {panelMenu ? (
-            <>
-              {panelMenu}
-              <MenuSeparator />
-            </>
-          ) : null}
+        <MenuPopup align="end" side="bottom" data-defer-pane-focus>
+          <MenuGroup onClickCapture={() => useChatPaneStore.getState().focus(paneId)}>
+            <MenuItem
+              disabled={scope?.canSplitRight === false}
+              onClick={() => openThreadPickerBeside("right")}
+            >
+              <ColumnsIcon />
+              <T>Split right</T>
+              {splitRightShortcut ? <MenuShortcut>{splitRightShortcut}</MenuShortcut> : null}
+            </MenuItem>
+            <MenuItem
+              disabled={scope?.canSplitDown === false}
+              onClick={() => openThreadPickerBeside("bottom")}
+            >
+              <RowsIcon />
+              <T>Split down</T>
+              {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
+            </MenuItem>
+            <MenuSeparator />
+            {panelMenu ? (
+              <>
+                {panelMenu}
+                <MenuSeparator />
+              </>
+            ) : null}
+          </MenuGroup>
           <MenuItem onClick={() => useChatPaneStore.getState().closeOthers(paneId)}>
             <SquareIcon />
             <T>Close other panes</T>
@@ -133,7 +144,6 @@ export function ChatPaneActions({
           render={
             <Button
               aria-label={gt`Close pane`}
-              data-defer-pane-focus
               onMouseDown={(event) => event.preventDefault()}
               size="icon-sm"
               variant="ghost"
