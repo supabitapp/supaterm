@@ -32,7 +32,7 @@ export const WAKE_HEADER = {
 export const MISSION_CONTROL = {
   width: 1920,
   height: 824,
-  pitch: 9,
+  pitch: 6,
   centerX: 960,
   centerY: 412,
   vignette: 0.72,
@@ -43,8 +43,8 @@ export function missionControlSparkle() {
   const seconds = BOLT_STATES.thinking.seconds / 2;
   const count = Math.round(24 * seconds);
   const scale = MISSION_CONTROL.pitch / BOLT_GRID.pitch;
-  const width = 320;
-  const height = 512;
+  const width = 32 * MISSION_CONTROL.pitch;
+  const height = 56 * MISSION_CONTROL.pitch;
   const frames = Array.from({ length: count }, (_, i) =>
     drawBolt(BOLT_SHAPE, { name: "sparkle", t: i / (2 * count), amplitude: FLOATING_AMPLITUDE })
       .filter(({ glow }) => glow > 0.03)
