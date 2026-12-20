@@ -285,6 +285,7 @@ packageExtensions:
       expo-image: "*"
 
 patchedDependencies:
+  "@electron-webauthn/macos@1.3.1": patches/@electron-webauthn__macos@1.3.1.patch
   # Mobile's GB18030 TextDecoder polyfill imports these typings; their unused Node reference would
   # give the React Native program Node's globals.
   "@exodus/bytes@1.15.1": patches/@exodus__bytes@1.15.1.patch

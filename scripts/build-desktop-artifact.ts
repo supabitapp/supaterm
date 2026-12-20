@@ -1213,10 +1213,14 @@ export function resolveMergedStageDependencies(input: {
   readonly desktopDependencies: Record<string, string>;
   readonly arch: typeof BuildArch.Type;
   readonly fffNodeVersion: string;
-}) {
+  readonly electronWebAuthnMacosVersion?: string | undefined;
+}): Record<string, string> {
   return {
     ...selectCliRuntimeExternalDependencies(input.serverDependencies),
     ...input.desktopDependencies,
+    ...(input.platform === "mac" && input.electronWebAuthnMacosVersion
+      ? { "@electron-webauthn/macos": input.electronWebAuthnMacosVersion }
+      : {}),
     ...resolveFffNativeDependencies(input.platform, input.arch, input.fffNodeVersion),
   };
 }
@@ -3836,6 +3840,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
           platform: options.platform,
           serverDependencies: resolvedServerDependencies,
           desktopDependencies: desktopRuntimeDependencies,
+          electronWebAuthnMacosVersion: workspaceCatalog["@electron-webauthn/macos"],
           arch: options.arch,
           fffNodeVersion: serverPackageJson.dependencies["@ff-labs/fff-node"],
         });
