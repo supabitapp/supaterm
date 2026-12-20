@@ -1,6 +1,6 @@
 {
   "name": "@supaterm/web",
-  "version": "26.12.1",
+  "version": "26.12.2",
   "private": true,
   "type": "module",
   "scripts": {
