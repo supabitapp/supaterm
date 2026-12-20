@@ -49,8 +49,8 @@ export interface TurnItemSource {
 export interface TimelineRowSharedState {
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
-  /** Why a request's last answer did not go through, shown beside its buttons. */
-  approvalErrors?: ReadonlyMap<RuntimeRequestId, string> | undefined;
+  /** A viewer's own answers by request: null once sent, or why the last one did not go through. */
+  approvalAnswers?: ReadonlyMap<RuntimeRequestId, string | null> | undefined;
   canOperateThread: boolean;
   onRespondToApproval:
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)

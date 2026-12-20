@@ -40,8 +40,7 @@ const ignore = () => {};
 interface ReadOnlyTimelineApprovals {
   /** Keep the array's identity while its approvals are unchanged: every row reads it. */
   readonly pending: ReadonlyArray<PendingApproval>;
-  readonly respondingRequestIds: TimelineRowSharedState["respondingRequestIds"];
-  readonly errors: NonNullable<TimelineRowSharedState["approvalErrors"]>;
+  readonly answers: NonNullable<TimelineRowSharedState["approvalAnswers"]>;
   readonly onRespond: NonNullable<TimelineRowSharedState["onRespondToApproval"]>;
 }
 
@@ -164,8 +163,7 @@ export function ReadOnlyThreadTimeline(props: {
             ? {}
             : {
                 pendingApprovals: approvals.pending,
-                respondingRequestIds: approvals.respondingRequestIds,
-                approvalErrors: approvals.errors,
+                approvalAnswers: approvals.answers,
                 onRespondToApproval: approvals.onRespond,
                 canOperateThread: true,
               })}

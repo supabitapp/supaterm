@@ -418,28 +418,11 @@ function NameForm({
   );
 }
 
-/** The guest's answers to approvals. Every timeline row reads both fields, so they keep identity. */
-interface ApprovalAnswers {
-  /** Sent and not refused. An accepted one stays until the stream resolves its request. */
-  readonly respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
-  readonly errors: ReadonlyMap<RuntimeRequestId, string>;
-}
-
-const NO_APPROVAL_ANSWERS: ApprovalAnswers = { respondingRequestIds: [], errors: new Map() };
-
-/** Records an answer as sent, or as refused with `error`; a request is never both. */
-function approvalAnswered(
-  answers: ApprovalAnswers,
-  requestId: RuntimeRequestId,
-  error: string | null,
-): ApprovalAnswers {
-  const respondingRequestIds = answers.respondingRequestIds.filter((id) => id !== requestId);
-  const errors = new Map(answers.errors);
-  errors.delete(requestId);
-  return error === null
-    ? { respondingRequestIds: [...respondingRequestIds, requestId], errors }
-    : { respondingRequestIds, errors: errors.set(requestId, error) };
-}
+/**
+ * The guest's answers to approvals by request: null once sent, or why the host refused the last
+ * one. A sent answer stays until the stream resolves its request.
+ */
+const NO_APPROVAL_ANSWERS: ReadonlyMap<RuntimeRequestId, string | null> = new Map();
 
 /**
  * The owner's timeline with the guest's own messages and composer below it. It is read-only
@@ -465,15 +448,15 @@ function GuestThread({
   const respondToApproval = useStableCallback(
     async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
       if (decision !== "accept" && decision !== "decline") return;
-      setApprovalAnswers((current) => approvalAnswered(current, requestId, null));
+      const answered = (outcome: string | null) =>
+        setApprovalAnswers((current) => new Map(current).set(requestId, outcome));
+      answered(null);
       const failure = await postGuest(guestActionPath("respond", shareId), {
         shareId,
         requestId,
         decision,
       });
-      if (failure !== null) {
-        setApprovalAnswers((current) => approvalAnswered(current, requestId, failure));
-      }
+      if (failure !== null) answered(failure);
     },
   );
   const gt = useGT();
@@ -494,7 +477,7 @@ function GuestThread({
   const { question } = requests;
   const approvals =
     access === "send"
-      ? { pending: requests.approvals, ...approvalAnswers, onRespond: respondToApproval }
+      ? { pending: requests.approvals, answers: approvalAnswers, onRespond: respondToApproval }
       : undefined;
   return (
     <OwnerMessageAuthorContext
