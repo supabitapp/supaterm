@@ -35,6 +35,8 @@ const harness = (options: {
   readonly supatermCantSignIn?: boolean;
   /** Supaterm refused where the server sends its sign-in. */
   readonly untrusted?: boolean;
+  /** Fails the second Supaterm start attempt as untrusted to exercise retry overlap. */
+  readonly untrustedAfterFirst?: boolean;
   /** Settings no longer have the server the route was recorded for. */
   readonly removed?: boolean;
   /** The thread's session already reaches the server through the gateway. */
