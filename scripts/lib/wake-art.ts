@@ -14,6 +14,7 @@ interface WakeScene {
   readonly centerX: number;
   readonly centerY: number;
   readonly vignette: number;
+  readonly trail?: boolean;
 }
 
 const width = 3840;
@@ -28,22 +29,28 @@ export const WAKE_HEADER = {
   vignette: 0.72,
 } satisfies WakeScene;
 
-export function wakePulse(artworkWidth: number) {
-  const { motion, seconds } = BOLT_STATES.thinking;
+export const MISSION_CONTROL = {
+  width: 1920,
+  height: 824,
+  pitch: 9,
+  centerX: 960,
+  centerY: 412,
+  vignette: 0.72,
+  trail: false,
+} satisfies WakeScene;
+
+export function missionControlSparkle() {
+  const seconds = BOLT_STATES.thinking.seconds / 2;
   const count = Math.round(24 * seconds);
-  const scene = WAKE_HEADER;
-  const ratio = artworkWidth / scene.width;
-  const scale = (ratio * scene.pitch) / BOLT_GRID.pitch;
+  const scale = MISSION_CONTROL.pitch / BOLT_GRID.pitch;
   const width = 320;
   const height = 512;
-  const centerX = width / 2 + (scene.centerX - scene.width / 2) * ratio;
-  const centerY = height / 2 + (scene.centerY - scene.height / 2) * ratio;
   const frames = Array.from({ length: count }, (_, i) =>
-    drawBolt(BOLT_SHAPE, { name: motion, t: i / count, amplitude: FLOATING_AMPLITUDE })
+    drawBolt(BOLT_SHAPE, { name: "sparkle", t: i / (2 * count), amplitude: FLOATING_AMPLITUDE })
       .filter(({ glow }) => glow > 0.03)
       .map(({ x, y, size, glow }) => [
-        Math.round(centerX + (x - 500) * scale),
-        Math.round(centerY + (y - 500) * scale),
+        Math.round(width / 2 + (x - 500) * scale),
+        Math.round(height / 2 + (y - 500) * scale),
         Math.round(size * scale),
         Math.round(255 * Math.min(1, glow * 1.7)),
       ]),
@@ -145,6 +152,7 @@ export const paintWake = (page: Page, scene: WakeScene, channel: Channel) =>
         for (let col = first; col < line.length; col++) {
           if (line[col] === "#") pixels.push({ x: x + (col - first) * pitch, y });
         }
+        if (scene.trail === false) continue;
         const strength = trail();
         const length = (0.3 + 0.7 * trail()) * (82 - Math.abs(offset) * 1.18);
         const streak = [-13, -5, 2, 11, 18].includes(offset);

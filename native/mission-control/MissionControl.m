@@ -69,7 +69,7 @@ static CAKeyframeAnimation *loadPulse(NSString *path) {
     self.pulse = [CALayer layer];
     self.pulse.contents = pulseAnimation.values.firstObject;
     [self.layer addSublayer:self.pulse];
-    [self.pulse addAnimation:pulseAnimation forKey:@"strike"];
+    [self.pulse addAnimation:pulseAnimation forKey:@"sparkle"];
     self.needsLayout = YES;
 }
 

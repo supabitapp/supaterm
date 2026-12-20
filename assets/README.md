@@ -21,7 +21,7 @@ Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newe
 
 [Wake](../packages/brand/art/app-store-header.png) is the 3840 × 1646 PNG for the App Store product page. Import it as `@supaterm/brand/app-store-header.png`. The full bolt and its background share an 18 px grid.
 
-Run `vp run app-store-header:export` from the repository root to regenerate the PNG. The [renderer](../scripts/export-app-store-header.ts) uses the brand package's bolt and icon palette and requires Playwright's Chromium headless shell. The icon export leaves this header alone.
+Run `vp run app-store-header:export` from the repository root to regenerate the header and the [Mission Control background](../packages/brand/art/mission-control.png). The latter centers the bolt on the grid and omits the trail. The [renderer](../scripts/export-app-store-header.ts) uses the brand package's bolt and icon palette and requires Playwright's Chromium headless shell. The icon export leaves this header alone.
 
 The macOS disk image window paints the same scene, recolored per channel, into `apps/desktop/resources/dmg/dmg-background-{latest,nightly}@2x.png`. Run `vp run dmg-backgrounds:export` after changing the [shared renderer](../scripts/lib/wake-art.ts) or the [window art](../scripts/export-dmg-backgrounds.ts).
 
