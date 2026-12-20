@@ -33,7 +33,9 @@ import Layout from "../layouts/Layout.astro";
 
 <style>
   .not-found {
-    --dot-size: clamp(2.5px, 0.25vw, 3.5px);
+    --mark-height: clamp(200px, 22vw, 280px);
+    --dot-size: calc(var(--mark-height) / 80);
+    --grid-fade: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -51,8 +53,8 @@ import Layout from "../layouts/Layout.astro";
   .not-found-mark {
     display: grid;
     place-content: center;
-    height: clamp(200px, 22vw, 280px);
-    margin: 0 auto 32px;
+    height: var(--mark-height);
+    margin-bottom: 32px;
   }
 
   .not-found-title {

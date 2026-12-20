@@ -1,10 +1,10 @@
 ---
-import { BOLT_GRID, drawBolt } from "@supaterm/brand/bolt";
+import { drawBolt } from "@supaterm/brand/bolt";
 import type { BOLT_STATES } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 import { boltSvgParts } from "@supaterm/brand/svg";
 
-import { BOLT_FILL, BOLT_SCALE } from "../lib/floatingB";
+import { BOLT_FILL, BOLT_SCALE, MARK_DOTS } from "../lib/floatingB";
 
 interface Props {
   readonly state: keyof typeof BOLT_STATES;
@@ -17,7 +17,6 @@ interface Props {
 }
 
 const { state, loops, intro = false, dock = false } = Astro.props;
-const dotFill = BOLT_FILL * BOLT_GRID.square / BOLT_GRID.height;
 // B at rest, drawn with the page: what shows before the live B takes over, or instead of it.
 const still = boltSvgParts(drawBolt(), state === "error" ? ERROR : { ...GOLD, glow: null });
 const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ? `<defs>${still.defs}</defs>` : ""}<g transform="translate(500 500) scale(${BOLT_SCALE}) translate(-500 -500)">${still.body}</g></svg>`;
@@ -35,7 +34,7 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
     </script>
   )
 }
-<div class="floating-b" data-state={state} data-loops={loops} data-dock={dock || undefined} data-intro={intro || undefined} style={{ "--bolt-fill": BOLT_FILL, "--dot-fill": dotFill }} role="img" aria-label="Supaterm">
+<div class="floating-b" data-state={state} data-loops={loops} data-dock={dock || undefined} data-intro={intro || undefined} style={{ "--bolt-fill": BOLT_FILL, "--mark-dots": MARK_DOTS }} role="img" aria-label="Supaterm">
   <div class="fb-still" set:html={stillSvg} />
   <canvas class="fb-aura"></canvas>
   <canvas class="fb-b"></canvas>
@@ -67,7 +66,7 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
      room, bobbing together. The aura is screened onto the page so it lights the background and
      its grid rather than sitting on top as a disc. */
   .floating-b {
-    --mark-size: calc(var(--dot-size) / var(--dot-fill));
+    --mark-size: calc(var(--dot-size) * var(--mark-dots));
     position: relative;
     width: var(--mark-size);
     aspect-ratio: 1;
