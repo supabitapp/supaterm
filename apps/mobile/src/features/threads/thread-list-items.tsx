@@ -392,13 +392,14 @@ function ThreadListSection(props: {
       {props.icon}
       <Text
         className={cn(
-          "flex-1 text-xs font-supaterm-medium",
+          "shrink text-xs font-supaterm-medium",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
         )}
         numberOfLines={1}
       >
         {props.label}
       </Text>
+      <View className={cn("h-px flex-1", sidebarPane ? "bg-drawer-border/55" : "bg-separator")} />
       {props.count === undefined ? null : (
         <Text
           className={cn(
