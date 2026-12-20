@@ -1938,9 +1938,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
             });
           }}
         >
-          {faviconHost && hasText && !isPullRequestAutolink ? (
+          {faviconHost && hasText && (!isPullRequestAutolink || pullRequestPreviewTarget) ? (
             <MarkdownExternalLinkContent
-              host={faviconHost}
+              host={isPullRequestAutolink ? null : faviconHost}
+              pullRequest={pullRequestPreviewTarget}
               plainText={referenceLabel ?? writtenText}
             >
               {linkChildren}

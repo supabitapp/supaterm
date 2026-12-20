@@ -243,10 +243,10 @@ function pullRequestContextNumber(comment: ReviewCommentPresentation): number | 
   return legacyNumber === undefined ? null : Number(legacyNumber);
 }
 
-export type PullRequestContextDisplayState = "open" | "draft" | "merged" | "closed";
+type PullRequestContextDisplayState = "open" | "draft" | "merged" | "closed";
 
-export function pullRequestContextDisplayState(
-  comment: ReviewCommentPresentation,
+function pullRequestContextDisplayState(
+  comment: Pick<ReviewCommentPresentation, "pullRequest">,
 ): PullRequestContextDisplayState | null {
   const pullRequest = comment.pullRequest;
   if (pullRequest === undefined) return null;
@@ -254,7 +254,7 @@ export function pullRequestContextDisplayState(
 }
 
 export function pullRequestContextKindLabel(
-  comment: ReviewCommentPresentation,
+  comment: Pick<ReviewCommentPresentation, "pullRequest">,
   resolve?: MessageResolver,
 ): string {
   const url = comment.pullRequest?.url;

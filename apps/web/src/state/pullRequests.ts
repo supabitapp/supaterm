@@ -11,6 +11,7 @@ import {
   applyPullRequestSummaryEdits,
   acceptsObservedMergeability,
   comparePullRequestSummaries,
+  inlinePullRequestState,
   createLinkedPullRequestSummaryAtomFamily,
   newestPullRequestSummary,
   createPullRequestEnvironmentAtoms,
@@ -33,6 +34,7 @@ import {
   type PullRequestFilterOptionsInput,
   type PullRequestListStatsInput,
   type PullRequestDetail,
+  type PullRequestPreview,
   type PullRequestListEntry,
   type PullRequestRef,
   type PullRequestSummary,
@@ -499,8 +501,23 @@ export function subscribePullRequestFilesViewedAnswers(
   };
 }
 
+const observedPreviewAtom = Atom.family((key: string) =>
+  Atom.make<PullRequestPreview | null>(null).pipe(
+    Atom.setIdleTTL(5 * 60_000),
+    Atom.withLabel(`web-pull-requests:observed-preview:${key}`),
+  ),
+);
+
 // Answers are stamped on arrival: older servers leave no other ordering for same-dated reads.
 export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connectionAtomRuntime, {
+  preview: ({ environmentId, input }, preview, registry) =>
+    Effect.sync(() => {
+      registry.update(
+        observedPreviewAtom(checkoutObservationKey(registry, environmentId, input)),
+        (previous) =>
+          previous && comparePullRequestSummaries(previous, preview) < 0 ? previous : preview,
+      );
+    }),
   acceptedEdit: ({ environmentId, input }, edit, registry) =>
     Effect.map(Clock.currentTimeMillis, (observedAt) => {
       const reference = pullRequestObservationReference(
@@ -822,6 +839,28 @@ export function useSharedPullRequestSummary(
     sharedPullRequestSummaryAtom(environmentId, reference, options.restoreDetail),
   );
 }
+
+export type InlinePullRequestTarget = EnvironmentQueryTarget<PullRequestRef>;
+
+const inlinePullRequestStateAtom = Atom.family(
+  ({ environmentId, input }: InlinePullRequestTarget) =>
+    Atom.make((get) => {
+      const summary = get(sharedPullRequestSummaryAtom(environmentId, input));
+      const reference = pullRequestObservationReference(
+        input,
+        projectRepositoryIdentity(get, environmentId, input),
+      );
+      const preview = get(observedPreviewAtom(pullRequestSummaryKey(environmentId, reference)));
+      return inlinePullRequestState(summary, preview);
+    }),
+);
+
+const emptyInlinePullRequestState = Atom.make(null);
+
+export function useInlinePullRequestState(target: InlinePullRequestTarget | null) {
+  return useAtomValue(target ? inlinePullRequestStateAtom(target) : emptyInlinePullRequestState);
+}
+
 type LinkedPullRequestIdentity = Pick<ThreadPullRequestLink, "host" | "repository" | "number">;
 
 export function linkedThreadPullRequestReference(

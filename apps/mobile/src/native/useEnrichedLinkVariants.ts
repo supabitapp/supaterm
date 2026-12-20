@@ -10,6 +10,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
+import { useInlinePullRequestStates } from "../state/pull-request-observations";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
@@ -30,6 +31,7 @@ function chipCustomization(
   if (!chip) return undefined;
   return {
     label: chip.label,
+    pullRequestUrl: chip.pullRequestUrl,
     icon: contextChipIconSource(chip.icon),
     chip: { accent: chip.accent, tintsIcon: chip.icon.kind === "chip" },
   };
@@ -108,7 +110,7 @@ export function useEnrichedLinkVariants(
   const { linkCustomization, repositoryIdentity, skills, textStyle, fileEmbedLabel } = props;
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
-  const links = useMemo(() => {
+  const baseLinks = useMemo(() => {
     const byUrl = new Map<string, MarkdownLinkCustomization>();
     for (const url of urls) {
       if (byUrl.has(url)) continue;
@@ -138,6 +140,26 @@ export function useEnrichedLinkVariants(
     fileHrefs,
     fileEmbedLabel,
   ]);
+  const states = useInlinePullRequestStates(props.threadRef, baseLinks);
+  const links = useMemo(() => {
+    if (states.size === 0) return baseLinks;
+    const result = new Map(baseLinks);
+    for (const [url, state] of states) {
+      const link = baseLinks.get(url);
+      const { icon, accent } = contextChipPresentation("pull-request", {
+        pullRequest: { state },
+      });
+      if (!link || !icon) continue;
+      result.set(url, {
+        ...link,
+        icon: CONTEXT_CHIP_ICON_SOURCES[icon],
+        ...(link.chip
+          ? { chip: { accent, tintsIcon: true } }
+          : { iconTintColor: contextChipAccent(accent, theme, textStyle.color) }),
+      });
+    }
+    return result;
+  }, [baseLinks, states, theme, textStyle.color]);
   const chipForegrounds = useMemo(
     () =>
       new Map(

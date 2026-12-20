@@ -4,6 +4,9 @@ import { Children, memo, useState, type ReactNode } from "react";
 
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
+import { useMessages } from "gt-react";
+import { type InlinePullRequestTarget, useInlinePullRequestState } from "../../state/pullRequests";
+import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
 import { sourceControlIcon } from "../../sourceControlPresentation";
 
@@ -66,21 +69,48 @@ function breakableExternalLinkText(text: string): ReactNode[] {
   );
 }
 
+function MarkdownPullRequestIcon({
+  target,
+  host,
+}: {
+  target: InlinePullRequestTarget;
+  host: string | null;
+}) {
+  const state = useInlinePullRequestState(target);
+  const messages = useMessages();
+  if (!state) return host ? <MarkdownLinkFavicon host={host} /> : null;
+  const { Icon, toneClassName, label } = PULL_REQUEST_STATE_PRESENTATION[state];
+  return (
+    <Icon
+      role="img"
+      aria-label={messages(label)}
+      className={cn("me-1 inline-block size-4 align-text-bottom", toneClassName)}
+    />
+  );
+}
+
 export function MarkdownExternalLinkContent({
   host,
+  pullRequest,
   plainText,
   children,
 }: {
-  host: string;
+  host: string | null;
+  pullRequest: InlinePullRequestTarget | null;
   plainText: string | null;
   children: ReactNode;
 }) {
+  const icon = pullRequest ? (
+    <MarkdownPullRequestIcon target={pullRequest} host={host} />
+  ) : host ? (
+    <MarkdownLinkFavicon host={host} />
+  ) : null;
   if (plainText) {
     const leadingLength = leadingExternalLinkTextLength(plainText);
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} />
+          {icon}
           {plainText.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(plainText.slice(leadingLength))}
@@ -96,7 +126,7 @@ export function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} />
+          {icon}
           {firstChild.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(firstChild.slice(leadingLength))}
@@ -108,7 +138,7 @@ export function MarkdownExternalLinkContent({
   return (
     <>
       <span className="[overflow-wrap:anywhere]">
-        <MarkdownLinkFavicon host={host} />
+        {icon}
         {firstChild}
       </span>
       {childNodes.slice(1)}

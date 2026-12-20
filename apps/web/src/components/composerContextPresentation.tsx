@@ -35,7 +35,6 @@ import {
   fileContextReference,
   imageContextReference,
   isPullRequestSummaryContext,
-  pullRequestContextDisplayState,
   pullRequestContextKindLabel,
   previewAnnotationContextId,
   previewAnnotationContextLabel,
@@ -65,7 +64,6 @@ import {
   ContextChipShell,
   FileChip,
   ImageChipButton,
-  PULL_REQUEST_CHIP_KINDS,
   PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
@@ -349,7 +347,7 @@ function FileContextChip(props: {
   );
 }
 
-function PullRequestContextChip(props: { record: ReviewCommentContext; kind: ContextChipKind }) {
+function PullRequestContextChip(props: { record: ReviewCommentContext }) {
   const actions = use(ComposerContextActionsContext);
   const messages = useMessages();
   const metadata = props.record.pullRequest;
@@ -360,8 +358,6 @@ function PullRequestContextChip(props: { record: ReviewCommentContext; kind: Con
       environmentId={actions.environmentId}
       projectId={actions.projectId}
       label={reviewCommentContextLabel(props.record, messages)}
-      kindLabel={pullRequestContextKindLabel(props.record, messages)}
-      kind={props.kind}
       onOpen={actions.openPullRequest}
     />
   );
@@ -603,21 +599,15 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
           return <UnresolvedContextChip label={context.label} />;
         }
         const isPullRequest = isPullRequestSummaryContext(entry.record);
-        const pullRequestState = pullRequestContextDisplayState(entry.record) ?? "unknown";
         if (isPullRequest && entry.record.pullRequest !== undefined) {
-          return (
-            <PullRequestContextChip
-              record={entry.record}
-              kind={PULL_REQUEST_CHIP_KINDS[pullRequestState]}
-            />
-          );
+          return <PullRequestContextChip record={entry.record} />;
         }
         return (
           <ReviewCommentContextChip
             record={entry.record}
             isPullRequest={isPullRequest}
             detailsMode={definition.capabilities.details}
-            kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
+            kind={isPullRequest ? "pull-request" : "review-comment"}
           />
         );
       },

@@ -485,7 +485,9 @@ function samePullRequest(reader: PullRequestRef, acted: PullRequestRef) {
   );
 }
 
-type PullRequestStatusOrder = Pick<PullRequestSummary, "state" | "updatedAt" | "observedAt">;
+type PullRequestStatusOrder = Pick<PullRequestSummary, "state" | "observedAt"> & {
+  readonly updatedAt?: string | null | undefined;
+};
 
 /** Positive when `incoming` is the newer answer: merged is final, then the host's date, then arrival. */
 export function comparePullRequestSummaries(
@@ -494,10 +496,26 @@ export function comparePullRequestSummaries(
 ): number {
   const merged = Number(incoming.state === "merged") - Number(current.state === "merged");
   if (merged !== 0) return merged;
-  const updated = Date.parse(incoming.updatedAt) - Date.parse(current.updatedAt);
+  const updated =
+    (incoming.updatedAt ? Date.parse(incoming.updatedAt) : 0) -
+    (current.updatedAt ? Date.parse(current.updatedAt) : 0);
   if (updated !== 0) return updated;
   if (current.observedAt === undefined && incoming.observedAt === undefined) return 0;
   return (incoming.observedAt ?? -Infinity) - (current.observedAt ?? -Infinity);
+}
+
+type InlinePullRequest = PullRequestStatusOrder & Pick<PullRequestSummary, "isDraft">;
+
+export function inlinePullRequestState(
+  saved: InlinePullRequest | null | undefined,
+  observed: InlinePullRequest | null | undefined,
+): PullRequestState | "draft" | null {
+  const latest =
+    saved && observed && comparePullRequestSummaries(saved, observed) >= 0
+      ? observed
+      : (saved ?? observed);
+  if (!latest) return null;
+  return latest.state === "open" && (latest.isDraft ?? saved?.isDraft) ? "draft" : latest.state;
 }
 
 export function newestPullRequestSummary(
@@ -527,12 +545,7 @@ export function reconcileThreadPullRequestSnapshots(
     const snapshot = link.snapshot;
     const answer = observed(link);
     if (snapshot === null || answer === undefined) return link;
-    // Undated snapshots still count, so a saved merged state is never replaced by an open one.
-    const saved = {
-      state: snapshot.state,
-      updatedAt: snapshot.updatedAt ?? "1970-01-01T00:00:00.000Z",
-    };
-    if (comparePullRequestSummaries(saved, answer) < 0) return link;
+    if (comparePullRequestSummaries(snapshot, answer) < 0) return link;
     const isDraft = answer.isDraft ?? snapshot.isDraft;
     if (
       answer.state === snapshot.state &&
@@ -1450,6 +1463,7 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
 export interface PullRequestAnswerHandlers {
   readonly list?: QueryAnswerHandler<PullRequestListInput, PullRequestListResult>;
   readonly listStats?: QueryAnswerHandler<PullRequestListStatsInput, PullRequestListStatsResult>;
+  readonly preview?: QueryAnswerHandler<PullRequestRef, PullRequestPreview>;
   readonly detail?: QueryAnswerHandler<PullRequestRef, PullRequestDetail>;
   readonly filesViewed?: QueryAnswerHandler<PullRequestRef, PullRequestFilesViewedResult>;
   readonly checks?: QueryAnswerHandler<PullRequestRef, PullRequestChecks | null>;
@@ -1686,6 +1700,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
           label,
           persistence: previewPersistence,
           tag: WS_METHODS.pullRequestsPreview,
+          ...(onAnswer.preview === undefined ? {} : { onAnswer: onAnswer.preview }),
           execute: (input) => routedRequest(WS_METHODS.pullRequestsPreview, input),
           staleTimeMs: 60_000,
           refreshTrigger: refRefreshTrigger,

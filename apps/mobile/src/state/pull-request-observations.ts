@@ -2,13 +2,22 @@ import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import {
   comparePullRequestSummaries,
+  inlinePullRequestState,
   reconcileThreadPullRequestSnapshots,
   type ObservedPullRequestStatus,
 } from "@supaterm/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@supaterm/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  PullRequestSummary,
+  ScopedThreadRef,
+  ThreadPullRequestLink,
+} from "@supaterm/contracts";
+import { useMemo } from "react";
+import * as Equal from "effect/Equal";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { environmentThreadShells } from "./threads";
 import { rememberBounded } from "./thread-pr-presentation";
 
 const MAX_OBSERVATIONS = 500;
@@ -18,10 +27,13 @@ const pullRequestObservationsAtom = Atom.make<ReadonlyMap<string, ObservedPullRe
   new Map(),
 ).pipe(Atom.keepAlive, Atom.withLabel("mobile:pull-request-observations"));
 
+const observationKeyFor = (environmentId: EnvironmentId, key: string) =>
+  JSON.stringify([environmentId, key]);
+
 const observationKey = (
   environmentId: EnvironmentId,
   link: Pick<ThreadPullRequestLink, "host" | "repository" | "number">,
-) => JSON.stringify([environmentId, threadPullRequestKeyOf(link)]);
+) => observationKeyFor(environmentId, threadPullRequestKeyOf(link));
 
 /** Records a host answer so linked rows, counts and badges show it over an older saved link. */
 export function observePullRequestSummary(
@@ -55,4 +67,48 @@ export function useReconciledThreadPullRequests(
           observations.get(observationKey(environmentId, link)),
         ),
   );
+}
+
+type InlineState = PullRequestSummary["state"] | "draft";
+const emptyStates: ReadonlyMap<string, InlineState> = new Map();
+const emptyStatesAtom = Atom.make(emptyStates);
+
+const inlinePullRequestStates = Atom.family(
+  ({
+    ref,
+    targets,
+  }: {
+    readonly ref: ScopedThreadRef;
+    readonly targets: ReadonlyArray<readonly [string, string]>;
+  }) =>
+    Atom.make((get) => {
+      const links = get(environmentThreadShells.quietThreadShellAtom(ref))?.pullRequests ?? [];
+      const observed = get(pullRequestObservationsAtom);
+      const states = new Map<string, InlineState>();
+      for (const [url, key] of targets) {
+        const snapshot = links.find((link) => threadPullRequestKeyOf(link) === key)?.snapshot;
+        const answer = observed.get(observationKeyFor(ref.environmentId, key));
+        const state = inlinePullRequestState(snapshot, answer);
+        if (state) states.set(url, state);
+      }
+      return states.size ? states : emptyStates;
+    }).pipe(Atom.withEquality(Equal.equals), Atom.withLabel("mobile:inline-pull-request-states")),
+);
+
+export function useInlinePullRequestStates(
+  ref: ScopedThreadRef | undefined,
+  links: ReadonlyMap<string, { readonly pullRequestUrl?: string }>,
+) {
+  const states = useMemo(() => {
+    if (!ref || !links.size) return emptyStatesAtom;
+    const targets: Array<readonly [string, string]> = [];
+    for (const [url, link] of links) {
+      const href = link.pullRequestUrl ?? url;
+      if (!/^https?:\/\//i.test(href)) continue;
+      const parsed = sourceControlClients.parseChangeRequestUrl(href)?.link;
+      if (parsed) targets.push([url, threadPullRequestKeyOf(parsed)]);
+    }
+    return targets.length ? inlinePullRequestStates({ ref, targets }) : emptyStatesAtom;
+  }, [ref, links]);
+  return useAtomValue(states);
 }

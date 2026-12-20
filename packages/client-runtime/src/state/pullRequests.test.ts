@@ -5,11 +5,23 @@ import {
   advanceScopedPullRequestRefreshState,
   appendPullRequestRefreshLog,
   EMPTY_PULL_REQUEST_REFRESH_LOG,
+  inlinePullRequestState,
   pullRequestRefreshMatchesList,
   pullRequestRefreshMatchesListStats,
   pullRequestRefreshMatchesRef,
   pullRequestRefreshMatchesStack,
 } from "./pullRequests.ts";
+
+it("keeps inline PR links current across sparse reads, reopening and late answers after a merge", () => {
+  const draft = { state: "open", isDraft: true, updatedAt: null } as const;
+  const closed = { state: "closed", updatedAt: "2026-09-01T00:00:00Z" } as const;
+  const reopened = { state: "open", isDraft: false, updatedAt: "2026-09-02T00:00:00Z" } as const;
+  expect(inlinePullRequestState(null, null)).toBeNull();
+  expect(inlinePullRequestState(draft, { state: "open" })).toBe("draft");
+  expect(inlinePullRequestState(draft, closed)).toBe("closed");
+  expect(inlinePullRequestState(closed, reopened)).toBe("open");
+  expect(inlinePullRequestState({ state: "merged", updatedAt: null }, reopened)).toBe("merged");
+});
 
 it("filters scoped pull request refresh events, handles reconnect gaps, and survives ring wraparound", () => {
   const p1 = ProjectId.make("project-1");
