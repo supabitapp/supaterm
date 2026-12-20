@@ -42,7 +42,7 @@ const colors = {
         if (os) document.documentElement.dataset.platform = os;
       }
     </script>
-    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="dot-grid" aria-hidden="true"></div>
 
     <div class="container hero-inner">
       <div class="hero-mark"><FloatingB state="thinking" intro dock /></div>
@@ -257,24 +257,13 @@ const colors = {
 <style>
   /* ── Hero ─────────────────────────────────────────────────── */
   .hero {
-    --grid-line: color-mix(in srgb, var(--fg) 4%, transparent);
-    --mark-size: clamp(144px, 15vw, 216px);
+    --mark-height: clamp(144px, 15vw, 216px);
+    --dot-size: calc(var(--mark-height) / 72);
+    --grid-fade: radial-gradient(ellipse 75% 660px at 50% 130px, black 20%, transparent 100%);
     padding: clamp(24px, 3vw, 48px) 0 60px;
     background: radial-gradient(ellipse min(90vw, 640px) 360px at 50% 330px, var(--accent-surface), transparent);
     position: relative;
     overflow: hidden;
-  }
-
-  .hero-grid {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 40%, transparent 100%);
-    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 40%, transparent 100%);
   }
 
   .hero-inner {
@@ -286,8 +275,10 @@ const colors = {
   :global(html[data-intro] [data-rise]) { animation-play-state: paused; }
 
   .hero-mark {
-    width: var(--mark-size);
-    margin: 0 auto 16px;
+    display: grid;
+    place-content: center;
+    height: var(--mark-height);
+    margin-bottom: 16px;
   }
 
   .hero-title {

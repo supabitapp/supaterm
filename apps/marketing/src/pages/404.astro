@@ -5,7 +5,7 @@ import Layout from "../layouts/Layout.astro";
 
 <Layout title="Page not found | Supaterm" description="This page doesn't exist on supaterm.com.">
   <section class="not-found">
-    <div class="not-found-grid" aria-hidden="true"></div>
+    <div class="dot-grid" aria-hidden="true"></div>
 
     <div class="container not-found-inner">
       <div class="not-found-mark"><FloatingB state="error" loops={3} /></div>
@@ -33,7 +33,9 @@ import Layout from "../layouts/Layout.astro";
 
 <style>
   .not-found {
-    --mark-size: clamp(200px, 22vw, 280px);
+    --mark-height: clamp(200px, 22vw, 280px);
+    --dot-size: calc(var(--mark-height) / 80);
+    --grid-fade: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -43,26 +45,16 @@ import Layout from "../layouts/Layout.astro";
     overflow: hidden;
   }
 
-  .not-found-grid {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
-  }
-
   .not-found-inner {
     position: relative;
     text-align: center;
   }
 
   .not-found-mark {
-    width: var(--mark-size);
-    margin: 0 auto 32px;
+    display: grid;
+    place-content: center;
+    height: var(--mark-height);
+    margin-bottom: 32px;
   }
 
   .not-found-title {
