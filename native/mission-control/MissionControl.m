@@ -206,11 +206,7 @@ static BOOL overviewVisible(void) {
     for (NSDictionary *info in onscreen) {
         int layer = [info[(id)kCGWindowLayer] intValue];
         NSString *owner = info[(id)kCGWindowOwnerName];
-        if (@available(macOS 27.0, *)) {
-            if (layer == 14 && [owner isEqual:@"WindowManager"]) return YES;
-        } else if ((layer == 18 || layer == 20) && [owner isEqual:@"Dock"]) {
-            return YES;
-        }
+        if (layer == 14 && [owner isEqual:@"WindowManager"]) return YES;
     }
     return NO;
 }
@@ -259,6 +255,7 @@ static void spaceChanged(__unused unsigned type, __unused void *data,
 }
 
 bool SupatermInstallMissionControl(const char *directory) {
+    if (![NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){27, 0, 0}]) return false;
     if (panel) return true;
     void *library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY);
     if (!library) return false;
@@ -271,11 +268,7 @@ bool SupatermInstallMissionControl(const char *directory) {
     if (![NSFileManager.defaultManager fileExistsAtPath:imagePath]) return false;
     artwork = [[NSImage alloc] initByReferencingFile:imagePath];
     pulsePath = [@(directory) stringByAppendingPathComponent:@"Wake.json"];
-    if (@available(macOS 27.0, *)) {
-        if (subscribe(spaceChanged, 1325, NULL)) return false;
-    } else {
-        if (subscribe(spaceChanged, 1327, NULL)) return false;
-    }
+    if (subscribe(spaceChanged, 1325, NULL)) return false;
     panel = [[SupatermMissionControlView alloc] init];
     panel.wantsLayer = YES;
     panel.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;

@@ -7,7 +7,11 @@ import { Atom } from "effect/reactivity";
 import { msg, plural, useMessages } from "gt-react";
 import { useEffect } from "react";
 
-import { environmentSnapshotAtom, liveShellEnvironmentIdsAtom } from "../../state/shell";
+import {
+  allEnvironmentProjectSnapshotsReadyAtom,
+  environmentSnapshotAtom,
+  liveShellEnvironmentIdsAtom,
+} from "../../state/shell";
 
 const idle = { working: 0, waiting: 0, hasApproval: false };
 
@@ -61,6 +65,7 @@ const activity = Atom.withEquality(
       waiting += counts.waiting;
       hasApproval ||= counts.hasApproval;
     }
+    if (!working && !waiting && !get(allEnvironmentProjectSnapshotsReadyAtom)) return null;
     return { working, waiting, hasApproval };
   }),
   (a, b) =>

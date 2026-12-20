@@ -32,8 +32,13 @@ export async function updateMissionControl(
   window: BrowserWindow,
   activity: MissionControlActivity | null,
 ) {
-  if (!activity && !binding) return;
-  const setActivity = await (binding ??= install(environment));
+  let ready = binding;
+  if (!ready) {
+    if (!activity) return;
+    ready = install(environment);
+    binding = ready.catch(() => undefined);
+  }
+  const setActivity = await ready;
   if (!setActivity || window.isDestroyed()) return;
   const id = Number(window.getMediaSourceId().split(":")[1]);
   if (!Number.isSafeInteger(id) || id <= 0) return;
