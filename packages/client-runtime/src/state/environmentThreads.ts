@@ -307,6 +307,8 @@ function hasMissingPendingQuestionCard(projection: OrchestrationV2ThreadProjecti
   return true;
 }
 
+export type PageSaveResult = "saved" | "skipped" | "retry";
+
 /**
  * Fetches and saves the latest page of a thread without a live reader. It never
  * subscribes: the server counts a subscriber as a viewer and keeps the provider session loaded.
@@ -319,37 +321,39 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
     readonly cache: Persistence.EnvironmentCacheStore["Service"];
     readonly snapshotLoader: ThreadSnapshotLoader.ThreadSnapshotLoader["Service"];
     readonly historyGap: boolean;
-    readonly retainedSequence?: number | undefined;
   },
-) {
+  retainedSequence?: number,
+): Effect.fn.Return<
+  PageSaveResult,
+  Persistence.ConnectionPersistenceError,
+  EnvironmentSupervisor.EnvironmentSupervisor
+> {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
-  if (!unheld()) return "retry" as const;
+  if (!unheld()) return "retry";
   const session = yield* SubscriptionRef.get(supervisor.session);
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
-  if (Option.isNone(session) || Option.isNone(prepared)) return "retry" as const;
+  if (Option.isNone(session) || Option.isNone(prepared)) return "retry";
   const config = yield* Effect.option(session.value.initialConfig);
   // A server that does not page snapshots would answer with the whole thread.
-  if (Option.isNone(config)) return "retry" as const;
-  if (config.value.threadSnapshotPagination !== true) return;
+  if (Option.isNone(config)) return "retry";
+  if (config.value.threadSnapshotPagination !== true) return "skipped";
   const result = yield* services.snapshotLoader.load(
     prepared.value,
     threadId,
     services.historyGap ? { historyGap: true } : undefined,
   );
-  if (result._tag === "unavailable") return "retry" as const;
-  if (result._tag !== "present" || result.history === undefined) return;
+  if (result._tag === "unavailable") return "retry";
+  if (result._tag !== "present" || result.history === undefined) return "skipped";
   const history = historyMetaFromSnapshot({ ...result.snapshot, ...result.history });
-  if (!shouldPersistThread(result.snapshot.projection, history)) return "retry" as const;
-  if (
-    services.retainedSequence !== undefined &&
-    result.snapshot.snapshotSequence <= services.retainedSequence
-  )
-    return;
-  return yield* services.cache.saveThreadIfNewer(
+  if (!shouldPersistThread(result.snapshot.projection, history)) return "retry";
+  if (retainedSequence !== undefined && result.snapshot.snapshotSequence <= retainedSequence)
+    return "skipped";
+  const saved = yield* services.cache.saveThreadIfNewer(
     supervisor.target.environmentId,
     snapshotToPersist(result.snapshot.snapshotSequence, result.snapshot.projection, history, true),
     unheld,
   );
+  return saved ? "saved" : "skipped";
 });
 
 export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make")(function* (
@@ -1964,7 +1968,7 @@ export class EnvironmentThreads extends Context.Service<
     /** Drops the thread's resume snapshot, so its next reader starts from storage and the server. */
     readonly forgetResume: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /** Lets an existing reader settle or saves a newer page without opening a subscription. */
-    readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void | "retry">;
+    readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<PageSaveResult>;
   }
 >()("@supaterm/client-runtime/state/environmentThreads") {}
 
@@ -1979,7 +1983,7 @@ const make = Effect.gen(function* () {
   const activeResumes = new Map<EnvironmentIdType, Map<string, ThreadResumeCache>>();
   const activeReaders = new Map<
     string,
-    { closed: Deferred.Deferred<void>; applyLock: Semaphore.Semaphore }
+    { closed: Deferred.Deferred<void>; awaitCommit: Effect.Effect<void> }
   >();
   const fetchingPages = new WeakMap<ConnectionCatalogEntry, Set<ThreadIdType>>();
   // Keyed like the live syncs, and held by each one, so it lives the idle TTL past the last.
@@ -2028,7 +2032,7 @@ const make = Effect.gen(function* () {
       const resume = yield* RcMap.get(resumes, key);
       const closed = yield* Deferred.make<void>();
       const applyLock = yield* Semaphore.make(1);
-      activeReaders.set(key, { closed, applyLock });
+      activeReaders.set(key, { closed, awaitCommit: applyLock.withPermits(1)(Effect.void) });
       yield* Effect.addFinalizer(() =>
         Effect.gen(function* () {
           if (activeReaders.get(key)?.closed === closed) activeReaders.delete(key);
@@ -2087,7 +2091,7 @@ const make = Effect.gen(function* () {
       Effect.timeoutOption("10 seconds"),
     );
     if (Option.isNone(settled)) return false;
-    yield* active.applyLock.withPermits(1)(Effect.void);
+    yield* active.awaitCommit;
     return true;
   }, Effect.scoped);
   return EnvironmentThreads.of({
@@ -2140,14 +2144,14 @@ const make = Effect.gen(function* () {
     ),
     saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")((ref) =>
       Effect.uninterruptibleMask((restore) =>
-        Effect.gen(function* () {
+        Effect.gen(function* (): Effect.fn.Return<PageSaveResult> {
           // Without the history controller a client cannot page past a saved bounded window.
-          if (Option.isNone(historyController)) return;
+          if (Option.isNone(historyController)) return "skipped";
           const { environmentId, threadId } = ref;
           const registration = SubscriptionRef.getUnsafe(registry.entries).get(environmentId);
-          if (registration === undefined) return;
+          if (registration === undefined) return "skipped";
           const key = threadKey(ref);
-          if (yield* restore(settleReader(key))) return;
+          if (yield* restore(settleReader(key))) return "skipped";
           const resume = activeResumes.get(environmentId)?.get(key);
           const owner = resume?.owner;
           const unheld = () =>
@@ -2155,20 +2159,20 @@ const make = Effect.gen(function* () {
             activeResumes.get(environmentId)?.get(key) === resume &&
             resume?.owner === owner &&
             SubscriptionRef.getUnsafe(registry.entries).get(environmentId) === registration;
-          if (!unheld()) return "retry" as const;
+          if (!unheld()) return "retry";
           const inFlight = fetchingPages.get(registration) ?? new Set<ThreadIdType>();
-          if (inFlight.has(threadId)) return;
+          if (inFlight.has(threadId)) return "skipped";
           inFlight.add(threadId);
           fetchingPages.set(registration, inFlight);
-          const saved = yield* restore(
+          const result = yield* restore(
             registry.run(
               environmentId,
-              saveLatestThreadPage(threadId, unheld, {
-                cache,
-                snapshotLoader,
-                historyGap,
-                retainedSequence: resume?.snapshot?.sequence,
-              }),
+              saveLatestThreadPage(
+                threadId,
+                unheld,
+                { cache, snapshotLoader, historyGap },
+                resume?.snapshot?.sequence,
+              ),
             ),
           ).pipe(
             Effect.ensuring(Effect.sync(() => inFlight.delete(threadId))),
@@ -2180,12 +2184,13 @@ const make = Effect.gen(function* () {
             ),
           );
           if (SubscriptionRef.getUnsafe(registry.entries).get(environmentId) !== registration)
-            return;
-          if (saved === "retry" || !unheld()) return "retry" as const;
-          if (saved && resume) {
+            return "skipped";
+          if (!unheld()) return "retry";
+          if (result === "saved" && resume) {
             resume.snapshot = undefined;
             resume.owner = undefined;
           }
+          return result;
         }),
       ),
     ),

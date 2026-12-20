@@ -13,6 +13,7 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -27,14 +28,13 @@ import {
 } from "./background-activity-scopes";
 
 const REPORT_INTERVAL_MS = 75_000;
-// Shorter than the interval, so a report that never settles cannot hold up the next one.
 const REPORT_TIMEOUT_MS = 15_000;
 const LEASE_TTL_MS = 120_000;
 const BASELINE_SCOPES: ReadonlyArray<BackgroundScope> = [{ type: "provider-status" }];
 
-interface ReportAttempt {
+interface ReportTarget {
   readonly entry: ConnectionCatalogEntry;
-  generation: number | undefined;
+  readonly generation: number | undefined;
 }
 
 function normalizeAppState(
@@ -64,7 +64,7 @@ export const layerReporter = Layer.effectDiscard(
       Effect.map((deviceId) => `mobile-${deviceId}`),
       Effect.orElseSucceed(() => "ephemeral-mobile-client"),
     );
-    const scope = yield* Effect.scope;
+    const reports = yield* FiberMap.make<EnvironmentId, void, never>();
     const changes = yield* Queue.sliding<void>(1);
     const pending = new Set<EnvironmentId>();
     const requestReport = (id: EnvironmentId) => {
@@ -73,34 +73,30 @@ export const layerReporter = Layer.effectDiscard(
     };
     const lifecycle = yield* Queue.sliding<void>(1);
     let appState = AppState.currentState;
-    const attempts = new Map<EnvironmentId, ReportAttempt>();
+    const targets = new Map<EnvironmentId, ReportTarget>();
 
     const report = Effect.fn("mobile.backgroundActivity.report")(function* (
       environmentId: EnvironmentId,
     ) {
       const entry = SubscriptionRef.getUnsafe(registry.entries).get(environmentId);
       if (!entry?.enabled) return;
-      const attempt: ReportAttempt = { entry, generation: undefined };
-      attempts.set(environmentId, attempt);
+      let generation: number | undefined;
       const foreground = isForeground(appState);
       for (const retry of [false, true]) {
-        if (retry) {
-          yield* Effect.sleep("2 seconds");
-          if (attempts.get(environmentId) !== attempt || !isForeground(appState)) return;
-        }
+        if (retry) yield* Effect.sleep("2 seconds");
         const state = yield* registry.state(environmentId).pipe(
           Effect.timeout("2 seconds"),
           Effect.orElseSucceed(() => undefined),
         );
         if (
-          attempts.get(environmentId) !== attempt ||
           foreground !== isForeground(appState) ||
           SubscriptionRef.getUnsafe(registry.entries).get(environmentId) !== entry ||
           (state !== undefined && state.phase !== "connected") ||
-          (retry && state?.generation !== attempt.generation)
+          (retry && state?.generation !== generation)
         )
           return;
-        attempt.generation = state?.generation;
+        generation = state?.generation;
+        targets.set(environmentId, { entry, generation });
         const result = yield* registry
           .run(
             environmentId,
@@ -125,8 +121,7 @@ export const layerReporter = Layer.effectDiscard(
     const flush = Effect.fnUntraced(function* (all: boolean) {
       const ids = all ? SubscriptionRef.getUnsafe(registry.entries).keys() : [...pending];
       pending.clear();
-      for (const id of ids)
-        yield* report(id).pipe(Effect.forkIn(scope, { startImmediately: true }));
+      for (const id of ids) yield* FiberMap.run(reports, id, report(id));
     });
 
     yield* Effect.acquireRelease(
@@ -149,11 +144,11 @@ export const layerReporter = Layer.effectDiscard(
     yield* SubscriptionRef.changes(registry.entries).pipe(
       Stream.tap((entries) =>
         Effect.sync(() => {
-          for (const id of attempts.keys()) {
-            if (!entries.get(id)?.enabled) attempts.delete(id);
+          for (const id of targets.keys()) {
+            if (!entries.get(id)?.enabled) targets.delete(id);
           }
           for (const [id, entry] of entries) {
-            if (entry.enabled && attempts.get(id)?.entry !== entry) requestReport(id);
+            if (entry.enabled && targets.get(id)?.entry !== entry) requestReport(id);
           }
         }),
       ),
@@ -167,10 +162,10 @@ export const layerReporter = Layer.effectDiscard(
                 Stream.changes,
                 Stream.tap((generation) =>
                   Effect.sync(() => {
-                    const attempt = attempts.get(environmentId);
+                    const target = targets.get(environmentId);
                     if (generation === undefined) {
-                      attempts.delete(environmentId);
-                    } else if (attempt?.generation !== generation) {
+                      targets.delete(environmentId);
+                    } else if (target?.generation !== generation) {
                       requestReport(environmentId);
                     }
                   }),

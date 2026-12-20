@@ -118,7 +118,7 @@ describe("threadsThatWentIdle", () => {
       threadsAtom,
       save: ({ threadId }) => {
         saved.push(threadId);
-        return Promise.resolve(AsyncResult.success(undefined));
+        return Promise.resolve(AsyncResult.success("saved" as const));
       },
     });
     registry.set(threadsAtom, rows("idle", "connecting"));
@@ -178,7 +178,7 @@ describe("threadsThatWentIdle", () => {
       save: ({ threadId }) => {
         saved.push(threadId);
         if (saved.length === 10) drained.resolve();
-        return first.promise.then(() => AsyncResult.success(undefined));
+        return first.promise.then(() => AsyncResult.success("saved" as const));
       },
     });
     registry.set(threadsAtom, rows("idle"));

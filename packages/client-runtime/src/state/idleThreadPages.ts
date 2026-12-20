@@ -2,13 +2,13 @@ import { isOrchestrationV2RunUnsettled, type ScopedThreadRef } from "@supaterm/c
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 import { threadKey } from "./entities.ts";
+import type { PageSaveResult } from "./environmentThreads.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { isThreadWorking } from "./threadInbox.ts";
 import type { AtomCommandResult } from "./runtime.ts";
 import { effectiveSnoozed } from "./threadSnooze.ts";
 
-// A reconnect after a long absence can report many finished threads at once.
-const MAX_CONCURRENT_IDLE_PAGES = 8;
+const MAX_CONCURRENT_HOSTS = 8;
 const RETRY_DELAY_MS = 2_000;
 
 interface PendingPage {
@@ -76,7 +76,7 @@ export function startIdleThreadPageSaver(input: {
   readonly registry: AtomRegistry.AtomRegistry;
   /** The rows a thread list can show: no archived rows and no subagents shown under a parent. */
   readonly threadsAtom: Atom.Atom<ReadonlyArray<ListedThread>>;
-  readonly save: (ref: ScopedThreadRef) => Promise<AtomCommandResult<void | "retry", unknown>>;
+  readonly save: (ref: ScopedThreadRef) => Promise<AtomCommandResult<PageSaveResult, unknown>>;
 }): () => void {
   let seen: ReadonlyMap<string, SeenThread> = new Map();
   const pending = new Map<string, PendingPage>();
@@ -87,7 +87,7 @@ export function startIdleThreadPageSaver(input: {
   const saving = new Set<ScopedThreadRef["environmentId"]>();
   const drain = () => {
     for (const [key, page] of pending) {
-      if (saving.size >= MAX_CONCURRENT_IDLE_PAGES) break;
+      if (saving.size >= MAX_CONCURRENT_HOSTS) break;
       if (page.timer !== undefined) continue;
       const { ref } = page;
       if (saving.has(ref.environmentId) || !seen.get(key)?.connected) continue;

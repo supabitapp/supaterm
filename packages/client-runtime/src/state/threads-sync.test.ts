@@ -2384,7 +2384,7 @@ describe("EnvironmentThreads", () => {
       expect(yield* Ref.get(harness.loaderCalls)).toBe(0);
       expect(yield* threads.saveLatestPage(ref)).toBe("retry");
       expect(yield* Ref.get(harness.backgroundSaves)).toHaveLength(0);
-      yield* threads.saveLatestPage(ref);
+      expect(yield* threads.saveLatestPage(ref)).toBe("saved");
       expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(subscriptions);
       expect(yield* Ref.get(harness.backgroundSaves)).toMatchObject([
         {
@@ -2417,7 +2417,7 @@ describe("EnvironmentThreads", () => {
       const unpaged = yield* makeHarness({ httpSnapshot: latestPage, completionMarker: true });
       yield* awaitSubscriptionCount(unpaged, 1);
       const unpagedLoads = yield* Ref.get(unpaged.loaderCalls);
-      yield* unpaged.saveLatestThreadPage(() => true);
+      expect(yield* unpaged.saveLatestThreadPage(() => true)).toBe("skipped");
       expect(yield* Ref.get(unpaged.loaderCalls)).toBe(unpagedLoads);
     }),
   );
