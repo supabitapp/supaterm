@@ -35,7 +35,7 @@ jobs:
     name: Build marketing site
     # The release environment also allows v*.*.* tags, which would deploy an old site.
     if: github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -48,6 +48,9 @@ jobs:
           cache: false
       - name: Install workspace dependencies
         run: mise exec -- vp install --filter=@supaterm/marketing... --filter=@supaterm/web... --filter=supaterm... --filter=@supaterm/scripts...
+      # The shared browser cache stays out: any branch can write it, and this job publishes.
+      - name: Install Chromium system dependencies
+        run: node scripts/node_modules/playwright-core/cli.js install-deps chromium
       # The hero is captured from this commit's app, so the site never shows a stale UI.
       - name: Capture the app hero
         env:

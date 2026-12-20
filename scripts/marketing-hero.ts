@@ -45,6 +45,7 @@ const REPO_ROOT = NodePath.resolve(import.meta.dirname, "..");
 const SERVER_BIN = NodePath.join(REPO_ROOT, "apps/server/src/bin.ts");
 const DEFAULT_OUTPUT = NodePath.join(REPO_ROOT, "apps/marketing/src/assets/app-desktop.webp");
 const VIEWPORT = { width: 1440, height: 900 };
+const MAX_HERO_BYTES = 512 * 1024;
 const CHECKPOINT_REFS_PREFIX = "refs/supaterm/orchestration-v2/checkpoints";
 
 const NOW = Date.now();
@@ -951,7 +952,13 @@ async function main(): Promise<void> {
     // The full-quality PNG outlives the temp directory for PR before/after evidence.
     const pngPath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero.png");
     await NodeFSP.writeFile(pngPath, png);
-    await sharp(png).webp({ lossless: true, effort: 6 }).toFile(values.out);
+    const webp = await sharp(png).webp({ lossless: true, effort: 6 }).toBuffer();
+    if (webp.length > MAX_HERO_BYTES) {
+      throw new Error(
+        `Hero is ${webp.length} bytes, over the ${MAX_HERO_BYTES} byte budget. Check the capture for surface grain.`,
+      );
+    }
+    await NodeFSP.writeFile(values.out, webp);
     NodeProcess.stdout.write(
       `Wrote ${NodePath.relative(REPO_ROOT, values.out)} (PNG: ${pngPath})\n`,
     );
