@@ -53,6 +53,7 @@ import {
   CloudSpeechModelId,
   CloudSpeechModels,
   CloudSpeechProvider,
+  OPENROUTER_CALLBACK_PATH,
   OpenRouterSignIn,
   OpenRouterSignInCode,
   OpenRouterSignInError,
@@ -741,7 +742,7 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
       error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   )
-  .add(HttpApiEndpoint.get("openRouterCallback", "/api/voice/cloud/openrouter/callback"))
+  .add(HttpApiEndpoint.get("openRouterCallback", OPENROUTER_CALLBACK_PATH))
   .add(
     // Public catalog; carries no credential and no audio.
     HttpApiEndpoint.get("cloudModels", "/api/voice/cloud/openrouter/models", {

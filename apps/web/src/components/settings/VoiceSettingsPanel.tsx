@@ -16,7 +16,7 @@ import {
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "@supaterm/client-runtime/voice-input";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
-import { elevenLabsIcon, openRouterIcon } from "@supaterm/client-runtime/provider-clients";
+import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
 import {
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
@@ -28,7 +28,6 @@ import {
   type EnvironmentSpeechModel,
   type EnvironmentSpeechStatus,
   type ProjectId,
-  ProviderDriverKind,
   type SpeechAcceleration,
   type SpeechBenchmarkTier,
   type SpeechCustomWords,
@@ -104,7 +103,6 @@ import {
 } from "../../speech/useEnvironmentSpeechInput";
 import { ComposerSpeechRecordingPill } from "../chat/ComposerSpeechButton";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceInputSetup } from "../chat/VoiceInputSetup";
@@ -173,15 +171,11 @@ const OFF = "off";
 const UNSET = "unset";
 const DEVICE = "device";
 function CloudSpeechLogo({ provider }: { provider: CloudSpeechProvider }) {
-  if (provider === "elevenlabs")
-    return <ProviderPackageIcon icon={elevenLabsIcon} aria-hidden className="size-4 shrink-0" />;
-  if (provider === "openrouter")
-    return <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4 shrink-0" />;
   return (
-    <ProviderInstanceIcon
-      driverKind={ProviderDriverKind.make(provider === "openai" ? "codex" : "grok")}
-      displayName={CLOUD_SPEECH_LABELS[provider]}
-      iconClassName="size-4"
+    <ProviderPackageIcon
+      icon={CLOUD_SPEECH_ICONS[provider]}
+      aria-hidden
+      className="size-4 shrink-0"
     />
   );
 }

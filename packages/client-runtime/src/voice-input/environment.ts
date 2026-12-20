@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import {
   CloudSpeechError,
   OpenRouterSignInError,
+  isOpenRouterCallback,
   EnvironmentInternalError,
   SPEECH_STREAM_PATH,
 } from "@supaterm/contracts";
@@ -136,19 +137,15 @@ export const setCloudSpeechKey = (
   });
 
 export const startOpenRouterSignIn = (prepared: PreparedConnection) => {
-  const callback = new URL(
-    makeEnvironmentHttpApiUrlBuilder(prepared.httpBaseUrl).voice.openRouterCallback(),
-  );
-  const tunneled =
-    prepared.connectionMethod === "relay" ||
-    prepared.connectionMethod === "ssh" ||
-    prepared.connectionMethod === "direct-tunnel" ||
-    isRelayAddress(prepared.httpBaseUrl);
+  const callback = makeEnvironmentHttpApiUrlBuilder(
+    prepared.httpBaseUrl,
+  ).voice.openRouterCallback();
+  const method = prepared.connectionMethod ?? "unknown";
   const callbackUrl =
-    !tunneled &&
-    (callback.protocol === "https:" ||
-      (callback.protocol === "http:" && callback.hostname === "localhost"))
-      ? callback.toString()
+    (method === "direct" || method === "unknown") &&
+    !isRelayAddress(prepared.httpBaseUrl) &&
+    isOpenRouterCallback(callback)
+      ? callback
       : null;
   return request({
     group: "voice",

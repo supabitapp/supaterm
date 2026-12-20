@@ -9,6 +9,7 @@ import {
   type EnvironmentSpeechModels,
   EnvironmentVoiceBodyLimit,
   isManagedSettingPath,
+  isOpenRouterCallback,
   requiredScopesForServerSettingsPatch,
   TextGenerationError,
 } from "@supaterm/contracts";
@@ -91,24 +92,6 @@ const withoutHostPaths = Effect.fnUntraced(function* <Fields extends Environment
       : models.map(({ linkedFrom: _, ...model }) => model),
   };
 });
-
-const OPENROUTER_CALLBACK_PATH = "/api/voice/cloud/openrouter/callback";
-
-function isOpenRouterCallback(value: string) {
-  try {
-    const url = new URL(value);
-    return (
-      url.pathname === OPENROUTER_CALLBACK_PATH &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash &&
-      (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))
-    );
-  } catch {
-    return false;
-  }
-}
 
 const SIGN_IN_PAGE_HEADERS = {
   "cache-control": "no-store",

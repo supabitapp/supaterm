@@ -8,7 +8,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
 import { ensureLocalApi } from "../../localApi";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
-import { openRouterIcon } from "@supaterm/client-runtime/provider-clients";
+import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -98,7 +98,11 @@ export function useOpenRouterSignIn({
               disabled={disabled || phase.kind === "starting"}
               onClick={() => prepared && void signIn.start(prepared, onStart())}
             >
-              <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4" />
+              <ProviderPackageIcon
+                icon={CLOUD_SPEECH_ICONS.openrouter}
+                aria-hidden
+                className="size-4"
+              />
               {phase.kind === "waiting" ? gt`Sign in again` : gt`Sign in with OpenRouter`}
             </Button>
           )}

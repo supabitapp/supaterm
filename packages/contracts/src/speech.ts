@@ -45,6 +45,24 @@ export type CloudSpeechModel = typeof CloudSpeechModel.Type;
 export const CloudSpeechModels = Schema.Struct({ models: Schema.Array(CloudSpeechModel) });
 export type CloudSpeechModels = typeof CloudSpeechModels.Type;
 
+export const OPENROUTER_CALLBACK_PATH = "/api/voice/cloud/openrouter/callback";
+
+export function isOpenRouterCallback(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      url.pathname === OPENROUTER_CALLBACK_PATH &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const OpenRouterSignInRequest = Schema.Struct({
   callbackUrl: Schema.NullOr(Schema.String.check(Schema.isMaxLength(2048))),
 });

@@ -30,6 +30,7 @@ import { ScrollView, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";
 import * as Dialog from "../../components/ui/Dialog";
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -325,14 +326,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
               <ListChoiceRow
                 key={provider}
                 label={label}
-                leading={
-                  <ProviderIcon
-                    provider={
-                      provider === "openai" ? "codex" : provider === "xai" ? "grok" : provider
-                    }
-                    size={20}
-                  />
-                }
+                leading={<ProviderIcon icon={CLOUD_SPEECH_ICONS[provider]} size={20} />}
                 selected={isActive}
                 separated={index > 0}
                 disabled={key === undefined || (!key && !canManage) || saving}
