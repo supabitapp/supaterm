@@ -42,7 +42,6 @@ import { secondTick } from "@supaterm/client-runtime/clock";
 import {
   createContext,
   useContext,
-  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -2006,7 +2005,6 @@ function WorkflowQuestionCard({
   const setReason = (next: string | null) =>
     drafts === null ? setOwnReason(next) : drafts.set(draftKey, next);
   const [pending, setPending] = useState<string | null>(null);
-  const reasonId = useId();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
@@ -2090,26 +2088,14 @@ function WorkflowQuestionCard({
       <div className="mt-4 border-t pt-4">
         <WorkflowAnswerFields
           view={view}
-          reasonId={reasonId}
           reasonRef={reasonRef}
           reason={reason ?? ""}
           locked={pending !== null || !canAnswer}
           pending={pending}
-          armed={reasonFor}
+          selected={reasonFor}
           onReason={setReason}
           onSubmit={(choice) => void choose(choice)}
         />
-        {reasonFor === null || reason?.trim() ? null : (
-          <p
-            id={reasonId + "-hint"}
-            role="alert"
-            className="mt-2 text-xs text-destructive-foreground"
-          >
-            <T>
-              <Var>{reasonFor}</Var> needs a reason.
-            </T>
-          </p>
-        )}
       </div>
     </FeedCard>
   );

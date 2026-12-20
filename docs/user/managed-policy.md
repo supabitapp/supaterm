@@ -128,7 +128,7 @@ See [Remote access](./remote-access.md) for the relay and Tailscale.
 
 ### Other capabilities
 
-- Set `webhookTasks` to `false` to block incoming [workflow](./workflows.md) webhooks. The server rejects deliveries with HTTP 403 even when Workflows is enabled in Labs.
+- Set `webhookTasks` to `false` to block incoming webhooks for [automations](./automations.md) and [workflows](./workflows.md). The server rejects deliveries with HTTP 403 even when Workflows is enabled in Labs.
 - `browserCookieImport: false`: Disables importing cookies from other browsers ([Import browser sessions](./browser-import.md)). Cookies imported earlier stay until cleared.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `linkedEnvironments: false`: Disables [linked environments](./remote-access.md), including existing links: Supaterm stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.

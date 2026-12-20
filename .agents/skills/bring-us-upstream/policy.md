@@ -96,6 +96,18 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ## Fork designs
 
+### workflows-web
+
+- paths: `apps/web/src/components/workflows/**`
+- reason: Keep the approval and code starters, the first-run command, the inbox view switch and the shared answer fields. The run timeline replaces the separate progress track. Port upstream behavior into these controls.
+- revisit: Upstream offers the same creation and review flow.
+
+### workflow-hosts
+
+- paths: `apps/server/src/scheduledTasks/webhookRoute.ts`, `apps/server/src/workflows/WorkflowAgent*.ts`
+- reason: Keep workflow and scheduled task deliveries on the same direct endpoint. Route by hook prefix before handing other requests to the scheduler. Agent launches use this fork’s runtime modes. Clients check the server’s workflows capability before offering Labs controls or subscribing to runs.
+- revisit: Upstream and Supaterm share the same webhook transport, agent modes and capability negotiation.
+
 ### terminal-path-punctuation
 
 - location: `packages/terminal-ghostty/src/links.ts`
@@ -111,8 +123,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### sqlite-history
 
 - reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes.
-- Supaterm installs the workflow schema in migration 169. Preserve its call to `installWorkflows` and leave the earlier skipped workflow migrations empty, including the index migrations.
 - revisit: A later migration rebuilds the affected tables or changes these reads.
+
+### workflow-schema
+
+- paths: `apps/server/src/persistence/Migrations/169_LiveWindowReadIndexes.ts`
+- reason: Supaterm databases may have passed the original workflow migration slots. Preserve the call to `installWorkflows` in migration 169 and leave earlier skipped workflow migrations empty, including the index migrations.
+- revisit: A new baseline incorporates the workflow schema.
 
 ### done-not-settled
 

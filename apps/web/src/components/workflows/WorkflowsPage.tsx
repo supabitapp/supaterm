@@ -1,5 +1,8 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { workflowReferenceThreadId } from "@supaterm/client-runtime/workflows";
+import {
+  workflowAvailability,
+  workflowReferenceThreadId,
+} from "@supaterm/client-runtime/workflows";
 import { EnvironmentId, type WorkflowRunSubject } from "@supaterm/contracts";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -79,8 +82,8 @@ export function WorkflowsPage() {
       : connectedIds.includes(asked) && !workflowIds.includes(asked));
   const needsUpdate =
     unavailableOnServer &&
-    !(asked === null ? connectedIds : [asked]).some(
-      (id) => presentationById.get(id)?.serverConfig?.environment.capabilities.workflows === true,
+    (asked === null ? connectedIds : [asked]).every(
+      (id) => workflowAvailability(presentationById.get(id)?.serverConfig) === "unsupported",
     );
   // An environment the address names is kept while it is away: its run and file mean nothing on
   // another server.

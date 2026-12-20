@@ -2,11 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import {
-  type EnvironmentId,
-  type WorkflowDefinitionProblem,
-  type WorkflowDefinitionFile,
-} from "@supaterm/contracts";
+import { type EnvironmentId, type WorkflowDefinitionProblem } from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
@@ -14,14 +10,13 @@ import {
 import { useBlocker } from "@tanstack/react-router";
 import { getMessages, T, useGT, Var } from "gt-react";
 import {
-  CheckIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   FileCodeIcon,
   PlusIcon,
   TrashIcon,
 } from "@supaterm/icons";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -34,19 +29,19 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "../files/useEditableAfterHighlight";
-import { CommandBlock } from "../CommandBlock";
-import { Label } from "../ui/label";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import {
   type DiskChange,
   diskChange,
   isSaveChord,
   staleAfterSave,
-  workflowFileName,
-  workflowStarter,
 } from "./WorkflowDefinitionEditor.logic";
+import {
+  NewWorkflow,
+  WorkflowStartCommand,
+  workflowStarter,
+  type WorkflowStarter,
+} from "./NewWorkflow";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 
 type DefinitionEditor = Editor<"file", undefined, undefined>;
@@ -124,7 +119,7 @@ function Surface({
   /** Why the file on disk is not what runs, when it is not. */
   readonly onDisk: ReadonlyArray<WorkflowDefinitionProblem>;
   /** What a file that is not on disk yet starts as. */
-  readonly draft?: string;
+  readonly draft?: WorkflowStarter;
   /** The environment is away: the draft stays, and nothing is sent until it is back. */
   readonly offline: boolean;
   /** Take the file away, saying whether it went. Absent where that cannot be done. */
@@ -151,9 +146,9 @@ function Surface({
   // The disk text that changed under the person's edits, until they settle it.
   const [staleAt, setStaleAt] = useState<DiskChange | null>(null);
   const stale = staleAt !== null;
-  const [shown, setShown] = useState(() => fileOf(path, draft ?? source, revision));
+  const [shown, setShown] = useState(() => fileOf(path, draft?.source ?? source, revision));
   const [starter] = useState(draft);
-  const [edited, setEdited] = useState<string | null>(draft ?? null);
+  const [edited, setEdited] = useState<string | null>(draft?.source ?? null);
   const [problems, setProblems] = useState<ReadonlyArray<WorkflowDefinitionProblem>>([]);
   // The last save wrote the file, so its problems are why it does not run, not why it was refused.
   const [written, setWritten] = useState(false);
@@ -267,13 +262,21 @@ function Surface({
       editorRef.current = null;
     },
   };
+  const saved =
+    !offline &&
+    !saving &&
+    !dirty &&
+    savedOnce &&
+    problems.length === 0 &&
+    onDisk.length === 0 &&
+    failure === null;
   const status = offline
     ? gt`Not connected`
     : saving
       ? gt`Checking…`
       : dirty
         ? gt`Unsaved changes`
-        : savedOnce && problems.length === 0 && onDisk.length === 0 && failure === null
+        : saved
           ? gt`Saved`
           : null;
 
@@ -327,23 +330,8 @@ function Surface({
       {failure === null ? null : (
         <ProblemList title={gt`Could not save`} problems={[{ message: failure }]} />
       )}
-      {starter !== undefined &&
-      baseline === starter &&
-      !dirty &&
-      !offline &&
-      !stale &&
-      failure === null &&
-      savedOnce &&
-      onDisk.length === 0 &&
-      problems.length === 0 &&
-      workflowFileName(name) === name ? (
-        <div className="space-y-2 border-b px-4 py-3">
-          <p className="text-sm font-medium">{gt`Start the first run on this server`}</p>
-          <CommandBlock
-            command={`supaterm workflow start ${name.replace(/\.[^.]+$/, "")} --key first-run`}
-            wrap
-          />
-        </div>
+      {saved && !stale && starter?.workflow && baseline === starter.source ? (
+        <WorkflowStartCommand workflow={starter.workflow} />
       ) : null}
       <EditProvider createEditor={createEditor}>
         <Virtualizer
@@ -393,135 +381,6 @@ function Surface({
   );
 }
 
-function NewWorkflow({
-  files,
-  onCreate,
-  onCancel,
-}: {
-  readonly files: ReadonlyArray<WorkflowDefinitionFile>;
-  readonly onCreate: (name: string, source: string) => void;
-  readonly onCancel: () => void;
-}) {
-  const gt = useGT();
-  const id = useId();
-  const [name, setName] = useState("");
-  const [approval, setApproval] = useState(true);
-  const [question, setQuestion] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const file = workflowFileName(name);
-  const error =
-    file === null
-      ? gt`Use letters, numbers, dots, dashes or underscores. Start with a letter, number or underscore.`
-      : files.some((candidate) => candidate.name.toLowerCase() === file.toLowerCase())
-        ? gt`This file already exists. Choose another name.`
-        : null;
-  const approve = gt`Approve`;
-  const decline = gt`Request changes`;
-  return (
-    <form
-      className="space-y-5 rounded-xl border bg-card p-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setSubmitted(true);
-        if (!file || error !== null || (approval && !question.trim())) return;
-        const starter = workflowStarter(
-          file,
-          approval ? { question: question.trim(), approve, decline } : undefined,
-        );
-        onCreate(file, starter);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-          event.stopPropagation();
-          onCancel();
-        }
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{gt`New workflow`}</h2>
-        <ToggleGroup
-          size="sm"
-          aria-label={gt`Workflow template`}
-          value={[approval ? "approval" : "code"]}
-          onValueChange={([value]) => {
-            if (value) setApproval(value === "approval");
-          }}
-        >
-          <Toggle value="approval">
-            <CheckIcon aria-hidden />
-            {gt`Approval`}
-          </Toggle>
-          <Toggle value="code">
-            <FileCodeIcon aria-hidden />
-            {gt`Code`}
-          </Toggle>
-        </ToggleGroup>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={id}>{gt`File name`}</Label>
-        <Input
-          id={id}
-          value={name}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="release-notes.ts"
-          autoFocus={window.matchMedia("(pointer: fine)").matches}
-          onChange={(event) => setName(event.currentTarget.value)}
-          aria-invalid={submitted && error !== null}
-          aria-describedby={submitted && error !== null ? id + "-error" : undefined}
-        />
-        {submitted && error !== null ? (
-          <p
-            id={id + "-error"}
-            role="alert"
-            className="flex items-center gap-2 text-xs text-destructive-foreground"
-          >
-            <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
-            {error}
-          </p>
-        ) : null}
-      </div>
-      {approval ? (
-        <div className="space-y-2">
-          <Label htmlFor={id + "-question"}>{gt`Approval question`}</Label>
-          <Input
-            id={id + "-question"}
-            value={question}
-            placeholder={gt`Approve these release notes?`}
-            onChange={(event) => setQuestion(event.currentTarget.value)}
-            aria-invalid={submitted && !question.trim()}
-            aria-describedby={submitted && !question.trim() ? id + "-missing" : undefined}
-          />
-          {submitted && !question.trim() ? (
-            <p
-              role="alert"
-              id={id + "-missing"}
-              className="flex items-center gap-2 text-xs text-destructive-foreground"
-            >
-              <CircleAlertIcon aria-hidden className="size-4" />
-              {gt`Enter a question.`}
-            </p>
-          ) : null}
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <CheckIcon aria-hidden className="size-3.5 text-success-foreground" />
-            {approve}
-            <span aria-hidden>·</span>
-            {decline}
-          </p>
-        </div>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        <p className="me-auto max-w-sm text-xs text-muted-foreground">{gt`Review the code before saving it to this server.`}</p>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{gt`Cancel`}</Button>
-        <Button type="submit" size="sm">
-          {gt`Review code`}
-          <ChevronRightIcon aria-hidden />
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 /**
  * The files that define this server's workflows: the list of them, or `file` in an editor. A
  * `file` the folder does not have yet is a new one, which exists once it is saved.
@@ -553,7 +412,7 @@ export default function WorkflowDefinitionEditor({
   });
   const gt = useGT();
   const [naming, setNaming] = useState<boolean | null>(null);
-  const [starter, setStarter] = useState<{ name: string; source: string } | null>(null);
+  const [starter, setStarter] = useState<WorkflowStarter | null>(null);
   // What the last delete said, on the page it belongs to: the file, or the list once it is gone.
   const [refusal, setRefusal] = useState<{
     readonly at: string | null;
@@ -657,7 +516,7 @@ export default function WorkflowDefinitionEditor({
             revision={revision}
             onDisk={shown?.problems ?? []}
             {...(shown === null
-              ? { draft: starter?.name === file ? starter.source : workflowStarter(file) }
+              ? { draft: starter?.name === file ? starter : workflowStarter(file) }
               : {})}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
@@ -696,10 +555,10 @@ export default function WorkflowDefinitionEditor({
             <NewWorkflow
               files={files}
               onCancel={() => setNaming(false)}
-              onCreate={(name, source) => {
-                setStarter({ name, source });
+              onCreate={(next) => {
+                setStarter(next);
                 setNaming(false);
-                open(name);
+                open(next.name);
               }}
             />
           ) : null}

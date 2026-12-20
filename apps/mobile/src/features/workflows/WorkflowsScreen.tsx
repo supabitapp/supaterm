@@ -2,6 +2,7 @@ import {
   defaultWorkflowListTab,
   groupWorkflowRuns,
   listedWorkflowRuns,
+  workflowAvailability,
   workflowChip,
   workflowQuestionKinds,
   workflowRunAsksKind,
@@ -222,7 +223,10 @@ const needsYouSources = (snapshots: ReadonlyArray<WorkflowRunsSnapshot>) =>
 
 /** The Workflows tab: what waits on you first, in every environment this device is connected to. */
 export function WorkflowsScreen() {
-  const { environments, isReady } = useEnvironments();
+  const { environments: all, isReady, presentationById } = useEnvironments();
+  const availability = (id: EnvironmentId) =>
+    workflowAvailability(presentationById.get(id)?.serverConfig);
+  const environments = all.filter(({ environmentId }) => availability(environmentId) === "enabled");
   const [tab, setTab] = useState<WorkflowListTab | null>(null);
   const insets = useSafeAreaInsets();
   const gt = useGT();
@@ -235,6 +239,24 @@ export function WorkflowsScreen() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   if (isReady && environments.length === 0) {
+    if (all.some(({ environmentId }) => availability(environmentId) === "disabled")) {
+      return (
+        <EmptyState
+          variant="plain"
+          title={gt`Workflows are off`}
+          detail={gt`Settings → Labs → Workflows`}
+        />
+      );
+    }
+    if (all.some(({ environmentId }) => availability(environmentId) === "unsupported")) {
+      return (
+        <EmptyState
+          variant="plain"
+          title={gt`Update required`}
+          detail={gt`Update the server to use Workflows.`}
+        />
+      );
+    }
     return (
       <EmptyState
         variant="plain"

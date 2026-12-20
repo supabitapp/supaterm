@@ -35,7 +35,6 @@ import {
 // only ceiling on what it starts there is the access the link was paired with.
 const LIMITS = { runtimeMode: "full-access" } as const;
 
-// Supaterm Connect's edge drops a request that is idle for about 100 s, and supaterm_thread_wait caps at 45 s.
 const WAIT_PIECE = Duration.seconds(45);
 
 /** The link is gone or the thread is: asking again cannot help. */

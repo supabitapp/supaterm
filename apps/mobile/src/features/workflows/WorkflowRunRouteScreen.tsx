@@ -4,6 +4,7 @@ import {
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAnswer,
+  workflowAvailability,
   workflowPausedBeat,
   workflowResultLines,
   workflowRunState,
@@ -418,10 +419,9 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
   const { isReady, presentation } = useEnvironmentPresentation(environmentId);
   const unavailable =
     isReady && (!presentation?.entry.enabled || presentation.entry.unsupportedReason !== undefined);
-  const config = presentation?.serverConfig;
-  const unsupported = config != null && config.environment.capabilities.workflows !== true;
+  const availability = workflowAvailability(presentation?.serverConfig);
   const live = useEnvironmentQuery(
-    !unavailable && !unsupported && config?.settings.workflowsEnabled === true
+    !unavailable && availability === "enabled"
       ? serverEnvironment.workflowsLive({ environmentId, input: {} })
       : null,
   );
@@ -459,13 +459,13 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
           title={gt`Environment not connected`}
           detail={gt`Connect an environment to see its workflow runs.`}
         />
-      ) : unsupported ? (
+      ) : availability === "unsupported" ? (
         <EmptyState
           variant="plain"
           title={gt`Update required`}
           detail={gt`Update the server to use Workflows.`}
         />
-      ) : config != null && !config.settings.workflowsEnabled ? (
+      ) : availability === "disabled" ? (
         <EmptyState
           variant="plain"
           title={gt`Workflows are off`}

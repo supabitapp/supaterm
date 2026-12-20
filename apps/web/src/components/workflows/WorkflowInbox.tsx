@@ -39,15 +39,7 @@ import {
   PanelsTopLeftIcon,
   WorkflowIcon,
 } from "@supaterm/icons";
-import {
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -725,13 +717,7 @@ export function WorkflowInbox({
   };
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.keyCode === 229 ||
-      isCommandPaletteOpen()
-    )
-      return;
+    if (event.defaultPrevented || isImeComposing(event) || isCommandPaletteOpen()) return;
     const area = focusAreaOf(event.target);
     if (event.metaKey || event.ctrlKey || event.altKey) {
       // The reason field's own way to send the choice it is armed with.
@@ -1713,12 +1699,9 @@ function InboxPreview({
 }) {
   const gt = useGT();
   const reason = useAtomValue(workflowReasonsAtom(environmentId)).get(ask.key) ?? "";
-  const reasonId = useId();
   const [reasonFocused, setReasonFocused] = useState(false);
   const { view } = ask;
   const { run } = row;
-  const armedChoice = view.choices.find((choice) => choice.value === armed) ?? null;
-  const needsReason = armedChoice?.requireReason === true && reason.trim() === "";
   const locked = answered !== null || closedElsewhere || pending !== null || !canAnswer;
   const covered = runDetail !== null || viewer !== null;
   if (locked && reasonFocused) setReasonFocused(false);
@@ -1857,25 +1840,19 @@ function InboxPreview({
                 </T>
               </p>
             ) : (
-              <>
-                <WorkflowAnswerFields
-                  view={view}
-                  reasonId={reasonId}
-                  reasonRef={reasonRef}
-                  reason={reason}
-                  locked={locked}
-                  pending={pending}
-                  armed={armed}
-                  onReason={onReason}
-                  onReasonFocus={setReasonFocused}
-                  onSubmit={onSubmit}
-                />
-                <div
-                  id={reasonId + "-hint"}
-                  className="mt-3 flex flex-wrap items-center gap-2 text-xs empty:hidden"
-                  aria-live="polite"
-                >
-                  {pending !== null ? (
+              <WorkflowAnswerFields
+                view={view}
+                shortcuts
+                reasonRef={reasonRef}
+                reason={reason}
+                locked={locked}
+                pending={pending}
+                selected={armed}
+                onReason={onReason}
+                onReasonFocus={setReasonFocused}
+                onSubmit={onSubmit}
+                hint={(armedChoice, needsReason) =>
+                  pending !== null ? (
                     <span className="text-muted-foreground">
                       <T>
                         Sending <Var>{pending}</Var>…
@@ -1917,9 +1894,9 @@ function InboxPreview({
                     <span className="text-muted-foreground">
                       <T>You can read this question but not answer it here.</T>
                     </span>
-                  ) : null}
-                </div>
-              </>
+                  ) : null
+                }
+              />
             )}
           </div>
         </div>

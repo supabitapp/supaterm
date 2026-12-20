@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
+import { workflowAvailability } from "@supaterm/client-runtime/workflows";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -16,7 +17,7 @@ import { environmentStarting } from "./workflowsStartup.logic";
 const workflowEnvironmentIdsAtom = Atom.make((get) => {
   const connectedIds = get(environmentSummaries.connectedEnvironmentIdsAtom);
   const configs = get(environmentPresentations.serverConfigsAtom);
-  return connectedIds.filter((id) => configs.get(id)?.settings.workflowsEnabled === true);
+  return connectedIds.filter((id) => workflowAvailability(configs.get(id)) === "enabled");
 });
 
 const environmentStartingAtom = Atom.family((environmentId: EnvironmentId) =>

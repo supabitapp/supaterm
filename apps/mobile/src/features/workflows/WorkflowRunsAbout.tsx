@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { readWorkflowQuestion, workflowRunState } from "@supaterm/client-runtime/workflows";
+import {
+  readWorkflowQuestion,
+  workflowAvailability,
+  workflowRunState,
+} from "@supaterm/client-runtime/workflows";
 import type { WorkflowRunsAboutInput } from "@supaterm/contracts";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
@@ -19,7 +23,7 @@ export function WorkflowRunsAbout(props: { readonly item: WorkflowRunsAboutInput
   const m = useMessages();
   const navigation = useNavigation();
   const environmentIds = [...useServerConfigs()].flatMap(([environmentId, config]) =>
-    config.settings.workflowsEnabled === true ? [environmentId] : [],
+    workflowAvailability(config) === "enabled" ? [environmentId] : [],
   );
   const rows = useAtomValue(
     serverEnvironment.workflowRunsAboutEverywhere({ environmentIds, input: props.item }),
