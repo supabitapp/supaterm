@@ -87,6 +87,7 @@ try {
       // main process on a keychain dialog. SUPATERM_HOME isolates both the profile and server state.
       env: {
         ...process.env,
+        VITE_DEV_SERVER_URL: undefined,
         XDG_CONFIG_HOME: NodePath.join(home, ".config"),
         XDG_DATA_HOME: NodePath.join(home, ".local/share"),
         SUPATERM_HOME: supatermHome,
