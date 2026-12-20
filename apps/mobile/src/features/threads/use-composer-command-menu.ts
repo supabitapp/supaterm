@@ -573,7 +573,7 @@ export function useComposerCommandMenu({
             },
             messages,
           )
-        : [];
+        : { active: [], done: [] };
       const environmentItems = environmentId
         ? matchComposerEnvironmentItems(
             {
@@ -586,7 +586,7 @@ export function useComposerCommandMenu({
           )
         : [];
       return [
-        ...threadItems,
+        ...threadItems.active,
         ...environmentItems,
         ...matchComposerModelItems(
           composerModelCandidates(serverConfigForCwd(serverConfig, projectCwd), projectId),
@@ -597,6 +597,7 @@ export function useComposerCommandMenu({
               (item) => ({ ...item, kind: "directory" as const }),
             )
           : []),
+        ...threadItems.done,
         ...pathSearch.entries.map((entry) => {
           const parts = entry.path.normalize("NFC").split("/");
           return {

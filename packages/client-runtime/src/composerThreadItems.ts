@@ -89,9 +89,11 @@ export function matchComposerThreadItems(
     threadOpens: ThreadOpenLedger;
   },
   resolve: M = mSource,
-): ComposerThreadItem[] {
+) {
+  const active: ComposerThreadItem[] = [];
+  const done: ComposerThreadItem[] = [];
   const query = foldSearchQuery(input.query);
-  if (query.length === 0) return [];
+  if (query.length === 0) return { active, done };
   // Closing an unused side chat deletes it, so only one with a message is offered.
   const isOwnSideChat = (shell: ComposerThreadCandidate) =>
     shell.lineage.sideChat === true &&
@@ -107,33 +109,36 @@ export function matchComposerThreadItems(
       shell.delegatedFrom == null &&
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
-  return rankSearchItems(candidates, (shell, options) =>
+  const ranked = rankSearchItems(candidates, (shell, options) =>
     scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
       ...options,
       picks: false,
     }),
-  )
-    .slice(0, COMPOSER_THREAD_RESULT_LIMIT)
-    .map(({ item: shell }) => {
-      const machine =
-        shell.environmentId === input.environmentId
-          ? undefined
-          : input.linkedEnvironments.get(shell.environmentId);
-      return {
-        id: `thread:${shell.environmentId}:${shell.id}`,
-        type: "thread",
-        record: threadContextRecord(
-          { environmentId: shell.environmentId, threadId: shell.id },
-          shell.title,
-        ),
-        label: shell.title,
-        description: isOwnSideChat(shell)
-          ? resolve(msg("Side chat"))
-          : machine === undefined
-            ? resolve(msg({ context: "noun, search result type" })`Thread`)
-            : resolve(msg`Thread on ${{ machine }}`),
-      };
+  );
+  for (const { item: shell } of ranked) {
+    const group = shell.doneOverride === "done" ? done : active;
+    if (group.length === COMPOSER_THREAD_RESULT_LIMIT) continue;
+    const machine =
+      shell.environmentId === input.environmentId
+        ? undefined
+        : input.linkedEnvironments.get(shell.environmentId);
+    group.push({
+      id: `thread:${shell.environmentId}:${shell.id}`,
+      type: "thread",
+      record: threadContextRecord(
+        { environmentId: shell.environmentId, threadId: shell.id },
+        shell.title,
+      ),
+      label: shell.title,
+      description: isOwnSideChat(shell)
+        ? resolve(msg("Side chat"))
+        : machine === undefined
+          ? resolve(msg({ context: "noun, search result type" })`Thread`)
+          : resolve(msg`Thread on ${{ machine }}`),
     });
+    if (active.length === COMPOSER_THREAD_RESULT_LIMIT) break;
+  }
+  return { active, done: done.slice(0, COMPOSER_THREAD_RESULT_LIMIT - active.length) };
 }
 
 export interface ComposerEnvironmentCandidate {

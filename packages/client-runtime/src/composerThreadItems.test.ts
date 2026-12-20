@@ -64,7 +64,7 @@ function shell(
 }
 
 it("ranks thread mentions like the palette and leaves out subagent, remote-delegate, and departed threads", () => {
-  const items = matchComposerThreadItems({
+  const { active: items } = matchComposerThreadItems({
     threadOpens: makeThreadOpenLedger(),
     shells: [
       shell("newer-mid-word", "Remodel the settings page", {
@@ -107,7 +107,7 @@ it("ranks thread mentions like the palette and leaves out subagent, remote-deleg
 
 it("also offers threads on linked machines, naming the machine, but no other machine's", () => {
   const vps = EnvironmentId.make("env-vps");
-  const items = matchComposerThreadItems({
+  const { active: items } = matchComposerThreadItems({
     threadOpens: makeThreadOpenLedger(),
     shells: [
       shell("here", "Deploy script"),
@@ -131,7 +131,7 @@ it("also offers threads on linked machines, naming the machine, but no other mac
     { environmentId: vps, threadId: "there", description: "Thread on Hetzner VPS" },
   ]);
 
-  const sameIdItems = matchComposerThreadItems({
+  const { active: sameIdItems } = matchComposerThreadItems({
     threadOpens: makeThreadOpenLedger(),
     shells: [
       shell("same", "Deploy script"),
