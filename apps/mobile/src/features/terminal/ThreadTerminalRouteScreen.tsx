@@ -700,10 +700,10 @@ function ThreadTerminal(props: {
     return result._tag === "Success";
   };
 
-  const pasteText = async (readText: () => Promise<string>) => {
+  const pasteText = async (readText: () => Promise<string>, userInput = true) => {
     await pasteSession.paste({
       readText,
-      write: writeInput,
+      write: (chunk, plainWrite) => writeInput(chunk, plainWrite, userInput),
       onReadError: (cause) => {
         console.error(new TerminalClipboardReadError({ terminalId, cause }));
       },
@@ -727,7 +727,7 @@ function ThreadTerminal(props: {
       hostPlatform,
     });
     if (resolved.kind === "paste") {
-      void pasteText(Clipboard.getStringAsync);
+      void pasteText(Clipboard.getStringAsync, user === true);
       return;
     }
     void pasteSession.write(resolved.data, (chunk, plainWrite) =>

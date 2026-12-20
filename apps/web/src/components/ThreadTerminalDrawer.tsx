@@ -1913,6 +1913,11 @@ export default function ThreadTerminalDrawer({
     resolvedTerminalGroups.length > 1 ||
     resolvedTerminalGroups.some((terminalGroup) => terminalGroup.terminalIds.length > 1);
   const hasReachedSplitLimit = visibleTerminalIds.length >= MAX_TERMINALS_PER_GROUP;
+  // The floating toolbar would cover the agent bar's button, so it moves below the bar.
+  const showsAgentBar = visibleTerminalIds.some(
+    (terminalId) =>
+      (terminalAgentStateById?.get(terminalId) ?? PRIVATE_TERMINAL).kind !== "private",
+  );
   const resolveTerminalLaunchLocation = (terminalId: string): TerminalLaunchLocation =>
     terminalLaunchLocationsById?.get(terminalId) ?? {
       cwd,
@@ -2149,7 +2154,12 @@ export default function ThreadTerminalDrawer({
       {resizeHandle}
 
       {!hasTerminalSidebar && (
-        <div className="pointer-events-none absolute right-2 top-2 z-20 opacity-0 transition-opacity duration-150 ease-out group-data-[pointer=active]/terminal:opacity-100 hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100">
+        <div
+          className={cn(
+            "pointer-events-none absolute right-2 z-20 opacity-0 transition-opacity duration-150 ease-out group-data-[pointer=active]/terminal:opacity-100 hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100",
+            showsAgentBar ? "top-9" : "top-2",
+          )}
+        >
           <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
             <TerminalActionButton
               disabled={!canOperateTerminal}

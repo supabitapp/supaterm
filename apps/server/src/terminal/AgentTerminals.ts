@@ -384,18 +384,23 @@ const make = Effect.gen(function* () {
     data: string,
     authorize: Effect.Effect<void, E>,
   ) {
+    let refusal: { readonly error: E } | undefined;
     const result = yield* terminals
       .writeAsAgent(
         { threadId, terminalId, data },
         authorize.pipe(
           Effect.as(true),
-          Effect.orElseSucceed(() => false),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              refusal = { error };
+              return false;
+            }),
+          ),
         ),
       )
       .pipe(failAs("not_found"));
+    if (refusal !== undefined) return yield* Effect.fail(refusal.error);
     if (result === "user_control") return yield* fail("user_has_control");
-    // A refused write reports why the thread lost access, if that was the reason.
-    if (result === "denied") yield* authorize;
     if (result !== "written") return yield* fail("not_running");
   });
 

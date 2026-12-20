@@ -4960,12 +4960,18 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     input: TerminalWriteInput,
     viewerId?: string,
     canWrite?: Effect.Effect<boolean>,
+    // An agent write is never split, so input queued behind its refused line belongs to someone else.
+    refusedLineReleasesQueue = false,
   ) {
     const hold: { release?: (written: boolean) => void } = {};
     // A held line lets later input through only once it is written or has failed.
     return yield* writeInput(input, viewerId, hold, canWrite).pipe(
       Effect.onExit((exit) =>
-        Effect.sync(() => hold.release?.(Exit.isSuccess(exit) && exit.value !== false)),
+        Effect.sync(() =>
+          hold.release?.(
+            Exit.isSuccess(exit) && (exit.value !== false || refusedLineReleasesQueue),
+          ),
+        ),
       ),
     );
   });
@@ -4987,6 +4993,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       { ...input, expectedPid: process.pid },
       undefined,
       Effect.map(canWrite, (allowed) => allowed && session.agentAccess === "control"),
+      true,
     ).pipe(
       Effect.catchTags({
         TerminalProcessChangedError: () => Effect.succeed("not_running" as const),
