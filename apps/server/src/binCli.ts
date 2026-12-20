@@ -6,7 +6,7 @@ import * as NetService from "@supaterm/shared/Net";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
-import { CliError, Command } from "effect/cli";
+import { Argument, CliError, Command } from "effect/cli";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
@@ -37,6 +37,7 @@ import type { threadCommand } from "./cli/thread.ts";
 import type { traceCommand } from "./cli/trace.ts";
 import type { triageCommand } from "./cli/triage.ts";
 import type { uninstallCommand } from "./cli/uninstall.ts";
+import { statusDescription, upDescription } from "./cli/upHelp.ts";
 import type { upCommand, statusCommand } from "./cli/up.ts";
 import type { updateCommand } from "./cli/update.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
@@ -48,10 +49,21 @@ export const layerCliRuntime = Layer.mergeAll(
   FetchHttpClient.layer,
 );
 
-const helpCommand = Command.make("help").pipe(
+const hasSubcommand = (name: string): boolean =>
+  subcommandEntries.some((entry) => entry.name === name);
+
+const helpCommand = Command.make("help", {
+  path: Argument.variadic(Argument.String("command"), { max: 1 }),
+}).pipe(
   Command.withDescription("Show command help."),
-  Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["supaterm"], errors: [] })),
+  Command.withHandler(({ path }) =>
+    Effect.fail(
+      path[0] === undefined || hasSubcommand(path[0])
+        ? new CliError.ShowHelp({ commandPath: ["supaterm", ...path], errors: [] })
+        : new CliError.UserError({
+            cause: `Unknown command: ${path[0]}. Run supaterm help to list commands.`,
+          }),
+    ),
   ),
 );
 
@@ -198,13 +210,13 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   {
     name: "up",
     shortDescription: "Set up remote access and the Supaterm background service.",
-    description:
-      "Choose how other devices connect and set up the background service. Access flags keep other routes unchanged. Without a terminal, a needed restart runs without asking and stops running turns.",
+    description: upDescription,
     load: () => import("./cli/up.ts").then((m) => m.upCommand),
   },
   {
     name: "status",
-    description: "Show service setup and remote access settings.",
+    shortDescription: "Show service setup and remote access settings.",
+    description: statusDescription,
     load: () => import("./cli/up.ts").then((m) => m.statusCommand),
   },
   {

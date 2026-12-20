@@ -20,6 +20,8 @@ import { resolveHostCliHint } from "./invocation.ts";
 import { readInstalledPolicy } from "./policy.ts";
 import { readSettingsObject, editSettingsObject, vetManagedSettingWrite } from "./settingsFile.ts";
 import * as CliService from "./service.ts";
+import { statusDescription, upDescription } from "./upHelp.ts";
+import { chooseRoutes, type Route } from "./upPrompt.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 
 const decodeRelaySetting = Schema.decodeUnknownEffect(Schema.UndefinedOr(Schema.Boolean));
@@ -56,22 +58,12 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* (replaceLan = false) 
 });
 type Setup = Effect.Success<ReturnType<typeof readSetup>>;
 
-const CHOICES = {
-  relay: {
-    title: "Encrypted Relay",
-    description: "Connect across networks without opening a port. Pair a device after setup.",
-  },
-  lan: {
-    title: "Local network",
-    description: "Plain HTTP on LAN and tailnet. Use only on a trusted network.",
-  },
-};
-type Route = keyof typeof CHOICES;
 type SetupFlags = {
   readonly baseDir: Option.Option<string>;
   readonly relay: Option.Option<boolean>;
   readonly lan: Option.Option<boolean>;
   readonly yes: boolean;
+  readonly noInput: boolean;
 };
 
 const planRoutes = (setup: Setup, flags: SetupFlags) => ({
@@ -141,8 +133,9 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
   }
   const hints = yield* resolveHints(flags.baseDir);
   const plan = planRoutes(before, flags);
-  const interactive = !flags.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  const routes = plan.routes;
+  const interactive =
+    !flags.yes && !flags.noInput && Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  let routes = plan.routes;
   if (plan.ask && interactive) {
     if (before.service.installed) yield* Console.log(`Current setup\n${formatSetup(before)}\n`);
     const choices: Route[] =
@@ -150,28 +143,12 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
         ? ["relay"]
         : [];
     if (ManagedLimits.allowsRemoteClients(before.policy) || before.lan) choices.push("lan");
-    if (choices.length > 0) {
-      const picked = yield* Prompt.run(
-        Prompt.MultiSelect({
-          message: "Allow connections through:",
-          selectAll: "Select all",
-          selectNone: "Clear all",
-          inverseSelection: "Invert selection",
-          choices: choices.map((route) => ({
-            ...CHOICES[route],
-            value: route,
-            selected: routes[route],
-          })),
-        }),
-      ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(null) }));
-      if (picked === null) return yield* Console.log("Nothing changed.");
-      for (const route of choices) routes[route] = picked.includes(route);
-    } else yield* Console.log("Remote access is managed by policy.");
+    if (choices.length > 0) routes = yield* chooseRoutes(choices, routes);
+    else yield* Console.log("Remote access is managed by policy.");
   } else if (plan.ask && !flags.yes && !before.service.installed) {
     return yield* new CliError.UserError({
       cause: "routes",
-      userMessage:
-        "No terminal. Choose access with --relay or --lan, or use --yes for the defaults.",
+      userMessage: "Choose access with --relay or --lan, or pass --yes to accept the defaults.",
     });
   }
   if (routes.lan && !ManagedLimits.allowsRemoteClients(before.policy))
@@ -207,15 +184,22 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     ((lanChanged && before.host === undefined) || stopped);
 
   const update = before.service.installed && !before.service.current && !newer && !stopped;
-  if ((restart || update) && interactive && !stopped) {
+  const disruptive = (restart || update) && !stopped;
+  if (disruptive && !flags.yes) {
+    if (!interactive)
+      return yield* new CliError.UserError({
+        cause: "restart",
+        userMessage:
+          "Restarting Supaterm stops running agent turns. Run again with --yes to allow the restart. Nothing changed.",
+      });
     const confirmed = yield* Prompt.run(
       Prompt.Confirm({
         message: update
           ? "Update and restart Supaterm? Running agent turns will stop."
           : "Apply changes and restart? Running agent turns will stop.",
-        initial: true,
+        initial: false,
       }),
-    ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+    );
     if (!confirmed) return yield* Console.log("Nothing changed.");
   }
 
@@ -242,57 +226,59 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     })).pipe(Effect.tapError(() => restoreLan));
   if (!install) return yield* Console.log("No background service installed.");
 
-  const printServeCommand = Effect.fn(function* (reason: string) {
-    yield* Console.log(`${reason} Keep this command running:\n  ${yield* hints.serve(routes.lan)}`);
+  const manualSetup = Effect.fn(function* (reason: string) {
     const shellHost = (yield* HostProcess.Environment).SUPATERM_HOST;
     if (shellHost !== undefined)
       yield* Console.warn(
         `SUPATERM_HOST=${shellHost} in this shell overrides that choice. Unset it before you run the command.`,
       );
+    return yield* new CliError.UserError({
+      cause: "service",
+      userMessage: `${reason} To run Supaterm manually, keep this command running:\n  ${yield* hints.serve(routes.lan)}`,
+    });
   });
-  if (!before.service.supported) {
-    yield* printServeCommand("Background service unavailable.");
-  } else {
-    if (newer)
-      yield* Console.log(`Keeping installed service version supaterm@${installedVersion}.`);
-    if ((restart || update) && !interactive && !stopped)
-      yield* Console.log("Restarting Supaterm. Running agent turns will stop.");
-    const progress = createUpdateProgress();
-    const result = newer
-      ? ({ changed: false } as const)
-      : yield* CliService.reconcileService({
-          onProgress: progress.report,
-          beforeRecovery: restoreLan.pipe(Effect.ignore),
-        }).pipe(
-          Effect.ensuring(Effect.sync(progress.finish)),
-          Effect.catchTags({
-            BootServicePrerequisiteError: (error) => Effect.succeed({ failed: error.message }),
-            BootServiceUnsupportedError: (error) => Effect.succeed({ failed: error.message }),
-          }),
-          Effect.tapError(() => restoreSettings),
-        );
-    if ("failed" in result && before.service.installed) {
+  if (!before.service.supported) return yield* manualSetup("Background service unavailable.");
+
+  if (newer) yield* Console.log(`Keeping installed service version supaterm@${installedVersion}.`);
+  if (disruptive && flags.yes)
+    yield* Console.warn("Restarting Supaterm. Running agent turns will stop.");
+  const progress = createUpdateProgress();
+  const result = newer
+    ? ({ changed: false } as const)
+    : yield* CliService.reconcileService({
+        onProgress: progress.report,
+        beforeRecovery: restoreLan.pipe(Effect.ignore),
+      }).pipe(
+        Effect.ensuring(Effect.sync(progress.finish)),
+        Effect.catchTags({
+          BootServicePrerequisiteError: (error) => Effect.succeed({ failed: error.message }),
+          BootServiceUnsupportedError: (error) => Effect.succeed({ failed: error.message }),
+        }),
+        Effect.tapError(() => restoreSettings),
+      );
+  if ("failed" in result) {
+    if (!before.service.installed)
+      return yield* manualSetup(`Service setup failed: ${result.failed}`);
+    yield* restoreSettings;
+    return yield* new CliError.UserError({
+      cause: "service",
+      userMessage: `Service setup failed: ${result.failed} Fix that, then run \`${hints.up}\` again.`,
+    });
+  } else if (result.changed) {
+    yield* Console.log(CliService.formatServiceChange(result));
+  } else if (restart) {
+    const outcome = yield* service.restart.pipe(
+      Effect.tapError(() =>
+        restoreSettings.pipe(Effect.andThen(service.restart.pipe(Effect.ignore))),
+      ),
+    );
+    if (outcome === "queued") yield* Console.log("Restart queued. This session will disconnect.");
+    if (outcome === "skipped") {
       yield* restoreSettings;
-      yield* Console.log(
-        `Service setup failed: ${result.failed} Fix that, then run \`${hints.up}\` again.`,
-      );
-    } else if ("failed" in result) {
-      yield* printServeCommand(`Service setup failed: ${result.failed}`);
-    } else if (result.changed) {
-      yield* Console.log(CliService.formatServiceChange(result));
-    } else if (restart) {
-      const outcome = yield* service.restart.pipe(
-        Effect.tapError(() =>
-          restoreSettings.pipe(Effect.andThen(service.restart.pipe(Effect.ignore))),
-        ),
-      );
-      if (outcome === "queued") yield* Console.log("Restart queued. This session will disconnect.");
-      if (outcome === "skipped") {
-        yield* restoreSettings;
-        yield* Console.log(
-          `The installed service was not restarted. Run \`${hints.serviceStatus}\` to see why.`,
-        );
-      }
+      return yield* new CliError.UserError({
+        cause: "restart",
+        userMessage: `The installed service was not restarted. Run \`${hints.serviceStatus}\` to see why.`,
+      });
     }
   }
   const after = yield* readSetup();
@@ -324,6 +310,10 @@ export const upCommand = Command.make("up", {
     Flag.withDescription("Allow LAN and tailnet access over plain HTTP. Turn off with --no-lan."),
     Flag.optional,
   ),
+  noInput: Flag.Boolean("no-input").pipe(
+    Flag.withDescription("Never prompt. Fail if a choice or restart confirmation is needed."),
+    Flag.withDefault(false),
+  ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
       "Skip prompts and keep unspecified settings. Restarts interrupt running turns.",
@@ -332,19 +322,12 @@ export const upCommand = Command.make("up", {
   ),
 }).pipe(
   Command.withShortDescription("Set up remote access and the Supaterm background service."),
-  Command.withDescription(
-    "Choose how other devices connect and set up the background service. Access flags keep other routes unchanged. Without a terminal, a needed restart runs without asking and stops running turns.",
+  Command.withDescription(upDescription),
+  Command.withHandler((flags) =>
+    runSetupCommand(flags, (baseDir) => setUp({ ...flags, baseDir })).pipe(
+      Effect.tapErrorTag("QuitError", () => Console.warn("\nNothing changed.")),
+    ),
   ),
-  Command.withExamples([
-    { command: "supaterm up", description: "Choose remote access." },
-    {
-      command: "supaterm up --relay --no-lan",
-      description: "Use Encrypted Relay without LAN access.",
-    },
-    { command: "supaterm up --lan", description: "Allow local network access." },
-    { command: "supaterm status --json", description: "Read the settings from a script." },
-  ]),
-  Command.withHandler((flags) => runSetupCommand(flags, (baseDir) => setUp({ ...flags, baseDir }))),
 );
 
 export const statusCommand = Command.make("status", {
@@ -354,7 +337,8 @@ export const statusCommand = Command.make("status", {
     Flag.withDefault(false),
   ),
 }).pipe(
-  Command.withDescription("Show service setup and remote access settings."),
+  Command.withShortDescription("Show service setup and remote access settings."),
+  Command.withDescription(statusDescription),
   Command.withHandler((flags) =>
     runSetupCommand(flags, (baseDir) =>
       Effect.gen(function* () {

@@ -8,7 +8,7 @@ Run `supaterm up` to choose [remote access](./remote-access.md) and install or r
 
 - `supaterm up --relay --no-lan` enables Encrypted Relay and disables the LAN listener. `supaterm up --lan --no-relay` chooses direct access on a trusted network. A flag changes only the route it names. Existing services keep their current network behavior on upgrade.
 - Changing LAN access restarts the service. Changing only Encrypted Relay applies live. Clearing both choices leaves an installed service in place and skips installation on a new machine. Tailscale Serve and explicit host bindings are independent.
-- For scripts, pass `--yes` to keep unspecified settings and skip prompts. Without a terminal, first setup requires an access flag or `--yes`. A needed restart runs automatically and interrupts running turns.
+- For scripts, use `--no-input` to skip prompts and stop if setup needs a decision. On first setup, specify an access flag or pass `--yes` to accept the defaults. If a change requires restarting a running service, unattended setup stops before saving changes unless you pass `--yes`. Restarting interrupts running turns.
 - For a custom home, pass the same `--base-dir <path>` to setup, status and pairing. If the system cannot run a background service, use the foreground command setup prints.
 
 ## Manage the service

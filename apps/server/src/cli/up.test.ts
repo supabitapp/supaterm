@@ -72,10 +72,12 @@ it.layer(
     readonly installFails?: boolean;
     readonly preflightFails?: boolean;
     readonly restartFails?: boolean;
+    readonly restartSkipped?: boolean;
     readonly fails?: boolean;
     readonly reportStatus?: boolean;
     readonly answer?: string;
     readonly prints?: ReadonlyArray<string>;
+    readonly error?: string;
     readonly relayBefore?: boolean;
     readonly relayAfter?: boolean;
     readonly lockRelayOff?: boolean;
@@ -108,7 +110,7 @@ it.layer(
     {
       label: "explicitly disabling LAN overrides inherited service settings",
       installed: true,
-      args: ["--no-lan"],
+      args: ["--yes", "--no-lan"],
       env: "",
       envAfter: "SUPATERM_LAN=false\n",
       installs: 0,
@@ -117,7 +119,7 @@ it.layer(
     {
       label: "an explicit LAN choice repairs a malformed setting",
       installed: true,
-      args: ["--no-lan"],
+      args: ["--yes", "--no-lan"],
       env: "SUPATERM_LAN=maybe\n",
       envAfter: "SUPATERM_LAN=false\n",
       installs: 0,
@@ -127,7 +129,7 @@ it.layer(
       label: "a failed preflight restores settings without interrupting running turns",
       installed: true,
       status: { current: false },
-      args: ["--lan", "--no-relay"],
+      args: ["--yes", "--lan", "--no-relay"],
       env: "export SUPATERM_LAN=0 # saved\n",
       envAfter: "export SUPATERM_LAN=0 # saved\n",
       preflightFails: true,
@@ -170,7 +172,7 @@ it.layer(
     {
       label: "a failed restart restores both routes",
       installed: true,
-      args: ["--lan", "--relay"],
+      args: ["--yes", "--lan", "--relay"],
       env: "",
       envAfter: "",
       relayBefore: false,
@@ -202,7 +204,7 @@ it.layer(
       prints: [" pair --base-dir <baseDir> --no-relay` to pair"],
       installed: true,
       env: "SUPATERM_LAN=false\n",
-      args: ["--lan"],
+      args: ["--yes", "--lan"],
       installs: 0,
       restarts: 1,
       envAfter: "SUPATERM_LAN=true\n",
@@ -228,12 +230,13 @@ it.layer(
     },
     {
       label: "a failed update keeps service.env matching the old service",
-      prints: [" up --base-dir <baseDir>` again."],
+      fails: true,
+      error: "Service setup failed",
       installed: true,
       status: { current: false },
       installFails: true,
       env: "",
-      args: ["--no-lan"],
+      args: ["--yes", "--no-lan"],
       installs: 0,
       restarts: 0,
       envAfter: "",
@@ -243,16 +246,16 @@ it.layer(
       installed: true,
       restartFails: true,
       env: "SUPATERM_LAN=false\n",
-      args: ["--lan"],
+      args: ["--yes", "--lan"],
       installs: 0,
       restarts: 2,
       envAfter: "SUPATERM_LAN=false\n",
     },
     {
-      label: "declining an update changes nothing",
+      label: "pressing Enter declines a disruptive update by default",
       installed: true,
       status: { current: false },
-      answer: "n",
+      answer: "return",
       env: "SUPATERM_LAN=false\n",
       args: ["--lan"],
       installs: 0,
@@ -260,7 +263,43 @@ it.layer(
       envAfter: "SUPATERM_LAN=false\n",
     },
     {
-      label: "no service manager still records the choice",
+      label: "redirected setup cannot restart an installed service without consent",
+      installed: true,
+      env: "SUPATERM_LAN=false\n",
+      args: ["--lan", "--no-relay"],
+      fails: true,
+      installs: 0,
+      restarts: 0,
+      envAfter: "SUPATERM_LAN=false\n",
+    },
+    {
+      label: "no-input suppresses a prompt without authorizing a restart",
+      error: "--yes",
+      installed: true,
+      answer: "y",
+      env: "SUPATERM_LAN=false\n",
+      args: ["--no-input", "--lan"],
+      fails: true,
+      installs: 0,
+      restarts: 0,
+      envAfter: "SUPATERM_LAN=false\n",
+    },
+    {
+      label: "a skipped restart fails and restores both routes",
+      error: "was not restarted",
+      installed: true,
+      env: "SUPATERM_LAN=false\n",
+      args: ["--lan", "--no-relay", "--yes"],
+      restartSkipped: true,
+      fails: true,
+      installs: 0,
+      restarts: 1,
+      envAfter: "SUPATERM_LAN=false\n",
+    },
+    {
+      label: "no service manager records the choice and reports the unavailable service",
+      fails: true,
+      error: "serve --base-dir",
       installed: false,
       status: { supported: false },
       env: "",
@@ -346,7 +385,9 @@ it.layer(
           Effect.andThen(
             input.restartFails === true
               ? Effect.fail(new BootService.BootServiceCommandError({ step: "restart" }))
-              : Effect.succeed("restarted" as const),
+              : Effect.succeed(
+                  input.restartSkipped ? ("skipped" as const) : ("restarted" as const),
+                ),
           ),
         ),
         install: () =>
@@ -379,17 +420,21 @@ it.layer(
       const run = input.reportStatus
         ? Command.runWith(statusCommand, { version: packageJson.version })
         : Command.runWith(upCommand, { version: packageJson.version });
-      const { exit, lines } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
+      const { exit, lines, errors } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
         Effect.provideService(BootService.BootService, bootService),
         Effect.provideService(HostProcess.Environment, {}),
         input.answer === undefined
           ? (effect) => effect
           : Effect.provideService(Terminal.Terminal, answering(input.answer)),
         Effect.exit,
-        Effect.zipWith(TestConsole.logLines, (exit, lines) => ({
-          exit,
-          lines: lines.map(String),
-        })),
+        Effect.zipWith(
+          Effect.all([TestConsole.logLines, TestConsole.errorLines]),
+          (exit, [lines, errors]) => ({
+            errors: errors.map(String),
+            exit,
+            lines: lines.map(String),
+          }),
+        ),
         Effect.provide(
           Layer.mergeAll(
             ConfigProvider.layer(
@@ -403,6 +448,10 @@ it.layer(
       );
       for (const line of input.prints ?? []) {
         expect(lines.join("\n")).toContain(line.replace("<baseDir>", baseDir));
+      }
+      if (input.error !== undefined) {
+        expect(errors.join("\n")).toContain(input.error);
+        expect(lines).toEqual([]);
       }
       if (input.json !== undefined) {
         expect(JSON.parse(lines.join("\n"))).toMatchObject(input.json);
