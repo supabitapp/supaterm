@@ -2,6 +2,7 @@ import { usageSourceMessages, formatUsageContractMismatch } from "@supaterm/shar
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
+import { Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Atom } from "effect/reactivity";
@@ -417,6 +418,31 @@ export function UsagePage() {
     shownHourly && shownWindow.sinceTime !== undefined && shownWindow.untilTime !== undefined
       ? gt`${{ start: formatDateTimeShort(shownWindow.sinceTime, shownWindow.timeZone, hour12, locale) }} to ${{ end: formatDateTimeShort(shownWindow.untilTime, shownWindow.timeZone, hour12, locale) }}`
       : gt`${{ start: formatDayShort(shownWindow.sinceDay, locale) }} to ${{ end: formatDayShort(shownWindow.untilDay, locale) }}`;
+  const providerEnvironment = showingLimits
+    ? [...presentations].find(
+        ([, entry]) =>
+          entry.connection.phase === "connected" &&
+          entry.serverConfig?.environment.capabilities.usageLimitSources,
+      )?.[0]
+    : undefined;
+  const providerSettings = providerEnvironment ? (
+    <Button
+      variant="ghost-muted"
+      size="sm"
+      aria-label={gt`Usage providers`}
+      render={
+        <Link
+          to="/settings/providers"
+          search={{ environmentId: providerEnvironment }}
+          hash="usage-providers"
+          hashScrollIntoView={false}
+        />
+      }
+    >
+      <SlidersHorizontalIcon aria-hidden />
+      <span className="hidden @4xl/usage-header:inline">{gt`Usage providers`}</span>
+    </Button>
+  ) : null;
   const topbarContent = (
     <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 @4xl/usage-header:flex">
       <WorkspaceBreadcrumb ariaLabel={gt`Usage breadcrumb`} className="min-w-0">
@@ -457,6 +483,28 @@ export function UsagePage() {
         </span>
       )}
       <div className="ms-auto hidden shrink-0 items-center justify-end gap-2 @4xl/usage-header:flex">
+        {showingLimits ? (
+          providerSettings
+        ) : (
+          <ToggleGroup
+            aria-label={gt`Usage period`}
+            variant="segmented"
+            value={[String(windowDays)]}
+            onValueChange={(next) => {
+              const value = next[0];
+              if (value) selectWindow(Number(value));
+            }}
+          >
+            {WINDOW_OPTIONS.map((option) => (
+              <ShortcutToggle
+                key={option.days}
+                value={String(option.days)}
+                label={m(option.label)}
+                shortcut={shortcutFor(option)}
+              />
+            ))}
+          </ToggleGroup>
+        )}
         <ToggleGroup
           aria-label={gt`Usage metric`}
           variant="segmented"
@@ -475,25 +523,6 @@ export function UsagePage() {
             />
           ))}
         </ToggleGroup>
-        <ToggleGroup
-          aria-label={gt`Usage period`}
-          variant="segmented"
-          value={[String(windowDays)]}
-          disabled={showingLimits}
-          onValueChange={(next) => {
-            const value = next[0];
-            if (value) selectWindow(Number(value));
-          }}
-        >
-          {WINDOW_OPTIONS.map((option) => (
-            <ShortcutToggle
-              key={option.days}
-              value={String(option.days)}
-              label={m(option.label)}
-              shortcut={shortcutFor(option)}
-            />
-          ))}
-        </ToggleGroup>
         <Button
           onClick={refreshWindow}
           aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
@@ -506,6 +535,32 @@ export function UsagePage() {
         </Button>
       </div>
       <div className="ms-auto flex shrink-0 items-center justify-end gap-1 @4xl/usage-header:hidden">
+        {showingLimits ? (
+          providerSettings
+        ) : (
+          <Select value={String(windowDays)} onValueChange={(value) => selectWindow(Number(value))}>
+            <SelectTrigger
+              aria-label={gt`Usage period`}
+              size="compact"
+              variant="ghost"
+              className="w-auto min-w-0"
+            >
+              <SelectValue>
+                {m(WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label ?? "")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {WINDOW_OPTIONS.map((option) => (
+                <ShortcutSelectItem
+                  key={option.days}
+                  value={String(option.days)}
+                  label={m(option.label)}
+                  shortcut={shortcutFor(option)}
+                />
+              ))}
+            </SelectPopup>
+          </Select>
+        )}
         <Select
           value={metric}
           onValueChange={(value) => {
@@ -527,32 +582,6 @@ export function UsagePage() {
               <ShortcutSelectItem
                 key={option.value}
                 value={option.value}
-                label={m(option.label)}
-                shortcut={shortcutFor(option)}
-              />
-            ))}
-          </SelectPopup>
-        </Select>
-        <Select
-          value={String(windowDays)}
-          disabled={showingLimits}
-          onValueChange={(value) => selectWindow(Number(value))}
-        >
-          <SelectTrigger
-            aria-label={gt`Usage period`}
-            size="compact"
-            variant="ghost"
-            className="w-auto min-w-0"
-          >
-            <SelectValue>
-              {m(WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label ?? "")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {WINDOW_OPTIONS.map((option) => (
-              <ShortcutSelectItem
-                key={option.days}
-                value={String(option.days)}
                 label={m(option.label)}
                 shortcut={shortcutFor(option)}
               />
@@ -584,7 +613,7 @@ export function UsagePage() {
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer
             width="wide"
-            className={showingLimits ? "max-w-none pt-5 pb-6 sm:px-5" : undefined}
+            className={showingLimits ? "max-w-none px-3 pt-3 pb-5 sm:px-5 sm:pt-4" : undefined}
           >
             {selectedEnvironments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
