@@ -92,7 +92,7 @@ describe("native device stream transport", () => {
           query: { wsTicket: "stream-ticket", hostId: "ssh-host" },
         },
       },
-      { getContext: () => null } as unknown as HTMLCanvasElement,
+      { present: () => false },
       events,
     );
     return { client, opened, waitForSocket, events, fetch };
@@ -268,7 +268,7 @@ describe("iOS keypad protocol", () => {
           query: {},
         },
       },
-      { getContext: () => null } as unknown as HTMLCanvasElement,
+      { present: () => false },
       {
         onStatus() {},
         onScreen() {},

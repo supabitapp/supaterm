@@ -1,7 +1,13 @@
-/** A synchronous, borrowed frame. The producer releases its source after present returns. */
 export interface DeviceFrameSink {
-  readonly setVideo?: (video: HTMLVideoElement | null) => void;
+  readonly attachVideo?: (video: HTMLVideoElement) => () => void;
   readonly present: (source: CanvasImageSource, width: number, height: number) => boolean;
+}
+
+export function attachHiddenVideo(video: HTMLVideoElement) {
+  video.style.cssText =
+    "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0";
+  document.body.append(video);
+  return () => video.remove();
 }
 
 export function createCanvasFrameSink(
@@ -40,15 +46,17 @@ export function createDeviceDisplay() {
     }
   };
   const sink: DeviceFrameSink = {
-    setVideo(next) {
-      if (!frameListener) copyVideoFrame();
+    attachVideo(next) {
       video = next;
-      hasVideoFrame = false;
-      if (video) {
-        video.style.cssText =
-          "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;opacity:0";
-        element.append(video);
-      }
+      next.style.cssText =
+        "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;opacity:0";
+      element.append(next);
+      return () => {
+        if (!frameListener) copyVideoFrame();
+        next.remove();
+        video = null;
+        hasVideoFrame = false;
+      };
     },
     present(source, width, height) {
       if (video && source === video) {

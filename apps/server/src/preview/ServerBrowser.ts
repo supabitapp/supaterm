@@ -41,6 +41,7 @@ import {
   type PreviewAutomationUploadInput,
   type PreviewAutomationWaitForInput,
   PreviewClearProfileError,
+  type PreviewBrowserBacking,
   type PreviewEvent,
   type PreviewNavStatus,
   type PreviewSessionSnapshot,
@@ -134,10 +135,10 @@ const RENDER_SCALE = 2;
 // Chromium sends its next frame once one is acked, so the spacing of acks caps viewers near
 // 30 fps however many unacked frames the host allows (headless Chromium three, desktop one).
 const SCREENCAST_ACK_INTERVAL_MS = 33;
-const SCREENCAST_UNACKED_LIMIT = 3;
+const DESKTOP_SCREENCAST_UNACKED_LIMIT = 3;
 // Chromium takes a frame's slot before encoding it, so a frame it captured before reading
 // an ack can arrive after that ack is answered, within its encode time.
-const SCREENCAST_ENCODE_ALLOWANCE_MS = 100;
+const DESKTOP_SCREENCAST_ENCODE_ALLOWANCE_MS = 100;
 const SCREENCAST_SETTLE_MS = 200;
 const SCREENCAST_MOTION_FRAMES = 4;
 const SCREENCAST_MOTION_WINDOW_MS = 300;
@@ -543,6 +544,7 @@ interface ServerTab {
 
   readonly isolatedContext: boolean;
 
+  readonly browserBacking: PreviewBrowserBacking;
   readonly desktop: { readonly close: () => Promise<void> } | null;
   /** A desktop app was connected but did not take the tab, so it runs without the user's profile. */
   readonly desktopMissed: boolean;
@@ -844,10 +846,7 @@ const make = Effect.gen(function* () {
   >();
 
   const closedPendingTabs = new Set<string>();
-  const adoptedPages = new Map<
-    string,
-    { readonly page: Page; readonly openerTabId: string; readonly desktopMissed: boolean }
-  >();
+  const adoptedPages = new Map<string, { readonly page: Page; readonly opener: ServerTab }>();
   const closedSessions = new Set<string>();
   let hostConnectionId: string | null = null;
   let viewerResizeOrder = 0;
@@ -1463,14 +1462,6 @@ const make = Effect.gen(function* () {
     if (desktop) opened.push(desktop.close);
     // Attaching over CDP emulates a light scheme; a tab on System follows the desktop's.
     if (desktop) await desktop.page.emulateMedia({ colorScheme: null });
-    const opener =
-      adopted?.openerTabId === undefined
-        ? undefined
-        : tabs.get(tabKey(snapshot.threadId, adopted.openerTabId));
-    const browserBacking =
-      desktop !== null || (opener !== undefined && opener.desktop !== null)
-        ? "desktop"
-        : "headless";
     const isolatedContext =
       adopted === undefined &&
       desktop === null &&
@@ -1519,12 +1510,13 @@ const make = Effect.gen(function* () {
           .catch(constVoid);
       },
       isolatedContext,
+      browserBacking: adopted?.opener.browserBacking ?? (desktop ? "desktop" : "headless"),
       desktop: desktop === null ? null : { close: desktop.close },
       desktopMissed:
-        adopted?.desktopMissed ??
+        adopted?.opener.desktopMissed ??
         (desktopChannel.available && desktop === null && snapshot.browserBacking !== "headless"),
       profileId: snapshot.profileId,
-      openerTabId: adopted?.openerTabId,
+      openerTabId: adopted?.opener.tabId,
       downloads: [],
       fileChooser: null,
       dialog: null,
@@ -1782,7 +1774,7 @@ const make = Effect.gen(function* () {
         manager.setBrowserBacking({
           threadId: snapshot.threadId,
           tabId: snapshot.tabId,
-          browserBacking,
+          browserBacking: tab.browserBacking,
         }),
       );
     } catch (cause) {
@@ -2158,8 +2150,7 @@ const make = Effect.gen(function* () {
         beforePublish: (snapshot) =>
           adoptedPages.set(tabKey(snapshot.threadId, snapshot.tabId), {
             page: popup,
-            openerTabId: opener.tabId,
-            desktopMissed: opener.desktopMissed,
+            opener,
           }),
       }),
     ).then(
@@ -3906,7 +3897,7 @@ const make = Effect.gen(function* () {
         ),
     );
     const quality = Math.min(100, Math.max(1, Math.round(input.quality)));
-    const sendLastFrame = tab.desktop === null;
+    const sendLastFrame = tab.browserBacking === "headless";
     let desktopFramesInFlight = 0;
     let nextAckAt = 0;
     const ackFrame = async (sessionId: number) => {
@@ -3915,7 +3906,7 @@ const make = Effect.gen(function* () {
       await sleepUntil(ackAt);
       await session.send("Page.screencastFrameAck", { sessionId }).catch(constVoid);
       if (!sendLastFrame) {
-        await sleepUntil(Date.now() + SCREENCAST_ENCODE_ALLOWANCE_MS);
+        await sleepUntil(Date.now() + DESKTOP_SCREENCAST_ENCODE_ALLOWANCE_MS);
         desktopFramesInFlight -= 1;
       }
     };
@@ -4130,7 +4121,7 @@ const make = Effect.gen(function* () {
       }
       if (!sendLastFrame) {
         desktopFramesInFlight += 1;
-        if (desktopFramesInFlight >= SCREENCAST_UNACKED_LIMIT) stillNeeded = true;
+        if (desktopFramesInFlight >= DESKTOP_SCREENCAST_UNACKED_LIMIT) stillNeeded = true;
       }
       // Chromium encodes frames in parallel, so an older capture can arrive after a newer one.
       const capturedAt = frame.metadata.timestamp ?? -Infinity;

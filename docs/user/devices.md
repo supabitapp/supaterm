@@ -29,7 +29,7 @@ When an agent opens a device, it floats over the chat. Set **Settings → Browse
 
 ## Remote connections
 
-Use HTTPS or `localhost` for the widest browser support. On plain HTTP, browsers may disable WebCodecs. The viewer can still stream over WebRTC if the device host offers it and your network allows the media connection. iOS simulators can also fall back to a sequence of still images.
+You can view devices over your local network or Tailscale. Use HTTPS or `localhost` for the widest browser support. On plain HTTP, live video works when the host offers WebRTC and your network allows the media connection. iOS simulators can also fall back to a sequence of still images.
 
 ## SSH device hosts
 
