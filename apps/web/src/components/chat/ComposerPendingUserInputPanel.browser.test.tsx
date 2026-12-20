@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -29,18 +29,18 @@ const prompt: PendingUserInput = {
 
 function panel(
   onToggleOption: (questionId: string, optionValue: string) => boolean,
-  onDismiss = vi.fn(),
+  { onDismiss = vi.fn(), onAdvance = vi.fn(), input = prompt } = {},
 ) {
   return (
     <ComposerPendingUserInputPanel
-      pendingUserInputs={[prompt]}
+      pendingUserInputs={[input]}
       cwd={undefined}
       threadRef={threadRef}
       respondingRequestIds={[]}
       answers={{}}
       questionIndex={0}
       onToggleOption={onToggleOption}
-      onAdvance={vi.fn()}
+      onAdvance={onAdvance}
       onPrevious={vi.fn()}
       onDismiss={onDismiss}
     />
@@ -50,10 +50,26 @@ function panel(
 it("skips a live question without selecting an option", async () => {
   const onDismiss = vi.fn();
   const toggle = vi.fn();
-  await using screen = await render(panel(toggle, onDismiss));
+  await using screen = await render(panel(toggle, { onDismiss }));
   await userEvent.click(screen.getByRole("button", { name: "Skip" }));
   expect(onDismiss).toHaveBeenCalledExactlyOnceWith(prompt.requestId);
   expect(toggle).not.toHaveBeenCalled();
+});
+
+it("cancels automatic submission when the user skips a single-choice answer", async () => {
+  const onDismiss = vi.fn();
+  const onAdvance = vi.fn();
+  const input = {
+    ...prompt,
+    questions: prompt.questions.map((q) => ({ ...q, multiSelect: false })),
+  };
+  await using screen = await render(panel(() => true, { input, onDismiss, onAdvance }));
+  using _timers = fakeTimers();
+  await userEvent.click(screen.getByRole("button", { name: /Incremental/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Skip" }));
+  await act(() => vi.advanceTimersByTime(200));
+  expect(onDismiss).toHaveBeenCalledExactlyOnceWith(prompt.requestId);
+  expect(onAdvance).not.toHaveBeenCalled();
 });
 
 it.each<{ focus: string; control: ReactNode; toggles: boolean }>([

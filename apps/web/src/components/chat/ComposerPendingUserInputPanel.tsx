@@ -150,33 +150,30 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     setOptimisticSingleSelect(null);
   }
 
-  // A delayed answer only advances its own question, while permission remains granted.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears the auto-advance timer when the question changes, input is disabled, or the panel unmounts
+  const cancelAutoAdvance = useStableCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancel the scheduled selection when its question changes, becomes disabled, or unmounts
   useEffect(() => {
-    const clearAutoAdvance = () => {
-      if (autoAdvanceTimerRef.current !== null) {
-        window.clearTimeout(autoAdvanceTimerRef.current);
-        autoAdvanceTimerRef.current = null;
-      }
-    };
-    if (disabled || activeQuestion?.id === undefined) clearAutoAdvance();
-    return clearAutoAdvance;
-  }, [activeQuestion?.id, disabled]);
+    if (responseDisabled || activeQuestion?.id === undefined) cancelAutoAdvance();
+    return cancelAutoAdvance;
+  }, [activeQuestion?.id, responseDisabled, cancelAutoAdvance]);
 
   // The panel's own window: a thread pop-out has its own keys and focus.
   const ownerDocument = useOwnerWindow().document;
 
   const handleOptionSelection = (questionId: string, optionValue: string) => {
-    if (disabled || isResponding) return;
+    if (responseDisabled) return;
     if (activeQuestion?.multiSelect) {
       onToggleOption(questionId, optionValue);
       return;
     }
     if (!onToggleOption(questionId, optionValue)) return;
     setOptimisticSingleSelect({ questionId, optionValue });
-    if (autoAdvanceTimerRef.current !== null) {
-      window.clearTimeout(autoAdvanceTimerRef.current);
-    }
+    cancelAutoAdvance();
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
       const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
@@ -342,7 +339,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               title={gt`Dismiss question without answering`}
               disabled={responseDisabled}
               data-pending-user-input-dismiss
-              onClick={() => onDismiss(prompt.requestId)}
+              onClick={() => {
+                cancelAutoAdvance();
+                onDismiss(prompt.requestId);
+              }}
             >
               {gt`Skip`}
             </Button>

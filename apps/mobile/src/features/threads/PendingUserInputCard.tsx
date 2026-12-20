@@ -1,5 +1,6 @@
 import { Button } from "../../components/ui/Button";
-import { QuestionAttachments } from "./QuestionAttachments";
+import { questionAttachmentDraftKey } from "../../state/question-attachments";
+import { QuestionAttachments, QuestionAttachmentStrip } from "./QuestionAttachments";
 import * as Haptics from "expo-haptics";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
 import type { ThreadUserInputQuestion } from "@supaterm/client-runtime/state/thread-requests";
@@ -454,6 +455,20 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const [editingAnswer, setEditingAnswer] = useState(false);
   const showOptionsButton =
     editingAnswer && question && !question.multiSelect && question.options.length > 0;
+  const answerScope =
+    question && question.allowCustomAnswer !== false
+      ? {
+          environmentId: props.environmentId,
+          threadId: props.threadId,
+          draftKey: questionAttachmentDraftKey(
+            props.environmentId,
+            props.threadId,
+            requestId,
+            question.id,
+          ),
+          disabled: responseDisabled,
+        }
+      : null;
   const answerStyle = useAnimatedStyle(() => ({
     maxHeight: maxHeight.value * 0.4,
   }));
@@ -639,8 +654,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               ) : null}
             </>
           ) : null}
+          {answerScope ? <QuestionAttachmentStrip {...answerScope} /> : null}
         </ScrollView>
-        {question && question.allowCustomAnswer !== false ? (
+        {question && answerScope ? (
           <Animated.ScrollView
             style={answerStyle}
             className="grow-0 shrink-0"
@@ -649,11 +665,11 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             nestedScrollEnabled
           >
             <QuestionAttachments
-              key={`${requestId}:${question.id}`}
+              key={answerScope.draftKey}
+              {...answerScope}
               requestId={requestId}
               question={question}
               questions={questions}
-              disabled={responseDisabled}
               value={activeDraft?.customAnswer ?? ""}
               onChangeText={(value) => props.onChangeCustomAnswer(requestId, question.id, value)}
               onInputFocusChange={(focused) => {
@@ -685,7 +701,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           {isLastQuestion ? (
             <Button
               label={questionCount > 1 ? gt`Submit answers` : gt`Submit answer`}
-              loading={isResponding}
               tone={props.answers ? "primary" : "secondary"}
               disabled={!canSubmit}
               onPress={() => {
