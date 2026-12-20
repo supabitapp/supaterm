@@ -46,8 +46,10 @@ export function SavedViewsMenu<Scope extends object>({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const selectedView =
-    views.find((view) => view.id === selectedId) ?? views.find((view) => matches(view, scope));
-  if (selectedId === null && selectedView) setSelectedId(selectedView.id);
+    views.find((view) => view.id === selectedId) ??
+    (busy ? undefined : views.find((view) => matches(view, scope)));
+  const matchedId = selectedView?.id ?? null;
+  if (ready && !busy && selectedId !== matchedId) setSelectedId(matchedId);
   const modified = selectedView !== undefined && !matches(selectedView, scope);
 
   async function applyView(view: View) {
@@ -72,13 +74,10 @@ export function SavedViewsMenu<Scope extends object>({
 
   async function persist(transform: (current: ReadonlyArray<View>) => ReadonlyArray<View>) {
     setBusy(true);
-    const saved =
-      (
-        await savePreferences({
-          transform: (current) => write(transform(read(current) ?? EMPTY_SAVED_VIEWS)),
-        })
-      )._tag === "Success";
-    if (!saved) {
+    const result = await savePreferences({
+      transform: (current) => write(transform(read(current) ?? EMPTY_SAVED_VIEWS)),
+    });
+    if (result._tag === "Failure") {
       Dialog.alert(
         gt`${select(
           { list },
@@ -91,7 +90,7 @@ export function SavedViewsMenu<Scope extends object>({
       );
     }
     setBusy(false);
-    return saved;
+    return result._tag === "Success" ? (read(result.value) ?? EMPTY_SAVED_VIEWS) : null;
   }
 
   function editName(view?: View) {
@@ -121,12 +120,16 @@ export function SavedViewsMenu<Scope extends object>({
         }
         const id = view?.id ?? uuidv4();
         const name = value.trim();
-        void persist((current) =>
-          view
+        void persist((current) => {
+          if (savedViewNameError(name, current, id, messages)) return current;
+          return view
             ? current.map((item) => (item.id === view.id ? { ...item, name } : item))
-            : [...current, { ...scope, id, name }],
-        ).then((saved) => {
-          if (saved) setSelectedId(id);
+            : [...current, { ...scope, id, name }];
+        }).then((saved) => {
+          if (!saved) return;
+          const conflict = savedViewNameError(name, saved, id, messages);
+          if (conflict) Dialog.alert(gt`Could not save view`, conflict);
+          else if (saved.some((item) => item.id === id)) setSelectedId(id);
         });
       },
     });
