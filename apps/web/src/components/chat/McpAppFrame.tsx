@@ -180,7 +180,10 @@ export function McpAppFrame(props: {
   const navigate = useNavigate();
   const openSideThread = useOpenSideThread();
   const view = useOwnerWindow();
-  const openLink = useOpenLink(scopeThreadRef(props.environmentId, props.conversationThreadId));
+  const openLink = useOpenLink(
+    scopeThreadRef(props.environmentId, props.conversationThreadId),
+    () => setDisplayMode("inline"),
+  );
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
     navigate,

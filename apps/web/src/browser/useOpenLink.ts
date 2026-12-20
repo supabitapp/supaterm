@@ -20,7 +20,10 @@ import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
 const NO_MODIFIER = { metaKey: false, ctrlKey: false } as const;
 
 /** Rejects on settings read failure without opening a browser, or if the system-browser fallback fails. */
-export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
+export function useOpenLink(
+  threadRef: ScopedThreadRef | null | undefined,
+  onPreviewOpened?: () => void,
+): (
   url: string,
   options?: {
     readonly event?: ResolveLinkTargetInput["event"];
@@ -28,7 +31,7 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
   },
 ) => Promise<void> {
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
-  const openInSystemBrowser = useOpenInSystemBrowser();
+  const openInSystemBrowser = useOpenInSystemBrowser(onPreviewOpened);
   return async (url, options = {}) => {
     const targetThreadRef = options.threadRef ?? threadRef;
     const target = resolveLinkTarget({
@@ -44,6 +47,7 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
       if (isAtomCommandInterrupted(result)) return;
       if (result._tag === "Success") {
         recordVisitForThread(targetThreadRef, url);
+        onPreviewOpened?.();
         return;
       }
       const failure = squashAtomCommandFailure(result);
