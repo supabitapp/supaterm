@@ -23,36 +23,6 @@ import { Separator } from "../ui/separator";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T, useGT } from "gt-react";
 
-export function ChatPaneCloseButton({
-  paneId,
-  shortcut,
-}: {
-  readonly paneId: string;
-  /** The key that closes this pane, where one reaches it. */
-  readonly shortcut: string | null;
-}) {
-  const gt = useGT();
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            aria-label={gt`Close pane`}
-            size="icon-sm"
-            variant="ghost"
-            onClick={() => useChatPaneStore.getState().close(paneId)}
-          />
-        }
-      >
-        <XIcon className="size-4 opacity-80" />
-      </TooltipTrigger>
-      <TooltipPopup side="bottom" shortcut={shortcut}>
-        <T>Close pane</T>
-      </TooltipPopup>
-    </Tooltip>
-  );
-}
-
 function PaneFocusHint({ paneId }: { paneId: string }) {
   const command = useChatPaneStore(({ layout }) => {
     if (!layout) return null;
@@ -70,39 +40,30 @@ function PaneFocusHint({ paneId }: { paneId: string }) {
 /** A split pane's header actions: the panel toggles fold into a menu so close stays one click. */
 export function ChatPaneActions({
   paneId,
-  paneClosable,
-  showThreadPanelControl = true,
-  terminalAvailable,
-  terminalOpen,
-  terminalShortcutLabel,
-  threadPanelOpen,
-  threadPanelShortcutLabel,
-  threadPanelHasAttention = false,
-  rightPanelAvailable,
-  rightPanelOpen,
-  rightPanelShortcutLabel,
-  onToggleTerminal,
-  onToggleThreadPanel,
-  onToggleRightPanel,
-}: PanelLayoutControlsProps & {
+  paneClosable = false,
+  panels,
+}: {
   readonly paneId: string;
-  /** Whether the close shortcut reaches this pane. */
-  readonly paneClosable: boolean;
+  readonly paneClosable?: boolean;
+  readonly panels?: PanelLayoutControlsProps;
 }) {
   const gt = useGT();
   const scope = usePaneScope();
-  const splitRightShortcut = useShortcutLabel("pane.splitRight");
-  const splitDownShortcut = useShortcutLabel("pane.splitDown");
-  const closeShortcut = useShortcutLabel("pane.close", { context: { paneClosable } });
-  const closeOthersShortcut = useShortcutLabel("pane.closeOthers");
-  const attention = showThreadPanelControl && threadPanelHasAttention;
+  const splitRightShortcut = useShortcutLabel(panels ? "pane.splitRight" : null);
+  const splitDownShortcut = useShortcutLabel(panels ? "pane.splitDown" : null);
+  const closeShortcut = useShortcutLabel(panels ? "pane.close" : null, {
+    context: { paneClosable },
+  });
+  const closeOthersShortcut = useShortcutLabel(panels ? "pane.closeOthers" : null);
+  const closePane = () => useChatPaneStore.getState().close(paneId);
+  const attention = panels?.showThreadPanelControl !== false && panels?.threadPanelHasAttention;
   return (
     <div
       className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
       <PaneFocusHint paneId={paneId} />
-      {rightPanelOpen ? <Separator orientation="vertical" className="h-4 me-0.5" /> : null}
+      {panels?.rightPanelOpen ? <Separator orientation="vertical" className="h-4 me-0.5" /> : null}
       <Menu>
         <Tooltip>
           <TooltipTrigger
@@ -111,7 +72,7 @@ export function ChatPaneActions({
                 render={
                   <Button
                     aria-label={gt`Pane actions`}
-                    data-right-panel-toggle
+                    data-right-panel-toggle={panels ? "" : undefined}
                     size="icon-sm"
                     variant="ghost"
                   />
@@ -149,46 +110,85 @@ export function ChatPaneActions({
             {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
           </MenuItem>
           <MenuSeparator />
-          {showThreadPanelControl ? (
-            <MenuItem onClick={onToggleThreadPanel}>
-              <SquareMenuIcon />
-              {threadPanelOpen ? gt`Hide thread details` : gt`Show thread details`}
-              {attention ? (
-                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-              ) : null}
-              {threadPanelShortcutLabel ? (
-                <MenuShortcut>{threadPanelShortcutLabel}</MenuShortcut>
-              ) : null}
-            </MenuItem>
-          ) : null}
-          <MenuItem disabled={!terminalAvailable} onClick={onToggleTerminal}>
-            <SquareTerminalIcon />
-            {terminalOpen ? gt`Hide terminal` : gt`Show terminal`}
-            {terminalAvailable && terminalShortcutLabel ? (
-              <MenuShortcut>{terminalShortcutLabel}</MenuShortcut>
-            ) : null}
-          </MenuItem>
-          <MenuItem disabled={!rightPanelAvailable} onClick={onToggleRightPanel}>
-            <PanelRightIcon />
-            {rightPanelOpen ? gt`Hide right panel` : gt`Show right panel`}
-            {rightPanelAvailable && rightPanelShortcutLabel ? (
-              <MenuShortcut>{rightPanelShortcutLabel}</MenuShortcut>
-            ) : null}
-          </MenuItem>
-          <MenuSeparator />
+          {panels ? <PanelMenuItems {...panels} /> : null}
           <MenuItem onClick={() => useChatPaneStore.getState().closeOthers(paneId)}>
             <SquareIcon />
             <T>Close other panes</T>
             {closeOthersShortcut ? <MenuShortcut>{closeOthersShortcut}</MenuShortcut> : null}
           </MenuItem>
-          <MenuItem onClick={() => useChatPaneStore.getState().close(paneId)}>
+          <MenuItem onClick={closePane}>
             <XIcon />
             <T>Close pane</T>
             {closeShortcut ? <MenuShortcut>{closeShortcut}</MenuShortcut> : null}
           </MenuItem>
         </MenuPopup>
       </Menu>
-      <ChatPaneCloseButton paneId={paneId} shortcut={closeShortcut} />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              aria-label={gt`Close pane`}
+              size="icon-sm"
+              variant="ghost"
+              onClick={closePane}
+            />
+          }
+        >
+          <XIcon className="size-4 opacity-80" />
+        </TooltipTrigger>
+        <TooltipPopup side="bottom" shortcut={closeShortcut}>
+          <T>Close pane</T>
+        </TooltipPopup>
+      </Tooltip>
     </div>
+  );
+}
+
+function PanelMenuItems({
+  showThreadPanelControl = true,
+  terminalAvailable,
+  terminalOpen,
+  terminalShortcutLabel,
+  threadPanelOpen,
+  threadPanelShortcutLabel,
+  threadPanelHasAttention,
+  rightPanelAvailable,
+  rightPanelOpen,
+  rightPanelShortcutLabel,
+  onToggleTerminal,
+  onToggleThreadPanel,
+  onToggleRightPanel,
+}: PanelLayoutControlsProps) {
+  const gt = useGT();
+  return (
+    <>
+      {showThreadPanelControl ? (
+        <MenuItem onClick={onToggleThreadPanel}>
+          <SquareMenuIcon />
+          {threadPanelOpen ? gt`Hide thread details` : gt`Show thread details`}
+          {threadPanelHasAttention ? (
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+          ) : null}
+          {threadPanelShortcutLabel ? (
+            <MenuShortcut>{threadPanelShortcutLabel}</MenuShortcut>
+          ) : null}
+        </MenuItem>
+      ) : null}
+      <MenuItem disabled={!terminalAvailable} onClick={onToggleTerminal}>
+        <SquareTerminalIcon />
+        {terminalOpen ? gt`Hide terminal` : gt`Show terminal`}
+        {terminalAvailable && terminalShortcutLabel ? (
+          <MenuShortcut>{terminalShortcutLabel}</MenuShortcut>
+        ) : null}
+      </MenuItem>
+      <MenuItem disabled={!rightPanelAvailable} onClick={onToggleRightPanel}>
+        <PanelRightIcon />
+        {rightPanelOpen ? gt`Hide right panel` : gt`Show right panel`}
+        {rightPanelAvailable && rightPanelShortcutLabel ? (
+          <MenuShortcut>{rightPanelShortcutLabel}</MenuShortcut>
+        ) : null}
+      </MenuItem>
+      <MenuSeparator />
+    </>
   );
 }

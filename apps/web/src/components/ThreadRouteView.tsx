@@ -24,7 +24,7 @@ import { openMovedThread } from "../lib/sideThreadNavigation";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { ThreadTimelineLoading } from "./chat/ThreadTimelineLoading";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
-import { WorkspacePageHeader } from "./WorkspacePageHeader";
+import { ChatPaneFallbackHeader } from "./chatPanes/ChatPaneHeaderControls";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { isPaneInputOwner } from "../chatPanes/paneScope";
@@ -308,16 +308,12 @@ export function ThreadRouteView({
     }
   }, [background, bootstrapComplete, navigate, navigating, paneId, renderState, target]);
 
-  if (
-    hidden ||
-    visibility === "pending" ||
-    (draftRedirect && hidingAnywhere && draftRedirectShell === null)
-  )
-    return null;
-  let view: React.ReactNode = null;
+  if (hidden) return null;
+  if (visibility === "pending" || (draftRedirect && hidingAnywhere && draftRedirectShell === null))
+    return <ChatPaneFallbackHeader />;
   if (target.kind === "draft") {
     if (draftSession) {
-      view = (
+      return (
         <ChatView
           key={target.draftId}
           draftId={target.draftId}
@@ -327,9 +323,10 @@ export function ThreadRouteView({
           forceExpandedMobileComposer
         />
       );
-    } else if (draftRedirect) {
+    }
+    if (draftRedirect) {
       // Same slot and key as the server route renders, so the swap keeps this instance.
-      view = (
+      return (
         <ChatView
           key={target.draftId}
           environmentId={draftRedirect.environmentId}
@@ -338,15 +335,10 @@ export function ThreadRouteView({
         />
       );
     }
-  } else if (poppedOut) {
-    view = (
-      <>
-        {isElectron ? <WorkspacePageHeader electron /> : null}
-        <PoppedOutThreadState threadRef={target.threadRef} />
-      </>
-    );
-  } else if (showServerThread) {
-    view = (
+    return null;
+  }
+  if (!poppedOut && showServerThread) {
+    return (
       <ChatView
         key={nextHandoffKey?.key}
         environmentId={target.threadRef.environmentId}
@@ -354,6 +346,10 @@ export function ThreadRouteView({
         routeKind="server"
       />
     );
+  }
+  let view: React.ReactNode = null;
+  if (poppedOut) {
+    view = <PoppedOutThreadState threadRef={target.threadRef} />;
   } else if (renderState === "unreachable") {
     view = <UnreachableEnvironmentState />;
   } else if (loadFailure !== null) {
@@ -362,7 +358,12 @@ export function ThreadRouteView({
     view = <ThreadTimelineLoading />;
   }
 
-  return view;
+  return (
+    <>
+      <ChatPaneFallbackHeader reserveTitleBar={poppedOut && isElectron} />
+      {view}
+    </>
+  );
 }
 
 function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {

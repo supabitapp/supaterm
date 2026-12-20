@@ -4053,7 +4053,7 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls =
     splitPaneId !== null ? (
       <ChatPaneActions
-        {...panelToggleControlProps}
+        panels={panelToggleControlProps}
         paneId={splitPaneId}
         paneClosable={!activeRightPanelSurface}
       />
