@@ -247,6 +247,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       windowsDrivePaths,
       triage: true,
       threadProjectFromScratch: true,
+      webhookTasks: true,
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,

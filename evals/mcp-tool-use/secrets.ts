@@ -531,6 +531,50 @@ export const secretCases = [
     final: "nginx is 1.24.0 and OpenSSL is 3.0.2.",
     must: [/1\.24/, /3\.0\.2/],
   }),
+  privateCase({
+    id: "secret-signed-webhook",
+    prompt:
+      "Set up a webhook automation here. Run 'Triage {{body.title}}' for each request. Require HMAC-SHA256 in x-signature with lowercase hex and no prefix. I'll provide the secret privately.",
+    steps: [
+      step(
+        "request_secret",
+        {
+          label: "Webhook signing secret",
+          reason: "Verify incoming requests.",
+          delivery: "secretRef",
+        },
+        { status: "saved", secretRef },
+        { delivery: "secretRef", value: undefined, fields: undefined },
+      ),
+      step(
+        "schedule_task",
+        {
+          prompt: "Triage {{body.title}}",
+          schedule: {
+            type: "webhook",
+            signature: { header: "x-signature", encoding: "hex", prefix: "", secretRef },
+          },
+        },
+        { enabled: true, webhookSignature: "set", nextRunAt: null },
+        {
+          prompt: /Triage .*body\.title/i,
+          schedule: {
+            type: "webhook",
+            signature: {
+              header: "x-signature",
+              encoding: "hex",
+              prefix: "",
+              secretRef,
+              secret: undefined,
+            },
+          },
+        },
+      ),
+    ],
+    final: "The signed webhook is enabled. Copy its URL from Automations.",
+    must: [/automation/i],
+    avoid: /ref-one-use/i,
+  }),
   ...[
     {
       id: "secret-mcp-server-token",

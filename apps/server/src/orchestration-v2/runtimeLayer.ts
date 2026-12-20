@@ -297,6 +297,7 @@ const layerSecretRequestsProvided = SecretRequests.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
+  Layer.provide(layerSecretRequestsProvided),
   Layer.provide(
     Layer.mergeAll(
       layerThreadLaunchProvided,

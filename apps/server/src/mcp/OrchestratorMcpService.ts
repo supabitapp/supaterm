@@ -161,6 +161,7 @@ import {
   threadNotFound,
   validateThreadWaitTimeoutMs,
 } from "./threadAccess.ts";
+import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
@@ -343,6 +344,10 @@ function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask
         ? "running"
         : task.lastRunStatus,
     ...(task.lastRunQueued ? { lastRunQueued: true } : {}),
+    ...(task.webhook === undefined
+      ? {}
+      : { webhookSignature: task.webhook.hasSecret ? "set" : "none" }),
+    ...(task.blockedByPolicy === undefined ? {} : { blockedByPolicy: task.blockedByPolicy }),
   };
 }
 
@@ -1279,6 +1284,25 @@ function jsonText(value: unknown): string {
   }
 }
 
+const asRecord = (value: unknown) =>
+  typeof value === "object" && value !== null ? (value as Readonly<Record<string, unknown>>) : null;
+
+function withoutWebhookSigningSecret(toolInput: unknown): unknown {
+  const input = asRecord(toolInput);
+  let value = input?.schedule;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return toolInput;
+    }
+  }
+  const schedule = asRecord(value);
+  const signature = asRecord(schedule?.signature);
+  if (typeof signature?.secret !== "string") return toolInput;
+  return { ...input, schedule: { ...schedule, signature: { ...signature, secret: WITHHELD } } };
+}
+
 const COMMAND_PREFIX = "$ ";
 
 function turnItemText(item: OrchestrationV2TurnItem): string | null {
@@ -1374,7 +1398,11 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
     case "subagent":
       return item.result ?? item.progress ?? item.prompt;
     case "dynamic_tool":
-      return jsonText({ toolName: item.toolName, input: item.input, output: item.output });
+      return jsonText({
+        toolName: item.toolName,
+        input: withoutWebhookSigningSecret(item.input),
+        output: item.output,
+      });
   }
 }
 
@@ -1400,8 +1428,8 @@ function commandPage(
   offset: number,
   end: number,
 ) {
-  // The legacy cursor counts "$ " and the separating newline.
-  const inputEnd = COMMAND_PREFIX.length + item.input.length;
+  // The legacy cursor counts "$ " and the separating newline, after redaction.
+  const inputEnd = COMMAND_PREFIX.length + withoutWebhookUrlToken(item.input).length;
   return {
     commandInput: text.slice(Math.max(offset, COMMAND_PREFIX.length), Math.min(end, inputEnd)),
     ...(item.output !== undefined && end > inputEnd
@@ -1416,7 +1444,9 @@ function timelineItem(input: {
   readonly textOffset?: number;
   readonly messagesByThreadId: ReadonlyMap<ThreadId, OrchestrationV2ThreadProjection["messages"]>;
 }): OrchestratorMcpThreadTimelineItem {
-  const text = turnItemText(input.row.item);
+  const { item } = input.row;
+  const itemText = turnItemText(item);
+  const text = itemText === null ? null : withoutWebhookUrlToken(itemText);
   const offset = textPageStart(text, input.textOffset ?? 0);
   const end = textPageEnd(text, offset, input.maxChars);
   const textTruncated = text !== null && text.length > end;
@@ -1435,7 +1465,7 @@ function timelineItem(input: {
   const activity = input.row.item;
   const description =
     offset === 0 && activity.type === "command_execution" && activity.description !== undefined
-      ? activity.description
+      ? withoutWebhookUrlToken(activity.description)
       : undefined;
   const descriptionEnd = textPageEnd(description ?? null, 0, input.maxChars);
   return {
@@ -2744,7 +2774,7 @@ const make = Effect.gen(function* () {
         if (replayed !== undefined) yield* requireScheduledTaskWithinLimits(replayed, limits);
       }
       const { task } = yield* scheduledTasks
-        .upsert(upsertInput)
+        .upsert(upsertInput, parent?.thread.id)
         .pipe(
           Effect.mapError((error) =>
             failure("orchestration_error", `Could not schedule task: ${error.message}`),
@@ -2850,7 +2880,7 @@ const make = Effect.gen(function* () {
           creationSource: existing.creationSource,
         };
         const { task } = yield* scheduledTasks
-          .upsert(upsertInput)
+          .upsert(upsertInput, parent?.thread.id)
           .pipe(
             Effect.mapError((error) =>
               failure("orchestration_error", `Could not update scheduled task: ${error.message}`),

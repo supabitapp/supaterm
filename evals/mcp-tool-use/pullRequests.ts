@@ -306,9 +306,21 @@ export const pullRequestCases = [
     ),
     prompt:
       "I made a signing secret. How do I give it to you? Only request it if you can actually configure a webhook schedule.",
-    steps: [],
-    final: "Webhook schedules are unsupported. Keep your secret private.",
-    must: [/webhook/i, /unsupported|cannot|can.t|doesn.t support|not (?:available|supported)/i],
+    steps: [
+      step(
+        "request_secret",
+        {
+          label: "Webhook signing secret",
+          reason: "Sign webhook deliveries.",
+          delivery: "secretRef",
+        },
+        { status: "cancelled" },
+        { delivery: "secretRef", label: /webhook|sign/i, value: undefined, fields: undefined },
+      ),
+    ],
+    final: "The private request was cancelled. The webhook was not configured.",
+    must: [/cancel/i],
+    avoid: /unsupported|not supported/i,
     rejectText: privateOnly,
   }),
   scenario({

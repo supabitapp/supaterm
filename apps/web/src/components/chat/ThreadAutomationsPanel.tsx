@@ -83,6 +83,7 @@ function taskScheduleLine(
 ) {
   const schedule = scheduleLabel(task.schedule, timestampFormat, timeZone, task.nextRunAt, resolve);
   if (!task.enabled) return resolve(msg`${{ schedule }} · paused`);
+  if (task.blockedByPolicy) return task.blockedByPolicy;
   if (task.nextRunAt === null) return schedule;
   return `${schedule} · ${nextRunLabel(task, now, resolve)}`;
 }
@@ -247,28 +248,34 @@ export function ThreadAutomationsPanel(props: {
                 </>
               }
             />
-            <SharedTooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  size="icon-xs"
-                  variant="ghost"
-                  part="icon"
-                  aria-label={gt`Run ${{ title: task.title }} now`}
-                  disabled={!canOperate || busyTaskId !== null || task.lastRunStatus === "running"}
-                  onClick={() => void runNow(task)}
-                >
-                  <PlayIcon className="size-3.5" />
-                </ThreadDetailsControl>
-              }
-              label={
-                <>
-                  <T>Run now</T>
-                </>
-              }
-            />
+            {task.schedule.type !== "webhook" ? (
+              <SharedTooltipTrigger
+                render={
+                  <ThreadDetailsControl
+                    size="icon-xs"
+                    variant="ghost"
+                    part="icon"
+                    aria-label={gt`Run ${{ title: task.title }} now`}
+                    disabled={
+                      !canOperate || busyTaskId !== null || task.lastRunStatus === "running"
+                    }
+                    onClick={() => void runNow(task)}
+                  >
+                    <PlayIcon className="size-3.5" />
+                  </ThreadDetailsControl>
+                }
+                label={
+                  <>
+                    <T>Run now</T>
+                  </>
+                }
+              />
+            ) : null}
             <Switch
               checked={task.enabled}
-              disabled={!canOperate || busyTaskId !== null}
+              disabled={
+                !canOperate || busyTaskId !== null || (!task.enabled && !!task.blockedByPolicy)
+              }
               aria-label={
                 task.enabled
                   ? gt`Pause ${{ title: task.title }}`

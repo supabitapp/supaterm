@@ -22,7 +22,12 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
-import { ScheduledTask, ScheduledTaskRunStatus, ScheduledTaskSchedule } from "./scheduledTask.ts";
+import {
+  ScheduledTask,
+  ScheduledTaskRunStatus,
+  ScheduledTaskSchedule,
+  ScheduledTaskUpsertSchedule,
+} from "./scheduledTask.ts";
 import { ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
 import { PullRequestState } from "./pullRequest.ts";
 import {
@@ -66,18 +71,18 @@ export const OrchestratorMcpClientRequestId = TrimmedNonEmptyString.check(Schema
   .annotate({ description: "Reuse it to retry the same call. A new call gets a new key." });
 
 // OpenCode 1.15 serializes nested MCP union objects as JSON strings; decode that form at the boundary.
-const OrchestratorMcpScheduleFromJsonString = Schema.fromJsonString(ScheduledTaskSchedule).annotate(
-  {
-    description: "JSON-text schedule. Prefer the object form.",
-  },
-);
+const OrchestratorMcpScheduleFromJsonString = Schema.fromJsonString(
+  ScheduledTaskUpsertSchedule,
+).annotate({
+  description: "JSON-text schedule. Prefer the object form.",
+});
 
 const OrchestratorMcpSchedule = Schema.Union([
-  ScheduledTaskSchedule,
+  ScheduledTaskUpsertSchedule,
   OrchestratorMcpScheduleFromJsonString,
 ]).annotate({
   description:
-    "Trigger: {type:'interval',everyMs}, {type:'fixed_time',timeOfDay,weekdays?}, or {type:'once',runAt}.",
+    "Trigger: {type:'interval',everyMs}, {type:'fixed_time',timeOfDay,weekdays?}, {type:'once',runAt}, or {type:'webhook'}.",
 });
 
 /**
@@ -998,6 +1003,10 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
   nextRunAt: Schema.NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
   lastRunQueued: ScheduledTask.fields.lastRunQueued,
+  webhookSignature: Schema.optional(Schema.Literals(["none", "set"])),
+  blockedByPolicy: Schema.optional(Schema.String).annotate({
+    description: "Present when an administrator's policy stops this task from running.",
+  }),
 });
 export type OrchestratorMcpScheduledTask = typeof OrchestratorMcpScheduledTask.Type;
 

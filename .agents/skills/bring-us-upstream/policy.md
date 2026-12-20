@@ -35,7 +35,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### hosted-services
 
 - paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`, `docs/internals/06_t3-connect.md`, `docs/operations/02_connect-setup.md`, `docs/operations/05_relay-observability.md`, `docs/user/t3-connect-troubleshooting.md`, `docs/user/guest-links.md`
-- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account.
+- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account. Keep direct scheduled task webhooks. Omit managed webhook URLs, hosted inboxes and relay delivery proofs. Keep the service hooks dormant so dispatch and token changes still port cleanly.
 - revisit: never
 
 ### product-analytics
@@ -116,7 +116,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### sqlite-history
 
-- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger.
+- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes.
 - revisit: A later migration rebuilds the affected tables or changes these reads.
 
 ### done-not-settled
@@ -159,6 +159,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 - reason: Supaterm carries its own catalogs. Port new strings and translate them in every locale. Never overwrite existing Supaterm translations with upstream's.
 - revisit: never
+
+### webhook-delivery
+
+- reason: Save immediate deliveries alongside replay keys until dispatch is recorded. Otherwise a restart can lose an accepted request and suppress its retry. An omitted signature preserves the stored configuration. Editors that rely on a saved signing secret require it to still exist at commit time. Consume a signing reference only after a successful save.
+- revisit: When upstream persists immediate deliveries and guards concurrent changes to signing settings.
 
 ### automations-ui
 

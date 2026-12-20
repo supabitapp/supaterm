@@ -83,6 +83,10 @@ export class SecretRequests extends Context.Service<
       readonly threadId: ThreadId;
       readonly turnItemId: string;
     }) => Effect.Effect<SecretRef, SecretRequestError>;
+    readonly consumeWith: <A, E, R>(
+      input: { readonly ref: SecretRef; readonly threadId: ThreadId },
+      use: (value: string) => Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E | SecretRequestError, R>;
     readonly consume: (input: {
       readonly ref: SecretRef;
       readonly threadId: ThreadId;
@@ -298,17 +302,22 @@ const make = Effect.gen(function* () {
       return SecretRef.make(`secret-ref:${key}`);
     },
   );
-  const consume: SecretRequests["Service"]["consume"] = Effect.fn("SecretRequests.consume")(
-    function* ({ ref, threadId }) {
-      const key = /^secret-ref:([a-f0-9]{32})$/.exec(ref)?.[1];
-      if (key === undefined) return yield* new SecretRequestError({ reason: "secret_unavailable" });
-      const value = yield* readStored(key, threadId);
-      if (!(yield* removeLogged(storeName(key))))
-        return yield* new SecretRequestError({ reason: "delivery_failed" });
-      return value;
-    },
-    deliveryLock.withPermits(1),
-  );
+  const consumeWith: SecretRequests["Service"]["consumeWith"] = Effect.fn(
+    "SecretRequests.consumeWith",
+  )(function* <A, E, R>(
+    { ref, threadId }: { readonly ref: SecretRef; readonly threadId: ThreadId },
+    use: (value: string) => Effect.Effect<A, E, R>,
+  ) {
+    const key = /^secret-ref:([a-f0-9]{32})$/.exec(ref)?.[1];
+    if (key === undefined) return yield* new SecretRequestError({ reason: "secret_unavailable" });
+    const value = yield* readStored(key, threadId);
+    const result = yield* use(value);
+    if (!(yield* removeLogged(storeName(key))))
+      return yield* new SecretRequestError({ reason: "delivery_failed" });
+    return result;
+  }, deliveryLock.withPermits(1));
+  const consume: SecretRequests["Service"]["consume"] = (input) =>
+    consumeWith(input, Effect.succeed);
 
   const writeSecretFile = (dir: string, file: string, value: string) => {
     const partial = `${file}.partial`;
@@ -444,7 +453,7 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
+  return SecretRequests.of({ answer, savedRef, consume, consumeWith, saveToFile, savePasted });
 });
 
 export const layer = Layer.effect(SecretRequests, make);

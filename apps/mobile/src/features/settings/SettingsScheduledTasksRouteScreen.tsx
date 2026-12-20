@@ -1,3 +1,4 @@
+import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { weekdayShortLabel } from "@supaterm/client-runtime/weekday-label";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
@@ -15,6 +16,8 @@ import type {
   ScheduledTaskUpsertInput,
 } from "@supaterm/contracts";
 import {
+  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  MAX_WEBHOOK_FILTERS,
   resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
   trimAsciiWhitespace,
@@ -28,6 +31,16 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import { resolvePastedPath } from "@supaterm/shared/path";
+import {
+  DEFAULT_WEBHOOK_PROMPT,
+  emptyWebhookFilterDraft,
+  parseMaxDeliveryAge,
+  parseWebhookFilterDrafts,
+  removeWebhookFilterDraft,
+  WEBHOOK_FILTER_OPS,
+  type WebhookFilterDraft,
+  cannotInheritWebhookSettings,
+} from "@supaterm/client-runtime/scheduled-task-webhook";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
 import {
   nextLocalHour,
@@ -55,10 +68,13 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
+import { webhookAddress } from "@supaterm/client-runtime/webhook-address";
 import {
   SCHEDULED_TASK_SEND_MODE_COPY,
   SCHEDULED_TASK_SEND_MODES,
 } from "@supaterm/client-runtime/scheduled-task-send-mode";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { usePreparedConnection } from "../../state/session";
 import { buildModelOptions } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";
@@ -128,6 +144,7 @@ function describeSchedule(
   resolve: MessageResolver,
   locale: string,
 ): string {
+  if (task.schedule.type === "webhook") return resolve(msg("On webhook"));
   if (task.schedule.type === "once") {
     const runAt = new Date(task.schedule.runAt);
     return resolve(
@@ -202,7 +219,7 @@ function FormField(props: {
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
-  readonly keyboardType?: "decimal-pad";
+  readonly keyboardType?: "decimal-pad" | "number-pad";
   readonly disabled?: boolean;
   readonly placeholder?: string;
   readonly borderTop?: boolean;
@@ -278,6 +295,110 @@ function SelectRow(props: {
       ) : (
         row
       )}
+    </>
+  );
+}
+
+function WebhookFilterRows(props: {
+  readonly filters: ReadonlyArray<WebhookFilterDraft>;
+  readonly disabled: boolean;
+  readonly onChange: (
+    update: (filters: ReadonlyArray<WebhookFilterDraft>) => ReadonlyArray<WebhookFilterDraft>,
+  ) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const update = (id: WebhookFilterDraft["id"], patch: Partial<WebhookFilterDraft>) =>
+    props.onChange((filters) =>
+      filters.map((filter) => (filter.id === id ? { ...filter, ...patch } : filter)),
+    );
+  return (
+    <>
+      {props.filters.map((filter, index) => (
+        <View key={filter.id}>
+          <View className="flex-row items-center gap-3 border-t border-border-subtle pl-4 pr-0.5">
+            <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
+              <T>
+                Filter <Var>{index + 1}</Var>
+              </T>
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Remove filter ${{ number: index + 1 }}`}
+              disabled={props.disabled}
+              onPress={() =>
+                props.onChange((filters) => removeWebhookFilterDraft(filters, filter.id))
+              }
+              className="size-[44px] items-center justify-center active:opacity-70 android:size-[48px]"
+            >
+              <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
+            </Pressable>
+          </View>
+          <FormField
+            label={gt({ context: "webhook payload field path" })`Path`}
+            value={filter.path}
+            verbatim
+            placeholder="body.action"
+            disabled={props.disabled}
+            onChange={(path) => update(filter.id, { path })}
+          />
+          <SelectRow
+            label={gt({ context: "noun, the comparison a webhook filter applies" })`Test`}
+            value={m(WEBHOOK_FILTER_OPS.find((option) => option.op === filter.op)?.label ?? "")}
+            actions={
+              props.disabled
+                ? []
+                : WEBHOOK_FILTER_OPS.map((option) => ({
+                    id: option.op,
+                    title: m(option.label),
+                    state: option.op === filter.op ? ("on" as const) : undefined,
+                  }))
+            }
+            onSelect={(id) => {
+              const known = WEBHOOK_FILTER_OPS.find((option) => option.op === id);
+              if (known) update(filter.id, { op: known.op });
+            }}
+          />
+          {filter.op === "exists" ? null : (
+            <FormField
+              label={filter.op === "in" ? gt`Values, comma-separated` : gt`Value`}
+              verbatim
+              value={filter.value}
+              // oxlint-disable-next-line supaterm/no-untranslated-copy -- webhook action values
+              placeholder={filter.op === "in" ? "opened, reopened" : "opened"}
+              disabled={props.disabled}
+              onChange={(value) => update(filter.id, { value })}
+            />
+          )}
+        </View>
+      ))}
+      {props.filters.length < MAX_WEBHOOK_FILTERS ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={props.disabled}
+          onPress={() =>
+            props.onChange((filters) =>
+              filters.length < MAX_WEBHOOK_FILTERS
+                ? [...filters, emptyWebhookFilterDraft()]
+                : filters,
+            )
+          }
+          className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
+        >
+          <Text textRole="body" className="min-w-0 flex-1 text-foreground">
+            <T>Add filter</T>
+          </Text>
+          <SymbolView name="plus" size={16} tintColorClassName="accent-icon" />
+        </Pressable>
+      ) : null}
+      {props.filters.length > 0 ? (
+        <Text className="px-4 pb-3 text-sm text-foreground-muted">
+          <T>
+            Runs only when every filter matches. Other requests are logged as filtered. Separate “is
+            one of” values with commas; a value can't contain a comma.
+          </T>
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -644,6 +765,8 @@ function TaskForm({
   const shownSelection =
     draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
   const modelOptions = buildModelOptions(config, null, undefined, draft.projectId);
+  // Existing webhook tasks keep the option so they can still switch to a timer.
+  const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -661,7 +784,13 @@ function TaskForm({
     if (liveTask && !saving) refreshScheduledTaskEditor(environmentId, liveTask);
   }, [environmentId, liveTask, saving]);
   const runAtZone = scheduleTimeZoneLabel(tasks.data?.timeZone);
-  const environmentUnavailable = !availableTargets.some(
+  const eligibleTargets =
+    draft.schedule.mode === "webhook"
+      ? availableTargets.filter(
+          (target) => target.serverConfig?.environment.capabilities.webhookTasks,
+        )
+      : availableTargets;
+  const environmentUnavailable = !eligibleTargets.some(
     (target) => target.environmentId === environmentId,
   );
 
@@ -695,7 +824,41 @@ function TaskForm({
       automaticBaseRefLoading
     )
       return;
-    const schedule = scheduleFromDraft(draft.schedule);
+    const liveTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
+    if (draft.schedule.mode === "webhook" && !config?.environment.capabilities.webhookTasks) return;
+    const schedule = scheduleFromDraft(
+      draft.schedule,
+      cannotInheritWebhookSettings(draft.task?.schedule.type, liveTask?.schedule.type),
+    );
+    if (
+      draft.schedule.mode === "webhook" &&
+      parseMaxDeliveryAge(draft.schedule.maxDeliveryAgeMinutes) === undefined
+    ) {
+      Dialog.alert(
+        gt`Invalid age limit`,
+        gt`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`,
+      );
+      return;
+    }
+    if (draft.schedule.mode === "once" && !offersOnce) {
+      Dialog.alert(
+        gt`Once is not available here`,
+        gt`This environment runs an older ${{ product: "Supaterm" }}. Update it to schedule a one-time task, or pick another schedule.`,
+      );
+      return;
+    }
+    const parsedFilters = parseWebhookFilterDrafts(draft.schedule.filters, m);
+    if (draft.schedule.mode === "webhook" && "error" in parsedFilters) {
+      Dialog.alert(gt`Invalid filter`, parsedFilters.error);
+      return;
+    }
+    if (draft.schedule.mode === "webhook" && schedule === null) {
+      Dialog.alert(
+        gt`Invalid webhook settings`,
+        gt`Each dedupe key must contain a valid request placeholder. The coalesce window must be whole seconds from 10 to 3600, or blank.`,
+      );
+      return;
+    }
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
@@ -714,15 +877,11 @@ function TaskForm({
       Dialog.alert(gt`Project unavailable`, gt`Choose a project in this environment.`);
       return;
     }
-    if (draft.schedule.mode === "once" && !offersOnce) {
-      Dialog.alert(
-        gt`Once is not available here`,
-        gt`This environment runs an older ${{ product: "Supaterm" }}. Update it to schedule a one-time task, or pick another schedule.`,
-      );
-      return;
-    }
     const input: ScheduledTaskUpsertInput = {
       ...(draft.task ? { id: draft.task.id, requireExisting: true } : {}),
+      ...(schedule.type === "webhook" && draft.schedule.signature !== null
+        ? { requireWebhookSignature: true }
+        : {}),
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       projectId: draft.projectId,
@@ -802,7 +961,7 @@ function TaskForm({
             actions={
               draft.task || saving || dictationPending
                 ? []
-                : availableTargets.map((target) => ({
+                : eligibleTargets.map((target) => ({
                     id: target.environmentId,
                     title: target.label,
                     image:
@@ -813,7 +972,7 @@ function TaskForm({
                   }))
             }
             onSelect={(id) => {
-              const target = availableTargets.find((entry) => entry.environmentId === id);
+              const target = eligibleTargets.find((entry) => entry.environmentId === id);
               if (target) onChangeEnvironment(target);
             }}
           />
@@ -1040,6 +1199,11 @@ function TaskForm({
                     ]
                   : []),
                 { value: "interval", label: gt`Every interval` },
+                ...((config?.environment.capabilities.webhookTasks &&
+                  webhookDenial === undefined) ||
+                draft.schedule.mode === "webhook"
+                  ? [{ value: "webhook" as const, label: gt`On webhook` }]
+                  : []),
               ]}
               selected={draft.schedule.mode}
               onSelect={(mode) => {
@@ -1047,6 +1211,10 @@ function TaskForm({
                 setRunAtPicker(null);
                 setDraft((current) => ({
                   ...current,
+                  prompt:
+                    mode === "webhook" && !current.prompt.trim()
+                      ? DEFAULT_WEBHOOK_PROMPT
+                      : current.prompt,
                   schedule: {
                     ...current.schedule,
                     mode,
@@ -1147,6 +1315,10 @@ function TaskForm({
                 }}
               />
             </>
+          ) : draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
+            <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
+              {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
+            </Text>
           ) : draft.schedule.mode === "once" ? (
             (["date", "time"] as const).map((field) => {
               const runAt = new Date(draft.schedule.runAt);
@@ -1196,6 +1368,76 @@ function TaskForm({
                 </View>
               );
             })
+          ) : draft.schedule.mode === "webhook" ? (
+            <>
+              <WebhookScheduleDetails
+                environmentId={environmentId}
+                task={canOperate ? (liveTask ?? null) : null}
+                signatureConfigured={draft.schedule.signature !== null}
+                disabled={!canOperate || saving || environmentUnavailable}
+              />
+              <WebhookFilterRows
+                filters={draft.schedule.filters}
+                disabled={saving}
+                onChange={(update) =>
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: { ...current.schedule, filters: update(current.schedule.filters) },
+                  }))
+                }
+              />
+              <FormField
+                label={gt`Duplicate request key`}
+                verbatim
+                value={draft.schedule.replayKey}
+                placeholder="{{headers.delivery-id}}"
+                disabled={saving}
+                borderTop
+                onChange={(replayKey) =>
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: { ...current.schedule, replayKey },
+                  }))
+                }
+              />
+              <Text className="px-4 pb-3 text-sm text-foreground-muted">
+                <T>Requests with the same key run only once within 7 days.</T>
+              </Text>
+              <FormField
+                label={gt`Coalesce key template`}
+                verbatim
+                value={draft.schedule.coalesceKey}
+                placeholder="{{body.id}}"
+                disabled={saving}
+                borderTop
+                onChange={(coalesceKey) =>
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: { ...current.schedule, coalesceKey },
+                  }))
+                }
+              />
+              <FormField
+                label={gt`Coalesce window (seconds, 10–3600)`}
+                value={draft.schedule.coalesceWindowSeconds}
+                placeholder="120"
+                keyboardType="number-pad"
+                disabled={saving}
+                borderTop
+                onChange={(coalesceWindowSeconds) =>
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: { ...current.schedule, coalesceWindowSeconds },
+                  }))
+                }
+              />
+              <Text className="px-4 pb-3 text-sm text-foreground-muted">
+                <T>
+                  Coalescing runs the latest payload when the window from the first delivery closes.
+                  Empty keys run normally.
+                </T>
+              </Text>
+            </>
           ) : (
             <>
               <FormField
@@ -1226,7 +1468,7 @@ function TaskForm({
               ) : null}
             </>
           )}
-          {offersGateScripts ? (
+          {offersGateScripts && draft.schedule.mode !== "webhook" ? (
             <>
               <FormField
                 label={gt`Gate script (optional)`}
@@ -1269,11 +1511,102 @@ function TaskForm({
           dictationPending ||
           taskMissing ||
           environmentUnavailable ||
-          automaticBaseRefLoading
+          automaticBaseRefLoading ||
+          // The server refuses an enabled webhook task under this policy.
+          (draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined)
         }
         onPress={() => void save()}
         label={saving ? gt`Saving…` : draft.task ? gt`Save changes` : gt`Create task`}
       />
+    </View>
+  );
+}
+
+function WebhookScheduleDetails({
+  environmentId,
+  task,
+  signatureConfigured,
+  disabled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly task: ScheduledTask | null;
+  readonly signatureConfigured: boolean;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [rotating, setRotating] = useState(false);
+  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
+    label: "scheduled task rotate webhook token",
+    reportFailure: false,
+  });
+  const preparedConnection = usePreparedConnection(environmentId);
+  const connection = preparedConnection._tag === "Some" ? preparedConnection.value : null;
+  const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
+  const resolved = webhook ? webhookAddress(webhook, connection, m) : null;
+  return (
+    <View className="gap-2 border-t border-border-subtle px-4 py-3">
+      <Text className="text-sm text-foreground-muted">
+        {gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
+      </Text>
+      {task === null || resolved === null ? (
+        <Text className="text-sm text-foreground-muted">
+          <T>Save the task to get its webhook URL.</T>
+        </Text>
+      ) : (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Copy webhook URL`}
+            accessibilityHint={gt`Copies the URL to the clipboard`}
+            disabled={!resolved.copyable}
+            onPress={() => void tryCopyTextWithHaptic(resolved.address)}
+            className="gap-1 active:opacity-70"
+          >
+            <Text textRole="body" className="text-foreground">
+              {resolved.copyable ? gt`Webhook URL` : gt`Webhook path`}
+            </Text>
+            <Text className="text-sm text-foreground-muted" numberOfLines={2} selectable>
+              {resolved.address}
+            </Text>
+          </Pressable>
+          {resolved.note !== null ? (
+            <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
+          ) : null}
+          <Button
+            label={rotating ? gt`Rotating…` : gt`Rotate URL`}
+            tone="danger"
+            disabled={disabled || rotating}
+            onPress={() =>
+              Dialog.alert(gt`Rotate URL?`, gt`The current URL stops working immediately.`, [
+                { text: gt`Cancel`, style: "cancel" },
+                {
+                  text: gt({ context: "verb, replace the webhook URL" })`Rotate`,
+                  style: "destructive",
+                  onPress: () => {
+                    setRotating(true);
+                    void rotate({ environmentId, input: { id: task.id } }).then(async (result) => {
+                      setRotating(false);
+                      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+                        Dialog.alert(
+                          gt`Could not rotate URL`,
+                          atomCommandFailureMessage(result, await getMessages()),
+                        );
+                      }
+                    });
+                  },
+                },
+              ])
+            }
+            loading={rotating}
+          />
+        </>
+      )}
+      {signatureConfigured ? (
+        <Text className="text-sm text-foreground-muted">
+          <T>Signature check configured on desktop/web.</T>
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1388,9 +1721,10 @@ function EnvironmentTasks({
                   <Text textRole="footnote" className="text-foreground-muted">
                     {!task.enabled
                       ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
-                      : task.nextRunAt
-                        ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                        : describeSchedule(task, tasks.data?.timeZone, m, locale)}
+                      : (task.blockedByPolicy ??
+                        (task.nextRunAt
+                          ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
+                          : describeSchedule(task, tasks.data?.timeZone, m, locale)))}
                   </Text>
                   {task.lastRunError ? (
                     <Text className="text-sm text-danger-foreground" numberOfLines={2}>
@@ -1410,14 +1744,20 @@ function EnvironmentTasks({
                       id: "toggle",
                       title: task.enabled ? gt`Pause` : gt`Resume`,
                       image: task.enabled ? "pause" : "play",
-                      attributes: { disabled: !canOperate },
+                      attributes: {
+                        disabled: !canOperate || (!task.enabled && !!task.blockedByPolicy),
+                      },
                     },
-                    {
-                      id: "run",
-                      title: gt`Run now`,
-                      image: "arrow.right.circle",
-                      attributes: { disabled: !canOperate },
-                    },
+                    ...(task.schedule.type === "webhook"
+                      ? []
+                      : [
+                          {
+                            id: "run",
+                            title: gt`Run now`,
+                            image: "arrow.right.circle",
+                            attributes: { disabled: !canOperate },
+                          },
+                        ]),
                     {
                       id: "delete",
                       title: gt({ context: "verb, deletes the scheduled task" })`Delete`,

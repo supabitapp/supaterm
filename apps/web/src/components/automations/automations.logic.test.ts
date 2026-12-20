@@ -9,6 +9,7 @@ import {
   type ScheduledTaskSchedule,
   ThreadId,
 } from "@supaterm/contracts";
+import { webhookAddress } from "@supaterm/client-runtime/webhook-address";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type {
@@ -563,4 +564,90 @@ it("shows schedule times in the Time format setting", () => {
     }).format(runAt);
     expect(scheduleLabel(once, hour12 ? "12-hour" : "24-hour")).toBe(`Once, ${dateTime}`);
   }
+});
+
+describe("webhook scheduled tasks", () => {
+  it("does not offer a temporary tunnel port as the environment's webhook URL", () => {
+    const endpoint = { path: "/api/hooks/task/token", url: null, hasSecret: false };
+    const httpBaseUrl = "http://127.0.0.1:4500/";
+    for (const connectionMethod of ["relay", "ssh", "direct-tunnel"] as const) {
+      expect(webhookAddress(endpoint, { httpBaseUrl, connectionMethod })).toMatchObject({
+        address: endpoint.path,
+        copyable: false,
+      });
+    }
+    expect(webhookAddress(endpoint, { httpBaseUrl, connectionMethod: "direct" })).toMatchObject({
+      address: "http://127.0.0.1:4500/api/hooks/task/token",
+      copyable: true,
+    });
+  });
+
+  const signature = { header: "x-signature", encoding: "base64", prefix: "" } as const;
+  const webhookTask: ScheduledTask = {
+    ...legacyTask,
+    schedule: { type: "webhook", signature },
+    webhook: { path: "/api/hooks/legacy-task/token", url: null, hasSecret: true },
+  };
+
+  it("keeps a stored secret when the secret field is left blank", () => {
+    const draft = taskToDraft(webhookTask);
+    expect(draft.scheduleMode).toBe("webhook");
+    expect(draft.signatureSecret).toBe("");
+    expect(scheduleFromDraft(draft)).toEqual({
+      type: "webhook",
+      signature,
+      maxDeliveryAgeMinutes: null,
+    });
+    expect(scheduleFromDraft({ ...draft, signatureSecret: " new " })).toEqual({
+      type: "webhook",
+      signature: { ...signature, secret: "new" },
+      maxDeliveryAgeMinutes: null,
+    });
+  });
+
+  it("omits untouched dedupe settings when renaming a webhook", () => {
+    const dedupe = {
+      replayKey: "{{headers.delivery-id}}",
+      coalesceKey: "{{body.id}}",
+      coalesceWindowSeconds: 120,
+    };
+    const draft = taskToDraft({
+      ...webhookTask,
+      schedule: { type: "webhook", signature, dedupe },
+    });
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).toStrictEqual({
+      type: "webhook",
+      signature,
+      maxDeliveryAgeMinutes: null,
+    });
+    expect(scheduleFromDraft({ ...draft, coalesceWindowSeconds: "240" })).toMatchObject({
+      dedupe: { ...dedupe, coalesceWindowSeconds: 240 },
+    });
+    expect(
+      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
+    ).toStrictEqual({ type: "webhook", signature, maxDeliveryAgeMinutes: null, dedupe: {} });
+  });
+
+  it("sends filters only when the form changed them", () => {
+    const filters = [
+      { path: "headers.x-github-event", op: "equals", value: "pull_request" },
+      { path: "body.action", op: "in", value: ["opened", "reopened"] },
+    ] as const;
+    const draft = taskToDraft({
+      ...webhookTask,
+      schedule: { type: "webhook", signature, filters },
+    });
+    expect(draft.filters.map((filter) => filter.op)).toEqual(["equals", "in"]);
+    expect(scheduleFromDraft({ ...draft, title: "Renamed" })).not.toHaveProperty("filters");
+    expect(scheduleFromDraft({ ...draft, filters: draft.filters.slice(0, 1) })).toMatchObject({
+      filters: filters.slice(0, 1),
+    });
+    expect(scheduleFromDraft({ ...draft, filters: [] })).toMatchObject({ filters: [] });
+    expect(
+      scheduleFromDraft({
+        ...draft,
+        filters: [{ id: "f1", path: "body.action", op: "in", value: " , " }],
+      }),
+    ).toBeNull();
+  });
 });

@@ -1,3 +1,4 @@
+import { WebhookDeliveriesDialog } from "./WebhookDetails";
 import { textDirection } from "~/textDirection";
 import {
   CircleAlertIcon,
@@ -162,6 +163,7 @@ function AutomationRow({
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const threadRef = task.threadId ? scopeThreadRef(environmentId, task.threadId) : null;
+  const [deliveries, setDeliveries] = useState(false);
   const [busy, setBusy] = useState(false);
   const confirm = useInlineConfirm<"delete">();
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
@@ -303,7 +305,7 @@ function AutomationRow({
         <span className="flex items-center">
           <Switch
             checked={task.enabled}
-            disabled={busy || !canOperate}
+            disabled={busy || !canOperate || (!task.enabled && !!task.blockedByPolicy)}
             hitArea="comfortable"
             aria-label={
               task.enabled
@@ -334,13 +336,19 @@ function AutomationRow({
               <PencilIcon />
               <T context="verb">Edit</T>
             </MenuItem>
-            <MenuItem
-              disabled={!canOperate || task.lastRunStatus === "running"}
-              onClick={() => void act("run")}
-            >
-              <PlayIcon />
-              <T>Run now</T>
-            </MenuItem>
+            {task.schedule.type === "webhook" ? (
+              <MenuItem disabled={!canOperate} onClick={() => setDeliveries(true)}>
+                <T>Deliveries</T>
+              </MenuItem>
+            ) : (
+              <MenuItem
+                disabled={!canOperate || task.lastRunStatus === "running"}
+                onClick={() => void act("run")}
+              >
+                <PlayIcon />
+                <T>Run now</T>
+              </MenuItem>
+            )}
             {threadRef ? (
               <MenuItem
                 onClick={() =>
@@ -369,6 +377,13 @@ function AutomationRow({
             </MenuItem>
           </MenuPopup>
         </Menu>
+        {deliveries && canOperate && task.schedule.type === "webhook" ? (
+          <WebhookDeliveriesDialog
+            task={task}
+            environmentId={environmentId}
+            onClose={() => setDeliveries(false)}
+          />
+        ) : null}
       </TableCell>
     </TableRow>
   );

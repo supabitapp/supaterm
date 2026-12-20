@@ -201,6 +201,12 @@ it.effect("a saved answer is stored, and the thread only learns it was saved", (
           .pipe(Effect.flip)).reason,
         "secret_unavailable",
       );
+      assert.equal(
+        yield* service
+          .consumeWith({ ref, threadId }, () => Effect.fail("rollback"))
+          .pipe(Effect.flip),
+        "rollback",
+      );
       assert.equal(yield* service.consume({ ref, threadId }), "ghp_secret");
       assert.equal(
         (yield* service.consume({ ref, threadId }).pipe(Effect.flip)).reason,

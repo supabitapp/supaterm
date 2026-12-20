@@ -1,18 +1,29 @@
 import * as Equal from "effect/Equal";
-import { scheduledTaskThreadMode } from "@supaterm/contracts";
+import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@supaterm/contracts";
 import type {
   ModelSelection,
   ServerConfig,
   ProjectId,
   RuntimeMode,
   ScheduledTask,
-  ScheduledTaskSchedule,
   ScheduledTaskThreadMode,
   ScheduledTaskSendMode,
+  ScheduledTaskUpsertSchedule,
+  ScheduledTaskWebhookSignature,
   ThreadId,
 } from "@supaterm/contracts";
 
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts";
+import {
+  parseMaxDeliveryAge,
+  parseWebhookFilterDrafts,
+  webhookDedupeDraft,
+  webhookDedupeDraftChanged,
+  webhookFilterDrafts,
+  webhookFilterDraftsChanged,
+  type WebhookDedupeDraft,
+  type WebhookFilterDraft,
+} from "@supaterm/client-runtime/scheduled-task-webhook";
 import {
   resolveProjectSettings,
   type LegacyProjectSettingsFields,
@@ -46,13 +57,18 @@ export function scheduledTaskDefaultModel(
   });
 }
 
-export type ScheduleDraft = {
-  readonly mode: "fixed_time" | "once" | "interval";
+export type ScheduleDraft = WebhookDedupeDraft & {
+  readonly mode: "fixed_time" | "once" | "interval" | "webhook";
   readonly timeOfDay: string;
   /** ISO time for a one-time run. Empty until the user picks the "Once" mode. */
   readonly runAt: string;
   readonly weekdays: ReadonlyArray<number>;
   readonly intervalMinutes: string;
+  readonly signature: ScheduledTaskWebhookSignature | null;
+  readonly maxDeliveryAgeMinutes: string;
+  readonly filters: ReadonlyArray<WebhookFilterDraft>;
+  /** The filter rows the form opened with. */
+  readonly savedFilters: ReadonlyArray<WebhookFilterDraft>;
 };
 
 export const DEFAULT_SCHEDULE: ScheduleDraft = {
@@ -61,9 +77,16 @@ export const DEFAULT_SCHEDULE: ScheduleDraft = {
   runAt: "",
   weekdays: [1, 2, 3, 4, 5],
   intervalMinutes: "15",
+  signature: null,
+  maxDeliveryAgeMinutes: "",
+  replayKey: "",
+  coalesceKey: "",
+  coalesceWindowSeconds: "",
+  filters: [],
+  savedFilters: [],
 };
 
-function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): ScheduleDraft {
+export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): ScheduleDraft {
   switch (task.schedule.type) {
     case "fixed_time":
       return {
@@ -81,6 +104,19 @@ function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): ScheduleDr
         mode: "interval",
         intervalMinutes: String(Math.max(1, task.schedule.everyMs / 60_000)),
       };
+    case "webhook":
+      return {
+        ...DEFAULT_SCHEDULE,
+        mode: "webhook",
+        signature: task.schedule.signature,
+        ...webhookDedupeDraft(task.schedule.dedupe),
+        maxDeliveryAgeMinutes:
+          task.schedule.maxDeliveryAgeMinutes == null
+            ? ""
+            : String(task.schedule.maxDeliveryAgeMinutes),
+        filters: webhookFilterDrafts(task.schedule.filters),
+        savedFilters: webhookFilterDrafts(task.schedule.filters),
+      };
   }
 }
 
@@ -88,7 +124,46 @@ export function parseIntervalMinutes(value: string): number {
   return Number(value.trim().replace(",", "."));
 }
 
-export function scheduleFromDraft(draft: ScheduleDraft): ScheduledTaskSchedule | null {
+export function scheduleFromDraft(
+  draft: ScheduleDraft,
+  sendWebhookSettings = false,
+): ScheduledTaskUpsertSchedule | null {
+  if (draft.mode === "webhook") {
+    const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
+    if (maxDeliveryAgeMinutes === undefined) return null;
+    const replayKey = draft.replayKey.trim();
+    const coalesceKey = draft.coalesceKey.trim();
+    if ([replayKey, coalesceKey].some((key) => key && !isWebhookDedupeTemplate(key))) return null;
+    const coalesceWindowSeconds = draft.coalesceWindowSeconds?.trim()
+      ? Number(draft.coalesceWindowSeconds)
+      : undefined;
+    if (
+      coalesceWindowSeconds !== undefined &&
+      (!Number.isInteger(coalesceWindowSeconds) ||
+        coalesceWindowSeconds < 10 ||
+        coalesceWindowSeconds > 3600)
+    )
+      return null;
+    const parsedFilters = parseWebhookFilterDrafts(draft.filters);
+    if (!("filters" in parsedFilters)) return null;
+    return {
+      type: "webhook",
+      maxDeliveryAgeMinutes,
+      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft)
+        ? {
+            dedupe: {
+              ...(replayKey ? { replayKey } : {}),
+              ...(coalesceKey ? { coalesceKey } : {}),
+              ...(coalesceWindowSeconds === undefined ? {} : { coalesceWindowSeconds }),
+            },
+          }
+        : {}),
+      // Only edited filters are sent; the server keeps the stored ones otherwise.
+      ...(sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters)
+        ? { filters: parsedFilters.filters }
+        : {}),
+    };
+  }
   if (draft.mode === "once") {
     const runAt = new Date(draft.runAt);
     return Number.isNaN(runAt.getTime()) ? null : { type: "once", runAt: runAt.toISOString() };
@@ -152,6 +227,11 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.schedule.runAt,
     [...draft.schedule.weekdays].sort((a, b) => a - b),
     draft.schedule.intervalMinutes,
+    draft.schedule.maxDeliveryAgeMinutes,
+    draft.schedule.replayKey,
+    draft.schedule.coalesceKey,
+    draft.schedule.coalesceWindowSeconds,
+    draft.schedule.filters.map(({ path, op, value }) => [path, op, value]),
     draft.threadMode,
     draft.workspace,
     draft.baseRef,
@@ -315,16 +395,34 @@ export function rebaseScheduledTaskDraft(
   const sameMode =
     initial.schedule.mode === current.schedule.mode &&
     initial.schedule.mode === remote.schedule.mode;
-  const schedule = sameMode
-    ? rebaseFields(initial.schedule, current.schedule, remote.schedule, [
-        ["timeOfDay"],
-        ["runAt"],
-        ["weekdays"],
-        ["intervalMinutes"],
-      ])
-    : Equal.equals(initial.schedule, current.schedule)
-      ? { initial: remote.schedule, current: remote.schedule }
-      : { initial: initial.schedule, current: current.schedule };
+  const bothWebhooks = current.schedule.mode === "webhook" && remote.schedule.mode === "webhook";
+  const schedule =
+    sameMode || bothWebhooks
+      ? rebaseFields(
+          { ...initial.schedule, mode: remote.schedule.mode },
+          current.schedule,
+          remote.schedule,
+          [
+            ["timeOfDay"],
+            ["runAt"],
+            ["weekdays"],
+            ["intervalMinutes"],
+            ["signature"],
+            ["maxDeliveryAgeMinutes"],
+            ["filters", "savedFilters"],
+            [
+              "replayKey",
+              "coalesceKey",
+              "coalesceWindowSeconds",
+              "savedReplayKey",
+              "savedCoalesceKey",
+              "savedCoalesceWindowSeconds",
+            ],
+          ],
+        )
+      : Equal.equals(initial.schedule, current.schedule)
+        ? { initial: remote.schedule, current: remote.schedule }
+        : { initial: initial.schedule, current: current.schedule };
   return {
     initial: { ...fields.initial, task, schedule: schedule.initial },
     current: { ...fields.current, task, schedule: schedule.current },

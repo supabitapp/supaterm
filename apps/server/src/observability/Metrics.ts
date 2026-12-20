@@ -103,6 +103,25 @@ export const terminalSessionsTotal = Metric.counter("supaterm_terminal_sessions_
   incremental: true,
 });
 
+export const webhookDeliveriesTotal = Metric.counter("supaterm_webhook_deliveries_total", {
+  description: "Webhook requests handled, by outcome and source.",
+  incremental: true,
+});
+
+export const webhookDeliveryDuration = Metric.timer("supaterm_webhook_delivery_duration", {
+  description: "Time to verify, log, and enqueue one webhook request.",
+});
+
+export const webhookHeldDelay = Metric.timer("supaterm_webhook_held_delay", {
+  description:
+    "Time between the relay receiving a webhook request and the environment handling it.",
+});
+
+export const webhookRunsTotal = Metric.counter("supaterm_webhook_runs_total", {
+  description: "Runs started from webhook deliveries, by outcome.",
+  incremental: true,
+});
+
 export const secretRequestsTotal = Metric.counter("supaterm_secret_requests_total", {
   description: "Secrets agents asked users for, by how each request ended.",
   incremental: true,
