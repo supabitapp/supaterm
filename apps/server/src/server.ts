@@ -351,6 +351,7 @@ const layerHttpServer = Layer.unwrap(
     const bindHost = yield* ManagedLimits.checkServerReachability(policy, {
       authPolicy: EnvironmentAuthPolicy.resolveServerAuthPolicy(config),
       host: config.host,
+      privateNetworkOnly: config.privateNetworkOnly,
       tailscaleServeEnabled: config.tailscaleServeEnabled,
     });
     yield* ManagedLimits.closeTailscaleServeTo(policy, { host: bindHost, port: config.port });

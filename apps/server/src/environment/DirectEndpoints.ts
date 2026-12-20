@@ -25,14 +25,13 @@ import * as NodeOS from "node:os";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   formatHostForUrl,
-  isPrivateNetworkHost,
   isTailnetHost,
   isWildcardHost,
 } from "@supaterm/shared/hostClassification";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
-import { isLoopbackHost } from "../startupAccess.ts";
+import { isLoopbackHost, isPrivateNetworkAddress } from "../startupAccess.ts";
 
 type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
 
@@ -51,10 +50,7 @@ export class DirectEndpoints extends Context.Service<
 >()("supaterm/environment/DirectEndpoints") {}
 
 const isAdvertisableAddress = (address: string): boolean =>
-  NodeNet.isIPv4(address) &&
-  !address.startsWith("127.") &&
-  !address.startsWith("169.254.") &&
-  isPrivateNetworkHost(address);
+  !isLoopbackHost(address) && isPrivateNetworkAddress(address);
 
 /**
  * Container, VM and Kubernetes networks have private addresses only this machine

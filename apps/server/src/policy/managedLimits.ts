@@ -220,12 +220,15 @@ export const checkServerReachability = Effect.fn("managedLimits.checkServerReach
       readonly authPolicy: ServerAuthPolicy;
       readonly host: string | undefined;
       readonly tailscaleServeEnabled: boolean;
+      readonly privateNetworkOnly?: boolean | undefined;
     },
   ) {
     const cannotListen = () =>
       refuseRemoteClients(
         policy,
-        `so the server cannot listen on ${input.host === "" ? "every interface" : (input.host ?? "this host")}`,
+        input.privateNetworkOnly
+          ? "so local network access cannot be enabled. Run with --no-lan"
+          : `so the server cannot listen on ${input.host === "" ? "every interface" : (input.host ?? "this host")}`,
       );
     // Tailscale Serve makes any server remote-reachable, so its refusal names it.
     if (input.tailscaleServeEnabled && !allowsRemoteClients(policy)) {

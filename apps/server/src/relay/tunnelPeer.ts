@@ -1,5 +1,5 @@
 import * as NodeNet from "node:net";
-import type { TunnelPeer } from "@supaterm/shared/relay/tunnelNode";
+import { TunnelSocket, type TunnelPeer } from "@supaterm/shared/relay/tunnelNode";
 
 const peerKey = Symbol("supaterm.tunnelPeer");
 
@@ -21,3 +21,6 @@ export function tunnelPeerOfSocket(socket: unknown): TunnelPeer | undefined {
   if (!(socket instanceof NodeNet.Socket) || !Object.hasOwn(socket, peerKey)) return undefined;
   return (socket as unknown as Record<typeof peerKey, TunnelPeer>)[peerKey];
 }
+
+export const tunnelTransportOfSocket = (socket: unknown) =>
+  socket instanceof TunnelSocket ? socket.transport : tunnelPeerOfSocket(socket)?.transport;

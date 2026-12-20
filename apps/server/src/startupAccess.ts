@@ -2,8 +2,7 @@
 import type * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import type { ServerDirectEndpoint } from "@supaterm/contracts";
-import { TunnelSocket } from "@supaterm/shared/relay/tunnelNode";
-import { tunnelPeerOfSocket } from "./relay/tunnelPeer.ts";
+import { tunnelTransportOfSocket } from "./relay/tunnelPeer.ts";
 import * as Clock from "effect/Clock";
 import * as NodeOS from "node:os";
 
@@ -50,17 +49,15 @@ export const isLoopbackHost = (host: string | undefined): boolean => {
   );
 };
 
-const isPrivateNetworkAddress = (address: string): boolean => {
-  const ipv4 = address.replace(/^::ffff:/i, "");
-  return NodeNet.isIPv4(ipv4) && !ipv4.startsWith("169.254.") && isPrivateNetworkHost(ipv4);
-};
+export const isPrivateNetworkAddress = (address: string): boolean =>
+  NodeNet.isIPv4(address) && !address.startsWith("169.254.") && isPrivateNetworkHost(address);
 
 export const acceptsPrivateNetworkConnection = (socket: {
   readonly localAddress?: string | undefined;
   readonly remoteAddress?: string | undefined;
 }): boolean =>
   [socket.localAddress, socket.remoteAddress].every(
-    (address) => address !== undefined && isPrivateNetworkAddress(address),
+    (address) => address !== undefined && isPrivateNetworkAddress(address.replace(/^::ffff:/i, "")),
   );
 
 const CLOSED_CONNECTION_LOG_INTERVAL_NANOS = 60_000_000_000n;
@@ -72,11 +69,7 @@ export const closeNonPrivateNetworkConnections = Effect.fnUntraced(function* (
   let nextLogAt: bigint | undefined;
   let closedSinceLastLog = 0;
   server.on("connection", (socket) => {
-    if (
-      socket instanceof TunnelSocket ||
-      tunnelPeerOfSocket(socket) !== undefined ||
-      acceptsPrivateNetworkConnection(socket)
-    )
+    if (tunnelTransportOfSocket(socket) !== undefined || acceptsPrivateNetworkConnection(socket))
       return;
 
     const addresses = { localAddress: socket.localAddress, remoteAddress: socket.remoteAddress };

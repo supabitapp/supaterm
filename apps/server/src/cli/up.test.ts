@@ -52,10 +52,12 @@ const answering = (text: string) =>
     size: Queue.unbounded<Terminal.Size, Cause.Done>(),
     readInput: Effect.gen(function* () {
       const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>();
-      yield* Queue.offer(input, {
-        input: Option.some(text),
-        key: { name: text, ctrl: false, meta: false, shift: false },
-      });
+      for (const name of text.split(" ")) {
+        yield* Queue.offer(input, {
+          input: Option.some(name),
+          key: { name, ctrl: false, meta: false, shift: false },
+        });
+      }
       return input;
     }),
     readLine: Effect.succeed(text),
@@ -78,6 +80,7 @@ it.layer(
     readonly answer?: string;
     readonly prints?: ReadonlyArray<string>;
     readonly error?: string;
+    readonly settings?: Record<string, unknown>;
     readonly relayBefore?: boolean;
     readonly relayAfter?: boolean;
     readonly lockRelayOff?: boolean;
@@ -106,6 +109,17 @@ it.layer(
       envAfter: "SUPATERM_LAN=false\n",
       installs: 1,
       restarts: 0,
+    },
+    {
+      label: "moving to LAN and toggling it leaves relay enabled",
+      installed: false,
+      args: [],
+      answer: "down space return",
+      env: "",
+      envAfter: "SUPATERM_LAN=true\n",
+      installs: 1,
+      restarts: 0,
+      prints: ["to pair through Encrypted Relay", "to pair over the local network"],
     },
     {
       label: "explicitly disabling LAN overrides inherited service settings",
@@ -339,6 +353,18 @@ it.layer(
       envAfter: "",
     },
     {
+      label: "status reflects the server relay fallback when another setting is invalid",
+      installed: true,
+      reportStatus: true,
+      settings: { environmentName: 123 },
+      env: "",
+      args: ["--json"],
+      installs: 0,
+      restarts: 0,
+      envAfter: "",
+      json: { relay: { enabled: false } },
+    },
+    {
       label: "status reports the host override and defaults without changes",
       installed: true,
       reportStatus: true,
@@ -368,7 +394,7 @@ it.layer(
       yield* fs.makeDirectory(`${baseDir}/userdata`, { recursive: true });
       yield* fs.writeFileString(
         settingsPath,
-        JSON.stringify({ keep: true, publicRelayEnabled: input.relayBefore }),
+        JSON.stringify({ keep: true, publicRelayEnabled: input.relayBefore, ...input.settings }),
       );
       let installs = 0;
       let restarts = 0;
@@ -417,10 +443,12 @@ it.layer(
       });
 
       if (input.answer !== undefined) yield* asTerminal;
-      const run = input.reportStatus
-        ? Command.runWith(statusCommand, { version: packageJson.version })
-        : Command.runWith(upCommand, { version: packageJson.version });
-      const { exit, lines, errors } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
+      const args = ["--base-dir", baseDir, ...input.args];
+      const { exit, lines, errors } = yield* Effect.gen(function* () {
+        if (input.reportStatus)
+          return yield* Command.runWith(statusCommand, { version: packageJson.version })(args);
+        return yield* Command.runWith(upCommand, { version: packageJson.version })(args);
+      }).pipe(
         Effect.provideService(BootService.BootService, bootService),
         Effect.provideService(HostProcess.Environment, {}),
         input.answer === undefined
@@ -466,6 +494,7 @@ it.layer(
       expect(JSON.parse(yield* fs.readFileString(settingsPath))).toEqual({
         keep: true,
         publicRelayEnabled: input.relayAfter,
+        ...input.settings,
       });
       expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe(input.envAfter);
     }),

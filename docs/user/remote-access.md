@@ -4,7 +4,7 @@ Drive Supaterm from your phone, a browser, or another desktop app while your age
 
 ## Set up a host from the terminal
 
-Run `supaterm up` on the machine where your agents will run. Use the arrow keys to move, Space to select or clear a choice, and Enter to continue. Encrypted Relay is enabled by default. Choose **Local network** only on networks you trust. Direct LAN connections use plain HTTP, so someone on the network could read a pairing code or session token.
+Run `supaterm up` on the machine where your agents will run. Choose one or both connection methods, or clear both to turn off remote access. Encrypted Relay is enabled by default. Choose **Local network** only on networks you trust. Direct LAN connections use plain HTTP, so someone on the network could read a pairing code or session token.
 
 Supaterm installs or updates the [background service](./background-service.md) and shows the pairing command for each route. Run `supaterm pair` for Encrypted Relay or `supaterm pair --no-relay` for a direct link. Run `supaterm status` to see the configured choices, or `supaterm up` again to change them. A restart interrupts running turns.
 

@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- the direct tunnel owns its native WebSocket upgrade.
 import type * as NodeHttp from "node:http";
-import * as NodeOS from "node:os";
 import WebSocket, { WebSocketServer } from "ws";
 import { MAX_DIRECT_TUNNEL_URLS, type ServerTunnelEndpoints } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -10,12 +9,13 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ServerConfig from "../config.ts";
-import { resolveBoundEndpoints } from "../environment/DirectEndpoints.ts";
+import { discoverBoundEndpoints } from "../environment/DirectEndpoints.ts";
 import { serveHostTunnel } from "./hostTunnel.ts";
 import * as RelayIdentity from "./RelayIdentity.ts";
 import { RelayIngress } from "./RelayIngress.ts";
@@ -86,6 +86,8 @@ const peerKey = (address: string | undefined) =>
 const make = Effect.fn("DirectTunnel.make")(function* (limits: DirectTunnelLimits) {
   const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
+  const networkInterfaces = yield* HostProcess.NetworkInterfaces;
+  const fs = yield* FileSystem.FileSystem;
   const identity = yield* RelayIdentity.RelayIdentity;
   const ingress = yield* RelayIngress;
   // The host's shared WebSocket server negotiates permessage-deflate and
@@ -220,25 +222,27 @@ const make = Effect.fn("DirectTunnel.make")(function* (limits: DirectTunnelLimit
     yield* run({ request: input.request, secret: current.value.secret, peer, ...slot });
   }, Effect.scoped);
 
-  const endpointsFor = (
+  const endpointsFor = Effect.fn("DirectTunnel.endpointsFor")(function* (
     found: Option.Option<{ readonly address: string }>,
-  ): Option.Option<ServerTunnelEndpoints> =>
-    Option.flatMap(found, ({ address }) => {
-      const urls = resolveBoundEndpoints({
-        platform,
-        host: config.host,
-        port: config.port,
-        interfaces: NodeOS.networkInterfaces(),
-      })
-        .map((endpoint) => `ws://${new URL(endpoint.httpBaseUrl).host}`)
-        .slice(0, MAX_DIRECT_TUNNEL_URLS);
-      return urls.length === 0 ? Option.none() : Option.some({ address, urls });
-    });
+  ) {
+    if (Option.isNone(found)) return Option.none<ServerTunnelEndpoints>();
+    const endpoints = yield* discoverBoundEndpoints({
+      platform,
+      host: config.host,
+      port: config.port,
+      privateNetworkOnly: config.privateNetworkOnly,
+      interfaces: networkInterfaces(),
+    }).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+    const urls = endpoints
+      .map((endpoint) => `ws://${new URL(endpoint.httpBaseUrl).host}`)
+      .slice(0, MAX_DIRECT_TUNNEL_URLS);
+    return urls.length === 0 ? Option.none() : Option.some({ address: found.value.address, urls });
+  });
 
   return DirectTunnel.of({
     accept,
     advertisement: identity.existing.pipe(
-      Effect.map(endpointsFor),
+      Effect.flatMap(endpointsFor),
       Effect.catch((error) =>
         Effect.logWarning("Direct tunnel endpoints are unavailable", { error }).pipe(
           Effect.as(Option.none()),
@@ -246,7 +250,7 @@ const make = Effect.fn("DirectTunnel.make")(function* (limits: DirectTunnelLimit
       ),
     ),
     advertisements: identity.changes.pipe(
-      Stream.map(endpointsFor),
+      Stream.mapEffect(endpointsFor),
       Stream.catch(() => Stream.empty),
     ),
   });

@@ -4,6 +4,8 @@ import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -13,18 +15,23 @@ import * as CliError from "effect/cli/CliError";
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../service/bootService.ts";
 import { compareExactServiceVersions } from "../service/serviceProtocol.ts";
+import { configuredRelayEnabled } from "../serverSettings.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import { projectLocationFlags, resolveCliAuthConfig, resolveCliWorktreeHome } from "./config.ts";
 import { resolveHostCliHint } from "./invocation.ts";
 import { readInstalledPolicy } from "./policy.ts";
-import { readSettingsObject, editSettingsObject, vetManagedSettingWrite } from "./settingsFile.ts";
+import {
+  classifyManagedSetting,
+  readSettingsObject,
+  editSettingsObject,
+  vetManagedSettingWrite,
+} from "./settingsFile.ts";
 import * as CliService from "./service.ts";
 import { statusDescription, upDescription } from "./upHelp.ts";
 import { chooseRoutes, type Route } from "./upPrompt.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 
-const decodeRelaySetting = Schema.decodeUnknownEffect(Schema.UndefinedOr(Schema.Boolean));
 const encodeSetup = Schema.encodeEffect(fromJsonStringPretty(Schema.Unknown));
 
 const readSetup = Effect.fn("cli.up.read_setup")(function* (replaceLan = false) {
@@ -36,20 +43,14 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* (replaceLan = false) 
     .parse(ConfigProvider.fromEnv({ env: entries }))
     .pipe(Effect.catch((error) => (replaceLan ? Effect.undefined : Effect.fail(error))));
   const policy = yield* readInstalledPolicy;
-  const { settings } = yield* readSettingsObject(settingsPath);
-  const storedRelay = yield* decodeRelaySetting(settings.publicRelayEnabled);
+  const { raw, settings } = yield* readSettingsObject(settingsPath);
   const relayAllowed = ManagedLimits.allowsRelay(policy);
-  const relay =
-    relayAllowed &&
-    policy.settings.applyLocks({
-      ...policy.settings.defaults,
-      publicRelayEnabled: storedRelay ?? policy.settings.defaults.publicRelayEnabled,
-    }).publicRelayEnabled;
+  const relay = relayAllowed && configuredRelayEnabled(raw, policy.settings);
   return {
     service,
     relay,
     relayAllowed,
-    storedRelay,
+    storedRelay: settings.publicRelayEnabled,
     lan,
     storedLan: entries.SUPATERM_LAN,
     host: entries.SUPATERM_HOST,
@@ -73,6 +74,38 @@ const planRoutes = (setup: Setup, flags: SetupFlags) => ({
   },
   ask: Option.isNone(flags.relay) && Option.isNone(flags.lan),
 });
+
+const planService = (
+  before: Setup,
+  flags: SetupFlags,
+  routes: Record<Route, boolean>,
+  ask: boolean,
+) => {
+  const lanChanged =
+    routes.lan !== before.lan ||
+    (before.service.installed && before.storedLan === undefined && Option.isSome(flags.lan));
+  const install =
+    before.service.installed ||
+    (ask
+      ? routes.lan || routes.relay
+      : Option.getOrElse(flags.lan, () => false) || Option.getOrElse(flags.relay, () => false));
+  const { installedVersion } = before.service;
+  const newer =
+    installedVersion !== undefined &&
+    compareExactServiceVersions(installedVersion, packageJson.version) > 0;
+
+  const stopped = before.service.problems?.includes("service-stopped") === true;
+  const restart =
+    before.service.installed &&
+    (before.service.current || newer) &&
+    ((lanChanged && before.host === undefined) || stopped);
+
+  const update = before.service.installed && !before.service.current && !newer;
+  const disruptive = (restart || update) && !stopped;
+  const writeLan =
+    lanChanged || (before.storedLan === undefined && install && !before.service.installed);
+  return { install, newer, restart, update, disruptive, writeLan };
+};
 
 const resolveHints = Effect.fn("cli.up.resolve_hints")(function* (baseDir: Option.Option<string>) {
   const command = (subcommand: string, args?: ReadonlyArray<string>) =>
@@ -113,13 +146,16 @@ const formatSetup = (setup: Setup) => {
   ].join("\n");
 };
 
-const formatNextSteps = (setup: Setup, hints: Hints) =>
-  [
+const formatNextSteps = (setup: Setup, hints: Hints) => {
+  if (!setup.relay && !setup.lan && setup.host === undefined)
+    return `Remote access is off. Run \`${hints.up}\` to change it.`;
+  return [
     ...(setup.relay ? [`Run \`${hints.pair}\` to pair through Encrypted Relay.`] : []),
     ...(setup.lan && setup.host === undefined
       ? [`Run \`${hints.pairLan}\` to pair over the local network.`]
       : []),
   ].join("\n");
+};
 
 const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
   const { baseDir, settingsPath } = yield* ServerConfig.ServerConfig;
@@ -139,7 +175,9 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
   if (plan.ask && interactive) {
     if (before.service.installed) yield* Console.log(`Current setup\n${formatSetup(before)}\n`);
     const choices: Route[] =
-      before.relayAllowed && !before.policy.settings.lockedPaths.includes("publicRelayEnabled")
+      before.relayAllowed &&
+      classifyManagedSetting(before.policy, "publicRelayEnabled", before.policy.settings.defaults)
+        ._tag !== "Locked"
         ? ["relay"]
         : [];
     if (ManagedLimits.allowsRemoteClients(before.policy) || before.lan) choices.push("lan");
@@ -155,9 +193,6 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     return yield* ManagedLimits.refuseRemoteClients(before.policy);
   if (routes.relay && !before.relayAllowed) return yield* ManagedLimits.refuseRelay(before.policy);
   const relayChanged = routes.relay !== before.relay;
-  const lanChanged =
-    routes.lan !== before.lan ||
-    (before.service.installed && before.storedLan === undefined && Option.isSome(flags.lan));
   if (relayChanged)
     yield* vetManagedSettingWrite(settingsPath, "publicRelayEnabled", (settings) => ({
       ...settings,
@@ -167,24 +202,12 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     yield* Console.warn(
       `SUPATERM_HOST=${before.host} in service.env overrides the network choice. Remove it to apply the choice.`,
     );
-  const install =
-    before.service.installed ||
-    (plan.ask
-      ? routes.lan || routes.relay
-      : Option.getOrElse(flags.lan, () => false) || Option.getOrElse(flags.relay, () => false));
-  const { installedVersion } = before.service;
-  const newer =
-    installedVersion !== undefined &&
-    compareExactServiceVersions(installedVersion, packageJson.version) > 0;
-
-  const stopped = before.service.problems?.includes("service-stopped") === true;
-  const restart =
-    before.service.installed &&
-    (before.service.current || newer) &&
-    ((lanChanged && before.host === undefined) || stopped);
-
-  const update = before.service.installed && !before.service.current && !newer && !stopped;
-  const disruptive = (restart || update) && !stopped;
+  const { install, newer, restart, update, disruptive, writeLan } = planService(
+    before,
+    flags,
+    routes,
+    plan.ask,
+  );
   if (disruptive && !flags.yes) {
     if (!interactive)
       return yield* new CliError.UserError({
@@ -203,12 +226,11 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     if (!confirmed) return yield* Console.log("Nothing changed.");
   }
 
-  const writeLan =
-    lanChanged || (before.storedLan === undefined && install && !before.service.installed);
   const restoreLan = writeLan
     ? yield* CliService.writeServiceEnv(baseDir, { SUPATERM_LAN: String(routes.lan) })
     : Effect.void;
-  const restoreSettings = Effect.gen(function* () {
+  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const rollback = yield* Effect.gen(function* () {
     yield* restoreLan;
     if (relayChanged)
       yield* editSettingsObject(settingsPath, (settings) => {
@@ -218,7 +240,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
         else restored.publicRelayEnabled = before.storedRelay;
         return restored;
       });
-  });
+  }).pipe(Effect.provide(context), Effect.cached);
   if (relayChanged)
     yield* editSettingsObject(settingsPath, (settings) => ({
       ...settings,
@@ -239,48 +261,52 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
   });
   if (!before.service.supported) return yield* manualSetup("Background service unavailable.");
 
-  if (newer) yield* Console.log(`Keeping installed service version supaterm@${installedVersion}.`);
   if (disruptive && flags.yes)
     yield* Console.warn("Restarting Supaterm. Running agent turns will stop.");
-  const progress = createUpdateProgress();
-  const result = newer
-    ? ({ changed: false } as const)
-    : yield* CliService.reconcileService({
-        onProgress: progress.report,
-        beforeRecovery: restoreLan.pipe(Effect.ignore),
-      }).pipe(
-        Effect.ensuring(Effect.sync(progress.finish)),
-        Effect.catchTags({
-          BootServicePrerequisiteError: (error) => Effect.succeed({ failed: error.message }),
-          BootServiceUnsupportedError: (error) => Effect.succeed({ failed: error.message }),
-        }),
-        Effect.tapError(() => restoreSettings),
+  const applyService = Effect.gen(function* () {
+    if (newer) {
+      yield* Console.log(
+        `Keeping installed service version supaterm@${before.service.installedVersion}.`,
       );
-  if ("failed" in result) {
-    if (!before.service.installed)
-      return yield* manualSetup(`Service setup failed: ${result.failed}`);
-    yield* restoreSettings;
-    return yield* new CliError.UserError({
-      cause: "service",
-      userMessage: `Service setup failed: ${result.failed} Fix that, then run \`${hints.up}\` again.`,
-    });
-  } else if (result.changed) {
-    yield* Console.log(CliService.formatServiceChange(result));
-  } else if (restart) {
+    } else {
+      const progress = createUpdateProgress();
+      const result = yield* CliService.reconcileService({
+        onProgress: progress.report,
+        beforeRecovery: rollback.pipe(Effect.ignore),
+      }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
+      if (result.changed) return yield* Console.log(CliService.formatServiceChange(result));
+    }
+    if (!restart) return;
     const outcome = yield* service.restart.pipe(
-      Effect.tapError(() =>
-        restoreSettings.pipe(Effect.andThen(service.restart.pipe(Effect.ignore))),
-      ),
+      Effect.tapError(() => rollback.pipe(Effect.andThen(service.restart.pipe(Effect.ignore)))),
     );
     if (outcome === "queued") yield* Console.log("Restart queued. This session will disconnect.");
-    if (outcome === "skipped") {
-      yield* restoreSettings;
+    if (outcome === "skipped")
       return yield* new CliError.UserError({
         cause: "restart",
         userMessage: `The installed service was not restarted. Run \`${hints.serviceStatus}\` to see why.`,
       });
-    }
-  }
+  });
+  const unavailable = (
+    error: BootService.BootServicePrerequisiteError | BootService.BootServiceUnsupportedError,
+  ) =>
+    before.service.installed
+      ? Effect.fail(
+          new CliError.UserError({
+            cause: error,
+            userMessage: `Service setup failed: ${error.message} Fix that, then run \`${hints.up}\` again.`,
+          }),
+        )
+      : Effect.succeed(error.message);
+  const manualReason = yield* applyService.pipe(
+    Effect.catchTags({
+      BootServicePrerequisiteError: unavailable,
+      BootServiceUnsupportedError: unavailable,
+    }),
+    Effect.tapError(() => rollback),
+  );
+  if (manualReason !== undefined)
+    return yield* manualSetup(`Service setup failed: ${manualReason}`);
   const after = yield* readSetup();
   yield* Console.log(`\nThis machine\n${formatSetup(after)}\n\n${formatNextSteps(after, hints)}`);
 });

@@ -108,11 +108,10 @@ export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
   if (next === current.contents) return Effect.void;
   yield* fs.makeDirectory(baseDir, { recursive: true });
   yield* writeFileStringAtomically({ filePath: current.path, contents: next });
-  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   return Effect.gen(function* () {
     if ((yield* fs.readFileString(current.path)) !== next) return;
     yield* writeFileStringAtomically({ filePath: current.path, contents: current.contents });
-  }).pipe(Effect.provide(context));
+  });
 });
 
 export const reconcileService = Effect.fn("cli.service.reconcile")(function* (

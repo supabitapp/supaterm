@@ -65,7 +65,7 @@ import {
   requireMatchingServerVersion,
   resolveCliWorktreeHome,
 } from "./config.ts";
-import { resolveHostCliCommand } from "./invocation.ts";
+import { resolveHostCliCommand, resolveHostCliHint } from "./invocation.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/supaterm/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -730,7 +730,7 @@ export const pairCommand = Command.make("pair", {
           });
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
-            "This URL is only reachable from this machine. Re-run with --tailscale, or restart the server with a reachable --host.",
+            `This URL is only reachable from this machine. Re-run with --tailscale, or use \`${yield* resolveHostCliHint("up", Option.some(target.baseDir), ["--lan"])}\` to set up a background service on a trusted network.`,
           );
         } else if (target.state.privateNetworkOnly && !target.state.devUrl) {
           notes.push("This link uses plain HTTP. Use it only on a trusted private network.");
