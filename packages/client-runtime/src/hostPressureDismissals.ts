@@ -56,7 +56,7 @@ export function hostPressureExplanation(
         ? msg("Agents fail once the disk is full. Remove worktrees you no longer need.")
         : msg`${{ free: formatBytes(pressure.diskFreeBytes) }} left where Supaterm keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
     case "cpu":
-      return msg("Some tasks are waiting for a free CPU.");
+      return null;
     case "io":
       return msg("Some tasks are waiting for disk reads or writes.");
   }
