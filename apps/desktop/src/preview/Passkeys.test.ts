@@ -295,6 +295,7 @@ describe("system passkeys", () => {
       });
       const publicKey = {
         challenge: new Uint8Array([1]),
+        user: { id: new Uint8Array([2]), name: "me@example.com", displayName: "" },
         pubKeyCredParams: [
           { type: "public-key", alg: -8 },
           { type: "public-key", alg: -7 },
@@ -304,6 +305,10 @@ describe("system passkeys", () => {
 
       const result = yield* call(PASSKEY_CREATE_CHANNEL, publicKey);
 
+      assert.deepStrictEqual(webauthn.createCredential.mock.calls[0]?.[0].user, {
+        ...publicKey.user,
+        displayName: publicKey.user.name,
+      });
       assert.deepStrictEqual(webauthn.createCredential.mock.calls[0]?.[0].pubKeyCredParams, [
         { type: "public-key", alg: -7 },
       ]);
@@ -395,10 +400,11 @@ describe("system passkeys", () => {
         "https://[::1]",
         "https://192.0.2.1",
       ]) {
-        const blocked = makeGuest(origin);
-        passkeys.attachGuest(blocked.guest);
-        assert.deepStrictEqual(yield* blocked.call(PASSKEY_GET_CHANNEL, publicKey), notAllowed);
-        assert.deepStrictEqual(yield* blocked.call(PASSKEY_CREATE_CHANNEL, publicKey), notAllowed);
+        const page = makeGuest(origin);
+        passkeys.attachGuest(page.guest);
+        for (const channel of [PASSKEY_GET_CHANNEL, PASSKEY_CREATE_CHANNEL]) {
+          assert.deepStrictEqual(yield* page.call(channel, publicKey), { useBrowser: true });
+        }
       }
       assert.strictEqual(webauthn.createCredential.mock.calls.length, 0);
 

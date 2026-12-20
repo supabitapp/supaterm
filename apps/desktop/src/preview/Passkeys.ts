@@ -104,7 +104,7 @@ const ceremonyDeadline = (timeout: unknown) =>
     ? Math.min(timeout, NATIVE_MAX_TIMEOUT_MS)
     : NATIVE_DEFAULT_TIMEOUT_MS) + 5_000;
 
-const isTrustworthyOrigin = (origin: string) => {
+const supportsNativePasskeys = (origin: string) => {
   if (!URL.canParse(origin)) return false;
   const { protocol, hostname } = new URL(origin);
   if (NodeNet.isIPv4(hostname) || hostname.startsWith("[")) return false;
@@ -195,7 +195,6 @@ export const make = Effect.fn("PreviewPasskeys.make")(function* (
         const origin = frame.origin;
         if (
           !Number.isSafeInteger(id) ||
-          !isTrustworthyOrigin(origin) ||
           pending ||
           !guest.isFocused() ||
           guest.focusedFrame !== frame
@@ -211,7 +210,7 @@ export const make = Effect.fn("PreviewPasskeys.make")(function* (
         if (!host || host.isDestroyed() || !host.isVisible() || !host.isFocused())
           return notAllowed;
 
-        if (useTouchId.has(guest)) return { useBrowser: true };
+        if (useTouchId.has(guest) || !supportsNativePasskeys(origin)) return { useBrowser: true };
         const controller = new AbortController();
         const { signal } = controller;
         pending = { id, controller };

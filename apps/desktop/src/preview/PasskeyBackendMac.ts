@@ -59,8 +59,13 @@ export const macPasskeyBackend: PasskeyBackend = {
     if (!allowsEs256) return { success: false, error: "NotSupportedError" };
     const { webauthn, options } = await nativeOptions(context);
     if (!webauthn) return { useBrowser: true };
+    const { user } = publicKey;
     const result = await webauthn.createCredential(
-      { ...publicKey, pubKeyCredParams: [{ type: "public-key", alg: ES256 }] },
+      {
+        ...publicKey,
+        user: user?.displayName === "" ? { ...user, displayName: user.name } : user,
+        pubKeyCredParams: [{ type: "public-key", alg: ES256 }],
+      },
       options,
     );
     if (!result.success) return nativeFailure(result);
