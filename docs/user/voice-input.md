@@ -11,8 +11,10 @@ If you forward localhost to another computer through a tunnel, that computer rec
 - **Web and desktop** users can change the destination in **Settings → Voice → Transcribe with**. In a remote browser, choose one of these destinations before recording.
   - **On this Mac** (Apple Speech, macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
   - **On an environment**: Sends audio over your authenticated connection to transcribe locally on that host and discards the audio. Never silently fails over to another host.
-  - **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. OpenRouter lets each user pick a model from its live speech-to-text catalog and requests zero data retention.
+  - **Cloud providers (OpenAI, Grok Voice Transcribe, ElevenLabs, OpenRouter)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. ElevenLabs uses Scribe v3 and [charges extra for vocabulary hints](https://elevenlabs.io/docs/api-reference/speech-to-text/convert). OpenRouter lets each user pick a model from its live speech-to-text catalog and requests zero data retention.
 - **Mobile (iOS and Android)**: Transcribes on-device by default (iOS 26+ or Android 12+ with compatible Google speech services; first use may download a speech model, then works offline). To transcribe on a paired environment or cloud provider instead, configure **Settings → Voice → Transcribe on**. Keep Supaterm open while dictating on Android.
+
+For OpenRouter, you can also choose **Sign in with OpenRouter**. Authorize in your browser, then return to Supaterm. If the browser shows a code, paste it into Supaterm and choose **Finish**. Signing in creates or replaces the environment’s API key. Anyone with dictation access to that environment can use the key. Your choice of provider and model applies only to this device.
 
 To turn off dictation on this device, open **Settings → Voice**. On web and desktop, choose **Off** under **Transcribe with**. On mobile, turn off **Enable dictation**. This hides the microphone and disables the shortcut.
 

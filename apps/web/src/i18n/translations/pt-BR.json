@@ -5434,6 +5434,11 @@
   "b4737cae9bac4058": "Este link aponta para um pull request que o Supaterm não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "bdad3d4ca351eaec": "Este link aponta para um repositório que o Supaterm não consegue ler.",
+  "0aa07e600292f0a5": [
+    "Quando você para, ",
+    ["environment"],
+    " envia a gravação e dicas de vocabulário, incluindo nomes de projetos, à ElevenLabs. A ElevenLabs cobra uma taxa extra pelas dicas."
+  ],
   "b59c266b518939ca": [
     "Depois que você parar, ",
     ["environment"],
@@ -15752,13 +15757,18 @@
     " com acesso ao ditado para continuar."
   ],
   "1d33877ef8ea3559": "Tentar carregar a chave de API novamente",
-  "ac17621b48da9bb1": [
+  "aa529498c436082c": [
     "Atualize ",
     {
       "i": 1,
       "v": "v"
     },
-    " para usar o ditado do OpenRouter."
+    " para ditar com ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
   ],
   "d7acad5dde4c1d1b": "Verificando se há uma chave de API…",
   "8257030da7a4ad4e": "Modelo",
@@ -17245,6 +17255,18 @@
   "ef17f1556922239b": "As notificações não estão disponíveis neste navegador. A opção só som continua disponível.",
   "9ee6f063bf6f5ed6": "Permita notificações nas configurações do navegador ou do sistema e escolha esta opção novamente. A opção só som continua disponível.",
   "492e983fffbd2d95": "Notificações de threads",
+  "09b131a81b2a523b": "Não foi possível iniciar o login com o OpenRouter. Tente novamente.",
+  "02157f2744ed96c4": "O OpenRouter não aceitou este login. Entre novamente.",
+  "293d38ac52586556": "Não foi possível acessar o OpenRouter. Tente novamente.",
+  "e395a22746810e5d": "Este login do OpenRouter expirou. Entre novamente.",
+  "f4abbd30baa9742f": "O OpenRouter não aceitou este código. Entre novamente.",
+  "3b93e2367d454a12": "Código do OpenRouter",
+  "90cc6b28091703b6": "Ao entrar, você substitui a chave salva. Qualquer pessoa com acesso ao ditado neste ambiente pode gerar cobranças na sua conta da OpenRouter.",
+  "71feb8b2912f21bb": "Continuar para a OpenRouter",
+  "efe494823426a7f9": "Entrar novamente",
+  "fa06965dfd9ea0d0": "Entrar com o OpenRouter",
+  "afbadb4e8f9cf280": "Conclua o login no OpenRouter e depois volte aqui.",
+  "394673f8222519ae": "ou cole uma chave de API",
   "6fecb28c9edcca49": [
     "A requisição do manifesto de licenças falhou com o status ",
     ["status"],
@@ -19791,7 +19813,7 @@
   "c07429ef849c64c3": "horário relógio localidade sistema navegador so 12 horas 24 horas",
   "2446344cc0192553": "títulos gerados de threads controle de versão conteúdo provedor padrão",
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
-  "7980d0b2268783f3": "enviar áudio do microfone ditado destino fala voz stt transcrição ambiente máquina consentimento privacidade nuvem OpenAI Grok OpenRouter",
+  "c317386176f99bbf": "enviar áudio do microfone ditado destino fala voz stt transcrição ambiente máquina consentimento privacidade nuvem OpenAI Grok OpenRouter ElevenLabs Scribe",
   "3645943f4c91d7ff": "microfone entrada áudio dispositivo ordem prioridade preferido",
   "a8e567073449b243": "microfone aberto pronto instantâneo rápido início atraso latência bluetooth airpods sempre 90 segundos",
   "6b881c141776e1a9": "Atalho de ditado",

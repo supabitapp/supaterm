@@ -5363,6 +5363,11 @@
   "b4737cae9bac4058": "This link names a pull request Supaterm cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "bdad3d4ca351eaec": "This link names a repository Supaterm cannot read.",
+  "0aa07e600292f0a5": [
+    "After you stop, ",
+    ["environment"],
+    " sends your recording and vocabulary hints, including project names, to ElevenLabs. ElevenLabs charges extra for hints."
+  ],
   "b59c266b518939ca": [
     "After you stop, ",
     ["environment"],
@@ -15571,13 +15576,18 @@
     " with dictation access to continue."
   ],
   "1d33877ef8ea3559": "Retry loading API key",
-  "ac17621b48da9bb1": [
+  "aa529498c436082c": [
     "Update ",
     {
       "i": 1,
       "v": "v"
     },
-    " to use OpenRouter dictation."
+    " to use ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " dictation."
   ],
   "d7acad5dde4c1d1b": "Checking for an API key…",
   "8257030da7a4ad4e": "Model",
@@ -17050,6 +17060,18 @@
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
   "9ee6f063bf6f5ed6": "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
   "492e983fffbd2d95": "Thread notifications",
+  "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
+  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
+  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
+  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
+  "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
+  "3b93e2367d454a12": "Code from OpenRouter",
+  "90cc6b28091703b6": "Signing in replaces any saved key. Anyone with dictation access to this environment can bill your OpenRouter account.",
+  "71feb8b2912f21bb": "Continue to OpenRouter",
+  "efe494823426a7f9": "Sign in again",
+  "fa06965dfd9ea0d0": "Sign in with OpenRouter",
+  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
+  "394673f8222519ae": "or paste an API key",
   "6fecb28c9edcca49": ["The license manifest request failed with status ", ["status"], "."],
   "3da7bd7eaf07f4f9": "The license manifest could not load.",
   "fde6363e9a175991": "The license manifest took too long to load.",
@@ -19562,7 +19584,7 @@
   "c07429ef849c64c3": "timestamp clock locale system browser os 12 hour 24 hour",
   "2446344cc0192553": "generated thread titles source control content default provider",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
-  "7980d0b2268783f3": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter",
+  "c317386176f99bbf": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter ElevenLabs Scribe",
   "3645943f4c91d7ff": "mic input audio device order priority preferred",
   "a8e567073449b243": "mic open ready instant fast start delay latency bluetooth airpods always 90 seconds",
   "6b881c141776e1a9": "Dictation shortcut",

@@ -1,6 +1,7 @@
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { cloudSpeechDisclosure } from "@supaterm/shared/speechCopy";
+import { useOpenRouterSignIn } from "./OpenRouterSignIn";
 import { setCloudSpeechKey } from "@supaterm/client-runtime/voice-input";
 import {
   configuredSecretSources,
@@ -13,7 +14,9 @@ import {
   CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechProvider,
   CloudSpeechApiKey,
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   CloudSpeechModelId,
+  isManagedSettingPath,
   isSecretReference,
   type CloudSpeechModel,
   type SecretProviderId,
@@ -27,6 +30,7 @@ import { ScrollView, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";
 import * as Dialog from "../../components/ui/Dialog";
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -189,7 +193,9 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
   const connection = useAtomValue(cloudVoiceConnectionAtom(id));
   const keys = useAtomValue(cloudVoiceKeysAtom(id));
   const reload = useAtomRefresh(cloudVoiceKeysAtom(id));
-  const canManage = useEnvironmentScope(id, AuthSettingsWriteScope);
+  const canManage =
+    useEnvironmentScope(id, AuthSettingsWriteScope) &&
+    !isManagedSettingPath(environment.serverConfig?.managedPolicy, "cloudSpeechCredentials");
   const canUseReferences = useEnvironmentScope(id, AuthProvidersManageScope);
   const [editing, setEditing] = useState<{
     provider: CloudSpeechProvider;
@@ -234,10 +240,30 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
         : null;
     setSourceId(ref?.provider ?? null);
     setDraft(ref?.reference ?? "");
-    setModel(provider === "openrouter" ? (activeModel ?? "") : "");
+    setModel(
+      provider === "openrouter" ? (activeModel ?? DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL) : "",
+    );
     setEditing({ provider, enable });
   };
+  const canSignIn =
+    canManage && environment.serverConfig?.environment.capabilities.openRouterSignIn;
+  const catalog = AsyncResult.isSuccess(models) ? (models.value?.models ?? null) : null;
+  const modelChosen = isModelId(model) && (catalog?.some((entry) => entry.id === model) ?? false);
+  const signIn = useOpenRouterSignIn({
+    prepared: canSignIn && editing?.provider === "openrouter" ? connection : null,
+    disabled: saving || !modelChosen,
+    onStart: () => {
+      const commit =
+        model !== activeModel ? pendingCloudVoiceChoice(id, "openrouter", model) : null;
+      return () => {
+        reload();
+        if (commit) enable(commit);
+        onClose();
+      };
+    },
+  });
   const reset = () => {
+    signIn.reset();
     setDraft("");
     setModel("");
     setEditing(null);
@@ -268,7 +294,6 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
     reload();
     onClose();
   };
-  const catalog = AsyncResult.isSuccess(models) ? (models.value?.models ?? null) : null;
   const content = (() => {
     if (!AsyncResult.isSuccess(keys) || !keys.value || !connection)
       return (
@@ -301,14 +326,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
               <ListChoiceRow
                 key={provider}
                 label={label}
-                leading={
-                  <ProviderIcon
-                    provider={
-                      provider === "openai" ? "codex" : provider === "xai" ? "grok" : provider
-                    }
-                    size={20}
-                  />
-                }
+                leading={<ProviderIcon icon={CLOUD_SPEECH_ICONS[provider]} size={20} />}
                 selected={isActive}
                 separated={index > 0}
                 disabled={key === undefined || (!key && !canManage) || saving}
@@ -356,7 +374,6 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
     const disclosure = cloudSpeechDisclosure(provider, environment.label, messages);
     const key = saved[provider];
     const isActive = active?.provider === provider;
-    const modelChosen = isModelId(model) && (catalog?.some((entry) => entry.id === model) ?? false);
     const modelChanged = model !== (activeModel ?? "");
     const original = environment.serverConfig?.settings.cloudSpeechCredentials?.[provider];
     const keyChanged =
@@ -404,7 +421,10 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
               value={model}
               current={activeModel}
               disabled={saving}
-              onChange={setModel}
+              onChange={(next) => {
+                if (next !== model) signIn.reset();
+                setModel(next);
+              }}
             />
           ) : (
             <ListSection title={gt`Model`}>
@@ -423,6 +443,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
         {canManage ? (
           <ListSection title={gt`API key`} footer={keyFooter}>
             <View className="gap-3 px-4 py-3">
+              {routed && canSignIn && signIn.control}
               {sources.length > 0 && (
                 <View className="flex-row flex-wrap gap-2">
                   <Chip

@@ -5511,6 +5511,11 @@
   "b4737cae9bac4058": "Ce lien désigne une pull request que Supaterm ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
   "bdad3d4ca351eaec": "Ce lien désigne un dépôt que Supaterm ne peut pas lire.",
+  "0aa07e600292f0a5": [
+    "Une fois la dictée terminée, ",
+    ["environment"],
+    " envoie votre enregistrement et des indications de vocabulaire, dont les noms de projets, à ElevenLabs. ElevenLabs facture un supplément pour ces indications."
+  ],
   "b59c266b518939ca": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
@@ -9478,6 +9483,18 @@
   "ebecc712208e02ad": [["address"], " · trouvée automatiquement"],
   "369d06ab8037283f": "S’applique à la route marquée Utilisée. Les autres routes peuvent avoir des autorisations différentes et n’ont pas été vérifiées.",
   "37da5c6fe57b4344": "Directe",
+  "09b131a81b2a523b": "Impossible de lancer la connexion avec OpenRouter. Réessayez.",
+  "02157f2744ed96c4": "OpenRouter n’a pas accepté cette connexion. Reconnectez-vous.",
+  "293d38ac52586556": "Impossible de joindre OpenRouter. Réessayez.",
+  "e395a22746810e5d": "Cette connexion OpenRouter a expiré. Reconnectez-vous.",
+  "f4abbd30baa9742f": "OpenRouter n’a pas accepté ce code. Reconnectez-vous.",
+  "90cc6b28091703b6": "La connexion remplace toute clé enregistrée. Toute personne ayant accès à la dictée dans cet environnement peut engendrer des frais sur votre compte OpenRouter.",
+  "3b93e2367d454a12": "Code d’OpenRouter",
+  "f7fb3d2fbe739eec": "Terminer",
+  "efe494823426a7f9": "Se reconnecter",
+  "fa06965dfd9ea0d0": "Se connecter avec OpenRouter",
+  "afbadb4e8f9cf280": "Terminez la connexion sur OpenRouter, puis revenez ici.",
+  "394673f8222519ae": "ou collez une clé d’API",
   "27466aeeff56956a": ["Mettre à jour ", ["environment"], " ?"],
   "c3e3275eb18a9258": [
     "Installer ",

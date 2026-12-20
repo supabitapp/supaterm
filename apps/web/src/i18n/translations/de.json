@@ -5487,6 +5487,11 @@
   "b4737cae9bac4058": "Dieser Link verweist auf einen Pull Request, den Supaterm nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "bdad3d4ca351eaec": "Dieser Link verweist auf ein Repository, das Supaterm nicht lesen kann.",
+  "0aa07e600292f0a5": [
+    "Nach dem Stoppen sendet ",
+    ["environment"],
+    " deine Aufnahme und Vokabularhinweise wie Projektnamen an ElevenLabs. Für diese Hinweise berechnet ElevenLabs einen Aufpreis."
+  ],
   "b59c266b518939ca": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -15766,13 +15771,18 @@
     ", um fortzufahren."
   ],
   "1d33877ef8ea3559": "Laden des API-Schlüssels wiederholen",
-  "ac17621b48da9bb1": [
+  "aa529498c436082c": [
     "Aktualisiere ",
     {
       "i": 1,
       "v": "v"
     },
-    ", um OpenRouter-Diktat zu nutzen."
+    " für das Diktieren mit ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
   ],
   "d7acad5dde4c1d1b": "Es wird nach einem API-Schlüssel gesucht…",
   "8257030da7a4ad4e": "Modell",
@@ -17267,6 +17277,18 @@
   "ef17f1556922239b": "Benachrichtigungen sind in diesem Browser nicht verfügbar. Nur Ton ist weiterhin verfügbar.",
   "9ee6f063bf6f5ed6": "Erlaube Benachrichtigungen in deinen Browser- oder Systemeinstellungen und wähle diese Option dann erneut. Nur Ton ist weiterhin verfügbar.",
   "492e983fffbd2d95": "Thread-Benachrichtigungen",
+  "09b131a81b2a523b": "Die Anmeldung bei OpenRouter konnte nicht gestartet werden. Versuche es erneut.",
+  "02157f2744ed96c4": "OpenRouter hat diese Anmeldung nicht akzeptiert. Melde dich erneut an.",
+  "293d38ac52586556": "OpenRouter ist nicht erreichbar. Versuche es erneut.",
+  "e395a22746810e5d": "Diese OpenRouter-Anmeldung ist abgelaufen. Melde dich erneut an.",
+  "f4abbd30baa9742f": "OpenRouter hat diesen Code nicht akzeptiert. Melde dich erneut an.",
+  "3b93e2367d454a12": "Code von OpenRouter",
+  "90cc6b28091703b6": "Die Anmeldung ersetzt einen eventuell gespeicherten Schlüssel. Alle mit Diktierzugriff auf diese Umgebung können Kosten auf deinem OpenRouter-Konto verursachen.",
+  "71feb8b2912f21bb": "Weiter zu OpenRouter",
+  "efe494823426a7f9": "Erneut anmelden",
+  "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
+  "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
+  "394673f8222519ae": "oder füge einen API-Schlüssel ein",
   "6fecb28c9edcca49": [
     "Die Anfrage für das Lizenzmanifest ist mit Status ",
     ["status"],
@@ -19821,7 +19843,7 @@
   "c07429ef849c64c3": "zeitstempel uhr gebietsschema system browser betriebssystem 12 stunden 24 stunden",
   "2446344cc0192553": "generierte thread-titel versionskontrolle inhalt standard anbieter",
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
-  "7980d0b2268783f3": "mikrofon audio senden diktat ziel sprache spracheingabe stt transkription umgebung rechner einwilligung datenschutz cloud OpenAI Grok OpenRouter",
+  "c317386176f99bbf": "mikrofon audio senden diktat ziel sprache spracheingabe stt transkription umgebung rechner einwilligung datenschutz cloud OpenAI Grok OpenRouter ElevenLabs Scribe",
   "3645943f4c91d7ff": "mikrofon eingabe audio gerät reihenfolge priorität bevorzugt",
   "a8e567073449b243": "Mikro offen bereit sofort schnell Start Verzögerung Latenz Bluetooth AirPods immer 90 Sekunden",
   "6b881c141776e1a9": "Tastenkürzel zum Diktieren",

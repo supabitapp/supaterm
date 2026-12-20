@@ -5490,6 +5490,11 @@
   "b4737cae9bac4058": "Este enlace apunta a una pull request que Supaterm no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "bdad3d4ca351eaec": "Este enlace apunta a un repositorio que Supaterm no puede leer.",
+  "0aa07e600292f0a5": [
+    "Cuando terminas, ",
+    ["environment"],
+    " envía la grabación y sugerencias de vocabulario, incluidos los nombres de proyectos, a ElevenLabs. ElevenLabs cobra un suplemento por las sugerencias."
+  ],
   "b59c266b518939ca": [
     "Cuando te detengas, ",
     ["environment"],
@@ -9456,6 +9461,18 @@
   "ebecc712208e02ad": [["address"], " · encontrada automáticamente"],
   "369d06ab8037283f": "Se aplica a la ruta marcada como En uso. Otras rutas pueden tener permisos distintos y no se han comprobado.",
   "37da5c6fe57b4344": "Directo",
+  "09b131a81b2a523b": "No se pudo iniciar sesión con OpenRouter. Inténtalo de nuevo.",
+  "02157f2744ed96c4": "OpenRouter no aceptó este inicio de sesión. Vuelve a iniciar sesión.",
+  "293d38ac52586556": "No se pudo contactar con OpenRouter. Inténtalo de nuevo.",
+  "e395a22746810e5d": "Este inicio de sesión de OpenRouter caducó. Vuelve a iniciar sesión.",
+  "f4abbd30baa9742f": "OpenRouter no aceptó este código. Vuelve a iniciar sesión.",
+  "90cc6b28091703b6": "Al iniciar sesión se reemplaza la clave guardada. Cualquier persona con acceso al dictado en este entorno puede generar cargos en tu cuenta de OpenRouter.",
+  "3b93e2367d454a12": "Código de OpenRouter",
+  "f7fb3d2fbe739eec": "Finalizar",
+  "efe494823426a7f9": "Volver a iniciar sesión",
+  "fa06965dfd9ea0d0": "Iniciar sesión con OpenRouter",
+  "afbadb4e8f9cf280": "Termina de iniciar sesión en OpenRouter y luego vuelve aquí.",
+  "394673f8222519ae": "o pega una clave de API",
   "27466aeeff56956a": ["¿Actualizar ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Instala ",

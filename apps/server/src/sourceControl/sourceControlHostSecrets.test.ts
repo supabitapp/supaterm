@@ -135,7 +135,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
         sourceControlHosts: hosts,
         easDeviceHosts,
         simlockDeviceHosts,
-        cloudSpeechCredentials: { openai: "", xai: "", openrouter: "" },
+        cloudSpeechCredentials: { openai: "", xai: "", openrouter: "", elevenlabs: "" },
       }),
     );
     assert.isFalse(cache.has("expo#token"));

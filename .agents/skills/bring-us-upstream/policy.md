@@ -47,7 +47,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### read-aloud
 
 - paths: `**/readAloud*`, `**/ReadAloud*`, `**/LocalSpeechSynthesis*`
-- reason: The maintainer declined chat Read Aloud.
+- reason: The maintainer declined chat Read Aloud. Keep shared cloud dictation changes, including ElevenLabs transcription and OpenRouter sign-in, when a playback change also touches them.
 - decided: #861
 - revisit: The maintainer asks for it.
 

@@ -5471,6 +5471,11 @@
   "b4737cae9bac4058": "Den här länken pekar på en pull request som Supaterm inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "bdad3d4ca351eaec": "Den här länken pekar på ett repo som Supaterm inte kan läsa.",
+  "0aa07e600292f0a5": [
+    "När du slutar skickar ",
+    ["environment"],
+    " inspelningen och ordlistetips, inklusive projektnamn, till ElevenLabs. ElevenLabs tar extra betalt för tipsen."
+  ],
   "b59c266b518939ca": [
     "När du stoppar skickar ",
     ["environment"],
@@ -9387,6 +9392,18 @@
   "ebecc712208e02ad": [["address"], " · hittad automatiskt"],
   "369d06ab8037283f": "Gäller rutten som är markerad Används. Andra rutter kan ha andra behörigheter och har inte kontrollerats.",
   "37da5c6fe57b4344": "Direkt",
+  "09b131a81b2a523b": "Det gick inte att börja logga in med OpenRouter. Försök igen.",
+  "02157f2744ed96c4": "OpenRouter godtog inte den här inloggningen. Logga in igen.",
+  "293d38ac52586556": "Det gick inte att nå OpenRouter. Försök igen.",
+  "e395a22746810e5d": "Den här OpenRouter-inloggningen har gått ut. Logga in igen.",
+  "f4abbd30baa9742f": "OpenRouter godtog inte den här koden. Logga in igen.",
+  "90cc6b28091703b6": "När du loggar in ersätts den sparade nyckeln. Alla med åtkomst till diktering i den här miljön kan belasta ditt OpenRouter-konto.",
+  "3b93e2367d454a12": "Kod från OpenRouter",
+  "f7fb3d2fbe739eec": "Slutför",
+  "efe494823426a7f9": "Logga in igen",
+  "fa06965dfd9ea0d0": "Logga in med OpenRouter",
+  "afbadb4e8f9cf280": "Slutför inloggningen hos OpenRouter och kom sedan tillbaka hit.",
+  "394673f8222519ae": "eller klistra in en API-nyckel",
   "27466aeeff56956a": ["Uppdatera ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Installera ",

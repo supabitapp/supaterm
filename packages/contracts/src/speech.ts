@@ -1,5 +1,5 @@
-import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -9,23 +9,26 @@ export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
   Schema.isPattern(/^(?![a-z][a-z\d+.-]*:\/\/)[!-~]+$/i),
 );
 
-export const CloudSpeechProvider = Schema.Literals(["openai", "xai", "openrouter"]);
+export const CloudSpeechProvider = Schema.Literals(["openai", "xai", "openrouter", "elevenlabs"]);
 export type CloudSpeechProvider = typeof CloudSpeechProvider.Type;
 export const CLOUD_SPEECH_LABELS = {
   openai: "OpenAI",
   xai: "Grok Voice Transcribe",
   openrouter: "OpenRouter",
+  elevenlabs: "ElevenLabs",
 } as const;
 export const CLOUD_SPEECH_PROVIDER_NAMES = {
   openai: "OpenAI",
   xai: "xAI",
   openrouter: "OpenRouter",
+  elevenlabs: "ElevenLabs",
 } as const;
 /** Servers that predate OpenRouter report only the first two providers. */
 export const CloudSpeechKeys = Schema.Struct({
   openai: Schema.Boolean,
   xai: Schema.Boolean,
   openrouter: Schema.optionalKey(Schema.Boolean),
+  elevenlabs: Schema.optionalKey(Schema.Boolean),
 });
 export type CloudSpeechKeys = typeof CloudSpeechKeys.Type;
 
@@ -36,10 +39,51 @@ export const CloudSpeechModelId = Schema.String.check(
   Schema.isPattern(/^(?!openrouter\/)[a-z\d][a-z\d.-]*\/[a-z\d][a-z\d._-]*$/i),
 );
 export type CloudSpeechModelId = typeof CloudSpeechModelId.Type;
+export const DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL = "openai/whisper-large-v3-turbo";
 export const CloudSpeechModel = Schema.Struct({ id: CloudSpeechModelId, name: Schema.String });
 export type CloudSpeechModel = typeof CloudSpeechModel.Type;
 export const CloudSpeechModels = Schema.Struct({ models: Schema.Array(CloudSpeechModel) });
 export type CloudSpeechModels = typeof CloudSpeechModels.Type;
+
+export const OPENROUTER_CALLBACK_PATH = "/api/voice/cloud/openrouter/callback";
+
+export function isOpenRouterCallback(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      url.pathname === OPENROUTER_CALLBACK_PATH &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const OpenRouterSignInRequest = Schema.Struct({
+  callbackUrl: Schema.NullOr(Schema.String.check(Schema.isMaxLength(2048))),
+});
+export const OpenRouterSignIn = Schema.Struct({
+  authorizationUrl: Schema.String.check(
+    Schema.isPattern(/^https:\/\/openrouter\.ai\/auth(?:\?|$)/),
+  ),
+  state: Schema.String,
+});
+export type OpenRouterSignIn = typeof OpenRouterSignIn.Type;
+export const OpenRouterSignInCode = Schema.Struct({
+  state: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+  code: TrimmedNonEmptyString.check(Schema.isMaxLength(4096)),
+});
+export const OpenRouterSignInStatusRequest = Schema.Struct({
+  state: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+});
+export const OpenRouterSignInStatus = Schema.Struct({
+  status: Schema.Literals(["pending", "signed-in", "rejected", "unavailable", "expired"]),
+});
+export type OpenRouterSignInStatus = typeof OpenRouterSignInStatus.Type;
 
 const SpeechErrorCause = Schema.optionalKey(Schema.Never).pipe(
   Schema.decodeTo(
@@ -50,6 +94,23 @@ const SpeechErrorCause = Schema.optionalKey(Schema.Never).pipe(
     }),
   ),
 );
+
+export class OpenRouterSignInError extends Schema.TaggedError<OpenRouterSignInError>()(
+  "OpenRouterSignInError",
+  { reason: Schema.Literals(["expired", "rejected", "unavailable"]), cause: SpeechErrorCause },
+  { httpApiStatus: 422 },
+) {
+  override get message() {
+    switch (this.reason) {
+      case "expired":
+        return "This OpenRouter sign-in expired. Sign in again.";
+      case "rejected":
+        return "OpenRouter didn’t accept this sign-in. Sign in again.";
+      case "unavailable":
+        return "Couldn’t reach OpenRouter. Try again.";
+    }
+  }
+}
 
 export class CloudSpeechError extends Schema.TaggedError<CloudSpeechError>()(
   "CloudSpeechError",
