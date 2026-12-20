@@ -55,6 +55,8 @@ import {
 import { isSelectedIssueRow, issueParamsKey } from "./issueParams";
 import { IssueListRow } from "./IssueListRow";
 import type { WorkspaceFilterMenu } from "../layout/workspace/workspace-filter-menu";
+import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
+import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { WorkspaceHeaderActions } from "../layout/workspace/WorkspaceHeaderActions";
 import { issueListFiltersAtom, issueSearchQuery } from "./issueListFilters";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
@@ -138,6 +140,7 @@ export function IssuesScreen(
     AsyncResult.isSuccess(preferences) ? (preferences.value.issueProjectFilter ?? null) : null,
   );
   const savePreferences = useAtomCommand(saveMobilePreferences);
+  const saveViewProject = useAtomCommand(saveMobilePreferences, { reportFailure: false });
   const navigation = useNavigation();
   const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);
   const [sort, setSort] = useState<IssueListSort>("updated");
@@ -421,8 +424,49 @@ export function IssuesScreen(
             sidebar={sidebar}
           />
         )}
+        ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            <View className="items-start px-4">
+              <SavedViewsMenu<IssueSavedViewScope>
+                read={(preferences) => preferences.issueSavedViews}
+                write={(issueSavedViews) => ({ issueSavedViews })}
+                list="issue"
+                suggestedName={involvement === "assigned" ? gt`Issues Assigned to Me` : ""}
+                matches={issueViewMatches}
+                scope={{
+                  query: tab.searchMode === "resting" ? "" : tab.query,
+                  state,
+                  involvement,
+                  sort,
+                  labels,
+                  assignee,
+                  projectId: project?.projectId,
+                  projectEnvironmentId: project?.environmentId,
+                }}
+                onApply={async (view) => {
+                  const result = await saveViewProject({
+                    issueProjectFilter:
+                      view.projectId !== undefined && view.projectEnvironmentId !== undefined
+                        ? { environmentId: view.projectEnvironmentId, projectId: view.projectId }
+                        : null,
+                  });
+                  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+                  setState(view.state);
+                  setInvolvement(view.involvement);
+                  setSort(view.sort);
+                  setFilters({ labels: view.labels, assignee: view.assignee });
+                  const viewQuery = view.query.trim();
+                  workspace.dispatch(
+                    viewQuery
+                      ? { type: "search", tab: "issues" }
+                      : { type: "cancel", tab: "issues", scrollToTop: true },
+                  );
+                  workspace.dispatch({ type: "query", tab: "issues", query: viewQuery });
+                  scrollToTop();
+                }}
+              />
+            </View>
             {notices.map((notice) => (
               <Text key={notice} selectable className="px-4 py-1.5 text-sm text-foreground-muted">
                 {notice}

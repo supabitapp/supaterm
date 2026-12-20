@@ -7749,6 +7749,7 @@
   "94cfaf9b5d917194": "Responsável…",
   "17aa68259c0c3649": ["Responsável: ", ["name"], "…"],
   "bc35c6ff2b81f3f4": "Ordenação",
+  "5e187b57c02408b8": "Issues atribuídas a mim",
   "6fe4f3dc8564a2e4": "Carregando mais issues",
   "916ef61df1b2381a": "Tentar carregar mais issues novamente",
   "d39f4427827563b3": "Carregar mais",
@@ -8783,6 +8784,7 @@
   ],
   "29f0824614831f53": "Visão geral",
   "62c3b9089374dccf": "Há mais atividade disponível no provedor.",
+  "536afa69113b3cdc": "PRs que pedem minha revisão",
   "627487be0e11d5fd": "Ambiente",
   "a33449919483e344": "Carregando mais pull requests",
   "a589406d363b1dd7": "Tentar carregar mais pull requests novamente",
@@ -12136,6 +12138,64 @@
   "ab3942bf93ba68fc": "Transcrevendo",
   "546329714158f273": "Salvando",
   "e680f3baa388d993": "Pesquisar issues",
+  "51e4c77f8ed218f0": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Não foi possível aplicar a visualização de issues",
+        "pullRequest": "Não foi possível aplicar a visualização de PR"
+      }
+    ]
+  ],
+  "5e04eca857412078": "O dispositivo não conseguiu salvar seus filtros. Tente novamente.",
+  "faa750474945192c": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Não foi possível salvar as visualizações de issues",
+        "pullRequest": "Não foi possível salvar as visualizações de PR"
+      }
+    ]
+  ],
+  "627b14be9aa10437": "O dispositivo não conseguiu salvar suas visualizações. Tente novamente.",
+  "9970a739c4907e43": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Renomear visualização de issues",
+        "pullRequest": "Renomear visualização de PR"
+      }
+    ]
+  ],
+  "3ddb2a7139c59fb9": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Salvar visualização de issues",
+        "pullRequest": "Salvar visualização de PR"
+      }
+    ]
+  ],
+  "23597fffacbcda41": "Não foi possível salvar a visualização",
+  "615a9ee126070fb6": "Salvar visualização atual…",
+  "42fe44dc8844d5bd": "Atualizar visualização salva",
+  "ed59284b7fcf8dbc": "Renomear visualização…",
+  "3961708dd5257576": "Excluir visualização",
+  "d56ee365797fccd0": "Visualizações",
+  "cf0a17d6b4b901cd": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Visualizações de issues salvas",
+        "pullRequest": "Visualizações de pull requests salvas"
+      }
+    ]
+  ],
   "2e6d340986340a5d": [["list"], ", trocar de lista"],
   "fa6d4078ba835d1f": "Issues",
   "fcf56895a6b63b02": "Focar a busca",

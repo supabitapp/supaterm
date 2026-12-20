@@ -3,9 +3,14 @@ import { AsyncResult } from "effect/reactivity";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { DEFAULT_PR_LIST_CONTROLS, type PullRequestListControls } from "./pullRequestList";
+import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import type { PullRequestSavedView } from "../../persistence/mobile-preferences";
+import { pullRequestSavedViewPreferences } from "./pullRequestSavedViews";
+
 export function usePullRequestListControls() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
+  const saveView = useAtomCommand(saveMobilePreferences, { reportFailure: false });
   const saved = AsyncResult.isSuccess(preferences)
     ? preferences.value.pullRequestListFilters
     : undefined;
@@ -36,6 +41,12 @@ export function usePullRequestListControls() {
       }),
     });
   };
+  const applyView = async (view: PullRequestSavedView) => {
+    const result = await saveView({
+      transform: (current) => pullRequestSavedViewPreferences(current, view),
+    });
+    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+  };
   const reset = () => {
     void savePreferences({
       pullRequestListFilters: {
@@ -50,6 +61,7 @@ export function usePullRequestListControls() {
     setEnvironmentId,
     setControls,
     reset,
+    applyView,
   } as const;
 }
 function withEnvironmentControls(

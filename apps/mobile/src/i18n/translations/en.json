@@ -7662,6 +7662,7 @@
   "94cfaf9b5d917194": "Assignee…",
   "17aa68259c0c3649": ["Assignee: ", ["name"], "…"],
   "bc35c6ff2b81f3f4": "Sort",
+  "5e187b57c02408b8": "Issues Assigned to Me",
   "6fe4f3dc8564a2e4": "Loading more issues",
   "916ef61df1b2381a": "Retry loading more issues",
   "d39f4427827563b3": "Load more",
@@ -8689,6 +8690,7 @@
   ],
   "29f0824614831f53": "Overview",
   "62c3b9089374dccf": "More activity is available on the provider.",
+  "536afa69113b3cdc": "PRs Requesting My Review",
   "627487be0e11d5fd": "Environment",
   "a33449919483e344": "Loading more pull requests",
   "a589406d363b1dd7": "Retry loading more pull requests",
@@ -12000,6 +12002,64 @@
   "ab3942bf93ba68fc": "Transcribing",
   "546329714158f273": "Saving",
   "e680f3baa388d993": "Search issues",
+  "51e4c77f8ed218f0": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Could not apply issue view",
+        "pullRequest": "Could not apply PR view"
+      }
+    ]
+  ],
+  "5e04eca857412078": "The device could not save your filters. Try again.",
+  "faa750474945192c": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Could not save issue views",
+        "pullRequest": "Could not save PR views"
+      }
+    ]
+  ],
+  "627b14be9aa10437": "The device could not save your views. Try again.",
+  "9970a739c4907e43": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Rename issue view",
+        "pullRequest": "Rename PR view"
+      }
+    ]
+  ],
+  "3ddb2a7139c59fb9": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Save issue view",
+        "pullRequest": "Save PR view"
+      }
+    ]
+  ],
+  "23597fffacbcda41": "Could not save view",
+  "615a9ee126070fb6": "Save current view…",
+  "42fe44dc8844d5bd": "Update saved view",
+  "ed59284b7fcf8dbc": "Rename view…",
+  "3961708dd5257576": "Delete view",
+  "d56ee365797fccd0": "Views",
+  "cf0a17d6b4b901cd": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Saved issue views",
+        "pullRequest": "Saved pull request views"
+      }
+    ]
+  ],
   "2e6d340986340a5d": [["list"], ", switch list"],
   "fa6d4078ba835d1f": "Issues",
   "fcf56895a6b63b02": "Focus search",

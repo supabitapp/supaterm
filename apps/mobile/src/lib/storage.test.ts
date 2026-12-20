@@ -136,6 +136,59 @@ describe("mobile storage", () => {
     });
   });
 
+  it("discards malformed saved PR and issue views without discarding other preferences", async () => {
+    const validView = {
+      id: "reviewing",
+      name: "Review queue",
+      environmentId: null,
+      query: "bug",
+      controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
+    } as const;
+    const validIssueView = {
+      id: "assigned",
+      name: "Assigned",
+      query: "",
+      state: "open",
+      involvement: "assigned",
+      sort: "updated",
+      labels: ["bug"],
+      assignee: { login: "octocat", name: null },
+    } as const;
+    const projectIssueView = {
+      ...validIssueView,
+      id: "project-assigned",
+      name: "Project assigned",
+      projectId: "proj-1",
+      projectEnvironmentId: "env-1",
+    } as const;
+    mocks.setPreferencesJson(
+      JSON.stringify({
+        baseFontSize: 17,
+        pullRequestSavedViews: [
+          validView,
+          {
+            ...validView,
+            id: "invalid",
+            name: "Broken",
+            controls: { ...validView.controls, sort: "unknown" },
+          },
+        ],
+        issueSavedViews: [
+          validIssueView,
+          projectIssueView,
+          { ...validIssueView, id: "invalid", involvement: "x" },
+          { ...validIssueView, id: "invalid-project", projectId: "" },
+        ],
+      }),
+      10,
+    );
+    expect(await loadPreferences()).toEqual({
+      baseFontSize: 17,
+      pullRequestSavedViews: [validView],
+      issueSavedViews: [validIssueView, projectIssueView],
+    });
+  });
+
   it("ignores invalid tab-order entries without dropping other saved preferences", async () => {
     mocks.setPreferencesJson(
       JSON.stringify({

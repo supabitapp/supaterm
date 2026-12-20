@@ -6,6 +6,8 @@ import {
   pullRequestMenuFilters,
   typedAuthorsConflict,
 } from "@supaterm/client-runtime/pull-request-query";
+import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
+import { pullRequestViewMatches } from "./pullRequestSavedViews";
 import { WorkspaceHeaderActions } from "../layout/workspace/WorkspaceHeaderActions";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -384,8 +386,42 @@ export function PullRequestsScreen(
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         renderItem={renderPullRequest}
+        ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            <View className="items-start px-4">
+              <SavedViewsMenu
+                read={(preferences) => preferences.pullRequestSavedViews}
+                write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
+                list="pullRequest"
+                suggestedName={
+                  controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
+                }
+                matches={pullRequestViewMatches}
+                scope={{
+                  environmentId,
+                  controls,
+                  query: typedQuery,
+                }}
+                onApply={async (view) => {
+                  await listControls.applyView(view);
+                  workspace.dispatch(
+                    view.query.trim()
+                      ? { type: "search", tab: "pullRequests" }
+                      : { type: "cancel", tab: "pullRequests", scrollToTop: true },
+                  );
+                  workspace.dispatch({
+                    type: "query",
+                    tab: "pullRequests",
+                    query: view.query.trim(),
+                  });
+                  void listRef.current?.scrollToOffset({
+                    offset: -contentTopInset,
+                    animated: false,
+                  });
+                }}
+              />
+            </View>
             {result.data?.errors.length ? (
               <View key={JSON.stringify(targets)}>
                 {result.data.errors.map((error) => (

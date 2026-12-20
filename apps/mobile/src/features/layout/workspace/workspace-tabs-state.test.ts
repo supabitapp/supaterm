@@ -50,6 +50,21 @@ describe("workspace root navigation", () => {
       searchMode: "active",
     });
   });
+
+  it("applying an empty-query view resets the position that search cancellation restores", () => {
+    let state = initialWorkspaceTabsState();
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 640 });
+    state = workspaceTabsReducer(state, { type: "search", tab: "pullRequests" });
+    state = workspaceTabsReducer(state, { type: "query", tab: "pullRequests", query: "old query" });
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 80 });
+    state = workspaceTabsReducer(state, { type: "cancel", tab: "pullRequests", scrollToTop: true });
+    expect(state.tabs.pullRequests).toEqual({
+      query: "",
+      searchMode: "resting",
+      scrollOffset: 0,
+      searchEntryOffset: 0,
+    });
+  });
 });
 
 const mocks = vi.hoisted(() => ({

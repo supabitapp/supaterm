@@ -7765,6 +7765,7 @@
   "94cfaf9b5d917194": "Asignado…",
   "17aa68259c0c3649": ["Asignado: ", ["name"], "…"],
   "bc35c6ff2b81f3f4": "Orden",
+  "5e187b57c02408b8": "Issues asignadas a mí",
   "6fe4f3dc8564a2e4": "Cargando más issues",
   "916ef61df1b2381a": "Reintentar cargar más issues",
   "d39f4427827563b3": "Cargar más",
@@ -8791,6 +8792,7 @@
   ],
   "29f0824614831f53": "Resumen",
   "62c3b9089374dccf": "Hay más actividad disponible en el proveedor.",
+  "536afa69113b3cdc": "PR que solicitan mi revisión",
   "627487be0e11d5fd": "Entorno",
   "a33449919483e344": "Cargando más pull requests",
   "a589406d363b1dd7": "Reintentar la carga de más pull requests",
@@ -12132,6 +12134,64 @@
   "ab3942bf93ba68fc": "Transcribiendo",
   "546329714158f273": "Guardando",
   "e680f3baa388d993": "Buscar issues",
+  "51e4c77f8ed218f0": [
+    [
+      "list",
+      "select",
+      {
+        "other": "No se pudo aplicar la vista de issues",
+        "pullRequest": "No se pudo aplicar la vista de PR"
+      }
+    ]
+  ],
+  "5e04eca857412078": "El dispositivo no pudo guardar tus filtros. Vuelve a intentarlo.",
+  "faa750474945192c": [
+    [
+      "list",
+      "select",
+      {
+        "other": "No se pudieron guardar las vistas de issues",
+        "pullRequest": "No se pudieron guardar las vistas de PR"
+      }
+    ]
+  ],
+  "627b14be9aa10437": "El dispositivo no pudo guardar tus vistas. Vuelve a intentarlo.",
+  "9970a739c4907e43": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Cambiar nombre de la vista de issues",
+        "pullRequest": "Cambiar nombre de la vista de PR"
+      }
+    ]
+  ],
+  "3ddb2a7139c59fb9": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Guardar vista de issues",
+        "pullRequest": "Guardar vista de PR"
+      }
+    ]
+  ],
+  "23597fffacbcda41": "No se pudo guardar la vista",
+  "615a9ee126070fb6": "Guardar vista actual…",
+  "42fe44dc8844d5bd": "Actualizar vista guardada",
+  "ed59284b7fcf8dbc": "Cambiar nombre de la vista…",
+  "3961708dd5257576": "Eliminar vista",
+  "d56ee365797fccd0": "Vistas",
+  "cf0a17d6b4b901cd": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Vistas de issues guardadas",
+        "pullRequest": "Vistas de pull requests guardadas"
+      }
+    ]
+  ],
   "2e6d340986340a5d": [["list"], ", cambiar de lista"],
   "fa6d4078ba835d1f": "Issues",
   "fcf56895a6b63b02": "Enfocar la búsqueda",
