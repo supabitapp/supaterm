@@ -1,3 +1,18 @@
+import {
+  isWebhookDedupeTemplate,
+  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  type ScheduledTaskUpsertSchedule,
+} from "@supaterm/contracts";
+import {
+  parseMaxDeliveryAge,
+  parseWebhookFilterDrafts,
+  webhookDedupeDraft,
+  webhookDedupeDraftChanged,
+  webhookFilterDrafts,
+  webhookFilterDraftsChanged,
+  type WebhookDedupeDraft,
+  type WebhookFilterDraft,
+} from "@supaterm/client-runtime/scheduled-task-webhook";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
@@ -16,7 +31,7 @@ import {
 } from "@supaterm/contracts";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { mSource, msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part, type Msg } from "gt-react";
 
 import {
   resolveProjectSettings,
@@ -130,6 +145,7 @@ export function scheduleSummary(
   runAt?: string | null,
   resolve: MessageResolver = mSource,
 ): string {
+  if (schedule.type === "webhook") return resolve(msg("On webhook"));
   if (schedule.type === "once")
     return resolve(
       msg`Once, ${{ date: formatDateTimeTimestamp(schedule.runAt, timestampFormat) }}`,
@@ -183,11 +199,14 @@ export function relativeLabel(
 }
 
 export function nextRunLabel(
-  task: Pick<ScheduledTask, "enabled" | "nextRunAt">,
+  task: Pick<ScheduledTask, "enabled" | "nextRunAt"> &
+    Partial<Pick<ScheduledTask, "schedule" | "blockedByPolicy">>,
   now: number,
   resolve: MessageResolver = mSource,
 ): string {
   if (!task.enabled) return resolve(msg({ context: "automation status" })`Paused`);
+  if (task.blockedByPolicy) return task.blockedByPolicy;
+  if (task.schedule?.type === "webhook") return resolve(msg("Listening"));
   return task.nextRunAt
     ? resolve(msg`Next run ${{ time: relativeLabel(task.nextRunAt, now, resolve) }}`)
     : resolve(msg("Not scheduled"));
@@ -219,10 +238,10 @@ export function lastRunLabel(
   }
 }
 
-type ScheduleMode = "fixed" | "once" | "interval";
+type ScheduleMode = "webhook" | "fixed" | "once" | "interval";
 export type WorkspaceMode = "root" | "worktree" | "existing_worktree";
 
-export interface DraftState {
+export interface DraftState extends WebhookDedupeDraft {
   readonly editingId: string | null;
   readonly title: string;
   readonly prompt: string;
@@ -250,7 +269,23 @@ export interface DraftState {
   readonly modelSelection: ModelSelection | null;
   readonly runtimeMode: RuntimeMode;
   readonly gateScript: string;
+  readonly signatureEnabled: boolean;
+  readonly signatureHeader: string;
+  readonly signatureEncoding: "hex" | "base64";
+  readonly signaturePrefix: string;
+  /** Write-only: empty keeps the secret already stored on the server. */
+  readonly signatureSecret: string;
+  readonly maxDeliveryAgeMinutes: string;
+  readonly filters: ReadonlyArray<WebhookFilterDraft>;
+  /** The filter rows the form opened with. */
+  readonly savedFilters: ReadonlyArray<WebhookFilterDraft>;
 }
+
+export const WEBHOOK_SIGNATURE_DEFAULTS = {
+  signatureHeader: "x-hub-signature-256",
+  signatureEncoding: "hex",
+  signaturePrefix: "sha256=",
+} as const;
 
 /** Formats a date as a `datetime-local` input value in the browser's time zone. */
 export function toDateTimeLocalValue(date: Date): string {
@@ -259,30 +294,82 @@ export function toDateTimeLocalValue(date: Date): string {
 }
 
 export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver = mSource) {
+  const invalidRunTime = (description: string) => [
+    { title: resolve(msg("Invalid run time")), description },
+  ];
+  if (draft.scheduleMode === "once") {
+    const runAt = new Date(draft.runAt);
+    if (Number.isNaN(runAt.getTime())) return invalidRunTime(resolve(msg("Pick a date and time.")));
+    // A time skipped by a daylight saving change parses to a different clock time.
+    if (toDateTimeLocalValue(runAt) !== draft.runAt)
+      return invalidRunTime(resolve(msg("That time does not exist in your time zone.")));
+    return [];
+  }
   if (draft.scheduleMode === "fixed" && !draft.timeOfDay)
-    return [{ title: resolve(msg("Invalid run time")), description: resolve(msg("Pick a time.")) }];
-  if (draft.scheduleMode !== "once") return [];
-  const runAt = new Date(draft.runAt);
-  if (Number.isNaN(runAt.getTime()))
+    return invalidRunTime(resolve(msg("Pick a time.")));
+  if (draft.scheduleMode !== "webhook") return [];
+  if (parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes) === undefined)
     return [
       {
-        title: resolve(msg("Invalid run time")),
-        description: resolve(msg("Pick a date and time.")),
+        title: resolve(msg("Invalid age limit")),
+        description: resolve(
+          msg`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`,
+        ),
       },
     ];
-  // A time skipped by a daylight saving change parses to a different clock time.
-  if (toDateTimeLocalValue(runAt) !== draft.runAt)
-    return [
-      {
-        title: resolve(msg("Invalid run time")),
-        description: resolve(msg("That time does not exist in your time zone.")),
-      },
-    ];
-  return [];
+  const errors: Array<{ title: string; description: string }> = [];
+  for (const [description, value] of [
+    [msg("Duplicate request key must contain a valid request placeholder."), draft.replayKey],
+    [msg("Coalesce key must contain a valid request placeholder."), draft.coalesceKey],
+  ] as const) {
+    if (value.trim() && !isWebhookDedupeTemplate(value.trim()))
+      errors.push({
+        title: resolve(msg("Invalid webhook settings")),
+        description: resolve(description),
+      });
+  }
+  const window = draft.coalesceWindowSeconds.trim();
+  if (window && (!Number.isInteger(Number(window)) || Number(window) < 10 || Number(window) > 3600))
+    errors.push({
+      title: resolve(msg("Invalid webhook settings")),
+      description: resolve(msg("Coalesce window must be whole seconds from 10 to 3600.")),
+    });
+  return errors;
 }
 
-export function scheduleFromDraft(draft: DraftState): ScheduledTaskSchedule | null {
-  if (scheduleDraftErrors(draft).length > 0) return null;
+const WEBHOOK_DELIVERY_LABELS: Record<string, string | Msg> = {
+  dispatch_failed: msg("Run failed"),
+  duplicate: msg({ context: "webhook delivery outcome" })`Duplicate`,
+  coalesced: msg("Coalesced"),
+  filtered: msg({ context: "webhook delivery outcome" })`Filtered`,
+  rejected_signature: msg("Bad signature"),
+  disabled: msg("Task paused"),
+  rate_limited: msg("Rate limited"),
+  expired: msg("Too old"),
+};
+
+export function webhookDeliveryLabel(
+  delivery: {
+    readonly outcome: string;
+    readonly pendingWindow?: boolean | undefined;
+  },
+  resolve: MessageResolver = mSource,
+) {
+  if (delivery.outcome === "accepted") {
+    return delivery.pendingWindow
+      ? resolve(msg("Opened window"))
+      : resolve(msg({ context: "webhook delivery outcome" })`Ran`);
+  }
+  const label = WEBHOOK_DELIVERY_LABELS[delivery.outcome];
+  return label ? resolve(label) : delivery.outcome.replaceAll("_", " ");
+}
+
+export function scheduleFromDraft(
+  draft: DraftState,
+  m: MessageResolver = mSource,
+  sendWebhookSettings = false,
+): ScheduledTaskUpsertSchedule | null {
+  if (scheduleDraftErrors(draft, m).length > 0) return null;
   if (draft.scheduleMode === "once") {
     const saved = draft.savedRunAt ? new Date(draft.savedRunAt) : null;
     if (saved !== null && toDateTimeLocalValue(saved) === draft.runAt)
@@ -299,6 +386,43 @@ export function scheduleFromDraft(draft: DraftState): ScheduledTaskSchedule | nu
         withSavedOffset !== null && toDateTimeLocalValue(withSavedOffset) === draft.runAt
           ? withSavedOffset.toISOString()
           : new Date(draft.runAt).toISOString(),
+    };
+  }
+  if (draft.scheduleMode === "webhook") {
+    const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
+    const replayKey = draft.replayKey.trim();
+    const coalesceKey = draft.coalesceKey.trim();
+    const coalesceWindowSeconds = draft.coalesceWindowSeconds.trim()
+      ? Number(draft.coalesceWindowSeconds)
+      : undefined;
+    if (maxDeliveryAgeMinutes === undefined) return null;
+    const parsedFilters = parseWebhookFilterDrafts(draft.filters);
+    if (!("filters" in parsedFilters)) return null;
+    const secret = draft.signatureSecret.trim();
+    return {
+      type: "webhook",
+      signature: draft.signatureEnabled
+        ? {
+            header: draft.signatureHeader.trim(),
+            encoding: draft.signatureEncoding,
+            prefix: draft.signaturePrefix,
+            ...(secret ? { secret } : {}),
+          }
+        : null,
+      maxDeliveryAgeMinutes,
+      ...(sendWebhookSettings || webhookDedupeDraftChanged(draft)
+        ? {
+            dedupe: {
+              ...(replayKey ? { replayKey } : {}),
+              ...(coalesceKey ? { coalesceKey } : {}),
+              ...(coalesceWindowSeconds === undefined ? {} : { coalesceWindowSeconds }),
+            },
+          }
+        : {}),
+      // Only edited filters are sent; the server keeps the stored ones otherwise.
+      ...(sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters)
+        ? { filters: parsedFilters.filters }
+        : {}),
     };
   }
   if (draft.scheduleMode === "interval") {
@@ -329,6 +453,7 @@ function workspaceDraft(strategy: ScheduledTask["workspaceStrategy"]) {
 export type AutomationTemplate = Pick<ScheduledTask, "title" | "prompt" | "schedule">;
 
 export function scheduleDraft(schedule: ScheduledTaskSchedule) {
+  const filters = webhookFilterDrafts(schedule.type === "webhook" ? schedule.filters : undefined);
   const weekdays =
     schedule.type === "fixed_time" && schedule.weekdays && schedule.weekdays.length > 0
       ? new Set(schedule.weekdays)
@@ -340,6 +465,22 @@ export function scheduleDraft(schedule: ScheduledTaskSchedule) {
     // A time input shows nothing for an unpadded hour such as 9:05, which agents may save.
     timeOfDay: schedule.type === "fixed_time" ? schedule.timeOfDay.padStart(5, "0") : "09:00",
     runAt: schedule.type === "once" ? toDateTimeLocalValue(new Date(schedule.runAt)) : "",
+    ...(schedule.type === "webhook" && schedule.signature !== null
+      ? {
+          signatureEnabled: true,
+          signatureHeader: schedule.signature.header,
+          signatureEncoding: schedule.signature.encoding,
+          signaturePrefix: schedule.signature.prefix,
+        }
+      : { signatureEnabled: false, ...WEBHOOK_SIGNATURE_DEFAULTS }),
+    signatureSecret: "",
+    ...webhookDedupeDraft(schedule.type === "webhook" ? schedule.dedupe : undefined),
+    maxDeliveryAgeMinutes:
+      schedule.type === "webhook" && schedule.maxDeliveryAgeMinutes != null
+        ? String(schedule.maxDeliveryAgeMinutes)
+        : "",
+    filters,
+    savedFilters: filters,
     savedRunAt: schedule.type === "once" ? schedule.runAt : "",
     weekdays,
   } satisfies Partial<DraftState>;

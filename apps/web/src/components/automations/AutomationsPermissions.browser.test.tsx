@@ -38,6 +38,7 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
+  useEnvironmentHttpBaseUrl: () => "https://example.test/",
   useEnvironments: (() => ({ environments: state.environments })) as never,
   usePrimaryEnvironmentId: (() => state.environments[0]?.environmentId ?? null) as never,
   useEnvironment: ((environmentId: string) =>
@@ -104,6 +105,7 @@ vi.mock(import("../../state/server"), async (original) => {
         read: () => [{ instanceId, driver: "codex", enabled: true, models: [] }],
       }),
       scheduledTasksLive: ({ environmentId }: { environmentId: string }) => ({ environmentId }),
+      rotateScheduledTaskWebhookToken: { permissionAtom: () => ({ read: () => true }) },
       upsertScheduledTask: "upsert",
       setScheduledTaskEnabled: "toggle",
       runScheduledTaskNow: "run",
@@ -338,6 +340,35 @@ describe("automation permissions", () => {
       .toHaveValue("Update outdated dependencies and open a PR if tests pass.");
     await expect.element(page.getByLabelText("Run at")).toHaveValue("02:00");
     expect(state.upsert).not.toHaveBeenCalled();
+  });
+
+  it("shows the current webhook URL and saves without replacing a stored signature", async () => {
+    await using _test = await setupTest();
+    const signature = {
+      header: "x-hub-signature-256",
+      encoding: "hex",
+      prefix: "sha256=",
+    } as const;
+    state.tasks.set(primaryId, [
+      {
+        ...task(primaryProjectId),
+        schedule: { type: "webhook", signature },
+        webhook: { path: "/api/hooks/task/token", url: null, hasSecret: true },
+      },
+    ]);
+    state.search = { environmentId: primaryId, taskId };
+    await renderPage();
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Webhook URL"]')?.value).toBe(
+      "https://example.test/api/hooks/task/token",
+    );
+    await page.getByRole("button", { name: "Save automation" }).click();
+    expect(state.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          schedule: { type: "webhook", signature: undefined, maxDeliveryAgeMinutes: null },
+        }),
+      }),
+    );
   });
 
   it("opens a read-only editor for a deep-linked task without enabling edits", async () => {

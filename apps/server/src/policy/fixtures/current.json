@@ -417,6 +417,7 @@
     "maxRuntimeMode": "auto-accept-edits",
     "clients": ["desktop", "local-browser"],
     "relay": false,
+    "webhookTasks": false,
     "browserCookieImport": false,
     "previewTunnel": false,
     "worktreeLayoutCommands": false,

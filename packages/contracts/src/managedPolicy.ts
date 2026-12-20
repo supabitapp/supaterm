@@ -81,6 +81,7 @@ export const ManagedPolicyLimits = Schema.Struct({
   /** `false` stops the desktop app importing cookies from other browsers on this machine. */
   browserCookieImport: Schema.optionalKey(Schema.Boolean),
   /** `false` turns the preview tunnel off: no client reaches this machine's loopback ports. */
+  webhookTasks: Schema.optionalKey(Schema.Boolean),
   previewTunnel: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   /** `false` turns links to other environments off, existing ones included; they can still be unlinked. */
@@ -97,6 +98,7 @@ export const ManagedPolicySummaryLimits = Schema.Struct({
   /** `false` also when `clients` leaves out `remote`, since the relay is remote access. */
   relay: Schema.optionalKey(Schema.Boolean),
   browserCookieImport: Schema.optionalKey(Schema.Boolean),
+  webhookTasks: Schema.optionalKey(Schema.Boolean),
   previewTunnel: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   linkedEnvironments: Schema.optionalKey(Schema.Boolean),
@@ -213,6 +215,7 @@ const CAPABILITY_LABELS = {
   remoteClients: "connecting from other devices",
   relay: "the Encrypted Relay",
   browserCookieImport: "importing browser cookies",
+  webhookTasks: "webhook tasks",
   previewTunnel: "opening this machine's local servers on other devices",
   worktreeLayoutCommands: "project worktree layout commands",
   linkedEnvironments: "linked environments",

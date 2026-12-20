@@ -14,6 +14,7 @@ import {
   rebaseScheduledTaskDraft,
   scheduledTaskDefaultModel,
   DEFAULT_SCHEDULE,
+  scheduleDraftForTask,
   scheduleFromDraft,
 } from "./scheduledTaskDraft";
 
@@ -120,6 +121,29 @@ describe("scheduled task worktree base", () => {
     runCount: 0,
   } satisfies ScheduledTask;
 
+  it("shows inherited filters and dedupe when two clients switch a timer to a webhook", () => {
+    const initial = editDraft(rootTask);
+    const { current } = rebaseScheduledTaskDraft(
+      initial,
+      {
+        ...initial,
+        schedule: { ...initial.schedule, mode: "webhook" },
+      },
+      {
+        ...rootTask,
+        schedule: {
+          type: "webhook",
+          signature: null,
+          filters: [{ path: "body.action", op: "equals", value: "opened" }],
+          dedupe: { replayKey: "{{headers.id}}" },
+        },
+      },
+    );
+    expect(current.schedule.filters[0]?.value).toBe("opened");
+    expect(current.schedule.replayKey).toBe("{{headers.id}}");
+    expect(scheduleFromDraft(current.schedule)).not.toHaveProperty("filters");
+  });
+
   it("keeps the saved repositories through an edit, and drops them for another project", () => {
     const workspaceStrategy = {
       type: "worktree",
@@ -171,5 +195,54 @@ describe("scheduled task worktree base", () => {
     const moved = changeDraftProject(bound, other);
     expect(moved.threadId).toBeNull();
     expect(changeDraftProject(moved, rootTask.projectId).threadId).toBe("thread-bound");
+  });
+});
+
+describe("scheduleDraftForTask", () => {
+  it("keeps a webhook signature on save without sending a secret", () => {
+    const signature = {
+      header: "x-hub-signature-256",
+      encoding: "hex" as const,
+      prefix: "sha256=",
+    };
+    const saved = scheduleFromDraft(
+      scheduleDraftForTask({ schedule: { type: "webhook", signature } }),
+    );
+    expect(saved).toStrictEqual({ type: "webhook", maxDeliveryAgeMinutes: null });
+  });
+
+  it("sends dedupe settings only when the form changes them", () => {
+    const dedupe = {
+      replayKey: "{{headers.delivery-id}}",
+      coalesceKey: "{{body.id}}",
+      coalesceWindowSeconds: 120,
+    };
+    const draft = scheduleDraftForTask({ schedule: { type: "webhook", signature: null, dedupe } });
+    expect(scheduleFromDraft(draft)).toStrictEqual({
+      type: "webhook",
+      maxDeliveryAgeMinutes: null,
+    });
+    expect(scheduleFromDraft({ ...draft, replayKey: "{{body.delivery_id}}" })).toMatchObject({
+      dedupe: { ...dedupe, replayKey: "{{body.delivery_id}}" },
+    });
+    expect(
+      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
+    ).toStrictEqual({ type: "webhook", maxDeliveryAgeMinutes: null, dedupe: {} });
+  });
+
+  it("round-trips webhook filters and refuses an invalid one", () => {
+    const filters = [
+      { path: "headers.x-github-event", op: "equals", value: "pull_request" },
+      { path: "body.label.name", op: "in", value: ["needs review", "agent:fix"] },
+    ] as const;
+    const draft = scheduleDraftForTask({ schedule: { type: "webhook", signature: null, filters } });
+    expect(scheduleFromDraft(draft)).not.toHaveProperty("filters");
+    expect(scheduleFromDraft({ ...draft, filters: [] })).toMatchObject({ filters: [] });
+    expect(scheduleFromDraft({ ...draft, filters: draft.filters.slice(1) })).toMatchObject({
+      filters: filters.slice(1),
+    });
+    expect(
+      scheduleFromDraft({ ...draft, filters: [{ id: "f1", path: "", op: "exists", value: "" }] }),
+    ).toBeNull();
   });
 });

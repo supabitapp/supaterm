@@ -48,11 +48,13 @@ describe("ScheduledTaskListResult", () => {
   };
 
   it("keeps the tasks it can read when a newer server sends one it cannot", () => {
-    const webhook = {
+    const unknownTask = {
       ...task,
       id: "task-2",
-      schedule: { type: "webhook", signature: null },
+      schedule: { type: "future_trigger" },
     };
-    expect(decodeList({ tasks: [task, webhook] }).tasks.map(({ id }) => id)).toEqual(["task-1"]);
+    expect(decodeList({ tasks: [task, unknownTask] }).tasks.map(({ id }) => id)).toEqual([
+      "task-1",
+    ]);
   });
 });

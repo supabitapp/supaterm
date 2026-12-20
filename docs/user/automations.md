@@ -1,6 +1,6 @@
 # Automations
 
-Automations send a prompt to an agent on a schedule. On web and desktop, select the clock at the bottom of the sidebar or open **Automations** from the command palette. On mobile, open **Settings → Scheduled tasks**.
+Automations send a prompt to an agent on a schedule or when a webhook receives a request. On web and desktop, select the clock at the bottom of the sidebar or open **Automations** from the command palette. On mobile, open **Settings → Scheduled tasks**.
 
 To hide or restore the clock on web and desktop, toggle **Automations** in **Settings → Appearance → Sidebar → Navigation entries**. To give the page a shortcut, bind `automations.open` in **Settings → Keybindings**.
 
@@ -16,6 +16,18 @@ On web and desktop, an empty Automations page offers examples for dependency upd
 - **Gate script** (optional): A command that runs before each scheduled run, for up to 60 seconds. The agent starts only if it exits 0. **Run now** skips it.
 
 Deleting a thread also deletes automations that post into it. An archived thread refuses messages, so an automation that posts into one fails each run until you unarchive the thread or pick another destination. To set the thread aside without breaking the automation, mark it Done; see [Done, snooze, and archive](./thread-sidebar.md#done-snooze-and-archive).
+
+## Run an automation from a webhook
+
+Choose **On webhook**, save the automation, then open it again to copy its URL. Your sender must be able to reach the running environment. A loopback URL works only on the same computer. For an external sender, use a reachable HTTPS address with the same path. Connecting to Supaterm over SSH or the encrypted relay does not publish the webhook.
+
+Treat the URL like a password. **Rotate** replaces it immediately, so update the sender afterward. On web and desktop you can also require an HMAC-SHA256 signature over the original request body. Enter the signing secret and match the sender's header, prefix and encoding.
+
+For a JSON request, try a prompt such as `Summarize the issue titled {{body.issue.title}}`. Use `{{body}}` for the entire body, `{{headers.x-event}}` for a header or `{{query.project}}` for a query parameter. Treat these values as untrusted input. Send only data you want the agent and people with access to the delivery history to see.
+
+- Add filters to run only when all conditions match. A replay key skips repeated events for seven days. A coalescing key groups related requests into one run with the most recent payload.
+- Send a request to test the automation. Webhooks have no **Run now** action. A 202 response acknowledges receipt. On web and desktop, open **Deliveries** to check whether the request started a run, was grouped, or was skipped.
+- Pause the automation to stop runs without changing its URL. Delete it to retire the URL and remove its delivery history.
 
 ## Manage automations
 

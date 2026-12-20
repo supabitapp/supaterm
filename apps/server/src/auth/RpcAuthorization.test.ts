@@ -1272,3 +1272,13 @@ it.effect("requires provider management to send /logout through chat", () =>
     ]);
   }).pipe(Effect.scoped),
 );
+
+it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
+  for (const method of [
+    WS_METHODS.scheduledTasksListWebhookDeliveries,
+    WS_METHODS.scheduledTasksGetWebhookDelivery,
+    WS_METHODS.scheduledTasksRotateWebhookToken,
+  ]) {
+    expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+  }
+});
