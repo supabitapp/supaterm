@@ -61,22 +61,29 @@ export const IssueListRow = memo(function IssueListRow(props: {
         onPress={() => props.onSelect(item)}
         style={props.sidebar ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
         className={cn(
-          "flex-row gap-3 overflow-hidden",
+          "flex-row gap-2.5 overflow-hidden",
           !props.sidebar && "px-4 active:bg-row-hover",
           props.sidebar && "bg-drawer",
           props.sidebar && !props.selected && "active:bg-thread-hover",
           props.selected && "bg-thread-selected",
         )}
       >
-        <View className={cn("self-start", props.sidebar ? "pt-0.5" : "pt-2.5")}>
+        <View className={cn("self-start", !props.sidebar && "pt-3")}>
           <SymbolView name={status.icon} size={20} tintColorClassName={status.tint} />
         </View>
         <View
           className={cn(
-            "min-w-0 flex-1 gap-1",
-            !props.sidebar && "border-b border-border-subtle py-2.5",
+            "min-w-0 flex-1 gap-1.5",
+            !props.sidebar && "border-b border-border-subtle py-3",
           )}
         >
+          <Text
+            className={cn("text-base leading-5 font-supaterm-semibold", foreground)}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {item.title}
+          </Text>
           <View className="flex-row items-center gap-1.5">
             <PullRequestAvatar actor={item.author} size={16} />
             <Text className={cn("min-w-0 flex-1 text-xs", muted)} numberOfLines={1}>
@@ -89,13 +96,6 @@ export const IssueListRow = memo(function IssueListRow(props: {
               <RelativeTime timestamp={item.updatedAt} />
             </Text>
           </View>
-          <Text
-            className={cn("text-base leading-5 font-supaterm-medium", foreground)}
-            numberOfLines={2}
-            ellipsizeMode="tail"
-          >
-            {item.title}
-          </Text>
           {item.labels.length > 0 || item.commentCount > 0 ? (
             <View className="flex-row items-center gap-1.5">
               <View className="min-w-0 flex-1 flex-row items-center gap-1">

@@ -67,6 +67,11 @@ describe("workspace root navigation", () => {
     expect(workspaceTabsReducer(edited, apply)).toBe(edited);
     const cancelled = workspaceTabsReducer(state, { type: "cancel", tab: "pullRequests" });
     expect(workspaceTabsReducer(cancelled, apply)).toBe(cancelled);
+    const fromList = workspaceTabsReducer(cancelled, {
+      ...apply,
+      previous: cancelled.tabs.pullRequests,
+    });
+    expect(fromList.tabs.pullRequests.searchMode).toBe(query ? "expanded" : "resting");
     const blurred = workspaceTabsReducer(state, { type: "expand", tab: "pullRequests" });
     expect(workspaceTabsReducer(blurred, apply).tabs.pullRequests.searchMode).toBe(
       query ? "expanded" : "resting",

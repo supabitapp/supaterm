@@ -6,13 +6,17 @@ import {
 import { useGT, useMessages, select } from "gt-react-native";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { AppText } from "../../../components/ui/AppText";
+import { SymbolView } from "../../../components/ui/AppSymbol";
+import { Menu } from "../../../components/ui/Menu";
 import * as Dialog from "../../../components/ui/Dialog";
 import type { MenuProps } from "../../../components/ui/Menu.types";
+import { cn } from "../../../lib/cn";
 import { uuidv4 } from "../../../lib/uuid";
 import type { Preferences } from "../../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../state/preferences";
 import { useAtomCommand } from "../../../state/use-atom-command";
-import { ListFilterMenu } from "./ListFilterMenu";
 
 type SavedViewIdentity = typeof SavedViewIdentitySchema.Type;
 const EMPTY_SAVED_VIEWS: ReadonlyArray<never> = [];
@@ -36,13 +40,13 @@ export function SavedViewsMenu<Scope extends object>({
   unavailable: (view: Scope) => string | undefined;
   onApply: (view: Scope & SavedViewIdentity) => Promise<void> | void;
 }) {
-  type View = Scope & SavedViewIdentity;
+  type SavedView = Scope & SavedViewIdentity;
   const gt = useGT();
   const messages = useMessages();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences, { reportFailure: false });
   const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
-  const views: ReadonlyArray<View> = AsyncResult.isSuccess(preferences)
+  const views: ReadonlyArray<SavedView> = AsyncResult.isSuccess(preferences)
     ? (read(preferences.value) ?? EMPTY_SAVED_VIEWS)
     : EMPTY_SAVED_VIEWS;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -54,11 +58,20 @@ export function SavedViewsMenu<Scope extends object>({
   if (ready && !busy && selectedId !== matchedId) setSelectedId(matchedId);
   const modified = selectedView !== undefined && !matches(selectedView, scope);
 
-  async function applyView(view: View) {
+  function deleteView(view: SavedView) {
+    void persist((current) => current.filter((item) => item.id !== view.id));
+  }
+
+  async function applyView(view: SavedView) {
     const reason = unavailable(view);
     if (reason) {
-      setSelectedId(view.id);
-      Dialog.alert(view.name, reason);
+      Dialog.confirm({
+        title: view.name,
+        message: reason,
+        confirmText: gt`Delete view`,
+        destructive: true,
+        onConfirm: () => deleteView(view),
+      });
       return;
     }
     setBusy(true);
@@ -80,7 +93,9 @@ export function SavedViewsMenu<Scope extends object>({
     setBusy(false);
   }
 
-  async function persist(transform: (current: ReadonlyArray<View>) => ReadonlyArray<View>) {
+  async function persist(
+    transform: (current: ReadonlyArray<SavedView>) => ReadonlyArray<SavedView>,
+  ) {
     setBusy(true);
     const result = await savePreferences({
       transform: (current) => write(transform(read(current) ?? EMPTY_SAVED_VIEWS)),
@@ -101,7 +116,7 @@ export function SavedViewsMenu<Scope extends object>({
     return result._tag === "Success" ? (read(result.value) ?? EMPTY_SAVED_VIEWS) : null;
   }
 
-  function editName(view?: View) {
+  function editName(view?: SavedView) {
     Dialog.prompt({
       title: view
         ? gt`${select(
@@ -143,61 +158,126 @@ export function SavedViewsMenu<Scope extends object>({
     });
   }
 
+  const disabled = !ready || busy;
+  const saveLabel = gt`Save current view…`;
+  if (views.length === 0) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={saveLabel}
+        disabled={disabled}
+        onPress={() => editName()}
+        className="mx-4 min-h-12 flex-row items-center gap-1.5 border-b border-border-subtle active:opacity-60"
+      >
+        <SymbolView name="plus" size={15} tintColorClassName="accent-icon-muted" />
+        <AppText className="shrink text-sm font-supaterm-medium text-foreground-secondary">
+          {saveLabel}
+        </AppText>
+      </Pressable>
+    );
+  }
+
+  const menuLabel = gt`${select(
+    { list },
+    {
+      pullRequest: "Saved pull request views",
+      other: "Saved issue views",
+    },
+  )}`;
   const actions: MenuProps["actions"] = [
     ...views.map((view) => ({
       id: `apply:${view.id}`,
       title: view.name,
       state: selectedView?.id === view.id && !modified ? ("on" as const) : ("off" as const),
     })),
-    { id: "save", title: gt`Save current view…` },
+    { id: "save", title: saveLabel, image: "plus" },
     ...(selectedView
       ? [
-          ...(modified ? [{ id: "update", title: gt`Update saved view` }] : []),
-          { id: "rename", title: gt`Rename view…` },
-          { id: "delete", title: gt`Delete view`, attributes: { destructive: true } },
+          ...(modified
+            ? [{ id: "update", title: gt`Update saved view`, image: "arrow.clockwise" }]
+            : []),
+          { id: "rename", title: gt`Rename view…`, image: "pencil" },
+          {
+            id: "delete",
+            title: gt`Delete view`,
+            image: "trash",
+            attributes: { destructive: true },
+          },
         ]
       : []),
   ];
 
+  function selectAction(id: string) {
+    if (disabled) return;
+    const view = views.find((item) => `apply:${item.id}` === id);
+    if (view) {
+      void applyView(view);
+      return;
+    }
+    if (id === "save") editName();
+    else if (id === "rename" && selectedView) editName(selectedView);
+    else if (id === "update" && selectedView)
+      void persist((current) =>
+        current.map((item) => (item.id === selectedView.id ? { ...item, ...scope } : item)),
+      );
+    else if (id === "delete" && selectedView) deleteView(selectedView);
+  }
+
+  const shortcuts = views.slice(0, 3);
+  if (selectedView && !shortcuts.includes(selectedView))
+    shortcuts[shortcuts.length - 1] = selectedView;
+
   return (
-    <ListFilterMenu
-      label={
-        selectedView
-          ? `${selectedView.name}${modified ? " *" : ""}`
-          : gt({ context: "saved filter views menu" })`Views`
-      }
-      active={selectedView !== undefined}
-      accessibilityLabel={gt`${select(
-        { list },
-        {
-          pullRequest: "Saved pull request views",
-          other: "Saved issue views",
-        },
-      )}`}
-      actions={actions.map((action) => ({
-        ...action,
-        attributes: { ...action.attributes, disabled: !ready || busy },
-      }))}
-      onSelect={(id) => {
-        if (!ready || busy) return;
-        const view = views.find((item) => `apply:${item.id}` === id);
-        if (view) {
-          void applyView(view);
-          return;
-        }
-        if (id === "save") editName();
-        else if (id === "rename" && selectedView) editName(selectedView);
-        else if (id === "update" && selectedView)
-          void persist((current) =>
-            current.map((item) => (item.id === selectedView.id ? { ...item, ...scope } : item)),
+    <View className="mx-4 flex-row items-center gap-2 border-b border-border-subtle">
+      <View accessibilityRole="tablist" className="min-w-0 flex-1 flex-row gap-5">
+        {shortcuts.map((view) => {
+          const current = selectedView?.id === view.id;
+          const changed = current && modified;
+          return (
+            <Pressable
+              key={view.id}
+              accessibilityRole="tab"
+              accessibilityLabel={changed ? gt`Edited ${{ label: view.name }}` : view.name}
+              accessibilityState={{ selected: current, disabled }}
+              disabled={disabled}
+              onPress={() => void applyView(view)}
+              className="min-h-12 min-w-12 shrink flex-row items-center justify-center gap-1 active:opacity-60"
+            >
+              <AppText
+                numberOfLines={1}
+                className={cn(
+                  "shrink text-sm font-supaterm-semibold",
+                  !current && "text-foreground-muted",
+                )}
+              >
+                {view.name}
+              </AppText>
+              {changed ? <AppText className="text-sm font-supaterm-semibold">*</AppText> : null}
+              {current ? (
+                <View className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-foreground" />
+              ) : null}
+            </Pressable>
           );
-        else if (id === "delete" && selectedView)
-          void persist((current) => current.filter((item) => item.id !== selectedView.id)).then(
-            (saved) => {
-              if (saved) setSelectedId(null);
-            },
-          );
-      }}
-    />
+        })}
+      </View>
+      <Menu
+        title={gt({ context: "saved filter views menu" })`Views`}
+        actions={actions.map((action) => ({
+          ...action,
+          attributes: { ...action.attributes, disabled },
+        }))}
+        onPressAction={({ nativeEvent }) => selectAction(nativeEvent.event)}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={selectedView ? `${menuLabel}, ${selectedView.name}` : menuLabel}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          className="min-h-12 min-w-12 items-end justify-center"
+        >
+          <SymbolView name="ellipsis" size={20} tintColorClassName="accent-icon" />
+        </Pressable>
+      </Menu>
+    </View>
   );
 }

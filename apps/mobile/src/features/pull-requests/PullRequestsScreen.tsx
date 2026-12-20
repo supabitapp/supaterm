@@ -340,7 +340,7 @@ export function PullRequestsScreen(
         extraData={`${selectedKey}:${busyKey}`}
         keyExtractor={pullRequestKey}
         itemsAreEqual={pullRequestListRowsAreEqual}
-        estimatedItemSize={88}
+        estimatedItemSize={96}
         drawDistance={1_000}
         maintainVisibleContentPosition={result.continued ? maintainVisiblePosition : false}
         onEndReached={() => void result.loadMore()}
@@ -389,56 +389,54 @@ export function PullRequestsScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
-            <View className="items-start px-4">
-              <SavedViewsMenu
-                read={(preferences) => preferences.pullRequestSavedViews}
-                write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
-                list="pullRequest"
-                suggestedName={
-                  controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
-                }
-                matches={pullRequestViewMatches}
-                scope={{
-                  environmentId,
-                  controls,
-                  query: typedQuery,
-                }}
-                unavailable={(view) => {
-                  const { projectId, projectEnvironmentId } = view.controls;
-                  const required = view.environmentId ?? projectEnvironmentId;
-                  if (
-                    required !== undefined &&
-                    !environments.some((item) => item.environmentId === required)
+            <SavedViewsMenu
+              read={(preferences) => preferences.pullRequestSavedViews}
+              write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
+              list="pullRequest"
+              suggestedName={
+                controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
+              }
+              matches={pullRequestViewMatches}
+              scope={{
+                environmentId,
+                controls,
+                query: typedQuery,
+              }}
+              unavailable={(view) => {
+                const { projectId, projectEnvironmentId } = view.controls;
+                const required = view.environmentId ?? projectEnvironmentId;
+                if (
+                  required !== undefined &&
+                  !environments.some((item) => item.environmentId === required)
+                )
+                  return gt`Environment unavailable`;
+                if (projectId === undefined && projectEnvironmentId === undefined) return;
+                if (
+                  required !== projectEnvironmentId ||
+                  !allProjects.some(
+                    (item) =>
+                      !item.isScratch &&
+                      item.id === projectId &&
+                      item.environmentId === projectEnvironmentId,
                   )
-                    return gt`Environment unavailable`;
-                  if (projectId === undefined && projectEnvironmentId === undefined) return;
-                  if (
-                    required !== projectEnvironmentId ||
-                    !allProjects.some(
-                      (item) =>
-                        !item.isScratch &&
-                        item.id === projectId &&
-                        item.environmentId === projectEnvironmentId,
-                    )
-                  )
-                    return gt`Project unavailable`;
-                }}
-                onApply={async (view) => {
-                  if (!(await listControls.applyView(view))) return;
-                  const applied = workspace.dispatch({
-                    type: "applyView",
-                    tab: "pullRequests",
-                    query: view.query,
-                    previous: tab,
+                )
+                  return gt`Project unavailable`;
+              }}
+              onApply={async (view) => {
+                if (!(await listControls.applyView(view))) return;
+                const applied = workspace.dispatch({
+                  type: "applyView",
+                  tab: "pullRequests",
+                  query: view.query,
+                  previous: tab,
+                });
+                if (applied)
+                  void listRef.current?.scrollToOffset({
+                    offset: -contentTopInset,
+                    animated: false,
                   });
-                  if (applied)
-                    void listRef.current?.scrollToOffset({
-                      offset: -contentTopInset,
-                      animated: false,
-                    });
-                }}
-              />
-            </View>
+              }}
+            />
             {result.data?.errors.length ? (
               <View key={JSON.stringify(targets)}>
                 {result.data.errors.map((error) => (

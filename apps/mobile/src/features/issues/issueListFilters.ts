@@ -1,3 +1,4 @@
+import type { IssueInvolvement, IssueListSort, IssueListState } from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { Atom } from "effect/reactivity";
 
@@ -7,11 +8,25 @@ export interface IssueListFilters {
   readonly assignee: { readonly login: string; readonly name: string | null } | null;
 }
 
-/** Shared by the list and the sheets that search a tracker for a label or person. */
-export const issueListFiltersAtom = Atom.make<IssueListFilters>({
+interface IssueListControls extends IssueListFilters {
+  readonly state: IssueListState;
+  readonly involvement: IssueInvolvement;
+  readonly sort: IssueListSort;
+}
+
+export const DEFAULT_ISSUE_CONTROLS: IssueListControls = {
+  state: "open",
+  involvement: "all",
+  sort: "updated",
   labels: [],
   assignee: null,
-}).pipe(Atom.keepAlive, Atom.withLabel("mobile:issues:list-filters"));
+};
+
+/** Shared by the list and the sheets that search a tracker for a label or person. */
+export const issueListFiltersAtom = Atom.make(DEFAULT_ISSUE_CONTROLS).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:issues:list-filters"),
+);
 
 /** The picks the listed scopes no longer offer, which a picker still lists so they can be removed. */
 export function unofferedIssueFilters(
