@@ -1,5 +1,6 @@
 import { Button } from "../../components/ui/Button";
-import { QuestionAttachments } from "./QuestionAttachments";
+import { questionAttachmentDraftKey } from "../../state/question-attachments";
+import { QuestionAttachments, QuestionAttachmentStrip } from "./QuestionAttachments";
 import * as Haptics from "expo-haptics";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
 import type { ThreadUserInputQuestion } from "@supaterm/client-runtime/state/thread-requests";
@@ -27,6 +28,7 @@ import {
   ScrollView,
   View,
   type LayoutChangeEvent,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -44,12 +46,14 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { QuestionAutoDismissToggle } from "./QuestionAutoDismissTimer";
+import {
+  QuestionAutoDismissCountdown,
+  QuestionAutoDismissToggle,
+} from "./QuestionAutoDismissTimer";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Chip } from "../../components/ui/Chip";
-import { ListSection } from "../../components/ui/ListSection";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
@@ -184,6 +188,37 @@ function proseDirectionStyle(text: string, setDirection: TextDirection | undefin
   } as const;
 }
 
+function OptionIndicator({ selected, multiple }: { selected: boolean; multiple: boolean }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="h-6 justify-center"
+    >
+      <View
+        className={cn(
+          "size-5 items-center justify-center border",
+          multiple ? "rounded-md" : "rounded-full",
+          selected ? "border-primary bg-primary" : "border-foreground-tertiary",
+        )}
+      >
+        {selected ? (
+          multiple ? (
+            <SymbolView
+              name="checkmark"
+              size={13}
+              tintColorClassName="accent-primary-foreground"
+              weight="bold"
+            />
+          ) : (
+            <View className="size-2 rounded-full bg-primary-foreground" />
+          )
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function QuestionText(props: {
   readonly markdown: string;
   readonly environmentId: EnvironmentId;
@@ -218,7 +253,7 @@ function QuestionText(props: {
     });
   };
   const textStyle = useMemo(
-    () => ({ ...styles.nativeTextStyle, fontWeight: "500" }),
+    () => ({ ...styles.nativeTextStyle, fontWeight: "600" }),
     [styles.nativeTextStyle],
   );
   return (
@@ -387,6 +422,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       }}
     />
   ) : null;
+  const questionCountLabel = gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`;
   const bar = (
     <View
       onLayout={handleBarLayout}
@@ -396,7 +432,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       className="flex-row items-center justify-center gap-2"
     >
       <QuestionAutoDismissToggle
-        deadline={autoDismissAt}
+        deadline={props.collapsed ? autoDismissAt : null}
         accessibilityLabel={gt`${plural({ count: questionCount }, { one: part`Expand user input, ${{ count: questionCount }} question`, other: part`Expand user input, ${{ count: questionCount }} questions` })}`}
         onPress={props.onToggleCollapsed}
         className="min-h-[44px] shrink flex-row items-center gap-2 active:opacity-70"
@@ -406,7 +442,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             <Chip
               glass
               colorScheme={colorScheme}
-              label={gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`}
+              label={questionCountLabel}
               trailingIcon="chevron.up"
             />
             {timer}
@@ -416,58 +452,46 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       {props.collapsed ? stopButton : null}
     </View>
   );
-  const inlineActions = questionCount === 1 && autoDismissAt === null;
-  const actions = (
-    <View className={cn("min-w-0 flex-row gap-2.5", inlineActions && "flex-1")}>
-      {questionIndex > 0 ? (
-        <Button
-          label={gt`Back`}
-          tone="secondary"
-          disabled={attachmentsPreparing}
-          onPress={() => goToQuestion(questionIndex - 1)}
-        />
-      ) : null}
-      <View className="flex-1">
-        {isLastQuestion ? (
-          <Button
-            label={questionCount > 1 ? gt`Submit answers` : gt`Submit answer`}
-            fullWidth
-            tone={props.answers ? "primary" : "secondary"}
-            disabled={!canSubmit}
-            onPress={() => {
-              cancelAutoAdvance();
-              playDecisionHaptic(true);
-              void props.onSubmit();
-            }}
-          />
-        ) : (
-          <Button
-            label={gt`Next question`}
-            tone={questionAnswered ? "primary" : "secondary"}
-            disabled={!questionAnswered}
-            onPress={() => goToQuestion(questionIndex + 1)}
-          />
-        )}
-      </View>
-    </View>
-  );
+  const header = question?.header.trim();
+  const questionScroll = useRef<ScrollViewInstance>(null);
+  const [editingAnswer, setEditingAnswer] = useState(false);
+  const showOptionsButton =
+    editingAnswer && question && !question.multiSelect && question.options.length > 0;
+  const answerScope =
+    question && question.allowCustomAnswer !== false
+      ? {
+          environmentId: props.environmentId,
+          threadId: props.threadId,
+          draftKey: questionAttachmentDraftKey(
+            props.environmentId,
+            props.threadId,
+            requestId,
+            question.id,
+          ),
+          disabled: responseDisabled,
+        }
+      : null;
+  const answerStyle = useAnimatedStyle(() => ({
+    maxHeight: maxHeight.value * 0.4,
+  }));
   const card = (
     <Animated.View
       onLayout={handleCardLayout}
       pointerEvents={props.collapsed ? "none" : "auto"}
       accessibilityElementsHidden={props.collapsed}
       importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
-      className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
+      className="overflow-hidden gap-2 rounded-[20px] border border-border bg-card-alt px-3 pb-3"
       style={cardAnimatedStyle}
     >
       {/* Remounting per question also starts each page scrolled to its top. */}
       <QuestionPage
         questionId={question?.id}
         direction={pushDirection}
-        className="min-h-0"
+        className="min-h-0 gap-2"
         style={{ flexShrink: 1 }}
       >
         <ScrollView
+          ref={questionScroll}
           bounces={false}
           className="min-h-0"
           contentContainerClassName="gap-2 pb-1"
@@ -476,6 +500,58 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           showsVerticalScrollIndicator
           style={{ flexShrink: 1 }}
         >
+          <View className="-mb-2 flex-row items-center gap-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={describeQuestion(questionIndex)}
+              accessibilityHint={gt`Collapses user input`}
+              onPress={props.onToggleCollapsed}
+              className="min-h-[44px] flex-1 flex-row items-center gap-2 px-1 active:opacity-70"
+            >
+              <SymbolView name="chevron.down" size={14} tintColorClassName="accent-icon-muted" />
+              <Text
+                textRole="label"
+                numberOfLines={1}
+                className="shrink font-supaterm-medium text-foreground-secondary"
+                style={proseDirectionStyle(header ?? "", setDirection)}
+              >
+                {header && header !== question?.question.trim() ? header : questionCountLabel}
+              </Text>
+            </Pressable>
+            {showOptionsButton ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Options`}
+                className="min-h-[44px] flex-row items-center gap-1.5 px-2 active:opacity-70"
+                onPress={Keyboard.dismiss}
+              >
+                <Text textRole="label" className="font-supaterm-medium text-primary-text">
+                  {gt`Options`}
+                </Text>
+                <SymbolView
+                  name="chevron.down"
+                  size={12}
+                  tintColorClassName="accent-primary-text"
+                />
+              </Pressable>
+            ) : null}
+            {questionCount > 1 ? (
+              <View className="flex-row items-center pr-1">
+                {questionIndex > 0 ? (
+                  <ControlPill
+                    icon="chevron.left"
+                    accessibilityLabel={gt`Back`}
+                    disabled={attachmentsPreparing || isResponding}
+                    className="bg-transparent"
+                    onPress={() => goToQuestion(questionIndex - 1)}
+                  />
+                ) : null}
+                <Text textRole="label" className="tabular-nums text-foreground-muted">
+                  {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {!canRespond ? (
             <Text className="font-sans text-sm leading-5 text-foreground-muted">
               <T>
@@ -486,167 +562,160 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           ) : null}
           {question ? (
             <>
-              <QuestionText
-                markdown={question.question}
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                workspaceRoot={props.workspaceRoot}
-                setDirection={setDirection}
-                preserveSoftBreaks
-              />
-              {question.header.trim() && question.header.trim() !== question.question.trim() ? (
-                <Text
-                  textRole="footnote"
-                  className="font-supaterm-medium text-foreground-secondary"
-                  style={proseDirectionStyle(question.header, setDirection)}
-                >
-                  {question.header}
-                </Text>
-              ) : null}
+              <View className="px-1">
+                <QuestionText
+                  markdown={question.question}
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  workspaceRoot={props.workspaceRoot}
+                  setDirection={setDirection}
+                  preserveSoftBreaks
+                />
+              </View>
               {question.multiSelect ? (
-                <Text textRole="footnote" className="text-foreground-secondary">
+                <Text textRole="footnote" className="px-1 text-foreground-secondary">
                   <T>Select all that apply</T>
                 </Text>
               ) : null}
-              <ListSection>
-                {question.options.map((option, index) => {
-                  const optionValue = option.value ?? option.label.trim();
-                  const selected = isPendingUserInputOptionSelected(
-                    question,
-                    activeDraft,
-                    optionValue,
-                  );
-                  const description =
-                    option.description !== option.label ? option.description : undefined;
-                  return (
-                    <View
-                      key={optionValue}
-                      className={index > 0 ? "border-t border-border-subtle" : undefined}
-                    >
-                      <Pressable
-                        accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
-                        accessibilityState={{ checked: selected, disabled: responseDisabled }}
-                        disabled={responseDisabled}
+              {question.options.length > 0 && !showOptionsButton ? (
+                <View className="gap-1">
+                  {question.options.map((option) => {
+                    const optionValue = option.value ?? option.label.trim();
+                    const selected = isPendingUserInputOptionSelected(
+                      question,
+                      activeDraft,
+                      optionValue,
+                    );
+                    const description =
+                      option.description !== option.label ? option.description : undefined;
+                    return (
+                      <View
+                        key={optionValue}
                         className={cn(
-                          "min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle",
-                          responseDisabled && "opacity-45",
+                          "overflow-hidden rounded-xl",
+                          selected ? "bg-primary/10" : "bg-grouped-card",
                         )}
-                        onPress={() => selectOption(question, optionValue)}
                       >
-                        <View className="min-w-0 flex-1 gap-0.5">
-                          <Text
-                            textRole="body"
-                            style={proseDirectionStyle(option.label, setDirection)}
-                          >
-                            {option.label}
-                          </Text>
-                          {description ? (
-                            <Text
-                              textRole="footnote"
-                              className="text-foreground-secondary"
-                              style={proseDirectionStyle(description, setDirection)}
-                            >
-                              {description}
-                            </Text>
-                          ) : null}
-                        </View>
-                        <View
-                          accessibilityElementsHidden
-                          importantForAccessibility="no-hide-descendants"
-                          className="size-6 items-center justify-center"
+                        <Pressable
+                          accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
+                          accessibilityState={{ checked: selected, disabled: responseDisabled }}
+                          disabled={responseDisabled}
+                          className={cn(
+                            "min-h-[44px] flex-row items-start gap-3 px-3 py-3 android:min-h-[48px] active:bg-subtle-strong",
+                            responseDisabled && "opacity-45",
+                          )}
+                          onPress={() => selectOption(question, optionValue)}
                         >
-                          {selected ? (
-                            <SymbolView
-                              name="checkmark"
-                              size={18}
-                              tintColorClassName="accent-primary-text"
-                              type="monochrome"
-                              weight="semibold"
-                            />
-                          ) : null}
-                        </View>
-                      </Pressable>
-                      {option.preview ? (
-                        <View className="px-4 pb-3">
-                          <QuestionText
-                            markdown={option.preview}
-                            environmentId={props.environmentId}
-                            threadId={props.threadId}
-                            workspaceRoot={props.workspaceRoot}
-                            setDirection={setDirection}
-                            preserveSoftBreaks
+                          <OptionIndicator
+                            selected={selected}
+                            multiple={question.multiSelect === true}
                           />
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </ListSection>
-              {question.allowCustomAnswer !== false ? (
-                <QuestionAttachments
-                  key={`${requestId}:${question.id}`}
-                  requestId={requestId}
-                  question={question}
-                  questions={questions}
-                  disabled={responseDisabled}
-                  value={activeDraft?.customAnswer ?? ""}
-                  onChangeText={(value) =>
-                    props.onChangeCustomAnswer(requestId, question.id, value)
-                  }
-                  onInputFocusChange={props.onInputFocusChange}
-                  onStartAnswer={() => props.onPauseTimer(requestId)}
-                />
+                          <View className="min-w-0 flex-1 gap-0.5">
+                            <Text
+                              textRole="body"
+                              style={proseDirectionStyle(option.label, setDirection)}
+                            >
+                              {option.label}
+                            </Text>
+                            {description ? (
+                              <Text
+                                textRole="footnote"
+                                className="text-foreground-secondary"
+                                style={proseDirectionStyle(description, setDirection)}
+                              >
+                                {description}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </Pressable>
+                        {option.preview ? (
+                          <View className="pl-11 pr-3 pb-3">
+                            <QuestionText
+                              markdown={option.preview}
+                              environmentId={props.environmentId}
+                              threadId={props.threadId}
+                              workspaceRoot={props.workspaceRoot}
+                              setDirection={setDirection}
+                              preserveSoftBreaks
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
               ) : null}
             </>
           ) : null}
+          {answerScope ? <QuestionAttachmentStrip {...answerScope} /> : null}
         </ScrollView>
+        {question && answerScope ? (
+          <Animated.ScrollView
+            style={answerStyle}
+            className="grow-0 shrink-0"
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            nestedScrollEnabled
+          >
+            <QuestionAttachments
+              key={answerScope.draftKey}
+              {...answerScope}
+              requestId={requestId}
+              question={question}
+              questions={questions}
+              value={activeDraft?.customAnswer ?? ""}
+              onChangeText={(value) => props.onChangeCustomAnswer(requestId, question.id, value)}
+              onInputFocusChange={(focused) => {
+                setEditingAnswer(focused);
+                if (focused) questionScroll.current?.scrollTo({ y: 0, animated: false });
+                props.onInputFocusChange?.(focused);
+              }}
+              onStartAnswer={() => props.onPauseTimer(requestId)}
+            />
+          </Animated.ScrollView>
+        ) : null}
       </QuestionPage>
       <View className="flex-row items-center gap-2">
-        <QuestionAutoDismissToggle
-          deadline={autoDismissAt}
-          accessibilityLabel={describeQuestion(questionIndex)}
-          accessibilityHint={gt`Collapses user input`}
-          onPress={props.onToggleCollapsed}
-          className={cn(
-            "min-h-[44px] flex-row items-center gap-2 active:opacity-70",
-            !inlineActions && "flex-1",
-          )}
-        >
-          {(timer) => (
-            <>
-              <View className="size-11 items-center justify-center rounded-full bg-subtle-strong">
-                <SymbolView
-                  name="chevron.down"
-                  size={13}
-                  tintColorClassName="accent-icon-subtle"
-                  type="monochrome"
-                />
-              </View>
-              {questionCount > 1 ? (
-                <Text className="font-sans text-xs tabular-nums text-foreground-muted">
-                  {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
-                </Text>
-              ) : null}
-              {timer}
-            </>
-          )}
-        </QuestionAutoDismissToggle>
-        {inlineActions ? actions : null}
         {props.collapsed ? null : stopButton}
+        {autoDismissAt && !props.collapsed ? (
+          <QuestionAutoDismissCountdown deadline={autoDismissAt} />
+        ) : (
+          <View className="flex-1" />
+        )}
+        {props.pendingUserInput.dismissible ? (
+          <Button
+            label={gt`Skip`}
+            tone="text"
+            disabled={isResponding || !props.canOperateThread}
+            onPress={() => {
+              cancelAutoAdvance();
+              playDecisionHaptic(false);
+              void props.onDismiss();
+            }}
+          />
+        ) : null}
+        <View className="shrink">
+          {isLastQuestion ? (
+            <Button
+              label={questionCount > 1 ? gt`Submit answers` : gt`Submit answer`}
+              tone={props.answers ? "primary" : "secondary"}
+              disabled={!canSubmit}
+              onPress={() => {
+                cancelAutoAdvance();
+                playDecisionHaptic(true);
+                void props.onSubmit();
+              }}
+            />
+          ) : (
+            <Button
+              label={gt`Next question`}
+              tone={questionAnswered ? "primary" : "secondary"}
+              disabled={!questionAnswered || attachmentsPreparing || isResponding}
+              onPress={() => goToQuestion(questionIndex + 1)}
+            />
+          )}
+        </View>
       </View>
-      {inlineActions ? null : actions}
-      {props.pendingUserInput.dismissible ? (
-        <Button
-          label={gt`Skip`}
-          tone="text"
-          disabled={isResponding || !props.canOperateThread}
-          onPress={() => {
-            cancelAutoAdvance();
-            playDecisionHaptic(false);
-            void props.onDismiss();
-          }}
-        />
-      ) : null}
       {!props.canOperateThread ? (
         <Text className="font-sans text-xs text-foreground-tertiary">
           <T>This connection cannot submit answers.</T>
