@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { FLOATING_AMPLITUDE } from "@supaterm/brand/aura";
 import { BOLT_GRID, BOLT_SHAPE, drawBolt } from "@supaterm/brand/bolt";
-import { BOLT_STATES } from "@supaterm/brand/motions";
+import { BOLT_STATES, SPARKLE_CYCLES } from "@supaterm/brand/motions";
 import { recolorCoreHex, recolorHex, type Channel } from "@supaterm/brand/channels";
 import { parseHex } from "@supaterm/brand/colour";
 import { ICON, inChannel } from "@supaterm/brand/palette";
@@ -43,13 +43,17 @@ export const MISSION_CONTROL = {
 } satisfies WakeScene;
 
 export function missionControlSparkle() {
-  const seconds = BOLT_STATES.thinking.seconds / 2;
+  const seconds = BOLT_STATES.thinking.seconds / SPARKLE_CYCLES;
   const count = Math.round(24 * seconds);
   const scale = MISSION_CONTROL.pitch / BOLT_GRID.pitch;
   const width = 32 * MISSION_CONTROL.pitch;
   const height = 56 * MISSION_CONTROL.pitch;
   const frames = Array.from({ length: count }, (_, i) =>
-    drawBolt(BOLT_SHAPE, { name: "sparkle", t: i / (2 * count), amplitude: FLOATING_AMPLITUDE })
+    drawBolt(BOLT_SHAPE, {
+      name: "sparkle",
+      t: i / (SPARKLE_CYCLES * count),
+      amplitude: FLOATING_AMPLITUDE,
+    })
       .filter(({ glow }) => glow > 0.03)
       .map(({ x, y, size, glow }) => [
         Math.round(width / 2 + (x - 500) * scale),

@@ -17,8 +17,20 @@ export function byFill(squares: ReadonlyArray<Square>) {
   return Array.from(Map.groupBy(squares, (square) => square.hue).values());
 }
 
-export const stepColour = (ink: string, pulse: string, step: number, hue?: number) =>
-  hue === undefined ? mixHex(ink, pulse, step / GLOW_STEPS) : toHex(rotateHue(parseHex(ink), hue));
+export const stepColour = (ink: string, pulse: string, step: number) =>
+  mixHex(ink, pulse, step / GLOW_STEPS);
+
+export function fillColour<T>(
+  squares: readonly Square[],
+  index: number,
+  ink: string,
+  pulse: string,
+  base: T | null,
+) {
+  const hue = squares[0]?.hue;
+  if (hue !== undefined) return toHex(rotateHue(parseHex(ink), hue));
+  return index === 0 && base !== null ? base : stepColour(ink, pulse, index);
+}
 
 /** The line a palette's gradient runs along, in frame units. */
 export function gradientLine(shape: BoltShape = BOLT_SHAPE) {

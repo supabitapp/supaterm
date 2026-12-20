@@ -120,8 +120,10 @@ export interface CellMove {
 const REST: CellMove = { dx: 0, presence: 1, glow: 0, scale: 1 };
 const band = (cell: Cell) => (cell.x * 0.75 + cell.y * 0.25) / 1300;
 
+export const SPARKLE_CYCLES = 2;
+
 const sparkle = (cell: Cell, t: number) =>
-  0.7 * Math.max(0, Math.sin(TAU * (2 * t + hash(cell.i, cell.j)))) ** 40;
+  0.7 * Math.max(0, Math.sin(TAU * (SPARKLE_CYCLES * t + hash(cell.i, cell.j)))) ** 40;
 
 const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> = {
   still: () => REST,

@@ -1,4 +1,4 @@
-import { byFill, glowBlurs, gradientLine, stepColour } from "./draw.ts";
+import { byFill, fillColour, glowBlurs, gradientLine } from "./draw.ts";
 import { BOLT_SHAPE, drawBoltSilhouette, type BoltShape, type Square } from "./bolt.ts";
 import type { BoltPalette } from "./palette.ts";
 
@@ -18,7 +18,7 @@ const groups = (
       step.length === 0
         ? []
         : [
-            `<g fill="${index === 0 && base && step[0]?.hue === undefined ? base : stepColour(ink, pulse, index, step[0]?.hue)}">\n${step.map(rect).join("\n")}\n</g>`,
+            `<g fill="${fillColour(step, index, ink, pulse, base)}">\n${step.map(rect).join("\n")}\n</g>`,
           ],
     )
     .join("\n")}\n</g>`;
