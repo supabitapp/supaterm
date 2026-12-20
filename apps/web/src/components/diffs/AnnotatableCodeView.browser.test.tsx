@@ -52,6 +52,7 @@ vi.mock("./StyledDiffCodeView", () => ({
 
 import { AnnotatableCodeView } from "./AnnotatableCodeView";
 import type { StyledDiffCodeView } from "./StyledDiffCodeView";
+import { createDiffCommentSession, DiffCommentSessionContext } from "./useDiffCommentDraft";
 
 const target = DraftId.make("diff-draft-test");
 const defaultRange: SelectedLineRange = { start: 1, end: 1, side: "additions" };
@@ -139,6 +140,26 @@ function setup(nextRange: SelectedLineRange = defaultRange): Disposable {
 }
 
 describe("diff comment drafts", () => {
+  it("keeps a pending comment in its own pane when switching between inline and sheet", async () => {
+    using _drafts = setup();
+    const session = createDiffCommentSession();
+    const original = file("shared.ts");
+    const panel = (mode: string, scope = "env:thread:unstaged") => (
+      <DiffCommentSessionContext value={session}>
+        <div key={mode}>{view([original], scope)}</div>
+      </DiffCommentSessionContext>
+    );
+    await using screen = await render(panel("inline"), { container });
+    await click("Comment on shared.ts");
+    await typeComment("Still reviewing");
+    await screen.rerender(panel("sheet"));
+    expect(editor().value).toBe("Still reviewing");
+    await screen.rerender(panel("inline"));
+    expect(editor().value).toBe("Still reviewing");
+    await screen.rerender(panel("sheet", "peer:thread:unstaged"));
+    expect(container.querySelector("textarea")).toBeNull();
+  });
+
   it("keeps the text and quoted line through refresh and a provisional lazy patch", async () => {
     using _drafts = setup();
     const original = file("shared.ts", 1, "rename-pure", "old.ts");

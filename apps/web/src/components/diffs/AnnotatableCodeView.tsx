@@ -26,6 +26,7 @@ import {
 
 import { nextFileCommentId } from "../files/fileCommentAnnotations";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
+import { type DiffCommentSession, useDiffCommentDraft } from "./useDiffCommentDraft";
 import { StyledDiffCodeView, type StyledDiffCodeViewOptions } from "./StyledDiffCodeView";
 
 interface DiffCommentAnnotationEntry {
@@ -46,33 +47,10 @@ export type AnnotatableCodeViewHandle = CodeViewHandle<DiffCommentAnnotationGrou
 const EMPTY_REVIEW_COMMENTS: ReadonlyArray<ReviewCommentContext> = [];
 const EMPTY_ANNOTATIONS: DiffCommentLineAnnotation[] = [];
 
-interface DraftTextStore {
-  readonly get: (entryId: string) => string;
-  readonly set: (entryId: string, text: string) => void;
-  readonly clear: (entryId?: string) => void;
-}
-
-function createDraftTextStore(): DraftTextStore {
-  let activeId: string | null = null;
-  let activeText = "";
-  return {
-    get: (entryId) => (activeId === entryId ? activeText : ""),
-    set: (entryId, text) => {
-      activeId = entryId;
-      activeText = text;
-    },
-    clear: (entryId) => {
-      if (entryId === undefined || activeId === entryId) {
-        activeId = null;
-        activeText = "";
-      }
-    },
-  };
-}
-
 interface DiffCommentDraftComposerProps {
   readonly entryId: string;
-  readonly draftTextStore: DraftTextStore;
+  readonly session: DiffCommentSession;
+  readonly focusOnMount: boolean;
   readonly environmentId?: EnvironmentId | undefined;
   readonly ownerKey: string;
   readonly rangeLabel: string;
@@ -82,7 +60,8 @@ interface DiffCommentDraftComposerProps {
 
 function DiffCommentDraftComposer({
   entryId,
-  draftTextStore,
+  session,
+  focusOnMount,
   environmentId,
   ownerKey,
   rangeLabel,
@@ -90,9 +69,9 @@ function DiffCommentDraftComposer({
   onSubmit,
 }: DiffCommentDraftComposerProps) {
   const gt = useGT();
-  const [text, setText] = useState(() => draftTextStore.get(entryId));
+  const [text, setText] = useState(() => session.readText(entryId));
   const handleTextChange = (nextText: string) => {
-    draftTextStore.set(entryId, nextText);
+    session.setText(entryId, nextText);
     setText(nextText);
   };
   return (
@@ -100,6 +79,7 @@ function DiffCommentDraftComposer({
       voiceEnvironmentId={environmentId}
       speechOwnerKey={ownerKey}
       kind="draft"
+      focusOnMount={focusOnMount}
       rangeLabel={rangeLabel}
       text={text}
       onTextChange={handleTextChange}
@@ -220,14 +200,7 @@ export function AnnotatableCodeView({
     id: string;
     range: SelectedLineRange;
   } | null>(null);
-  const [draft, setDraft] = useState<{
-    fileKey: string;
-    filePath: string;
-    previousFilePath: string;
-    fileVersion: number;
-    comment: ReviewCommentContext;
-  } | null>(null);
-  const [draftTextStore] = useState(createDraftTextStore);
+  const { draft, setDraft, session, restoredId } = useDiffCommentDraft(codeViewKey);
 
   const filesByKey = new Map(files.map((file) => [file.fileKey, file]));
   const selectedFileDiff = selectedLines ? filesByKey.get(selectedLines.id)?.fileDiff : undefined;
@@ -369,7 +342,6 @@ export function AnnotatableCodeView({
   const removeEntry = (entryId: string) => {
     setSelectedLines(null);
     if (draft?.comment.id === entryId) {
-      draftTextStore.clear(entryId);
       setDraft(null);
     } else {
       removeReviewComment(composerDraftTarget, entryId);
@@ -379,7 +351,6 @@ export function AnnotatableCodeView({
 
   const submitEntry = (entryId: string, text: string) => {
     if (draft?.comment.id !== entryId) return;
-    draftTextStore.clear(entryId);
     addReviewComment(composerDraftTarget, { ...draft.comment, text: text.trim() });
     setSelectedLines(null);
     setDraft(null);
@@ -403,7 +374,6 @@ export function AnnotatableCodeView({
       text: "",
     });
     if (!comment) return;
-    draftTextStore.clear();
     setDraft({
       fileKey: item.id,
       filePath,
@@ -467,7 +437,8 @@ export function AnnotatableCodeView({
                   <DiffCommentDraftComposer
                     key={entry.id}
                     entryId={entry.id}
-                    draftTextStore={draftTextStore}
+                    session={session}
+                    focusOnMount={entry.id !== restoredId}
                     environmentId={environmentId}
                     ownerKey={ownerKey}
                     rangeLabel={entry.rangeLabel}

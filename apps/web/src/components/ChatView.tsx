@@ -249,6 +249,7 @@ import {
 import { useChatPaneStore } from "../chatPanes/store";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
+import { createDiffCommentSession, DiffCommentSessionContext } from "./diffs/useDiffCommentDraft";
 import {
   useRightPanelSheetLayout,
   useRightPanelVisibility,
@@ -1440,7 +1441,7 @@ export default function ChatView(props: ChatViewProps) {
   // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the
   // store's own object. An object built in this render is new each time, and renders forever.
   const rightPanelPresence = usePanelPresence(
-    rightPanelOpen && activeThreadRef !== null,
+    rightPanelState.isOpen && activeThreadRef !== null,
     storedRightPanelState,
     panelAnimationsActive,
     activeThreadKey,
@@ -1469,6 +1470,7 @@ export default function ChatView(props: ChatViewProps) {
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
+  const [diffCommentSession] = useState(createDiffCommentSession);
 
   const latestRunSettled = isLatestRunSettled(activeLatestRun, activeRuntime);
   const activeThreadEnvironmentId = activeThread?.environmentId ?? null;
@@ -5016,7 +5018,7 @@ export default function ChatView(props: ChatViewProps) {
       checkpoints={serverProjection?.checkpoints}
       checkpointScopes={serverProjection?.checkpointScopes}
     >
-      {content}
+      <DiffCommentSessionContext value={diffCommentSession}>{content}</DiffCommentSessionContext>
     </FileMetadataThreadProvider>
   );
 }
