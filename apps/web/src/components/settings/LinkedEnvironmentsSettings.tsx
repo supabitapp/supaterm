@@ -25,6 +25,7 @@ import {
 import { ArrowRightIcon, PlusIcon, UnlinkIcon } from "@supaterm/icons";
 import {
   isAtomCommandInterrupted,
+  atomCommandFailureMessage,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import {
@@ -62,7 +63,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
-import { linkNeedsAttention } from "./environmentsMap.logic";
+import { linkNeedsAttention } from "@supaterm/client-runtime/environments-map";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
@@ -83,7 +84,7 @@ import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMa
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
-import { T, useGT, Var, useMessages } from "gt-react";
+import { T, useGT, Var, useMessages, getMessages } from "gt-react";
 
 // Console log labels for the atom commands.
 const UNLINK_COMMAND_LABEL = "unlink environment";
@@ -101,10 +102,10 @@ export const failureToast = (title: string, failure: unknown, fullDescription?: 
 
 // A PeerLinkError is the linking server's advice, such as how to turn linking on at the peer:
 // it is shown whole, since the part a user needs to act on can come last.
-const linkFailureToast = (title: string, failure: unknown) =>
+const linkFailureToast = (title: string, failure: unknown, message: string) =>
   failureToast(
     title,
-    failure,
+    message,
     typeof failure === "object" &&
       failure !== null &&
       "_tag" in failure &&
@@ -668,12 +669,16 @@ export function LinkEnvironmentDialog({
       if (back?.kind === "failed") {
         failureToast(
           gt`Could not link ${{ target: names.target }} back to ${{ source: names.source }}`,
-          back.detail ?? linkBatchFailureLabel(back.failure, m),
+          back.detail ?? linkBatchFailureLabel(back.failure, await getMessages()),
         );
       }
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
-      linkFailureToast(gt`Could not link the environment`, squashAtomCommandFailure(result));
+      linkFailureToast(
+        gt`Could not link the environment`,
+        squashAtomCommandFailure(result),
+        atomCommandFailureMessage(result, await getMessages()),
+      );
     }
   };
   return (
@@ -779,6 +784,7 @@ export function LinkEnvironmentDialog({
                   <T>Pairing code</T>
                 </span>
                 <Input
+                  data-broadcast-field
                   value={pairingCode}
                   onChange={(event) => setPasted({ key: targetKey, code: event.target.value })}
                   placeholder={

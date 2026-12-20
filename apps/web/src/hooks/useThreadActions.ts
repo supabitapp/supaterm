@@ -211,7 +211,13 @@ export function canTurnThreadIntoProject(threadRef: ScopedThreadRef): boolean {
   const thread = readThreadShell(threadRef);
   if (!thread?.worktreePath) return false;
   const config = appAtomRegistry.get(environmentServerConfigsAtom).get(threadRef.environmentId);
-  if (config?.environment.capabilities.threadProjectFromScratch !== true) return false;
+  if (
+    !thread?.worktreePath ||
+    thread.lineage.sideChat ||
+    config?.environment.capabilities.threadProjectFromScratch !== true
+  ) {
+    return false;
+  }
   const project = readProject({
     environmentId: threadRef.environmentId,
     projectId: thread.projectId,

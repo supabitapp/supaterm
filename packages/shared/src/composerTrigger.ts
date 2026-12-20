@@ -76,8 +76,15 @@ function isWhitespace(char: string): boolean {
   return /\s/.test(char);
 }
 
+const WHITESPACE_SCAN_CHUNK = 1024;
+
 function tokenStartForCursor(text: string, cursor: number): number {
   let index = cursor - 1;
+  while (
+    index >= WHITESPACE_SCAN_CHUNK - 1 &&
+    !/\s/.test(text.slice(index - WHITESPACE_SCAN_CHUNK + 1, index + 1))
+  )
+    index -= WHITESPACE_SCAN_CHUNK;
   while (index >= 0 && !isWhitespace(text[index] ?? "")) {
     index -= 1;
   }
@@ -132,12 +139,16 @@ const SKILL_TRIGGER_PATTERN = new RegExp(
   "u",
 );
 
+// `:skill-name` expands a local skill into prompt text; `:` alone or before a letter, digit, `_` or `-`.
+const COLON_SKILL_TRIGGER_PATTERN = /^:(?=[\p{L}\p{N}_-]|$)(\S*)$/u;
+
 /** The skill trigger in a word, `null` for a money amount, or `undefined` when the word has none. */
 function detectComposerSkillTrigger(token: string, tokenStart: number, cursor: number) {
-  const match = SKILL_TRIGGER_PATTERN.exec(token);
+  const colonMatch = COLON_SKILL_TRIGGER_PATTERN.exec(token);
+  const match = colonMatch ?? SKILL_TRIGGER_PATTERN.exec(token);
   if (!match) return undefined;
   const query = match[1] ?? "";
-  if (isCurrencyAmountQuery(query)) return null;
+  if (!colonMatch && isCurrencyAmountQuery(query)) return null;
   return {
     kind: "skill" as const,
     query,

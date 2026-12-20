@@ -26,7 +26,9 @@ import {
   ThreadId,
 } from "@supaterm/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -35,7 +37,7 @@ import {
   TerminalIcon,
 } from "@supaterm/icons";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { isElectron } from "../../env";
@@ -74,13 +76,13 @@ import {
 import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
 import { readProjects, useProjects, waitForProject } from "../../state/entities";
-import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
 import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjectScans } from "../../onboarding/useProjectScans";
 import { projectEnvironment } from "../../state/projects";
-import { serverEnvironment } from "../../state/server";
+import { environmentProvidersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
@@ -134,7 +136,7 @@ export function WelcomePage({
   // An agent to start setting up on arrival, such as from a chat banner's Set up button.
   readonly setupInstanceId?: ProviderInstanceId | undefined;
 }) {
-  const { environments } = useEnvironments();
+  const environments = useEnvironmentIdentities();
   const gt = useGT();
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
@@ -453,7 +455,35 @@ interface AgentTerminalSession {
  * What the setup terminal types for an agent: the vendor's install script, or the CLI's sign-in
  * once installed. Null when the agent has no such command.
  */
-function terminalCommandFor(provider: ServerProvider, serverConfig: ServerConfig | null) {
+type WelcomeServerConfig = Pick<
+  ServerConfig,
+  "environment" | "managedPolicy" | "settings" | "directEndpoints"
+>;
+
+const welcomeServerConfigAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): WelcomeServerConfig | null => {
+    const config = get(serverEnvironment.configValueAtom(environmentId));
+    if (config === null) return null;
+    const previous = Option.getOrNull(get.self<WelcomeServerConfig | null>());
+    if (
+      previous !== null &&
+      previous.environment === config.environment &&
+      previous.managedPolicy === config.managedPolicy &&
+      previous.settings === config.settings &&
+      previous.directEndpoints === config.directEndpoints
+    ) {
+      return previous;
+    }
+    return {
+      environment: config.environment,
+      ...(config.directEndpoints !== undefined ? { directEndpoints: config.directEndpoints } : {}),
+      settings: config.settings,
+      ...(config.managedPolicy !== undefined ? { managedPolicy: config.managedPolicy } : {}),
+    };
+  }).pipe(Atom.withLabel(`web-welcome-server-config:${environmentId}`)),
+);
+
+function terminalCommandFor(provider: ServerProvider, serverConfig: WelcomeServerConfig | null) {
   if (serverConfig === null) return null;
   const os = serverConfig.environment.platform.os;
   if (provider.installed) {
@@ -466,8 +496,8 @@ function terminalCommandFor(provider: ServerProvider, serverConfig: ServerConfig
 
 // Shared by the page (to enable Start) and the agents section, so both agree on what is ready.
 function useWelcomeAgents(environmentId: EnvironmentId) {
-  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const providers = useAtomValue(environmentProvidersIgnoringCheckedAtAtom(environmentId));
+  const serverConfig = useAtomValue(welcomeServerConfigAtom(environmentId));
   const managedPolicy = serverConfig?.managedPolicy;
   return {
     providers,
@@ -1667,6 +1697,7 @@ function ImportCandidateList({
   readonly selectedKeys: ReadonlySet<string>;
   readonly onSelectionChange: (next: ReadonlySet<string>) => void;
 }) {
+  const otherLabelId = useId();
   const { repositories, other } = groupOnboardingProjects(candidates);
   const setKeys = (keys: ReadonlyArray<string>, checked: boolean) => {
     const next = new Set(selectedKeys);
@@ -1693,6 +1724,7 @@ function ImportCandidateList({
         <Collapsible>
           <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
             <Checkbox
+              aria-labelledby={otherLabelId}
               checked={otherSelected === other.length}
               indeterminate={otherSelected > 0 && otherSelected < other.length}
               onCheckedChange={(checked) =>
@@ -1704,7 +1736,7 @@ function ImportCandidateList({
             />
             <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-1.5 text-left">
               <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
-              <span className="truncate text-sm text-muted-foreground">
+              <span id={otherLabelId} className="truncate text-sm text-muted-foreground">
                 <T>Other folders</T>
               </span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -1764,6 +1796,7 @@ function ImportRepositoryGroup({
     <Collapsible defaultOpen>
       <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
         <Checkbox
+          aria-label={group.label}
           checked={selectedCount === keys.length}
           indeterminate={selectedCount > 0 && selectedCount < keys.length}
           onCheckedChange={(checked) => onToggle(keys, checked === true)}
@@ -1862,7 +1895,7 @@ const IMPORT_SOURCE_NAMES: Record<AgentSessionSource, string> = {
 };
 // The scan reads only agents that are turned on, so name only those.
 function useImportSourcesLabel(environmentId: EnvironmentId) {
-  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const providers = useAtomValue(environmentProvidersIgnoringCheckedAtAtom(environmentId));
   const sources = AgentSessionSource.literals.filter((source) =>
     providers?.some((provider) => provider.enabled && provider.driver === source),
   );

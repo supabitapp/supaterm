@@ -36,9 +36,9 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { v2Now, v2Projection, v2ThreadId } from "../../src/state/orchestrationV2TestFixtures.ts";
 import { createEnvironmentThreadDetailAtoms } from "../../src/state/threadDetail.ts";
 import * as ThreadHistoryController from "../../src/state/threadHistoryController.ts";
+import * as EnvironmentThreads from "../../src/state/environmentThreads.ts";
 import {
   createEnvironmentThreadStateAtoms,
-  makeEnvironmentThreadState,
   type EnvironmentThreadState,
 } from "../../src/state/threads.ts";
 import { FakeWebSocket, type FakeHostOptions } from "../FakeHost.ts";
@@ -174,8 +174,9 @@ const makeReaderRegistry = () => makeAtomRegistry({ defaultIdleTTL: 60_000, time
 
 const makeWarmAtoms = Effect.fn("ThreadStory.makeWarmAtoms")(function* (state: ClientStoryState) {
   const canLoad = Atom.family((_threadId: ThreadId) => Atom.make(true));
-  const raw = createEnvironmentThreadStateAtoms(yield* makeAtomRuntime(state), (_, threadId) =>
-    canLoad(threadId),
+  const raw = createEnvironmentThreadStateAtoms(
+    yield* makeAtomRuntime(state, EnvironmentThreads.layer),
+    (_, threadId) => canLoad(threadId),
   );
   return {
     canLoad,
@@ -1024,7 +1025,7 @@ export const Thread = {
         );
         const ref = yield* state
           .registry()
-          .run(box.environmentId, makeEnvironmentThreadState(threadId))
+          .run(box.environmentId, EnvironmentThreads.makeEnvironmentThreadState(threadId))
           .pipe(Effect.provide(state.runtimeContext()), Scope.provide(scope));
         ctx.liveThreads.set(threadId, { scope, ref });
         yield* awaitRef(ref, (next) => next.status === "live" && Option.isSome(next.data));

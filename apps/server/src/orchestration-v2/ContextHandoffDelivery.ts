@@ -1,3 +1,4 @@
+import { isCompactionCommandMessage } from "@supaterm/contracts";
 import type {
   OrchestrationV2ContextHandoff,
   OrchestrationV2ProviderThread,
@@ -84,7 +85,15 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
         seen.add(message.itemId);
         return true;
       })
-      .map((message) => ({ ...message, text: quoteSlashCommands(message.text) }));
+      // Quoting breaks the command match, so classify first. A record stored without the flag may
+      // have lost its attachments, so it keeps its place as an instruction.
+      .map((message) => ({
+        ...message,
+        ...(isCompactionCommandMessage(message)
+          ? { compactionCommand: message.compactionCommand === true }
+          : {}),
+        text: quoteSlashCommands(message.text),
+      }));
     const oldContext = quoteSlashCommands(
       pending
         .filter((handoff) => handoff.history === undefined)

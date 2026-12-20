@@ -143,6 +143,7 @@ export default function BinaryViewer(props: {
   const entryRepliesRef = useRef({ pending: 0, dismissed: 0 });
   const archiveHeaderRef = useRef<HTMLDivElement | null>(null);
   const archiveListRef = useRef<HTMLDivElement | null>(null);
+  const archiveMemberScrollTopRef = useRef(0);
   const send = (request: BinaryWorkerRequest) => {
     setBusy(true);
     setError(null);
@@ -303,9 +304,10 @@ export default function BinaryViewer(props: {
                 if (selectedPath) setSelectedPath(null);
                 else setFolder(nextFolder);
               });
-              if (reachesRoot) {
-                archiveListRef.current?.focus({ preventScroll: true });
-              }
+              // The list unmounts while a member is open, so restore where the user left it.
+              const list = archiveListRef.current;
+              if (selectedPath && list) list.scrollTop = archiveMemberScrollTopRef.current;
+              if (reachesRoot) list?.focus({ preventScroll: true });
             }}
             icon={ChevronLeftIcon}
           />
@@ -442,6 +444,8 @@ export default function BinaryViewer(props: {
                         flushSync(() => {
                           if (item.directory) setFolder(`${item.path}/`);
                           else {
+                            archiveMemberScrollTopRef.current =
+                              archiveListRef.current?.scrollTop ?? 0;
                             setSelectedPath(item.path);
                             setEntry(null);
                             entryRepliesRef.current.pending += 1;

@@ -31,6 +31,7 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as Struct from "effect/Struct";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -140,6 +141,7 @@ function threadOwnsPullRequest(thread: ProjectionStore.ProjectionDoneCandidate) 
   return (link: DonePullRequestLink) =>
     link.source === "created" ||
     link.source === "manual" ||
+    link.reviewTarget === true ||
     (branch != null && threadPullRequestKeysEqual(link, branch));
 }
 
@@ -204,7 +206,10 @@ export function threadHasQueuedTurnStart(
  * started do not count, so they cannot hold a merged thread open.
  */
 function pullRequestMarksDone(
-  thread: Pick<ProjectionStore.ProjectionDoneCandidate, "createdAt" | "latestResumingMessageAt">,
+  thread: Pick<
+    ProjectionStore.ProjectionDoneCandidate,
+    "createdAt" | "latestResumingMessageAt" | "doneOverride" | "snoozedAt"
+  >,
   pullRequest: DonePullRequest,
   autoMarkDoneOnMerge: boolean,
 ): boolean {
@@ -216,6 +221,7 @@ function pullRequestMarksDone(
   const userAnchorMs = latestMillis([
     toMillis(thread.createdAt),
     toMillis(thread.latestResumingMessageAt),
+    thread.doneOverride === "active" ? toMillis(thread.snoozedAt) : null,
   ]);
   if (userAnchorMs === null) return false;
   const pullRequestAtMs = Date.parse(terminalAt);
@@ -227,7 +233,13 @@ export function isAutoMarkDoneCandidate(
   thread: Omit<ProjectionStore.ProjectionDoneCandidate, "latestResumingMessageAt">,
   nowMs: number,
 ): boolean {
-  if (thread.archivedAt !== null || thread.doneOverride !== null) return false;
+  if (thread.archivedAt !== null || thread.doneOverride === "done") return false;
+  if (
+    thread.doneOverride === "active" &&
+    (thread.snoozedAt == null || !ProjectionStore.isSnoozed(thread, nowMs))
+  ) {
+    return false;
+  }
   if (thread.pinnedAt != null || thread.autoMarkDoneDisabledAt != null) return false;
   // Blocked-on-you work must never park behind a done override.
   if (thread.pendingRuntimeRequest !== null) return false;
@@ -273,11 +285,12 @@ export function resolveAutoMarkDoneAt(input: {
   const { thread } = input;
   let pullRequest = input.pullRequest;
   const links = donePullRequestLinks(thread.pullRequests ?? []);
-  if (links.some((link) => link.snapshot === null)) return null;
-  // An open link means the pull request has not finished, so only inactivity
-  // can mark the thread done, never a merged or closed lookup.
-  const hasOpenLink = links.some((link) => link.snapshot?.state === "open");
-  if (hasOpenLink) {
+  // An open or never-synced link means the pull request may not have finished,
+  // so only inactivity can mark the thread done, never a merged or closed lookup.
+  const hasUnfinishedLink = links.some(
+    (link) => link.snapshot === null || link.snapshot.state === "open",
+  );
+  if (hasUnfinishedLink) {
     pullRequest = null;
   } else if (links.length > 0) {
     pullRequest = latestOwnedPullRequest(thread, links) ?? input.pullRequest;
@@ -293,7 +306,7 @@ export function resolveAutoMarkDoneAt(input: {
   // Snooze defers inactivity marking only; a finished pull request still marks the thread done.
   if (ProjectionStore.isSnoozed(thread, input.nowMs)) return null;
   const hasOpenPullRequest =
-    hasOpenLink ||
+    hasUnfinishedLink ||
     (pullRequest === null
       ? thread.linkedPullRequest != null || thread.branchPullRequest != null
       : pullRequest.state === "open");
@@ -474,6 +487,11 @@ export const make = Effect.gen(function* () {
           threadId: thread.id,
           snapshotAt: thread.updatedAt,
           doneAt,
+          pullRequestsAtDecision: Struct.pick(thread, [
+            "pullRequests",
+            "linkedPullRequest",
+            "branchPullRequest",
+          ]),
         });
         return null;
       },
@@ -695,9 +713,9 @@ export const make = Effect.gen(function* () {
           );
           const project = projects.get(thread.projectId);
           if (current?.state === "open" && project !== undefined) {
-            const repositoryIdentity = yield* repositoryIdentities.resolve(project.workspaceRoot, {
-              refresh: true,
-            });
+            const repositoryIdentity = yield* repositoryIdentities
+              .resolve(project.workspaceRoot, { refresh: true })
+              .pipe(Effect.orElseSucceed(() => null));
             if (repositoryIdentity === null) return undefined;
             if (pullRequestMatchesProject(current, { repositoryIdentity })) {
               return current;

@@ -66,6 +66,8 @@ export interface RouteConnection {
 export interface EnvironmentConnectionLease extends RouteConnection {
   /** Saved routes whose host refused this device's credential before another route connected. */
   readonly refusedRouteIds: ReadonlyArray<string>;
+  /** Saved routes that were dialed during this attempt. */
+  readonly attemptedRouteIds?: ReadonlyArray<string>;
 }
 
 export interface PreparedRoute {
@@ -83,6 +85,9 @@ export interface AnsweredRoute {
 export interface ConnectOptions {
   readonly preflight?: PreparedRoute | undefined;
   readonly answered?: AnsweredRoute | undefined;
+  /** Cooled-down routes wait for the other routes' initial checks and attempts. */
+  readonly cooledDownRouteIds?: ReadonlySet<string> | undefined;
+  readonly prioritizedRouteId?: string | undefined;
 }
 
 /**
@@ -211,6 +216,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   checkRoute: CheckRoute,
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress = ignoreProgress,
+  options?: ConnectOptions,
 ) {
   // Checks, and the relay tunnels they lease, end with route selection.
   // Connecting over a relay resolves its origin, which retains its tunnel.
@@ -221,8 +227,21 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     checkRoute,
     connectRoute,
     reportProgress,
+    options,
   ).pipe(Effect.scoped);
 });
+
+function routeTiers(
+  routes: ReadonlyArray<ConnectionRoute>,
+  cooledDownRouteIds: ReadonlySet<string> | undefined,
+): ReadonlyArray<ReadonlyArray<ConnectionRoute>> {
+  if (cooledDownRouteIds === undefined || cooledDownRouteIds.size === 0) return [routes];
+  const isCooled = (route: ConnectionRoute) =>
+    cooledDownRouteIds.has(connectionRouteId(route.target));
+  const ready = routes.filter((route) => !isCooled(route));
+  const cooled = routes.filter(isCooled);
+  return ready.length === 0 || cooled.length === 0 ? [routes] : [ready, cooled];
+}
 
 const selectAndConnect = Effect.fnUntraced(function* <R>(
   entry: ConnectionCatalogEntry,
@@ -230,35 +249,16 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   checkRoute: CheckRoute,
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress,
+  options: ConnectOptions | undefined,
 ) {
-  const routes = usableRoutes(entry);
-  const checks =
-    routes.length === 1
-      ? []
-      : yield* Effect.forEach(routes, (route) => Effect.forkScoped(checkRoute(route)));
-  const firstChecks = yield* Effect.forEach(checks, (check) =>
-    Effect.forkScoped(Fiber.join(check).pipe(Effect.timeoutOption(ROUTE_CHECK_TIMEOUT_MS))),
-  );
-  const preferenceWindow = yield* Effect.forkScoped(
-    (checks.length === 0
-      ? Effect.never
-      : Effect.raceAll(
-          checks.map((check) =>
-            Fiber.join(check).pipe(
-              Effect.flatMap((result) => (result === "answered" ? Effect.void : Effect.never)),
-            ),
-          ),
-        )
-    ).pipe(
-      Effect.andThen(Effect.sleep(ROUTE_PREFERENCE_WAIT_MS)),
-      Effect.timeoutOrElse({ duration: ROUTE_CHECK_HEAD_START_MS, orElse: () => Effect.void }),
-      Effect.as(Option.none<RouteCheck>()),
-    ),
-  );
+  const allRoutes = usableRoutes(entry);
+  const tiers = routeTiers(allRoutes, options?.cooledDownRouteIds);
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
+  const attemptedRouteIds: Array<string> = [];
   // Each route gets its own scope so a half-open session closes before the next try.
   const attempt = Effect.fnUntraced(function* (route: ConnectionRoute, silent = false) {
+    attemptedRouteIds.push(connectionRouteId(route.target));
     const routeScope = yield* Scope.fork(connectionScope);
     const timeout = (duration: number) =>
       Effect.timeoutOrElse({
@@ -298,7 +298,9 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
       Effect.onError((cause) => Scope.close(routeScope, Exit.failCause(cause))),
       Effect.result,
     );
-    if (result._tag === "Success") return Option.some({ ...result.success, refusedRouteIds });
+    if (result._tag === "Success") {
+      return Option.some({ ...result.success, refusedRouteIds, attemptedRouteIds });
+    }
     // An incompatible server is the same server on every route.
     if (result.failure.reason === "unsupported") return yield* result.failure;
     if (isHostCredentialRefusal(result.failure))
@@ -314,41 +316,107 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     yield* reportProgress({ stage: "preparing" });
     return Option.none();
   });
-  const slow: Array<number> = [];
-  const silent: Array<number> = [];
-  for (const [index, route] of routes.entries()) {
-    const check =
-      firstChecks.length === 0
-        ? Option.some<RouteCheck>("unchecked")
-        : yield* Effect.raceFirst(Fiber.join(firstChecks[index]!), Fiber.join(preferenceWindow));
-    if (Option.isNone(check)) {
-      slow.push(index);
-      continue;
+  const slow = new Map<ConnectionRoute, Fiber.Fiber<RouteCheck>>();
+  const silent = new Set<ConnectionRoute>();
+  const attemptChecked = (route: ConnectionRoute, check: RouteCheck) => {
+    if (check !== "silent") return attempt(route);
+    silent.add(route);
+    return Effect.succeedNone;
+  };
+  const attemptSettled = Effect.fnUntraced(function* () {
+    for (const [route, fiber] of slow) {
+      const settled = fiber.pollUnsafe();
+      if (settled === undefined) continue;
+      slow.delete(route);
+      const lease = yield* attemptChecked(route, yield* settled);
+      if (Option.isSome(lease)) return lease;
     }
-    if (check.value === "silent") {
-      silent.push(index);
-      continue;
-    }
-    const lease = yield* attempt(route);
-    if (Option.isSome(lease)) return lease.value;
-  }
-  while (slow.length > 0) {
-    const [index, check] = yield* Effect.raceAll(
-      slow.map((index) =>
-        Fiber.join(checks[index]!).pipe(Effect.map((check) => [index, check] as const)),
+    return Option.none<EnvironmentConnectionLease>();
+  });
+  const attemptTier = Effect.fnUntraced(function* (routes: ReadonlyArray<ConnectionRoute>) {
+    const earlier = yield* attemptSettled();
+    if (Option.isSome(earlier)) return earlier;
+    const checks =
+      allRoutes.length === 1
+        ? []
+        : yield* Effect.forEach(routes, (route) => Effect.forkScoped(checkRoute(route)));
+    const firstChecks = yield* Effect.forEach(checks, (check) =>
+      Effect.forkScoped(Fiber.join(check).pipe(Effect.timeoutOption(ROUTE_CHECK_TIMEOUT_MS))),
+    );
+    const preferenceWindow = yield* Effect.forkScoped(
+      (checks.length === 0
+        ? Effect.never
+        : Effect.raceAll(
+            checks.map((check) =>
+              Fiber.join(check).pipe(
+                Effect.flatMap((result) => (result === "answered" ? Effect.void : Effect.never)),
+              ),
+            ),
+          )
+      ).pipe(
+        Effect.andThen(Effect.sleep(ROUTE_PREFERENCE_WAIT_MS)),
+        Effect.timeoutOrElse({ duration: ROUTE_CHECK_HEAD_START_MS, orElse: () => Effect.void }),
+        Effect.as(Option.none<RouteCheck>()),
       ),
     );
-    slow.splice(slow.indexOf(index), 1);
-    if (check === "silent") {
-      silent.push(index);
-      continue;
+    const slowInTier: Array<number> = [];
+    for (let start = 0; start < routes.length;) {
+      const kind = connectionRouteKind(routes[start]!);
+      const prioritized = options?.prioritizedRouteId === connectionRouteId(routes[start]!.target);
+      const pending = [start++];
+      if (!prioritized) {
+        while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {
+          pending.push(start++);
+        }
+      }
+      while (pending.length > 0) {
+        const { index, check } =
+          firstChecks.length === 0
+            ? { index: pending[0]!, check: Option.some<RouteCheck>("unchecked") }
+            : yield* Effect.raceAll(
+                pending.map((index) =>
+                  Effect.raceFirst(
+                    Fiber.join(firstChecks[index]!),
+                    Fiber.join(preferenceWindow),
+                  ).pipe(Effect.map((check) => ({ index, check }))),
+                ),
+              );
+        pending.splice(pending.indexOf(index), 1);
+        if (Option.isNone(check)) {
+          slowInTier.push(index);
+          continue;
+        }
+        if (check.value !== "silent" && slow.size > 0) {
+          const earlier = yield* attemptSettled();
+          if (Option.isSome(earlier)) return earlier;
+        }
+        const lease = yield* attemptChecked(routes[index]!, check.value);
+        if (Option.isSome(lease)) return lease;
+      }
     }
-    const lease = yield* attempt(routes[index]!);
+    for (const index of slowInTier) slow.set(routes[index]!, checks[index]!);
+    return Option.none<EnvironmentConnectionLease>();
+  });
+  for (const tier of tiers) {
+    const lease = yield* attemptTier(tier);
     if (Option.isSome(lease)) return lease.value;
   }
-  for (const index of silent.sort((a, b) => a - b)) {
-    const lease = yield* attempt(routes[index]!, true);
+  while (slow.size > 0) {
+    const [route, check] = yield* Effect.raceAll(
+      Array.from(slow, ([route, fiber]) =>
+        Fiber.join(fiber).pipe(Effect.map((check) => [route, check] as const)),
+      ),
+    );
+    slow.delete(route);
+    const lease = yield* attemptChecked(route, check);
     if (Option.isSome(lease)) return lease.value;
+  }
+  for (const tier of tiers) {
+    for (const route of tier) {
+      if (!silent.has(route)) continue;
+      const lease = yield* attempt(route, true);
+      if (Option.isSome(lease)) return lease.value;
+    }
   }
   return yield* (
     failure ??
@@ -403,7 +471,12 @@ export const make = Effect.gen(function* () {
   ) =>
     httpBaseUrl.pipe(
       Effect.flatMap((resolved) =>
-        fetchRemoteEnvironmentDescriptor({ httpBaseUrl: resolved, timeoutMs }).pipe(
+        fetchRemoteEnvironmentDescriptor({
+          httpBaseUrl: resolved,
+          timeoutMs,
+          // A hedge waits 2s, so within a 2.5s check a second request would only run for 500ms.
+          hedge: timeoutMs > ROUTE_CHECK_TIMEOUT_MS,
+        }).pipe(
           Effect.option,
           // The connect this check leads to skips its own read. Every answer, even a
           // failure, replaces what an older check remembered.
@@ -541,6 +614,7 @@ export const make = Effect.gen(function* () {
         } satisfies RouteConnection;
       }),
       reportProgress,
+      options,
     );
   });
 

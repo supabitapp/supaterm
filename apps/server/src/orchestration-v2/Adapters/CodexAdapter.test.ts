@@ -26,6 +26,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   RunId,
+  ScheduledTaskId,
   ServerSettingsError,
   ThreadId,
   TurnItemId,
@@ -62,6 +63,7 @@ import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ModelManifest from "../../provider/ModelManifest.ts";
 import { resolveProviderCompatibility } from "../../provider/providerCompatibility.ts";
 import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
+import { CODEX_DEFAULT_INSTANCE_ID, CODEX_DRIVER_KIND } from "./CodexAdapterSupport.ts";
 import * as CodexAdapter from "./CodexAdapter.ts";
 import {
   codexRpcError,
@@ -469,13 +471,13 @@ describe("CodexAdapter rollback mapping", () => {
       const providerThreadId = ProviderThreadId.make("provider-thread-codex-rollback");
       const providerThread: OrchestrationV2ProviderThread = {
         id: providerThreadId,
-        driver: CodexAdapter.CODEX_DRIVER_KIND,
+        driver: CODEX_DRIVER_KIND,
         providerInstanceId: ProviderInstanceId.make("codex"),
         providerSessionId: ProviderSessionId.make("provider-session-codex-rollback"),
         appThreadId: ThreadId.make("thread-codex-rollback"),
         ownerNodeId: null,
         nativeThreadRef: {
-          driver: CodexAdapter.CODEX_DRIVER_KIND,
+          driver: CODEX_DRIVER_KIND,
           nativeId: "native-thread-codex-rollback",
           strength: "strong",
         },
@@ -498,7 +500,7 @@ describe("CodexAdapter rollback mapping", () => {
         nodeId: NodeId.make(`node-${id}`),
         runAttemptId: RunAttemptId.make(`run-attempt-${id}`),
         nativeTurnRef: {
-          driver: CodexAdapter.CODEX_DRIVER_KIND,
+          driver: CODEX_DRIVER_KIND,
           nativeId: `native-${id}`,
           strength: "strong",
         },
@@ -519,7 +521,7 @@ describe("CodexAdapter rollback mapping", () => {
       const missingNativeId = {
         ...providerTurn("provider-turn-no-native-id", 6, "completed"),
         nativeTurnRef: {
-          driver: CodexAdapter.CODEX_DRIVER_KIND,
+          driver: CODEX_DRIVER_KIND,
           nativeId: null,
           strength: "none" as const,
         },
@@ -552,13 +554,13 @@ describe("CodexAdapter fork boundary", () => {
   const providerThreadId = ProviderThreadId.make("provider-thread-codex-fork-boundary");
   const makeProviderThread = (now: DateTime.Utc): OrchestrationV2ProviderThread => ({
     id: providerThreadId,
-    driver: CodexAdapter.CODEX_DRIVER_KIND,
+    driver: CODEX_DRIVER_KIND,
     providerInstanceId: ProviderInstanceId.make("codex"),
     providerSessionId: ProviderSessionId.make("provider-session-codex-fork-boundary"),
     appThreadId: ThreadId.make("thread-codex-fork-boundary"),
     ownerNodeId: null,
     nativeThreadRef: {
-      driver: CodexAdapter.CODEX_DRIVER_KIND,
+      driver: CODEX_DRIVER_KIND,
       nativeId: "native-thread-codex-fork-boundary",
       strength: "strong",
     },
@@ -583,8 +585,8 @@ describe("CodexAdapter fork boundary", () => {
     runAttemptId: RunAttemptId.make(`run-attempt-${id}`),
     nativeTurnRef:
       nativeId === null
-        ? { driver: CodexAdapter.CODEX_DRIVER_KIND, nativeId: null, strength: "none" }
-        : { driver: CodexAdapter.CODEX_DRIVER_KIND, nativeId, strength: "strong" },
+        ? { driver: CODEX_DRIVER_KIND, nativeId: null, strength: "none" }
+        : { driver: CODEX_DRIVER_KIND, nativeId, strength: "strong" },
     ordinal,
     status: "completed",
     startedAt: now,
@@ -633,7 +635,7 @@ const DEFAULT_CODEX_SETTINGS = Schema.decodeSync(CodexSettings)({});
 const CHATGPT_SHARING_LIMIT_MESSAGE =
   "stream disconnected before completion: The ChatGPT user has reached their Subscription Sharing usage limit. Ask the user to try again after their usage limit resets or use an API key instead.";
 const CODEX_TEST_MODEL_SELECTION = {
-  instanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+  instanceId: CODEX_DEFAULT_INSTANCE_ID,
   model: "gpt-5.4",
 } satisfies ModelSelection;
 const CODEX_TEST_RUNTIME_POLICY = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
@@ -660,8 +662,8 @@ const makeSourceTurn = (input: {
   runAttemptId: RunAttemptId.make(`run-attempt-${input.id}`),
   nativeTurnRef:
     input.nativeId === null
-      ? { driver: CodexAdapter.CODEX_DRIVER_KIND, nativeId: null, strength: "none" }
-      : { driver: CodexAdapter.CODEX_DRIVER_KIND, nativeId: input.nativeId, strength: "strong" },
+      ? { driver: CODEX_DRIVER_KIND, nativeId: null, strength: "none" }
+      : { driver: CODEX_DRIVER_KIND, nativeId: input.nativeId, strength: "strong" },
   ordinal: input.ordinal,
   status: "completed",
   startedAt: input.now,
@@ -674,7 +676,7 @@ const assistantMessages = (harness: AdapterHarness.AdapterHarness) =>
 const deriveCodexTurnId = (nativeTurnId: string) =>
   Effect.map(IdAllocator.IdAllocatorV2, (allocator) =>
     allocator.derive.providerTurn({
-      driver: CodexAdapter.CODEX_DRIVER_KIND,
+      driver: CODEX_DRIVER_KIND,
       nativeTurnId,
     }),
   );
@@ -708,7 +710,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     ? { ...baseServerConfig, attachmentsDir: options.attachmentsDir }
     : baseServerConfig;
   const adapter = yield* CodexAdapter.makeCodexAdapter({
-    instanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+    instanceId: CODEX_DEFAULT_INSTANCE_ID,
     settings: DEFAULT_CODEX_SETTINGS,
     environment: {},
     clientFactory: {
@@ -866,7 +868,7 @@ describe("CodexAdapter session lifecycle & initialize", () => {
           Effect.succeed(
             resolveProviderCompatibility(
               ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
-              CodexAdapter.CODEX_DRIVER_KIND,
+              CODEX_DRIVER_KIND,
               version,
             ),
           ),
@@ -1146,7 +1148,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           environmentId: EnvironmentId.make("test"),
           threadId: ThreadId.make(`thread-${scenario}`),
           providerSessionId: `provider-session-${scenario}`,
-          providerInstanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+          providerInstanceId: CODEX_DEFAULT_INSTANCE_ID,
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer test",
           browserToolsAvailable: true,
@@ -1197,7 +1199,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
 
       const saved = {
         projectId: first.thread.appThread.projectId,
-        instanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+        instanceId: CODEX_DEFAULT_INSTANCE_ID,
         server: "supaterm-direct",
         tool: "delegate_task",
       } as const;
@@ -1342,6 +1344,71 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect.each([
+    { name: "composer", options: { creationSource: "web" }, expected: "user" },
+    {
+      name: "a task created by the user",
+      options: { scheduledTaskId: ScheduledTaskId.make("scheduled-test") },
+      expected: "automation",
+    },
+    {
+      name: "a task created through MCP",
+      options: {
+        createdBy: "agent",
+        creationSource: "mcp",
+        scheduledTaskId: ScheduledTaskId.make("scheduled-mcp-test"),
+      },
+      expected: "automation",
+    },
+    {
+      name: "a message from an MCP tool",
+      options: { createdBy: "agent", creationSource: "mcp" },
+      expected: "agent",
+    },
+    {
+      name: "a message from another thread",
+      options: {
+        createdBy: "agent",
+        creationSource: "server",
+        senderThreadId: ThreadId.make("sender"),
+      },
+      expected: "agent",
+    },
+    {
+      name: "provider continuation",
+      options: { createdBy: "agent", creationSource: "provider" },
+      expected: undefined,
+    },
+  ] as const)("reports the Codex turn trigger for $name", ({ options, expected }) =>
+    Effect.gen(function* () {
+      const { thread, controller } = yield* openCodexHarness();
+      const turn = yield* thread.startTurn("Hello", options);
+      yield* turn.awaitTerminal();
+      const start = controller.requests().find((request) => request.method === "turn/start");
+      assert.isDefined(start);
+      const params = start.params as { readonly turnTrigger?: string };
+      if (expected === undefined) assert.notProperty(params, "turnTrigger");
+      else assert.equal(params.turnTrigger, expected);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // Pull request watch updates and delegated task results wake the parent this way.
+  it.effect("marks a Supaterm notification wake as not typed by the user", () =>
+    Effect.gen(function* () {
+      const { thread, controller } = yield* openCodexHarness();
+      const turn = yield* thread.startTurn("Update on pull request #1", {
+        createdBy: "agent",
+        creationSource: "server",
+      });
+      yield* turn.awaitTerminal();
+      const start = controller.requests().find((request) => request.method === "turn/start");
+      assert.isDefined(start);
+      const params = start.params as { readonly turnTrigger?: string };
+      assert.isString(params.turnTrigger);
+      assert.notEqual(params.turnTrigger, "user");
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("resumes Codex without a prompt for an existing conversation", () =>
     Effect.gen(function* () {
       const { harness, thread, controller } = yield* openCodexHarness({
@@ -1365,9 +1432,36 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       });
       yield* harness.awaitEventOf("turn.terminal");
       const startReq = controller.requests().find((request) => request.method === "turn/start");
-      assert.deepEqual((startReq?.params as { readonly input?: unknown })?.input, []);
+      const params = startReq?.params as { readonly input: unknown };
+      assert.deepEqual(params.input, []);
+      assert.notProperty(params, "turnTrigger");
       assert.equal(harness.terminals()[0]?.status, "completed");
       void now;
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("sends the restart continuation prompt to Codex when no goal is active", () =>
+    Effect.gen(function* () {
+      const { thread, controller } = yield* openCodexHarness({
+        scenario: "restart-continuation-without-goal",
+      });
+      const restartRunId = RunId.make("run-restart-continuation");
+      yield* thread.resume({
+        runtimePolicy: { runtimeMode: "approval-required" },
+        restartContinuationRunId: restartRunId,
+      });
+      const prompt =
+        "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running.";
+      yield* thread.turn(prompt, {
+        runId: restartRunId,
+        restartContinuationOfRunId: RunId.make("run-before-restart"),
+      });
+      const start = controller.requests().find((request) => request.method === "turn/start");
+      assert.isDefined(start);
+      const input = (
+        start?.params as { readonly input?: ReadonlyArray<{ readonly text?: string }> }
+      )?.input;
+      assert.isTrue(input?.some((item) => item.text?.includes(prompt)) ?? false);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -1711,15 +1805,20 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const config = startParams?.config ?? {};
       assert.equal(config[SUPATERM_THREAD_ENV_KEY], `thread-${scenario}`);
       assert.equal(config["mcp_servers.envprobe.env.SUPATERM_THREAD_ID"], `thread-${scenario}`);
+      assert.equal(config["mcp_servers.envprobe.env.SUPATERM_MCP_SERVER"], "1");
       assert.deepEqual(config["mcp_servers.shared"], {
         command: "node",
         args: ["shared.js"],
-        env: { SOURCE: "pilot", SUPATERM_THREAD_ID: `thread-${scenario}` },
+        env: {
+          SOURCE: "pilot",
+          SUPATERM_THREAD_ID: `thread-${scenario}`,
+          SUPATERM_MCP_SERVER: "1",
+        },
       });
       assert.deepEqual(config["mcp_servers.managed"], {
         command: "node",
         args: [],
-        env: { SUPATERM_THREAD_ID: `thread-${scenario}` },
+        env: { SUPATERM_THREAD_ID: `thread-${scenario}`, SUPATERM_MCP_SERVER: "1" },
       });
       assert.deepEqual(config["mcp_servers.switched"], {
         url: "https://example.com/mcp",
@@ -1956,14 +2055,14 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         const suggestion = yield* harness.awaitEventOf("prompt_suggestion.updated");
         assert.deepEqual(suggestion, {
           type: "prompt_suggestion.updated",
-          driver: CodexAdapter.CODEX_DRIVER_KIND,
+          driver: CODEX_DRIVER_KIND,
           threadId: thread.threadId,
           runId,
           text: "Add tests for it.",
         });
         const fs = yield* FileSystem.FileSystem;
         const receipt = yield* fs.readFileString(
-          `${CodexSampleUsage.instanceDirectory(yield* Path.Path, serverConfig.stateDir, CodexAdapter.CODEX_DEFAULT_INSTANCE_ID)}/${encodeURIComponent(nativeThreadId())}.jsonl`,
+          `${CodexSampleUsage.instanceDirectory(yield* Path.Path, serverConfig.stateDir, CODEX_DEFAULT_INSTANCE_ID)}/${encodeURIComponent(nativeThreadId())}.jsonl`,
         );
         assert.include(receipt, '"response_id":"resp-next-prompt"');
         assert.include(receipt, '"cached_input_tokens":11264');
@@ -1973,8 +2072,16 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         .requests()
         .filter((request) => request.method === "thread/sample");
       assert.deepEqual(
-        sampleRequests.map((request) => (request.params as { readonly prompt?: string }).prompt),
-        samples ? [CodexAdapter.CODEX_NEXT_PROMPT_REQUEST] : [],
+        sampleRequests.map((request) => {
+          const { prompt, turnTrigger } = request.params as {
+            readonly prompt?: string;
+            readonly turnTrigger?: string;
+          };
+          return { prompt, turnTrigger };
+        }),
+        samples
+          ? [{ prompt: CodexAdapter.CODEX_NEXT_PROMPT_REQUEST, turnTrigger: "automation" }]
+          : [],
       );
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
@@ -2486,6 +2593,24 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
               .schedule(
                 Effect.gen(function* () {
                   yield* ctrl.emitTurnStarted({ threadId, turnId: "compact-turn" });
+                  const breakdown = (totalTokens: number, inputTokens = totalTokens) => ({
+                    totalTokens,
+                    inputTokens,
+                    cachedInputTokens: 0,
+                    outputTokens: 0,
+                    reasoningOutputTokens: 0,
+                  });
+                  const reportUsage = (last: ReturnType<typeof breakdown>) =>
+                    ctrl.emitNotification("thread/tokenUsage/updated", {
+                      threadId,
+                      turnId: "compact-turn",
+                      tokenUsage: {
+                        total: breakdown(2_000_000),
+                        last,
+                        modelContextWindow: 200_000,
+                      },
+                    });
+                  yield* reportUsage(breakdown(175_000));
                   const item = { type: "contextCompaction", id: "compact-item" };
                   yield* ctrl.emitItem({
                     phase: "started",
@@ -2493,6 +2618,7 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
                     turnId: "compact-turn",
                     item,
                   });
+                  yield* reportUsage(breakdown(19_000, 0));
                   yield* ctrl.emitItem({
                     phase: "completed",
                     threadId,
@@ -2519,6 +2645,8 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         items.map((item) => item.status),
         ["running", "completed"],
       );
+      assert.equal(items[1]?.beforeTokenCount, 175_000);
+      assert.equal(items[1]?.afterTokenCount, 19_000);
       assert.equal(items[0]?.id, items[1]?.id);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
@@ -2810,8 +2938,9 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         const file = { ...wav, id: "other", name, sizeBytes: bytes.length };
         const wavPath = resolveAttachmentPath({ attachmentsDir, attachment: wav })!;
         const otherPath = resolveAttachmentPath({ attachmentsDir, attachment: file })!;
+        // 24 kHz PCM16 decodes to its size on disk, so only the 50 MiB file limit applies.
         const header = Buffer.from(
-          "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+          "524946460000000057415645666d74201000000001000100c05d000080bb0000020010006461746100000000",
           "hex",
         );
         header.writeUInt32LE(wavSize - 8, 4);
@@ -2843,6 +2972,112 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           [wavPath, otherPath].slice(0, native),
         );
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #60027 five 16 kHz recordings fit in 50 MiB on disk but not Codex's decoded budget
+  it.effect("keeps a batch over Codex's decoded audio budget out of native audio", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+      const dataBytes = 288 * 16_000 * 2;
+      const clips = Array.from({ length: 5 }, (_, index) => ({
+        type: "file" as const,
+        id: `voice-${index}`,
+        name: `voice-${index}.wav`,
+        mimeType: "audio/wav",
+        sizeBytes: dataBytes + 44,
+      }));
+      const header = Buffer.from(
+        "524946460000000057415645666d74201000000001000100803e0000007d0000020010006461746100000000",
+        "hex",
+      );
+      header.writeUInt32LE(dataBytes + 36, 4);
+      header.writeUInt32LE(dataBytes, 40);
+      for (const clip of clips) {
+        const path = resolveAttachmentPath({ attachmentsDir, attachment: clip })!;
+        yield* fs.writeFile(path, header);
+        yield* fs.truncate(path, dataBytes + 44);
+      }
+      const { thread, controller } = yield* openCodexHarness({
+        scenario: "codex-wav-decoded-budget",
+        attachmentsDir,
+        models: Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: "Test model",
+            isCustom: false,
+            capabilities: null,
+            supportsAudioInput: true,
+          },
+        ]),
+      });
+      yield* thread.turn("", { attachments: clips });
+      const turnStart = controller.requests().find((request) => request.method === "turn/start")
+        ?.params as { readonly input?: ReadonlyArray<{ readonly type?: string }> };
+      assert.deepEqual(
+        (turnStart?.input ?? []).filter((item) => item.type === "localAudio"),
+        [],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  // regression: #60027 chunks before the audio data must not count toward the decoded budget
+  it.effect("sends a batch just under Codex's decoded audio budget as native audio", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped();
+      // Five clips decode to 67,108,800 bytes, 64 under the budget.
+      const dataBytes = 4_473_920 * 2;
+      const junkBytes = 512 * 1024;
+      const fmt = Buffer.from("666d74201000000001000100803e0000007d000002001000", "hex");
+      const junk = Buffer.alloc(8);
+      junk.write("JUNK", 0, "latin1");
+      junk.writeUInt32LE(junkBytes, 4);
+      const data = Buffer.from("6461746100000000", "hex");
+      data.writeUInt32LE(dataBytes, 4);
+      const riff = Buffer.from("524946460000000057415645", "hex");
+      const sizeBytes =
+        riff.length + fmt.length + junk.length + junkBytes + data.length + dataBytes;
+      riff.writeUInt32LE(sizeBytes - 8, 4);
+      const clips = Array.from({ length: 5 }, (_, index) => ({
+        type: "file" as const,
+        id: `voice-${index}`,
+        name: `voice-${index}.wav`,
+        mimeType: "audio/wav",
+        sizeBytes,
+      }));
+      const paths = clips.map((clip) =>
+        resolveAttachmentPath({ attachmentsDir, attachment: clip })!,
+      );
+      for (const path of paths) {
+        yield* fs.writeFile(path, Buffer.concat([riff, fmt, junk, Buffer.alloc(junkBytes), data]));
+        yield* fs.truncate(path, sizeBytes);
+      }
+      const { thread, controller } = yield* openCodexHarness({
+        scenario: "codex-wav-under-decoded-budget",
+        attachmentsDir,
+        models: Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: "Test model",
+            isCustom: false,
+            capabilities: null,
+            supportsAudioInput: true,
+          },
+        ]),
+      });
+      yield* thread.turn("", { attachments: clips });
+      const turnStart = controller.requests().find((request) => request.method === "turn/start")
+        ?.params as {
+        readonly input?: ReadonlyArray<{ readonly type?: string; readonly path?: string }>;
+      };
+      assert.deepEqual(
+        (turnStart?.input ?? [])
+          .filter((item) => item.type === "localAudio")
+          .map((item) => item.path),
+        paths,
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   // regression: #45895 with no effort selected, Codex fell back to config.toml's effort (`none`)
@@ -2900,8 +3135,60 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           .find((r) => r.method === "thread/start")?.params as {
           readonly config?: Record<string, unknown>;
         };
-        assert.equal(compactingStart.config?.["features.async_compaction"], true);
+        assert.deepEqual(compactingStart.config?.["features.async_compaction"], {
+          enabled: true,
+          model_async_compact_threshold_percent: 85,
+        });
         assert.equal(compactingStart.config?.["suppress_unstable_features_warning"], true);
+
+        // Codex before 0.163.0 fails to load a thread whose feature is a table.
+        const older = yield* openCodexHarness({
+          scenario: "codex-bg-compaction-flag-older",
+          backgroundCompaction: Effect.succeed(true),
+          client: { userAgent: "Supaterm/0.163.0-alpha.1" },
+        });
+        const olderStart = older.controller.requests().find((r) => r.method === "thread/start")
+          ?.params as {
+          readonly config?: Record<string, unknown>;
+        };
+        assert.equal(olderStart.config?.["features.async_compaction"], true);
+
+        // A user's own compact limit can sit below 85%, where Codex would never start in the background.
+        const limited = yield* openCodexHarness({
+          scenario: "codex-bg-compaction-flag-limited",
+          backgroundCompaction: Effect.succeed(true),
+          client: {
+            onRequest: (method, _params, _controller, defaultHandle) =>
+              method === "config/read"
+                ? Effect.succeed({
+                    config: { model_auto_compact_token_limit: 200_000 },
+                    origins: {},
+                  })
+                : defaultHandle(),
+          },
+        });
+        const limitedStart = limited.controller.requests().find((r) => r.method === "thread/start")
+          ?.params as {
+          readonly config?: Record<string, unknown>;
+        };
+        assert.equal(limitedStart.config?.["features.async_compaction"], true);
+
+        // A failed config read cannot rule that limit out.
+        const unread = yield* openCodexHarness({
+          scenario: "codex-bg-compaction-flag-unread",
+          backgroundCompaction: Effect.succeed(true),
+          client: {
+            onRequest: (method, _params, _controller, defaultHandle) =>
+              method === "config/read"
+                ? Effect.fail(codexRpcError(method, -32001, "Server overloaded"))
+                : defaultHandle(),
+          },
+        });
+        const unreadStart = unread.controller.requests().find((r) => r.method === "thread/start")
+          ?.params as {
+          readonly config?: Record<string, unknown>;
+        };
+        assert.equal(unreadStart.config?.["features.async_compaction"], true);
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -3532,7 +3819,9 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         const starts = controller.requests().filter((r) => r.method === "turn/start");
         assert.lengthOf(starts, mode === "stop-preparing" ? 2 : 1 + maxRetries);
         for (const start of starts.slice(1)) {
-          assert.deepEqual((start.params as { readonly input: unknown }).input, []);
+          const params = start.params as { readonly input: unknown };
+          assert.deepEqual(params.input, []);
+          assert.notProperty(params, "turnTrigger");
         }
         const retryItems = harness.turnItems().filter((item) => item.type === "error");
         if (progress) {
@@ -3886,7 +4175,11 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         },
       });
       const turn = yield* thread.startTurn("Continue.");
-      yield* harness.awaitEventOf("turn_item.updated", (e) => e.turnItem.type === "error");
+      const retry = yield* harness.awaitEventOf(
+        "turn_item.updated",
+        (e) => e.turnItem.type === "error",
+      );
+      assert.equal(retry.rateLimited, true);
       yield* TestClock.adjust("9 minutes");
       assert.isEmpty(harness.terminals());
       yield* TestClock.adjust("1 minute");
@@ -3899,6 +4192,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         "resetAt" in testCase ? testCase.resetAt : null,
       );
       assert.equal(terminal.retry?.attempt, 2);
+      assert.isTrue(terminal.rateLimited);
       assert.equal(
         controller.requests().some((r) => r.method === "account/rateLimits/read"),
         readsAccount,
@@ -3953,6 +4247,14 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       error: {
         message: "Server error",
         codexErrorInfo: { responseTooManyFailedAttempts: { httpStatusCode: 500 } },
+      },
+      expectedClass: "provider_error" as const,
+    },
+    {
+      name: "disconnected-429",
+      error: {
+        message: "Too many requests",
+        codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: 429 } },
       },
       expectedClass: "provider_error" as const,
     },
@@ -4047,6 +4349,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
       assert.equal(terminal.failure.class, testCase.expectedClass);
+      if (testCase.name === "disconnected-429") assert.isTrue(terminal.rateLimited);
       assert.notInclude(terminal.failure.message, "dummy-sensitive");
       assert.equal(terminal.threadDisposition, "reusable");
       if ("expectedCode" in testCase) assert.equal(terminal.failure.code, testCase.expectedCode);
@@ -7204,13 +7507,17 @@ describe("CodexAdapter file-change approval paths", () => {
                 ];
                 yield* emitFileChange(controller, "started", threadId, turnId, "single", single);
                 yield* emitFileChange(controller, "completed", threadId, turnId, "single", single);
+                yield* emitFileChange(controller, "started", threadId, turnId, "moved", [renameC]);
+                yield* emitFileChange(controller, "completed", threadId, turnId, "moved", [
+                  renameC,
+                ]);
                 yield* controller.completeTurn({ threadId, turnId, status: "completed" });
               }),
           },
         });
         yield* thread.turn("Edit.");
         const fileChanges = harness.turnItems().filter((item) => item.type === "file_change");
-        assert.lengthOf(fileChanges, 2);
+        assert.lengthOf(fileChanges, 3);
         assert.equal(
           fileChanges[0]?.type === "file_change" ? fileChanges[0].fileName : undefined,
           "/w/c.ts",
@@ -7227,6 +7534,7 @@ describe("CodexAdapter file-change approval paths", () => {
           fileChanges[1]?.type === "file_change" ? fileChanges[1].diffStr : undefined,
           [
             'diff --git "a//w/note.patch" "b//w/note.patch"',
+            "new file mode 100644",
             "--- /dev/null",
             '+++ "b//w/note.patch"',
             "@@ -0,0 +1,4 @@",
@@ -7234,6 +7542,19 @@ describe("CodexAdapter file-change approval paths", () => {
             "++++ b//w/note.patch",
             "+@@ -0,0 +1 @@",
             "++payload",
+            "",
+          ].join("\n"),
+        );
+        assert.equal(
+          fileChanges[2]?.type === "file_change" ? fileChanges[2].diffStr : undefined,
+          [
+            'diff --git "a//w/c.ts" "b//w/d.ts"',
+            "similarity index 0%",
+            "rename from /w/c.ts",
+            "rename to /w/d.ts",
+            '--- "a//w/c.ts"',
+            '+++ "b//w/d.ts"',
+            "@@",
             "",
           ].join("\n"),
         );

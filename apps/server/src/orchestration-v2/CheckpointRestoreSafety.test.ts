@@ -33,7 +33,6 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
 import {
   isCheckpointRestoreIsolated,
   sharedWorkspaceRestoreMessage,
@@ -65,6 +64,7 @@ import {
   makeRollbackAdapter,
   workspaceFoldersTestLayer,
 } from "../../testkit/CheckpointFixtures.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 const NOW = DateTime.makeUnsafe("2026-09-20T00:00:00.000Z");
 const DRIVER = ProviderDriverKind.make("codex");

@@ -2551,6 +2551,24 @@
       }
     ]
   ],
+  "e6923dd37872e51a": "Gris",
+  "f49d6ba6c406a5f7": "Rojo",
+  "0785d19a6f4077ec": "Naranja",
+  "a00d971844a867cc": "Ámbar",
+  "8c80d344438840fa": "Amarillo",
+  "8eb77e1d870796b9": "Lima",
+  "dc615616e350315f": "Verde",
+  "07002b88ac8fb6b8": "Esmeralda",
+  "262b629fedc268a3": "Verde azulado",
+  "40a5dc7485c8277f": "Cian",
+  "57e9fd618c72e663": "Celeste",
+  "6e7978865df6e703": "Azul",
+  "7994d267536a0f7b": "Índigo",
+  "f673f3346658d88e": "Violeta",
+  "36e77667a9ed5c1a": "Morado",
+  "9bd3a944bac22f40": "Fucsia",
+  "4650289399883fd1": "Rosa",
+  "24ad1d8afab5ea75": "Rosa palo",
   "e2255e49d1938b75": "Este servidor no admite archivos adjuntos.",
   "5887433c45d03e78": "Hilo copiado",
   "f8dd92a3549f906f": "No se pudo copiar el hilo",
@@ -2824,6 +2842,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' supera el límite de adjuntos de ", ["size"], "."],
+  "b4761d662bed1fc9": "No se puede bifurcar desde la última respuesta.",
   "2cab5cc58b8bf952": "No se han comprobado las versiones de las herramientas del dispositivo.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Herramientas del agente",
@@ -3554,11 +3573,22 @@
   "9993eae2878cea04": "Compactando el contexto",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
+  "9853fc48123a72bc": ["Error · ", ["label"]],
   "72161971be7a78f6": "Ejecutando comando",
   "0ab0a23e9ef2d537": "Comando fallido",
   "f1a5c9265c6696b0": "Comando rechazado",
   "0e2fac3a29f00795": "Comando detenido",
   "88a050751d858e0e": "Comando ejecutado",
+  "07376fb60aafbb40": ["Rechazado · ", ["path"]],
+  "fab434b13ad60559": ["Detenido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["No se pudo crear ", ["label"]],
+  "ff98175d9ea0ed3b": ["No se pudo editar ", ["label"]],
+  "2c35be7a859941f0": ["Creando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Se creó ", ["label"]],
+  "e33b2780c2056117": ["Se editó ", ["label"]],
   "a1a79fefdf05a9ab": [
     [
       "count",
@@ -3711,7 +3741,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " y ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " y ", ["last"]],
   "645318050ff9cf71": "Razonamiento",
   "fa44b4c161a9e427": ["Razonamiento (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -5399,6 +5428,48 @@
   "099eef32a2cf82a1": "Plantilla de imagen",
   "26916b8f5cd2d44b": "Plantilla de correo electrónico",
   "06b52c7c27f85367": "Plantilla de Slack",
+  "1fa5fc7da32a345d": "Open VSX devolvió detalles del tema con formato incorrecto.",
+  "c2e3c3c3b63ea680": "Open VSX tardó demasiado en responder.",
+  "027f403ccd41459f": "La búsqueda de Open VSX no está disponible ahora mismo.",
+  "4d61476f04edf4a9": "Open VSX devolvió una respuesta inesperadamente grande.",
+  "2e694fc04d46f45a": "Open VSX devolvió una respuesta ilegible.",
+  "84f1da06fe6a969e": "Open VSX devolvió una respuesta de búsqueda ilegible.",
+  "ec69f8d97868d1c4": "Los detalles del tema de Open VSX no están disponibles.",
+  "6319cbefc79efd83": "Open VSX devolvió una respuesta de detalles inesperadamente grande.",
+  "ebae9b409a1fa046": "Open VSX devolvió un manifiesto inesperadamente grande.",
+  "2d4b659296aa63ad": "Manifiesto de la extensión",
+  "f6984f01415c7949": "Open VSX devolvió detalles del tema ilegibles.",
+  "97bc0c1adce990b6": "Los detalles del tema de Open VSX no están disponibles ahora mismo.",
+  "b1af34ecfb358375": [["description"], " no es un JSON válido."],
+  "d7c1bbca6cd628f4": "La ruta del tema no es una ruta relativa segura del paquete.",
+  "ce1beeedeb1b46a6": "La ruta del tema sale del paquete de la extensión.",
+  "9c16b6c4dda2ddbd": "Ese paquete de extensión no tiene directorio ZIP.",
+  "8960d0b3fbb841c4": "Ese paquete de extensión tiene un directorio ZIP no válido.",
+  "037fb626ffb2a749": "Ese paquete de extensión tiene demasiados archivos.",
+  "71a445a24349db4f": "Ese paquete de extensión tiene metadatos ZIP64 no compatibles.",
+  "470973131e369710": "Ese paquete de extensión supera el límite seguro de importación al descomprimirse.",
+  "d433b9cbdfdd059a": "Ese paquete de extensión tiene una tasa de compresión insegura.",
+  "1c56b4b9364b22d4": ["Falta ", ["description"], " en el paquete de la extensión."],
+  "95745db4630ee73f": [["description"], " tiene metadatos de tamaño ilegibles."],
+  "9d8ceefbe758be27": [["description"], " es demasiado grande."],
+  "331d927b0401fd43": "Los includes del tema están anidados demasiado profundamente.",
+  "a9fea5530c531a91": "Los includes del tema contienen un ciclo.",
+  "fecee82bdd64ccc9": "Esa extensión hace referencia a demasiados archivos de tema.",
+  "91c6c1ad2a9d6a9c": "No se pudo descargar ese tema de Open VSX.",
+  "4af9ddcb8e34d86e": "Esa extensión de tema es demasiado grande para importarla de forma segura.",
+  "a70a730797ff0829": "Esa extensión de Open VSX no tiene un manifiesto legible.",
+  "1c63acc81dd47294": "El manifiesto de esa extensión de Open VSX es demasiado grande.",
+  "7f5db54c4b687546": "Esa extensión no contiene temas de color.",
+  "89d828d37f0323e9": "Esa extensión contiene demasiados temas de color para importarlos de forma segura.",
+  "75c450c2fa57ab13": "Ese tema de Open VSX no tiene una suma de comprobación legible.",
+  "0e3160abf579fbe3": "La respuesta de suma de comprobación de Open VSX no es válida.",
+  "d714ff16813afa89": "Ese tema de Open VSX tiene una suma de comprobación no válida.",
+  "5567f39cde88160b": "Ese tema de Open VSX no superó la comprobación de integridad.",
+  "4d514e1225a5edba": "No se pudo abrir ese paquete de extensión de Open VSX.",
+  "fa5e7cd6b78fa81f": "Ese paquete de extensión no coincide con el tema de Open VSX seleccionado.",
+  "db8f903a7fe7f4bc": "Ese paquete de extensión no coincide con la licencia que anuncia.",
+  "1e04834c2ea257b5": "Uno o más temas de color de esa extensión no se pudieron importar de forma segura.",
+  "c6b2ce032370ce8d": "Esa extensión no tiene temas de color compatibles.",
   "a9fc75232c0c5868": [["ms"], " ms"],
   "e52d745db2bfc09c": [["minutes"], " min ", ["seconds"], " s"],
   "69643c4709fff61e": [["hours"], " h ", ["minutes"], " min ", ["seconds"], " s"],
@@ -5548,6 +5619,35 @@
   "adc1435d48c7bf60": "Renderizar una página HTML",
   "badd5d18a9ce67c5": "Enviar un mensaje",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "El color de \"",
+    ["role"],
+    "\" debe ser un color CSS literal, como oklch(0.62 0.2 280)."
+  ],
+  "d5dfb268e502f3b3": "Los colores del tema deben ser objetos.",
+  "dd60a46ac888eaea": ["\"", ["role"], "\" no es un rol de color de tema compatible."],
+  "8a864eb35972718e": "Añade al menos un rol de color al archivo del tema.",
+  "e2d0451ba6d5d4b9": ["El \"", ["name"], "\" del tema debe ser un color CSS literal."],
+  "3dd8c94d9649c4fd": "Los archivos de tema deben contener un objeto JSON.",
+  "707881616f159f66": [
+    "Este archivo de tema usa una versión no compatible. Se esperaba ",
+    ["version"],
+    "."
+  ],
+  "5b6419104919e4c6": "Los archivos de tema necesitan un nombre (48 caracteres o menos).",
+  "fca3d4d32e9d71cf": "Los archivos de tema necesitan una apariencia \"light\" o \"dark\".",
+  "5333882d6c788a59": "Los archivos de tema necesitan un objeto colors.",
+  "0e8dde6012141c76": "Los id de tema solo pueden contener letras minúsculas, números y guiones.",
+  "3d51a008799623ef": ["El id de tema \"", ["id"], "\" está reservado."],
+  "1b5616c4e07395de": "Las colecciones de temas necesitan un id y una etiqueta válidos.",
+  "ba7d611583efec3f": ["El CSS del tema debe ser texto de ", ["max"], " caracteres o menos."],
+  "2824b01c94cdc642": "Las variantes del tema deben ser un objeto.",
+  "cae547f9f04e2b93": "Las variantes del tema solo pueden llamarse \"light\" o \"dark\".",
+  "52655ea85f8fb5ab": [
+    "Las variantes del tema no deben repetir la apariencia base \"",
+    ["appearance"],
+    "\"."
+  ],
   "c6fd2848c9e031cd": ["La entrada de licencia ", ["number"], " no es un objeto."],
   "2b05c9878fcc5d2a": ["La entrada de licencia ", ["number"], " tiene una forma no válida."],
   "16cb762620e33d30": "El manifiesto de licencias de código abierto tiene un formato no compatible.",
@@ -7170,6 +7270,7 @@
   ],
   "8b479a8cc85ec5d8": "Buscar hilos",
   "91dd9851247de1ac": "este entorno",
+  "151bdbc3fd1566aa": "Añadir entorno",
   "265b5694c307f960": "Buscando en los mensajes de los hilos…",
   "0a92a01bc45dbf9e": ["Buscando \"", ["query"], "\" en los mensajes."],
   "4fb8f22ba6bb3b31": "Falló la búsqueda",
@@ -7190,6 +7291,7 @@
   "51bc0e376d49308f": "1 hora",
   "8331636ba4228be0": [["agent"], " (compartido)"],
   "c1063e828b48acfd": "No se pudo forzar la detención del agente",
+  "b7a6a8d6c37949f6": ["Mover ", ["name"], " a otra máquina"],
   "da26d922c7e1895b": ["Forzar detención de ", ["name"]],
   "64fc680292b5ee66": "¿Forzar la detención del agente?",
   "55ea72d3bd6f2b84": ["Forzar la detención termina los procesos de ", ["name"], " y su turno."],
@@ -7198,11 +7300,14 @@
   "c153f5c952ec25fd": [["count"], " máquinas necesitan atención"],
   "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
   "a7bebb258ce00a08": [["count"], " máquinas casi no tienen espacio en disco"],
+  "5941295d99a5750d": ["Esperas de E/S de disco en ", ["count"], " equipos"],
   "363c45212a7c270b": [["count"], " máquinas están sobrecargadas"],
   "a5f1381358ff85c4": "Poca memoria",
   "17cd422cc04c96ad": [["name"], " tiene poca memoria"],
   "73c1c19ec2b2398d": "Casi sin espacio en disco",
   "ac73cf5a2fe2e009": [["name"], " casi no tiene espacio en disco"],
+  "761dcc4ab9495a43": "Esperas de E/S de disco",
+  "7a223883fd320bba": ["Esperas de E/S de disco en ", ["name"]],
   "d931ea4a823c5243": "Equipo sobrecargado",
   "20de429f218cecde": [["name"], " está sobrecargado"],
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
@@ -7212,6 +7317,8 @@
     ["free"],
     " donde Supaterm guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
   ],
+  "a2ef71d438eccb33": "Algunas tareas esperan a que se libere una CPU.",
+  "17fa2f20e4ca5c3f": "Algunas tareas esperan a que finalicen las lecturas o escrituras en disco.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -8334,6 +8441,33 @@
   "39e15c4269cce207": ["Conflictos con ", ["branch"]],
   "d8e3daf46a53bee5": ["Sin conflictos con ", ["branch"]],
   "7e836a88206ce352": "Rama",
+  "23858658171de9af": [
+    "No se encontró la ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " #",
+    ["number"]
+  ],
+  "5f9284ed52ff7256": [
+    "Puede que sea una issue y no una ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    ", o que esta cuenta no pueda verla."
+  ],
   "be656bbfc4ac900d": [
     "No se pudo cargar esta ",
     [
@@ -8445,6 +8579,10 @@
   "bfafbe8a8ebfd36d": ["Copiar la rama base ", ["branch"]],
   "740484ce384a4e99": ["Copiar la rama head ", ["branch"]],
   "aab252b6f21fd9e3": "Editar",
+  "21143872c444ccc5": "No se pudieron cargar los artefactos",
+  "3a72b1fe5eb40903": "No hay artefactos para esta revisión",
+  "8a1f9bbe21d7c3c8": "Anterior",
+  "8bbbe76fb972b32d": "Siguiente",
   "6c9068d271f17f91": [
     "¿Eliminar ",
     ["branch"],
@@ -8469,6 +8607,7 @@
   "7d0b5223ec4c79e0": "Vuelve a conectarte para eliminar esta rama.",
   "81e88eb7eb09297d": [["repository"], " · Sin conexión"],
   "d87f14c8d9a1e099": "Resumen",
+  "bbb056dfb2f5537f": "Artefactos",
   "1fbb9b3b758e0d32": "Guía",
   "129a5cce3c991555": "Ninguna actividad coincide con estos filtros.",
   "eee7d2e73ea2c1eb": [
@@ -11049,6 +11188,12 @@
   "0bd50ddaa62021e1": "Commit, archivos, ramas",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
+  "b647f53a6b1b9128": "Icono",
+  "99787fcc8906b220": "Emoji",
+  "9f218771174cc38d": "Monograma",
+  "aa0df4eab06f5182": "Letras",
+  "8e13d7c081a05ceb": "Editar grupo",
+  "908656813038aaad": "Quitar icono",
   "f98692d4248cd7c5": "No se pudo convertir en un hilo normal",
   "54636ba8f7b5d514": "Este hilo se movió aquí a través de un vínculo limitado",
   "e12d120334726a46": [
@@ -11292,6 +11437,7 @@
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
   "6837963e9a802a65": "Carpeta actual",
   "cf13d3cec58613fb": "Sin proyecto",
+  "f583165987358d39": "Esperando para volver a intentarlo.",
   "d78f456d2f703d4b": ["Se reanuda ", ["date"], "."],
   "d9bd02973d2041d5": ["Se restableció ", ["date"], "."],
   "08dda9f2f412fd4b": ["Se restablece ", ["date"], "."],
@@ -11304,6 +11450,7 @@
   "7d916906b652735a": "Solicitud copiada. Envíala al administrador de tu espacio de trabajo.",
   "f67e08a6379e5113": "Has alcanzado el límite de tu espacio de trabajo para usar tu plan de ChatGPT en otras apps. Copia una solicitud para pedir al administrador de tu espacio de trabajo más límite de uso.",
   "b152a7ea4ea18e5b": "Revisa tus ajustes de uso en ChatGPT.",
+  "248c22f54b1a8665": "Se alcanzó el límite de uso. Esperando para volver a intentarlo.",
   "b67b773912cc66c3": ["Se alcanzó el límite de uso. Se reanuda ", ["date"], "."],
   "848872c6a6fcce86": ["Se alcanzó el límite de uso. Se restableció ", ["date"], "."],
   "e071a7d8652e5d25": ["Se alcanzó el límite de uso. Se restablece ", ["date"], "."],
@@ -11483,7 +11630,6 @@
   ],
   "87a30d28cd3e9ce7": ["Contrae los hilos de ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Expande los hilos de ", ["label"], "."],
-  "e383e5fef833243b": "Cambiar nombre del grupo",
   "016a8894ec3445da": "Desagrupar hilos",
   "47cd1f3aafc890ef": [
     [
@@ -12399,10 +12545,14 @@
   "ee52e0a89639448b": "Consumo excesivo",
   "5cbeab7bc06cd98b": "Se desbloquea",
   "9119efe941b9fc8c": "Bloqueado",
+  "5a9071da109c45cb": "Ese archivo de tema no es un JSON válido.",
+  "891e0ec4c7b45484": "Tema de VS Code",
+  "a7bcc4ed3e4e3383": "Ese tema de VS Code no tiene el color \"editor.background\", así que no hay nada a partir de lo que crear una paleta.",
   "f1c11ed9b4664e9c": "Mantiene juntos en la lista los hilos relacionados de una máquina, junto con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo y elige Más → Añadir al grupo, o Más → Grupo si ya está agrupado. Las bifurcaciones y los hilos iniciados por agentes se unen automáticamente. Los subagentes quedan aparte.",
   "bdb875afd2a2c0b1": "Mantiene juntos en la lista los hilos relacionados de una máquina, junto con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo y, en Más (y luego Organizar, si aparece), elige Añadir al grupo o Mover al grupo. Las bifurcaciones y los hilos iniciados por agentes se unen automáticamente. Los subagentes quedan aparte.",
   "a6a0b3a2fd82fcfe": "Deslizar del todo",
   "53e02d9eaab60f5a": "Segundo botón",
+  "76d55f86413808ad": "Fondo con el color del grupo",
   "d3ce7a072d357cf3": "Acciones al deslizar",
   "86542df2932ed704": "Al deslizar hasta el final se activa el primer botón. Posponer abre el selector de hora.",
   "a244ed9424fae977": "Restablecer acciones al deslizar",
@@ -12455,5 +12605,27 @@
   "280f5129804c69ed": [["label"], " (opcional)"],
   "025dcc42eb22e58a": "Abrir los hilos en tu último mensaje",
   "a4b4399b75cd2179": "Muestra tu último mensaje arriba con la respuesta debajo, en lugar de saltar al final.",
-  "7ea4418c69b344ce": "Opciones"
+  "7ea4418c69b344ce": "Opciones",
+  "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
+  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " de ", ["total"], " agente trabajando"],
+        "other": [["live"], " de ", ["total"], " agentes trabajando"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente terminado"],
+        "other": [["count"], " agentes terminados"]
+      }
+    ]
+  ]
 }

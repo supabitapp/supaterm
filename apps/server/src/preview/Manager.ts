@@ -39,6 +39,7 @@ export class PreviewManager extends Context.Service<
       input: PreviewOpenInput & {
         readonly automationOwner?: string;
         readonly openerTabId?: string;
+        readonly forceReveal?: boolean;
         /** Runs before the `opened` event publishes, so subscribers find state keyed by the tab. */
         readonly beforePublish?: (snapshot: PreviewSessionSnapshot) => void;
       },
@@ -223,6 +224,9 @@ export const make = Effect.gen(function* PreviewManagerMake() {
           ? { automationOwner: input.automationOwner }
           : {}),
         ...(input.reveal === undefined ? {} : { reveal: input.reveal }),
+        ...(input.forceReveal
+          ? { revealRequest: { id: yield* random.uuidV4(), force: true } }
+          : {}),
         ...(input.openerTabId === undefined ? {} : { openerTabId: input.openerTabId }),
         updatedAt,
       };

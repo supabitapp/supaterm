@@ -5,6 +5,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { VisitThreadInput } from "../operations/commands.ts";
+import { makeThreadOpenLedger } from "./threadSearch.ts";
 import {
   createThreadVisitTracker,
   VISIT_DISPATCH_THROTTLE_MS,
@@ -27,7 +28,6 @@ function at(seconds: number) {
   return `2026-01-01T00:00:${String(seconds).padStart(2, "0")}.000Z`;
 }
 
-// claimThreadOpen dedupes per thread in module state, so each test opens its own thread.
 function setup(threadName: string, initial: Omit<Shell, "environmentId" | "id"> | null) {
   vi.useFakeTimers({ now: Date.UTC(2026, 0, 1) });
   const threadId = ThreadId.make(threadName);
@@ -42,7 +42,9 @@ function setup(threadName: string, initial: Omit<Shell, "environmentId" | "id"> 
   let pendingResult: Effect.Effect<void, string> | undefined;
   const attempts: Array<VisitThreadInput> = [];
   const sessionGenerationAtom = Atom.make(1);
+  const threadOpens = makeThreadOpenLedger();
   const tracker = createThreadVisitTracker({
+    threadOpens,
     threadShellAtom: () => shellAtom,
     sessionGenerationAtom: () => sessionGenerationAtom,
     visit: {
@@ -63,6 +65,7 @@ function setup(threadName: string, initial: Omit<Shell, "environmentId" | "id"> 
   const registry = AtomRegistry.make();
   return {
     ref,
+    threadOpens,
     visits,
     localVisits,
     attempts,
@@ -192,6 +195,7 @@ it("retries rejected opens only once per connection generation", async () => {
   await vi.advanceTimersByTimeAsync(3 * VISIT_DISPATCH_THROTTLE_MS);
   expect(t.attempts).toHaveLength(2);
 });
+
 it("coalesces streaming updates to at least 60s while clearing unseen completions immediately", () => {
   expect(VISIT_DISPATCH_THROTTLE_MS).toBeGreaterThanOrEqual(60_000);
   using t = setup("thread-coalesce-60s", {

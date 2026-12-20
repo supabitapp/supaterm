@@ -1,5 +1,4 @@
 import { unknownThreadLinkLabel } from "@supaterm/shared/threadLinksCopy";
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@supaterm/client-runtime/linked-thread";
 import type { EnvironmentId, ScopedThreadRef } from "@supaterm/contracts";
 import { MessagesSquareIcon } from "@supaterm/icons";
@@ -12,7 +11,6 @@ import {
 } from "@supaterm/shared/threadLinks";
 
 import {
-  useQuietThreadShell,
   useShellOmitsThreads,
   useSubagentChildTitles,
   useThreadLinkMetadataSupported,
@@ -24,11 +22,29 @@ import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../../stat
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedThreadLabel } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
+import { environmentThreadShells } from "../../state/threads";
 import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { UnresolvedChip } from "../contextChipParts";
 import { ThreadContextChip } from "../ThreadContextChip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useMessages, useGT } from "gt-react";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import { Atom } from "effect/reactivity";
+
+const NO_THREAD_SHELL = Atom.make<EnvironmentThreadShell | null>(null);
+const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.title;
+const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.projectId;
+
+function useThreadLinkShellSummary(ref: ScopedThreadRef | null) {
+  const shellAtom =
+    ref === null ? NO_THREAD_SHELL : environmentThreadShells.quietThreadShellAtom(ref);
+  const title = useAtomValue(shellAtom, selectShellTitle);
+  const projectId = useAtomValue(shellAtom, selectShellProjectId);
+  return title === null ? null : { title, projectId };
+}
 
 /**
  * `label` is the link's written text; an autolink has none. `threadRef` is the thread whose
@@ -47,9 +63,15 @@ export function MarkdownThreadLink(props: {
   const candidates = threadLinkCandidates(props.link, props.environmentId);
   const writtenRef = candidates[0]!;
   const environmentId = writtenRef.environmentId;
-  const written = useQuietThreadShell(writtenRef);
-  const decoded = useQuietThreadShell(written === null ? (candidates[1] ?? null) : null);
-  const local = written ?? decoded;
+  const written = useThreadLinkShellSummary(writtenRef);
+  const decodedRef = written === null ? (candidates[1] ?? null) : null;
+  const decoded = useThreadLinkShellSummary(decodedRef);
+  const local =
+    written !== null
+      ? { ref: writtenRef, metadata: written }
+      : decodedRef !== null && decoded !== null
+        ? { ref: decodedRef, metadata: decoded }
+        : null;
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
     local === null && canLookUp
@@ -60,12 +82,12 @@ export function MarkdownThreadLink(props: {
       : null,
   );
   const target =
-    local !== null
-      ? { ref: scopeThreadRef(local.environmentId, local.id), metadata: local }
-      : (candidates.flatMap((ref) => {
-          const metadata = lookup.data?.[ref.threadId];
-          return metadata ? [{ ref, metadata }] : [];
-        })[0] ?? null);
+    local ??
+    candidates.flatMap((ref) => {
+      const metadata = lookup.data?.[ref.threadId];
+      return metadata ? [{ ref, metadata }] : [];
+    })[0] ??
+    null;
   const missing = target === null && (!canLookUp || (lookup.isSuccess && !lookup.isPending));
   const guess = missing && props.link.environmentId === null;
   const refs = useThreadRefs(guess);
@@ -75,7 +97,7 @@ export function MarkdownThreadLink(props: {
         refs.filter((ref) => ref.environmentId !== environmentId),
       )
     : null;
-  const remote = useQuietThreadShell(remoteRef);
+  const remote = useThreadLinkShellSummary(remoteRef);
   const resolved = target ?? (remoteRef && remote ? { ref: remoteRef, metadata: remote } : null);
   const childTitles = useSubagentChildTitles(
     missing && resolved === null && props.threadRef?.environmentId === environmentId

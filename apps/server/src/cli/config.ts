@@ -9,7 +9,7 @@ import {
 } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 import { parsePersistedServerObservabilitySettings } from "@supaterm/shared/serverSettings";
-import { DesktopBackendBootstrap, PortSchema } from "@supaterm/contracts";
+import { DesktopBackendBootstrap } from "@supaterm/contracts";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -23,7 +23,6 @@ import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { Argument, Flag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
 import { readBootstrapEnvelope } from "../bootstrap.ts";
@@ -38,64 +37,8 @@ import {
 } from "../serverRuntimeState.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
-
-const modeFlag = Flag.Literals("mode", ServerConfig.RuntimeMode.literals).pipe(
-  Flag.withDescription("Runtime mode. `desktop` keeps loopback defaults unless overridden."),
-  Flag.optional,
-);
-const portFlag = Flag.Int("port").pipe(
-  Flag.withSchema(PortSchema),
-  Flag.withDescription("Port for the HTTP/WebSocket server."),
-  Flag.optional,
-);
-const hostFlag = Flag.String("host").pipe(
-  Flag.withDescription("Host/interface to bind (for example 127.0.0.1, 0.0.0.0, or a Tailnet IP)."),
-  Flag.optional,
-);
-export const baseDirFlag = Flag.String("base-dir").pipe(
-  Flag.withDescription(
-    "Explicit Supaterm data directory; runtime state is stored under userdata (equivalent to SUPATERM_HOME).",
-  ),
-  Flag.optional,
-);
-const devUrlFlag = Flag.String("dev-url").pipe(
-  Flag.withSchema(Schema.URLFromString),
-  Flag.withDescription("Dev web URL to proxy/redirect to (equivalent to VITE_DEV_SERVER_URL)."),
-  Flag.optional,
-);
-const noBrowserFlag = Flag.Boolean("no-browser").pipe(
-  Flag.withDescription("Disable automatic browser opening."),
-  Flag.optional,
-);
-const bootstrapFdFlag = Flag.Int("bootstrap-fd").pipe(
-  Flag.withSchema(Schema.Int),
-  Flag.withDescription("Read one-time bootstrap secrets from the given file descriptor."),
-  Flag.optional,
-);
-const autoBootstrapProjectFromCwdFlag = Flag.Boolean("auto-bootstrap-project-from-cwd").pipe(
-  Flag.withDescription(
-    "Create a project for the current working directory on startup when missing.",
-  ),
-  Flag.optional,
-);
-const logWebSocketEventsFlag = Flag.Boolean("log-websocket-events").pipe(
-  Flag.withDescription(
-    "Emit server-side logs for outbound WebSocket push traffic (equivalent to SUPATERM_LOG_WS_EVENTS).",
-  ),
-  Flag.withAlias("log-ws-events"),
-  Flag.optional,
-);
-const tailscaleServeFlag = Flag.Boolean("tailscale-serve").pipe(
-  Flag.withDescription(
-    "Configure Tailscale Serve to expose this backend over HTTPS on the Tailnet.",
-  ),
-  Flag.optional,
-);
-const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
-  Flag.withSchema(PortSchema),
-  Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale-serve is enabled."),
-  Flag.optional,
-);
+import { baseDirFlag, devUrlFlag } from "./serverFlags.ts";
+export { baseDirFlag, sharedServerCommandFlags } from "./serverFlags.ts";
 
 export const traceFileConfig = Config.String("SUPATERM_TRACE_FILE").pipe(
   Config.option,
@@ -230,26 +173,6 @@ export const authLocationFlags = {
 
 export const projectLocationFlags = {
   baseDir: baseDirFlag,
-} as const;
-
-export const sharedServerCommandFlags = {
-  mode: modeFlag,
-  port: portFlag,
-  host: hostFlag,
-  baseDir: baseDirFlag,
-  cwd: Argument.String("cwd").pipe(
-    Argument.withDescription(
-      "Working directory for provider sessions (defaults to the current directory).",
-    ),
-    Argument.optional,
-  ),
-  devUrl: devUrlFlag,
-  noBrowser: noBrowserFlag,
-  bootstrapFd: bootstrapFdFlag,
-  autoBootstrapProjectFromCwd: autoBootstrapProjectFromCwdFlag,
-  logWebSocketEvents: logWebSocketEventsFlag,
-  tailscaleServeEnabled: tailscaleServeFlag,
-  tailscaleServePort: tailscaleServePortFlag,
 } as const;
 
 const resolveOptionPrecedence = <Value>(
@@ -538,6 +461,9 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     desktopBootstrapToken,
     ...(desktopBootstrapSecret === undefined ? {} : { desktopBootstrapSecret }),
     ...(desktopReadinessSecret === undefined ? {} : { desktopReadinessSecret }),
+    ...(bootstrap?.desktopClientSettingsPath === undefined
+      ? {}
+      : { desktopClientSettingsPath: bootstrap.desktopClientSettingsPath }),
     ...(shellEnvironmentPrepared === undefined ? {} : { shellEnvironmentPrepared }),
     desktopTelemetryFd,
     desktopTelemetryControlFd,

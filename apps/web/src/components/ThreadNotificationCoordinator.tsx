@@ -401,15 +401,21 @@ export function startThreadNotifications(
     const unsubscribeShell = registry.subscribe(
       environmentShell.stateValueAtom(environmentId),
       (shell) => {
-        threads =
+        const nextThreads =
           shell.status === "live" && Option.isSome(shell.snapshot)
             ? shell.snapshot.value.threads
             : null;
-        if (threads !== null) {
+        if (nextThreads !== null) {
+          // Cursor and project events keep the thread snapshot. Requests and delegated
+          // visibility are subscribed separately, so changes there still get observed.
+          if (threads === nextThreads) return;
+          threads = nextThreads;
           observeThreads(environmentId, entry, threads);
           return;
         }
         entry.gate.cancelPending();
+        // Clear the comparison on disconnect so a reconnect observes even the same rows.
+        threads = null;
         entry.reconnecting = true;
       },
       { immediate: true },
@@ -497,9 +503,13 @@ export function startThreadNotifications(
   };
 
   const syncSidebarScope = () => {
-    const { sidebarProjectScopeKeys: keys, sidebarEnvironmentScopeId: environmentId } =
-      useUiStateStore.getState();
+    const {
+      sidebarProjectScopeKeys: keys,
+      sidebarEnvironmentScopeId: environmentId,
+      sidebarExcludedEnvironmentIds,
+    } = useUiStateStore.getState();
     const settings = selectProjectGroupingSettings(getClientSettings());
+    const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
     const scope =
       keys.length === 0 && environmentId === null
         ? ALL_SIDEBAR_SCOPE
@@ -507,6 +517,7 @@ export function startThreadNotifications(
             groups: buildSidebarProjectSnapshots(
               {
                 projects: registry.get(environmentProjects.projectsAtom),
+                excludedEnvironmentIds,
                 settings,
                 groupScratchProjects: true,
                 primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
@@ -523,13 +534,16 @@ export function startThreadNotifications(
               registry.get(environmentProjects.projectConfigsReadyAtom),
           });
     sidebarScope =
-      scope.environmentId === null && scope.memberKeys === null ? ALL_SIDEBAR_SCOPE : scope;
+      scope.environmentId === null && scope.memberKeys === null && excludedEnvironmentIds.size === 0
+        ? ALL_SIDEBAR_SCOPE
+        : { ...scope, excludedEnvironmentIds };
     closeHiddenPending();
   };
   const unsubscribeSidebarScope = useUiStateStore.subscribe((state, previous) => {
     if (
       state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
-      state.sidebarEnvironmentScopeId !== previous.sidebarEnvironmentScopeId
+      state.sidebarEnvironmentScopeId !== previous.sidebarEnvironmentScopeId ||
+      state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds
     )
       syncSidebarScope();
   });

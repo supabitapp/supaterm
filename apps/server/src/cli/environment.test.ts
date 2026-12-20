@@ -9,12 +9,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
 
-import { cli, layerCliRuntime } from "../binCli.ts";
+import { layerCliRuntime, runCliWith } from "../binCli.ts";
 import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
 
-const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
+const runCli = (args: ReadonlyArray<string>) => runCliWith(args, { version: "0.0.0" });
 
 const reports = TestConsole.logLines.pipe(
   Effect.map((lines) =>

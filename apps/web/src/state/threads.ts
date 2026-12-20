@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   type EnvironmentCatalogState,
   enabledEnvironmentIds,
@@ -7,16 +9,20 @@ import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
+  startIdleThreadPageSaver,
   createOptimisticMessagePins,
   createRunningThreadKeepAliveAtom,
   createOlderDoneThreadAtoms,
 } from "@supaterm/client-runtime/state/threads";
+import { isBranchPullRequestLinkedElsewhere } from "@supaterm/client-runtime/thread-pull-requests";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { withOptimisticThreadCreations } from "@supaterm/client-runtime/state/thread-creation";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { directThreadEnvironment, threadFamilies } from "./threadCommands";
@@ -82,6 +88,21 @@ export const sidebarThreadShells = createEnvironmentThreadShellAtoms({
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
 
+export function useBranchPullRequestLinkedElsewhere(
+  environmentId: EnvironmentId,
+  thread: Pick<EnvironmentThreadShell, "projectId" | "worktreePath" | "pullRequests"> | null,
+  pr: { readonly url: string; readonly number: number } | null | undefined,
+): boolean {
+  return useAtomValue(
+    threadEnvironment.snapshotAtom(environmentId),
+    (snapshot) =>
+      snapshot !== null &&
+      thread !== null &&
+      pr != null &&
+      isBranchPullRequestLinkedElsewhere(snapshot.threads, thread, pr),
+  );
+}
+
 /**
  * Keep-alive only targets desktop-managed local backends (primary and local WSL):
  * local loopback streams preserve instant thread switches without burning wire
@@ -121,3 +142,17 @@ export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
 });
+
+/** Saves each listed thread's latest page as it stops working, whatever screen shows. */
+export const installIdleThreadPages = () =>
+  startIdleThreadPageSaver({
+    registry: appAtomRegistry,
+    threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
+    save: ({ environmentId, threadId }) =>
+      void runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.saveLatestPage,
+        { environmentId, input: { threadId } },
+        { reportFailure: false },
+      ),
+  });

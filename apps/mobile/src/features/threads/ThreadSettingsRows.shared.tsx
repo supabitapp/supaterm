@@ -80,6 +80,7 @@ export function ModelRowContent(
                 provider={props.option.providerDriver}
                 displayName={badge.displayName}
                 accentColor={badge.accentColor}
+                badgeText={badge.initials}
                 showBadge
                 surfaceClassName="border-grouped-card"
                 size={16}

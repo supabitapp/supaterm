@@ -51,7 +51,7 @@ export function isWorkspaceOverlayRoute(name: string) {
 
 export function workspaceRoutesOf<Route extends { readonly name: string }>(
   routes: readonly Route[],
-  isOverlay = isWorkspaceOverlayRoute,
+  isOverlay: (name: string) => boolean = isWorkspaceOverlayRoute,
 ) {
   const firstOverlay = routes.findIndex((route) => isOverlay(route.name));
   return {
@@ -60,10 +60,16 @@ export function workspaceRoutesOf<Route extends { readonly name: string }>(
   };
 }
 
+/**
+ * The workspace a tab opens over, and what stays on top of it: only sheets and modals on a tab
+ * switch, so listed pages leave with the old tab; every listed route with `keepPages`.
+ */
 export function workspaceTabRoutesOf<Route extends { readonly name: string }>(
   routes: readonly Route[],
-  platform: string,
+  keepPages = false,
 ) {
-  if (platform !== "ios") return workspaceRoutesOf(routes);
-  return workspaceRoutesOf(routes, (name) => presentedRoutes.has(name));
+  return workspaceRoutesOf(
+    routes,
+    keepPages ? isWorkspaceOverlayRoute : (name) => presentedRoutes.has(name),
+  );
 }

@@ -13,7 +13,7 @@ import {
   type FleetEnvironmentInput,
   fleetEnvironmentNodeId,
   fleetStacks,
-} from "./environmentsMap.logic";
+} from "@supaterm/client-runtime/environments-map";
 
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 vi.mock(import("../../state/environments"), async (original) => ({

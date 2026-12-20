@@ -118,7 +118,7 @@ const detail: PullRequestDetailView = {
   },
 };
 
-const tab = (value = detail, revealUrl?: string) => (
+const tab = (value = detail, revealUrl?: string, activityPending = false) => (
   <PullRequestSummaryTab
     scrollerRef={() => {}}
     revealUrl={revealUrl}
@@ -127,7 +127,7 @@ const tab = (value = detail, revealUrl?: string) => (
     reference={value}
     detail={value}
     observedAt={value.observedAt}
-    activityPending={false}
+    activityPending={activityPending}
     activityError={null}
     onRefresh={() => {}}
   />
@@ -237,4 +237,15 @@ it("keeps a comment draft through a failed save when another comment's edit is c
   await act(async () => failSave());
   await expect.element(editor).toBeEnabled();
   await expect.element(editor).toHaveValue("Unsaved comment");
+});
+
+it("shows placeholders, not zero reviewers and comments, until activity loads", async () => {
+  setup();
+  await using screen = await renderUi(tab(detail, undefined, true));
+  expect(screen.container.innerText).toContain("Comments (…)");
+  expect(screen.container.innerText).not.toContain("None");
+
+  await screen.rerender(tab(detail));
+  expect(screen.container.innerText).toContain("Comments (0)");
+  expect(screen.container.innerText).toContain("None");
 });

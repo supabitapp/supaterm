@@ -434,6 +434,45 @@ const fixture = Effect.fn("fixture")(function* (
 });
 
 describe("device setup consent", () => {
+  it.effect("stops helpers started before the settings notification arrives", () =>
+    Effect.gen(function* () {
+      const { service, settings, starts, agentStops } = yield* fixture();
+      yield* settings.updateSettings({ enableDeviceSupport: true });
+      yield* service.readiness();
+      yield* service.configure({ enabled: false });
+      expect(starts).toEqual(["start", "stop"]);
+
+      yield* service.configure({ enabled: true });
+      yield* settings.updateSettings({ enableAgentDeviceAccess: true });
+      expect(yield* service.agentReadinessIfSupported()).not.toBeNull();
+      yield* service.configure({ agentAccessEnabled: false });
+      expect(agentStops).toEqual(["stop"]);
+    }),
+  );
+
+  it.effect("applies direct settings changes to the running service", () =>
+    Effect.gen(function* () {
+      const { service, settings, starts, agentStops } = yield* fixture();
+      yield* settings.updateSettings({
+        enableDeviceSupport: true,
+        enableAgentDeviceAccess: true,
+        deviceOnboardingCompleted: true,
+      });
+      const enabled = yield* service.list;
+      expect(enabled.agentAccessEnabled).toBe(true);
+      expect(enabled.onboardingCompleted).toBe(true);
+      yield* settings.updateSettings({ enableAgentDeviceAccess: false });
+      expect((yield* service.list).agentAccessEnabled).toBe(false);
+      expect(agentStops).toEqual(["stop"]);
+      yield* settings.updateSettings({ enableDeviceSupport: false });
+      expect(yield* service.list).toMatchObject({
+        hostStatus: "disabled",
+        devices: [],
+        sessions: [],
+      });
+      expect(starts.at(-1)).toBe("stop");
+    }),
+  );
   it.effect("listing and provider startup do not start helpers before consent", () =>
     Effect.gen(function* () {
       const { service, starts, requests } = yield* fixture();
@@ -628,7 +667,7 @@ describe("device setup consent", () => {
       const { service, agentStarts, agentStops, settings } = yield* fixture();
       yield* service.configure({ enabled: true, agentAccessEnabled: false });
       expect(agentStarts).toEqual([]);
-      expect(agentStops).toEqual(["stop"]);
+      expect(agentStops).toEqual([]);
       expect(yield* service.agentReadinessIfSupported()).toBeNull();
 
       yield* service.configure({ agentAccessEnabled: true });
@@ -637,7 +676,7 @@ describe("device setup consent", () => {
       expect((yield* service.state).agentAccessEnabled).toBe(true);
 
       yield* service.configure({ agentAccessEnabled: false, onboardingCompleted: true });
-      expect(agentStops).toEqual(["stop", "stop"]);
+      expect(agentStops).toEqual(["stop"]);
       expect((yield* settings.getSettings).enableDeviceSupport).toBe(true);
       expect((yield* service.state).agentAccessEnabled).toBe(false);
       expect((yield* service.state).onboardingCompleted).toBe(true);

@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly requiresToolApprovals?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
+  readonly keybindingCommand?: KeybindingCommand;
   readonly requiresThreadAutoMarkDone?: boolean;
 }
 
@@ -202,6 +203,7 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     id: keybindingSearchAnchorId(command),
     title: commandLabel(command, untranslated),
     to: "/settings/keybindings" as const,
+    keybindingCommand: command,
     searchTerms: [command, ...commandSearchTerms(command), ...defaultKeys],
     secondary: true,
   };
@@ -232,6 +234,9 @@ function sourceControlHostSearchItems(
           credentials
             ? msg`${{ names }} ${{ cli: credentials.cliName }} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
             : msg`${{ names }} ${{ fields: Object.keys(definition.settings.fields).join(" ") }} token credentials sign in`,
+          ...(credentials?.accountRules
+            ? ["owner organization org work company per repository"]
+            : []),
         ],
         environmentOnly: true,
         scope: "environment-defaults" as const,
@@ -444,6 +449,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
+    id: "shared-panel-width",
+    title: msg("Shared panel width"),
+    to: "/settings/appearance",
+    searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",
@@ -588,6 +599,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Group color background"),
     to: "/settings/labs",
     searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
+  },
+  {
+    id: "broadcast-mode",
+    title: msg("Broadcast mode"),
+    to: "/settings/labs",
+    searchTerms: [msg("streaming screen sharing privacy secrets")],
   },
   {
     id: "thread-popout-windows",

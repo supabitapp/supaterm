@@ -310,9 +310,13 @@ describe("DesktopBackendConfiguration", () => {
                   { name: "Debian", isDefault: false, version: 2 },
                   { name: "Ubuntu", isDefault: true, version: 2 },
                 ],
-                windowsToWslPath: (distro) => {
+                windowsToWslPath: (distro, filename) => {
                   observedDistros.push(distro);
-                  return Option.some("/repo");
+                  return Option.some(
+                    filename.endsWith("client-settings.json")
+                      ? "/mnt/c/user/client-settings.json"
+                      : "/repo",
+                  );
                 },
                 ensureNodePty: (distro) => {
                   observedDistros.push(distro);
@@ -342,7 +346,8 @@ describe("DesktopBackendConfiguration", () => {
 
       assert.equal(config.runningDistro, "Ubuntu");
       assert.deepEqual(config.args.slice(0, 5), ["-d", "Ubuntu", "--cd", "~", "--exec"]);
-      assert.deepEqual(observedDistros, ["Ubuntu", "Ubuntu", "Ubuntu"]);
+      assert.equal(config.bootstrap.desktopClientSettingsPath, "/mnt/c/user/client-settings.json");
+      assert.deepEqual(observedDistros, ["Ubuntu", "Ubuntu", "Ubuntu", "Ubuntu"]);
       assert.isTrue(Option.isNone(config.preflightFailure));
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
@@ -508,6 +513,33 @@ describe("DesktopBackendConfiguration", () => {
           assert.include(config.args, `${mountedAppRoot}/apps/server/dist/bin.mjs`);
           assert.isUndefined(config.wslRuntimeId);
           assert.isTrue(Option.isNone(config.preflightFailure));
+        }),
+    );
+  });
+
+  it.effect("resolveWsl runs no wsl.exe once WSL is uninstalled while Desktop is open", () => {
+    const wslLaunches: Array<string> = [];
+    return withPackagedWslHarness(
+      {
+        archiveHash: "c".repeat(64),
+        wsl: () => ({
+          recheckAvailability: () => false,
+          windowsToWslPath: () => {
+            wslLaunches.push("wslpath");
+            return Option.some("/mnt/c/app");
+          },
+          getDistroIp: () => {
+            wslLaunches.push("hostname -I");
+            return Option.some("172.27.0.99");
+          },
+        }),
+      },
+      () =>
+        Effect.gen(function* () {
+          const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
+          const config = yield* configuration.resolveWsl({ port: 5000, distro: null });
+          assert.isTrue(Option.isSome(config.preflightFailure));
+          assert.deepEqual(wslLaunches, []);
         }),
     );
   });

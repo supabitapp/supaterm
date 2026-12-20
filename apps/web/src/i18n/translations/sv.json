@@ -2821,6 +2821,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["”", ["name"], "” överskrider gränsen på ", ["size"], " för bilagor."],
+  "b4761d662bed1fc9": "Det går inte att forka från det senaste svaret.",
   "2cab5cc58b8bf952": "Versionerna av enhetsverktygen har inte kontrollerats.",
   "faf9a54c3da0cfa0": "Enhetshubb",
   "dd60f32ec278b01d": "Agentverktyg",
@@ -3544,11 +3545,19 @@
   "9993eae2878cea04": "Komprimerar kontext",
   "652d49a870f94e28": ["Kontexten komprimerades ", ["before"], " → ", ["after"], " token"],
   "16c02d4e869171fd": "Kontexten komprimerades",
+  "5ef0f0c490befdec": ["Nekad · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stoppad · ", ["label"]],
+  "9853fc48123a72bc": ["Misslyckades · ", ["label"]],
   "72161971be7a78f6": "Kör kommando",
   "0ab0a23e9ef2d537": "Misslyckat kommando",
   "f1a5c9265c6696b0": "Avböjt kommando",
   "0e2fac3a29f00795": "Stoppat kommando",
   "88a050751d858e0e": "Körde kommando",
+  "07376fb60aafbb40": ["Nekad · ", ["path"]],
+  "fab434b13ad60559": ["Stoppad · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Kunde inte skapa ", ["label"]],
+  "ff98175d9ea0ed3b": ["Kunde inte redigera ", ["label"]],
+  "2c35be7a859941f0": ["Skapar ", ["label"]],
   "a1a79fefdf05a9ab": [
     [
       "count",
@@ -3701,7 +3710,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " och ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " och ", ["last"]],
   "645318050ff9cf71": "Tanke",
   "fa44b4c161a9e427": ["Tanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -5538,6 +5546,11 @@
   "adc1435d48c7bf60": "Rendera en HTML-sida",
   "badd5d18a9ce67c5": "Skicka ett meddelande",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "Färgen för ”",
+    ["role"],
+    "” måste vara en literal CSS-färg, till exempel oklch(0.62 0.2 280)."
+  ],
   "c6fd2848c9e031cd": ["Licensposten ", ["number"], " är inget objekt."],
   "2b05c9878fcc5d2a": ["Licensposten ", ["number"], " har en ogiltig form."],
   "16cb762620e33d30": "Manifestet för öppen källkodslicenser har ett format som inte stöds.",
@@ -5708,8 +5721,18 @@
   "2d4b659296aa63ad": "Tilläggsmanifest",
   "f6984f01415c7949": "Open VSX returnerade oläsbar temainformation.",
   "97bc0c1adce990b6": "Temainformation från Open VSX är inte tillgänglig just nu.",
+  "b1af34ecfb358375": [["description"], " är inte giltig JSON."],
   "d7c1bbca6cd628f4": "Temasökvägen är inte en säker relativ paketsökväg.",
   "ce1beeedeb1b46a6": "Temasökvägen går utanför tilläggspaketet.",
+  "9c16b6c4dda2ddbd": "Tilläggspaketet har ingen ZIP-katalog.",
+  "8960d0b3fbb841c4": "Tilläggspaketet har en ogiltig ZIP-katalog.",
+  "037fb626ffb2a749": "Tilläggspaketet har för många filer.",
+  "71a445a24349db4f": "Tilläggspaketet har ZIP64-metadata som inte stöds.",
+  "470973131e369710": "Tilläggspaketet packas upp till mer än den säkra importgränsen.",
+  "d433b9cbdfdd059a": "Tilläggspaketet har ett osäkert komprimeringsförhållande.",
+  "1c56b4b9364b22d4": [["description"], " saknas i tilläggspaketet."],
+  "95745db4630ee73f": [["description"], " har oläsbar storleksmetadata."],
+  "9d8ceefbe758be27": [["description"], " är för stor."],
   "331d927b0401fd43": "Temainkluderingarna är för djupt nästlade.",
   "a9fea5530c531a91": "Temainkluderingarna innehåller en cykel.",
   "fecee82bdd64ccc9": "Tillägget refererar till för många temafiler.",
@@ -5723,6 +5746,7 @@
   "0e3160abf579fbe3": "Kontrollsummesvaret från Open VSX är ogiltigt.",
   "d714ff16813afa89": "Open VSX-temat har en ogiltig kontrollsumma.",
   "5567f39cde88160b": "Open VSX-temat klarade inte integritetskontrollen.",
+  "4d514e1225a5edba": "Open VSX-tilläggspaketet kunde inte öppnas.",
   "fa5e7cd6b78fa81f": "Tilläggspaketet matchar inte det valda Open VSX-temat.",
   "db8f903a7fe7f4bc": "Tilläggspaketet matchar inte sin angivna licens.",
   "1e04834c2ea257b5": "Ett eller flera färgteman i tillägget kunde inte importeras säkert.",
@@ -5849,13 +5873,25 @@
   "394d2bba8dd9a14b": "Temasamlingen är ogiltig.",
   "f37e463f2a53cc01": "Dina installerade teman ändrades medan paketet laddades ned. Försök igen.",
   "d5dfb268e502f3b3": "Temafärger måste vara objekt.",
+  "dd60a46ac888eaea": ["”", ["role"], "” är inte en färgroll som stöds i teman."],
   "8a864eb35972718e": "Lägg till minst en färgroll i temafilen.",
+  "e2d0451ba6d5d4b9": ["Temats ”", ["name"], "” måste vara en literal CSS-färg."],
   "3dd8c94d9649c4fd": "Temafiler måste innehålla ett JSON-objekt.",
+  "707881616f159f66": [
+    "Den här temafilen använder en version som inte stöds. Förväntade ",
+    ["version"],
+    "."
+  ],
   "5b6419104919e4c6": "Temafiler behöver ett namn (högst 48 tecken).",
+  "fca3d4d32e9d71cf": "Temafiler behöver utseendet ”light” eller ”dark”.",
   "5333882d6c788a59": "Temafiler behöver ett colors-objekt.",
   "0e8dde6012141c76": "Tema-id:n får bara innehålla gemener, siffror och bindestreck.",
+  "3d51a008799623ef": ["Tema-id:t ”", ["id"], "” är reserverat."],
   "1b5616c4e07395de": "Temasamlingar behöver ett giltigt id och en giltig etikett.",
+  "ba7d611583efec3f": ["Tema-CSS måste vara text på högst ", ["max"], " tecken."],
   "2824b01c94cdc642": "Temavarianter måste vara ett objekt.",
+  "cae547f9f04e2b93": "Temavarianter får bara heta ”light” eller ”dark”.",
+  "52655ea85f8fb5ab": ["Temavarianter får inte upprepa basutseendet ”", ["appearance"], "”."],
   "353b3edce762f5cc": "Av",
   "6218c3fb8624cbcd": "Bara aviseringar",
   "763ad513af5fa9d2": "Bara ljud",
@@ -5884,6 +5920,7 @@
   "2c71b812ba3d3492": "Versionerna matchar inte. Försök synka klienten och servern till samma Supaterm-version.",
   "5a9071da109c45cb": "Temafilen är inte giltig JSON.",
   "891e0ec4c7b45484": "VS Code-tema",
+  "a7bcc4ed3e4e3383": "VS Code-temat har ingen ”editor.background”-färg, så det finns inget att bygga en palett från.",
   "d8c6ecae71665200": "Det här projektet förbereder worktrees med ett eget kommando, som ingen har godkänt som det är skrivet nu. Den här anslutningen kan inte godkänna det: godkänn det från en klient som får använda terminalen.",
   "10daa080e8af2b4c": "Det gick inte att godkänna layoutkommandot för worktrees.",
   "97b85134b9d73306": "Responsiv",
@@ -6924,6 +6961,7 @@
   "f1f3d81d2a97f0ed": "Initierar...",
   "463a465f7da99e88": "Initiera Git",
   "f138b297bd462725": "Alternativ för Git-åtgärder",
+  "2f138fe15b316411": "Läser in summor",
   "52a49c91029053f0": "Mapp",
   "49ab62abc64e7594": "Standardgren",
   "105f99a4e5b6c362": "Filer",
@@ -9117,6 +9155,8 @@
   "fd3d28e560342291": "Väntar",
   "d1def98deabfd57e": "Körs",
   "400a3b16d52edf6a": "Öppna",
+  "f375755981ab2e2b": "Åtgärda dubbla nyckelnamn innan du skickar.",
+  "32137d14e14a2f21": "Skydda eller ta bort väntande nycklar innan du skickar.",
   "8178a60ae9696668": "Uppdatera servern för att skicka filer med svar på frågor",
   "ed9c6eb7c5321dcf": "Bifoga den avbrutna filen igen eller ta bort den",
   "9c1fd8d1616cfe23": "Bifoga de avbrutna filerna igen eller ta bort dem",
@@ -9135,6 +9175,8 @@
   "bbe74fb72b580e54": "Det gick inte att lägga till mappen",
   "3d8f1885a3a44cc6": "Mappar kan bara refereras på en server som körs på den här datorn",
   "06b27eebdd3f33be": "Kunde inte öppna mappväljaren",
+  "107939c6a1f8b95e": "Du måste göra ett val. Granska de inklistrade nycklarna i utkastet när du har svarat.",
+  "ceb38970ff933095": "Det gick inte att skydda alla nycklar. Försök igen.",
   "e09777ac514010b6": "Läser in trådkontext…",
   "479375e8d537cea3": [
     [
@@ -9167,6 +9209,8 @@
   "5ab6871c01dee1db": "Skriv ditt eget svar eller lämna tomt för att använda det valda alternativet",
   "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
+  "6f4555929091e289": "Skydda nyckel",
+  "c26bcadea290b1d5": ["Skydda alla (", ["count"], ")"],
   "cd4d7b3556bc9fdf": "Den inklistrade bilden har inte kopierats klart. Klistra in igen om en stund.",
   "3a630343c380cc91": "Terminalutdata kan inte läggas till i ett svar på en fråga.",
   "f18898795b277134": "Svara på eller stäng frågan först och lägg sedan till det i chatten.",
@@ -9773,28 +9817,9 @@
   "70267e0b78c1df51": "Skicka ett meddelande för att starta konversationen.",
   "c0d48615f949d20c": "Läser in tidigare aktivitet…",
   "1382fb890bd09119": "Försök läsa in tidigare aktivitet igen",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " token"
-  ],
-  "1ef62b9636671aea": [
-    "Kontexten komprimerades ",
+  "34cd7ecdba15034c": "Kontexten komprimerades",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -9807,7 +9832,7 @@
       "i": 3,
       "v": "v"
     },
-    " token"
+    " token)"
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
   "a060187e70ab99ff": "Ny modell",
@@ -9899,6 +9924,7 @@
   "be4b06cff597f678": "Växla högerpanel, en enhet körs",
   "38e8614f6df6aa4e": "Återställ panelens storlek",
   "c49793ad30124210": "Maximera panelen",
+  "e899a947a2091ee6": "Nyckelnamn",
   "c13eacff748c818e": "Lossa meddelande",
   "e7f022b49476cf3f": "Fäst meddelande",
   "611f108bef62e01b": [
@@ -10022,6 +10048,11 @@
   "e3426df9c51dfdb9": "Kör",
   "05d9e1b5134052c8": "Rulla till slutet",
   "d11234c744676a1e": ["Visa ", ["label"]],
+  "fe7cbb7c366db384": "Hela nyckeln visas i utkastet och i chatthistoriken om du skickar det.",
+  "0754bbb9be3c7dbc": "Klistra in som den är",
+  "9b20df3e21a3d401": "Byt namn",
+  "8cbef9d49220e19b": "Dubblett av nyckelnamn",
+  "8322e484448eb9c1": "Ersätt befintlig",
   "653405e4ed498d9f": "Skicka",
   "a45eb2b93ef43033": "Kunde inte uppgradera sidochatten",
   "a35ead4a249eb413": "Kunde inte ta bort sidochatten",
@@ -10196,7 +10227,6 @@
   "8c4d63afc3ec27fc": "Ont om diskutrymme",
   "6db1a671fe0d556c": "Datorns belastning",
   "a249c54a2e2de3b4": "Processor",
-  "83957709a2df5485": ["Datorn är överbelastad · ", ["cpus"]],
   "9086c514bf648d6b": [
     [
       "count",
@@ -10213,6 +10243,9 @@
   "6778478234b4ac79": ["Ont om minne · ", ["available"], " tillgängligt"],
   "b4d3e3d43fd03323": "Disk",
   "41301931ddd142c7": [["used"], " av ", ["total"], " använt, ", ["free"], " ledigt"],
+  "1e8399e4f616e26d": "Disk-I/O",
+  "e8b1eff0331c7115": "Lång väntetid",
+  "4c87b38125336ea7": "Förhöjd väntetid",
   "8ab1235557b08956": "Välj vad som ska visas",
   "3a251910fef3daf5": [
     [
@@ -10477,6 +10510,7 @@
   "be370e07948a1bd6": ["Öppna på ", ["machine"]],
   "8b89c0dbe806dc05": ["Det gick inte att flytta till ", ["machine"]],
   "54aa046892677e0e": "Försök igen",
+  "c0e9fd86385c81bd": "Ta bort inklistrade nycklar från utkastet innan du flyttar tråden.",
   "ad21c43bec138cbf": ["Det gick inte att flytta tråden till ", ["machine"]],
   "eb1ec0903b8ed338": "Den här datorn har inga länkade datorer.",
   "36b67972144524cb": "Länka en i Inställningar",
@@ -10836,6 +10870,7 @@
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Ultrasnabbt läge på",
   "79c3a186139f8c86": "Snabbläge på",
+  "08e4f118ba567126": "Väntar på ett nytt försök",
   "46119b67f9a0235a": ["Återupptas ", ["time"]],
   "d476966d0432c477": ["Återställdes ", ["time"]],
   "48ccf4190b671dc7": ["Återställs ", ["time"]],
@@ -11059,6 +11094,8 @@
   "8adb8d5bf0dd8021": "Datorns belastning",
   "65ffeb57c792abf4": "Härkomst och sidochattar",
   "be81ceabbb653b72": ["Redigerar ", ["label"]],
+  "0f8f5455c3cd666f": ["Skapade ", ["label"]],
+  "e33b2780c2056117": ["Redigerade ", ["label"]],
   "42f51f3ddf0d05fa": ["Söker på webben efter ", ["label"]],
   "d5e49858274cf431": ["Söker efter ", ["label"]],
   "d68b45e475008816": [["text"], " Mer i tråden."],
@@ -11168,8 +11205,8 @@
   "9b9e4718603d7ee4": "Byt svarsmodell för den här tråden",
   "7622fc5f36567f48": "Ställ en sidofråga i en ny sidochatt",
   "fc03ea4f0b8998b7": "Samma som /side",
+  "18617c48ad63b6fb": "Forka från det senaste svaret",
   "cdba0f49a3696806": "Starta en ny session; tidigare meddelanden förblir synliga",
-  "84d382c2292111f3": "Forka den här tråden till en ny",
   "5b64e8bec77304dd": "Kör leverantörskommando",
   "574819fc38a37ad1": "Kör leverantörsfärdighet",
   "aa0675d23935cd93": "Pull requests är inte tillgängliga för det här projektet.",
@@ -11233,6 +11270,7 @@
   "989a6088ad746efc": "Webbläsarens lagring avvisade raderingen, så prompten kan dyka upp igen efter en omladdning.",
   "a34def4c3f125e31": ["Skickade ", ["sentCount"], " av ", ["total"], " undanlagda promptar"],
   "10e1d413e083b6cf": "Resten ligger kvar bland de undanlagda.",
+  "fca93266dde179b4": "Skydda eller ta bort väntande nycklar innan du lägger undan utkastet.",
   "b345a9b725d6628f": "Lägg undan igen när dess etikett har lästs in.",
   "eb62502ae9bd9efb": "Komprimerar fortfarande en inklistrad bild.",
   "007822d7fd32df98": "Lägg undan igen när komprimeringen är klar.",
@@ -11847,6 +11885,7 @@
   "56d3f4a265db57b9": "Uppdaterar…",
   "17b6d4a362afabc4": "Uppdatera filer",
   "3e7ac644de5ef747": "Sök filer",
+  "fa7de5b27d4622aa": "Öppna i ny flik",
   "c505637f45050dc1": "Öppna förhandsvisning",
   "9b06e8601b5b3727": "Kopiera omnämnande",
   "b0e67819483ba238": "Det gick inte att kopiera omnämnandet",
@@ -12168,6 +12207,7 @@
   "6040bfe66c32b5d2": "Frågan mot arbetsytan misslyckades.",
   "ba30c99f384b47e2": ["'", ["path"], "' finns inte."],
   "889dc706634b035f": "Det gick inte att läsa in mappen.",
+  "fd0322cdd77dacec": "Förbereder filnedladdning…",
   "5b1c5de444b1e917": "Det gick inte att ladda ned filen",
   "bbb158c9f8808458": "Kommentaren kunde inte publiceras",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
@@ -12293,6 +12333,7 @@
   "b09ad1ea73a1d76c": "Nyaste",
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
   "d1e2a4e443e39c86": "Välj ett ärende först",
+  "8077d6efcae6cf94": "Läser in ärenden",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -12822,7 +12863,6 @@
   "fd70fd2901ce4695": "Bifoga i chatten",
   "f5c8b08a9b00899b": "Det gick inte att kopiera skärmbildens sökväg",
   "a46a40ee11ab130e": "Det gick inte att kopiera inspelningens sökväg",
-  "b0f0eb1ac68d5dc8": "Urklipps-API:t är inte tillgängligt.",
   "18e5707fbb0bbd10": "Det gick inte att kopiera skärmbilden",
   "409b7b3fddc75973": "Det gick inte att stoppa inspelningen",
   "cb25da6e6a0ee47f": "Det gick inte att starta inspelningen",
@@ -13066,6 +13106,12 @@
       }
     }
   ],
+  "8ee720af9d54a762": "Förhandsvisning saknas",
+  "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
+  "8a1f9bbe21d7c3c8": "Föregående",
+  "5eb8c8980296dbfb": "Nästa",
+  "c317fa79a76d4963": "Källkod",
+  "552a619e54d5a384": "Inga artefakter för den här versionen",
   "92bb23bf0e906311": ["Den här grenen är inaktuell jämfört med ", ["baseBranch"], "."],
   "03183bdbc98d63e5": [
     [
@@ -13560,6 +13606,7 @@
   "024ec064a9f0b185": "Guide",
   "74e3163daa24f352": "Tidslinje",
   "260d3f90ee2189e8": "Kod",
+  "fbbc0fcfaa7c13a2": "Artefakter",
   "2b93a48530141456": "Kunde inte kopiera utcheckningskommandot",
   "3024842038c65a19": [
     "Urklipps-API:t är inte tillgängligt vid kopiering av referensen till ",
@@ -15150,6 +15197,9 @@
   "3a33b12eaf43c6a3": "Gäller menyer, dialogrutor och inmatningsfältet.",
   "90ecb89daa5f71d0": "glasets opacitet",
   "0652b727552bc684": "Glasopacitet",
+  "b782e83d7a9d58a7": "Använd samma bredd för högerpanelen i varje tråd. När avstängt behåller varje tråd sin egen bredd.",
+  "59f0dc83e2209280": "gemensam panelbredd",
+  "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd",
   "8f2a223f35e15370": "chattbredd",
   "32c32aa9d218981f": "Chattbredd",
   "178bafafeb9d19bb": "Bekväm (standard)",
@@ -15533,6 +15583,25 @@
     "En annan supaterm i ",
     ["path"],
     " körs först i en ny terminal. Ta bort den för att använda Supaterms."
+  ],
+  "16c9c6d310538974": [
+    "Kör Supaterms CLI som `supaterm` från valfri terminal i WSL (",
+    ["distro"],
+    ")."
+  ],
+  "985671631c3dd1db": [
+    "Installerad i WSL (",
+    ["distro"],
+    ") i ",
+    ["path"],
+    ". Öppna en ny WSL-terminal för att använda den."
+  ],
+  "8575d5a262e13edc": [
+    "Installerad i WSL (",
+    ["distro"],
+    ") i ",
+    ["path"],
+    ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `supaterm`."
   ],
   "e83c0fa65e9c878f": "Kör Supaterms CLI som `supaterm` från valfri terminal.",
   "497204e7b2dfae2d": ["Installerad i ", ["path"], ". Öppna en ny terminal för att använda den."],
@@ -16789,8 +16858,6 @@
   "489a884a95a62511": "Konversation: rulla uppåt",
   "68e58a38f1c08d4a": "Konversation: rulla nedåt",
   "3ebd97fc74e10289": "Konversation: rulla till slutet",
-  "41a5de6d7528fb54": "Konversation: föregående omgång",
-  "ffdee54de5b9d87b": "Konversation: nästa omgång",
   "8d71d280ab32e12a": "Redigerare: öppna favorit",
   "7966c09e415a4f70": "Modellväljare: växla",
   "3f1877579ffd92cf": "Modellväljare: föregående leverantör",
@@ -16868,6 +16935,7 @@
   "7654e172ff3b2511": "Det gick inte att ta bort kortkommandot",
   "f8c163a469780599": "Kortkommandot togs inte bort.",
   "0d1271defa812dae": "Öppna keybindings.json",
+  "7baeba88b961ec4c": "Inställning för hela miljön. Välj Alla projekt för att ändra den.",
   "ba861fd9cbf4595e": "Anslut en miljö för att ändra kortkommandon.",
   "d2579ef5c9a5da83": "Den här anslutningen kan visa kortkommandon men inte ändra dem.",
   "c1997c9f49f13a31": "Supaterm känner inte igen det här villkoret än. Det kan ändå sparas, men det kanske inte matchar om inte körmiljön tillhandahåller det.",
@@ -16877,7 +16945,6 @@
   "d188aae2ef2f1815": "Inget kortkommando tilldelat. Klicka på Ej tilldelat för att ange ett.",
   "d3866ead082d14e5": "Lägg till kortkommando",
   "e56a8d51219efaa0": "Inga kortkommandon matchar sökningen.",
-  "efeecf1a7af9dd5a": "Inga experimentella funktioner är tillgängliga här.",
   "9d32746c0e493ffb": "Beta",
   "f033c7b30f841d28": "Gruppera trådar i sidofältet över projekt och datorer. Högerklicka på en tråd och välj Lägg till i grupp eller Flytta till grupp; förgreningar och trådar som agenter startar läggs till automatiskt. Agenter på aktiverade datorer kan visa och redigera grupper. Om du stänger av det döljs grupperna utan att tas bort.",
   "2f50aa20dc2b1bf0": "Trådgrupper",
@@ -18108,6 +18175,7 @@
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "d5110e041bd41b25": "Snooze-alternativ",
   "ce4c1599719b5fd0": "Radbrytning",
+  "1774ab1bf4f8947d": "Delad panelbredd",
   "5b0e2687bc15a535": "Sidofältets trådrader",
   "fb920656e7f3dc28": "Fäll ihop diff-filer",
   "705185649eb930eb": "Blankstegsändringar i diffar",
@@ -18445,7 +18513,26 @@
   "ca77d995e6f1d5a0": ["Använd ", ["label"], " på ", ["host"]],
   "c8725cc6e6144255": [["label"], "-konto för ", ["host"]],
   "988c50e4064bcff2": ["Konto ", ["number"]],
+  "aaa9c9ba42349d8f": ["Ta bort åsidosättning för ", ["name"]],
   "c1645a1ac3027f29": [["cli"], " rapporterar den här inloggningen som ogiltig."],
+  "ecc1823f3b7b99dc": [["label"], "-konto för ", ["owner"], " på ", ["host"]],
+  "371d90deafc56de4": [["label"], "-konto för ", ["repository"], " på ", ["host"]],
+  "d4e2e7e2e99a84aa": "En sparad token har företräde framför kontot som valts här.",
+  "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
+  "54603e12d94d2b7d": [["label"], "-konto · ", ["environment"]],
+  "d9d03bb9f1e156ab": [["label"], "-konto"],
+  "3835b3c7433ed636": [
+    ["variable"],
+    " är satt på servern, så den åsidosätter det här valet tills den tas bort."
+  ],
+  "639231705b9eebf8": "Den valda inloggningen är inte längre inloggad, så standardkontot används.",
+  "cdea84304882e4b6": [
+    "Inloggningen som pull requests i ",
+    ["repository"],
+    " läses och skrivs som. Standard följer ägaren ",
+    ["owner"],
+    " i inställningarna för versionshantering."
+  ],
   "b3951900097e0820": [
     "Logga in med",
     " ",
@@ -18488,6 +18575,20 @@
     "-konto"
   ],
   "9e8b725de0072098": "Inloggad som",
+  "a53fb5c2c4ea1862": "Standardkonto",
+  "ecb9684abcb07322": [
+    "Aktivt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-konto (",
+    {
+      "t": "RedactedLogin",
+      "i": 2
+    },
+    ")"
+  ],
   "a39c8877c3a33fbc": [
     "Den valda inloggningen är inte längre inloggad, så den aktiva ",
     {
@@ -18506,6 +18607,8 @@
       "v": "v"
     }
   ],
+  "db7510b9fd01d062": "Åsidosättningar",
+  "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
   "745025392ac984d3": [
     {
       "i": 1,
@@ -18513,6 +18616,7 @@
     },
     " är angiven på servern, så den åsidosätter kontot som valts här tills den tas bort."
   ],
+  "4e1b110c75783939": "Ta bort åsidosättning",
   "da8d7ae9e8a04333": ["Ta bort de sparade inställningarna för ", ["host"]],
   "7811ca07c9c61a1d": [
     "Klicka igen för att ta bort de sparade inställningarna och autentiseringsuppgifterna för ",
@@ -18859,6 +18963,26 @@
     "."
   ],
   "44b60fcd0e8fdf12": "Den här anslutningen saknar behörighet att ändra inställningar i den valda miljön.",
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
+  "affaa9baf4210546": "Standard",
+  "9074ac3bf0bf490a": [
+    "Den här inloggningen är inte längre inloggad, så ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " använder standardkontot."
+  ],
+  "1c62629150f90c20": "Alla repon som ägaren har",
+  "d474542c17ada902": "Lägg till åsidosättning",
+  "8c55d525001ecbb6": "Ägare av repon",
   "cf24fc99165c6b36": "Ange en HTTP- eller HTTPS-slutpunkt, eller lämna tomt för att inaktivera export.",
   "87fb0a5eaba4f3c3": ["Körs: ", ["url"]],
   "e5de18ea241cee1e": "Körning: inaktiverad",
@@ -19513,6 +19637,7 @@
   "1e665270ce85b8a5": "Starta från fjärrgrenen",
   "862a25e719995005": "nya worktrees senaste matchande fjärrgren lokal",
   "06fc34ffaa476b64": "avisering ljud varning slutförd indata godkännande skrivbord",
+  "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
   "e53926e46882fb86": "avisering toast popup slutförd indata godkännande fel",
   "91e5a5c66217e7d0": "utdata token stycke buffrad vänta omgång äldre",
   "97159b8f9c3349a4": "användning kvot hastighetsbegränsning återställning återhämta fortsätt",
@@ -19806,10 +19931,13 @@
   "c153f5c952ec25fd": [["count"], " datorer behöver uppmärksamhet"],
   "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
   "a7bebb258ce00a08": [["count"], " datorer har nästan slut på diskutrymme"],
+  "5941295d99a5750d": ["Väntan på disk-I/O på ", ["count"], " datorer"],
   "363c45212a7c270b": [["count"], " datorer är överbelastade"],
   "a5f1381358ff85c4": "Ont om minne",
   "17cd422cc04c96ad": [["name"], " har ont om minne"],
   "ac73cf5a2fe2e009": [["name"], " har nästan slut på diskutrymme"],
+  "761dcc4ab9495a43": "Väntan på disk-I/O",
+  "7a223883fd320bba": ["Väntan på disk-I/O på ", ["name"]],
   "d931ea4a823c5243": "Datorn är överbelastad",
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
@@ -19818,6 +19946,8 @@
     ["free"],
     " kvar där Supaterm sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
+  "a2ef71d438eccb33": "Vissa uppgifter väntar på en ledig processor.",
+  "17fa2f20e4ca5c3f": "Vissa uppgifter väntar på att läsning eller skrivning till disken ska bli klar.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -19869,7 +19999,6 @@
   ],
   "c6359c3c0c9926f9": "Alternativ för trådlistan, offlinemiljöer dolda",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
-  "37028d8d79cc5843": "Alla",
   "30839878c6d4d317": "Gruppering",
   "065cf8a8574e9095": "Dölj offlinemiljöer",
   "1e873c0ae926ec7a": [
@@ -19994,7 +20123,6 @@
   "5d4ce58a69bafd3b": "laddar ned",
   "2aed9f73e41e16ca": ["laddar ned ", ["percent"], " %"],
   "fe1fbe68bd6d5208": "startar om efter servrarna",
-  "04dd1fa45204195c": [["seconds"], " s"],
   "d6a3ce01f1a7330f": "Den här appen",
   "013b586a2034d312": "Starta om för att uppdatera",
   "bf51e139bf7b5f36": "Kunde inte ladda ned uppdateringen",
@@ -21047,7 +21175,10 @@
   "ce5ca2a15e248983": "Senaste trådar: föregående",
   "ce10c93218c1a0df": "Tonar en trådgrupp och dess trådar med gruppikonens färg.",
   "76d55f86413808ad": "Gruppfärg som bakgrund",
+  "45b09710cf223ed7": "Dölj identifierade e-postadresser, IP-adresser och API-nycklar på skärmen. Vissa uppgifter kan fortfarande synas. Text som skickas och kopieras förblir oförändrad.",
   "0fe6e693462795bc": "beta trådgrupp ton färg bakgrund markering sidofält tint colour background",
+  "a81738c75c1f0847": "Sändningsläge",
+  "2b918a120ee107fa": "strömning skärmdelning integritet hemligheter",
   "6a1b4100eb1d93cb": "Når alla repon som ditt Atlassian-konto kan nå.",
   "f747f15315fb3022": "Skapa en API-token",
   "43ce31475247915b": "Uppdatera leverantörs-CLI:er automatiskt",
@@ -21070,5 +21201,30 @@
   "8e13d7c081a05ceb": "Redigera grupp",
   "4ee6b4e9f9d6e111": "Ändra gruppens namn, ikon och färg.",
   "6e2bc642c17e5d14": "Ta bort ikon",
-  "69d1141bccec3edb": "Redigera grupp"
+  "69d1141bccec3edb": "Redigera grupp",
+  "b81f5fc9003057ee": "Tråd: föregående omgång",
+  "173fd40dfa216f55": "Tråd: nästa omgång",
+  "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
+  "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " av ", ["total"], " agent arbetar"],
+        "other": [["live"], " av ", ["total"], " agenter arbetar"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent klar"],
+        "other": [["count"], " agenter klara"]
+      }
+    ]
+  ]
 }

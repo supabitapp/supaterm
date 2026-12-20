@@ -77,6 +77,7 @@ export function PairingInvitationField({
       </label>
       <div className="flex items-center gap-2">
         <Input
+          data-broadcast-field
           id={id}
           ref={input}
           nativeInput

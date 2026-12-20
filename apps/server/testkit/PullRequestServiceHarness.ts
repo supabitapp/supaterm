@@ -61,6 +61,7 @@ export interface PullRequestServiceHarnessOptions {
 
 export interface PullRequestServiceHarness {
   readonly service: PullRequestService.PullRequestService["Service"];
+  readonly settings: ServerSettingsService.ServerSettingsService["Service"];
   readonly layer: Layer.Layer<PullRequestService.PullRequestService>;
   readonly projectService: ProjectService.ProjectService["Service"];
   readonly seedProject: (project: OrchestrationProjectShell) => Effect.Effect<void>;
@@ -346,6 +347,7 @@ export function makePullRequestServiceHarness(
 
     return {
       service,
+      settings: Context.get(context, ServerSettingsService.ServerSettingsService),
       layer: Layer.succeed(PullRequestService.PullRequestService, service),
       projectService,
       seedProject,

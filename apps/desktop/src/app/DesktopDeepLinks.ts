@@ -2,18 +2,20 @@ import * as NodeURL from "node:url";
 import { promptLinkAppPath } from "@supaterm/shared/promptLinks";
 import { readPairingAppLink } from "@supaterm/shared/remote";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
+import * as DesktopState from "./DesktopState.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
-import { isExecutableFileWithNode } from "@supaterm/shared/shell";
+import { isExecutableFileSync, isExecutableFileWithNode } from "@supaterm/shared/shell";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@supaterm/shared/codexAuthHandoff";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
@@ -47,6 +49,7 @@ export class DesktopDeepLinks extends Context.Service<
       | DesktopWebLinks.DesktopWebLinks
       | Scope.Scope
       | DesktopOpenEvents.DesktopOpenEvents
+      | DesktopState.DesktopState
     >;
   }
 >()("@supaterm/desktop/app/DesktopDeepLinks") {}
@@ -102,7 +105,7 @@ export const make = Effect.gen(function* () {
 
       let channelSwitchPromptOpen = false;
 
-      const promptChannelSwitch = (additionalData: unknown) => {
+      const incomingChannel = (additionalData: unknown) => {
         const incoming = decodeLaunchInstanceMetadata(additionalData);
         if (
           environment.isDevelopment ||
@@ -110,12 +113,18 @@ export const make = Effect.gen(function* () {
           incoming.value.stageLabel === stageLabel ||
           !environment.path.isAbsolute(incoming.value.execPath)
         )
-          return false;
+          return undefined;
+        return incoming.value;
+      };
+
+      const promptChannelSwitch = (additionalData: unknown) => {
+        const incoming = incomingChannel(additionalData);
+        if (!incoming) return false;
         if (channelSwitchPromptOpen) return true;
         channelSwitchPromptOpen = true;
-        const requestedApp = `${baseName} (${incoming.value.stageLabel ?? "Stable"})`;
+        const requestedApp = `${baseName} (${incoming.stageLabel ?? "Stable"})`;
         const runningApp = `${baseName} (${stageLabel ?? "Stable"})`;
-        const targetExecPath = incoming.value.execPath;
+        const targetExecPath = incoming.execPath;
         let switching = false;
         void runPromise(
           Effect.gen(function* () {
@@ -232,6 +241,8 @@ export const make = Effect.gen(function* () {
       }
       const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
       const openEvents = yield* DesktopOpenEvents.DesktopOpenEvents;
+      const { quitClosedWindows } = yield* DesktopState.DesktopState;
+      let relaunchAfterQuit = false;
       yield* openEvents.subscribe((event) => {
         if (event.type === "url") {
           if (
@@ -248,6 +259,17 @@ export const make = Effect.gen(function* () {
           return;
         }
         if (event.argv.includes("--supaterm-dev-supervised")) return;
+        if (Ref.getUnsafe(quitClosedWindows)) {
+          if (relaunchAfterQuit) return;
+          relaunchAfterQuit = true;
+          const target = incomingChannel(event.additionalData);
+          const executable =
+            target && isExecutableFileSync(target.execPath) ? target.execPath : execPath;
+          Effect.runSyncWith(context)(
+            electronApp.relaunch({ execPath: executable, args: event.argv.slice(1) }),
+          );
+          return;
+        }
         if (
           event.argv.some(
             (value) =>

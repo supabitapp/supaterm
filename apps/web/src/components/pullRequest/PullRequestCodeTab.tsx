@@ -451,9 +451,10 @@ function newestCommitsFirst({ commits, provider }: PullRequestDetailView) {
   if (provider === "github") return commits.toReversed();
   // By instant, not by the text: GitLab keeps a commit's own UTC offset, so two commits
   // from different zones would sort by how they were written rather than when they landed.
-  return commits.toSorted(
-    (left, right) => Date.parse(right.committedDate) - Date.parse(left.committedDate),
-  );
+  return commits
+    .map((commit) => ({ commit, at: Date.parse(commit.committedDate) }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ commit }) => commit);
 }
 
 // Session-only: switching threads unmounts the panel, and the Code tab comes back as it was left.

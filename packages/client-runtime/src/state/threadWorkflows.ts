@@ -1,12 +1,12 @@
 import {
   type ChatAttachment,
   isCompactionCommandMessage,
-  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderCapabilities,
+  isForkableSourceRunStatus,
   isOrchestrationV2RunInProgress,
   isOrchestrationV2RunInterruptible,
+  latestForkableRun,
 } from "@supaterm/contracts";
-import { latestForkableRun } from "@supaterm/contracts";
 import { copySorted } from "@supaterm/shared/Array";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 
@@ -57,15 +57,14 @@ export function resolveActiveThreadRun(projection: Pick<Projection, "runs">): Ru
 /** Newer work does not prevent forking the last provider-finished conversation. */
 export function resolveThreadForkSource(projection: {
   readonly thread: Pick<Projection["thread"], "id" | "forkedFrom" | "lineage">;
-  readonly runs: ReadonlyArray<Pick<Run, "id" | "ordinal" | "status">>;
+  readonly runs: ReadonlyArray<Pick<Run, "id" | "threadId" | "ordinal" | "status">>;
 }) {
-  // A fork of a side chat would keep its parent's history only on providers that fork natively.
-  if (projection.thread.lineage.sideChat === true) return null;
-  const run = latestForkableRun(projection.runs);
-  if (run !== null) return { sourceThreadId: projection.thread.id, runId: run.id };
+  const { thread, runs } = projection;
+  const run = latestForkableRun(runs.filter((run) => run.threadId === thread.id));
+  if (run !== null) return { sourceThreadId: thread.id, runId: run.id };
 
   // A fresh fork can still fork its inherited history before finishing a local turn.
-  const inheritedSource = projection.thread.forkedFrom;
+  const inheritedSource = thread.lineage.sideChat === true ? null : thread.forkedFrom;
   return inheritedSource?.type === "run"
     ? { sourceThreadId: inheritedSource.threadId, runId: inheritedSource.runId }
     : null;
@@ -109,8 +108,10 @@ export function sideChatBringBackBlockedReason(
   return input.mergeRun === null ? resolve(msg("Available after a finished reply.")) : null;
 }
 
-function resolveThreadProviderSession(projection: Projection): ProviderSession | null {
-  const activeRun = resolveActiveThreadRun(projection);
+function resolveThreadProviderSession(
+  projection: Projection,
+  activeRun = resolveActiveThreadRun(projection),
+): ProviderSession | null {
   const providerThreadId = activeRun?.providerThreadId ?? projection.thread.activeProviderThreadId;
   const activeProviderThread =
     providerThreadId === null
@@ -228,12 +229,13 @@ export function deriveThreadQueueWorkflowState(
   resolve: M = mSource,
 ): ThreadQueueWorkflowState {
   const activeRun = resolveActiveThreadRun(projection);
-  const session = resolveThreadProviderSession(projection);
+  const session = resolveThreadProviderSession(projection, activeRun);
   const capabilities = session?.capabilities.turns;
   const canSteer = capabilities !== undefined && supportsSteering(capabilities);
-  const activeMessage = projection.messages.find(
-    (message) => message.id === activeRun?.userMessageId,
-  );
+  const activeMessage =
+    activeRun === null
+      ? undefined
+      : projection.messages.find((message) => message.id === activeRun.userMessageId);
   const promoteSkipsCompaction =
     activeMessage !== undefined && isCompactionCommandMessage(activeMessage);
   const hasSteerableProviderTurn =
@@ -298,11 +300,19 @@ export function queuedRunMoves(
 }
 
 export function canForkProjectedAssistantItem(input: {
-  readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+  readonly projectedItem: Projection["visibleTurnItems"][number];
+  readonly run?: Pick<Run, "status"> | undefined;
   readonly capabilities?: OrchestrationV2ProviderCapabilities | undefined;
 }): boolean {
-  const item = input.projectedItem.item;
-  if (item.type !== "assistant_message" || item.runId === null || item.status !== "completed") {
+  const { item, sourceThreadId, visibility } = input.projectedItem;
+  if (
+    visibility === "synthetic" ||
+    item.threadId !== sourceThreadId ||
+    item.type !== "assistant_message" ||
+    item.runId === null ||
+    item.status !== "completed" ||
+    (input.run !== undefined && !isForkableSourceRunStatus(input.run.status))
+  ) {
     return false;
   }
   if (input.capabilities === undefined) {

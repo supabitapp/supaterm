@@ -38,7 +38,11 @@ import { useWorktreeRepositoryChoices } from "../../hooks/useWorktreeRepositoryC
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironment, type EnvironmentPresentation } from "../../state/environments";
-import { useProjects, useQuietThreadShell, useDestinationThreadShells } from "../../state/entities";
+import {
+  useDestinationThreadShells,
+  useProjects,
+  useQuietThreadShellSelector,
+} from "../../state/entities";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
@@ -53,6 +57,7 @@ import {
   SCHEDULED_TASK_SEND_MODES,
 } from "@supaterm/client-runtime/scheduled-task-send-mode";
 import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -268,14 +273,47 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   fresh_session: msg("One thread, fresh session each run"),
 };
 
-function useScheduledTaskThread(environmentId: EnvironmentId, threadId: ThreadId | null) {
+const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.title.trim();
+const selectShellModelInstanceId = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.modelSelection.instanceId;
+const selectShellModel = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.modelSelection.model;
+
+function useScheduledTaskThreadTitle(
+  environmentId: EnvironmentId,
+  threadId: ThreadId | null,
+): string | null {
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const shell = useQuietThreadShell(ref);
+  const shellTitle = useQuietThreadShellSelector(ref, selectShellTitle);
   // The shell can omit older done threads; their family read still carries the row.
   const family = useEnvironmentQuery(
-    ref !== null && shell === null ? threadFamilies.familyAtom(environmentId, ref.threadId) : null,
+    ref !== null && shellTitle === null
+      ? threadFamilies.familyAtom(environmentId, ref.threadId)
+      : null,
   );
-  return shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null;
+  return (
+    shellTitle ?? family.data?.threads.find((row) => row.id === threadId)?.title.trim() ?? null
+  );
+}
+
+function useScheduledTaskThreadModelSelection(
+  environmentId: EnvironmentId,
+  threadId: ThreadId | null,
+): { readonly instanceId: ProviderInstanceId; readonly model: string } | null {
+  const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
+  const shellInstanceId = useQuietThreadShellSelector(ref, selectShellModelInstanceId);
+  const shellModel = useQuietThreadShellSelector(ref, selectShellModel);
+  // The shell can omit older done threads; their family read still carries the row.
+  const family = useEnvironmentQuery(
+    ref !== null && shellInstanceId === null
+      ? threadFamilies.familyAtom(environmentId, ref.threadId)
+      : null,
+  );
+  if (shellInstanceId !== null && shellModel !== null) {
+    return { instanceId: shellInstanceId, model: shellModel };
+  }
+  return family.data?.threads.find((row) => row.id === threadId)?.modelSelection ?? null;
 }
 
 function ScheduledTaskDestination({
@@ -301,11 +339,11 @@ function ScheduledTaskDestination({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const thread = useScheduledTaskThread(environmentId, threadId);
+  const threadTitle = useScheduledTaskThreadTitle(environmentId, threadId);
   const threadMode = onThreadModeChange ? mode : scheduledTaskThreadMode({ threadId });
   const currentLabel =
     ref !== null
-      ? thread?.title.trim() || gt`Thread ${{ threadId: ref.threadId }}`
+      ? threadTitle || gt`Thread ${{ threadId: ref.threadId }}`
       : threadMode === "new_thread"
         ? gt`New thread each run`
         : gt`Started by the first run`;
@@ -545,13 +583,13 @@ export function AutomationEditorDialog({
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
   const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
-  const boundThread = useScheduledTaskThread(
+  const boundModelSelection = useScheduledTaskThreadModelSelection(
     environmentId,
     draft.threadId ? (draft.threadId as ThreadId) : null,
   );
   // Bound runs use the thread's current model, so the locked picker shows that one.
   const shownSelection = draft.threadId
-    ? (boundThread?.modelSelection ?? null)
+    ? boundModelSelection
     : { instanceId: activeInstanceId, model: activeModel };
   const shownInstanceId = shownSelection?.instanceId ?? activeInstanceId;
   const shownModel = shownSelection?.model ?? "";

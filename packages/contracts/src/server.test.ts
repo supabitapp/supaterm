@@ -1,3 +1,4 @@
+import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -12,6 +13,7 @@ import {
   compactProviderModelCapabilities,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
+  expandSnapshotUnchangedConfig,
   resolveEnvironmentMachineKind,
   ServerConfig,
   ServerConfigStreamEvent,
@@ -19,6 +21,8 @@ import {
   ServerConfigStreamSettingsUpdatedEvent,
   ServerConfigUpdatedPayload,
   ServerProvider,
+  serverConfigSnapshotDigest,
+  serverConfigSnapshotUnchangedEvent,
   serverProviderCheckStamps,
   serverProviderDeltas,
   ServerProviders,
@@ -496,6 +500,8 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     expect(canonicalJsonDigest({ a: 1, b: { y: true, x: "hi" } })).toBe(
       canonicalJsonDigest({ b: { x: "hi", y: true }, a: 1 }),
     );
+    // Clients and servers of different versions compare these digests, so the output is pinned.
+    expect(canonicalJsonDigest({ a: 1, b: { y: "é漢", x: "hi" } })).toBe("2c7090e5b78e7f0d");
     const encodedDefaults = encodeServerSettingsJson(DEFAULT_SERVER_SETTINGS) as Record<
       string,
       unknown
@@ -692,37 +698,37 @@ describe("sparse ServerSettings wire encoding", () => {
     expect(compact).not.toHaveProperty("sparseSettings");
   });
 
-  it("rejects compactSnapshot payloads that omit both settings and sparseSettings", () => {
-    const baseCompactConfig = {
-      environment: {
-        environmentId: EnvironmentId.make("env-1"),
-        label: "Env",
-        platform: { os: "linux" as const, arch: "x64" as const },
-        serverVersion: "1.0.0",
-        orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-        capabilities: {},
-      },
-      auth: {
-        policy: "loopback-browser" as const,
-        bootstrapMethods: [] as const,
-        sessionMethods: ["browser-session-cookie" as const],
-        sessionCookieName: "supaterm_session",
-      },
-      cwd: "/tmp",
-      keybindingsConfigPath: "/tmp/keybindings.json",
-      keybindings: [] as const,
-      issues: [] as const,
-      providers: [] as const,
-      availableEditors: [] as const,
-      observability: {
-        logsDirectoryPath: "/tmp/logs",
-        localTracingEnabled: false,
-        otlpTracesEnabled: false,
-        otlpMetricsEnabled: false,
-        otlpLogsEnabled: false,
-      },
-    };
+  const baseCompactConfig = {
+    environment: {
+      environmentId: EnvironmentId.make("env-1"),
+      label: "Env",
+      platform: { os: "linux" as const, arch: "x64" as const },
+      serverVersion: "1.0.0",
+      orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+      capabilities: {},
+    },
+    auth: {
+      policy: "loopback-browser" as const,
+      bootstrapMethods: [] as const,
+      sessionMethods: ["browser-session-cookie" as const],
+      sessionCookieName: "supaterm_session",
+    },
+    cwd: "/tmp",
+    keybindingsConfigPath: "/tmp/keybindings.json",
+    keybindings: [] as const,
+    issues: [] as const,
+    providers: [] as const,
+    availableEditors: [] as const,
+    observability: {
+      logsDirectoryPath: "/tmp/logs",
+      localTracingEnabled: false,
+      otlpTracesEnabled: false,
+      otlpMetricsEnabled: false,
+      otlpLogsEnabled: false,
+    },
+  };
 
+  it("rejects compactSnapshot payloads that omit both settings and sparseSettings", () => {
     expect(() =>
       decodeServerConfigStreamEvent({
         version: 1,
@@ -742,9 +748,9 @@ describe("sparse ServerSettings wire encoding", () => {
     });
     expect(emptySparse.type).toBe("compactSnapshot");
     if (emptySparse.type === "compactSnapshot") {
-      expect(expandCompactServerConfig(emptySparse.config).settings).toEqual(
-        DEFAULT_SERVER_SETTINGS,
-      );
+      const config = expandCompactServerConfig(emptySparse.config);
+      expect(config.settings).toEqual(DEFAULT_SERVER_SETTINGS);
+      expect(config.githubAccountRules).toBeUndefined();
     }
 
     const fullSettings = decodeServerConfigStreamEvent({
@@ -752,6 +758,7 @@ describe("sparse ServerSettings wire encoding", () => {
       type: "compactSnapshot",
       config: {
         ...baseCompactConfig,
+        githubAccountRules: true,
         settings: encodeServerSettingsJson({
           ...DEFAULT_SERVER_SETTINGS,
           defaultAutoPull: false,
@@ -760,7 +767,104 @@ describe("sparse ServerSettings wire encoding", () => {
     });
     expect(fullSettings.type).toBe("compactSnapshot");
     if (fullSettings.type === "compactSnapshot") {
-      expect(expandCompactServerConfig(fullSettings.config).settings.defaultAutoPull).toBe(false);
+      const config = expandCompactServerConfig(fullSettings.config);
+      expect(config.settings.defaultAutoPull).toBe(false);
+      expect(config.githubAccountRules).toBe(true);
     }
+  });
+
+  it("computes a stable serverConfigSnapshotDigest and expands snapshotUnchanged without dropping loaded catalogs", () => {
+    const provider = decodeServerProvider({
+      ...baseProviderSnapshot,
+      checkedAt: "2026-06-01T12:00:00.000Z",
+      models: [{ slug: "gpt-5", name: "GPT-5", isCustom: false, capabilities: null }],
+      slashCommands: [{ name: "compact" }],
+      catalogDigest: "cat-digest-1",
+      usageLimits: {
+        checkedAt: "2026-06-01T12:00:00.000Z",
+        windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 25 }],
+      },
+      versionAdvisory: {
+        status: "current",
+        currentVersion: "1.0.0",
+        latestVersion: "1.0.0",
+        updateCommand: null,
+        canUpdate: false,
+        checkedAt: "2026-06-01T12:00:00.000Z",
+        message: null,
+      },
+    });
+    const baseConfig: ServerConfig = {
+      ...expandCompactServerConfig({
+        ...baseCompactConfig,
+        providers: [provider],
+        sparseSettings: {},
+      }),
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        backgroundActivity: {
+          ...DEFAULT_SERVER_SETTINGS.backgroundActivity,
+          overrides: { automaticGitFetchInterval: Duration.seconds(30) },
+        },
+      },
+      serverTime: "2026-06-01T12:00:00.000Z",
+    };
+
+    const baseDigest = serverConfigSnapshotDigest(baseConfig);
+    const clientCachedConfig: ServerConfig = {
+      ...baseConfig,
+      serverTime: "2026-06-01T12:05:00.000Z",
+      lastEventLoopStall: { detectedAt: "2026-06-01T12:04:00.000Z", durationMs: 2500, cpuCount: 8 },
+      settings: {
+        ...baseConfig.settings,
+        backgroundActivity: {
+          ...DEFAULT_SERVER_SETTINGS.backgroundActivity,
+          overrides: { automaticGitFetchInterval: Duration.millis(30_000) },
+        },
+      },
+      providers: [
+        {
+          ...provider,
+          checkedAt: "2026-06-01T12:05:00.000Z",
+          loadedCatalogDigest: "cat-digest-1",
+          slashCommands: [{ name: "compact" }, { name: "review" }],
+          skills: [{ name: "deploy", path: "/skills/deploy", enabled: true }],
+          usageLimits: { ...provider.usageLimits!, checkedAt: "2026-06-01T12:05:00.000Z" },
+          versionAdvisory: { ...provider.versionAdvisory!, checkedAt: "2026-06-01T12:05:00.000Z" },
+        },
+      ],
+    };
+    expect(serverConfigSnapshotDigest(clientCachedConfig)).toBe(baseDigest);
+    expect(
+      serverConfigSnapshotDigest({
+        ...baseConfig,
+        providers: [{ ...provider, catalogDigest: "cat-digest-2" }],
+      }),
+    ).not.toBe(baseDigest);
+
+    const rebuilt = expandSnapshotUnchangedConfig(
+      clientCachedConfig,
+      serverConfigSnapshotUnchangedEvent({
+        ...baseConfig,
+        serverTime: "2026-06-01T12:10:00.000Z",
+        providers: [
+          {
+            ...provider,
+            checkedAt: "2026-06-01T12:10:00.000Z",
+            usageLimits: { ...provider.usageLimits!, checkedAt: "2026-06-01T12:10:00.000Z" },
+            versionAdvisory: { ...provider.versionAdvisory!, checkedAt: null },
+          },
+        ],
+      }),
+    );
+    expect(rebuilt.serverTime).toBe("2026-06-01T12:10:00.000Z");
+    expect(rebuilt.lastEventLoopStall).toBeUndefined();
+    expect(rebuilt.providers[0]).toMatchObject({
+      checkedAt: "2026-06-01T12:10:00.000Z",
+      loadedCatalogDigest: "cat-digest-1",
+      slashCommands: [{ name: "compact" }, { name: "review" }],
+      usageLimits: { checkedAt: "2026-06-01T12:10:00.000Z" },
+      versionAdvisory: { checkedAt: null },
+    });
   });
 });

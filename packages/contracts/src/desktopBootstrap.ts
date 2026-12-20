@@ -21,6 +21,7 @@ export const DesktopBackendBootstrap = Schema.Struct({
   desktopBootstrapSecret: Schema.String,
   // Fresh per launch. A backend without a control channel proves it holds this before it counts as ready; see @supaterm/shared/desktopReadinessProof.
   desktopReadinessSecret: Schema.optionalKey(Schema.String),
+  desktopClientSettingsPath: Schema.optionalKey(TrimmedNonEmptyString),
   // Set only when the desktop already merged the user's shell environment into
   // the environment it hands this backend. Absent means the backend hydrates
   // PATH itself, which WSL relies on.

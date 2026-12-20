@@ -530,7 +530,7 @@ describe("web thread outbox delivery", () => {
     await webThreadOutbox.drain();
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "generated-command",
@@ -557,7 +557,7 @@ describe("web thread outbox delivery", () => {
     ]);
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
@@ -579,7 +579,7 @@ describe("web thread outbox delivery", () => {
     await recovered.drain();
     expect(harness.run).toHaveBeenCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
@@ -652,7 +652,7 @@ describe("web thread outbox delivery", () => {
     expect(harness.verify).toHaveBeenCalled();
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
@@ -687,7 +687,7 @@ describe("web thread outbox delivery", () => {
     expect(harness.transcribe).toHaveBeenCalledOnce();
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",

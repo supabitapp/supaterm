@@ -5,6 +5,7 @@ import * as Haptics from "expo-haptics";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts";
 import type { ThreadUserInputQuestion } from "@supaterm/client-runtime/state/thread-requests";
 import {
+  markdownFieldsDirection,
   markdownProseDirection,
   textDirection,
   type TextDirection,
@@ -278,14 +279,12 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === requestId;
   const responseDisabled = !canRespond || isResponding;
-  const setDirection = markdownProseDirection(
-    questions
-      .flatMap((question) => [
-        question.header,
-        question.question,
-        ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
-      ])
-      .join(" "),
+  const setDirection = markdownFieldsDirection(
+    questions.flatMap((question) => [
+      question.header,
+      question.question,
+      ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
+    ]),
   );
 
   // One question per page, like the desktop composer. Drafts outlive the card,

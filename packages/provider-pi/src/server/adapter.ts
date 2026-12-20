@@ -3,6 +3,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
+import { commandDescription } from "@supaterm/shared/toolActivity";
 import { readToolOutputImage } from "@supaterm/shared/toolOutput";
 import { buildWorkspaceInstructions } from "@supaterm/provider-core/server/runtimeInstructions";
 import { viewedImagePreviewPath } from "@supaterm/shared/mediaPreview";
@@ -13,7 +14,6 @@ import {
   type ChatAttachment,
   type ModelSelection,
   type OrchestrationV2ExecutionNode,
-  type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderRef,
   type OrchestrationV2ProviderRetry,
@@ -127,103 +127,11 @@ const MAX_EXTENSION_STATUS_TEXT_LENGTH = 4096;
 const PI_UNSOLICITED_ACTIVITY_ERROR =
   "Pi started agent work outside an active Supaterm turn. The session was stopped to prevent invisible tool execution.";
 const SETTLE_PROBE_MAX_ATTEMPTS = 3;
-const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
+import { PiProviderCapabilities } from "./capabilities.ts";
 /** pi-subagents batches an idle parent's completion wake for up to 1 s by default. */
 const PI_ASYNC_COMPLETION_WAKE_GRACE = Duration.seconds(5);
 
-const PiProviderCapabilities = {
-  runtimePolicy: { enforcement: "client-boundary" },
-  sessions: {
-    supportsMultipleProviderThreadsPerSession: false,
-    supportsModelSwitchInSession: true,
-    supportsProviderSwitchingViaHandoff: true,
-    // Mode changes restart this process so the injected permission hook gets
-    // one immutable policy for its whole lifetime.
-    supportsRuntimeModeSwitchInSession: false,
-    pendingRequestsSurviveRestart: false,
-  },
-  threads: {
-    canCreateEmptyThread: true,
-    canReadThreadSnapshot: true,
-    canRollbackThread: true,
-    canForkThread: true,
-    canForkFromTurn: true,
-    canForkFromSubagentThread: false,
-    forkWhileSourceActive: "none",
-    exposesNativeThreadId: true,
-  },
-  turns: {
-    exposesNativeTurnId: false,
-    emitsTurnStarted: true,
-    emitsTurnCompleted: true,
-    supportsInterrupt: true,
-    supportsActiveSteering: true,
-    supportsSteeringByInterruptRestart: false,
-    supportsQueuedMessages: true,
-    terminalStatusQuality: "strong",
-  },
-  streaming: {
-    streamsAssistantText: true,
-    streamsReasoning: true,
-    streamsToolOutput: true,
-    emitsMessageCompleted: true,
-  },
-  tools: {
-    exposesToolItemIds: true,
-    emitsToolStarted: true,
-    emitsToolCompleted: true,
-    emitsToolOutput: true,
-    supportsMcpTools: true,
-    supportsDynamicToolCallbacks: false,
-  },
-  approvals: {
-    supportsCommandApproval: true,
-    supportsFileReadApproval: false,
-    supportsFileChangeApproval: true,
-    supportsApplyPatchApproval: false,
-    approvalsHaveNativeRequestIds: true,
-    approvalCallbacksAreLiveOnly: true,
-    approvalsCanOriginateFromSubagents: false,
-  },
-  planning: {
-    emitsPlanUpdated: false,
-    emitsTodoList: false,
-    supportsStructuredQuestions: true,
-  },
-  subagents: {
-    supportsSubagents: true,
-    exposesSubagentThreadIds: false,
-    emitsSubagentLifecycle: true,
-    canWaitForSubagents: false,
-    canCloseSubagents: false,
-    canForkSubagentThread: false,
-  },
-  context: {
-    acceptsSystemContext: false,
-    acceptsDeveloperContext: false,
-    acceptsSyntheticUserContext: true,
-    canGenerateSummaries: false,
-    canConsumeHandoffSummaries: true,
-    supportsDeltaHandoff: true,
-    supportsFullThreadHandoff: true,
-    maxRecommendedHandoffChars: null,
-  },
-  checkpointing: {
-    appCanCheckpointFilesystem: true,
-    supportsNestedCheckpointScopes: false,
-    providerCanRollbackConversation: true,
-    // CommandPolicy.ensureRollback requires the snapshot whenever provider
-    // rollback is enabled; rollbackThread returns the updated provider thread.
-    providerRollbackReturnsSnapshot: true,
-    providerCanReadConversationSnapshot: true,
-  },
-  identity: {
-    nativeThreadIds: "strong",
-    nativeTurnIds: "weak",
-    nativeItemIds: "strong",
-    nativeRequestIds: "strong",
-  },
-} satisfies OrchestrationV2ProviderCapabilities;
+const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
 
 export interface PiAdapterOptions {
   readonly instanceId: ProviderInstanceId;
@@ -1624,6 +1532,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               title: toolName,
               type: "command_execution",
               input: recordString(args, "command") ?? "",
+              ...commandDescription(args),
               ...(outputText.length > 0 ? { output: outputText } : {}),
               ...(exitCode === undefined ? {} : { exitCode }),
             },
@@ -1631,11 +1540,16 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           return;
         }
         if (toolName === "edit" || toolName === "write") {
-          const fileName = recordString(args, "path") ?? recordString(args, "file_path");
-          if (fileName !== undefined) {
+          // Pi strips one leading @ before opening the file but echoes it in both patch headers.
+          const rawPath = recordString(args, "path") ?? recordString(args, "file_path");
+          const fileName = rawPath?.replace(/^@/, "");
+          if (fileName?.trim()) {
+            const patch = recordString(recordField(resultRecord, "details"), "patch");
+            const header = rawPath !== fileName ? `--- ${rawPath}\n+++ ${rawPath}\n` : undefined;
             const diffStr =
-              recordString(recordField(resultRecord, "details"), "patch") ??
-              (isError && outputText.trim().length > 0 ? outputText : undefined);
+              header && patch?.startsWith(header)
+                ? `--- ${fileName}\n+++ ${fileName}\n${patch.slice(header.length)}`
+                : (patch ?? (isError && outputText.trim().length > 0 ? outputText : undefined));
             const newStr = toolName === "write" ? recordString(args, "content") : undefined;
             yield* emit({
               type: "turn_item.updated",
@@ -1644,6 +1558,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 ...shared,
                 title: toolName,
                 type: "file_change",
+                ...(toolName === "edit" ? { operation: "edit" } : {}),
                 fileName,
                 ...(diffStr === undefined ? {} : { diffStr }),
                 ...(newStr === undefined ? {} : { newStr }),

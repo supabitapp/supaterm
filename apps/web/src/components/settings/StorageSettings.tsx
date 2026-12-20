@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
-  squashAtomCommandFailure,
+  atomCommandFailureMessage,
 } from "@supaterm/client-runtime/state/runtime";
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -50,7 +50,7 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { msg, T, useGT, useMessages, plural, part, mSource } from "gt-react";
+import { getMessages, msg, T, useGT, useMessages, plural, part, mSource } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 
 export function WorktreesDirectoryRow() {
@@ -427,7 +427,7 @@ function CleanupSection() {
             toastManager.add({
               type: "error",
               title: gt`Could not run cleanup on ${{ label: environment.label }}`,
-              description: String(squashAtomCommandFailure(result)),
+              description: atomCommandFailureMessage(result, await getMessages()),
             });
           }
         }),

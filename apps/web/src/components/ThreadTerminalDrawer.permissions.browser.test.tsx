@@ -10,7 +10,7 @@ import { expect, it, vi } from "vite-plus/test";
 import type {
   GhosttyTerminalSurface,
   GhosttyTerminalSurfaceOptions,
-} from "~/terminal/ghostty/surface";
+} from "@supaterm/terminal-ghostty/surface";
 
 const state = vi.hoisted(() => ({
   allowed: true,
@@ -52,7 +52,7 @@ vi.mock(import("../state/use-atom-command"), async (original) => ({
   useAtomCommand: ((command: unknown) =>
     command === "resize" ? state.resize : state.otherCommand) as never,
 }));
-vi.mock(import("~/terminal/ghostty/surface"), async (original) => ({
+vi.mock(import("@supaterm/terminal-ghostty/surface"), async (original) => ({
   ...(await original()),
   GhosttyTerminalSurface: { create: state.createSurface } as never,
 }));
@@ -98,8 +98,8 @@ it.each(["horizontal", "vertical"] as const)(
   async (splitDirection) => {
     setup();
     const { GhosttyTerminalSurface } = await vi.importActual<
-      typeof import("~/terminal/ghostty/surface")
-    >("~/terminal/ghostty/surface");
+      typeof import("@supaterm/terminal-ghostty/surface")
+    >("@supaterm/terminal-ghostty/surface");
     const output: string[][] = [];
     state.createSurface.mockImplementation((mount, options) => {
       const data: string[] = [];

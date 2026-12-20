@@ -1,3 +1,4 @@
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useRef, useSyncExternalStore, use } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -416,6 +417,13 @@ export function useEnvironmentModelPreferences(environmentId: EnvironmentId | nu
   );
   const { favorites, providerModelPreferences } = settings ?? DEFAULT_SERVER_SETTINGS;
   return { favorites, providerModelPreferences };
+}
+
+export function readEnvironmentSettings(environmentId: EnvironmentId): UnifiedSettings {
+  const serverSettings =
+    appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId)) ??
+    DEFAULT_SERVER_SETTINGS;
+  return mergeEnvironmentSettings(serverSettings, getClientSettings());
 }
 
 export function useEnvironmentSettings<T = UnifiedSettings>(

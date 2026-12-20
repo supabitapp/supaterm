@@ -10,10 +10,7 @@ import {
 } from "@supaterm/contracts";
 import * as AcpRegistryRuntimeCoordinator from "@supaterm/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@supaterm/provider-acp-registry/server/AcpRegistrySupport";
-import {
-  AcpRegistryAdapterDriver,
-  AcpRegistryDriver,
-} from "@supaterm/provider-acp-registry/server";
+import { AcpRegistryAdapterDriver } from "@supaterm/provider-acp-registry/server";
 import {
   ACP_REGISTRY_PROVIDER,
   makeAcpRegistryAdapter,
@@ -54,6 +51,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { appendUserInputAttachmentPaths } from "../../provider/userInputAttachments.ts";
+import { AcpRegistryDriver } from "@supaterm/provider-acp-registry/server/driver";
 
 const decodeRegistrySettings = Schema.decodeUnknownEffect(AcpRegistryDriver.configSchema);
 const layerTest = Layer.mergeAll(
@@ -1146,7 +1144,7 @@ describe("AcpRegistryAdapter", () => {
             }),
           },
         });
-        for (const n of [1, 2]) {
+        for (const _turnOrdinal of [1, 2]) {
           const { turn } = yield* reg.thread.turn("test prompt");
           const msgs = reg.harness
             .eventsOf("message.updated")
@@ -1155,7 +1153,7 @@ describe("AcpRegistryAdapter", () => {
           const items = reg.harness.turnItems(turn).filter((i) => i.type === "user_message");
           assert.deepEqual(
             new Set(msgs.map((m) => m.text)),
-            new Set([textOf(n), "Continue the review."]),
+            new Set(["test prompt", "Continue the review."]),
           );
           assert.equal(new Set(msgs.map((m) => m.id)).size, 3);
           assert.equal(items.length, 3);

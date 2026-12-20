@@ -5,7 +5,6 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
-import { threadSearchSubject } from "@supaterm/client-runtime/state/thread-search";
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   foldSearchQuery,
@@ -17,6 +16,7 @@ import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
+import { threadOpens } from "../../state/threadOpens";
 
 export type ArchivedThreadSortOrder = "newest" | "oldest";
 
@@ -74,7 +74,7 @@ export function buildArchivedThreadGroups(input: {
       const matchingThreads = groupMatches
         ? projectThreads
         : rankSearchItems(projectThreads, (thread, options) =>
-            scoreThreadSearch(foldedQuery, threadSearchSubject(thread, null), 0, {
+            scoreThreadSearch(foldedQuery, threadOpens.subject(thread, null), 0, {
               ...options,
               picks: false,
             }),

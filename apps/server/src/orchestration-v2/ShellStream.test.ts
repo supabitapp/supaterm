@@ -506,6 +506,8 @@ describe("omitOlderDoneShells", () => {
           "remote-child-parent",
         ]);
         expect(snapshot.olderDone?.counts).toEqual([{ projectId: "project-a", count: 3 }]);
+        // Trimming full shells, as the HTTP snapshot does, keeps the same rows.
+        expect(omit(all).threads.map((thread) => thread.id)).toContain("thread:import:moved");
       }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
   );
 });

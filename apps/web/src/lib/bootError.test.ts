@@ -23,6 +23,16 @@ describe("resolveTriageCommand", () => {
       resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.supaterm/bin/supaterm"))),
     ).resolves.toBe("/home/me/.supaterm/bin/supaterm triage");
   });
+
+  it("in WSL-only mode runs the Windows launcher whatever the distro's PATH says", async () => {
+    const launcher = "C:\\Users\\me\\.supaterm\\bin\\supaterm.cmd";
+    for (const onPath of [false, true]) {
+      const state = { ...notOnPath(launcher), onPath, wslDistro: "Ubuntu" };
+      await expect(resolveTriageCommand(desktopWith(async () => state))).resolves.toBe(
+        `${launcher} triage`,
+      );
+    }
+  });
 });
 
 const environment: BootErrorEnvironment = {

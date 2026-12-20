@@ -16,6 +16,7 @@ vi.mock("../lib/rightPanelCloseConfirm", () => ({
   confirmRightPanelSurfacesClose: () => fixture.confirm(),
 }));
 vi.mock("../previewStateStore", () => ({
+  readThreadPreviewState: () => ({ sessions: {}, desktopByTabId: {} }),
   useThreadPreviewState: () => ({ sessions: {}, desktopByTabId: {} }),
   setActivePreviewTab: () => {},
   beginPreviewSessionClose: () => {},

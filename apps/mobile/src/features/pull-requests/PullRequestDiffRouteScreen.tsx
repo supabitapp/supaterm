@@ -37,7 +37,10 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { pullRequestReviewKey, reviewDraftReplacement } from "./pullRequestReviewDrafts";
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { RegistryContext } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
+import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 
@@ -130,6 +133,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       ? result.parsed.files.find((file) => pullRequestDiffPathMatches(linkAnchor.digest, file.path))
           ?.path
       : undefined;
+  const registry = use(RegistryContext);
   const viewed = usePullRequestFilesViewed(route.params, commit ? null : detail.data);
   const reviewDraft = usePullRequestReviewDraft(route.params);
   const [pickedPath, setJumpPath] = useState<string | null>(null);
@@ -517,11 +521,27 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
             label={gt`Reload changes`}
             onPress={() => {
               if (resetOnReload) navigation.setParams(resetOnReload);
-              result.refresh();
-              setDiffHead({ scopeKey, sha: detail.data?.headSha ?? null });
-              jumpedUnder.current = null;
-              setSelectedRowId(null);
-              setFoldChoices(new Map());
+              const target = requestTarget(route.params);
+              // The host keeps answers from before the push, viewed marks among them.
+              void runAtomCommand(
+                registry,
+                composerPullRequests.invalidate,
+                { environmentId: target.environmentId, input: { reference: target.input } },
+                { reportFailure: false },
+              ).finally(() => {
+                result.refresh();
+                registry.refresh(composerPullRequests.filesViewed(target));
+                // Set with the diff refresh, not before it: until then the old rows are on screen
+                // and must stay stale so a line comment cannot anchor to them under the new head.
+                const head = AsyncResult.getOrElse(
+                  registry.get(composerPullRequests.detail(target)),
+                  () => null,
+                )?.headSha;
+                setDiffHead({ scopeKey, sha: head ?? null });
+                jumpedUnder.current = null;
+                setSelectedRowId(null);
+                setFoldChoices(new Map());
+              });
             }}
           />
         </View>

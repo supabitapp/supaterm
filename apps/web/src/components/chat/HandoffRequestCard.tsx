@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   HANDOFF_LINK_DEFAULT_ACCESS,
   handoffLinkCandidates,
@@ -24,11 +25,16 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, LockIcon, MinusIcon, MonitorIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";
 
+import { canMoveComposerDraft } from "~/composerDraftStore";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment, useLinkableMachines } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentsWithScope } from "~/state/session";
-import { canMoveThreadsAtom, threadHandoffEnvironment } from "~/state/threadHandoff";
+import {
+  canMoveThreadsAtom,
+  REMOVE_PASTED_KEYS_BEFORE_HANDOFF,
+  threadHandoffEnvironment,
+} from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -70,6 +76,7 @@ function PendingHandoffRequest(props: {
   const gt = useGT();
   const m = useMessages();
   const { item } = props;
+  const threadRef = { environmentId: props.environmentId, threadId: item.threadId };
   const canMove = useAtomValue(canMoveThreadsAtom(props.environmentId));
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
@@ -107,9 +114,11 @@ function PendingHandoffRequest(props: {
     target?.environmentId === item.environmentId ? item.projectId : undefined;
   const needsProject =
     suggestedProject === undefined &&
-    (toLink !== undefined || chosen?.projectSelectionRequired === true);
+    (toLink !== undefined
+      ? targets.data?.scratch !== true
+      : chosen?.projectSelectionRequired === true);
   const project = useHandoffProject(
-    { environmentId: props.environmentId, threadId: item.threadId },
+    threadRef,
     target?.environmentId,
     needsProject,
     submitting || !canMove,
@@ -126,8 +135,10 @@ function PendingHandoffRequest(props: {
       setSubmitting(false);
     });
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-    const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`The thread could not be moved.`);
+    setError(
+      errorDisplayMessage(squashAtomCommandFailure(result), m) ??
+        gt`The thread could not be moved.`,
+    );
   };
   const disabled = submitting || !canMove;
 
@@ -157,6 +168,10 @@ function PendingHandoffRequest(props: {
 
   const linkAndMove = async (machine: (typeof linkable)[number], projectId?: ProjectId) => {
     if (inFlight.current) return;
+    if (!canMoveComposerDraft(threadRef)) {
+      setError(m(REMOVE_PASTED_KEYS_BEFORE_HANDOFF));
+      return;
+    }
     inFlight.current = true;
     setSubmitting(true);
     setError(null);

@@ -241,12 +241,11 @@ function mergeModelSelectionOptionsById(input: {
   return [...merged.entries()].map(([id, value]) => ({ id, value }));
 }
 
-// Secret persistence keys tokens by trimmed, lowercased host, so merge on the same key.
-const byHost = (tokens: unknown) =>
+const normalizedEntries = (record: unknown): Record<string, unknown> =>
   Object.fromEntries(
-    Object.entries(Predicate.isObject(tokens) ? tokens : {}).map(([host, token]) => [
-      host.trim().toLowerCase(),
-      token,
+    Object.entries(Predicate.isObject(record) ? record : {}).map(([key, value]) => [
+      key.trim().toLowerCase(),
+      value,
     ]),
   );
 
@@ -263,6 +262,54 @@ function mergeSettingsEntries<Value>(
     }
   }
   return Object.fromEntries(next);
+}
+
+function mergeLegacyGitHubHosts(saved: unknown, incoming: unknown) {
+  const hosts = new Map<string, Record<string, unknown>>();
+  for (const [host, choice] of Object.entries(normalizedEntries(incoming))) {
+    if (!Predicate.isObject(choice)) continue;
+    const defaults = Struct.omit(choice, ["owners", "repositories"]);
+    if (Object.keys(defaults).length > 0) hosts.set(host, defaults);
+  }
+  for (const [host, choice] of Object.entries(normalizedEntries(saved))) {
+    if (!Predicate.isObject(choice)) continue;
+    const rules = Struct.pick(choice, ["owners", "repositories"]);
+    if (Object.keys(rules).length > 0) hosts.set(host, { ...hosts.get(host), ...rules });
+  }
+  return Object.fromEntries(hosts);
+}
+
+function updateGitHubHostAccountSettings(
+  sourceControlHosts: ServerSettings["sourceControlHosts"],
+  { host, enabled, account, rule }: NonNullable<ServerSettingsPatch["updateGitHubHostAccount"]>,
+): ServerSettings["sourceControlHosts"] {
+  const github = sourceControlHosts.github;
+  const hosts = normalizedEntries(github?.hosts);
+  const key = host.trim().toLowerCase();
+  const stored = Object.hasOwn(hosts, key) ? hosts[key] : undefined;
+  const choice: Record<string, unknown> = Predicate.isObject(stored) ? { ...stored } : {};
+  if (enabled !== undefined) choice.enabled = enabled;
+  if (account === null) delete choice.account;
+  else if (account !== undefined) choice.account = account;
+  if (rule !== undefined) {
+    const field = rule.kind === "owner" ? "owners" : "repositories";
+    const rules = mergeSettingsEntries<unknown>(normalizedEntries(choice[field]), {
+      [rule.name.trim().toLowerCase()]: rule.account,
+    });
+    if (Object.keys(rules).length === 0) delete choice[field];
+    else choice[field] = rules;
+  }
+  const usesDefaults = Object.keys(choice).every(
+    (field) => field === "enabled" && choice.enabled === true,
+  );
+  if (usesDefaults && stored === undefined) return sourceControlHosts;
+  return {
+    ...sourceControlHosts,
+    github: {
+      ...github,
+      hosts: mergeSettingsEntries<unknown>(hosts, { [key]: usesDefaults ? null : choice }),
+    },
+  };
 }
 
 const knownProjectOverrideKeys = new Set(Object.keys(ProjectSettingsOverrides.fields));
@@ -354,6 +401,7 @@ export function applyServerSettingsPatch(
     backgroundActivity,
     worktreeCleanup: worktreeCleanupPatch,
     sourceControlHosts: hostSettingsPatch,
+    updateGitHubHostAccount,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     secretProviders: secretProvidersPatch,
@@ -545,13 +593,16 @@ export function applyServerSettingsPatch(
                   {
                     ...saved,
                     ...fields,
+                    ...(kind === "github" && Predicate.isObject(fields.hosts)
+                      ? { hosts: mergeLegacyGitHubHosts(saved?.hosts, fields.hosts) }
+                      : {}),
                     // Older clients send the whole token map; a host missing from it keeps its saved
                     // token. An empty map still clears them all.
                     ...(Predicate.isObject(fields.tokens) && Object.keys(fields.tokens).length > 0
                       ? {
                           tokens: {
-                            ...byHost(saved?.tokens),
-                            ...byHost(fields.tokens),
+                            ...normalizedEntries(saved?.tokens),
+                            ...normalizedEntries(fields.tokens),
                           },
                         }
                       : {}),
@@ -622,6 +673,14 @@ export function applyServerSettingsPatch(
   );
   const nextWithReplacements = {
     ...nextWithReplacementsBase,
+    ...(updateGitHubHostAccount === undefined
+      ? {}
+      : {
+          sourceControlHosts: updateGitHubHostAccountSettings(
+            nextWithReplacementsBase.sourceControlHosts,
+            updateGitHubHostAccount,
+          ),
+        }),
     codexMcpToolApprovals,
     dismissedMcpSignIns,
     backgroundActivity: normalizedBackgroundActivity,

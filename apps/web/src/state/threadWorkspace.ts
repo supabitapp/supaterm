@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
-import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import { threadCanChangeProject } from "@supaterm/client-runtime/state/peerLinks";
 import type {
   EnvironmentId,
   ProjectId,
@@ -88,8 +88,7 @@ export function canMoveThreadWorkspace(
   thread: Pick<EnvironmentThreadShell, "environmentId" | "lineage" | "handoff">,
 ) {
   return (
-    thread.lineage.relationshipToParent !== "subagent" &&
-    threadCanStartHandoff(thread.handoff) &&
+    threadCanChangeProject(thread) &&
     appAtomRegistry.get(canMoveThreadWorkspaceAtom(thread.environmentId))
   );
 }

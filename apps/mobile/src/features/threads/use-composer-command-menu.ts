@@ -1,3 +1,5 @@
+import type { ForkLatest } from "@supaterm/client-runtime/state/composer-dispatch";
+import { threadOpens } from "../../state/threadOpens";
 import { threadPullRequestKeyOf } from "@supaterm/client-runtime/thread-pull-requests";
 import * as Dialog from "../../components/ui/Dialog";
 import type {
@@ -26,7 +28,10 @@ const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = [];
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 const EMPTY_PROJECTS: ReadonlyArray<ComposerProjectCandidate> = [];
 const NO_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
-import { COMPOSER_CONTEXT_MAX_RECORDS } from "@supaterm/contracts";
+import {
+  COMPOSER_CONTEXT_MAX_RECORDS,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@supaterm/contracts";
 import {
   formatComposerContextReference,
   isInsideMarkdownCode,
@@ -37,6 +42,8 @@ import { uuidv4 } from "../../lib/uuid";
 import {
   type ComposerDraftInsertion,
   getComposerDraftSnapshot,
+  composerContextImportsAtom,
+  setComposerContextImporting,
   setComposerDraftContext,
   useComposerDraftSelection,
 } from "../../state/use-composer-drafts";
@@ -53,6 +60,8 @@ import {
   scoreQueryMatch,
 } from "@supaterm/shared/searchRanking";
 import {
+  providerSkillHasFile,
+  providerSkillInstructions,
   dedupeProviderSkillsByName,
   dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
@@ -78,6 +87,12 @@ import type { ComposerCommandItem } from "./ComposerCommandPopover";
 import { scoreCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
 import { useGT, msg, useMessages, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
+import { awaitAtomResult, settleAsyncResult } from "@supaterm/client-runtime/state/runtime";
+import * as Effect from "effect/Effect";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { projectEnvironment } from "../../state/projects";
+import { useStableCallback } from "../../lib/useStableCallback";
+import { startComposerDraftOperation } from "../../state/composerDraftOperations";
 
 const idleWorkspaceSnapshotRefreshAtom: Atom.Atom<unknown> = Atom.make<void>(undefined).pipe(
   Atom.withLabel("mobile:provider-workspace-snapshot-refresh:idle"),
@@ -163,6 +178,7 @@ export function buildComposerSlashCommandItems(
       : []),
   ] satisfies ComposerCommandItem[];
   const items: ComposerCommandItem[] = builtIn.filter((item) => item.command.includes(query));
+  const nfcQuery = query.normalize("NFC");
 
   if (input.offersFreshSession && "clear".includes(query)) {
     items.push({
@@ -183,7 +199,8 @@ export function buildComposerSlashCommandItems(
     });
   }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
-    if (!command.name.toLowerCase().includes(query)) continue;
+    const name = command.name.toLowerCase();
+    if (!name.includes(query) && !name.normalize("NFC").includes(nfcQuery)) continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
     if (command.name === "fork" && input.offersFork) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;
@@ -284,7 +301,7 @@ export function useComposerCommandMenu({
   onUsageLimits,
   onOpenModelPicker,
   onFreshSession,
-  onForkThread,
+  onForkLatest,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -314,7 +331,7 @@ export function useComposerCommandMenu({
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  readonly onForkThread?: () => void;
+  readonly onForkLatest?: ForkLatest;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -424,7 +441,7 @@ export function useComposerCommandMenu({
           offersUsageLimits,
           offersSideChat,
           offersFreshSession: onFreshSession !== undefined,
-          offersFork: onForkThread !== undefined,
+          offersFork: onForkLatest !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -458,7 +475,9 @@ export function useComposerCommandMenu({
     }
 
     if (trigger.kind === "skill" || (trigger.kind === "slash-skill" && showSkillsInSlashMenu)) {
-      const enabledSkills = dedupeProviderSkillsByName(skills.filter(isProviderSkillUserInvocable));
+      const enabledSkills = dedupeProviderSkillsByName(
+        skills.filter(isProviderSkillUserInvocable),
+      ).filter((skill) => draftMessage[trigger.rangeStart] !== ":" || providerSkillHasFile(skill));
       const normalizedQuery = providerSkillSearchText(
         normalizeSearchQuery(trigger.query, { trimLeadingPattern: /^\p{Sc}+/u }),
       );
@@ -550,6 +569,7 @@ export function useComposerCommandMenu({
               excludeThreadId: currentThreadId,
               query: trigger.query,
               now,
+              threadOpens,
             },
             messages,
           )
@@ -594,6 +614,45 @@ export function useComposerCommandMenu({
     return [];
   })();
 
+  const insertSkillText = useStableCallback(
+    (input: {
+      ownerKey: string;
+      workspaceKey: string;
+      prompt: string;
+      trigger: ComposerTrigger;
+      instructions: string | null;
+    }) => {
+      if (
+        ownerKey !== input.ownerKey ||
+        input.workspaceKey !== `${environmentId}:${projectCwd}` ||
+        draftMessage !== input.prompt ||
+        getComposerDraftSnapshot(input.ownerKey).text !== input.prompt ||
+        selection.start !== input.trigger.rangeEnd ||
+        selection.end !== input.trigger.rangeEnd
+      )
+        return;
+      if (input.instructions === null) {
+        Dialog.alert(
+          gt`Couldn't insert skill instructions. Choose a complete, readable local skill file.`,
+        );
+        return;
+      }
+      const next = replaceTextRange(
+        input.prompt,
+        input.trigger.rangeStart,
+        input.trigger.rangeEnd,
+        `${input.instructions}\n`,
+      );
+      if (next.text.length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
+        Dialog.alert(
+          gt`These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.`,
+        );
+        return;
+      }
+      setSelection({ start: next.cursor, end: next.cursor });
+      onChangeDraftMessage(next.text);
+    },
+  );
   const onSelect = (item: ComposerCommandItem, live?: ComposerDraftInsertion) => {
     if (!trigger) return;
     const text = live?.text ?? draftMessage;
@@ -619,6 +678,42 @@ export function useComposerCommandMenu({
         text.slice(0, active.rangeStart).trim() !== ""
       )
         return;
+    }
+    if (item.type === "skill" && text[active.rangeStart] === ":") {
+      if (!environmentId || !projectCwd || !ownerKey) return;
+      if (appAtomRegistry.get(composerContextImportsAtom)[ownerKey]) return;
+      const operation = startComposerDraftOperation(ownerKey);
+      const skillTrigger = active;
+      setComposerContextImporting(ownerKey, true);
+      void settleAsyncResult(() =>
+        Effect.runPromiseExit(
+          awaitAtomResult(
+            appAtomRegistry,
+            projectEnvironment.readFile({
+              environmentId,
+              input: { cwd: projectCwd, relativePath: item.skill.path },
+            }),
+            { refresh: true },
+          ).pipe(Effect.timeout("15 seconds")),
+          { signal: operation.signal },
+        ),
+      )
+        .then((result) => {
+          if (operation.signal.aborted) return;
+          insertSkillText({
+            ownerKey,
+            workspaceKey: `${environmentId}:${projectCwd}`,
+            prompt: text,
+            trigger: skillTrigger,
+            instructions:
+              result._tag === "Success" ? providerSkillInstructions(result.value) : null,
+          });
+        })
+        .finally(() => {
+          operation.finish();
+          setComposerContextImporting(ownerKey, false);
+        });
+      return;
     }
     if (item.type === "thread" || item.type === "environment" || item.type === "model") {
       if (!ownerKey || active.kind !== "path") return;
@@ -697,8 +792,19 @@ export function useComposerCommandMenu({
       clearTriggerThen(onFreshSession);
       return;
     }
-    if (item.type === "slash-command" && item.command === "fork" && onForkThread) {
-      clearTriggerThen(onForkThread);
+    if (item.type === "slash-command" && item.command === "fork" && onForkLatest) {
+      void onForkLatest(() => {
+        if (
+          !ownerKey ||
+          getComposerDraftSnapshot(ownerKey).text !== text ||
+          appAtomRegistry.get(composerContextImportsAtom)[ownerKey]
+        )
+          return false;
+        const cleared = replaceTextRange(text, active.rangeStart, active.rangeEnd, "");
+        setSelection({ start: cleared.cursor, end: cleared.cursor });
+        onChangeDraftMessage(cleared.text);
+        return true;
+      });
       return;
     }
     if (

@@ -194,9 +194,9 @@ vi.mock("../state/session", () => ({
 }));
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
+vi.mock("../features/threads/useThreadChipIcons", () => ({ useThreadChipIcons: () => new Map() }));
 vi.mock("../state/entities", () => ({
   useLiveThreadLinkLabels: (text: string) => text,
-  useThreadChipIcons: () => new Map(),
   useEnvironmentPreviewTunnelOff: () => false,
 }));
 vi.mock("../state/peerLinks", () => ({
@@ -210,6 +210,7 @@ vi.mock("../state/use-thread-selection", () => ({
 }));
 vi.mock("../state/presentation", () => ({
   useEnvironmentPresentation: () => ({ isReady: true, presentation: null }),
+  useEnvironmentConnection: () => ({ isReady: true, connection: null }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => vi.fn() }));
 vi.mock("../state/use-atom-command", () => ({}));
@@ -635,6 +636,7 @@ describe("ThreadFeed previews", () => {
             threadId,
             threadTitle: "preview",
             workspaceRoot: "/repo",
+            detailRef: null,
             feed: [
               {
                 type: "message",
@@ -714,6 +716,7 @@ describe("ThreadFeed history", () => {
             threadId,
             threadTitle: "history",
             workspaceRoot: "/repo",
+            detailRef: null,
             feed: [
               {
                 type: "message",

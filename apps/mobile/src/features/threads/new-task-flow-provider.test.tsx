@@ -101,9 +101,9 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 vi.mock("../triage/usePrepareTriage", () => ({ usePrepareTriage: () => transport.prepareTriage }));
 vi.mock("../../state/presentation", () => ({
-  useEnvironmentPresentation: () => ({
+  useEnvironmentConnection: () => ({
     isReady: true,
-    presentation: { connection: { phase: "connected", error: null } },
+    connection: { phase: "connected", error: null },
   }),
 }));
 vi.mock("../../state/session", () => ({

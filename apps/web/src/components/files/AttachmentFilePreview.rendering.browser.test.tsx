@@ -162,9 +162,7 @@ it.each(["draft", "thread"] as const)(
       />,
     );
     await vi.waitFor(() =>
-      expect(screen.container.textContent).toContain(
-        "This file contains binary data and cannot be shown as text.",
-      ),
+      expect(screen.container.textContent).toContain("This file contains binary data."),
     );
     expect(fetch).toHaveBeenCalled();
     expect(screen.container.textContent).not.toContain("This file is empty.");
@@ -223,6 +221,7 @@ it("reports a denied clipboard write when copying an attached file's contents", 
       />
     </ToastProvider>,
   );
+  using _fallback = vi.spyOn(document, "execCommand").mockReturnValue(false);
   using write = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValue(new DOMException("Write permission denied.", "NotAllowedError"));

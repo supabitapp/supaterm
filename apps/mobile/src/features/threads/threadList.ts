@@ -5,6 +5,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
+  threadGroupIcons,
   threadGroups,
   resolveThreadGroupHeading,
   type ThreadGroupHeading,
@@ -26,7 +27,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { SnoozePreset } from "@supaterm/client-runtime/state/thread-snooze";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
+import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
 import {
   filterSearchableThreads,
   threadSearchMatchKey,
@@ -56,7 +57,12 @@ import {
   sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
-import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
+import {
+  isListedThreadLineage,
+  sameThreadGroup,
+  type EnvironmentId,
+  type ProjectId,
+} from "@supaterm/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 
@@ -161,7 +167,7 @@ export function resolveThreadListSwipeActions(input: {
 export function resolveThreadSwipeButtons(
   defaults: ReturnType<typeof resolveThreadListSwipeActions>,
   preferences: ThreadSwipePreferences = DEFAULT_THREAD_SWIPES,
-  thread: Pick<EnvironmentThreadShell, "pinnedAt" | "latestRun" | "runtime">,
+  thread: Pick<EnvironmentThreadShell, "pinnedAt" | "latestRun" | "runtime" | "source">,
   canOperate: boolean,
   pinningSupported: boolean,
 ) {
@@ -171,11 +177,7 @@ export function resolveThreadSwipeButtons(
     if (id === "snooze") return defaults.secondary;
     if (!canOperate) return null;
     if (id === "pin") return pinningSupported ? (thread.pinnedAt == null ? "pin" : "unpin") : null;
-    if (
-      id === "mark-unread" &&
-      !(thread.latestRun?.completedAt != null && threadRuntimeCanArchive(thread.runtime))
-    )
-      return null;
+    if (id === "mark-unread" && !canMarkThreadUnread(thread)) return null;
     return id;
   }
   // A missing primary leaves the second button tap-only.
@@ -297,7 +299,8 @@ export function resolveThreadListWokeAt(
 ): string | null {
   if (thread.doneOverride === "done") return null;
   const wokeAt = threadWokeAt(thread, options);
-  const wokeAtMs = Date.parse(wokeAt ?? "");
+  if (wokeAt === null) return null;
+  const wokeAtMs = Date.parse(wokeAt);
   const lastVisitedAtMs = Date.parse(thread.lastVisitedAt ?? "");
   return !Number.isNaN(wokeAtMs) && (Number.isNaN(lastVisitedAtMs) || lastVisitedAtMs < wokeAtMs)
     ? wokeAt
@@ -413,7 +416,7 @@ interface ThreadListGroupHeadingPlacement {
 function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupHeading) {
   return (
     a.key === b.key &&
-    a.group.name === b.group.name &&
+    sameThreadGroup(a.group, b.group) &&
     a.count === b.count &&
     a.partial === b.partial &&
     a.collapsed === b.collapsed &&
@@ -1193,6 +1196,7 @@ function buildThreadListShelfLayout(
 
   const items: ThreadListItem[] = [];
   const groupHeadings: ThreadListGroupHeadingPlacement[] = [];
+  const groupIcons = threadGroupIcons(input.threads);
   const addRows = (
     shelf: ThreadListShelf,
     threads: ReadonlyArray<EnvironmentThreadShell>,
@@ -1221,6 +1225,7 @@ function buildThreadListShelfLayout(
       const { heading, selected } = resolveThreadGroupHeading({
         section: shelf,
         members,
+        groupIcons,
         toggledGroupKeys: input.toggledGroupKeys,
         selectedThreadKey,
         loadedGroups: loaded,
@@ -1234,7 +1239,10 @@ function buildThreadListShelfLayout(
         },
       });
       if (heading.collapsed && !selected) continue;
-      const outline = threadGroupDifferences(members);
+      const differences = threadGroupDifferences(members);
+      const icon = heading.group.icon;
+      const outline =
+        icon && icon.kind !== "emoji" ? { ...differences, color: icon.color } : differences;
       const shown = heading.collapsed && selected ? [selected] : members;
       for (const member of shown) {
         items.push({

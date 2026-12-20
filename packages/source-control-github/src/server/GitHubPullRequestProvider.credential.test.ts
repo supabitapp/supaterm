@@ -20,13 +20,16 @@ it.effect("keeps branch deletion on the credential that passed source repository
     const credentials = Layer.succeed(
       GitHubCredentials.GitHubCredentials,
       GitHubCredentials.GitHubCredentials.of({
-        get: (host) =>
-          Effect.sync(() => ({
-            host,
-            token: Redacted.make(activeToken),
-            source: "gh" as const,
-            fingerprint: `${host}:${activeToken}`,
-          })),
+        get: (host, repository) =>
+          Effect.sync(() => {
+            const account = repository === "acme/web" ? activeToken : "default";
+            return {
+              host,
+              token: Redacted.make(account),
+              source: "gh" as const,
+              fingerprint: `${host}:${account}`,
+            };
+          }),
         invalidate: () => Effect.void,
         invalidateAll: Effect.void,
       }),
@@ -103,7 +106,7 @@ it.effect("keeps branch deletion on the credential that passed source repository
       Effect.provide(
         GitHubPullRequestApi.layer.pipe(
           // GraphQL reads go over `http` too, through the same credential and quota as REST.
-          Layer.provide(
+          Layer.provideMerge(
             GitHubRest.layer.pipe(
               Layer.provideMerge(Layer.mergeAll(credentials, http)),
               Layer.provideMerge(GitHubQuota.layer),
@@ -117,7 +120,7 @@ it.effect("keeps branch deletion on the credential that passed source repository
     );
     const reference = { cwd: "/a", repository: "acme/web", host: "github.com", number: 1 };
     assert.isDefined(provider.withVerifiedCredential);
-    yield* provider.withVerifiedCredential!({ cwd: "/a", host: "github.com" }, () =>
+    yield* provider.withVerifiedCredential!(reference, () =>
       Effect.gen(function* () {
         const permissions = yield* provider.getViewerPermissions({
           ...reference,

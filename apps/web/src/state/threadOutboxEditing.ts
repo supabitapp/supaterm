@@ -20,7 +20,8 @@ import {
   type ComposerThreadDraftState,
   type ComposerThreadTarget,
 } from "../composerDraftStore";
-import { removeInlineContextReference } from "../lib/composerContextReferences";
+import { isFileAttachment, isVideoAttachment } from "../types";
+import { removeInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { takeReplyFromText } from "../lib/composerContextRecords";
 import { getUploadedAttachments, releaseDraftAttachments } from "../lib/attachmentUploadQueue";
 import { replaceThreadOutboxTurn, webThreadOutbox, type PendingThreadTurn } from "./threadOutbox";
@@ -321,7 +322,9 @@ function threadOutboxAttachmentPreviews(entry: PendingThreadTurn | undefined) {
     ? threadOutboxEditAttachments(entry).map((item) => ({
         attachment: item.attachment,
         url:
-          item.attachment.type === "image" && item.bytes
+          item.bytes &&
+          (item.attachment.type === "image" ||
+            (isFileAttachment(item.attachment) && isVideoAttachment(item.attachment)))
             ? URL.createObjectURL(item.bytes)
             : item.url,
       }))

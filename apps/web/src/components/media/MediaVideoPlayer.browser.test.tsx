@@ -24,14 +24,14 @@ async function loadMetadata(screen: Screen) {
 
 describe("MediaVideoPlayer", () => {
   it("cancels the metadata request when the player closes", async () => {
-    await using request = await pauseMediaRequest("/pending-video.mp4");
+    await using request = await pauseMediaRequest("pending-video.mp4");
     await using screen = await render(
       <StrictMode>
-        <MediaVideoPlayer src="/pending-video.mp4" label="clip" preload="metadata" />
+        <MediaVideoPlayer src={request.src} label="clip" preload="metadata" />
       </StrictMode>,
     );
     await request.started;
-    await expectVideoSrc(screen, "/pending-video.mp4");
+    await expectVideoSrc(screen, request.src);
     await screen.unmount();
     expect(await request.canceled).toBe(true);
     expect(request.count).toBe(1);

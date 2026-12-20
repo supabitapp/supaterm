@@ -59,7 +59,9 @@ export function filePreviewGallery(source: FilePreviewSource, group: readonly Fi
 export function filePreviewName(source: FilePreviewItem, m: M): string {
   const uriName =
     "uri" in source
-      ? safeDecodeURIComponent(source.uri.split(/[?#]/)[0]?.split("/").pop() ?? "")
+      ? safeDecodeURIComponent(source.uri.split(/[?#]/)[0]?.split("/").at(-1) ?? "")
+          .split("/")
+          .at(-1) || undefined
       : undefined;
   const name =
     source.name ??

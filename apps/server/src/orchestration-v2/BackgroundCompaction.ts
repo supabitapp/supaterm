@@ -175,6 +175,17 @@ export function providerThreadUsageByRun(
     .map(([, usage]) => usage);
 }
 
+export function backgroundCompactionTokenCounts(
+  compaction: PreparedBackgroundCompaction,
+  latest: OrchestrationV2ProviderTurnTokenUsage | undefined,
+) {
+  const { afterTokenCount, tokensAtCut } = compaction.prepared;
+  if (afterTokenCount === undefined || latest === undefined) return undefined;
+  // Usage when the copy was started can be past a cut placed behind work still in flight.
+  const tailTokens = Math.max(0, latest.usedTokens - (tokensAtCut ?? compaction.usedTokensAtCut));
+  return { beforeTokenCount: latest.usedTokens, afterTokenCount: afterTokenCount + tailTokens };
+}
+
 export function backgroundCompactionApplyReason(input: {
   readonly compaction: PreparedBackgroundCompaction;
   readonly message: "compaction" | "other_slash" | "normal";
@@ -184,12 +195,10 @@ export function backgroundCompactionApplyReason(input: {
   if (input.message === "other_slash") return null;
   const latest = input.usageByRun.at(-1);
   const threshold = latest?.autoCompactThreshold ?? input.sessionThreshold;
-  const afterTokenCount = input.compaction.prepared.afterTokenCount;
-  if (afterTokenCount !== undefined) {
-    if (latest === undefined || threshold === undefined) return null;
-    const atCut = input.compaction.prepared.tokensAtCut ?? input.compaction.usedTokensAtCut;
-    const tailTokens = Math.max(0, latest.usedTokens - atCut);
-    if (afterTokenCount + tailTokens >= threshold) return "does_not_fit";
+  if (input.compaction.prepared.afterTokenCount !== undefined) {
+    const counts = backgroundCompactionTokenCounts(input.compaction, latest);
+    if (counts === undefined || threshold === undefined) return null;
+    if (counts.afterTokenCount >= threshold) return "does_not_fit";
   }
   if (input.message === "compaction") return "compaction_command";
   const previous = input.usageByRun.at(-2);

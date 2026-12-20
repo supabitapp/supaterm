@@ -2513,6 +2513,24 @@
       }
     ]
   ],
+  "e6923dd37872e51a": "Gray",
+  "f49d6ba6c406a5f7": "Red",
+  "0785d19a6f4077ec": "Orange",
+  "a00d971844a867cc": "Amber",
+  "8c80d344438840fa": "Yellow",
+  "8eb77e1d870796b9": "Lime",
+  "dc615616e350315f": "Green",
+  "07002b88ac8fb6b8": "Emerald",
+  "262b629fedc268a3": "Teal",
+  "40a5dc7485c8277f": "Cyan",
+  "57e9fd618c72e663": "Sky",
+  "6e7978865df6e703": "Blue",
+  "7994d267536a0f7b": "Indigo",
+  "f673f3346658d88e": "Violet",
+  "36e77667a9ed5c1a": "Purple",
+  "9bd3a944bac22f40": "Fuchsia",
+  "4650289399883fd1": "Pink",
+  "24ad1d8afab5ea75": "Rose",
   "e2255e49d1938b75": "This server does not support file attachments.",
   "5887433c45d03e78": "Thread copied",
   "f8dd92a3549f906f": "Failed to copy thread",
@@ -2763,6 +2781,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
+  "b4761d662bed1fc9": "Cannot fork from the last response.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Agent tools",
@@ -3481,11 +3500,22 @@
   "9993eae2878cea04": "Compacting context",
   "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Context compacted",
+  "5ef0f0c490befdec": ["Declined · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stopped · ", ["label"]],
+  "9853fc48123a72bc": ["Failed · ", ["label"]],
   "72161971be7a78f6": "Running command",
   "0ab0a23e9ef2d537": "Failed command",
   "f1a5c9265c6696b0": "Declined command",
   "0e2fac3a29f00795": "Stopped command",
   "88a050751d858e0e": "Ran command",
+  "07376fb60aafbb40": ["Declined · ", ["path"]],
+  "fab434b13ad60559": ["Stopped · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Failed to create ", ["label"]],
+  "ff98175d9ea0ed3b": ["Failed to edit ", ["label"]],
+  "2c35be7a859941f0": ["Creating ", ["label"]],
+  "be81ceabbb653b72": ["Editing ", ["label"]],
+  "0f8f5455c3cd666f": ["Created ", ["label"]],
+  "e33b2780c2056117": ["Edited ", ["label"]],
   "a1a79fefdf05a9ab": [
     [
       "count",
@@ -3638,7 +3668,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " and ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], ", and ", ["last"]],
   "645318050ff9cf71": "Thought",
   "fa44b4c161a9e427": ["Thought (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -5326,6 +5355,48 @@
   "099eef32a2cf82a1": "Image template",
   "26916b8f5cd2d44b": "Email template",
   "06b52c7c27f85367": "Slack template",
+  "1fa5fc7da32a345d": "Open VSX returned malformed theme details.",
+  "c2e3c3c3b63ea680": "Open VSX took too long to respond.",
+  "027f403ccd41459f": "Open VSX search is unavailable right now.",
+  "4d61476f04edf4a9": "Open VSX returned an unexpectedly large response.",
+  "2e694fc04d46f45a": "Open VSX returned an unreadable response.",
+  "84f1da06fe6a969e": "Open VSX returned an unreadable search response.",
+  "ec69f8d97868d1c4": "Open VSX theme details are unavailable.",
+  "6319cbefc79efd83": "Open VSX returned an unexpectedly large detail response.",
+  "ebae9b409a1fa046": "Open VSX returned an unexpectedly large manifest.",
+  "2d4b659296aa63ad": "Extension manifest",
+  "f6984f01415c7949": "Open VSX returned unreadable theme details.",
+  "97bc0c1adce990b6": "Open VSX theme details are unavailable right now.",
+  "b1af34ecfb358375": [["description"], " is not valid JSON."],
+  "d7c1bbca6cd628f4": "Theme path is not a safe relative package path.",
+  "ce1beeedeb1b46a6": "Theme path escapes the extension package.",
+  "9c16b6c4dda2ddbd": "That extension package has no ZIP directory.",
+  "8960d0b3fbb841c4": "That extension package has an invalid ZIP directory.",
+  "037fb626ffb2a749": "That extension package has too many files.",
+  "71a445a24349db4f": "That extension package has unsupported ZIP64 metadata.",
+  "470973131e369710": "That extension package expands beyond the safe import limit.",
+  "d433b9cbdfdd059a": "That extension package has an unsafe compression ratio.",
+  "1c56b4b9364b22d4": [["description"], " is missing from the extension package."],
+  "95745db4630ee73f": [["description"], " has unreadable size metadata."],
+  "9d8ceefbe758be27": [["description"], " is too large."],
+  "331d927b0401fd43": "Theme includes are nested too deeply.",
+  "a9fea5530c531a91": "Theme includes contain a cycle.",
+  "fecee82bdd64ccc9": "That extension references too many theme files.",
+  "91c6c1ad2a9d6a9c": "That Open VSX theme could not be downloaded.",
+  "4af9ddcb8e34d86e": "That theme extension is too large to import safely.",
+  "a70a730797ff0829": "That Open VSX extension has no readable manifest.",
+  "1c63acc81dd47294": "That Open VSX extension manifest is too large.",
+  "7f5db54c4b687546": "That extension does not contain color themes.",
+  "89d828d37f0323e9": "That extension contains too many color themes to import safely.",
+  "75c450c2fa57ab13": "That Open VSX theme has no readable checksum.",
+  "0e3160abf579fbe3": "That Open VSX checksum response is invalid.",
+  "d714ff16813afa89": "That Open VSX theme has an invalid checksum.",
+  "5567f39cde88160b": "That Open VSX theme failed its integrity check.",
+  "4d514e1225a5edba": "That Open VSX extension package could not be opened.",
+  "fa5e7cd6b78fa81f": "That extension package does not match the selected Open VSX theme.",
+  "db8f903a7fe7f4bc": "That extension package does not match its advertised license.",
+  "1e04834c2ea257b5": "One or more color themes in that extension could not be imported safely.",
+  "c6b2ce032370ce8d": "That extension has no compatible color themes.",
   "a9fc75232c0c5868": [["ms"], "ms"],
   "e52d745db2bfc09c": [["minutes"], "m ", ["seconds"], "s"],
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "m ", ["seconds"], "s"],
@@ -5475,6 +5546,31 @@
   "adc1435d48c7bf60": "Render an HTML page",
   "badd5d18a9ce67c5": "Send a message",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "The color for \"",
+    ["role"],
+    "\" must be a literal CSS color such as oklch(0.62 0.2 280)."
+  ],
+  "d5dfb268e502f3b3": "Theme colors must be objects.",
+  "dd60a46ac888eaea": ["\"", ["role"], "\" is not a supported theme color role."],
+  "8a864eb35972718e": "Add at least one color role to the theme file.",
+  "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
+  "3dd8c94d9649c4fd": "Theme files must contain a JSON object.",
+  "707881616f159f66": ["This theme file uses an unsupported version. Expected ", ["version"], "."],
+  "5b6419104919e4c6": "Theme files need a name (48 characters or fewer).",
+  "fca3d4d32e9d71cf": "Theme files need an appearance of \"light\" or \"dark\".",
+  "5333882d6c788a59": "Theme files need a colors object.",
+  "0e8dde6012141c76": "Theme ids may only contain lowercase letters, numbers, and hyphens.",
+  "3d51a008799623ef": ["The theme id \"", ["id"], "\" is reserved."],
+  "1b5616c4e07395de": "Theme collections need a valid id and label.",
+  "ba7d611583efec3f": ["Theme CSS must be text of ", ["max"], " characters or fewer."],
+  "2824b01c94cdc642": "Theme variants must be an object.",
+  "cae547f9f04e2b93": "Theme variants may only be named \"light\" or \"dark\".",
+  "52655ea85f8fb5ab": [
+    "Theme variants must not repeat the base appearance \"",
+    ["appearance"],
+    "\"."
+  ],
   "c6fd2848c9e031cd": ["License entry ", ["number"], " is not an object."],
   "2b05c9878fcc5d2a": ["License entry ", ["number"], " has an invalid shape."],
   "16cb762620e33d30": "The open-source license manifest has an unsupported format.",
@@ -7068,6 +7164,7 @@
   ],
   "8b479a8cc85ec5d8": "Search threads",
   "91dd9851247de1ac": "this environment",
+  "151bdbc3fd1566aa": "Add environment",
   "265b5694c307f960": "Searching thread messages…",
   "0a92a01bc45dbf9e": ["Looking for \"", ["query"], "\" in messages."],
   "4fb8f22ba6bb3b31": "Search failed",
@@ -7088,6 +7185,7 @@
   "51bc0e376d49308f": "1 hour",
   "8331636ba4228be0": [["agent"], " (shared)"],
   "c1063e828b48acfd": "Could not force stop the agent",
+  "b7a6a8d6c37949f6": ["Move ", ["name"], " to another machine"],
   "da26d922c7e1895b": ["Force stop ", ["name"]],
   "64fc680292b5ee66": "Force stop the agent?",
   "55ea72d3bd6f2b84": ["Force stop kills ", ["name"], "'s processes and ends its turn."],
@@ -7096,11 +7194,14 @@
   "c153f5c952ec25fd": [["count"], " machines need attention"],
   "dbf65348c52b51c2": [["count"], " machines are low on memory"],
   "a7bebb258ce00a08": [["count"], " machines are almost out of disk space"],
+  "5941295d99a5750d": [["count"], " machines have disk I/O waits"],
   "363c45212a7c270b": [["count"], " machines are overloaded"],
   "a5f1381358ff85c4": "Low on memory",
   "17cd422cc04c96ad": [["name"], " is low on memory"],
   "73c1c19ec2b2398d": "Almost out of disk space",
   "ac73cf5a2fe2e009": [["name"], " is almost out of disk space"],
+  "761dcc4ab9495a43": "Disk I/O waits",
+  "7a223883fd320bba": ["Disk I/O waits on ", ["name"]],
   "d931ea4a823c5243": "Machine overloaded",
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
@@ -7109,6 +7210,8 @@
     ["free"],
     " left where Supaterm keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
+  "a2ef71d438eccb33": "Some tasks are waiting for a free CPU.",
+  "17fa2f20e4ca5c3f": "Some tasks are waiting for disk reads or writes.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -8235,6 +8338,33 @@
   "39e15c4269cce207": ["Conflicts with ", ["branch"]],
   "d8e3daf46a53bee5": ["No conflicts with ", ["branch"]],
   "7e836a88206ce352": "Branch",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " not found"
+  ],
+  "5f9284ed52ff7256": [
+    "It may be an issue rather than a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    ", or this account can't see it."
+  ],
   "be656bbfc4ac900d": [
     "Couldn't load this ",
     [
@@ -8346,6 +8476,10 @@
   "bfafbe8a8ebfd36d": ["Copy base branch ", ["branch"]],
   "740484ce384a4e99": ["Copy head branch ", ["branch"]],
   "aab252b6f21fd9e3": "Edit",
+  "21143872c444ccc5": "Could not load artifacts",
+  "3a72b1fe5eb40903": "No artifacts for this revision",
+  "8a1f9bbe21d7c3c8": "Previous",
+  "8bbbe76fb972b32d": "Next",
   "6c9068d271f17f91": [
     "Delete ",
     ["branch"],
@@ -8370,6 +8504,7 @@
   "7d0b5223ec4c79e0": "Reconnect to delete this branch.",
   "81e88eb7eb09297d": [["repository"], " · Offline"],
   "d87f14c8d9a1e099": "Overview",
+  "bbb056dfb2f5537f": "Artifacts",
   "1fbb9b3b758e0d32": "Guide",
   "129a5cce3c991555": "No activity matches these filters.",
   "eee7d2e73ea2c1eb": [
@@ -10924,6 +11059,12 @@
   "0bd50ddaa62021e1": "Commit, files, branches",
   "2a2fa55f8a6965af": "Goal objective",
   "a49ef781dc54ea85": "Copy goal",
+  "b647f53a6b1b9128": "Icon",
+  "99787fcc8906b220": "Emoji",
+  "9f218771174cc38d": "Monogram",
+  "aa0df4eab06f5182": "Letters",
+  "8e13d7c081a05ceb": "Edit group",
+  "908656813038aaad": "Remove icon",
   "f98692d4248cd7c5": "Could not make it a normal thread",
   "54636ba8f7b5d514": "This thread was moved here over a limited link",
   "e12d120334726a46": [
@@ -11165,6 +11306,7 @@
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
   "6837963e9a802a65": "Current folder",
   "cf13d3cec58613fb": "No project",
+  "f583165987358d39": "Waiting to retry.",
   "d78f456d2f703d4b": ["Resumes ", ["date"], "."],
   "d9bd02973d2041d5": ["Reset ", ["date"], "."],
   "08dda9f2f412fd4b": ["Resets ", ["date"], "."],
@@ -11177,6 +11319,7 @@
   "7d916906b652735a": "Request copied. Send it to your workspace admin.",
   "f67e08a6379e5113": "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.",
   "b152a7ea4ea18e5b": "Review your usage settings in ChatGPT.",
+  "248c22f54b1a8665": "Usage limit reached. Waiting to retry.",
   "b67b773912cc66c3": ["Usage limit reached. Resumes ", ["date"], "."],
   "848872c6a6fcce86": ["Usage limit reached. Reset ", ["date"], "."],
   "e071a7d8652e5d25": ["Usage limit reached. Resets ", ["date"], "."],
@@ -11355,7 +11498,6 @@
   ],
   "87a30d28cd3e9ce7": ["Collapses the ", ["label"], " threads."],
   "fdad9c6ebdb6cafa": ["Expands the ", ["label"], " threads."],
-  "e383e5fef833243b": "Rename group",
   "016a8894ec3445da": "Ungroup threads",
   "47cd1f3aafc890ef": [
     [
@@ -12267,10 +12409,14 @@
   "ee52e0a89639448b": "Over pace",
   "5cbeab7bc06cd98b": "Unlocks",
   "9119efe941b9fc8c": "Locked",
+  "5a9071da109c45cb": "That theme file is not valid JSON.",
+  "891e0ec4c7b45484": "VS Code theme",
+  "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
   "f1c11ed9b4664e9c": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
   "bdb875afd2a2c0b1": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and, under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
   "a6a0b3a2fd82fcfe": "Full swipe",
   "53e02d9eaab60f5a": "Second button",
+  "76d55f86413808ad": "Group color background",
   "d3ce7a072d357cf3": "Swipe actions",
   "86542df2932ed704": "A full swipe runs the first button. Snooze opens a time picker.",
   "a244ed9424fae977": "Reset swipe actions",
@@ -12323,5 +12469,27 @@
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Open threads at your last message",
   "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end.",
-  "7ea4418c69b344ce": "Options"
+  "7ea4418c69b344ce": "Options",
+  "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " of ", ["total"], " agent working"],
+        "other": [["live"], " of ", ["total"], " agents working"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent done"],
+        "other": [["count"], " agents done"]
+      }
+    ]
+  ]
 }

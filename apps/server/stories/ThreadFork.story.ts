@@ -121,6 +121,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
       });
       const parent = Thread.ref("portable-parent");
       const child = Thread.ref("portable-child");
+      const side = Thread.ref("portable-side");
       return portableStory(
         Story.runningTurn(parent, "base context"),
         Story.emit(Provider.assistantMessage(parent, "PARENT_DISCOVERY_42")),
@@ -129,9 +130,22 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
         Story.when(Thread.fork(parent, child, { title: "Portable fork" })),
         Story.when(Thread.send(child, "build on discovery")),
 
-        Story.turnStarts(child, /PARENT_DISCOVERY_42[\s\S]*build on discovery/),
+        // No Provider.forkThread call; startTurn carries the source thread's history inline and
+        // points omitted items at the fork, which still shows them once the source is deleted.
+        Story.turnStarts(
+          child,
+          /supaterm_thread_read\(\{threadId:"thread:portable-child"[\s\S]*PARENT_DISCOVERY_42[\s\S]*build on discovery/,
+        ),
         Story.emit(Provider.turnCompleted(child)),
         Story.runs(child, ["completed"]),
+
+        // A side chat does not show its parent's items, so they are read through the parent.
+        Story.when(Thread.fork(parent, side, { sideChat: true })),
+        Story.when(Thread.send(side, "side question")),
+        Story.turnStarts(
+          side,
+          /supaterm_thread_read\(\{threadId:"thread:portable-parent"[\s\S]*PARENT_DISCOVERY_42[\s\S]*side question/,
+        ),
       );
     },
   );
@@ -199,7 +213,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
         ),
         Story.projection(side, ({ thread }) => assert.equal(thread.runtimeMode, "auto")),
         Story.when(Thread.fork(side, Thread.ref("early-fork"))),
-        Story.rejected("OrchestratorDispatchError", /Promote it to a full thread/),
+        Story.rejected("OrchestratorDispatchError", /No stable source run/),
         Story.when(Thread.promoteSideChat(side)),
         Story.projection(side, ({ thread }) => {
           assert.isUndefined(thread.lineage.sideChat);
@@ -224,6 +238,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
     const unused = Thread.ref("side-chat-unused");
     const used = Thread.ref("side-chat-used");
     const orphan = Thread.ref("side-chat-orphan");
+    const fork = Thread.ref("side-chat-fork");
     return story(
       Story.runningTurn(parent, "parent work"),
       Story.emit(Provider.turnCompleted(parent)),
@@ -234,7 +249,13 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
       Story.call(Provider.forkThread, { threadId: used }),
       Story.succeed(Provider.forkThread),
       Story.turnStarts(used, /quick side question/),
+      Story.emit(Provider.assistantMessage(used, "Side answer")),
       Story.emit(Provider.turnCompleted(used)),
+      Story.when(Thread.fork(used, fork)),
+      Story.projection(fork, (p) => {
+        assert.deepInclude(p.thread.forkedFrom, { type: "run", threadId: used });
+        assert.isTrue(p.visibleTurnItems.some((item) => item.sourceThreadId === used));
+      }),
 
       Story.when(Thread.delete(parent)),
       Story.call(Provider.unloadThread, { threadId: parent }),
@@ -243,6 +264,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
       Story.succeed(Provider.unloadThread),
       Story.projection(unused, (p) => assert.isNotNull(p.thread.deletedAt)),
       Story.projection(used, (p) => assert.isNotNull(p.thread.deletedAt)),
+      Story.projection(fork, (p) => assert.isNull(p.thread.deletedAt)),
       Story.when(Thread.fork(parent, orphan, { sideChat: true })),
       Story.rejected("OrchestratorDispatchError", /was deleted/),
     );

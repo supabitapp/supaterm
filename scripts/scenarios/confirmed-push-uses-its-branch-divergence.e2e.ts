@@ -40,7 +40,7 @@ test(
         throw error;
       return supaterm.thread(input);
     });
-    await supaterm.open(thread);
+    await supaterm.open(thread, { threadDetailsItems: { gitActions: true } });
     await screen.getByRole("button", "Git action options").tap();
     await screen.getByRole("menuitem", "Push", { exact: true }).tap();
     const confirm = screen.getByRole("button", "Push to main", { exact: true });

@@ -104,6 +104,9 @@ function startApp() {
     "--use-mock-keychain",
     "--supaterm-dev-supervised",
     ...(remoteDebuggingPort ? [`--remote-debugging-port=${remoteDebuggingPort}`] : []),
+    // e.g. --use-mock-keychain, so a test instance never touches the login keychain.
+    ...(process.env.SUPATERM_DESKTOP_EXTRA_ELECTRON_ARGS?.trim().split(/\s+/).filter(Boolean) ??
+      []),
   ];
   const launchArgs = devProtocolClient
     ? electronArgs

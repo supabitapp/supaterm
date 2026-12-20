@@ -2,7 +2,8 @@ import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { splitMarkdown } from "@supaterm/shared/markdownChunks";
 import { AsyncResult } from "effect/reactivity";
 import { type ReactElement } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { createPortal } from "react-dom";
+import { describe, expect, it, vi, onTestFinished } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
@@ -27,7 +28,21 @@ const { workspaceSearch, filesystemMetadata } = vi.hoisted(() => ({
   filesystemMetadata: vi.fn(),
 }));
 const parsedSources = vi.hoisted(() => [] as string[]);
+const resolvedFaviconUrls = vi.hoisted(() => new Set<string>());
 const nativeFileDrag = vi.hoisted(() => ({ enabled: false }));
+vi.mock(import("@supaterm/shared/favicon"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    faviconUrlForOrigin: (...args: Parameters<typeof actual.faviconUrlForOrigin>) => {
+      const resolved = actual.faviconUrlForOrigin(...args);
+      if (resolved === null) return null;
+      resolvedFaviconUrls.add(resolved);
+      // Avoid live favicon fetches (and empty-404 onError races) in browser tests.
+      return "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    },
+  };
+});
 vi.mock(import("../useNativeFileDrag"), async (original) => {
   const actual = await original();
   return {
@@ -185,7 +200,7 @@ import {
   serializeTableElementForChat,
   serializeTableElementToCsv,
   serializeTableElementToHtml,
-} from "../markdown-clipboard";
+} from "@supaterm/shared/markdownClipboard";
 
 const renderDiagram = vi.mocked(renderMermaidDiagram);
 const diagramResult = (label: string) => ({
@@ -198,6 +213,7 @@ const diagramResult = (label: string) => ({
 function setup() {
   appearance.value = "light";
   parsedSources.length = 0;
+  resolvedFaviconUrls.clear();
   settingsOverrides.mathRenderingEnabled = false;
   nativeFileDrag.enabled = false;
   renderDiagram.mockReset().mockResolvedValue(diagramResult("Diagram"));
@@ -333,6 +349,7 @@ describe("Markdown fence previews", () => {
 describe("ChatMarkdown code block language", () => {
   it("labels a gitignore fence as gitignore while it highlights as ini", async () => {
     setup();
+    await getSyntaxHighlighterPromise("ini");
     await using screen = await render(
       <ChatMarkdown cwd="/tmp/project" text={"```gitignore\n# deps\nnode_modules/\n```"} />,
     );
@@ -357,19 +374,39 @@ describe("ChatMarkdown code block language", () => {
   });
 });
 
+describe("ChatMarkdown raw HTML code block", () => {
+  it("keeps the lines of a raw HTML code block split by <br>", async () => {
+    setup();
+    await using screen = await render(
+      <ChatMarkdown cwd="/tmp/project" text={"<pre><code>npm install<br>npm test</code></pre>"} />,
+    );
+
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector(".chat-markdown-shiki")?.textContent).toBe(
+        "npm install\nnpm test",
+      ),
+    );
+    using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    await screen.getByRole("button", { name: "Copy code" }).click();
+    expect(write).toHaveBeenCalledWith("npm install\nnpm test");
+  });
+});
+
 describe("ChatMarkdown favicon privacy", () => {
   it("suppresses private link images while preserving public links across updates", async () => {
     setup();
     const markdown = (url: string) => <ChatMarkdown cwd="/tmp/project" text={`[Link](${url})`} />;
     await using screen = await render(markdown("https://example.com"));
     const { container, rerender } = screen;
-    expect([...container.querySelectorAll("img")].map((image) => image.src)).toEqual([
-      "https://www.google.com/s2/favicons?domain=example.com&sz=32",
-    ]);
+    const expectedExampleFaviconUrl =
+      "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&nfrp=2&url=http%3A%2F%2Fexample.com&size=32";
+    expect([...resolvedFaviconUrls]).toEqual([expectedExampleFaviconUrl]);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
     for (const url of ["http://192.168.1.10:8080", "http://localhost:3000", "http://home.arpa"]) {
       await rerender(markdown(url));
       expect(container.querySelectorAll("img")).toHaveLength(0);
     }
+    expect([...resolvedFaviconUrls]).toEqual([expectedExampleFaviconUrl]);
     await rerender(markdown("https://example.com"));
     expect(container.querySelectorAll("img")).toHaveLength(1);
     await rerender(markdown("https://github.com/supabitapp/supaterm/pull/1"));
@@ -713,6 +750,24 @@ describe("ChatMarkdown streaming", () => {
     expect(checkboxes()[1]!.checked).toBe(false);
   });
 
+  it("toggles a task from its own checkbox, not from a raw HTML one in the same item", async () => {
+    setup();
+    const onTaskListChange = vi.fn();
+    await using rendered = await render(
+      <ChatMarkdown
+        cwd="/tmp/project"
+        text="- [ ] task <input type=checkbox> QA"
+        onTaskListChange={onTaskListChange}
+      />,
+    );
+    const [task, html] =
+      rendered.container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    await act(async () => html!.click());
+    expect(onTaskListChange).not.toHaveBeenCalled();
+    await act(async () => task!.click());
+    expect(onTaskListChange).toHaveBeenCalledWith({ markerOffset: 2, checked: true });
+  });
+
   it.each([
     { fadeInitialBlocks: true, fadesAtMount: true },
     { fadeInitialBlocks: false, fadesAtMount: false },
@@ -809,6 +864,34 @@ describe("ChatMarkdown workspace file opens", () => {
       ),
     );
   });
+
+  // regression: a reply cites a file its delegate wrote with a leading `./`
+  it("opens a ./ path from the agent's folders without searching for it", async () => {
+    setup();
+    filesystemMetadata.mockImplementation(async ({ input }: { input: { paths: string[] } }) =>
+      AsyncResult.success({
+        entries: input.paths.map((path) => (path.startsWith("/child/") ? { kind: "file" } : null)),
+      }),
+    );
+    using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
+    await using screen = await renderText("`./src/newFile.ts:12` and `././src/newFile.ts`", {
+      cwd: "/repo",
+      threadRef,
+      agentDirectories: () => [() => ["/child"]],
+    });
+    const opened = [];
+    for (const link of screen.container.querySelectorAll("a")) {
+      await act(async () => link.click());
+      await vi.waitFor(() => expect(openFile).toHaveBeenCalledTimes(opened.length + 1));
+      opened.push(openFile.mock.lastCall?.slice(1));
+    }
+
+    expect(opened).toEqual([
+      ["/child/src/newFile.ts", 12],
+      ["/child/src/newFile.ts", undefined],
+    ]);
+    expect(workspaceSearch).not.toHaveBeenCalled();
+  });
 });
 
 describe("ChatMarkdown media previews", () => {
@@ -823,7 +906,7 @@ describe("ChatMarkdown media previews", () => {
     await using screen = await renderText("[Shot](shot.png)", {
       cwd: "/repo",
       threadRef,
-      agentDirectories: () => ["/agent"],
+      agentDirectories: () => [() => ["/agent"]],
     });
     contextMenuChoice.value = "preview-media";
     await act(async () =>
@@ -853,7 +936,6 @@ describe("ChatMarkdown skill mentions", () => {
             displayName: "Review",
             description: "Reviews the current branch.",
             path: "/skills/review/SKILL.md",
-            enabled: true,
           },
         ],
       },
@@ -1774,4 +1856,63 @@ describe("ChatMarkdown copy of line breaks", () => {
       expect(chatMarkdownClipboardPayload(selection)?.text).toBe("first line\nsecond line");
     },
   );
+});
+
+describe("ChatMarkdown copy of a triple-clicked paragraph", () => {
+  it.each([
+    "## Next steps",
+    "> [!NOTE]\n> Check the logs.",
+    "<details><summary>More</summary>\n\nHidden body\n\n</details>",
+  ])("leaves out the block after it: %s", async (block) => {
+    setup();
+    await using screen = await renderText(`Intro words here\n\n${block}`);
+    const paragraph = screen.container.querySelector("p")!;
+    window.getSelection()?.removeAllRanges();
+    await userEvent.tripleClick(paragraph, { position: { x: 5, y: 5 } });
+
+    expect(chatMarkdownClipboardPayload(window.getSelection()!)?.text).toBe("Intro words here");
+  });
+});
+
+describe("ChatMarkdown copy of a details block", () => {
+  it("keeps raised and lowered numbers in its summary", async () => {
+    setup();
+    await using screen = await renderText(
+      "<details><summary>Rate 10<sup>6</sup> of H<sub>2</sub>O</summary>\n\nHidden body\n\n</details>",
+    );
+    const range = document.createRange();
+    range.selectNodeContents(screen.container);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+
+    expect(chatMarkdownClipboardPayload(window.getSelection()!)?.text).toContain(
+      "<summary>Rate 10⁶ of H₂O</summary>",
+    );
+  });
+});
+
+it("follows a link to a heading in a separate reply in the same pop-out", async () => {
+  setup();
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  onTestFinished(() => frame.remove());
+  const doc = frame.contentDocument!;
+  const mainScroll = vi.fn();
+  const popoutScroll = vi.fn();
+  await using _screen = await render(
+    <>
+      <ChatMarkdown cwd={undefined} text="## Details" />
+      {createPortal(
+        <>
+          <ChatMarkdown cwd={undefined} text="[Go to details](#details)" />
+          <ChatMarkdown cwd={undefined} text="## Details" />
+        </>,
+        doc.body,
+      )}
+    </>,
+  );
+  document.querySelector("h2")!.scrollIntoView = mainScroll;
+  doc.querySelector("h2")!.scrollIntoView = popoutScroll;
+  doc.querySelector("a")!.click();
+  expect(popoutScroll).toHaveBeenCalledOnce();
+  expect(mainScroll).not.toHaveBeenCalled();
 });

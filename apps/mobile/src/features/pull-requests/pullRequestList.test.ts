@@ -166,8 +166,13 @@ describe("mobile PR scan and filters", () => {
     );
     expect(filtered.map((row) => row.number)).toEqual([1]);
   });
-  it("resolves authored and author:me per host rather than mixing account identities", () => {
-    const rows = [entry(1), entry(2, { host: "enterprise.test" })];
+  it("resolves authored and author:me per repository with a host fallback", () => {
+    const rows = [
+      entry(1),
+      entry(2, { host: "enterprise.test" }),
+      entry(3, { repository: "work/web", viewer: "coworker" }),
+      entry(4, { host: "enterprise.test", repository: "org/api", viewer: "octocat" }),
+    ];
     const viewers = { "github.com": "Octocat", "enterprise.test": "someone-else" };
     expect(
       filterPullRequestList(
@@ -177,7 +182,7 @@ describe("mobile PR scan and filters", () => {
         "",
         new Set(),
       ).map((row) => row.number),
-    ).toEqual([1]);
+    ).toEqual([4, 1]);
     expect(
       filterPullRequestList(
         rows,
@@ -186,12 +191,12 @@ describe("mobile PR scan and filters", () => {
         "",
         new Set(),
       ).map((row) => row.number),
-    ).toEqual([1]);
+    ).toEqual([4, 1]);
     expect(
       filterPullRequestList(rows, DEFAULT_PR_LIST_CONTROLS, viewers, "author:@me", new Set()).map(
         (row) => row.number,
       ),
-    ).toEqual([1]);
+    ).toEqual([4, 1]);
   });
   it("reads a typed draft qualifier as a filter and searches only the text left over", () => {
     expect(pullRequestListInput(DEFAULT_PR_LIST_CONTROLS, "draft:false fix")).toEqual({

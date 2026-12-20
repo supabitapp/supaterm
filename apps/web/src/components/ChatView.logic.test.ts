@@ -18,19 +18,18 @@ import {
   planComposerTurn,
   deriveComposerSendTitle,
   snapshotComposerSend,
-  deriveThreadPendingBackgroundTasks,
   resolveProactiveSubagentsOfferRevision,
 } from "./ChatView.logic";
 import {
   deriveProactiveSubagentsKey,
   reconcileProjectedSubagent,
 } from "./chat/threadSubagentsPanel.logic";
-import { NodeId } from "@supaterm/contracts";
+import { NodeId, TurnItemId } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { resolveThreadErrorBanner } from "./ChatView.logic";
 import { ProviderDriverKind, type ServerProvider } from "@supaterm/contracts";
 import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
-import { ensureInlineContextReferences } from "../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { terminalContextReference } from "../lib/composerContextRecords";
 import {
   CheckpointId,
@@ -45,7 +44,6 @@ import {
   ProviderThreadId,
   ThreadId,
   RunId,
-  TurnItemId,
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -989,74 +987,6 @@ describe("planComposerTurn", () => {
       shouldQueueBehindActiveRun: true,
     });
   });
-});
-
-describe("deriveThreadPendingBackgroundTasks", () => {
-  const base = makeThreadProjectionFixture();
-  const run = (ordinal: number, status: string) => ({
-    id: RunId.make(`run-${ordinal}`),
-    ordinal,
-    status,
-  });
-  const item = (ordinal: number, type: string, nativeId: string, input: string) => ({
-    id: TurnItemId.make(`item-${nativeId}`),
-    type,
-    status: "running",
-    title: null,
-    runId: RunId.make(`run-${ordinal}`),
-    nativeItemRef: { nativeId },
-    input,
-  });
-  const projection = (overrides: object) =>
-    ({ ...base, ...overrides }) as unknown as ReturnType<typeof makeThreadProjectionFixture>;
-
-  it("uses the server's full background roster when older subagent rows are outside loaded history", () => {
-    const pendingBackgroundTasks = [
-      { taskId: "older-child-1", kind: "subagent" },
-      { taskId: "older-child-2", kind: "subagent" },
-      { taskId: "recent-child", kind: "subagent" },
-      { taskId: "shell-1", kind: "command", awaited: true },
-    ] as const;
-    const detail = projection({
-      runs: [run(3, "completed")],
-      turnItems: [item(3, "subagent", "recent-child", "")],
-    });
-
-    expect(
-      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks, runtime: null }),
-    ).toEqual(pendingBackgroundTasks);
-    expect(
-      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks: [], runtime: null }),
-    ).toEqual([]);
-  });
-
-  it.each(["queued", "preparing", "running"] as const)(
-    "keeps an earlier run's background shell while a %s follow-up run has a foreground command",
-    (followUpStatus) => {
-      expect(
-        deriveThreadPendingBackgroundTasks(
-          projection({
-            runs: [run(1, "completed"), run(2, followUpStatus)],
-            turnItems: [
-              item(1, "command_execution", "shell-1", "sleep 600"),
-              item(2, "command_execution", "shell-2", "sleep 15"),
-            ],
-          }),
-          {
-            pendingBackgroundTasks: [],
-            runtime: {
-              status: followUpStatus,
-              activeRunId: followUpStatus === "queued" ? null : RunId.make("run-2"),
-              providerInstanceId: base.thread.providerInstanceId,
-              providerName: null,
-              lastError: null,
-              updatedAt: now,
-            },
-          },
-        ),
-      ).toEqual([{ taskId: "shell-1", description: "sleep 600", kind: "command" }]);
-    },
-  );
 });
 
 describe("resolveThreadErrorBanner", () => {

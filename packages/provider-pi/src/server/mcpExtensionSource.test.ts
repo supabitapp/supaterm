@@ -291,8 +291,12 @@ describe("Pi MCP tool exposure", () => {
       allowsTool: (name) => name !== "mcp__supaterm__delegate_task",
     });
     const event = { systemPrompt: "" };
-    await bridge.handlers.get("session_start")!(event, discoveryContext);
     const gatewayContext = { model: { api: "openai-completions" }, ui: { notify: assert.fail } };
+    await bridge.handlers.get("session_start")!(event, gatewayContext);
+    await bridge.handlers.get("model_select")!(event, discoveryContext);
+    await bridge.handlers.get("before_agent_start")!(event, discoveryContext);
+    assert.notInclude(bridge.getActiveTools(), "mcp__supaterm__preview_snapshot");
+    assert.notInclude(bridge.getActiveTools(), "mcp__supaterm__delegate_task");
     await bridge.handlers.get("model_select")!(event, gatewayContext);
     bridge.restoreActiveTools(["read", "mcp__supaterm__task_status"]);
     await bridge.handlers.get("session_tree")!(event, gatewayContext);

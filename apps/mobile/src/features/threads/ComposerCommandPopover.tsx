@@ -23,6 +23,7 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
+import { usePreventHeaderMinimization } from "../../components/ui/useBarInset";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { msg, useMessages, type M } from "gt-react-native";
@@ -228,6 +229,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
 ) {
   const m = useMessages();
+  // UIKit can treat the results as the screen's main scroll view and resize the menu mid-swipe.
+  usePreventHeaderMinimization();
   const label = groupLabel(props.triggerKind, props.items, m);
   const { maxHeight } = props;
   const menuStyle = useAnimatedStyle(() => ({ maxHeight: maxHeight.value }));

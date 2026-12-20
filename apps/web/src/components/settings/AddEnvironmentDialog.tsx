@@ -426,6 +426,7 @@ export function AddEnvironmentDialog({
             <T>Pairing code</T>
           </span>
           <Input
+            data-broadcast-field
             value={savedBackendForm.pairingCode}
             onKeyDown={handleEnter}
             onChange={(event) => {

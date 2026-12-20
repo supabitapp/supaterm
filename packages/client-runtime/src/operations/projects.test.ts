@@ -101,6 +101,7 @@ describe("add project shared logic", () => {
       ["https://gitlab.example.test/g/p/-/blob/main/src/branch/x", "/-/", "p"],
       ["https://code.company.test/g/p/-/tree/main", "/-/", "p"],
       ["https://github.com/supabitapp/supaterm/tree/release.git", "/tree/", "supaterm"],
+      ["https://github.com/pingdotgg/pull/pull/3/files", "/pull/pull", "pull"],
     ] as const) {
       const cloneUrl = normalizePastedCloneUrl(pageUrl);
       expect(cloneUrl).not.toContain(pageRoute);
@@ -109,6 +110,29 @@ describe("add project shared logic", () => {
     expect(
       normalizePastedCloneUrl("https://alice:example@bitbucket.org/workspace/repo/src/master/"),
     ).toBe("https://alice:example@bitbucket.org/workspace/repo");
+
+    for (const [pageUrl, repositoryUrl] of [
+      [
+        "https://bitbucket.org/workspace/repo/pull-requests/5",
+        "https://bitbucket.org/workspace/repo",
+      ],
+      [
+        "https://bitbucket.org/workspace/repo/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "https://bitbucket.org/workspace/repo",
+      ],
+      [
+        "https://bitbucket.org/workspace/pull-requests",
+        "https://bitbucket.org/workspace/pull-requests",
+      ],
+      ["https://git.cafe/supabitapp/supaterm/pull/3", "https://git.cafe/supabitapp/supaterm"],
+      [
+        "https://git.cafe/supabitapp/supaterm/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "https://git.cafe/supabitapp/supaterm",
+      ],
+      ["https://git.cafe/supabitapp/supaterm/issues/3", "https://git.cafe/supabitapp/supaterm"],
+    ] as const) {
+      expect.soft(normalizePastedCloneUrl(pageUrl)).toBe(repositoryUrl);
+    }
   });
 
   it("derives the clone folder name from any pasted clone URL", () => {

@@ -551,7 +551,7 @@ function AdaptiveWorkspaceLayoutContent(
     if (!state) return;
     const { workspace, overlays } = workspaceTabRoutesOf(
       state.routes.slice(0, state.index + 1),
-      Platform.OS,
+      Platform.OS !== "ios" || source === "restore",
     );
     const next = workspaceTabNavigationState(
       { ...state, routes: workspace },

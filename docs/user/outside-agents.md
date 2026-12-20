@@ -6,7 +6,7 @@ Connect agents that Supaterm did not start, such as Claude Code or Codex in your
 
 In **Settings → Sharing & access → Network & server**, choose **Use in another app (MCP)**, pick what the app may do, and choose **Get code**. Add the MCP URL to the app and enter the code on the sign-in page it opens.
 
-- **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Sharing & access → Network & server** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Environments** and choose **Copy MCP URL**.
+- **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Sharing & access → Network & server** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Environments** and choose **Copy MCP URL**. On a headless host, run `supaterm mcp url` to print the running server's MCP URL.
 - **Agents on your own computers** can use `localhost` on the host or any `https` address, such as [Tailscale HTTPS](./remote-access.md#tailscale-https). Sign-in only completes over `https` or `localhost`; a plain-`http` LAN or Tailscale address lets an agent find the environment but not sign in.
 - **Hosted agents** such as ChatGPT must reach the environment from the internet, through an HTTPS address exposed by your host or a reverse proxy.
 - To reach your other machines through the same connection, [link them](./remote-access.md#link-another-environment). A call forwarded over a link keeps the lower of the app's level and the link's.
@@ -38,6 +38,7 @@ The first time an outside agent connects, it opens a sign-in page on the environ
 Tools that act as a running Supaterm thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `supaterm_worktree_handoff`) only work for agents running inside Supaterm.
 
 - Use `supaterm_thread_launch` with `supaterm_thread_wait` or `supaterm_thread_read` to run and follow work.
+- If a launch reply is lost, call `supaterm_thread_list` from the same session with the original `clientRequestId`, project and environment. Use `allProjects: true` for Scratch. An empty list can mean the launch is still in flight. Retrying `supaterm_thread_launch` can start work if the first request never arrived.
 - Pass `projectId` or `threadId` explicitly, or `allProjects: true` on `supaterm_thread_list`.
 - **MCP Events (`io.modelcontextprotocol/events`)**: bots can poll or stream turn completions, questions, approvals, and pull request watch updates, or subscribe with a public HTTPS webhook renewed within an hour. The environment buffers the latest 1,000 milestones in memory; after a restart or expired cursor, reread the threads you follow. For a receiver on your own machine or network, set `SUPATERM_MCP_WEBHOOK_ALLOWED_HOSTS` to its host names or IP addresses on the server.
 

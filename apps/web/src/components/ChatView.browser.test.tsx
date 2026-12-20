@@ -1,7 +1,11 @@
 import { browserThreadOutboxStorage } from "~/state/threadOutboxStorage";
 import * as Effect from "effect/Effect";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@supaterm/client-runtime/environment";
 import {
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
@@ -28,6 +32,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import appCss from "~/index.css?inline";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -308,6 +313,38 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   );
 });
 
+it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {
+  const history = threadWithHistory("stopping", 1);
+  const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const thread = { ...history, runs: [runningRun] };
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Escape}");
+
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: expect.stringMatching(/^(thread\.stop|run\.interrupt)$/) }),
+    ),
+  );
+  // The accepted interrupt's events never arrive, so the run stays active, as it does while
+  // the provider is still stopping.
+  await expect.element(page.getByRole("button", { name: "Stopping" })).toBeDisabled();
+});
+
 it("/compact stays in the slash menu while a turn runs, since a typed command queues", async () => {
   const history = threadWithHistory("compact-mid-turn", 2, {
     instanceId: ProviderInstanceId.make("claudeAgent"),
@@ -462,6 +499,38 @@ it("copies the Markdown selected in a thread pop-out", async () => {
 
   // The handler once read the main window's selection and left the copy to the browser.
   expect(clipboardData.getData("text/plain")).toBe(answer);
+});
+
+it("accepts a suggested prompt when clicking the Tab hint", async () => {
+  using _style = appendAppStylesheet();
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  const thread = threadWithHistory("thread-desktop-suggestion", 1);
+  using _environment = installFakeEnvironment([thread]);
+  using _suggestion = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion, () =>
+    Stream.make({ runId: thread.runs[0]!.id, text: "Run the checks" }).pipe(
+      Stream.concat(Stream.never),
+    ),
+  );
+  await page.viewport(1280, 800);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await page.getByRole("button", { name: "Use suggested prompt" }).click();
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toHaveFocus();
+  await expect.element(editor).toHaveTextContent("Run the checks");
 });
 
 it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone composers", async () => {
@@ -819,4 +888,99 @@ it("a send saves the prompt and file in the outbox before clearing the draft", a
   expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
   expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toBe("");
   if (queued) await browserThreadOutboxStorage.remove(queued.id);
+});
+
+// The sidebar takes its width from the stylesheet, which the other tests here leave out.
+function appendAppStylesheet(): Disposable {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  return { [Symbol.dispose]: () => style.remove() };
+}
+
+// regression: #57058 clicking the open thread's sidebar row again left focus on the row
+it("clicking the open thread's sidebar row again keeps the composer ready to type", async () => {
+  using _style = appendAppStylesheet();
+  await page.viewport(1400, 900);
+  const alpha = threadWithHistory("refocus-alpha", 1);
+  const beta = threadWithHistory("refocus-beta", 1);
+  using _environment = installFakeEnvironment([alpha, beta]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${alpha.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const betaKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, beta.id));
+  const betaRow = page.elementLocator(
+    await vi.waitFor(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[role="button"][data-sidebar-row="${betaKey}"]`,
+      );
+      expect(row).not.toBeNull();
+      return row!;
+    }),
+  );
+  await expect.element(betaRow).toBeVisible();
+
+  await userEvent.click(betaRow);
+  await vi.waitFor(() => expect(router.state.location.pathname).toContain(beta.id));
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toHaveFocus();
+
+  await userEvent.click(betaRow);
+  await expect.element(editor).toHaveFocus();
+});
+
+it("F2 right after clicking the open thread's sidebar row still starts its rename", async () => {
+  using _style = appendAppStylesheet();
+  await page.viewport(1400, 900);
+  const alpha = threadWithHistory("rename-alpha", 1);
+  const beta = threadWithHistory("rename-beta", 1);
+  using _environment = installFakeEnvironment([alpha, beta]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${beta.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const betaKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, beta.id));
+  const betaRow = page.elementLocator(
+    await vi.waitFor(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[role="button"][data-sidebar-row="${betaKey}"]`,
+      );
+      expect(row).not.toBeNull();
+      return row!;
+    }),
+  );
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toHaveFocus();
+
+  await userEvent.click(betaRow);
+  await expect.element(editor).toHaveFocus();
+  const focusedKeys: string[] = [];
+  const recordKey = (event: Event) => {
+    if (event instanceof KeyboardEvent) focusedKeys.push(event.key);
+  };
+  editor.element().addEventListener("keydown", recordKey);
+  await userEvent.keyboard("{F2}");
+  editor.element().removeEventListener("keydown", recordKey);
+  await vi.waitFor(() =>
+    expect(document.querySelector(`[data-sidebar-row="${betaKey}"] input`)).toHaveFocus(),
+  );
+  // The focused surface (a terminal, when one has focus) must not also receive the F2.
+  expect(focusedKeys).toEqual([]);
 });

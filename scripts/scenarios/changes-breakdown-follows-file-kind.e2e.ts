@@ -17,7 +17,7 @@ test(
         ),
       );
     await write("app.ts", "export {};\n// Changed\n");
-    await supaterm.open(thread);
+    await supaterm.open(thread, { threadDetailsItems: { gitActions: true } });
 
     const changes = screen.getByRole("button", /^Changes\b/);
     const changesLabel = changes.getByText("Changes", { exact: true });

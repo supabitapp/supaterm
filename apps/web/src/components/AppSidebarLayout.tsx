@@ -59,36 +59,36 @@ const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90
 
 let windowFullscreenSnapshot: boolean | null = null;
 
-function isMacosDesktopWindow(): boolean {
-  return isElectron && isMacPlatform(navigator.platform);
+function macosDesktopBridge() {
+  if (!isMacPlatform(navigator.platform)) return null;
+  return window.desktopBridge ?? null;
 }
 
 function subscribeToWindowFullscreen(onChange: () => void): () => void {
-  const bridge = window.desktopBridge;
-  if (!isMacosDesktopWindow() || !bridge) return () => {};
-  const { getWindowFullscreenState, onWindowFullscreenStateChange } = bridge;
+  const bridge = macosDesktopBridge();
   if (
-    typeof getWindowFullscreenState !== "function" ||
-    typeof onWindowFullscreenStateChange !== "function"
+    typeof bridge?.getWindowFullscreenState !== "function" ||
+    typeof bridge.onWindowFullscreenStateChange !== "function"
   ) {
     return () => {};
   }
-  const unsubscribe = onWindowFullscreenStateChange((fullscreen) => {
+  const unsubscribe = bridge.onWindowFullscreenStateChange((fullscreen) => {
     windowFullscreenSnapshot = fullscreen;
     onChange();
   });
-  windowFullscreenSnapshot = getWindowFullscreenState();
-  onChange();
-  return unsubscribe;
+  // The window may have changed state between the first render and this subscription.
+  windowFullscreenSnapshot = bridge.getWindowFullscreenState();
+  return () => {
+    unsubscribe();
+    windowFullscreenSnapshot = null;
+  };
 }
 
 function readWindowFullscreen(): boolean {
   if (windowFullscreenSnapshot === null) {
-    const getWindowFullscreenState = window.desktopBridge?.getWindowFullscreenState;
+    const getWindowFullscreenState = macosDesktopBridge()?.getWindowFullscreenState;
     windowFullscreenSnapshot =
-      isMacosDesktopWindow() && typeof getWindowFullscreenState === "function"
-        ? getWindowFullscreenState()
-        : false;
+      typeof getWindowFullscreenState === "function" ? getWindowFullscreenState() : false;
   }
   return windowFullscreenSnapshot;
 }
@@ -320,7 +320,7 @@ export function AppSidebarLayout({
     panelAnimationsActive,
   );
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
-  const isMacosDesktop = isMacosDesktopWindow();
+  const isMacosDesktop = macosDesktopBridge() !== null;
   const [headerWidth, setHeaderWidth] = useState(0);
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
   const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(headerWidth, interfaceFontSize);
@@ -343,7 +343,7 @@ export function AppSidebarLayout({
       <SidebarProvider
         className="h-dvh! min-h-0!"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        data-window-fullscreen={isWindowFullscreen}
+        data-window-fullscreen={isWindowFullscreen ? "" : undefined}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >

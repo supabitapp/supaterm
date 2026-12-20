@@ -1,3 +1,4 @@
+import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { foldSearchText } from "@supaterm/shared/path";
@@ -9,6 +10,7 @@ import {
   linkEnvironmentSpeechModels,
   removeEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
+  speechModelDownloadErrorDetail,
   unloadEnvironmentSpeechModel,
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
@@ -90,7 +92,7 @@ import {
   resolveAppModelSelectionState,
 } from "../../modelSelection";
 import { textGenerationTargets } from "../../textGenerators";
-import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
+import { useEnvironments } from "../../state/environments";
 import { useEnvironmentScope } from "../../state/session";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import {
@@ -153,10 +155,12 @@ import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
 import { AdvancedSettings } from "./AdvancedSettings";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingsInertControl,
   SettingsPageContainer,
   SettingsRow,
   SettingsSearchTarget,
   SettingsSection,
+  useSettingsControlLock,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
@@ -374,6 +378,7 @@ function DictionaryEditor(props: {
   const gt = useGT();
   const { words, label, disabled = false, onChange } = props;
   const [termDraft, setTermDraft] = useState("");
+  const termInputRef = useRef<HTMLTextAreaElement>(null);
   const [aliasDraft, setAliasDraft] = useState<{ term: string; value: string } | null>(null);
   const spellings = spellingsOf(words);
   const seen = new Set(spellings);
@@ -395,6 +400,7 @@ function DictionaryEditor(props: {
     if (!canAddTerm) return;
     onChange([...words, ...newTerms.map((term) => ({ term, aliases: [] }))]);
     setTermDraft("");
+    termInputRef.current?.focus();
   };
   const addAlias = () => {
     if (!aliasDraft) return;
@@ -414,6 +420,7 @@ function DictionaryEditor(props: {
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
+            ref={termInputRef}
             dir="auto"
             value={termDraft}
             rows={1}
@@ -518,6 +525,17 @@ function DictionaryEditor(props: {
   );
 }
 
+/** Device-saved editor content, locked with the reason its row shows while a project is selected. */
+function DeviceEditorLock({ children }: { children: ReactNode }) {
+  const { reason } = useSettingsControlLock({ devicePreference: true });
+  if (reason === undefined) return children;
+  return (
+    <SettingsInertControl reason={reason} className="block w-full">
+      {children}
+    </SettingsInertControl>
+  );
+}
+
 /** Vocabulary stored on the environment with the project, read by everyone who dictates there. */
 function ProjectDictionaryRow() {
   const setting = useSearchableSetting();
@@ -553,7 +571,7 @@ function CleanupModelRow() {
   const { environment, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const providersByEnvironment = useEnvironmentProviders();
+  const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const providers =
     (environment?.serverConfig
       ? providersByEnvironment.get(environment.environmentId)
@@ -769,6 +787,9 @@ function useVoiceModels(prepared: PreparedConnection | null) {
             error instanceof Error
               ? (thrownErrorMessage(error, m) ?? error.message)
               : String(error),
+          ...(speechModelDownloadErrorDetail(error) !== undefined
+            ? { data: { fullDescription: true } }
+            : {}),
         });
     }
     if (current === epoch.current) {
@@ -1720,6 +1741,7 @@ export function VoiceSettingsPanel() {
         {languageAvailable && (
           <SettingsRow
             {...setting("speech-language")}
+            devicePreference
             title={gt`Language`}
             control={
               <SpeechLanguageSelect
@@ -1742,6 +1764,7 @@ export function VoiceSettingsPanel() {
         {model?.supportsTranslation ? (
           <SettingsRow
             title={gt`Translate to English`}
+            devicePreference
             control={
               <SettingsSwitch
                 aria-label={gt`Translate to English`}
@@ -1756,6 +1779,7 @@ export function VoiceSettingsPanel() {
         {silenceFilteringAvailable && (
           <SettingsRow
             {...setting("speech-silence-filtering")}
+            devicePreference
             control={
               <SettingsSwitch
                 aria-label={gt`Skip silence`}
@@ -1770,6 +1794,7 @@ export function VoiceSettingsPanel() {
         {fillerRemovalAvailable && (
           <SettingsRow
             {...setting("remove-filler-words")}
+            devicePreference
             control={
               <SettingsSwitch
                 aria-label={gt`Remove filler words`}
@@ -1799,6 +1824,7 @@ export function VoiceSettingsPanel() {
       <SettingsSection id="voice-input" title={gt`Input`}>
         <SettingsRow
           {...setting("dictation-shortcut-mode")}
+          devicePreference
           control={
             <Select
               value={settings.voiceShortcutMode}
@@ -1844,7 +1870,9 @@ export function VoiceSettingsPanel() {
           }
         >
           <div className="mt-2 pb-2">
-            <MicrophoneOrderList order={order} devices={microphones} />
+            <DeviceEditorLock>
+              <MicrophoneOrderList order={order} devices={microphones} />
+            </DeviceEditorLock>
           </div>
         </SettingsRow>
         <MicrophoneTest
@@ -1854,6 +1882,7 @@ export function VoiceSettingsPanel() {
         />
         <SettingsRow
           {...setting("voice-keep-microphone-warm")}
+          devicePreference
           control={
             <Select
               value={warmth}
@@ -1883,11 +1912,13 @@ export function VoiceSettingsPanel() {
       <SettingsSection id="voice-dictionary" title={gt`Dictionary`}>
         <SettingsRow {...setting("speech-dictionary")} title={gt`Your dictionary`}>
           <div className="mt-3 pb-2">
-            <DictionaryEditor
-              label={gt`dictionary`}
-              words={settings.speechCustomWords}
-              onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
-            />
+            <DeviceEditorLock>
+              <DictionaryEditor
+                label={gt`dictionary`}
+                words={settings.speechCustomWords}
+                onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
+              />
+            </DeviceEditorLock>
           </div>
         </SettingsRow>
         <ProjectDictionaryRow />
@@ -1896,6 +1927,7 @@ export function VoiceSettingsPanel() {
       <SettingsSection id={setting("speech-post-processing").id} title={gt`Cleanup`}>
         <SettingsRow
           title={gt`Clean up transcripts`}
+          devicePreference
           control={
             <SettingsSwitch
               aria-label={gt`Clean up transcripts`}
@@ -1937,6 +1969,7 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             title={gt`Instructions`}
+            devicePreference
             control={
               <Select
                 value={settings.speechPostProcessingPrompt.mode}
@@ -1974,20 +2007,22 @@ export function VoiceSettingsPanel() {
           >
             {settings.speechPostProcessingPrompt.mode === "custom" ? (
               <div className="mt-3 pb-2">
-                <Textarea
-                  aria-label={gt`Custom cleanup instructions`}
-                  dir="auto"
-                  maxLength={10_000}
-                  value={settings.speechPostProcessingPrompt.customInstructions}
-                  onChange={(event) =>
-                    void updateClientSettings({
-                      speechPostProcessingPrompt: {
-                        mode: "custom",
-                        customInstructions: event.target.value,
-                      },
-                    })
-                  }
-                />
+                <DeviceEditorLock>
+                  <Textarea
+                    aria-label={gt`Custom cleanup instructions`}
+                    dir="auto"
+                    maxLength={10_000}
+                    value={settings.speechPostProcessingPrompt.customInstructions}
+                    onChange={(event) =>
+                      void updateClientSettings({
+                        speechPostProcessingPrompt: {
+                          mode: "custom",
+                          customInstructions: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </DeviceEditorLock>
               </div>
             ) : null}
           </SettingsRow>
@@ -1996,6 +2031,7 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             {...setting("speech-correction-word")}
+            devicePreference
             control={
               <Input
                 key={settings.speechCorrectionWord}

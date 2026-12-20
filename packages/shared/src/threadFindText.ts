@@ -90,15 +90,18 @@ function assistantTextProcessor(lineBreaks = false, renderInsights = false) {
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
 }
-const assistantProcessor = assistantTextProcessor();
-const assistantBreaksProcessor = assistantTextProcessor(true);
-const insightProcessor = assistantTextProcessor(false, true);
-const insightBreaksProcessor = assistantTextProcessor(true, true);
-const userProcessor = unified()
-  .use(remarkParse)
-  .use(CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS)
-  .use(CHAT_USER_MARKDOWN_REMARK_PLUGINS)
-  .use(remarkRehype, { allowDangerousHtml: true });
+function createUserProcessor() {
+  return unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS)
+    .use(CHAT_USER_MARKDOWN_REMARK_PLUGINS)
+    .use(remarkRehype, { allowDangerousHtml: true });
+}
+let assistantProcessor: ReturnType<typeof assistantTextProcessor> | undefined;
+let assistantBreaksProcessor: ReturnType<typeof assistantTextProcessor> | undefined;
+let insightProcessor: ReturnType<typeof assistantTextProcessor> | undefined;
+let insightBreaksProcessor: ReturnType<typeof assistantTextProcessor> | undefined;
+let userProcessor: ReturnType<typeof createUserProcessor> | undefined;
 
 interface TextTree {
   readonly type: string;
@@ -118,7 +121,7 @@ interface TextTree {
 // file-path autolinking, HTML/entities, Codex directives, insights, skill mentions (`\p{Sc}`),
 // or line-whitespace trimming.
 const PLAIN_TEXT_DISQUALIFIER =
-  /[\u0000-\u0009\u000B-\u001F\u007F\uFEFF*_`~[\]{}<>&\\/|!@★\p{Sc}]|(?:^|\n)(?: |[#>=+:-]|\d{1,9}[.)](?:[ \n]|$))| (?=\n|$)|:[A-Za-z:]|\bwww\.|\b(?:mailto|xmpp):/iu;
+  /[\u0000-\u0009\u000B-\u001F\u007F\uFEFF*_`~[\]{}<>&\\/|@★\p{Sc}]|(?:^|\n)(?: |[#>=+:-]|\d{1,9}[.)](?:[ \n]|$))| (?=\n|$)|:[A-Za-z:]|\bwww\.|\b(?:mailto|xmpp):/iu;
 
 function plainTextThreadFindSegments(markdown: string, preserveBreaks: boolean): string[] | null {
   if (PLAIN_TEXT_DISQUALIFIER.test(markdown)) return null;
@@ -169,16 +172,15 @@ function markdownThreadFindText(
 ): string[] {
   const fast = plainTextThreadFindSegments(markdown, userMessage || lineBreaks);
   if (fast !== null) return fast;
-  const processor = userMessage
-    ? userProcessor
-    : lineBreaks
-      ? assistantBreaksProcessor
-      : assistantProcessor;
   const renderer = renderInsights
     ? lineBreaks
-      ? insightBreaksProcessor
-      : insightProcessor
-    : processor;
+      ? (insightBreaksProcessor ??= assistantTextProcessor(true, true))
+      : (insightProcessor ??= assistantTextProcessor(false, true))
+    : userMessage
+      ? (userProcessor ??= createUserProcessor())
+      : lineBreaks
+        ? (assistantBreaksProcessor ??= assistantTextProcessor(true))
+        : (assistantProcessor ??= assistantTextProcessor());
   const tree = renderer.runSync(renderer.parse(markdown), markdown);
   const resolvedPaths = (hrefs: string[]) =>
     hrefs.flatMap((href) => {

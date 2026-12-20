@@ -8,6 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import {
+  antigravitySessionBelongsToOtherWorkspace,
   removeAntigravitySessionFiles,
   retireAntigravityRuntimeTempDirs,
 } from "./AntigravitySessionFiles.ts";
@@ -118,6 +119,25 @@ it.layer(NodeServices.layer)("removeAntigravitySessionFiles", (it) => {
       }),
   );
 
+  it.effect("resumes a legacy session through another path to the same checkout", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const fixture = yield* makeNativeSessionFixture({ workspacePaths: [] });
+      const cwd = path.join(fixture.root, "checkout");
+      const alias = path.join(fixture.root, "alias");
+      yield* fs.makeDirectory(cwd);
+      yield* fs.symlink(cwd, alias);
+      yield* fs.writeFileString(`${fixture.base}.meta`, JSON.stringify({ cwd }));
+      expect(yield* antigravitySessionBelongsToOtherWorkspace({ ...fixture, cwd: alias })).toBe(
+        false,
+      );
+      expect(
+        yield* antigravitySessionBelongsToOtherWorkspace({ ...fixture, cwd: fixture.root }),
+      ).toBe(true);
+    }),
+  );
+
   it.effect("keeps a 1.5+ session DB whose metadata belongs to a different workspace", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -159,6 +179,31 @@ it.layer(NodeServices.layer)("removeAntigravitySessionFiles", (it) => {
       expect(yield* fs.exists(`${fixture.base}.db`)).toBe(true);
       expect(yield* fs.exists(fixture.brain)).toBe(true);
       expect(yield* fs.exists(fixture.annotationFile)).toBe(true);
+    }),
+  );
+});
+
+it.layer(NodeServices.layer)("antigravitySessionBelongsToOtherWorkspace", (it) => {
+  it.effect("is true only when cwd is none of the session's recorded workspaces", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-agy-checkout-" });
+      const worktree = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-agy-worktree-" });
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped({
+        prefix: "supaterm-agy-attachments-",
+      });
+      const fixture = yield* makeNativeSessionFixture({
+        workspacePaths: [checkout, attachmentsDir],
+      });
+      const belongsElsewhere = (cwd: string) =>
+        antigravitySessionBelongsToOtherWorkspace({
+          profileDirectory: fixture.profileDirectory,
+          sessionId: fixture.sessionId,
+          cwd,
+        });
+
+      expect(yield* belongsElsewhere(checkout)).toBe(false);
+      expect(yield* belongsElsewhere(worktree)).toBe(true);
     }),
   );
 });

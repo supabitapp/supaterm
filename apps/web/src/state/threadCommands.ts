@@ -13,6 +13,5 @@ export const threadFamilies = createThreadFamilyAtoms(
 export const directThreadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
-  environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
 );

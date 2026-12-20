@@ -47,6 +47,7 @@ export type VcsActionOperation = typeof VcsActionOperation.Type;
 
 export interface VcsActionState {
   readonly isRunning: boolean;
+  readonly cancel?: (() => void) | undefined;
   readonly operation: VcsActionOperation | null;
   readonly actionId: string | null;
   readonly action: GitStackedAction | null;
@@ -359,6 +360,7 @@ export function consumeVcsActionProgress<E, R>(
 export function applyVcsActionProgressEvent(
   current: VcsActionState,
   event: GitActionProgressEvent,
+  cancelPush?: () => void,
 ): VcsActionState {
   if (current.actionId !== event.actionId) {
     return current;
@@ -387,6 +389,10 @@ export function applyVcsActionProgressEvent(
         action: event.action,
         operation: "run_change_request",
         currentLabel: event.label,
+        cancel:
+          event.phase === "push" && (event.action === "push" || event.action === "commit_push")
+            ? cancelPush
+            : undefined,
         currentPhaseLabel: event.label,
         phaseStartedAtMs: now,
         hookStartedAtMs: null,
@@ -431,22 +437,15 @@ export function applyVcsActionProgressEvent(
         error: null,
       };
     case "action_finished":
-      return {
-        ...current,
-        isRunning: true,
-        actionId: event.actionId,
-        action: event.action,
-        operation: "run_change_request",
-        error: null,
-      };
     case "action_failed":
       return {
         ...current,
+        cancel: undefined,
         isRunning: true,
         actionId: event.actionId,
         action: event.action,
         operation: "run_change_request",
-        error: event.message,
+        error: event.kind === "action_failed" ? event.message : null,
       };
   }
 }
@@ -495,6 +494,8 @@ export function createVcsActionManager<R, E>(
           });
         }
         const transportActionId = createVcsActionTransportId(target, input.actionId);
+        const fiber = yield* Effect.fiber;
+        const cancelPush = () => fiber.interruptUnsafe();
         registry.set(
           stateAtom,
           beginVcsActionState({
@@ -537,7 +538,7 @@ export function createVcsActionManager<R, E>(
                 if (current.actionId !== input.actionId) {
                   return;
                 }
-                registry.set(stateAtom, applyVcsActionProgressEvent(current, event));
+                registry.set(stateAtom, applyVcsActionProgressEvent(current, event, cancelPush));
                 if (input.onProgress !== undefined) {
                   try {
                     input.onProgress(event);

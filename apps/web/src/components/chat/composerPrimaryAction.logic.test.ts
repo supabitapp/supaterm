@@ -9,6 +9,7 @@ import {
   type ComposerPrimaryActionBlock,
   type ComposerPrimaryActionInput,
   type ComposerStopPhase,
+  type ComposerStopState,
 } from "./composerPrimaryAction.logic";
 
 const idle: ComposerPrimaryActionInput = {
@@ -229,7 +230,10 @@ describe("resolveComposerPrimaryAction", () => {
 });
 
 describe("composer Stop phase", () => {
-  const at = (phase: ComposerStopPhase, runId: string | null = "run") => ({ runId, phase });
+  const at = (phase: ComposerStopPhase, runId: string | null = "run"): ComposerStopState =>
+    phase === "pending" || phase === "timedOut"
+      ? { runId, phase, clicked: true }
+      : { runId, phase };
   const facts: Parameters<typeof stepComposerStop>[1] = {
     runId: "run",
     canInterrupt: true,
@@ -254,6 +258,12 @@ describe("composer Stop phase", () => {
     ["clears the guard when a new turn can be stopped", at("landed"), {}, "idle"],
     ["starts afresh for a different run", at("pending", "first"), { runId: "second" }, "idle"],
     ["keeps a pending stop while the run id clears", at("pending"), { runId: null }, "pending"],
+    [
+      "skips the click guard for a shortcut stop",
+      { runId: "run", phase: "pending", clicked: false },
+      { canInterrupt: false },
+      "idle",
+    ],
   ])("%s", (_name, state, input, phase) => {
     expect(stepComposerStop(state, { ...facts, ...input }).phase).toBe(phase);
   });
@@ -266,6 +276,6 @@ describe("composer Stop phase", () => {
   it("times a stop out to retryable and lifts the landed guard", () => {
     expect(expireComposerStop(at("pending")).phase).toBe("timedOut");
     expect(expireComposerStop(at("landed")).phase).toBe("idle");
-    expect(requestComposerStop(at("timedOut")).phase).toBe("pending");
+    expect(requestComposerStop(at("timedOut"), true).phase).toBe("pending");
   });
 });

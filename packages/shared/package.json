@@ -24,6 +24,7 @@
       "types": "./src/pullRequestAnchor.ts",
       "import": "./src/pullRequestAnchor.ts"
     },
+    "./pullRequestArtifact": "./src/pullRequestArtifact.ts",
     "./changedFileKind": {
       "types": "./src/changedFileKind.ts",
       "import": "./src/changedFileKind.ts"
@@ -175,6 +176,10 @@
     "./schemaJson": {
       "types": "./src/schemaJson.ts",
       "import": "./src/schemaJson.ts"
+    },
+    "./clientSettingsFile": {
+      "types": "./src/clientSettingsFile.ts",
+      "import": "./src/clientSettingsFile.ts"
     },
     "./schemaYaml": {
       "types": "./src/schemaYaml.ts",
@@ -739,6 +744,42 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./themeColors": {
+      "types": "./src/themeColors.ts",
+      "import": "./src/themeColors.ts"
+    },
+    "./themeFile": {
+      "types": "./src/themeFile.ts",
+      "import": "./src/themeFile.ts"
+    },
+    "./vscodeThemeImport": {
+      "types": "./src/vscodeThemeImport.ts",
+      "import": "./src/vscodeThemeImport.ts"
+    },
+    "./openVsxThemes": {
+      "types": "./src/openVsxThemes.ts",
+      "import": "./src/openVsxThemes.ts"
+    },
+    "./keyboardLayout": {
+      "types": "./src/keyboardLayout.ts",
+      "import": "./src/keyboardLayout.ts"
+    },
+    "./questionAnswers": {
+      "types": "./src/questionAnswers.ts",
+      "import": "./src/questionAnswers.ts"
+    },
+    "./fileTreeIcons": {
+      "types": "./src/fileTreeIcons.ts",
+      "import": "./src/fileTreeIcons.ts"
+    },
+    "./markdownClipboard": {
+      "types": "./src/markdownClipboard.ts",
+      "import": "./src/markdownClipboard.ts"
+    },
+    "./markdownNativeAutolinks": {
+      "types": "./src/markdownNativeAutolinks.ts",
+      "import": "./src/markdownNativeAutolinks.ts"
     }
   },
   "scripts": {
@@ -749,10 +790,13 @@
     "@noble/curves": "2.2.0",
     "@noble/hashes": "catalog:",
     "@supaterm/contracts": "workspace:*",
+    "culori": "catalog:",
     "effect": "catalog:",
     "ffi-rs": "1.3.2",
     "get-east-asian-width": "^1.6.0",
     "gt-i18n": "12.0.0-samsara.21",
+    "jsonc-parser": "catalog:",
+    "jszip": "catalog:",
     "mdast-util-directive": "catalog:",
     "mdast-util-to-hast": "^13.2.1",
     "micromark-extension-directive": "catalog:",
@@ -768,12 +812,15 @@
     "remark-math": "6.0.0",
     "remark-parse": "catalog:",
     "remark-rehype": "catalog:",
+    "unicode-segmenter": "0.17.3",
     "unified": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@types/culori": "catalog:",
+    "@types/hast": "^3.0.4",
     "@types/mdast": "^4.0.4",
     "@types/node": "catalog:",
     "hast-util-to-html": "^9.0.5",

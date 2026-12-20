@@ -26,7 +26,7 @@ A project covers every Git repository inside its folder. Supaterm looks one leve
 ## Review, commit, and open pull requests
 
 - **Turn diffs**: A turn's diff covers every repository it changed. On web and desktop, the Diff pane's **Uncommitted**, **Changes**, and **Commits** sources read one repository at a time; pick it from the repository picker, which also lists repositories no turn has touched. See [Review turn changes](./source-control.md#review-turn-changes).
-- **Git actions**: Commit, push, and pull request actions run in one repository at a time. Expand a repository in the thread details panel on web and desktop, or open **Git controls** on mobile. **Other repositories...** adds any other repository of the project. A pull request is linked to the thread under its own repository.
+- To commit, push, or open a PR on web and desktop, [turn on Git actions](./source-control.md#show-git-actions) and expand a repository. If the list is hidden, turn on **Repositories** too. On mobile, open **Git controls**. Use **Other repositories…** to include untouched repos. PRs link under their own repository.
 
 ## Worktree threads
 

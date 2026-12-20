@@ -7,7 +7,7 @@ import {
   type ScopedThreadRef,
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { StrictMode, type ReactNode } from "react";
+import { StrictMode, useSyncExternalStore, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   readError: null as ProjectReadFileError | null,
   fileRefresh: vi.fn(),
   optimistic: null as ProjectReadFileResult | null,
+  optimisticListeners: new Set<() => void>(),
   writeFile: vi.fn(),
   assetUrl: { _tag: "Loading" } as import("~/assets/assetUrls").AssetUrlState,
   assetUrlForRevision: null as
@@ -171,15 +172,25 @@ vi.mock(import("../DiffWorkerPoolProvider"), () => ({
 }));
 vi.mock(import("./projectFilesQueryState"), async (original) => ({
   ...(await original()),
-  useProjectFileQuery: () => ({
-    data: state.file,
-    error: null,
-    isPending: false,
-    readError: state.readError,
-    isNotFile: false,
-    isFile: true,
-    refresh: state.fileRefresh,
-  }),
+  useProjectFileQuery: () => {
+    // Like the real query, an unsaved edit re-renders the panel and wins over the read.
+    const optimistic = useSyncExternalStore(
+      (listener) => {
+        state.optimisticListeners.add(listener);
+        return () => state.optimisticListeners.delete(listener);
+      },
+      () => state.optimistic,
+    );
+    return {
+      data: optimistic ?? state.file,
+      error: null,
+      isPending: false,
+      readError: state.readError,
+      isNotFile: false,
+      isFile: true,
+      refresh: state.fileRefresh,
+    };
+  },
   getOptimisticProjectFileQueryData: () => state.optimistic,
   getUnsavedProjectFileQueryData: () => null,
   setProjectFileQueryData: (
@@ -189,6 +200,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
     contents: string,
   ) => {
     state.optimistic = { relativePath, contents, truncated: false, byteLength: contents.length };
+    for (const listener of state.optimisticListeners) listener();
   },
   confirmProjectFileQueryData: () => true,
 }));
@@ -196,6 +208,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
 import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import FilePreviewPanel from "./FilePreviewPanel";
+import { shouldTypeToFocusComposer } from "~/components/chat/composerFocusRedirect";
 
 const environmentId = EnvironmentId.make("markdown-preview-test");
 
@@ -393,6 +406,22 @@ describe("source file focus", () => {
     await screen.rerender(file("const server = 2;\r\nconst port = 3;\n"));
     await vi.waitFor(() => expect(editor()?.textContent).toContain("port = 3"));
     expect(state.optimistic).toBeNull();
+
+    await vi.waitFor(() => expect(editor()?.getAttribute("contenteditable")).toBe("true"));
+    await userEvent.click(editor()!);
+    await userEvent.keyboard(
+      isMacPlatform(navigator.platform)
+        ? "{Meta>}{ArrowUp}{/Meta}x"
+        : "{Control>}{Home}{/Control}x",
+    );
+    await vi.waitFor(() => expect(editor()?.textContent).toContain("xconst server"));
+    expect(state.optimistic?.contents).toContain("xconst server");
+    await userEvent.keyboard(
+      isMacPlatform(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}",
+    );
+    await vi.waitFor(() =>
+      expect(state.optimistic?.contents).toBe("const server = 2;\r\nconst port = 3;\n"),
+    );
   });
 
   it("drops a comment draft whose line a reload from disk removed, so lines can be commented again", async () => {
@@ -987,6 +1016,133 @@ describe("rendered Markdown select all", () => {
     document.execCommand("copy");
     expect(copied).toBe(contents);
   });
+
+  it("copies only a word selected inside the preview", async () => {
+    using _settings = setup();
+    await using screen = await render(
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        {markdownPreview(false, "---\ntitle: Internal draft\n---\n\nHello\n", "draft.md")}
+      </div>,
+    );
+    await userEvent.dblClick(screen.getByText("Hello"), { position: { x: 5, y: 5 } });
+    let copied: string | undefined;
+    const read = (event: ClipboardEvent) => {
+      copied = event.defaultPrevented
+        ? event.clipboardData?.getData("text/plain")
+        : document.getSelection()?.toString();
+    };
+    window.addEventListener("copy", read);
+    using _listener = { [Symbol.dispose]: () => window.removeEventListener("copy", read) };
+    document.execCommand("copy");
+    expect(copied?.trim()).toBe("Hello");
+  });
+
+  it("copies every section when the native Select All command runs", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    const contents = Array.from(
+      { length: 500 },
+      (_, index) => `## Section ${index}\n\nParagraph ${index}.\n`,
+    ).join("\n");
+    await using _screen = await render(
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        {markdownPreview(false, contents, "long.md")}
+      </div>,
+    );
+    const heading = await vi.waitFor(() => {
+      const first = document.querySelector("h2");
+      expect(first).not.toBeNull();
+      return first!;
+    });
+    await userEvent.click(heading);
+    // The context menu's and Edit menu's Select All run this command, not a key event.
+    document.execCommand("selectAll");
+    let copied: string | undefined;
+    const read = (event: ClipboardEvent) => {
+      // Unhandled, the browser copies the selection as the page renders it.
+      copied = event.defaultPrevented
+        ? event.clipboardData?.getData("text/plain")
+        : document.getSelection()?.toString();
+    };
+    window.addEventListener("copy", read);
+    using _listener = { [Symbol.dispose]: () => window.removeEventListener("copy", read) };
+    document.execCommand("copy");
+    expect(copied).toContain("Section 0");
+    expect(copied).toContain("Section 250");
+    expect(copied).toContain("Section 499");
+  });
+
+  it("keeps a selection's start while it is dragged across offscreen sections", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    const contents = Array.from(
+      { length: 2000 },
+      (_, index) => `## Section ${index}\n\nParagraph ${index}.\n`,
+    ).join("\n");
+    await using _screen = await render(
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        {markdownPreview(false, contents, "dragged.md")}
+      </div>,
+    );
+    const paragraphText = (index: number) =>
+      [...document.querySelectorAll("p")].find(
+        (paragraph) => paragraph.textContent === `Paragraph ${index}.`,
+      )?.firstChild ?? null;
+    const start = await vi.waitFor(() => {
+      const text = paragraphText(1);
+      expect(text).not.toBeNull();
+      return text!;
+    });
+    await userEvent.click(start.parentElement!);
+    const selection = document.getSelection()!;
+    const selectionChange = () =>
+      new Promise((resolve) =>
+        document.addEventListener("selectionchange", resolve, { once: true }),
+      );
+    let changed = selectionChange();
+    selection.setBaseAndExtent(start, 5, start, 6);
+    await changed;
+    const scroller = document.querySelector<HTMLElement>("[data-file-content-focus]")!;
+    // A drag that scrolls the list moves the selection's end onto each newly shown row.
+    let focus: Node = start;
+    let end = paragraphText(1000);
+    while (!end) {
+      scroller.scrollTop += 3000;
+      await vi.waitFor(() => {
+        const bottom = scroller.getBoundingClientRect().bottom;
+        const shown = [...document.querySelectorAll("p")].findLast(
+          (paragraph) =>
+            paragraph.textContent?.startsWith("Paragraph") &&
+            paragraph.getBoundingClientRect().top < bottom,
+        )?.firstChild;
+        expect(shown && shown !== focus).toBe(true);
+        focus = shown!;
+      });
+      changed = selectionChange();
+      selection.extend(focus, 4);
+      await changed;
+      end = paragraphText(1000);
+    }
+    selection.extend(end, 4);
+    let copied: string | undefined;
+    const read = (event: ClipboardEvent) => {
+      copied = event.defaultPrevented
+        ? event.clipboardData?.getData("text/plain")
+        : document.getSelection()?.toString();
+    };
+    window.addEventListener("copy", read);
+    using _listener = { [Symbol.dispose]: () => window.removeEventListener("copy", read) };
+    document.execCommand("copy");
+    expect(copied).toMatch(/^raph 1\./);
+    expect(copied).toContain("Section 600");
+    expect(copied).toMatch(/Section 1000\n+Para$/);
+  });
 });
 
 describe("rendered Markdown keyboard scrolling", () => {
@@ -1023,6 +1179,45 @@ describe("rendered Markdown keyboard scrolling", () => {
     await userEvent.click(heading);
     await userEvent.keyboard("{PageDown}");
     await vi.waitFor(() => expect(scroller().scrollTop).toBeGreaterThan(0));
+  });
+
+  it("pages with Space and Shift+Space instead of typing into the composer", async () => {
+    using _settings = setup();
+    using _style = withAppCss();
+    const typed: string[] = [];
+    const redirect = (event: KeyboardEvent) => {
+      if (!shouldTypeToFocusComposer(event)) return;
+      event.preventDefault();
+      typed.push(event.key);
+    };
+    await using _screen = await render(
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        {markdownPreview(false, longMarkdown, "long.md")}
+      </div>,
+    );
+    window.addEventListener("keydown", redirect, true);
+    using _redirect = {
+      [Symbol.dispose]: () => window.removeEventListener("keydown", redirect, true),
+    };
+    const heading = await vi.waitFor(() => {
+      const first = document.querySelector("h2");
+      expect(first).not.toBeNull();
+      return first!;
+    });
+    await userEvent.click(heading);
+    // Space pages with a smooth scroll; a key pressed mid-animation stops short of the edge.
+    const scrollEnd = () =>
+      new Promise((resolve) => scroller().addEventListener("scrollend", resolve, { once: true }));
+    const settled = scrollEnd();
+    await userEvent.keyboard(" ");
+    await settled;
+    expect(typed).toEqual([]);
+    const paged = scroller().scrollTop;
+    expect(paged).toBeGreaterThan(0);
+    await userEvent.keyboard("{Shift>} {/Shift}");
+    // The smooth scroll back can end a few pixels short of the top under load.
+    await vi.waitFor(() => expect(scroller().scrollTop).toBeLessThan(paged));
+    expect(typed).toEqual([]);
   });
 
   it.each([
@@ -1096,6 +1291,26 @@ describe("rendered Markdown relative images", () => {
 });
 
 describe("source file highlight quoting", () => {
+  async function placeCaretInsideFirstLine(root: ShadowRoot) {
+    const firstLine = root.querySelector<HTMLElement>('[data-line="1"]')!;
+    await userEvent.click(firstLine);
+    await vi.waitFor(() => {
+      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
+      expect(root.querySelector("[data-caret]")).not.toBeNull();
+    });
+    let caretOffset: number | undefined;
+    const readCaret = () => {
+      caretOffset = document.getSelection()?.anchorOffset;
+    };
+    document.addEventListener("selectionchange", readCaret);
+    try {
+      await userEvent.keyboard("{Home}{ArrowRight}");
+      await vi.waitFor(() => expect(caretOffset).toBe(1));
+    } finally {
+      document.removeEventListener("selectionchange", readCaret);
+    }
+  }
+
   it("quotes a multi-line highlighted selection into the composer and opens comment form from the floating toolbar", async () => {
     using _settings = setup();
     const style = document.createElement("style");
@@ -1131,14 +1346,8 @@ describe("source file highlight quoting", () => {
       expect(shadowRoot?.querySelector("[data-content]")).not.toBeNull();
       return shadowRoot!;
     });
-    const firstLine = root.querySelector<HTMLElement>('[data-line="1"]')!;
-    await userEvent.click(firstLine);
-    await vi.waitFor(() => {
-      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
-      expect(root.querySelector("[data-caret]")).not.toBeNull();
-    });
-
-    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{ArrowRight}{/Shift}");
+    await placeCaretInsideFirstLine(root);
+    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}");
     const quoteButton = await vi.waitFor(() => {
       const toolbar = document.querySelector("[data-file-selection-toolbar]");
       expect(toolbar).not.toBeNull();
@@ -1168,12 +1377,8 @@ describe("source file highlight quoting", () => {
       expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
     );
 
-    await userEvent.click(firstLine);
-    await vi.waitFor(() => {
-      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
-      expect(root.querySelector("[data-caret]")).not.toBeNull();
-    });
-    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
+    await placeCaretInsideFirstLine(root);
+    await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
     const commentButton = await vi.waitFor(() => {
       const button = document.querySelector<HTMLButtonElement>(
         '[data-file-selection-toolbar] button[aria-label="Comment on selection"]',
@@ -1236,13 +1441,7 @@ describe("source file highlight quoting", () => {
       expect(shadowRoot?.querySelector("[data-content]")).not.toBeNull();
       return shadowRoot!;
     });
-    const firstLine = root.querySelector<HTMLElement>('[data-line="1"]')!;
-    await userEvent.click(firstLine);
-    await vi.waitFor(() => {
-      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
-      expect(root.querySelector("[data-caret]")).not.toBeNull();
-    });
-
+    await placeCaretInsideFirstLine(root);
     await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
     await vi.waitFor(() =>
       expect(document.querySelector("[data-file-selection-toolbar]")).not.toBeNull(),
@@ -1253,11 +1452,7 @@ describe("source file highlight quoting", () => {
       expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
     );
 
-    await userEvent.click(firstLine);
-    await vi.waitFor(() => {
-      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
-      expect(root.querySelector("[data-caret]")).not.toBeNull();
-    });
+    await placeCaretInsideFirstLine(root);
     await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
     await vi.waitFor(() =>
       expect(document.querySelector("[data-file-selection-toolbar]")).not.toBeNull(),

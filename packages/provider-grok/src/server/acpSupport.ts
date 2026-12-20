@@ -1,10 +1,6 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type ProviderApprovalOption,
-  ProviderDriverKind,
-  type RuntimeMode,
-} from "@supaterm/contracts";
+import type { ProviderApprovalOption, RuntimeMode } from "@supaterm/contracts";
 import type { GrokSettings } from "../settings.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -13,17 +9,23 @@ import * as Scope from "effect/Scope";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectAcpErrors from "effect-acp/errors";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import { normalizeModelSlug } from "@supaterm/shared/model";
 
 import * as AcpSessionRuntime from "@supaterm/provider-acp/server/AcpSessionRuntime";
 import { makeXAiPromptCompletionRuntime } from "./xaiAcpExtension.ts";
+import { GROK_DEFAULT_MODEL_SLUG, isValidGrokReasoningEffortToken } from "./constants.ts";
+
+export {
+  GROK_DEFAULT_MODEL_SLUG,
+  GROK_SUPPORTED_RUNTIME_MODES,
+  isValidGrokReasoningEffortToken,
+  resolveGrokAcpBaseModelId,
+} from "./constants.ts";
 
 const GROK_API_KEY_ENV = "XAI_API_KEY";
 const GROK_OAUTH2_REFERRER_ENV = "GROK_OAUTH2_REFERRER";
 const SUPATERM_OAUTH_REFERRER = "supaterm";
 const GROK_AUTH_METHOD_API_KEY = "xai.api_key";
 const GROK_AUTH_METHOD_CACHED_TOKEN = "cached_token";
-const GROK_DRIVER_KIND = ProviderDriverKind.make("grok");
 
 type GrokAcpRuntimeGrokSettings = Pick<GrokSettings, "binaryPath">;
 
@@ -35,13 +37,6 @@ interface GrokAcpRuntimeInput extends Omit<
   readonly environment?: NodeJS.ProcessEnv;
   readonly runtimeMode?: RuntimeMode;
 }
-
-// grok agent treats settings-only acceptEdits as ask; it has no Auto-accept edits launch mode.
-export const GROK_SUPPORTED_RUNTIME_MODES = [
-  "approval-required",
-  "auto",
-  "full-access",
-] as const satisfies ReadonlyArray<RuntimeMode>;
 
 // argv overrides Grok config so Supervised cannot inherit always-approve.
 export function grokAcpSpawnArgs(runtimeMode?: RuntimeMode): ReadonlyArray<string> {
@@ -151,21 +146,6 @@ export const makeGrokAcpRuntime = Effect.fn("GrokAcpSupport.makeGrokAcpRuntime")
   );
   return yield* makeXAiPromptCompletionRuntime(runtime);
 });
-
-// This product name is not an ACP model ID; it selects the current session model.
-export const GROK_DEFAULT_MODEL_SLUG = "grok-build";
-
-export function resolveGrokAcpBaseModelId(model: string | null | undefined): string {
-  const trimmed = model?.trim();
-  const base = trimmed && trimmed.length > 0 ? trimmed : GROK_DEFAULT_MODEL_SLUG;
-  return normalizeModelSlug(base, GROK_DRIVER_KIND) ?? GROK_DEFAULT_MODEL_SLUG;
-}
-
-const GROK_REASONING_EFFORT_TOKEN = /^[a-z0-9][a-z0-9._-]{0,31}$/i;
-
-export function isValidGrokReasoningEffortToken(value: string): boolean {
-  return GROK_REASONING_EFFORT_TOKEN.test(value);
-}
 
 function normalizeGrokReasoningEffort(value: string | undefined): string | undefined {
   const effort = value?.trim();

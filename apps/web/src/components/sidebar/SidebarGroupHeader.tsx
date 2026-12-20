@@ -1,6 +1,8 @@
 import { textDirection } from "~/textDirection";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useState } from "react";
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
@@ -9,6 +11,7 @@ import {
   type SidebarListItem,
 } from "../Sidebar.logic";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarListMarkers";
 
 export function SidebarGroupHeader({
@@ -27,6 +30,7 @@ export function SidebarGroupHeader({
     disabled: item.projectKey === null ? SIDEBAR_SORTABLE_DRAG_DISABLED : false,
     animateLayoutChanges: animateSidebarLayoutChanges,
   });
+  const [cutOffLabel, setCutOffLabel] = useState<string | null>(null);
   return (
     <li
       ref={setNodeRef}
@@ -57,7 +61,25 @@ export function SidebarGroupHeader({
         data-testid={`sidebar-group-toggle-${item.key}`}
         count={item.collapsed ? item.count : undefined}
       >
-        <span dir={textDirection(item.label)}>{item.label}</span>
+        <SharedTooltipTrigger
+          render={
+            <span
+              ref={(label) => {
+                if (label === null) return;
+                return observeResize(label, () =>
+                  setCutOffLabel(label.scrollWidth > label.clientWidth ? item.label : null),
+                );
+              }}
+              className="block truncate"
+              dir={textDirection(item.label)}
+            />
+          }
+          label={item.label}
+          align="start"
+          disabled={cutOffLabel !== item.label || isDragging}
+        >
+          {item.label}
+        </SharedTooltipTrigger>
       </CollapsibleSectionHeader>
     </li>
   );

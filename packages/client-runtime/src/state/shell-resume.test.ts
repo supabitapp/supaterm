@@ -21,7 +21,7 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 import * as Persistence from "../platform/persistence.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { makeEnvironmentShellState } from "./shell.ts";
+import { makeEnvironmentShellState } from "./environmentShells.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { LIVE_SHELL_SNAPSHOT, PREPARED, TARGET, session } from "./shellSyncTestFixtures.ts";
@@ -90,6 +90,7 @@ describe("resuming the shell on a new connection", () => {
         ),
       loadThread: () => Effect.succeedNone,
       saveThread: () => Effect.void,
+      saveThreadIfNewer: () => Effect.succeed(false),
       removeThread: () => Effect.void,
       loadServerConfig: () => Effect.succeedNone,
       saveServerConfig: () => Effect.void,

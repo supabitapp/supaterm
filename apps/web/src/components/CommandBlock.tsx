@@ -42,7 +42,7 @@ export function CommandBlock({
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label={gt`Copy command`}
+        aria-label={isCopied ? gt`Copied` : gt`Copy command`}
         onClick={() => copyToClipboard(command, undefined)}
       >
         <Icon className="size-3.5" />

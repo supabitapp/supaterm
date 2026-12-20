@@ -9,6 +9,7 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
+import { useBroadcastModeEnabled } from "../../hooks/useBroadcastMode";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -335,8 +336,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               dotClassName="bg-warning"
             />
           </div>
-          <div className="min-w-0 space-y-1">
-            <h3 className="text-sm font-medium text-foreground wrap-anywhere">{primaryLabel}</h3>
+          <div data-broadcast-private className="min-w-0 space-y-1">
+            <h3
+              data-broadcast-private
+              className="text-sm font-medium text-foreground wrap-anywhere"
+            >
+              {primaryLabel}
+            </h3>
             <p className="text-xs text-muted-foreground tabular-nums">
               <SharedTooltipTrigger render={<span />} label={expiresAbsolute}>
                 {formatExpiresInLabel(pairingLink.expiresAt, nowMs, messages)}
@@ -415,6 +421,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               </DialogHeader>
               <DialogPanel>
                 <Textarea
+                  data-broadcast-field
                   readOnly
                   value={revealValue}
                   rows={isRevealValueUrl ? 4 : 3}
@@ -506,7 +513,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
               <SharedTooltipTrigger
                 render={
-                  <code className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
+                  <code
+                    data-broadcast-private
+                    className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground"
+                  >
                     {qrPairingUrl}
                   </code>
                 }
@@ -617,9 +627,12 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
             />
           </div>
-          <div className="min-w-0 space-y-1">
+          <div data-broadcast-private className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+              <h3
+                data-broadcast-private
+                className="min-w-0 text-sm font-medium text-foreground wrap-anywhere"
+              >
                 {primaryLabel}
               </h3>
               {clientSession.current ? (
@@ -736,6 +749,8 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokeClientSession,
   canRevoke,
 }: PairingClientsListProps) {
+  const broadcasting = useBroadcastModeEnabled();
+  const canRevokeRow = canRevoke && !broadcasting;
   return (
     <>
       {pairingLinks.map((pairingLink) => (
@@ -752,7 +767,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           defaultEndpointKey={defaultEndpointKey}
           revokingPairingLinkId={revokingPairingLinkId}
           onRevoke={onRevokePairingLink}
-          canRevoke={canRevoke}
+          canRevoke={canRevokeRow}
         />
       ))}
 
@@ -762,7 +777,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           clientSession={clientSession}
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
-          canRevoke={canRevoke}
+          canRevoke={canRevokeRow}
         />
       ))}
 

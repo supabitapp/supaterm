@@ -18,7 +18,7 @@ export function highlighterLanguageOf(language: string): string {
 
 const FENCE_TITLE_ATTR_REGEX =
   /(?:^|\s)(?:title|file(?:name)?)=(?:"(?!\s*")([^"]+)"|'(?!\s*')([^']+)'|([^\s"']\S*))/i;
-const FENCE_FILENAME_TOKEN_REGEX = /^[\w@][\w@./-]*\.[A-Za-z0-9]+$/;
+const FENCE_FILENAME_TOKEN_REGEX = /^(?:\/|(?:\.{1,2}\/)*)[\w@][\w@./-]*\.[A-Za-z0-9]+$/;
 
 export function extractFenceTitle(meta: string | undefined): string | null {
   if (!meta) return null;
@@ -44,6 +44,13 @@ export function extractPreCodeMeta(node: unknown): string | undefined {
   const codeNode = children?.find((child) => child?.type === "element" && child.tagName === "code");
   const meta = codeNode?.properties?.dataCodeMeta ?? codeNode?.data?.meta;
   return typeof meta === "string" && meta.trim().length > 0 ? meta.trim() : undefined;
+}
+
+function lineBreakCount(text: string) {
+  const breaks = /\r\n?|\n/g;
+  let count = 0;
+  while (breaks.test(text)) count++;
+  return count;
 }
 
 export function isClosedCodeFence(
@@ -74,19 +81,20 @@ export function isClosedCodeFence(
     closing.length >= opening.length &&
     // Only a real closer is omitted from parsed code. A CRLF stream cut after
     // CR must not count as an extra source line.
-    source.replace(/\r$/, "").split(/\r\n|\r|\n/).length > code.split(/\r\n|\r|\n/).length
+    lineBreakCount(source.replace(/\r$/, "")) > lineBreakCount(code)
   );
 }
 
-export function nodeToPlainText(node: ReactNode): string {
+// Raw HTML code breaks its lines with <br>; only code blocks pass "\n" for it.
+export function nodeToPlainText(node: ReactNode, brText = ""): string {
   if (typeof node === "string" || typeof node === "number") {
     return String(node);
   }
   if (Array.isArray(node)) {
-    return node.map((child) => nodeToPlainText(child)).join("");
+    return node.map((child) => nodeToPlainText(child, brText)).join("");
   }
   if (isValidElement<{ children?: ReactNode }>(node)) {
-    return nodeToPlainText(node.props.children);
+    return node.type === "br" ? brText : nodeToPlainText(node.props.children, brText);
   }
   return "";
 }
@@ -115,7 +123,7 @@ export function extractCodeBlock(
 
   return {
     className: onlyChild.props.className,
-    code: nodeToPlainText(onlyChild.props.children),
+    code: nodeToPlainText(onlyChild.props.children, "\n"),
   };
 }
 

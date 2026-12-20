@@ -25,7 +25,10 @@ vi.mock("../ProviderUpdateLaunchNotification.logic", async (importOriginal) => {
     },
   };
 });
-vi.mock("../../state/server", () => ({ primaryServerProvidersAtom: {} }));
+vi.mock("../../state/server", () => ({
+  primaryServerProvidersAtom: {},
+  primaryServerProvidersIgnoringCheckedAtAtom: {},
+}));
 
 const checkedAt = "2026-10-19T03:00:00.000Z";
 

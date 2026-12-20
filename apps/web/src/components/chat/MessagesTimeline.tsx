@@ -1,3 +1,4 @@
+import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -67,7 +68,6 @@ import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { expandedWorkGroupIds, nextWorkGroupTransition } from "./workGroupDisclosure";
 import { useWorkGroupDisclosures } from "./useWorkGroupDisclosures";
 import type {
-  ServerProviderSkill,
   RunId,
   AssistantCitation,
   WorktreeSetupSnapshot,
@@ -173,7 +173,6 @@ import {
 } from "./timelineDisclosure";
 import type { HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
-import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
 import { useClientSettings } from "../../hooks/useSettings";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -247,7 +246,7 @@ function TimelineListFooter({
   );
 }
 
-const EMPTY_TIMELINE_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
+const EMPTY_TIMELINE_SKILLS: ReadonlyArray<ProviderMentionSkill> = [];
 const EMPTY_RUN_IDS: ReadonlySet<RunId> = new Set();
 const EMPTY_PINNED_MESSAGES: ReadonlyArray<ThreadPinnedMessage> = [];
 const NOOP_MESSAGE_JUMP_FAILED = () => {};
@@ -352,7 +351,7 @@ interface MessagesTimelineProps {
   resolvedTheme: "light" | "dark";
   timestampFormat: TimestampFormat;
   workspaceRoot: string | undefined;
-  skills?: ReadonlyArray<ServerProviderSkill>;
+  skills?: ReadonlyArray<ProviderMentionSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
   anchorMessageId: MessageId | null;
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
@@ -505,9 +504,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
   shortcutsRef,
 }: MessagesTimelineProps) {
   const m = useMessages();
-  const windowsHost =
-    useAtomValue(serverEnvironment.configValueAtom(activeThreadEnvironmentId))?.environment.platform
-      .os === "windows";
+  const windowsHost = useAtomValue(
+    serverEnvironment.configValueAtom(activeThreadEnvironmentId),
+    (config) => config?.environment.platform.os === "windows",
+  );
   const gt = useGT();
   const canvas = use(ChatCanvasTimelineContext);
   const previewEndInset = canvas?.previewEndInset;
@@ -593,6 +593,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the pending disclosure settle wait on unmount
   useEffect(() => () => disclosureSettleRef.current?.cancel(), []);
   const endFollowAllowedRef = useRef(false);
+  const visibleMinimapStrips = useRef(new Set<HTMLSpanElement>());
   const normalizedFindQuery = findQuery.trim();
   const findActive = findExpanded;
 
@@ -932,25 +933,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
         : state.scroll;
     const visibleRange = resolveTimelineMinimapVisibleRange({ ...state, scroll });
     // Long threads share a strip between items; it is in view if any of them is.
-    const stripsInView = new Map<HTMLSpanElement, boolean>();
+    const stripsInView = new Set<HTMLSpanElement>();
     for (const [index, item] of minimapItems.entries()) {
-      const strip = minimapStripMap.get(item.id);
-      if (!strip) continue;
       const inView = isTimelineMinimapTurnVisible(
         item.rowIndex,
         minimapItems[index + 1]?.rowIndex,
         visibleRange.start,
         visibleRange.end,
       );
-      stripsInView.set(strip, inView || stripsInView.get(strip) === true);
+      if (!inView) continue;
+      const strip = minimapStripMap.get(item.id);
+      if (strip) stripsInView.add(strip);
     }
-    for (const [strip, inView] of stripsInView) {
-      const next = inView ? "true" : "false";
-      // Avoid dirtying style state on every scroll tick for unchanged strips.
-      if (strip.dataset.inView !== next) {
-        strip.dataset.inView = next;
-      }
+    for (const strip of visibleMinimapStrips.current) {
+      if (!stripsInView.has(strip)) strip.dataset.inView = "false";
     }
+    for (const strip of stripsInView) {
+      if (strip.dataset.inView !== "true") strip.dataset.inView = "true";
+    }
+    visibleMinimapStrips.current = stripsInView;
     // Ignore rows ending within the offset minimap navigation leaves above its target, or
     // Next turn keeps retargeting the same row. 1px absorbs device-pixel scroll rounding.
     const currentInset = TIMELINE_MINIMAP_TARGET_OFFSET + 1;
@@ -1044,6 +1045,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const turnFoldRunIdOf = (entryId: string) =>
     (findFoldRunIds ?? timelineTurnFoldRunIdsByEntryId(foldLookupInput, m)).get(entryId);
+  const [timelineScrollNode, setTimelineScrollNode] = useState<HTMLElement | null>(null);
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,
@@ -1468,6 +1470,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     listRef.current = list;
     const scrollNode: HTMLElement | null = list?.getScrollableNode() ?? null;
     registerTimeline?.(scrollNode);
+    setTimelineScrollNode(scrollNode);
     const viewport = scrollNode
       ? attachTimelineViewport(scrollNode, {
           isInputOwner: isPaneInputOwner,
@@ -1511,6 +1514,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       resizePin.reset();
       listRef.current = null;
       registerTimeline?.(null);
+      setTimelineScrollNode(null);
     };
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mirrors end-follow permission into a ref read by the disclosure settle callback
@@ -1727,11 +1731,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     },
   }));
 
-  const forwardMinimapWheel = (event: WheelEvent) => {
-    const scrollNode = listRef.current?.getScrollableNode();
-    if (scrollNode) forwardWheelToTimeline(event, scrollNode);
-  };
-
   if (loadingTimeline && !listMounted) {
     return <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />;
   }
@@ -1742,6 +1741,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         {activityAnnouncer}
         <div
           className="relative flex h-full min-h-0 items-center justify-center ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)"
+          data-thread-find-key={listIdentityKey}
           data-timeline-loading={hideEmptyPlaceholder ? "true" : undefined}
           style={{ paddingBottom: hideEmptyPlaceholder ? undefined : emptyPlaceholderInset }}
         >
@@ -1779,8 +1779,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
           <TimelineDisclosureContext value={onDisclosureToggle}>
             <TooltipScrollDismissArea
               ref={attachTimelineViewportElement}
-              className="relative h-full min-h-0"
+              className="relative h-full min-h-0 @container-size"
               data-assistant-citation-viewport="true"
+              data-thread-find-key={listIdentityKey}
               // Scopes the find ::highlight rules in index.css to a timeline that is searching.
               data-thread-find-highlights={findActive ? "" : undefined}
             >
@@ -1851,21 +1852,23 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />
                 </div>
               ) : null}
-              <TimelineMinimap
-                items={minimapItems}
-                gutter={minimapGutter}
-                position={minimapPosition}
-                stripMap={minimapStripMap}
-                onWheel={forwardMinimapWheel}
-                onSelect={(item) => {
-                  if (item.pin) {
-                    onJumpToPinnedMessage(item.pin);
-                  } else {
-                    scrollToMinimapTurn(item);
-                  }
-                }}
-                onStep={scrollToMinimapTurn}
-              />
+              {timelineScrollNode ? (
+                <TimelineMinimap
+                  items={minimapItems}
+                  gutter={minimapGutter}
+                  position={minimapPosition}
+                  stripMap={minimapStripMap}
+                  scrollNode={timelineScrollNode}
+                  onSelect={(item) => {
+                    if (item.pin) {
+                      onJumpToPinnedMessage(item.pin);
+                    } else {
+                      scrollToMinimapTurn(item);
+                    }
+                  }}
+                  onStep={scrollToMinimapTurn}
+                />
+              ) : null}
             </TooltipScrollDismissArea>
           </TimelineDisclosureContext>
         </TimelineRowActivityCtx>
@@ -2150,19 +2153,17 @@ function ContextCompactionTimelineRow({
     <>
       {row.tokenCounts ? (
         <>
-          {row.title ? (
+          {row.title ?? <T>Context compacted</T>}{" "}
+          <span className="ml-1 text-muted-foreground text-xs tabular-nums">
             <T>
-              <Var>{row.title}</Var> <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="mx-1 inline size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
+              (<Var>{row.tokenCounts.before}</Var>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="mx-0.5 inline size-3 align-[-0.125em]"
+              />
+              <Var>{row.tokenCounts.after}</Var> tokens)
             </T>
-          ) : (
-            <T>
-              Context compacted <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="mx-1 inline size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
-            </T>
-          )}
+          </span>
         </>
       ) : (
         label

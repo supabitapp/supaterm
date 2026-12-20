@@ -1,9 +1,11 @@
 import { Spinner } from "~/components/ui/spinner";
 
 import { Toast } from "@base-ui/react/toast";
-import { type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useState, type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { type ScopedThreadRef, type ThreadId } from "@supaterm/contracts";
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   InfoIcon,
@@ -20,6 +22,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import {
   buildVisibleToastLayout,
   hasVisibleToastAction,
+  isLongErrorToastDescription,
   shouldHideCollapsedToastContent,
   shouldRenderThreadScopedToast,
 } from "./toast.logic";
@@ -100,21 +103,6 @@ const TOAST_ICONS = {
   warning: TriangleAlertIcon,
 } as const;
 
-const ERROR_DESCRIPTION_CLAMP_MIN_CHARS = 180;
-function errorDescriptionClampClass(
-  type: unknown,
-  description: unknown,
-  fullDescription: boolean | undefined,
-): string | undefined {
-  if (fullDescription || type !== "error" || typeof description !== "string") {
-    return undefined;
-  }
-  if (description.length < ERROR_DESCRIPTION_CLAMP_MIN_CHARS) {
-    return undefined;
-  }
-  return "line-clamp-4";
-}
-
 const toastCornerDismissClass = "absolute z-20 -top-1.5 -right-1.5";
 const toastCornerOrbClass = cn(
   "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-popover/92 text-muted-foreground shadow-sm outline-none backdrop-blur-sm",
@@ -158,6 +146,57 @@ function CopyErrorButton({ text }: { text: string }) {
     >
       <Icon className={cn("size-3", isCopied && "text-success")} />
     </SharedTooltipTrigger>
+  );
+}
+
+function ToastExpandToggle({
+  open,
+  onToggle,
+  expandLabel,
+  collapseLabel,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  expandLabel: string;
+  collapseLabel: string;
+}) {
+  return (
+    <button
+      aria-expanded={open}
+      className="inline-flex cursor-pointer items-center gap-1 rounded-md py-0.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      onClick={onToggle}
+      type="button"
+    >
+      {open ? (
+        <ChevronUpIcon className="size-3.5 shrink-0 opacity-80" strokeWidth={2.25} />
+      ) : (
+        <ChevronDownIcon className="size-3.5 shrink-0 opacity-80" strokeWidth={2.25} />
+      )}
+      {open ? collapseLabel : expandLabel}
+    </button>
+  );
+}
+
+function ToastLongErrorDescription() {
+  const [open, setOpen] = useState(false);
+  const gt = useGT();
+
+  return (
+    <div className="min-w-0">
+      <Toast.Description
+        className={cn(
+          "min-w-0 select-text wrap-break-word whitespace-pre-line text-muted-foreground",
+          open ? "max-h-48 overflow-y-auto overscroll-contain pr-0.5" : "line-clamp-4",
+        )}
+        data-slot="toast-description"
+      />
+      <ToastExpandToggle
+        collapseLabel={gt`Show less`}
+        expandLabel={gt`Show more`}
+        onToggle={() => setOpen((prev) => !prev)}
+        open={open}
+      />
+    </div>
   );
 }
 
@@ -260,13 +299,14 @@ function ToastBodyContent({
           ) : null}
           <Toast.Title className="min-w-0 wrap-break-word font-medium" data-slot="toast-title" />
         </div>
-        <Toast.Description
-          className={cn(
-            "min-w-0 select-text wrap-break-word whitespace-pre-line text-muted-foreground",
-            errorDescriptionClampClass(toastType, toastDescription, toastData?.fullDescription),
-          )}
-          data-slot="toast-description"
-        />
+        {!toastData?.fullDescription && isLongErrorToastDescription(toastType, toastDescription) ? (
+          <ToastLongErrorDescription />
+        ) : (
+          <Toast.Description
+            className="min-w-0 select-text wrap-break-word whitespace-pre-line text-muted-foreground"
+            data-slot="toast-description"
+          />
+        )}
       </div>
       {hasTrailingControls ? (
         <div

@@ -35,6 +35,35 @@ describe("offeredPromptSuggestion", () => {
     ).toBe(suggestion);
   });
 
+  it("offers the earlier run's suggestion again once Edit from here rolls back the run after it", () => {
+    const rolledBack = RunId.make("run-2");
+    const run = (id: RunId, ordinal: number, status: OrchestrationV2Run["status"]) =>
+      ({
+        id,
+        ordinal,
+        status,
+        startedAt: DateTime.makeUnsafe(ordinal * 1000),
+        completedAt: DateTime.makeUnsafe(ordinal * 1000 + 500),
+      }) as OrchestrationV2Run;
+    const latestRun = { runId: rolledBack, status: "rolled_back" } as const;
+
+    expect(offeredPromptSuggestion({ ...ready, latestRun })).toBeNull();
+    expect(
+      offeredPromptSuggestion({
+        ...ready,
+        latestRun,
+        runs: [run(runId, 1, "completed"), run(rolledBack, 2, "rolled_back")],
+      }),
+    ).toBe(suggestion);
+    expect(
+      offeredPromptSuggestion({
+        ...ready,
+        latestRun,
+        runs: [run(runId, 1, "rolled_back"), run(rolledBack, 2, "rolled_back")],
+      }),
+    ).toBeNull();
+  });
+
   it.each([
     { name: "there is no suggestion", input: { ...ready, suggestion: null } },
     {

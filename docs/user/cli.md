@@ -16,6 +16,8 @@ See [Install Supaterm](./install.md#command-line) for installation, or try it wi
 
 See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Tailscale HTTPS.
 
+Run `supaterm mcp url` on the host to print the running server's MCP URL. The command uses a Tailscale Serve URL when it can verify that the route reaches the selected server. Use `--json` to print a JSON object with a `url` field. See [Outside agents](./outside-agents.md).
+
 ## Background service and updates
 
 | Command                     | Description                                                                                                                                         |
@@ -48,5 +50,8 @@ See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Ta
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supaterm doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read.                                                                             |
 | `supaterm browser setup` | One-time Linux host setup (Chrome sandbox, libraries, fonts) for Supaterm's headless browser.                                                                                          |
+| `supaterm browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.                                                                               |
 | `supaterm trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`). See [Diagnostics](./diagnostics.md).                                                                    |
 | `supaterm triage`        | Launch Claude Code, Codex, or Antigravity in your terminal to investigate a Supaterm problem and draft an issue (`--agent`, `--model`, `--print`). See [Triage an issue](./triage.md). |
+
+Run `supaterm usage limits` for cached quotas, `supaterm usage tokens` for daily token totals, or `supaterm usage cost` for estimated API-equivalent costs. Each command prints one JSON object for the running local server. See [Usage and limits](./usage.md#read-usage-from-the-cli) for date filters and report fields.

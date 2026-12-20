@@ -2,6 +2,7 @@ import {
   changeRequestReferenceAutolinker,
   expandGithubEmojiAliases,
   resolveChangeRequestMediaUrl,
+  resolveRelativeArtifactLink,
   splitPullRequestBody as splitBody,
   type PullRequestBodySegment as BodySegment,
 } from "@supaterm/client-runtime/pull-request-markdown";
@@ -20,6 +21,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified, type PluggableList } from "unified";
+import { scriptNumber } from "@supaterm/shared/markdownClipboard";
 
 type FootnoteMode = "omit" | "omit-seeded" | "only";
 
@@ -284,6 +286,16 @@ export function remarkPullRequestAutolinks(options: {
   return (tree: MarkdownNode) => visit(tree);
 }
 
+export function remarkArtifactLinks(artifactUrl: string) {
+  const visit = (node: MarkdownNode): void => {
+    if ((node.type === "link" || node.type === "definition") && node.url !== undefined) {
+      node.url = resolveRelativeArtifactLink(node.url, artifactUrl) ?? node.url;
+    }
+    node.children?.forEach(visit);
+  };
+  return (tree: MarkdownNode) => visit(tree);
+}
+
 function remarkChangeRequestMediaUrls(options: { readonly changeRequestUrl: string }) {
   const visit = (node: MarkdownNode): void => {
     if ((node.type === "image" || node.type === "definition") && node.url !== undefined) {
@@ -402,6 +414,11 @@ function commentPreviewText(node: Nodes): string {
   )
     return "";
   const text = node.children.map(commentPreviewText).join("");
+  // Like copied text: 10<sup>6</sup> is not 106, and a linked footnote inside stays as it is.
+  if (node.type === "element" && node.children.every((child) => child.type === "text")) {
+    const scripted = scriptNumber(node.tagName, text);
+    if (scripted !== null) return scripted;
+  }
   return node.type === "element" && PREVIEW_BLOCK_TAGS.has(node.tagName) ? ` ${text} ` : text;
 }
 

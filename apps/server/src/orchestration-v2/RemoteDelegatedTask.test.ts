@@ -19,8 +19,9 @@ import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -29,6 +30,10 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import {
+  type CapturedTurn,
+  makeCapturingCodexAdapter,
+} from "../../testkit/CapturingCodexAdapter.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 
 // A delegated task whose child runs in a linked environment is recorded on
@@ -195,6 +200,107 @@ const remoteChild = {
   threadId: ThreadId.make("thread:on-the-box"),
   label: "Box",
 };
+
+it.effect("keeps a linked question retractable while its parent can be steered", () =>
+  Effect.gen(function* () {
+    const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+    const registry = ProviderAdapterRegistry.layerFromAdapters([
+      makeCapturingCodexAdapter(turns, {
+        modelSelection,
+        response: "Done",
+        holdTurn: Effect.never,
+      }),
+    ]);
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("thread:steerable-parent");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-steerable-parent"),
+        threadId,
+        projectId: ProjectId.make("project:steerable-parent"),
+        title: "Parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("start-steerable-parent"),
+        threadId,
+        messageId: MessageId.make("message:start-steerable-parent"),
+        text: "Run the checks",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator
+        .streamStoredEventsFrom({ threadId, afterSequence: 0, eventType: "provider-turn.updated" })
+        .pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "provider-turn.updated" && event.payload.status === "running",
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+      const parentRun = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+      yield* orchestrator.dispatch({
+        type: "delegated_task.remote.request",
+        commandId: CommandId.make("delegate-from-steerable-parent"),
+        parentThreadId: threadId,
+        parentRunId: parentRun.id,
+        parentNodeId: parentRun.rootNodeId!,
+        task: "Run the checks there",
+        driver: ProviderDriverKind.make("remote"),
+        modelSelection,
+        remote: { remoteChild },
+        completionWake: "always",
+      });
+      const task = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!;
+      const messageId = MessageId.make(
+        `message:remote-question:${encodeURIComponent(task.id)}:request:release-version`,
+      );
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("remote-question-wake"),
+        threadId,
+        messageId,
+        text: "The delegated task needs the release version.",
+        notification: {
+          source: { kind: "delegated_task", taskIds: [task.id] },
+          outcome: "updated",
+          summary: "Delegated task has a question",
+        },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+      });
+      const queued = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+        (run) => run.userMessageId === messageId,
+      );
+      assert.equal(queued?.status, "queued");
+      yield* orchestrator.dispatch({
+        type: "queued-run.cancel",
+        commandId: CommandId.make("cancel-answered-remote-question"),
+        threadId,
+        runId: queued!.id,
+      });
+      const current = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(current.runs.find((run) => run.id === queued!.id)?.status, "cancelled");
+      assert.equal(current.runs.find((run) => run.id === parentRun.id)?.status, "running");
+    }).pipe(
+      Effect.provide(
+        ProviderReplayHarness.layerWithRegistry({ name: "retractable-question" }, registry),
+      ),
+    );
+  }),
+);
 
 it.layer(layerTest)("a delegated task in a linked environment", (it) => {
   it.effect("is recorded on its parent without a child thread here, once", () =>

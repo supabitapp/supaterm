@@ -64,13 +64,17 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
 
 const setupOwnedDatabase = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  yield* checkMigrations();
+  const { latest } = yield* checkMigrations();
   const tables = yield* sql<{
     readonly count: number;
   }>`SELECT COUNT(*) AS count FROM sqlite_schema WHERE type = 'table'`;
   if (tables[0]?.count === 0) yield* sql`PRAGMA auto_vacuum = INCREMENTAL;`;
   yield* sql`PRAGMA journal_mode = WAL;`;
-  yield* runMigrations();
+  if (latest < BUILD_MIGRATION_HEAD) {
+    yield* sql`PRAGMA temp_store = FILE;`;
+    yield* runMigrations();
+    yield* sql`PRAGMA temp_store = MEMORY;`;
+  }
   // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
   // Connections cache stats; reload after deleting them.
   const statTables = yield* sql`SELECT 1 FROM sqlite_schema WHERE name = 'sqlite_stat1'`;

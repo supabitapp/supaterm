@@ -55,6 +55,8 @@ interface PersistentThreadTerminalDrawerProps {
   active: boolean;
   composerHeight: number;
   launchContext: PersistentTerminalLaunchContext | null;
+  onTerminalOpenChange: (open: boolean) => void;
+  toggleShortcutLabel: string | undefined;
   splitShortcutLabel: string | undefined;
   splitVerticalShortcutLabel: string | undefined;
   newShortcutLabel: string | undefined;
@@ -69,6 +71,8 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   active,
   composerHeight,
   launchContext,
+  onTerminalOpenChange,
+  toggleShortcutLabel,
   splitShortcutLabel,
   splitVerticalShortcutLabel,
   newShortcutLabel,
@@ -223,6 +227,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   return (
     <Suspense fallback={null}>
       <div
+        inert={!visible}
         className={cn(
           "grid shrink-0 overflow-clip",
           active ? (visible ? "grid-rows-[1fr]" : "grid-rows-[0fr]") : "hidden",
@@ -250,6 +255,8 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
             onSplitTerminal={splitTerminal}
             onSplitTerminalVertical={splitTerminalVertical}
             onNewTerminal={createNewTerminal}
+            onHideTerminal={() => onTerminalOpenChange(false)}
+            toggleShortcutLabel={visible ? toggleShortcutLabel : undefined}
             splitShortcutLabel={visible ? splitShortcutLabel : undefined}
             splitVerticalShortcutLabel={visible ? splitVerticalShortcutLabel : undefined}
             newShortcutLabel={visible ? newShortcutLabel : undefined}

@@ -22,6 +22,7 @@ import type { EnvironmentId } from "@supaterm/contracts";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@supaterm/shared/delimitedPreview";
 import {
   decodeFilePreviewText,
+  isFilePreviewDecodeError,
   filePreviewKind,
   hostPreviewMimeTypeFromExtension,
 } from "@supaterm/shared/filePreview";
@@ -774,7 +775,6 @@ function ZipEntryView(props: {
   const isText = previewKind === "text" || previewKind === "markdown" || previewKind === "html";
   // Archive HTML is shown as source: a rendered page could load its sibling files.
   const kind = previewKind === "html" ? "text" : previewKind;
-  const viewerKind = isText || kind === "audio" ? null : (nativeViewerKind(kind) ?? "document");
   const tooBig = entry.sizeBytes > ARCHIVE_ENTRY_MAX_BYTES;
   const [content, setContent] = useState<EntryContent>(
     tooBig ? { status: "failed", reason: "tooBig", detail: null } : { status: "loading" },
@@ -794,7 +794,13 @@ function ZipEntryView(props: {
     const controller = new AbortController();
     let release: (() => void) | undefined;
     void (async (): Promise<EntryContent> => {
-      if (isText) return { status: "text", ...decodeFilePreviewText(entry.bytes) };
+      if (isText) {
+        try {
+          return { status: "text", ...decodeFilePreviewText(entry.bytes) };
+        } catch (cause) {
+          if (!isFilePreviewDecodeError(cause)) throw cause;
+        }
+      }
       const file = await writeGeneratedAttachmentFile({
         bytes: entry.bytes,
         attachment: { name: entry.name, mimeType },
@@ -827,6 +833,8 @@ function ZipEntryView(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must reread the entry.
   }, [entry, isText, mimeType, tooBig, revision]);
 
+  const viewerKind =
+    content.status === "file" && kind !== "audio" ? (nativeViewerKind(kind) ?? "document") : null;
   const run = (kind: "save" | "attach", task: (signal: AbortSignal) => Promise<unknown>) => {
     if (busy) return;
     setBusy(kind);
@@ -968,7 +976,7 @@ function ZipEntryView(props: {
             content: text,
             table,
             error: null,
-            needsText: isText,
+            needsText: content.status === "text",
             retry: () => setRevision((value) => value + 1),
             revision,
           }}

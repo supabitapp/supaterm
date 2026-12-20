@@ -28,7 +28,7 @@ export function withoutInheritedWatches(
   return {
     ...thread,
     pullRequests: thread.pullRequests?.map(
-      ({ watch: _watch, endedWatch: _endedWatch, ...link }) => link,
+      ({ watch: _watch, endedWatch: _endedWatch, reviewTarget: _reviewTarget, ...link }) => link,
     ),
   };
 }

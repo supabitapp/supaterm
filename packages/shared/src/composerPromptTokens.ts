@@ -6,7 +6,10 @@ import type { ComposerInlineToken } from "./composerInlineTokens.ts";
  * Adds the prompt's quote and context links to its inline tokens. A link wins over a token it
  * overlaps: an unfinished @ mention can otherwise consume the start of a link label.
  */
-export function withComposerLinkTokens(text: string, tokens: ReadonlyArray<ComposerInlineToken>) {
+export function withComposerLinkTokens<T extends Pick<ComposerInlineToken, "start" | "end">>(
+  text: string,
+  tokens: ReadonlyArray<T>,
+) {
   const citations = collectAssistantCitations(text);
   const references = collectComposerContextReferences(text);
   if (citations.length === 0 && references.length === 0) return tokens;

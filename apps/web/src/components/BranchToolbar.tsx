@@ -97,6 +97,7 @@ interface BranchToolbarProps {
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   envLocked: boolean;
+  machineLocked?: boolean;
   onCheckoutPullRequestRequest?: (
     reference: string,
     provider: SourceControlProviderKind | undefined,
@@ -315,6 +316,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   autoEnvironmentLabel,
   onAutoEnvironment,
   envLocked,
+  machineLocked = envLocked,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
   availableEnvironments,
@@ -466,7 +468,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         <BranchToolbarEnvironmentSelector
           autoEnvironmentLabel={autoEnvironmentLabel}
           onAutoEnvironment={onAutoEnvironment}
-          envLocked={envLocked}
+          envLocked={machineLocked}
           environmentId={environmentId}
           availableEnvironments={availableEnvironments}
           {...(onEnvironmentChange ? { onEnvironmentChange } : {})}

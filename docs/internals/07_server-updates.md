@@ -18,19 +18,28 @@ restarts never depend on npm cache eviction or a moving tag.
 
 1. Record the pending update durably (atomic rename + fsync) before stopping the old child.
 2. Refuse the update if a database snapshot will not fit on disk. When cloning is unavailable,
-   the launcher copies the main file under a WAL read transaction while the server runs, then
-   copies the WAL after shutdown. A failed online copy falls back to an offline copy. Never
-   overwrite a published snapshot on retry. Files outside SQLite (such as attachments) are outside
-   rollback.
+   the launcher can copy the main file under a WAL read transaction while the server runs. It
+   copies the WAL after shutdown and checks that SQLite sees the same page count and latest event
+   as the stopped database. A failed check falls back to an offline copy. Never overwrite a
+   published snapshot on retry. Files outside SQLite (such as attachments) are outside rollback.
 3. Start the new runtime as a trial. It must finish migrations, acquire fallible dependencies, bind
    HTTP, and hold long-running roots at the activation gate before reporting `prepared`.
-   Migrations scale with the database and the trial reports nothing while they run, so the
-   prepared deadline is long. A missed deadline rolls back, and the retry pays the same cost again.
+   Migrations scale with the database, so the trial reports `migrating` while they run and the
+   launcher restarts its deadline on each report. Launchers that predate the report ignore it.
 4. Only after the launcher commits the new version durably and replies `committed` may the child
    release activation gates and accept work. A failed or timed-out trial stops and restores the
-   snapshot before booting the old version. A durable restore marker makes an interrupted restore
-   finish before either version boots. Keep the snapshot until commit, or until both the restore
-   and the terminal rollback state are durable.
+   snapshot before booting the old version. A durable restore marker makes an interrupted restore finish before either version boots. Another process (a CLI command, a duplicate server, a
+   `sqlite3` session) can have the database open, and copying over files it holds corrupts the
+   restore. Copy in place under SQLite's exclusive lock. SQLite grants it only when no other
+   connection holds state for the database, and a connection that opens or first reads later
+   waits. That needs a copy into the same file: macOS `cp -c` replaces the file, so there a
+   connection opened earlier keeps the old one. If a process keeps the database open, restore
+   into a new file and rename it into place, so that process keeps the old files. Copy in place
+   without the lock only when nothing shows another process: SQLite cannot lock the file at all
+   (a full disk, not a database), or on Windows, where the lock is untested. Keep that snapshot
+   through service restarts in case the old version cannot open the restore. Mark it `.retained`
+   only after recording the outcome.
+   The next valid update request reclaims it even if a reinstall cleared the update record.
 
 ## Client acknowledgement
 

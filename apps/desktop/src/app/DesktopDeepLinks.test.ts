@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import type * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
@@ -17,6 +18,7 @@ import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
+import * as DesktopState from "./DesktopState.ts";
 import * as DesktopOpenEvents from "./DesktopOpenEvents.ts";
 import * as DesktopDeepLinks from "./DesktopDeepLinks.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -98,6 +100,7 @@ const makeDesktopDeepLinksLayer = ({
     ),
     Layer.provideMerge(Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment)),
     Layer.provideMerge(Layer.succeed(ElectronDialog.ElectronDialog, dialog)),
+    Layer.provideMerge(DesktopState.layer),
   );
 };
 
@@ -206,6 +209,61 @@ describe("DesktopDeepLinks", () => {
       ),
     );
   });
+
+  it.effect.each([
+    { appVersion: "1.0.0", requested: "Nightly", valid: true },
+    { appVersion: "1.0.0-nightly.20261028.2", requested: null, valid: true },
+    { appVersion: "1.0.0", requested: "Nightly", valid: false },
+  ] as const)(
+    "registers one relaunch before returning to the quit handler from $appVersion to $requested (valid executable $valid)",
+    ({ appVersion, requested, valid }) => {
+      const listeners = new Map<string, (...args: unknown[]) => void>();
+      const relaunched: Electron.RelaunchOptions[] = [];
+      const relaunch = (options: Electron.RelaunchOptions) =>
+        Effect.sync(() => {
+          relaunched.push(options);
+        });
+      const electronWindow = {
+        currentMainOrFirst: Effect.succeedNone,
+      } as unknown as ElectronWindow.ElectronWindow["Service"];
+      return Effect.gen(function* () {
+        const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
+        yield* deepLinks
+          .configure()
+          .pipe(
+            Effect.provide(earlyEventsLayer),
+            Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+          );
+        const state = yield* DesktopState.DesktopState;
+        const secondInstance = listeners.get("second-instance")!;
+        yield* Ref.set(state.quitting, true);
+        secondInstance({}, ["supaterm", "--restart"]);
+        assert.isEmpty(relaunched);
+        yield* Ref.set(state.quitClosedWindows, true);
+        secondInstance({}, ["supaterm", "--supaterm-dev-supervised"]);
+        const execPath = yield* HostProcess.ExecutablePath;
+        secondInstance({}, [execPath, "--flag"], "/tmp", {
+          stageLabel: requested,
+          execPath: valid ? execPath : "/tmp",
+        });
+        assert.deepEqual(relaunched, [
+          {
+            execPath: valid ? execPath : "/opt/Supaterm.AppImage",
+            args: ["--flag"],
+          },
+        ]);
+        secondInstance({}, ["supaterm", "--again"]);
+        assert.lengthOf(relaunched, 1);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          makeDesktopDeepLinksLayer({ platform: "linux", isDevelopment: false, appVersion }),
+        ),
+        Effect.provideService(ElectronApp.ElectronApp, { ...makeListenerApp(listeners), relaunch }),
+        Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
+      );
+    },
+  );
 
   it.effect("reveals the running desktop on a plain second launch", () => {
     const listeners = new Map<string, (...args: unknown[]) => void>();

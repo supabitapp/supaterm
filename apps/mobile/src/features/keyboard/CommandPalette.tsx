@@ -1,6 +1,10 @@
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
-import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
+import {
+  threadCanChangeProject,
+  threadCanStartHandoff,
+} from "@supaterm/client-runtime/state/peerLinks";
+import type { EnvironmentId } from "@supaterm/contracts";
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
@@ -9,10 +13,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
-  claimThreadOpen,
   filterSearchableThreads,
   nextShownOrder,
-  threadSearchSubject,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@supaterm/client-runtime/state/thread-search";
@@ -20,7 +22,6 @@ import {
   AuthOrchestrationOperateScope,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@supaterm/contracts";
-import { resolveThreadForkSource } from "@supaterm/client-runtime/state/thread-workflows";
 import { useSideChat } from "../threads/useSideChat";
 import {
   foldSearchQuery,
@@ -58,14 +59,15 @@ import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { SupatermKeyboardCommands } from "../../native/SupatermKeyboardCommands";
 import { useActiveNewTask } from "../../state/active-new-task";
 import {
+  readThreadShell,
+  usePaletteThreadShells,
   useProjects,
-  useServerConfigs,
-  useThreadShell,
-  useVisibleThreadShells,
+  useQuietThreadShell,
 } from "../../state/entities";
+import { environmentPresentations } from "../../state/presentation";
 import { useThreadSearch } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
-import { useThreadProjection } from "../../state/use-thread-detail";
+import { useThreadHasForkSource } from "../../state/use-thread-detail";
 import { useEnvironmentScope } from "../../state/session";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { threadEnvironment } from "../../state/threads";
@@ -91,6 +93,7 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { T, useMessages, useGT } from "gt-react-native";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
+import { threadOpens } from "../../state/threadOpens";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -250,6 +253,21 @@ export function CommandPalette(props: {
   readonly onClose: () => void;
   readonly onCommand: (command: HardwareKeyboardCommand) => void;
 }) {
+  const active = useActiveNewTask();
+  if (active === null) return <PaletteContent {...props} draftEnvironmentId={null} />;
+  return <NewTaskPalette {...props} />;
+}
+
+type PaletteProps = Parameters<typeof CommandPalette>[0];
+
+function NewTaskPalette(props: PaletteProps) {
+  const { selectedProject } = useServedNewTaskFlow();
+  return <PaletteContent {...props} draftEnvironmentId={selectedProject?.environmentId ?? null} />;
+}
+
+function PaletteContent(
+  props: PaletteProps & { readonly draftEnvironmentId: EnvironmentId | null },
+) {
   const gt = useGT();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
@@ -258,19 +276,15 @@ export function CommandPalette(props: {
   const runCommand = props.onCommand;
   const projects = useProjects();
   const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
-  const threads = useVisibleThreadShells();
+  const threads = usePaletteThreadShells();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
-  const activeThread = useThreadShell(activeThreadRef);
-  const projection = useThreadProjection({
-    environmentId: activeThreadRef?.environmentId ?? null,
-    threadId: activeThreadRef?.threadId ?? null,
-  });
+  const activeThread = useQuietThreadShell(activeThreadRef);
+  const hasForkSource = useThreadHasForkSource(activeThreadRef);
   const canOperate = useEnvironmentScope(
     activeThreadRef?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
-  const canFork =
-    canOperate && projection !== null && resolveThreadForkSource(projection.projection) !== null;
+  const canFork = canOperate && hasForkSource;
   const sideChat = useSideChat(activeThreadRef?.environmentId ?? null, activeThread);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const environments = useWorkspaceEnvironments();
@@ -314,11 +328,9 @@ export function CommandPalette(props: {
     query.startsWith(">") ? "" : query,
     environmentLabels === undefined ? {} : { environmentLabels },
   );
-  const serverConfigs = useServerConfigs();
+  const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const { startTriage } = useStartTriage();
-  const newTaskFlow = useServedNewTaskFlow();
-  const draftEnvironmentId =
-    useActiveNewTask() === null ? null : (newTaskFlow.selectedProject?.environmentId ?? null);
+  const draftEnvironmentId = props.draftEnvironmentId;
   const triageEnvironmentId = pickTriageEnvironment({
     // The route names the machine even before the thread shell loads.
     onScreen: activeThreadRef?.environmentId ?? draftEnvironmentId,
@@ -487,8 +499,7 @@ export function CommandPalette(props: {
       if (
         canMoveWorkspace &&
         activeThread != null &&
-        activeThread.lineage.relationshipToParent !== "subagent" &&
-        threadCanStartHandoff(activeThread.handoff) &&
+        threadCanChangeProject(activeThread) &&
         threadRuntimeCanArchive(activeThread.runtime)
       ) {
         actions.push({
@@ -553,7 +564,7 @@ export function CommandPalette(props: {
           .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
           .join(" · "),
         searchTerms: [],
-        threadSearch: threadSearchSubject(
+        threadSearch: threadOpens.subject(
           thread,
           project?.isScratch ? null : project?.title,
           environments.length > 1 ? environment : null,
@@ -652,13 +663,16 @@ export function CommandPalette(props: {
     if (messageId) requestThreadMessageJump(item.key, messageId);
     // A pick sends its open with the query, always, so the server records it;
     // the thread screen then skips its own open. The open thread is no pick.
-    if (thread && !item.secondary) claimThreadOpen(thread.environmentId, thread.id, Date.now());
+    if (thread && !item.secondary) threadOpens.claim(thread.environmentId, thread.id, Date.now());
     if (thread && thread.lastVisitedAt !== undefined && !item.secondary) {
       void visitThread({
         environmentId: thread.environmentId,
         input: {
           threadId: thread.id,
-          visitedAt: thread.updatedAt,
+          // The palette's rows hold `updatedAt` through streaming ticks.
+          visitedAt:
+            readThreadShell({ environmentId: thread.environmentId, threadId: thread.id })
+              ?.updatedAt ?? thread.updatedAt,
           opened: true,
           searchQuery: pickedQuery(query),
         },

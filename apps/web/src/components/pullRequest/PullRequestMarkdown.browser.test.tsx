@@ -20,7 +20,7 @@ function setup() {
 
 async function renderBody(
   host: string,
-  options: { lineBreaks?: boolean; repository?: string; text?: string } = {},
+  options: { lineBreaks?: boolean; repository?: string; text?: string; artifactUrl?: string } = {},
 ) {
   const { repository = null, text = "first line\nsecond line", ...props } = options;
   const context = {
@@ -40,6 +40,19 @@ async function renderBody(
     </PullRequestMarkdownContext>,
   );
 }
+
+it("opens relative artifact links on the report's host", async () => {
+  await using screen = await renderBody("github", {
+    artifactUrl: "https://github.com/acme/web/pull/7/artifacts/3",
+    text: "[Next](./4) and [External](https://example.com/report)",
+  });
+  await expect
+    .element(screen.getByRole("link", { name: "Next" }))
+    .toHaveAttribute("href", "https://github.com/acme/web/pull/7/artifacts/4");
+  await expect
+    .element(screen.getByRole("link", { name: "External" }))
+    .toHaveAttribute("href", "https://example.com/report");
+});
 
 it.each(["github"])("%s breaks a single newline", async (host) => {
   await using screen = await renderBody(host);

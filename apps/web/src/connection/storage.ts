@@ -2,15 +2,17 @@ import {
   type ConnectionCatalogBackend,
   makeConnectionCatalogStore,
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
-  StoredOrchestrationShellSnapshot,
+  ReadableOrchestrationShellSnapshot,
   StoredOrchestrationThreadSnapshot,
   decodeOrDiscardOrchestrationCache,
+  lastConnectedRoutesFromCatalog,
   registerConnectionInCatalog,
   removeCatalogValue,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
   setConnectionLabelInCatalog,
   setConnectionPinnedInCatalog,
+  setLastConnectedRouteInCatalog,
   setRoutesInCatalog,
   replaceCatalogValue,
   Persistence,
@@ -18,6 +20,7 @@ import {
   makeStoredShellSnapshotEncoder,
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
+  storedThreadIsOlderThan,
 } from "@supaterm/client-runtime/platform";
 import {
   ConnectionTransientError,
@@ -64,7 +67,7 @@ const QUERY_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const QUERY_PRUNE_BATCH_ROWS = 32;
 const QUERY_PRUNE_BATCH_BYTES = 1024 * 1024;
 const CATALOG_KEY = "document";
-const StoredShellSnapshot = StoredOrchestrationShellSnapshot;
+const StoredShellSnapshot = ReadableOrchestrationShellSnapshot;
 const StoredShellSnapshotJson = Schema.fromJsonString(StoredShellSnapshot);
 const StoredThreadSnapshot = StoredOrchestrationThreadSnapshot;
 const StoredThreadSnapshotJson = Schema.fromJsonString(StoredThreadSnapshot);
@@ -323,6 +326,38 @@ function writeDatabaseValueOnConnection(
   }).pipe(Effect.withSpan("web.connectionStorage.writeDatabaseValue"));
 }
 
+function modifyDatabaseValueOnConnection<A>(
+  database: IDBDatabase,
+  storeName: string,
+  key: IDBValidKey,
+  modify: (stored: unknown, store: IDBObjectStore) => A,
+) {
+  return Effect.callback<A, ConnectionTransientError>((resume) => {
+    try {
+      const transaction = database.transaction(storeName, "readwrite");
+      const store = transaction.objectStore(storeName);
+      let result: A;
+      transaction.addEventListener("abort", () => {
+        resume(catalogFailure("write", transaction.error, msg("Unknown IndexedDB write error")));
+      });
+      transaction.addEventListener("complete", () => {
+        resume(Effect.succeed(result));
+      });
+      const read = store.get(key);
+      read.addEventListener("success", () => {
+        try {
+          result = modify(read.result, store);
+        } catch (cause) {
+          transaction.abort();
+          resume(Effect.fail(catalogError("write", cause)));
+        }
+      });
+    } catch (cause) {
+      resume(Effect.fail(catalogError("write", cause)));
+    }
+  }).pipe(Effect.withSpan("web.connectionStorage.modifyDatabaseValue"));
+}
+
 function removeDatabaseValueOnConnection(
   database: IDBDatabase,
   storeName: string,
@@ -524,9 +559,22 @@ function makeCatalogBackend(database: DatabaseHandle): ConnectionCatalogBackend 
     read: readDatabaseValue(database, CATALOG_STORE_NAME, CATALOG_KEY).pipe(
       Effect.map((value) => (typeof value === "string" ? value : null)),
     ),
-    write: (raw) => writeDatabaseValue(database, CATALOG_STORE_NAME, CATALOG_KEY, raw),
-    quarantine: (raw) =>
-      writeDatabaseValue(database, CATALOG_STORE_NAME, `${CATALOG_KEY}:corrupt:${Date.now()}`, raw),
+    modify: (edit) =>
+      withDatabase(database, (opened) =>
+        modifyDatabaseValueOnConnection(
+          opened,
+          CATALOG_STORE_NAME,
+          CATALOG_KEY,
+          (stored, store) => {
+            const change = edit(typeof stored === "string" ? stored : null);
+            if (change.quarantine !== undefined) {
+              store.put(change.quarantine, `${CATALOG_KEY}:corrupt:${Date.now()}`);
+            }
+            if (change.replacement !== undefined) store.put(change.replacement, CATALOG_KEY);
+            return change.catalog;
+          },
+        ),
+      ),
   };
 }
 
@@ -688,6 +736,10 @@ export const layer = Layer.effectContext(
         Effect.map((document) => document.pinnedEnvironmentIds),
         Effect.mapError((cause) => persistenceError("list-pinned-targets", cause)),
       ),
+      listLastConnectedRoutes: catalog.read.pipe(
+        Effect.map(lastConnectedRoutesFromCatalog),
+        Effect.mapError((cause) => persistenceError("list-targets", cause)),
+      ),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
       register: Effect.fn("Persistence.ConnectionRegistrationStore.register")(
@@ -701,9 +753,11 @@ export const layer = Layer.effectContext(
         },
       ),
       setRoutes: Effect.fn("Persistence.ConnectionRegistrationStore.setRoutes")(
-        function (environmentId, routes, profiles) {
+        function (environmentId, routes, profiles, preferredRouteId) {
           return catalog
-            .update((document) => setRoutesInCatalog(document, environmentId, routes, profiles))
+            .update((document) =>
+              setRoutesInCatalog(document, environmentId, routes, profiles, preferredRouteId),
+            )
             .pipe(Effect.mapError((cause) => persistenceError("set-connection-routes", cause)));
         },
       ),
@@ -735,6 +789,13 @@ export const layer = Layer.effectContext(
             .pipe(Effect.mapError((cause) => persistenceError("set-connection-routes", cause)));
         },
       ),
+      setLastConnectedRoute: Effect.fn(
+        "Persistence.ConnectionRegistrationStore.setLastConnectedRoute",
+      )(function (environmentId, routeId) {
+        return catalog
+          .update((document) => setLastConnectedRouteInCatalog(document, environmentId, routeId))
+          .pipe(Effect.mapError((cause) => persistenceError("set-connection-routes", cause)));
+      }),
     });
     const profileStore = ProfileStore.make({
       get: (connectionId) =>
@@ -917,6 +978,33 @@ export const layer = Layer.effectContext(
                 onNone: () => removeDatabaseValue(database, THREAD_STORE_NAME, key),
                 onSome: (payload) => writeDatabaseValue(database, THREAD_STORE_NAME, key, payload),
               });
+            }),
+          );
+        },
+        Effect.mapError((cause) =>
+          cause._tag === "ConnectionPersistenceError"
+            ? cause
+            : persistenceError("save-thread", cause),
+        ),
+      ),
+      saveThreadIfNewer: Effect.fn("storage.saveThreadIfNewer")(
+        function* (environmentId, snapshot, wanted) {
+          if (!wanted()) return false;
+          const threadId = snapshot.projection.thread.id;
+          const key = threadCacheKey(environmentId, threadId);
+          const encoded = yield* encodeStoredThreadSnapshot({
+            environmentId,
+            threadId,
+            snapshot,
+          }).pipe(Effect.mapError((cause) => persistenceError("save-thread", cause)));
+          if (Option.isNone(encoded)) return false;
+          return yield* withDatabase(database, (opened) =>
+            modifyDatabaseValueOnConnection(opened, THREAD_STORE_NAME, key, (stored, store) => {
+              if (!wanted() || !storedThreadIsOlderThan(stored, snapshot.snapshotSequence)) {
+                return false;
+              }
+              store.put(encoded.value, key);
+              return true;
             }),
           );
         },

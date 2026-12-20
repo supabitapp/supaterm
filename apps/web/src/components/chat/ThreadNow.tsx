@@ -1,7 +1,8 @@
 import { CircleAlertIcon, RefreshCwIcon } from "@supaterm/icons";
 import type { ReactElement, ReactNode } from "react";
 
-import { threadSyncLabel, type ThreadSyncPhase } from "../../threadSync";
+import { threadSyncLabel } from "../../threadSync";
+import type { ThreadSyncPhase } from "@supaterm/client-runtime/state/threads";
 import { FADE_IN_ON_MOUNT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { useMessages } from "gt-react";

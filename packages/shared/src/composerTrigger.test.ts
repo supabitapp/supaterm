@@ -88,6 +88,17 @@ describe("detectComposerTrigger", () => {
     }
   });
 
+  it("finds the last space before a mention in long unbroken text", () => {
+    const lengths = [1, 1022, 1023, 1024, 1025, 2047, 2048, 2049];
+    for (const before of lengths) {
+      for (const after of lengths) {
+        const prefix = `${"b".repeat(before)} `;
+        const text = `${prefix}@${"a".repeat(after)}`;
+        expect(detectComposerTrigger(text, text.length)?.rangeStart).toBe(prefix.length);
+      }
+    }
+  });
+
   it.each([
     ["Use /", "Use /".length],
     ["and / or", "and /".length],
@@ -142,7 +153,7 @@ describe("detectComposerTrigger", () => {
     },
   );
 
-  it.each(["$"])("detects %sskill trigger at cursor", (prefix) => {
+  it.each(["$", ":"])("detects %sskill trigger at cursor", (prefix) => {
     const text = `Use ${prefix}gh-fi`;
     const trigger = detectComposerTrigger(text, text.length);
 
@@ -295,11 +306,14 @@ describe("detectComposerTrigger", () => {
     "worth $3tn.",
     "only $5+tax",
     "£20+VAT/month",
+    "at 12:30",
+    "smile :)",
+    "pause :...",
   ])("does not open the skill menu for the amount in %j", (text) =>
     expect(detectComposerTrigger(text, text.length)).toBeNull(),
   );
 
-  it.each(["$"])("still detects the skill prefix %j", (text) => {
+  it.each(["$", ":", ":2fa", ":123"])("still detects the skill prefix %j", (text) => {
     expect(detectComposerTrigger(text, text.length)).toMatchObject({
       kind: "skill",
       query: text.slice(1),

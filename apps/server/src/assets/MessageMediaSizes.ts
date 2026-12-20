@@ -1,6 +1,5 @@
 import type { OrchestrationV2MessageMediaSizes } from "@supaterm/contracts";
 import { classifyMarkdownImageSource, markdownImageSizeKey } from "@supaterm/shared/markdownLinks";
-import { chatMarkdownImageSources } from "@supaterm/shared/markdownPipeline";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -23,6 +22,9 @@ export const readMessageMediaSizes = Effect.fn("MessageMediaSizes.read")(functio
   const fileSystem = yield* FileSystem.FileSystem;
   // Most replies embed no image; only those pay for the chat pipeline's parse.
   if (!/!\[|<img\b/i.test(markdown)) return undefined;
+  const { chatMarkdownImageSources } = yield* Effect.promise(
+    () => import("@supaterm/shared/markdownPipeline"),
+  );
   // The renderer's own parse, so escapes, character references and theme variants key as clients see them.
   const files = [...new Set(chatMarkdownImageSources(markdown))]
     .flatMap((destination) => {

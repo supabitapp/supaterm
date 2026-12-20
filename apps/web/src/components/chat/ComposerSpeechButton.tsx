@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { formatVoiceDuration } from "~/speech/formatVoiceDuration";
@@ -36,6 +37,10 @@ const keepFocus = (event: PointerEvent) => event.preventDefault();
 
 const VOICE_LEVEL_HISTORY = 16;
 const VOICE_BAR_INDEXES = Array.from({ length: VOICE_LEVEL_HISTORY }, (_, index) => index);
+const VOICE_BAR_TAPER = VOICE_BAR_INDEXES.map((index) => {
+  const center = 1 - Math.abs((2 * index) / (VOICE_LEVEL_HISTORY - 1) - 1);
+  return 0.33 + 0.67 * Math.sqrt(center);
+});
 
 /** One short status line per phase; also mirrored into the preview annotation editor. */
 export function resolveSpeechPresentation(
@@ -104,6 +109,8 @@ export function VoiceLevelMeter(props: {
   readonly live?: boolean;
 }) {
   const meter = useRef<HTMLSpanElement>(null);
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const capsule = props.size === undefined;
   const { subscribeActivity, getActivity } = props.activity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- draws microphone levels straight into the bars instead of re-rendering on every sample
   useEffect(() => {
@@ -114,12 +121,18 @@ export function VoiceLevelMeter(props: {
     const levels = Array<number>(bars.length).fill(0);
     return subscribeActivity(() => {
       levels.copyWithin(0, 1);
-      levels[levels.length - 1] = getActivity().level;
+      const current = getActivity().level;
+      levels[levels.length - 1] = current;
       bars.forEach((bar, index) => {
-        bar.style.scale = `1 ${Math.max(0.15, levels[index] ?? 0)}`;
+        const level = levels[index] ?? 0;
+        const taper = capsule ? VOICE_BAR_TAPER[index]! : 1;
+        const scale = reducedMotion ? 0.4 : Math.max(0.15, level * taper);
+        bar.style.scale = `1 ${scale}`;
+        bar.style.opacity =
+          capsule || reducedMotion ? String(0.28 + 0.72 * (reducedMotion ? current : level)) : "";
       });
     });
-  }, [subscribeActivity, getActivity, props.live]);
+  }, [subscribeActivity, getActivity, props.live, reducedMotion, capsule]);
   return (
     <span
       ref={meter}

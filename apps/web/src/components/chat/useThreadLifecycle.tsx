@@ -25,12 +25,7 @@ import {
   type ThreadId,
   RuntimeMode,
 } from "@supaterm/contracts";
-import {
-  effectiveSnoozed,
-  isIndefiniteSnooze,
-  snoozeWakeLabel,
-  threadWokeAt,
-} from "@supaterm/client-runtime/state/thread-snooze";
+import { effectiveSnoozed, threadWokeAt } from "@supaterm/client-runtime/state/thread-snooze";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
   type BackgroundWorkStopRequest,
@@ -40,7 +35,6 @@ import {
 import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { markDoneAndAdvance } from "../../markDoneAndAdvance";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
-import { useNowMinute } from "../../hooks/useNowMinute";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -50,7 +44,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import { CircleCheckIcon, ClockSnoozeIcon } from "@supaterm/icons";
+import { ClockSnoozeIcon } from "@supaterm/icons";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { isInOpenProjectList } from "../ProjectPinButton";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
@@ -73,8 +67,11 @@ import {
 } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
-import { ThreadStatusLine } from "./ThreadStatusLine";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import {
+  ThreadStatusLine,
+  DoneThreadStatusLine,
+  SnoozedThreadStatusLine,
+} from "./ThreadStatusLine";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -318,7 +315,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeThreadKey !== null && restoringBranchThreadKeys.has(activeThreadKey);
   const [revealedBranchMismatchKey, setRevealedBranchMismatchKey] = useState<string | null>(null);
   const [, setBranchMismatchDismissTick] = useState(0);
-  const nowMinute = useNowMinute();
   const activeBranchMismatchKey = branchMismatchKey(
     activeThread?.id ?? null,
     localCheckoutBranchMismatch,
@@ -652,53 +648,30 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         messages,
       )
     : null;
-  // Done, snoozed, and woke are thread state, so each gets a quiet line after the last message
-  // instead of a banner. Dismissing a wake acknowledges it like the sidebar pill does. Memoized
-  // because it is the timeline's list footer; nowMinute keeps the relative time fresh.
-  const activeDoneAt = activeThreadShell?.doneAt;
-  const activeSnoozedUntil = activeThreadShell?.snoozedUntil;
-  const threadStatusLine = (() => {
-    const nowMs = Date.parse(`${nowMinute}:00.000Z`);
-    // Same rounding as the sidebar's snoozed shelf, so both read the same hour.
-    const snoozeWake =
-      activeSnoozedUntil && !isIndefiniteSnooze(activeSnoozedUntil)
-        ? snoozeWakeLabel(activeSnoozedUntil, { now: `${nowMinute}:00.000Z` }, messages)
-        : null;
-    return activeThreadSnoozed ? (
-      limitRecoveryHoldsSnooze ? null : (
-        <ThreadStatusLine
-          icon={<ClockSnoozeIcon />}
-          label={
-            snoozeWake && snoozeWake !== "now"
-              ? gt`Snoozed, ${{ remaining: snoozeWake }} left`
-              : gt({ context: "thread status" })`Snoozed`
-          }
-          actionLabel={isUnsnoozing ? gt`Waking...` : gt`Wake now`}
-          actionDisabled={!canTriageThread || isUnsnoozing}
-          onAction={() => void handleUnsnoozeActiveThreadStable()}
-        />
-      )
-    ) : activeThreadDone ? (
-      <ThreadStatusLine
-        icon={<CircleCheckIcon />}
-        label={
-          activeDoneAt
-            ? gt`Done ${{ time: formatRelativeTimeLabel(activeDoneAt, nowMs) }}`
-            : gt({ context: "thread status" })`Done`
-        }
-        actionLabel={isReopening ? gt`Reopening...` : gt`Reopen`}
-        actionDisabled={!canTriageThread || isReopening}
-        onAction={() => void handleReopenActiveThreadStable()}
+  const threadStatusLine = activeThreadSnoozed ? (
+    limitRecoveryHoldsSnooze ? null : (
+      <SnoozedThreadStatusLine
+        snoozedUntil={activeThreadShell?.snoozedUntil ?? null}
+        isUnsnoozing={isUnsnoozing}
+        actionDisabled={!canTriageThread || isUnsnoozing}
+        onAction={() => void handleUnsnoozeActiveThreadStable()}
       />
-    ) : activeThreadWokeVisible ? (
-      <ThreadStatusLine
-        icon={<ClockSnoozeIcon />}
-        label={gt`Woke from snooze`}
-        actionLabel={gt`Dismiss`}
-        onAction={acknowledgeActiveThreadWokeStable}
-      />
-    ) : null;
-  })();
+    )
+  ) : activeThreadDone ? (
+    <DoneThreadStatusLine
+      doneAt={activeThreadShell?.doneAt ?? null}
+      isReopening={isReopening}
+      actionDisabled={!canTriageThread || isReopening}
+      onAction={() => void handleReopenActiveThreadStable()}
+    />
+  ) : activeThreadWokeVisible ? (
+    <ThreadStatusLine
+      icon={<ClockSnoozeIcon />}
+      label={gt`Woke from snooze`}
+      actionLabel={gt`Dismiss`}
+      onAction={acknowledgeActiveThreadWokeStable}
+    />
+  ) : null;
   const { markThreadDone, markThreadUnread, pinThread, confirmAndUnpinThread } = useThreadActions();
   const toastThreadActionFailure =
     (title: string) => (result: AtomCommandResult<unknown, unknown>) => {

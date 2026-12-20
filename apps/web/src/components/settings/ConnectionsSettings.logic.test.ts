@@ -1,11 +1,16 @@
 import type { AdvertisedEndpoint, DesktopWslState } from "@supaterm/contracts";
+import type { DesktopUpdateState } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { buildPairingUrl, resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import type { ServerClientSessionRecord } from "~/environments/primary";
 import {
   isServerNetworkAccessible,
   isWslSettingsRowVisible,
   resolveCurrentOriginPairingUrl,
+  resolveLocalVersionStatusLabel,
   selectQrEndpointOption,
+  sortDesktopClientSessions,
+  summarizeAuthorizedClients,
   togglePairingScopeSelection,
   resolvePairingLinkRoutes,
   resolveTailscaleHttpsRow,
@@ -71,6 +76,8 @@ describe("resolveCurrentOriginPairingUrl", () => {
   it.each([
     ["supaterm://app/settings/connections", null],
     ["http://127.0.0.1:3774/settings", null],
+    ["http://supaterm.localhost:3773/settings/connections", null],
+    ["http://supaterm.localhost.:3773/settings", null],
     ["https://host.example.ts.net/settings", "https://host.example.ts.net/pair#token=abc"],
   ])("from %s", (href, expected) => {
     expect(resolveCurrentOriginPairingUrl("abc", {}, href)).toBe(expected);
@@ -218,5 +225,64 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
+  });
+});
+
+describe("resolveLocalVersionStatusLabel", () => {
+  const baseState: DesktopUpdateState = {
+    enabled: true,
+    channel: "latest",
+    status: "up-to-date",
+    currentVersion: "0.1.16",
+    hostArch: "arm64",
+    appArch: "arm64",
+    runningUnderArm64Translation: false,
+    availableVersion: null,
+    downloadedVersion: null,
+    downloadPercent: null,
+    checkedAt: "2026-12-17T00:00:00.000Z",
+    message: null,
+    errorContext: null,
+    canRetry: false,
+    releaseNotes: [],
+    omittedReleaseCount: 0,
+  };
+
+  it.each([
+    { errorContext: "check", availableVersion: null, expected: "Could not check for updates" },
+    { errorContext: "download", availableVersion: null, expected: "Update failed" },
+    { errorContext: "download", availableVersion: "0.1.17", expected: "Update 0.1.17 available" },
+  ] as const)("labels a failed $errorContext with $availableVersion", (row) => {
+    expect(
+      resolveLocalVersionStatusLabel({
+        ...baseState,
+        status: "error",
+        errorContext: row.errorContext,
+        availableVersion: row.availableVersion,
+        canRetry: row.availableVersion !== null,
+      }),
+    ).toBe(row.expected);
+  });
+});
+
+describe("sortDesktopClientSessions", () => {
+  it("puts the current session first, then connected ones, then newest issued", () => {
+    const session = (sessionId: string, issuedAt: string, current = false, connected = false) =>
+      ({ sessionId, issuedAt, current, connected }) as unknown as ServerClientSessionRecord;
+    const sorted = sortDesktopClientSessions([
+      session("old", "2026-01-01T00:00:00.000Z"),
+      session("connected", "2026-01-02T00:00:00.000Z", false, true),
+      session("new", "2026-01-03T00:00:00.000Z"),
+      session("current", "2025-12-01T00:00:00.000Z", true),
+    ]);
+    expect(sorted.map((entry) => entry.sessionId)).toEqual(["current", "connected", "new", "old"]);
+  });
+});
+
+describe("summarizeAuthorizedClients", () => {
+  it("shows loading, not zero clients, until the access snapshot arrives", () => {
+    expect(summarizeAuthorizedClients(null, true)).toBe("Loading…");
+    expect(summarizeAuthorizedClients(null, false)).toBeNull();
+    expect(summarizeAuthorizedClients({ sessions: [], links: [] }, false)).toBe("0 clients");
   });
 });

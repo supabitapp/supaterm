@@ -1,4 +1,4 @@
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   setPendingUserInputCustomAnswer,
   type PendingUserInputDraftAnswer,
@@ -18,10 +18,12 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import { create } from "zustand";
+import { movePendingKeys, pendingKeyOwners } from "./components/chat/pendingKeys";
 import {
   type ComposerThreadTarget,
   composerTargetKey,
   DraftId,
+  questionAttachmentDraftEnvironmentPrefix,
   useComposerDraftStore,
 } from "./composerDraftStore";
 import {
@@ -171,7 +173,7 @@ export function createPendingUserInputVoicePersistentDraft(input: {
 }
 
 function questionAttachmentDraftPrefix(environmentId: EnvironmentId, threadId: ThreadId): string {
-  return `${encodeURIComponent(JSON.stringify(environmentId))}:question-${encodeURIComponent(JSON.stringify(threadId))}-`;
+  return `${questionAttachmentDraftEnvironmentPrefix(environmentId)}${encodeURIComponent(JSON.stringify(threadId))}-`;
 }
 
 export function questionAttachmentDraftId(
@@ -340,6 +342,7 @@ function pruneResolvedQuestionAttachmentDrafts(
   const keys = new Set([
     ...Object.keys(useComposerDraftStore.getState().draftsByThreadKey),
     ...Object.keys(useQuestionAttachmentPreparation.getState().counts),
+    ...pendingKeyOwners(),
   ]);
   const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
   for (const key of resolvedQuestionDraftKeys(keys, prefix, pendingRequestIds)) {
@@ -388,14 +391,16 @@ function returnUnsentAnswersToThreadDraft(
 
   const threadPrefix = questionAttachmentDraftPrefix(environmentId, threadId);
   const preparingKeys = Object.keys(useQuestionAttachmentPreparation.getState().counts);
+  const keyOwners = [...pendingKeyOwners()];
   const otherRequestKeys = new Set(
     resolvedQuestionDraftKeys(
-      [...preparingKeys, ...Object.keys(store.draftsByThreadKey)],
+      [...preparingKeys, ...keyOwners, ...Object.keys(store.draftsByThreadKey)],
       threadPrefix,
       unansweredRequestIds,
     ),
   );
   const wasUnanswered = (key: string) => key.startsWith(threadPrefix) && !otherRequestKeys.has(key);
+  for (const key of keyOwners.filter(wasUnanswered)) movePendingKeys(key, scopedThreadKey(target));
   for (const key of preparingKeys.filter(wasUnanswered)) {
     movePreparingComposerImagesToThread(key, target);
   }

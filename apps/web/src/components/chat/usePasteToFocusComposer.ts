@@ -1,8 +1,9 @@
-import { pasteTextToFocusComposer, shouldRedirectInputToComposer } from "./composerFocusRedirect";
+import { shouldPasteToFocusComposer, shouldRedirectInputToComposer } from "./composerFocusRedirect";
 import { isPasteAsTextShortcut } from "@supaterm/client-runtime/text-paste";
 import { useEffect, useRef } from "react";
 import { isMacPlatform } from "../../lib/utils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
+import { isBrowserSurfaceFocused } from "../../lib/previewFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
@@ -32,14 +33,17 @@ export function usePasteToFocusComposer(
       }
     };
     const handler = (event: ClipboardEvent) => {
-      if (!activeThreadId || isCommandPaletteOpen(view) || !isPaneInputOwner()) return;
-      if (getTerminalFocusOwner(view.document.activeElement) !== null) return;
-      if (composerRef.current?.isModelPickerOpen()) return;
-      const text = pasteTextToFocusComposer(event);
-      const clipboardData = event.clipboardData;
-      if (text === null || clipboardData === null) return;
       const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
       pasteAsTextShortcutUntilRef.current = 0;
+      if (!activeThreadId || isCommandPaletteOpen(view) || !isPaneInputOwner()) return;
+      if (
+        getTerminalFocusOwner(view.document.activeElement) !== null ||
+        isBrowserSurfaceFocused(view.document)
+      )
+        return;
+      if (composerRef.current?.isModelPickerOpen()) return;
+      const clipboardData = event.clipboardData;
+      if (clipboardData === null || !shouldPasteToFocusComposer(event)) return;
       if (composerRef.current?.pasteTextAtEnd(clipboardData, { bypassAutoAttachment })) {
         event.preventDefault();
         event.stopPropagation();

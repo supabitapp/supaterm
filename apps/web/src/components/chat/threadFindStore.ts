@@ -55,7 +55,15 @@ function threadFind(threadKey: string): ThreadFindState | undefined {
   return useThreadFindStore.getState().finds.get(threadKey);
 }
 
+const selections = new Map<string, string>();
+
+export function setThreadFindSelection(threadKey: string, query: string): void {
+  if (threadFind(threadKey)) setThreadFindQuery(threadKey, query);
+  else selections.set(threadKey, query);
+}
+
 function writeThreadFind(threadKey: string, find: ThreadFindState): void {
+  selections.delete(threadKey);
   useThreadFindStore.setState((state) => ({ finds: new Map(state.finds).set(threadKey, find) }));
 }
 
@@ -101,11 +109,13 @@ function announceOpening(threadKey: string): void {
 /** Opens find, or refocuses it and restarts its search from the viewport when already open. */
 export function openThreadFind(threadKey: string): void {
   const current = threadFind(threadKey) ?? CLOSED_THREAD_FIND;
-  const query = current.query.trim();
+  const value = selections.get(threadKey) ?? current.query;
+  const query = value.trim();
   const start = query ? readThreadFindPosition(threadKey, query) : undefined;
   announceOpening(threadKey);
   writeThreadFind(threadKey, {
     ...current,
+    query: value,
     focusRequestId: current.focusRequestId + 1,
     ...(query
       ? {
@@ -169,6 +179,7 @@ export function setThreadFindQuery(threadKey: string, query: string): void {
 }
 
 export function closeThreadFind(threadKey: string): void {
+  selections.delete(threadKey);
   useThreadFindStore.setState((state) => {
     if (!state.finds.has(threadKey)) return state;
     const finds = new Map(state.finds);
@@ -178,6 +189,7 @@ export function closeThreadFind(threadKey: string): void {
 }
 
 registerThreadOverlay((shownThreadKeys) => {
+  for (const key of selections.keys()) if (!shownThreadKeys.has(key)) selections.delete(key);
   const { finds } = useThreadFindStore.getState();
   const shown = [...finds].filter(([threadKey]) => shownThreadKeys.has(threadKey));
   if (shown.length !== finds.size) useThreadFindStore.setState({ finds: new Map(shown) });

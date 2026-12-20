@@ -97,7 +97,10 @@ const make = Effect.gen(function* () {
     );
     const identity =
       project &&
-      (project.repositoryIdentity ?? (yield* repositoryIdentities.resolve(project.workspaceRoot)));
+      (project.repositoryIdentity ??
+        (yield* repositoryIdentities
+          .resolve(project.workspaceRoot)
+          .pipe(Effect.orElseSucceed(() => null))));
     const key = pullRequestSyncKey(input, identity);
     if (key === null || project === undefined) {
       return yield* new PullRequestOperationError({

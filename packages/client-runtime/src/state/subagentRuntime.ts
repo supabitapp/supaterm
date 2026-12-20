@@ -105,6 +105,22 @@ export function isLiveSubagentTurnItem(item: OrchestrationV2TurnItem): boolean {
   return item.type === "subagent" && isOrchestrationV2WorkActive(item.status);
 }
 
+/** Follow-ups queued to one linked-environment thread are separate items but one subagent. */
+export function countLiveSubagentTurnItems(items: Iterable<OrchestrationV2TurnItem>): number {
+  let count = 0;
+  const remoteThreads = new Set<string>();
+  for (const item of items) {
+    if (item.type !== "subagent" || !isOrchestrationV2WorkActive(item.status)) continue;
+    if (item.remoteChild !== undefined) {
+      const key = `${item.remoteChild.environmentId}:${item.remoteChild.threadId}`;
+      if (remoteThreads.has(key)) continue;
+      remoteThreads.add(key);
+    }
+    count += 1;
+  }
+  return count;
+}
+
 export function createSubagentWakeMatcher() {
   const tasks = new Map<NodeId, RunId>();
   const threads = new Map<ThreadId, RunId>();
@@ -238,7 +254,7 @@ function workflowMembersToRuntime(
 export function promptTitle(prompt: string): string {
   if (prompt.length <= 80) return prompt;
   // The limit counts UTF-16 units, so find the last code point that fits.
-  const characters = Array.from(prompt);
+  const characters = Array.from(prompt.slice(0, 79));
   let end = 0;
   for (let units = 0; units + characters[end]!.length <= 77; end++) {
     units += characters[end]!.length;

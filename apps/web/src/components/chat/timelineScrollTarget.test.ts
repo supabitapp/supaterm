@@ -7,6 +7,7 @@ import {
 import { createUpwardScrollDetector, isTimelineScrollTarget } from "./timelineScrollTarget";
 
 class ScrollElement extends EventTarget {
+  readonly nodeType = 1;
   scrollTop = 0;
   scrollHeight = 100;
   clientHeight = 100;
@@ -49,7 +50,7 @@ function setup() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("Element", ScrollElement);
+  vi.stubGlobal("Node", { ELEMENT_NODE: 1 });
   vi.stubGlobal("getComputedStyle", (element: ScrollElement) => element);
 });
 afterEach(() => vi.unstubAllGlobals());

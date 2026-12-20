@@ -86,7 +86,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { useSidebarThreadShell, useThreadShell } from "../../state/entities";
+import { useSidebarThreadShell, useQuietThreadShell } from "../../state/entities";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import type { MessageResolver } from "../../i18n/messages";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
@@ -137,7 +137,7 @@ import {
   type TerminalStatusIndicator,
   useLinkedThreadPullRequest,
 } from "../ThreadStatusIndicators";
-import { type SnoozePreset } from "../Sidebar.snooze";
+import { snoozeWakeLabel, type SnoozePreset } from "../Sidebar.snooze";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -203,6 +203,12 @@ function CompactRelativeTimeLabel(props: { timestamp: string | null }) {
   return props.timestamp === null
     ? null
     : compactSidebarTimeLabel(props.timestamp, Date.parse(`${nowMinute}:00Z`), m);
+}
+
+export function SnoozeWakeLabel(props: { snoozedUntil: string }) {
+  const nowMinute = useNowMinute();
+  const m = useMessages();
+  return snoozeWakeLabel(props.snoozedUntil, { now: `${nowMinute}:00.000Z` }, m);
 }
 
 // An overlay rather than an inline slot so the hint never displaces the status label or shifts
@@ -578,8 +584,6 @@ export function SortableThreadRow(
     transition: contextDrag && isDragging ? "transform 150ms ease-out" : transition,
     isDragging: isDragging && !contextDrag,
   };
-  // The sidebar arranges rows from quiet shells, which hold still while a
-  // thread streams; reading the live shell here re-renders only this row.
   const liveThread = useSidebarThreadShell(
     scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id),
   );
@@ -854,7 +858,7 @@ type SidebarThreadRowProps = {
   sortable?: SortableThreadRowBag | undefined;
   dropVerb: SidebarDropVerb | null;
   sweepAction: SidebarSweepAction | null;
-  snoozeWakeLabelText: string | null;
+  snoozedUntil: string | null;
   wokeAt: string | null;
   isActive: boolean;
   // Set on the active row only; scrolls it into view when a reveal is owed.
@@ -984,7 +988,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isParked = variantAction !== "mark-done";
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
-  const liveThread = useThreadShell(threadRef);
+  const liveThread = useQuietThreadShell(threadRef);
   const isPendingCreation = !props.preview && liveThread === null;
   const markDoneSupported = props.markDoneSupported && !isPendingCreation;
   const snoozeSupported = props.snoozeSupported && !isPendingCreation;
@@ -1651,9 +1655,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   <span role="status" className="text-xs">
                     {connectionLabel}
                   </span>
-                ) : variantAction === "unsnooze" && props.snoozeWakeLabelText !== null ? (
+                ) : variantAction === "unsnooze" && props.snoozedUntil !== null ? (
                   <span className="text-xs text-info-foreground tabular-nums">
-                    {props.snoozeWakeLabelText}
+                    <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                   </span>
                 ) : isWoke ? (
                   // A wake can land straight in the done tail (e.g. PR

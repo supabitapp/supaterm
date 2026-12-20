@@ -3,14 +3,14 @@ import { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildDocJson } from "./composer-rich-text-doc";
+import { buildDocJson } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   ComposerBlockExtensions,
   ComposerCodeBlockExtension,
   ComposerCodeExtension,
   ComposerListExtensions,
 } from "./composer-rich-text-extensions";
-import { composerTextDirections } from "./composer-text-direction";
+import { composerTextDirections } from "@supaterm/client-runtime/composer-editor/text-direction";
 
 const schema = getSchemaByResolvedExtensions(
   resolveExtensions([

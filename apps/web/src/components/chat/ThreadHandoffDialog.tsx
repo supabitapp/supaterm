@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { defaultHandoffTarget } from "@supaterm/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
@@ -6,13 +7,18 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@supaterm/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
+import { canMoveComposerDraft } from "~/composerDraftStore";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEnvironmentMachines } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
-import { threadHandoffDialog, threadHandoffEnvironment } from "~/state/threadHandoff";
+import {
+  REMOVE_PASTED_KEYS_BEFORE_HANDOFF,
+  threadHandoffDialog,
+  threadHandoffEnvironment,
+} from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { DialogWindow } from "../DialogWindow";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -50,6 +56,7 @@ function ThreadHandoffDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const view = useOwnerWindow();
   const machines = useEnvironmentMachines();
   const targets = useEnvironmentQuery(
@@ -73,6 +80,15 @@ function ThreadHandoffDialog({
 
   const move = (projectId?: ProjectId) => {
     if (chosen === undefined) return;
+    if (!canMoveComposerDraft(threadRef)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(REMOVE_PASTED_KEYS_BEFORE_HANDOFF),
+        }),
+      );
+      return;
+    }
     onClose();
     void start({
       environmentId: threadRef.environmentId,
@@ -83,12 +99,11 @@ function ThreadHandoffDialog({
       },
     }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-      const error = squashAtomCommandFailure(result);
       toastManager.add(
         stackedThreadToast({
           type: "error",
           title: gt`Could not move the thread to ${{ machine: chosen.label }}`,
-          ...(error instanceof Error ? { description: error.message } : {}),
+          description: errorDisplayMessage(squashAtomCommandFailure(result), m) ?? undefined,
         }),
       );
     });

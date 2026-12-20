@@ -1,8 +1,12 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
+import { normalizeThreadSearchQuery } from "@supaterm/shared/String";
+import { isEditableFocused } from "../../lib/editableFocus";
+import { setThreadFindSelection } from "./threadFindStore";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import {
   findStepFromShortcut,
+  isUseSelectionForFindShortcut,
   resolveShortcutCommand,
   type ShortcutMatchContext,
 } from "../../keybindings";
@@ -18,12 +22,12 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 import { type CommandInvocation, registerCommands } from "../../shortcuts/dispatcher";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import {
-  shouldTypeToFocusComposer,
+  ESCAPE_LAYER_SELECTOR,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
+  shouldTypeToFocusComposer,
+  threadFindTakesEscape,
 } from "./composerFocusRedirect";
 import { composerShortcutCommands, type ComposerShortcutAvailability } from "./composerShortcuts";
-
-const ESCAPE_LAYER = `${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR},[data-composer-stash-drawer="true"],[data-mcp-app-fullscreen]`;
 
 /**
  * Runs a command. Returning false lets the key event through untouched. Menu and
@@ -38,7 +42,21 @@ export type ChatShortcutHandler = (context: {
 
 export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcutHandler>>;
 
+const OPEN_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
+
+function selectedThreadFindQuery(doc: Document, threadKey: string): string {
+  const selection = doc.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return "";
+  // Both ends must be in this chat's timeline, even when the window also shows a side chat.
+  const node = selection.getRangeAt(0).commonAncestorContainer;
+  const element = isElementOfAnyWindow(node) ? node : node.parentElement;
+  const viewport = element?.closest<HTMLElement>("[data-thread-find-key]");
+  if (viewport?.dataset.threadFindKey !== threadKey || isEditableFocused(element)) return "";
+  return normalizeThreadSearchQuery(selection.toString().replace(/[\r\n]+/g, " "));
+}
+
 interface ChatShortcutsInput {
+  readonly threadFindKey?: string | null;
   readonly enabled: boolean;
   /** Whether this chat's pane receives window input; only one pane in a split does. */
   readonly isInputOwner: () => boolean;
@@ -65,6 +83,43 @@ interface ChatShortcutsInput {
  */
 export function useChatShortcuts(input: ChatShortcutsInput) {
   const view = useOwnerWindow();
+  const findStepRef = useRef<((delta: 1 | -1) => void) | null>(null);
+  const handleFindShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!event.metaKey && !event.ctrlKey) return false;
+    const step = input.threadFindActive ? findStepFromShortcut(event) : null;
+    if (step === null && !isUseSelectionForFindShortcut(event)) return false;
+
+    const target = isElementOfAnyWindow(event.target) ? event.target : null;
+    const doc = view.document;
+    const context = input.getShortcutContext(event.target);
+    const inBar = target?.closest("[data-thread-find-bar]");
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      context.terminalFocus ||
+      context.previewFocus ||
+      context.modelPickerOpen ||
+      doc.querySelector(OPEN_LAYER) ||
+      (!inBar && target?.closest('[role="search"], [role="searchbox"], input[type="search"]')) ||
+      (context.editableFocus && (step === null || (!inBar && !context.composerFocus)))
+    ) {
+      // Only step shortcuts must bypass the branch picker. Cmd+E can have a custom binding.
+      return step !== null;
+    }
+
+    if (step !== null) {
+      findStepRef.current?.(step);
+    } else {
+      if (!input.threadFindKey) return false;
+      const query = selectedThreadFindQuery(doc, input.threadFindKey);
+      if (!query) return false;
+      setThreadFindSelection(input.threadFindKey, query);
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  });
   const pendingStops = useRef(new WeakSet<KeyboardEvent>());
   const isLive = useEffectEvent(
     () => input.isInputOwner() && input.enabled && !isCommandPaletteOpen(view),
@@ -88,6 +143,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (
       (resolveShortcutCommand(event, input.keybindings, { context }) === "chat.citeSelection" &&
         view.document.querySelector('[data-assistant-cite-action="enabled"]') !== null) ||
+      context.previewFocus ||
       context.terminalFocus ||
       context.modelPickerOpen ||
       input.composerRef.current?.insertTextAtEnd(event.key) !== true
@@ -100,18 +156,11 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   });
   const runCommand = useEffectEvent((command: KeybindingCommand, invocation: CommandInvocation) => {
     const { event } = invocation;
-    if (
-      event &&
-      isElementOfAnyWindow(event.target) &&
-      event.target.matches("[data-thread-find-bar] input") &&
-      findStepFromShortcut(event) !== null
-    )
-      return false;
     if (event?.key === "Escape") {
       if (input.threadFindActive) return false;
       if (command === "thread.stop") {
         if (
-          view.document.querySelector(ESCAPE_LAYER) ||
+          view.document.querySelector(ESCAPE_LAYER_SELECTOR) ||
           input.getShortcutContext(event.target).modelPickerOpen
         )
           return false;
@@ -145,11 +194,10 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return false;
     if (input.threadFindActive) {
-      const context = input.getShortcutContext(event.target);
-      if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return false;
+      if (!threadFindTakesEscape(input.getShortcutContext(event.target))) return false;
       input.closeThreadFind();
     } else {
-      if (!pendingStops.current.delete(event) || view.document.querySelector(ESCAPE_LAYER))
+      if (!pendingStops.current.delete(event) || view.document.querySelector(ESCAPE_LAYER_SELECTOR))
         return false;
       const stop = input.commands["thread.stop"];
       const terminalFocusOwner = getTerminalFocusOwner(view.document.activeElement);
@@ -170,7 +218,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         context: (event) => readShortcutContext(event),
         keybindings: () => readKeybindings(),
         scriptKeybindings: () => readScriptKeybindings(),
-        onKeyDown: (event) => typeToFocusComposer(event),
+        onKeyDown: (event) => handleFindShortcut(event) || typeToFocusComposer(event),
       }),
       registerCommands(
         {},
@@ -190,4 +238,5 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       for (const dispose of disposers) dispose();
     };
   }, [view]);
+  return findStepRef;
 }

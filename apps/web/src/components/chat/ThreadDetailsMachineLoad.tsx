@@ -3,7 +3,6 @@ import {
   type EnvironmentId,
   type HostPressureLevel,
   type HostResourcesSnapshot,
-  worstHostPressureLevel,
 } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
@@ -224,9 +223,8 @@ export function ThreadDetailsMachineLoad({
   const { snapshot, storage, history } = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const availableMemory = formatBytes(snapshot.availableMemoryBytes);
-  const cpuToneClass = toneClassOf(
-    pressure && worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }),
-  );
+  const cpuToneClass = toneClassOf(pressure?.cpu);
+  const ioToneClass = toneClassOf(pressure?.io);
   const memoryToneClass = toneClassOf(pressure?.memory);
   const cpus = gt`${plural({ count: snapshot.cpuCount }, { one: part`${{ count: snapshot.cpuCount }} CPU`, other: part`${{ count: snapshot.cpuCount }} CPUs` })}`;
   return (
@@ -249,7 +247,7 @@ export function ThreadDetailsMachineLoad({
           }
           tooltip={
             <span className={cpuToneClass ?? "text-foreground"}>
-              {cpuToneClass === null ? cpus : gt`Machine overloaded · ${{ cpus }}`}
+              {cpuToneClass === null ? cpus : gt`Some tasks are waiting for a free CPU.`}
             </span>
           }
         />
@@ -283,6 +281,20 @@ export function ThreadDetailsMachineLoad({
                 pressureFreeBytes={pressure?.diskFreeBytes}
               />
             }
+          />
+        ) : null}
+        {ioToneClass !== null ? (
+          <UsageRow
+            icon={HardDriveIcon}
+            label={gt({ context: "machine load row label" })`Disk I/O`}
+            history={null}
+            toneClass={ioToneClass}
+            value={
+              pressure?.io === "severe"
+                ? gt({ context: "disk I/O wait time" })`High wait time`
+                : gt({ context: "disk I/O wait time" })`Elevated wait time`
+            }
+            tooltip={gt`Some tasks are waiting for disk reads or writes.`}
           />
         ) : null}
       </div>

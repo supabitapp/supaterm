@@ -1,3 +1,8 @@
+import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  FORK_UNAVAILABLE,
+  type ForkLatest,
+} from "@supaterm/client-runtime/state/composer-dispatch";
 import { rememberComposerDraftSelection } from "../../state/use-composer-drafts";
 import { perfProbe } from "../development/perf-probe-hooks";
 import { Button } from "../../components/ui/Button";
@@ -187,7 +192,8 @@ export interface ThreadComposerProps {
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  readonly onForkThread?: () => void;
+  readonly onForkLatest?: ForkLatest;
+  readonly handlesFork?: boolean;
   readonly serverConfig: SupatermServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
@@ -455,6 +461,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     queuedEdit === null &&
     selectedProviderStatus !== null &&
     hasProviderUsageLimits(selectedProviderStatus.driver, props.serverConfig?.providers ?? []);
+  const handlesFork = queuedEdit === null && props.handlesFork === true;
   const draftRunsLocally = composerRunsDraftLocally({
     text: draftMessage,
     holdsOnlyText: draftAttachments.length === 0,
@@ -463,7 +470,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     usageLimits: usageLimitsOffered,
     codexFeedback: selectedProviderStatus?.driver === "codex",
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
-    fork: props.onForkThread !== undefined && draftContext === undefined,
+    fork: handlesFork && draftContext === undefined,
   });
   const sendPresentation = resolveComposerSendPresentation(
     {
@@ -503,7 +510,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
-    threadShells: useVisibleThreadShells(),
+    threadShells: useVisibleThreadShells(draftMessage.includes("@")),
     environments: supportsPeerLinks(props.serverConfig) ? mentionableEnvironments : NO_MACHINES,
     linkedEnvironments: useLinkedEnvironments(props.environmentId),
     currentThreadId: props.selectedThread.id,
@@ -523,7 +530,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
-    ...(props.onForkThread === undefined ? {} : { onForkThread: props.onForkThread }),
+    ...(props.onForkLatest === undefined ? {} : { onForkLatest: props.onForkLatest }),
   });
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
@@ -735,14 +742,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     await inputRef.current?.flushPendingInput();
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
     if (
-      props.onForkThread !== undefined &&
+      handlesFork &&
       isForkComposerCommand(draftAtSend.text) &&
       draftAtSend.attachments.length === 0 &&
       draftAtSend.context === undefined
     ) {
       inFlightThreadIdsRef.current.delete(threadKey);
-      props.onForkThread();
-      clearComposerDraftContent(composerDraftKey);
+      if (!props.onForkLatest) {
+        Dialog.alert(messages(FORK_UNAVAILABLE));
+        return;
+      }
+      await props.onForkLatest(() => {
+        const draft = getComposerDraftSnapshot(composerDraftKey);
+        if (
+          nativePasteSubmit.isPending() ||
+          appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey] ||
+          draft.text !== draftAtSend.text ||
+          draft.attachments.length > 0 ||
+          draft.context !== undefined
+        )
+          return false;
+        clearComposerDraftContent(composerDraftKey);
+        return true;
+      });
       return;
     }
     const stillSendable = () => {
