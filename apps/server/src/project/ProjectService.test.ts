@@ -540,7 +540,7 @@ it.layer(layerTest)("ProjectService", (it) => {
       const service = yield* ProjectService.make.pipe(
         Effect.provideService(ServerSettings.ServerSettingsService, {
           ...settings,
-          updateSettings: (patch) =>
+          updateProjectSettingsOverrides: (id, update, patch) =>
             Ref.getAndSet(failWrite, false).pipe(
               Effect.flatMap((fail) =>
                 fail
@@ -550,7 +550,7 @@ it.layer(layerTest)("ProjectService", (it) => {
                         operation: "write-file",
                       }),
                     )
-                  : settings.updateSettings(patch),
+                  : settings.updateProjectSettingsOverrides(id, update, patch),
               ),
             ),
         }),
@@ -952,7 +952,7 @@ it.effect(
       const service = yield* ProjectService.make.pipe(
         Effect.provideService(ServerSettings.ServerSettingsService, {
           ...settings,
-          updateSettings: (patch) =>
+          updateProjectSettingsOverrides: (id, update, patch) =>
             Effect.gen(function* () {
               if (serviceRef !== null) {
                 observedDuringBeforeCommit.push(yield* serviceRef.topologyRevision);
@@ -965,7 +965,7 @@ it.effect(
                   cause: new Error("Temporary settings write failure"),
                 });
               }
-              return yield* settings.updateSettings(patch);
+              return yield* settings.updateProjectSettingsOverrides(id, update, patch);
             }),
         }),
         Effect.provideService(EventSink.EventSinkV2, {

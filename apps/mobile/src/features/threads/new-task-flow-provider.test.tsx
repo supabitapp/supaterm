@@ -633,13 +633,19 @@ it("keeps the draft on a project the screen picks as it mounts", async () => {
   });
 });
 
-it("does not send a saved draft to another project after its project is removed", async () => {
-  const draftId = createDraft({
-    environmentId: firstProject.environmentId,
-    projectId: firstProject.id,
-  });
-  updateDraft(draftId, { text: "Update the billing logic in this repository" });
-  await act(() => pushDraftRoute({ draftId }));
+it.each(["new", "saved"])("blocks a %s draft after its project is removed", async (source) => {
+  if (source === "saved") {
+    const draftId = createDraft({
+      environmentId: firstProject.environmentId,
+      projectId: firstProject.id,
+    });
+    await act(() => pushDraftRoute({ draftId }));
+  } else {
+    await act(() => flow.setProject(firstProject));
+  }
+  const draftId = flow.draftKey!;
+  const text = "Update the billing logic in this repository";
+  await act(() => updateDraft(draftId, { text }));
   expect(flow.selectedProject).toEqual(firstProject);
   await act(() => flow.setProject(repositoryProject));
   expect(flow.selectedProject).toEqual(repositoryProject);
@@ -652,6 +658,16 @@ it("does not send a saved draft to another project after its project is removed"
     projectId: repositoryProject.id,
   });
   expect(flow.buildPendingTaskMessage(metadata)).toBeNull();
+  expect(flow.selectedProject).toBeNull();
+  expect(flow.unopenableRouteDraft).toEqual({
+    flowKey: flow.flowKey,
+    kind: "pickProject",
+    draftId,
+  });
+  await act(() => flow.setProject(firstProject));
+  expect(flow.unopenableRouteDraft).toBeNull();
+  expect(readDraft(draftId).text).toBe(text);
+  expect(flow.buildPendingTaskMessage(metadata)?.creation?.projectId).toBe(firstProject.id);
 });
 
 it("keeps the first line's indentation in a multiline first message", async () => {
@@ -824,7 +840,7 @@ describe("new-task environment switching", () => {
     expect(transport.openScratch).not.toHaveBeenCalled();
   });
 
-  it("invalidates a switch when catalog changes replace the selected project", async () => {
+  it("invalidates a switch when the selected project disappears", async () => {
     const originalDraft = flow.draftKey!;
     let pending!: ReturnType<typeof beginSwitch>;
     await act(() => {
@@ -833,12 +849,12 @@ describe("new-task environment switching", () => {
     await act(() =>
       appAtomRegistry.set(projectsAtom, [repositoryProject, secondProject, thirdProject]),
     );
-    expect(flow.selectedProject).toBe(repositoryProject);
+    expect(flow.selectedProject).toBeNull();
     await act(async () => {
       pending.complete();
       expect(await pending.switched).toBe(false);
     });
-    expect(flow.selectedProject).toBe(repositoryProject);
+    expect(flow.selectedProject).toBeNull();
     expect(readDraft(originalDraft).project?.environmentId).toBe(firstEnvironment);
   });
 });

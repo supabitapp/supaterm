@@ -160,6 +160,11 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
       }
     >
       <div className="pt-1 pb-2">
+        {projectScope ? (
+          <p className="pb-2 text-sm text-muted-foreground">
+            <T>Environment-wide setting. Select All projects to change it.</T>
+          </p>
+        ) : null}
         {!props.environmentId ? (
           <p className="text-sm text-muted-foreground">
             <T>Connect a selected environment to manage device hosts.</T>

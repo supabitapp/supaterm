@@ -7468,6 +7468,7 @@
     ]
   ],
   "6392f9e0f61ae70c": "Noch keine Projekte",
+  "2c9a9539e606d4fd": "Keine Threads in den ausgewählten Umgebungen",
   "84fa7d3765db7e84": "Noch keine Threads",
   "21827046383a713a": "Start fehlgeschlagen",
   "01f600974c316189": "Ausstehend",
@@ -8472,6 +8473,17 @@
   "3d0ca8ac1b8bfb69": "Erledigt-Markierung konnte nicht rückgängig gemacht werden",
   "54604e3f4e62f601": ["Gruppe „", ["name"], "“ loslösen?"],
   "a7c968e6e1d16e87": "Dadurch werden die Threads der Gruppe aus deinem Bereich „Angeheftet“ entfernt.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread loslösen?"],
+        "other": [["count"], " Threads loslösen?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Dadurch werden diese Threads aus deinem Bereich „Angeheftet“ entfernt.",
   "d1b05dce314d9c1e": "Thread „dieser Thread“ loslösen?",
   "d76787f796274a3c": ["Thread „", ["title"], "“ loslösen?"],
   "6695b76e97426e7a": "Dadurch wird der Thread aus deinem Bereich „Angeheftet“ entfernt.",
@@ -10411,6 +10423,7 @@
   "3ec2ebf930703fe7": "Nutzung",
   "0424f7ef1bbd30f8": "Limits",
   "15166c1be00d83be": "Nicht verfügbar",
+  "9934be8a15d616f3": [["amount"], " (teilweise)"],
   "1d28859f957f9a4b": "Verbraucht",
   "b542cf2e60ab1a0a": "Übrig",
   "95937b8d260b6a03": [["timeLeft"], " % des Zeitfensters übrig"],
@@ -12599,6 +12612,7 @@
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
   "d1e2a4e443e39c86": "Wähle zuerst ein Issue aus",
   "8077d6efcae6cf94": "Issues werden geladen",
+  "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -13441,6 +13455,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ Dateien"],
   "f192df1431dc553d": ["in ", ["app"], " angesehen"],
   "b220feac2662ad6e": "angesehen",
   "5ed25b84783d8069": "Diese Häkchen werden hier gespeichert, nicht auf dem Host",
@@ -16402,6 +16417,7 @@
   "e9555b02539ef095": ["Von ", ["environment"], " aus erneut versuchen"],
   "044b2cc9f591b198": "Verbindung testen",
   "529500320ba4fe1c": "Host hinzufügen",
+  "613ad09677b05c45": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
   "f39ffa7f7eb5564a": "Verbinde eine ausgewählte Umgebung, um Gerätehosts zu verwalten.",
   "7658a5e1c49b6a43": "Keine Gerätehosts.",
   "544f1709b020639b": "Verbindung fehlgeschlagen",

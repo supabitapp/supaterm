@@ -22,12 +22,12 @@ import { BranchToolbar } from "../BranchToolbar";
 import { BranchToolbarEnvironmentSelector } from "../BranchToolbarEnvironmentSelector";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { memo, useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
-import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
+import { ThreadRelationshipsPanel as RelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadDetailsUsage } from "./ThreadDetailsUsage";
 import { ThreadDetailsForkControl } from "./ThreadDetailsForkControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
@@ -114,6 +114,8 @@ interface ThreadDetailsPanelProps extends Pick<
   usage: ThreadDetailsLimitsInput;
   taskList: TaskListPlan | null;
 }
+
+const ThreadRelationshipsPanel = memo(RelationshipsPanel);
 
 const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): string | null | undefined => {

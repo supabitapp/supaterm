@@ -199,7 +199,16 @@ const make = Effect.gen(function* () {
             ? [[undefined, yield* readReference(input.answer.reference)] as const]
             : (answerValues(item, input.answer) ??
               (yield* new SecretRequestError({ reason: "fields_mismatch" })));
-      if (values !== undefined) {
+      const answeredFields = new Set(values?.map(([field]) => field));
+      const omittedFields = fieldNames(item).filter((field) => !answeredFields.has(field));
+      yield* Effect.gen(function* () {
+        yield* Effect.forEach(omittedFields, (field) =>
+          keyFor(input.threadId, item.id, field).pipe(
+            Effect.flatMap((key) => store.remove(storeName(key))),
+            Effect.mapError((cause) => new SecretRequestError({ reason: "store_failed", cause })),
+          ),
+        );
+        if (values === undefined) return;
         const savedAt = yield* Clock.currentTimeMillis;
         yield* Effect.forEach(values, ([field, value]) =>
           Effect.gen(function* () {
@@ -217,8 +226,8 @@ const make = Effect.gen(function* () {
                 ),
               );
           }),
-        ).pipe(Effect.tapError(() => removeAnswered(input.threadId, item)));
-      }
+        );
+      }).pipe(Effect.onError(() => removeAnswered(input.threadId, item)));
       const secretStatus = values === undefined ? "declined" : "saved";
       yield* threadManagement
         .dispatch({
