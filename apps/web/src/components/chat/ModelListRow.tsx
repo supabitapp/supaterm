@@ -50,6 +50,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
     >
       {props.view !== "provider" && (
         <ProviderInstanceIcon
+          instanceId={props.instanceId}
           driverKind={props.driverKind}
           displayName={props.providerDisplayName}
           accentColor={props.providerAccentColor}

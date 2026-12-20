@@ -31,6 +31,8 @@ export const NO_PROVIDER_MODEL_SELECTION: ModelSelection = {
   model: "",
 };
 
+export const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
+
 export interface ProviderInstanceEntry {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind;

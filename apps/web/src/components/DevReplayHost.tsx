@@ -2,10 +2,11 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { ProviderInstanceId, type ThreadId } from "@supaterm/contracts";
+import type { ThreadId } from "@supaterm/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { DEV_REPLAY_INSTANCE_ID } from "~/providerInstances";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { useProjects, useThreadShell } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -17,9 +18,6 @@ import { Button } from "./ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "./ui/dialog";
 import { toastManager } from "./ui/toast";
 import { T, useGT, Var, useMessages } from "gt-react";
-
-// Dev servers register this free ACP agent; see ProviderInstanceRegistryHydration.ts.
-const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
 
 /**
  * Starts free replay threads on the primary environment in dev builds. Ctrl+Alt+Shift+R

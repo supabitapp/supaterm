@@ -345,6 +345,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       ) : null}
       {props.item.type === "model" ? (
         <ProviderInstanceIcon
+          instanceId={props.item.record.instanceId}
           driverKind={props.item.record.driver}
           displayName={props.item.record.providerName}
           iconClassName="size-4"

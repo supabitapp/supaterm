@@ -97,6 +97,7 @@ const ProviderButton = memo(function ProviderButton(props: {
       aria-label={tooltip}
     >
       <ProviderInstanceIcon
+        instanceId={props.entry.instanceId}
         driverKind={props.entry.driverKind}
         displayName={props.entry.displayName}
         accentColor={props.entry.accentColor}

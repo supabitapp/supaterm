@@ -3,12 +3,13 @@ import {
   isProviderAvailable,
   type ProviderInstanceConfig,
   ProviderDriverKind,
-  ProviderInstanceId,
+  type ProviderInstanceId,
   resolveProjectProviderInstanceEnabled,
   type ServerProvider,
   type ServerSettings,
 } from "@supaterm/contracts";
 
+import { DEV_REPLAY_INSTANCE_ID } from "../providerInstances";
 import { getOnboardingProviderState } from "./providerReadiness.logic";
 
 type ComputerSettings = Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">;
@@ -20,9 +21,6 @@ type FoundState = keyof typeof FOUND_ORDER;
 const isFoundState = (state: string): state is FoundState => state in FOUND_ORDER;
 
 const ACP_REGISTRY_DRIVER = ProviderDriverKind.make("acpRegistry");
-// Dev servers register this free agent (see ProviderInstanceRegistryHydration.ts). It is always
-// ready, so it would tell a new machine it is set up; it waits under More agents instead.
-const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
 
 /**
  * An agent's state for new threads on this computer. The server also lists agents that only some

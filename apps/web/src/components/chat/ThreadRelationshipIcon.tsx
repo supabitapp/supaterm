@@ -75,6 +75,7 @@ export function ThreadRelationshipIcon({
     <span className="relative inline-flex h-3.5 min-w-3.5 shrink-0 items-center justify-center">
       {driver ? (
         <ProviderInstanceIcon
+          instanceId={provider?.instanceId}
           driverKind={driver}
           displayName={entry?.displayName ?? provider?.displayName ?? driver}
           accentColor={entry?.accentColor}

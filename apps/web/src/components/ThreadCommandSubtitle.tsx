@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@supaterm/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts";
 import { FolderGitIcon, FolderIcon, GitBranchIcon } from "@supaterm/icons";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
@@ -39,6 +39,7 @@ export function ThreadCommandSubtitle(props: {
   branch: string | null;
   worktreePath: string | null;
   isCurrent: boolean;
+  instanceId?: ProviderInstanceId;
   driverKind?: ProviderDriverKind | null;
   providerDisplayName?: string | null;
   acpRegistryAgentId?: string | undefined;
@@ -97,6 +98,7 @@ export function ThreadCommandSubtitle(props: {
         <>
           {projectLabel || environmentLabel || branchLabel ? <CommandPaletteMetaDot /> : null}
           <ProviderInstanceIcon
+            instanceId={props.instanceId}
             driverKind={props.driverKind}
             displayName={props.providerDisplayName ?? props.driverKind}
             acpRegistryAgentId={props.acpRegistryAgentId}

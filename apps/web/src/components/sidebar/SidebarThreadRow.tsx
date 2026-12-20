@@ -312,6 +312,7 @@ export function SidebarThreadProviderIcon(props: {
   const previous = resolveThreadPreviousProviders(props.thread);
   const icon = (
     <ProviderInstanceIcon
+      instanceId={currentEntry.instanceId}
       driverKind={currentEntry.driverKind}
       displayName={currentEntry.displayName}
       accentColor={currentEntry.accentColor}
@@ -460,6 +461,7 @@ function SidebarThreadTooltip({
       {driverKind ? (
         <div className="flex min-w-0 items-center gap-2">
           <ProviderInstanceIcon
+            instanceId={providerEntry?.instanceId}
             driverKind={driverKind}
             displayName={
               providerEntry?.displayName ?? thread.runtime?.providerName ?? modelInstanceId

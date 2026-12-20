@@ -7,9 +7,11 @@ import {
   providerInstanceTabMetrics,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 
-import { ProviderDriverKind } from "@supaterm/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts";
 import { AntigravityIcon, ClaudeAI, Icon, OpenAI } from "../Icons";
 
+import { DEV_REPLAY_INSTANCE_ID } from "~/providerInstances";
+import { SupatermIcon } from "../SupatermIcon";
 import { cn } from "~/lib/utils";
 import { CurrentColorFilter } from "../CurrentColorFilter";
 import { providerClients } from "../settings/providerDriverMeta";
@@ -60,6 +62,7 @@ function resolveProviderInstanceAcpRegistryIconUrl(input: {
 }
 
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
+  instanceId?: ProviderInstanceId | undefined;
   driverKind: ProviderDriverKind;
   displayName: string;
   accentColor?: string | undefined;
@@ -83,7 +86,11 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   handoffCount?: number;
 }) {
   const tintFilterId = useId();
-  const Icon = PROVIDER_ICON_BY_PROVIDER.get(props.driverKind) ?? null;
+  const isAcpRegistry = props.driverKind === "acpRegistry";
+  const Icon =
+    isAcpRegistry && props.instanceId === DEV_REPLAY_INSTANCE_ID
+      ? SupatermIcon
+      : PROVIDER_ICON_BY_PROVIDER.get(props.driverKind);
   const packageIcon = providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
@@ -95,7 +102,6 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
     : undefined;
   const badgeContent = props.badgeContent ?? "initials";
   const iconClassName = cn(props.size === "compact" && "size-3.5", props.iconClassName);
-  const isAcpRegistry = props.driverKind === "acpRegistry";
   const acpRegistryIconUrl = resolveProviderInstanceAcpRegistryIconUrl({
     driverKind: props.driverKind,
     agentId: props.acpRegistryAgentId,
@@ -153,7 +159,16 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       style={accentStyle}
       data-provider-accent-color={accentColor}
     >
-      {isAcpRegistry ? (
+      {Icon ? (
+        <>
+          {props.monochrome ? <CurrentColorFilter id={tintFilterId} /> : null}
+          <Icon
+            className={cn("size-5 shrink-0", iconClassName)}
+            style={props.monochrome ? { filter: `url(#${tintFilterId})` } : undefined}
+            aria-hidden
+          />
+        </>
+      ) : isAcpRegistry ? (
         <AcpRegistryAgentIcon
           className={cn(
             "size-5 rounded-none bg-transparent",
@@ -170,15 +185,6 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           className={cn("size-5 shrink-0", iconClassName)}
           aria-hidden
         />
-      ) : Icon ? (
-        <>
-          {props.monochrome ? <CurrentColorFilter id={tintFilterId} /> : null}
-          <Icon
-            className={cn("size-5 shrink-0", iconClassName)}
-            style={props.monochrome ? { filter: `url(#${tintFilterId})` } : undefined}
-            aria-hidden
-          />
-        </>
       ) : (
         <span
           className={cn(
