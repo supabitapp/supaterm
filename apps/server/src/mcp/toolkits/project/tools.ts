@@ -85,7 +85,7 @@ const ProjectReadTool = Tool.make("supaterm_project_read", {
 const ProjectCreateTool = Tool.make("supaterm_project_create", {
   ...shared,
   description:
-    "Register a project folder. `createWorkspaceRootIfMissing` creates it; a registered folder is rejected. No `workspaceRoot`: makes a git repo from `title` with README, icon, first commit (`commitError` on failure; project still exists). Clone first with `supaterm_project_clone` if needed.",
+    "Register a folder once. `createWorkspaceRootIfMissing` creates it. Omit `workspaceRoot` for a new Git repo from `title` with README, icon and first commit. Project survives `commitError`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ProjectCreatePayload.fields,
@@ -122,7 +122,7 @@ const ProjectDeleteTool = Tool.make("supaterm_project_delete", {
 const ProjectCloneTool = Tool.make("supaterm_project_clone", {
   ...shared,
   description:
-    "Clone a repository (`destinationPath` new or empty). Register after with `supaterm_project_create`, with the same `environmentId`.",
+    "Clone into new or empty `destinationPath`, then `supaterm_project_create` with the same `environmentId`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...SourceControlCloneRepositoryInput.fields,
@@ -154,7 +154,7 @@ const ThreadLaunchWorkspaceStrategy = Schema.Union([
       Schema.Array(Schema.Struct({ path: TrimmedNonEmptyString }))
         .check(Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX))
         .annotate({
-          description: "Tracked Git folders to give a worktree. Default: all, or none above 8.",
+          description: "Tracked Git folders. Defaults to all, or none above 8.",
         }),
     ),
   }),
@@ -162,19 +162,18 @@ const ThreadLaunchWorkspaceStrategy = Schema.Union([
 const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
   ...shared,
   description:
-    "Top-level thread. Task in `message`. Inherits project, model, modes (cannot exceed yours). Outside a thread: `projectId` or `scratch`. Reuse `clientRequestId` to retry or check via `supaterm_thread_list`. Follow: `supaterm_thread_read`/`supaterm_thread_wait`. Cite `link`.",
+    "Top-level thread. Inherits project, model, modes (capped at yours). Outside threads use `projectId` or `scratch`. Retry with the same `clientRequestId` or check `supaterm_thread_list`. Follow via `supaterm_thread_read` or `supaterm_thread_wait`. Cite `link`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
     scratch: Schema.optional(
       Schema.Boolean.annotate({
-        description:
-          "No project: a new Scratch folder. Not with `projectId` or `workspaceStrategy`.",
+        description: "New Scratch folder. Omit `projectId` and `workspaceStrategy`.",
       }),
     ),
     reviewPullRequest: Schema.optional(
       Schema.String.annotate({
-        description: "Dedicated review thread's PR URL; it settles on merge.",
+        description: "PR URL for review. Thread marked done on merge.",
       }),
     ),
     title: TrimmedNonEmptyString,
@@ -184,7 +183,7 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
     workspaceStrategy: Schema.optional(
       ThreadLaunchWorkspaceStrategy.annotate({
         description:
-          "worktree: from baseRef. Honor a requested base; else independent work: remote/branch (e.g. origin/main), startFromOrigin true; no remote: local default. Stacked/unpublished: local base, startFromOrigin false. existing_worktree: bind worktreePath. root (default): project checkout, not yours. Uncommitted edits not copied.",
+          "root (default) uses project checkout. existing_worktree binds worktreePath. For worktree honor requested baseRef, else remote/branch with startFromOrigin true or local default without a remote. Stacked/unpublished work uses a local base with startFromOrigin false. Uncommitted edits stay behind.",
       }),
     ),
     message: Schema.optional(
@@ -201,8 +200,7 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
     notifyOnCompletion: Schema.optional(
       Schema.Boolean.annotate({
-        description:
-          "Wake you once when its first run ends, only to act on its result. Best effort.",
+        description: "Best-effort wake after the first run if you need to act on it.",
       }),
     ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
