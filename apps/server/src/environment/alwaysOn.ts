@@ -5,7 +5,6 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { forkParked } from "../serverActivation.ts";
@@ -71,11 +70,8 @@ const readHistory = (secrets: ServerSecretStore.ServerSecretStore["Service"]) =>
 
 export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
-  const initial = yield* readHistory(secrets).pipe(
-    Effect.orElseSucceed(Option.none),
-    Effect.forkScoped,
-  );
-  const latest = yield* SubscriptionRef.make<UptimeHistory | null>(null);
+  const availability = yield* SubscriptionRef.make<boolean | null>(null);
+  let history: UptimeHistory | null | undefined;
   const pending = yield* Queue.sliding<UptimeHistory>(1);
   const persist = Effect.fn("alwaysOn.saveUptime")(
     function* () {
@@ -85,34 +81,31 @@ export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
     Effect.ignoreCause({ log: true }),
   );
   yield* forkParked(persist().pipe(Effect.forever));
-  const sample = Effect.fn("alwaysOn.sample")(
-    function* () {
-      const history =
-        (yield* SubscriptionRef.get(latest)) ?? Option.getOrNull(yield* readHistory(secrets));
-      const next = recordUptime(history, yield* Clock.currentTimeMillis);
-      yield* SubscriptionRef.set(latest, next);
-      if (next !== history) yield* Queue.offer(pending, next);
+  const refresh = Effect.fn("alwaysOn.refresh")(
+    function* (record: boolean) {
+      if (history === undefined) {
+        history = Option.getOrNull(yield* readHistory(secrets).pipe(Effect.timeout("1 second")));
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const previous = history;
+      if (record) history = recordUptime(previous, now);
+      const next = history === null ? null : (classifyAlwaysOn(history, now) ?? null);
+      yield* SubscriptionRef.updateSome(availability, (current) =>
+        current === next ? Option.none() : Option.some(next),
+      );
+      if (history !== null && history !== previous) yield* Queue.offer(pending, history);
     },
     Effect.ignoreCause({ log: true }),
   );
-  yield* forkParked(sample().pipe(Effect.repeat(Schedule.spaced(SLOT_MILLIS))));
-  const current = Effect.gen(function* () {
-    const history =
-      (yield* SubscriptionRef.get(latest)) ??
-      (yield* Fiber.join(initial).pipe(
-        Effect.timeoutOption("1 second"),
-        Effect.map(Option.flatten),
-        Effect.map(Option.getOrUndefined),
-      ));
-    if (history === undefined) return undefined;
-    return classifyAlwaysOn(history, yield* Clock.currentTimeMillis);
-  });
-  const changes = SubscriptionRef.changes(latest).pipe(
-    Stream.filter((history) => history !== null),
-    Stream.mapEffect((history) =>
-      Effect.map(Clock.currentTimeMillis, (now) => classifyAlwaysOn(history, now) ?? null),
+  const initial = yield* refresh(false).pipe(Effect.forkScoped);
+  yield* forkParked(
+    Fiber.join(initial).pipe(
+      Effect.andThen(refresh(true).pipe(Effect.repeat(Schedule.spaced(SLOT_MILLIS)))),
     ),
-    Stream.changes,
   );
-  return { current, changes };
+  const current = Fiber.join(initial).pipe(
+    Effect.andThen(SubscriptionRef.get(availability)),
+    Effect.map((value) => value ?? undefined),
+  );
+  return { current, changes: SubscriptionRef.changes(availability) };
 });

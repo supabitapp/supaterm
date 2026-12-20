@@ -1,10 +1,5 @@
 // oxlint-disable effecttsgo/global-timers -- The release timer runs in web and native clients, outside an Effect runtime.
-import type {
-  EnvironmentId,
-  OrchestrationV2ShellSnapshot,
-  ServerConfig,
-  ThreadId,
-} from "@supaterm/contracts";
+import type { EnvironmentId, OrchestrationV2ShellSnapshot, ThreadId } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -496,15 +491,12 @@ export function createSteadyShellAtoms<E>(input: {
   readonly connectionStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<SupervisorConnectionState, E>>;
-  readonly serverConfigValueAtom: (environmentId: EnvironmentId) => Atom.Atom<ServerConfig | null>;
+  readonly alwaysOnValueAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean | undefined>;
   /** Counts returns of the app from the background. Without it, there are none. */
   readonly foregroundAtom?: Atom.Atom<number>;
   /** Whether a list shows the rows. Without it, one always does. */
   readonly onScreenAtom?: Atom.Atom<boolean>;
 }) {
-  const alwaysOnAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => get(input.serverConfigValueAtom(environmentId))?.environment.alwaysOn),
-  );
   const now = () => {
     // oxlint-disable-next-line effecttsgo/global-date -- The release window is wall-clock time.
     return Date.now();
@@ -524,7 +516,7 @@ export function createSteadyShellAtoms<E>(input: {
         get(input.connectionStateAtom(environmentId)),
         () => AVAILABLE_CONNECTION_STATE,
       );
-      const alwaysOn = get(alwaysOnAtom(environmentId)) !== false;
+      const alwaysOn = get(input.alwaysOnValueAtom(environmentId)) !== false;
       inputs.push({
         environmentId,
         snapshot,
@@ -657,7 +649,7 @@ export function createSteadyShellAtoms<E>(input: {
       staleRows(get, environmentId) &&
       activeConnection(
         get(connectionAtom(environmentId)),
-        get(alwaysOnAtom(environmentId)) !== false,
+        get(input.alwaysOnValueAtom(environmentId)) !== false,
       ),
   );
 

@@ -2,7 +2,6 @@ import {
   EnvironmentId,
   type OrchestrationV2ShellSnapshot,
   RuntimeRequestId,
-  type ServerConfig,
   ThreadId,
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
@@ -523,7 +522,7 @@ describe("createSteadyShellAtoms", () => {
       shellStateAtom: shellStates,
       rowActionsAtom: Atom.family((_: EnvironmentId) => Atom.make(0)),
       connectionStateAtom: connections,
-      serverConfigValueAtom: Atom.family((_: EnvironmentId) => Atom.make(null)),
+      alwaysOnValueAtom: Atom.family((_: EnvironmentId) => Atom.make(undefined)),
     });
     const registry = AtomRegistry.make();
     const release = registry.mount(steady.snapshotAtom(A));
@@ -583,7 +582,7 @@ describe("createSteadyShellAtoms", () => {
       ),
       rowActionsAtom: Atom.family((_: EnvironmentId) => Atom.make(0)),
       connectionStateAtom: connections,
-      serverConfigValueAtom: Atom.family((_: EnvironmentId) => Atom.make(null)),
+      alwaysOnValueAtom: Atom.family((_: EnvironmentId) => Atom.make(undefined)),
       foregroundAtom: foreground,
     });
     const registry = AtomRegistry.make();
@@ -621,7 +620,7 @@ describe("createSteadyShellAtoms", () => {
       Atom.make<EnvironmentShellState>({ ...EMPTY_SHELL_STATE, status: "cached" }),
     );
     const foreground = Atom.make(0);
-    const configs = Atom.family((_: EnvironmentId) => Atom.make<ServerConfig | null>(null));
+    const alwaysOn = Atom.family((_: EnvironmentId) => Atom.make<boolean | undefined>(undefined));
     const steady = createSteadyShellAtoms({
       catalogValueAtom: catalog,
       snapshotAtom: Atom.family((environmentId: EnvironmentId) =>
@@ -630,7 +629,7 @@ describe("createSteadyShellAtoms", () => {
       shellStateAtom: shellStates,
       rowActionsAtom: Atom.family((_: EnvironmentId) => Atom.make(0)),
       connectionStateAtom: connections,
-      serverConfigValueAtom: configs,
+      alwaysOnValueAtom: alwaysOn,
       foregroundAtom: foreground,
     });
     const registry = AtomRegistry.make();
@@ -721,7 +720,7 @@ describe("createSteadyShellAtoms", () => {
     expect(shown()).toEqual([[], []]);
 
     // A sleeping laptop keeps its stale row, but B has caught up.
-    registry.set(configs(A), { environment: { alwaysOn: false } } as ServerConfig);
+    registry.set(alwaysOn(A), false);
     setA({ phase: "connecting", stage: "preparing", attempt: 1 });
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([[A], []]);

@@ -105,7 +105,7 @@ const steadyShells = createSteadyShellAtoms({
   snapshotAtom: threadEnvironment.snapshotAtom,
   shellStateAtom: environmentShell.stateValueAtom,
   rowActionsAtom: threadEnvironment.rowActionsAtom,
-  serverConfigValueAtom: serverEnvironment.configValueAtom,
+  alwaysOnValueAtom: serverEnvironment.alwaysOnValueAtom,
   connectionStateAtom: environmentCatalog.stateAtom,
   foregroundAtom: foregroundReturnsAtom,
   onScreenAtom: Atom.make((get) => get(threadListOnScreen.flag) && !get(liveThreadRowView.flag)),
