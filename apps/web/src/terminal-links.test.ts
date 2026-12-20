@@ -54,6 +54,9 @@ describe("extractTerminalLinks", () => {
 
   it.each([
     ["cat ", "my\\ app/src/main.ts", "my app/src/main.ts"],
+    ["cat ", String.raw`my\ \&\ app/src/main.ts`, "my & app/src/main.ts"],
+    ["cat ", String.raw`my\ app/docs/notes\;`, "my app/docs/notes;"],
+    ["cat ", String.raw`my\ app/it\'s.txt`, "my app/it's.txt"],
     ["cat ", "/tmp/hello\\ world.ts", "/tmp/hello world.ts"],
     ["", "/tmp/hello\\ world.ts:2:3", "/tmp/hello world.ts:2:3"],
     ["", "src/one\\ two\\ three.ts", "src/one two three.ts"],
@@ -127,6 +130,24 @@ describe("extractTerminalLinks", () => {
       }
     },
   );
+
+  it.each([
+    ["sed: file ", "new script.sed", " line 2: unknown command", ":2"],
+    ["gawk: ", "new script.awk:3", ": syntax error", ""],
+    ["mawk: ", "new script.awk", ": line 1: syntax error", ":1"],
+    ["", "notes（draft）.md:12:7", "", ""],
+  ])("keeps the whole path under a spaced folder in %s%s%s", (prefix, file, suffix, position) => {
+    const folder = "/work/My App";
+    const path = `${folder}/${file}`;
+    expect(extractTerminalLinks(prefix + path + suffix, folder)).toEqual([
+      {
+        kind: "path",
+        text: path + position,
+        start: prefix.length,
+        end: prefix.length + path.length,
+      },
+    ]);
+  });
 
   it("ends a path under the terminal's spaced folder at a Markdown link destination", () => {
     expect(
@@ -734,6 +755,7 @@ describe("extractTerminalLinks", () => {
   it.each([
     ["bad.v:3: syntax error", "bad.v:3"],
     ["top.sv:2: error: Could not find variable ``x'' in ``top''", "top.sv:2"],
+    [String.raw`C:\My App\bad.v:3: syntax error`, String.raw`C:\My App\bad.v:3`],
     ["my dir/bad.v:3: syntax error", "my dir/bad.v:3"],
     ["my dir/undecl.sv:2: error: Could not find variable ``y'' in ``t''", "my dir/undecl.sv:2"],
   ])("opens the Verilog file of the Icarus Verilog error %j at its line", (line, text) => {
@@ -743,6 +765,7 @@ describe("extractTerminalLinks", () => {
   });
 
   it.each<[string, string, string?]>([
+    [String.raw`Error: C:\My App\g.dot: syntax error in line 3`, String.raw`C:\My App\g.dot`],
     ["Error: g.dot: syntax error in line 3 near '->'", "g.dot"],
     ["Error: graphs/g.gv: syntax error in line 3 near '->'", "graphs/g.gv"],
     ["Error: my app/g.dot: syntax error in line 3 near ';'", "my app/g.dot"],
@@ -766,6 +789,7 @@ describe("extractTerminalLinks", () => {
   });
 
   it.each([
+    ["error: parse error near line 3 of file /home/My App/a.m", "/home/My App/a.m", "3"],
     ["error: parse error near line 3 of file /home/dev/a.m", "/home/dev/a.m", "3"],
     ["I was expecting a `,' or a `}'---line 3 of file refs.bib", "refs.bib", "3"],
     ["--line 5 of file bib/refs.bib", "bib/refs.bib", "5"],
@@ -791,6 +815,7 @@ describe("extractTerminalLinks", () => {
   });
 
   it.each([
+    ["fatal: bad config line 2 in file /home/My Name/.gitconfig", "/home/My Name/.gitconfig", "2"],
     ["fatal: bad config line 10 in file .git/config", ".git/config", "10"],
     ["fatal: bad config line 2 in file .gitmodules", ".gitmodules", "2"],
     ["fatal: bad config line 1 in file /home/dev/.gitconfig", "/home/dev/.gitconfig", "1"],
@@ -1195,6 +1220,7 @@ describe("extractTerminalLinks", () => {
     ["    at main (", "file:///tmp/esm/boom.mjs:2:9", ")", "file:///tmp/esm/boom.mjs#L2C9"],
     ["    at main (", "file:///tmp/esm/boom.mjs#v1:2:9", ")", "file:///tmp/esm/boom.mjs#L2C9"],
     ["**", "file:///tmp/esm/boom.mjs:2:9", "**", "file:///tmp/esm/boom.mjs#L2C9"],
+    ["", "file:///tmp/a.txt:12:7", "，然后", "file:///tmp/a.txt#L12C7"],
     ["render@", "file:///tmp/esm/boom.mjs:2:9", "", "file:///tmp/esm/boom.mjs#L2C9"],
     ["+", "file:///tmp/esm/boom.mjs:2:9", "", "file:///tmp/esm/boom.mjs#L2C9"],
     [

@@ -59,6 +59,7 @@ const GO_FRAME_PATTERN = /^\s+((?:\/(?!\/)|[A-Za-z]:\/)[^:]+\.go:\d+)(?: \+0x[0-
 const JOINER = /(?<=[\p{L}\p{M}])[\u200C\u200D](?=[\p{L}\p{M}])/u.source;
 // A bare path keeps ’ between letters or digits, as in `docs/team’s-notes.md`.
 const BARE_CHAR = String.raw`(?:[\p{L}\p{M}\p{N}._$+@-]|(?<=[\p{L}\p{N}])’(?=[\p{L}\p{N}])|${JOINER})`;
+const DIAGNOSTIC_PATH = String.raw`(?:[A-Za-z]:(?=[\\/]))?(?! )(?:${BARE_CHAR}|[ \\/])+`;
 // GNU Make starts a fatal diagnostic with the file and line, e.g. `Makefile:2: *** missing separator`.
 // A failed recipe names it in brackets, e.g. `make: *** [Makefile:2: all] Error 1`; a sub-make's
 // `make[1]:` names a makefile in the folder it entered, so it stays unlinked.
@@ -68,10 +69,11 @@ const MAKE_LOCATION = String.raw`(?:^${MAKE_FILE}(?=: \*{3} )|(?<=^g?make: (?:\*
 const PERL_LOCATION = String.raw`(?<=\bat )${BARE_CHAR}+\.(?:p[lm]|t)(?= line \d+[.,])`;
 // GNU sed names a `-f` script as given, e.g. `sed: file fix.sed line 2: unknown option to s`.
 // The path runs to the line, spaces included.
-const SED_LOCATION = String.raw`(?<=^sed: file )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:)`;
+const SED_LOCATION = String.raw`(?<=^sed: file )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:)`;
 // gawk and mawk name a `-f` program as given, e.g. `gawk: prog.awk:3:` and `awk: prog.awk: line 3:`.
 // The path runs to the line, spaces included.
-const AWK_LOCATION = String.raw`(?<=^[gm]?awk: )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?::\d+(?=: )|(?=: line \d+:))`;
+const AWK_LOCATION = String.raw`(?<=^[gm]?awk: )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?::\d+(?=: )|(?=: line \d+:))`;
+const SCRIPT_LOCATION_PATTERN = new RegExp(`${SED_LOCATION}|${AWK_LOCATION}`, "u");
 // Prettier names a file as given, e.g. `[error] bad.js: SyntaxError: Unexpected token (2:11)`.
 const PRETTIER_FILE = String.raw`(?<=^\[error\] )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: SyntaxError: )`;
 // glibc names a failed `assert`'s source as compiled, after the program, e.g. `app: main.c:12: main: Assertion `x' failed.`.
@@ -180,17 +182,17 @@ const IVERILOG_LOCATION_PATTERN = new RegExp(String.raw`^${BARE_CHAR}+\.s?vh?:\d
 // Graphviz names a graph file as given, e.g. `Error: g.dot: syntax error in line 3 near '->'`.
 // The path runs to the colon, spaces included.
 const GRAPHVIZ_FILE_PATTERN = new RegExp(
-  String.raw`(?<=^Error: )(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: syntax error in line \d+)`,
+  String.raw`(?<=^Error: )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: syntax error in line \d+)`,
   "u",
 );
 // BibTeX names a database as given, after the line, e.g. `I was expecting a `,' or a `}'---line 3 of file refs.bib`.
-const BIBTEX_FILE_PATTERN = new RegExp(
-  String.raw`(?<=--line \d+ of file )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=\s*$)`,
+const OCTAVE_OR_BIBTEX_FILE_PATTERN = new RegExp(
+  String.raw`(?<=(?:--|^error: parse error near )line \d+ of file )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=\s*$)`,
   "u",
 );
 // Git names a config file it cannot parse after the line, e.g. `fatal: bad config line 2 in file .gitmodules`.
 const GIT_CONFIG_FILE_PATTERN = new RegExp(
-  String.raw`(?<=^(?:fatal|error): bad config line \d+ in file )${BARE_CHAR}+(?=\s*$)`,
+  String.raw`(?<=^(?:fatal|error): bad config line \d+ in file )${DIAGNOSTIC_PATH}(?<! )(?=\s*$)`,
   "u",
 );
 // macOS `assert`, Swift runtime errors and gdb breakpoints name the source as compiled, e.g. `..., file main.c, line 12.`.
@@ -219,7 +221,7 @@ const BASH_SPACED_SCRIPT_PATTERN =
   /^(?:(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)(?=[^:"`<>\r\n]* )[^:"`<>\r\n]*[^\s:\\/"'`<>\r\n]|(?=[^:|[\]"`<>\r\n]*[\\/])(?=[^:|[\]"`<>\r\n]* )[\p{L}\p{M}\p{N}._$@](?:[^\s:|[\]"`<>]| (?! ))*[^\s:\\/"'`<>|[\]]|(?=[^:\r\n]* )[^:\s][^:\r\n]*\.(?:sh|bash))(?=: line \d+: )/u;
 // Icarus Verilog does not quote paths with spaces either, e.g. `my dir/bad.v:3: syntax error`.
 const IVERILOG_SPACED_LOCATION_PATTERN = new RegExp(
-  String.raw`^(?=[^:]* )(?!\s)(?:${BARE_CHAR}|[ /])+\.s?vh?:\d+(?=: )`,
+  String.raw`^(?=(?:[A-Za-z]:)?[^:]* )${DIAGNOSTIC_PATH}\.s?vh?:\d+(?=: )`,
   "u",
 );
 // codespell does not quote paths with spaces either, e.g. `my dir/notes.txt:1: teh ==> the`.
@@ -243,13 +245,13 @@ const PATH_SEGMENTS = String.raw`(?:[\\/](?:\(\.{1,3}\))*(?:${BARE_CHAR}|\[{1,2}
 const PATH_LOCATION = String.raw`(?:(?::\d+){1,2}|\(\d+(?:, ?\d+)?\)(?=:\s+(?:(?:fatal )?error|warning) (?:TS|CS|FS|BC|CA|IDE|SA|C)\d+:|${D_PASCAL_SEVERITY}))`;
 // Unescaped shell operators end an unquoted shell path so pipelines keep each command's link.
 const SHELL_LINK_CHAR =
-  /(?:[^\s"'`<>“”‘’«»„‟‹›|;&]|(?<=(?<!\\)\\)[|;&]|(?<=[\p{L}\p{N}])’(?=[\p{L}\p{N}]))/u.source;
-const ESCAPED_FIRST_SEGMENT_CHAR = String.raw`(?:${BARE_CHAR}|[#,%!^~])`;
+  /(?:[^\s"'`<>“”‘’«»„‟‹›|;&]|(?<=(?<!\\)\\)[|;&"'`<>]|(?<=[\p{L}\p{N}])’(?=[\p{L}\p{N}]))/u.source;
+const ESCAPED_FIRST_SEGMENT_CHAR = String.raw`(?:${BARE_CHAR}|[#,%!^~]|\\[|;&"'(){}<>])`;
 // Shells escape spaces in unquoted POSIX paths. Keep the raw span for the terminal.
 const ESCAPED_PATH = String.raw`(?<escaped>(?:~\/|\.{1,2}\/|\/|(?<!${ESCAPED_FIRST_SEGMENT_CHAR})${BARE_CHAR}${ESCAPED_FIRST_SEGMENT_CHAR}*\/)${SHELL_LINK_CHAR}+(?:(?<=\\) ${SHELL_LINK_CHAR}+)+|(?<!${ESCAPED_FIRST_SEGMENT_CHAR}|(?<!\\)\\ )${BARE_CHAR}${ESCAPED_FIRST_SEGMENT_CHAR}*(?:\\ ${ESCAPED_FIRST_SEGMENT_CHAR}*)+\/${SHELL_LINK_CHAR}*(?:(?<=\\) ${SHELL_LINK_CHAR}+)*)`;
 // A bare `name.ext` needs `:line:col`, a GHC `:(line,col)-(line,col)` span, a TS, C# (including CA, IDE and StyleCop SA analyzers), F#, VB, MSVC, D, Free Pascal or Nim location, a Sass ` 3:10  ` after `.scss` or `.sass`, an assembler, Autoconf, Automake, zsh, COBOL, Elixir, Go, Haxe, Java, flex, Lua, M4, gettext, ninja, Python, Ruby, Scala or Texinfo `:12: ` after `.ac`, `.am`, `.asm`, `.s`, `.S`, `.sh`, `.bash`, `.zsh`, `.cob`, `.cbl`, `.ex`, `.exs`, `.go`, `.hx`, `.java`, `.l`, `.ll`, `.lua`, `.m4`, `.ninja`, `.po`, `.pot`, `.py`, `.rb`, `.erb`, `.rake`, `.scala`, `.texi`, `.texinfo` or `.txi`, a Ruby or ERB frame's `:12:in `, a CMake `:12 (` after `CMakeLists.txt` or `.cmake`, a markdownlint `:12 MD` or `:12 error MD` or mdl `:12: MD` after `.md` or `.markdown`, or at line start a Bash `: line N:` or JSHint `: line N,`, Terraform `on ... line N,`, ShellCheck `In ... line N:`, GNU Make `:N: ***`, after `at ` a Perl ` line N.`, after `sed: file ` a sed ` line N:`, or after `awk: `, `gawk: ` or `mawk: ` a gawk `:N: ` or mawk `: line N:`.
 const FILE_PATH_PATTERN = new RegExp(
-  String.raw`${MAKE_LOCATION}|${PERL_LOCATION}|${SED_LOCATION}|${AWK_LOCATION}|${PRETTIER_FILE}|${GLIBC_ASSERT_LOCATION}|${MACOS_ASSERT_LOCATION}|${ESCAPED_PATH}|(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)(?:(?!\(\d+, \d+\)${D_PASCAL_SEVERITY})${LINK_CHAR})+(?:\(\d+, \d+\)(?=${D_PASCAL_SEVERITY}))?|(?<![\p{L}\p{M}\p{N}._$+@-]|[\p{L}\p{N}]’|${JOINER})(?:${ROUTE_GROUP}${PATH_SEGMENTS}${PATH_LOCATION}|${BARE_CHAR}+(?:${PATH_SEGMENTS}|\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=:\d+:\d|:\(\d+,\d+\)-\(\d|\(\d+(?:,\d+)?\):\s+(?:(?:fatal )?error|warning) (?:TS|CS|FS|BC|CA|IDE|SA|C)\d+:|\(\d+(?:, ?\d+)?\)${D_PASCAL_SEVERITY}|(?<=\.s[ac]ss) \d+:\d+ {2}|(?<=\.(?:ac|am|asm|(?:ba|z)?sh|[cC][bB][lL]|[cC][oO][bB]|exs?|go|hx|java|ll?|lua|m4|ninja|pot?|pyi?|rake|e?rb|scala|t(?:exi(?:nfo)?|xi)|[sS])):\d+: |(?<=\.(?:rake|e?rb)):\d+:in |(?<=CMakeLists\.txt|\.cmake):\d+ \(|(?<=\.(?:md|markdown)):\d+(?: (?:(?:error|warning) )?MD\d+\/|: MD\d{3} )))${PATH_LOCATION}?)|^${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+[:,])|(?<=^[│ ]*on )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+[,:])|(?<=^In )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:)`,
+  String.raw`${MAKE_LOCATION}|${PERL_LOCATION}|${PRETTIER_FILE}|${GLIBC_ASSERT_LOCATION}|${MACOS_ASSERT_LOCATION}|${ESCAPED_PATH}|(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)(?:(?!\(\d+, \d+\)${D_PASCAL_SEVERITY})${LINK_CHAR})+(?:\(\d+, \d+\)(?=${D_PASCAL_SEVERITY}))?|(?<![\p{L}\p{M}\p{N}._$+@-]|[\p{L}\p{N}]’|${JOINER})(?:${ROUTE_GROUP}${PATH_SEGMENTS}${PATH_LOCATION}|${BARE_CHAR}+(?:${PATH_SEGMENTS}|\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=:\d+:\d|:\(\d+,\d+\)-\(\d|\(\d+(?:,\d+)?\):\s+(?:(?:fatal )?error|warning) (?:TS|CS|FS|BC|CA|IDE|SA|C)\d+:|\(\d+(?:, ?\d+)?\)${D_PASCAL_SEVERITY}|(?<=\.s[ac]ss) \d+:\d+ {2}|(?<=\.(?:ac|am|asm|(?:ba|z)?sh|[cC][bB][lL]|[cC][oO][bB]|exs?|go|hx|java|ll?|lua|m4|ninja|pot?|pyi?|rake|e?rb|scala|t(?:exi(?:nfo)?|xi)|[sS])):\d+: |(?<=\.(?:rake|e?rb)):\d+:in |(?<=CMakeLists\.txt|\.cmake):\d+ \(|(?<=\.(?:md|markdown)):\d+(?: (?:(?:error|warning) )?MD\d+\/|: MD\d{3} )))${PATH_LOCATION}?)|^${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+[:,])|(?<=^[│ ]*on )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+[,:])|(?<=^In )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:)`,
   "gu",
 );
 // Between its quotes a path may hold spaces: a root or `dir/` and the rest, or a spaced `name.ext`.
@@ -634,7 +636,7 @@ function collectMatches(
     let emphasisStart = start;
     while (line.charAt(emphasisStart - 1) === "*") emphasisStart -= 1;
     const emphasis = line.slice(emphasisStart, start);
-    const trimmed =
+    let trimmed =
       quotedPath === undefined
         ? trimClosingDelimiters(
             raw,
@@ -642,6 +644,13 @@ function collectMatches(
             emphasis || (raw.includes("*") ? openingEmphasisBefore(line, start) : ""),
           )
         : raw;
+    if (
+      rawMatch.groups?.escaped &&
+      /(?<!\\)\\$/u.test(trimmed) &&
+      /[,;!?)}\]]/u.test(raw.charAt(trimmed.length))
+    ) {
+      trimmed = raw.slice(0, trimmed.length + 1);
+    }
     if (trimmed.length === 0) continue;
     if (kind === "path" && isTerminalUrl(trimmed)) continue;
 
@@ -706,8 +715,10 @@ function collectMatches(
               (!continues && /^\[error\] $/u.test(before)
                 ? PRETTIER_POSITION_AFTER_PATH_PATTERN.exec(afterPath)
                 : null) ??
-              (before.endsWith(" of file ") ? LINE_BEFORE_FILE_PATTERN.exec(before) : null) ??
-              (before.endsWith(" in file ")
+              (!continues && before.endsWith(" of file ") && !afterPath.trim()
+                ? LINE_BEFORE_FILE_PATTERN.exec(before)
+                : null) ??
+              (!continues && before.endsWith(" in file ") && !afterPath.trim()
                 ? GIT_CONFIG_LINE_BEFORE_FILE_PATTERN.exec(before)
                 : null) ??
               (!continues && before === "Error: "
@@ -792,10 +803,11 @@ function* spacedFolderCandidates(line: string, separatedLine: string, folder: st
     const start = index + root.length;
     const tail = /^(?:[\\/][^\s"'`<>]*)?/u.exec(line.slice(start))?.[0] ?? "";
     const unlabelled = endAtMarkdownLabel(tail, separatedLine.slice(start, start + tail.length));
-    // A path that is ASCII up to a full-width mark ends there, as other paths do; the folder's
-    // space is ASCII too, and a mark in the folder's own name stays.
     const stop = scriptPunctuationAfterAscii((root + unlabelled).replaceAll(" ", "_"));
-    const rest = stop > root.length ? unlabelled.slice(0, stop - root.length) : unlabelled;
+    const rest =
+      stop > root.length && !/:\d+(?:-\d+)?$/u.test(unlabelled)
+        ? unlabelled.slice(0, stop - root.length)
+        : unlabelled;
     const after = line.slice(start + rest.length);
     // `/my app2` and `/my app.bak` are other folders; `/my app.` ends a sentence.
     if (rest === "" && !/^(?:$|[\s"'`<>)\]}*]|[:,.;](?:$|\s))/u.test(after)) continue;
@@ -859,7 +871,12 @@ function extractUnframedLinks(
     const emphasis = raw.includes("*")
       ? (/(?<!\*)\*+$/u.exec(line.slice(0, start))?.[0] ?? openingEmphasisBefore(line, start))
       : "";
-    const text = trimClosingDelimiters(raw, "path", emphasis);
+    const stop = scriptPunctuationAfterAscii(raw);
+    const text = trimClosingDelimiters(
+      stop > 0 && /:\d+$/u.test(raw.slice(0, stop)) ? raw.slice(0, stop) : raw,
+      "path",
+      emphasis,
+    );
     const uri = new URL(text);
     const position = /:(\d+)(?::(\d+))?$/u.exec(uri.pathname + uri.search + uri.hash);
     const filename = uri.pathname.slice(0, position?.index).replace(/^\/([a-z])%3a\//iu, "/$1:/");
@@ -933,8 +950,9 @@ function extractUnframedLinks(
   const iverilogFile = IVERILOG_LOCATION_PATTERN.exec(separatedLine);
   const graphvizFile = continues ? null : GRAPHVIZ_FILE_PATTERN.exec(separatedLine);
   const swigFile = SWIG_LOCATION_PATTERN.exec(separatedLine);
-  const bibtexFile = continues ? null : BIBTEX_FILE_PATTERN.exec(separatedLine);
+  const octaveOrBibtexFile = continues ? null : OCTAVE_OR_BIBTEX_FILE_PATTERN.exec(separatedLine);
   const groovyFile = continues ? null : GROOVY_FILE_PATTERN.exec(separatedLine);
+  const scriptFile = SCRIPT_LOCATION_PATTERN.exec(separatedLine);
   const gitConfigFile = continues ? null : GIT_CONFIG_FILE_PATTERN.exec(separatedLine);
   const bareMatches = collectMatches(
     line,
@@ -964,8 +982,9 @@ function extractUnframedLinks(
       ...(iverilogFile ? [iverilogFile] : []),
       ...(graphvizFile ? [graphvizFile] : []),
       ...(swigFile ? [swigFile] : []),
-      ...(bibtexFile ? [bibtexFile] : []),
+      ...(octaveOrBibtexFile ? [octaveOrBibtexFile] : []),
       ...(groovyFile ? [groovyFile] : []),
+      ...(scriptFile ? [scriptFile] : []),
       ...(gitConfigFile ? [gitConfigFile] : []),
       ...(folder !== undefined && /\s/u.test(folder)
         ? spacedFolderCandidates(line, separatedLine, folder)
