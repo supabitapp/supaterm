@@ -7,6 +7,7 @@ import {
 } from "@supaterm/contracts";
 import {
   type ActivityRow,
+  activityCounts,
   activityRows,
   compareActivity,
   isActivityResult,
@@ -118,6 +119,8 @@ const shape = (snapshot: LiveSnapshot) =>
     : JSON.stringify([
         snapshot.working,
         snapshot.waiting,
+        snapshot.completed,
+        snapshot.failed,
         [snapshot, ...snapshot.others].map((row) => [row.threadId, row.status]),
       ]);
 
@@ -252,8 +255,7 @@ function cardSnapshot(
     });
   }
   shown.sort((a, b) => compareActivity({ ...a, id: a.threadId }, { ...b, id: b.threadId }));
-  const working = shown.filter((row) => row.status === "working" || row.status === "starting");
-  const waiting = shown.filter((row) => row.status === "approval" || row.status === "user_input");
+  const counts = activityCounts(shown);
   const [hero, ...others] = shown;
   const liveRow = ({ model: _model, runId: _runId, ...row }: (typeof shown)[number]): LiveRow =>
     row;
@@ -261,17 +263,19 @@ function cardSnapshot(
     ? {
         kind: "update",
         ...liveRow(hero),
-        working: working.length,
-        waiting: waiting.length,
+        working: counts.working,
+        waiting: counts.waiting,
         model: hero.model,
         run: hero.runId,
         others: others.slice(0, 4).map(liveRow),
-        ...(!working.length && !waiting.length && Number.isFinite(resultUntil)
+        ...(!counts.working && !counts.waiting && Number.isFinite(resultUntil)
           ? { resultUntil }
           : {}),
       }
     : { kind: "end" };
-  return { snapshot, shown: new Set(shown.slice(0, 5).map((row) => row.threadId)), due };
+  const { completed, failed } = counts;
+  const grouped = snapshot.kind === "update" ? { ...snapshot, completed, failed } : snapshot;
+  return { snapshot, grouped, shown: new Set(shown.slice(0, 5).map((row) => row.threadId)), due };
 }
 
 /** What the gateway's answer to a send means for that phone's delivery state. */
@@ -554,7 +558,12 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     const waits = yield* Effect.forEach(
       bound,
       (registration) =>
-        sendCard(registration, card.snapshot, identitiesFor(registration), now).pipe(
+        sendCard(
+          registration,
+          registration.activityFormat === "grouped-v2" ? card.grouped : card.snapshot,
+          identitiesFor(registration),
+          now,
+        ).pipe(
           Effect.catchCause(() =>
             Effect.as(Effect.logWarning("Live activity recipient failed"), Infinity),
           ),
