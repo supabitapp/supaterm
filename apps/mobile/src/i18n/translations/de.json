@@ -8363,7 +8363,7 @@
     ]
   ],
   "ae986f9761174092": "Die Merge-Aktion konnte nicht abgeschlossen werden",
-  "18bd73747fce5ed3": "Zusammenführen bestätigen",
+  "18bd73747fce5ed3": "Merge bestätigen",
   "bea462493b01cdc4": "Auto-Merge aktivieren?",
   "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
   "9fa1f2b28f48c18f": "Auto-Merge deaktivieren?",
@@ -8453,6 +8453,7 @@
     " mergen."
   ],
   "407cf5c07f44ac11": "Auto-Merge aktivieren",
+  "c511b4b91023f021": "Aktiviere zum Bestätigen die Taste vor „Merge-Optionen“.",
   "cb1660ea32c16e1b": "Wird ausgeführt…",
   "1dd41005f49e42f4": "Erneut verbinden zum Mergen",
   "1aa5cbd1d8ce8285": "Merge-Optionen",

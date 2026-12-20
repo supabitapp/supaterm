@@ -8267,7 +8267,7 @@
     " har ändrats. Uppdatera innan du mergar."
   ],
   "ae986f9761174092": "Kunde inte slutföra merge-åtgärden",
-  "18bd73747fce5ed3": "Bekräfta sammanslagning",
+  "18bd73747fce5ed3": "Bekräfta merge",
   "bea462493b01cdc4": "Aktivera automatisk merge?",
   "a8edc9a3b31cf829": "Ta bort från kön?",
   "9fa1f2b28f48c18f": "Inaktivera automatisk merge?",
@@ -8361,6 +8361,7 @@
     "."
   ],
   "407cf5c07f44ac11": "Aktivera automatisk merge",
+  "c511b4b91023f021": "Bekräfta med knappen före ”Merge-alternativ”.",
   "cb1660ea32c16e1b": "Arbetar…",
   "1dd41005f49e42f4": "Återanslut för att merga",
   "1aa5cbd1d8ce8285": "Merge-alternativ",

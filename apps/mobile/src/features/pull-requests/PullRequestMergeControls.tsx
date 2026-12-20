@@ -185,7 +185,7 @@ export function PullRequestMergeControls(props: {
       (stack.stack ? stackAutoMerge && scope !== null && !scope.reason : canMergeSingle)) &&
     permissions.canWrite &&
     canPerformPullRequestAction(pr, autoAction);
-  const confirm = useInlineConfirm<string>();
+  const confirm = useInlineConfirm<string>({ screenReaderTimeoutMs: 30_000 });
   const mergeInput = {
     ...target.input,
     ...(pr.headSha ? { expectedHeadSha: pr.headSha } : {}),
@@ -225,25 +225,26 @@ export function PullRequestMergeControls(props: {
     if (!disabled) void perform(input);
   });
   const confirming = confirm.armed === actionKey;
-  const confirmationLabel =
-    action === "merge"
-      ? gt`Confirm merge`
-      : action === "enable-auto-merge"
-        ? gt`Enable auto-merge?`
-        : pr.mergeQueue
-          ? gt`Remove from queue?`
-          : gt`Disable auto-merge?`;
+  const autoLabel =
+    autoAction === "enable-auto-merge"
+      ? gt`Enable auto-merge?`
+      : pr.mergeQueue
+        ? gt`Remove from queue?`
+        : gt`Disable auto-merge?`;
+  const autoMessage = () =>
+    autoAction === "disable-auto-merge"
+      ? gt`Stop the provider from automatically merging this ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}.`
+      : stackAutoMerge && scope
+        ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} once their requirements are met. This may happen immediately.`
+        : gt`Merge #${{ number: pr.number }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} when its requirements are met. This may happen immediately.`;
+  const confirmationLabel = action === "merge" ? gt`Confirm merge` : autoLabel;
   const message = !confirming
     ? null
-    : action === "merge" && scope
-      ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}. Layers above #${{ number: pr.number }} stay open.`
-      : action === "enable-auto-merge" && stackAutoMerge && scope
-        ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} once their requirements are met. This may happen immediately.`
-        : action === "enable-auto-merge"
-          ? gt`Merge #${{ number: pr.number }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} when its requirements are met. This may happen immediately.`
-          : action === "disable-auto-merge"
-            ? gt`Stop the provider from automatically merging this ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}.`
-            : gt`Merge #${{ number: pr.number }} into ${{ branch: pr.baseBranch }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}.`;
+    : action !== "merge"
+      ? autoMessage()
+      : scope
+        ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}. Layers above #${{ number: pr.number }} stay open.`
+        : gt`Merge #${{ number: pr.number }} into ${{ branch: pr.baseBranch }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}.`;
   const buttonLabel =
     busy || stateAction.busy
       ? gt`Working…`
@@ -299,7 +300,10 @@ export function PullRequestMergeControls(props: {
               if (selected !== method) void Haptics.selectionAsync();
               setSelectedMethod(selected);
               void savePreferences({ pullRequestMergeMethod: selected });
-            } else if (id === autoAction && canAutoMerge) confirm.arm(autoKey);
+            } else if (id === autoAction && canAutoMerge) {
+              const hint = gt`To confirm, activate the button before Merge options.`;
+              confirm.arm(autoKey, `${autoLabel} ${hint} ${autoMessage()}`);
+            }
           }}
         />
       </View>

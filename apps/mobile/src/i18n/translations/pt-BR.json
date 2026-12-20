@@ -8314,7 +8314,7 @@
     ". Atualize antes de mesclar."
   ],
   "ae986f9761174092": "Não foi possível concluir a ação de merge",
-  "18bd73747fce5ed3": "Confirmar mesclagem",
+  "18bd73747fce5ed3": "Confirmar merge",
   "bea462493b01cdc4": "Ativar o merge automático?",
   "a8edc9a3b31cf829": "Remover da fila?",
   "9fa1f2b28f48c18f": "Desativar o merge automático?",
@@ -8408,6 +8408,7 @@
     "."
   ],
   "407cf5c07f44ac11": "Ativar merge automático",
+  "c511b4b91023f021": "Para confirmar, ative o botão antes de “Opções de merge”.",
   "cb1660ea32c16e1b": "Trabalhando…",
   "1dd41005f49e42f4": "Reconecte para mesclar",
   "1aa5cbd1d8ce8285": "Opções de merge",
