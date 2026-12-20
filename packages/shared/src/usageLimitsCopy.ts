@@ -19,6 +19,7 @@ import {
   remainingPercent,
   type ResetCreditChoice,
   resetCountdown,
+  unshownFailedHubAccounts,
   usageLimitDisplayPercent,
 } from "./usageLimits.ts";
 import { mSource, msg, plural, part, type Msg } from "gt-i18n";
@@ -101,6 +102,7 @@ export function collectLimitNotices(
   const label = (environmentLabel: string, subject: string) =>
     presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
   const notices = new Set<string>();
+  const failedAccounts = unshownFailedHubAccounts(presentations);
   for (const [environmentId, presentation] of presentations) {
     const environmentLabel = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
@@ -123,6 +125,32 @@ export function collectLimitNotices(
       const notice = limitsNotice(limits, resolve);
       const name = provider.displayName?.trim() || String(provider.driver);
       if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
+    }
+    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.error) {
+        notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
+      } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
+        notices.add(
+          resolve(
+            msg`${{ source: label(environmentLabel, source.label) }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers: source.unreadProviders.join(", ") }}.`,
+          ),
+        );
+      } else if (
+        (source.kind === "http" ? (source.quotaAccounts?.length ?? 0) : source.accounts.length) ===
+        0
+      ) {
+        notices.add(
+          resolve(msg`${{ source: label(environmentLabel, source.label) }}: No accounts reported.`),
+        );
+      }
+      for (const account of source.accounts) {
+        const name = failedAccounts.get(account);
+        if (name === undefined) continue;
+        const notice = limitsNotice(account.usageLimits, resolve);
+        notices.add(
+          `${label(environmentLabel, source.label)} · ${ledgerSourceLabel(name)}: ${notice}`,
+        );
+      }
     }
   }
   return [...notices];
@@ -150,7 +178,7 @@ export function resetCreditChoices(
 ): ReadonlyArray<ResetCreditChoice> {
   const expiresIn = (at: string | undefined) =>
     at ? formatDuration(Date.parse(at) - now, resolve) : null;
-  if (credits.options) {
+  if (credits.options && "instanceId" in input) {
     return credits.options.map((option) => {
       const expires = expiresIn(option.expiresAt);
       const values = { label: option.label, count: option.availableCount };
@@ -174,7 +202,10 @@ export function resetCreditChoices(
   const expires = expiresIn(credits.nextExpiresAt);
   return [
     {
-      key: "next",
+      key:
+        "sourceId" in input
+          ? JSON.stringify([input.sourceId, input.accountId, input.creditId])
+          : "next",
       summary:
         count === 0
           ? resolve(msg("No reset credits banked"))

@@ -2,6 +2,8 @@ import * as NodeWS from "@effect/platform-node/NodeWS";
 import {
   AuthOrchestrationReadScope,
   AuthDiagnosticsReadScope,
+  CLIENT_CAPABILITIES_QUERY_PARAM,
+  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   UsageDay,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -11,7 +13,11 @@ import {
   type ServerProviderUsageWindow,
   type UsageSummary,
 } from "@supaterm/contracts";
-import { collectLimitAccounts, remainingPercent } from "@supaterm/shared/usageLimits";
+import {
+  collectHttpQuotaSources,
+  collectLimitAccounts,
+  remainingPercent,
+} from "@supaterm/shared/usageLimits";
 import { collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
@@ -81,6 +87,7 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
       displayName: account.displayName,
       email: account.email,
       plan: account.plan,
+      sourceLabel: account.sourceLabel,
       limits: {
         checkedAt: account.limits.checkedAt,
         windows: account.limits.windows.map(reportWindow),
@@ -93,6 +100,15 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
             }
           : {}),
       },
+    })),
+    quotaSources: collectHttpQuotaSources(presentations).map((source) => ({
+      id: source.id,
+      label: source.label,
+      checkedAt: source.checkedAt,
+      accounts: source.quotaAccounts?.map((account) => ({
+        ...account,
+        windows: account.windows.map(reportWindow),
+      })),
     })),
     notices: collectLimitNotices(presentations),
   };
@@ -164,6 +180,7 @@ const runUsage = Effect.fn("cli.usage")(
       ORCHESTRATION_PROTOCOL_QUERY_PARAM,
       String(ORCHESTRATION_PROTOCOL_VERSION),
     );
+    url.searchParams.set(CLIENT_CAPABILITIES_QUERY_PARAM, HTTP_USAGE_LIMIT_SOURCES_CAPABILITY);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
     const report = yield* Effect.gen(function* () {
@@ -188,9 +205,34 @@ const runUsage = Effect.fn("cli.usage")(
             return yield* Effect.gen(function* () {
               const client = yield* RpcClient.make(WsRpcGroup);
               if (name === "limits") {
-                const result = yield* client[WS_METHODS.subscribeServerConfig]({}).pipe(
-                  Stream.filter((event) => event.type === "snapshot"),
-                  Stream.map((event) => event.config),
+                const result = yield* client[WS_METHODS.subscribeServerConfig]({
+                  usageLimitSources: true,
+                }).pipe(
+                  Stream.scan(
+                    () => undefined as ServerConfigSnapshot | undefined,
+                    (snapshot, event) => {
+                      if (event.type === "snapshot") return event.config;
+                      if (!snapshot) return snapshot;
+                      if (event.type === "settingsUpdated")
+                        return { ...snapshot, settings: event.payload.settings };
+                      if (event.type === "providerStatuses")
+                        return { ...snapshot, providers: event.payload.providers };
+                      if (event.type === "usageLimitSourcesUpdated")
+                        return { ...snapshot, usageLimitSources: event.payload.sources };
+                      return snapshot;
+                    },
+                  ),
+                  Stream.filter(
+                    (snapshot) =>
+                      snapshot !== undefined &&
+                      (!snapshot.environment.capabilities.usageLimitSources ||
+                        (snapshot.usageLimitSources !== undefined &&
+                          Object.entries(snapshot.settings.usageLimitSources).every(
+                            ([id, source]) =>
+                              !source.enabled ||
+                              snapshot.usageLimitSources?.some((value) => value.id === id),
+                          ))),
+                  ),
                   Stream.runHead,
                 );
                 const snapshot = Option.getOrUndefined(result);

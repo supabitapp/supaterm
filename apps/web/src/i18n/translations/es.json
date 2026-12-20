@@ -5649,6 +5649,13 @@
   "8d4299c18369f2e4": "Esta cuenta no tiene límites de suscripción.",
   "b44af9ec1c794684": "No se pudieron leer los límites.",
   "7f885e0e9626b3d2": "No se informaron límites.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    ": no hay cuentas de Codex, Claude ni Grok. Se omitieron: ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], ": no se informaron cuentas."],
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · quedan ", ["count"], " · caduca en ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · quedan ", ["count"]],
@@ -15346,6 +15353,35 @@
   "dc87902396b8ade4": "Letras, dígitos, '-' o '_'.",
   "251dfec07b7c3612": "Este driver no tiene configuración obligatoria. Puedes añadir la instancia ahora.",
   "08fe32f007e788f1": "Configurar manualmente",
+  "bc6f486ec0d07be1": "Token de portador (opcional)",
+  "31effb8eda96d61c": "Clave de gestión",
+  "3c5d56cf95f2d856": "Por defecto, el nombre de host del hub",
+  "0c026221dcd2820b": "Añadir una fuente de cuotas HTTP",
+  "e3548407052e9e12": "Añadir un hub de CLIProxyAPI",
+  "cedbce06121a1d2f": [
+    "Consulta las cuotas desde un punto de conexión en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "f371e2fcc7fad6bc": [
+    "Muestra la cuota de cada cuenta de Codex, Claude y Grok que agrupa el hub, junto a los proveedores en",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". La clave se queda en ese servidor."
+  ],
+  "2324770ba91371ac": "URL del punto de conexión",
+  "556a695b117565ac": "URL del hub",
+  "e4e5b75bba51396c": "Token de portador (opcional)",
+  "e62cedcbcdbafc75": "Clave de gestión",
+  "f1b3d0634ec035cb": "Etiqueta (opcional)",
+  "b35256ca61016104": "Añadir origen",
+  "52814dd6f7d0a15c": "Añadir hub",
   "fa19d6dfe885a810": "Cómodo",
   "82489df317cb56f7": "Ancho",
   "238e97d628be7d44": "Completo",
@@ -19609,6 +19645,11 @@
   "25c5ee52d95f035c": "Si Supaterm no se vuelve a abrir tras reiniciarse, ábrelo de nuevo.",
   "af1ffbe630449b72": ["Cambiar a ", ["label"]],
   "ae7eee58cd5505bf": ["Esta app no puede cambiar: ", ["reason"], "."],
+  "72c93eccca3a0af2": "No hay fuentes de uso configuradas.",
+  "2a942f0bc16dcc63": "Fuente de cuotas HTTP",
+  "d0c48c036ea14b08": [["name"], " · Deshabilitado"],
+  "c792e744936dbe1b": "Añadir fuente HTTP",
+  "4032a03ee5301037": "La conexión guardada y sus credenciales se eliminan de este entorno.",
   "1241bf9eab3df02d": "Desactivado",
   "79e145e56c0e7f4e": "Durante 90 segundos tras dictar",
   "8bcb3673bd109703": "Siempre",
@@ -20094,6 +20135,7 @@
   "d588ba32a73e7116": "latex tex katex ecuaciones fórmulas markdown",
   "11d55d2e33a6a8b3": "líneas largas bloques de código diffs vistas previas de archivos",
   "5201b8c26ff58c79": "atajos de teclado teclas rápidas comandos combinaciones json",
+  "c7d523a8080278d1": "Proveedores de uso",
   "55c6bf61eb9b363f": "Compactar hilos inactivos de Claude",
   "ba742ef27be1950e": "Intervalo de comprobación de estado",
   "17705d2a5c2f4986": "actualizar disponibilidad versiones estado de autenticación modelos sondeos en segundo plano segundos desactivado",

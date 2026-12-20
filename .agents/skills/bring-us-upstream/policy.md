@@ -194,9 +194,9 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### usage-by-account
 
-- reason: Usage by account covers native provider accounts only.
-- decided: #993
-- revisit: Supaterm adds hosted usage sources.
+- reason: Keep the account ledger for native and CLI Proxy accounts. HTTP quotas stay separate. Map hub xAI accounts to the Grok driver and keep Cursor separate.
+- decided: #993 and external quota support
+- revisit: Upstream restores the ledger or the provider drivers converge.
 
 ### background-work-panel
 

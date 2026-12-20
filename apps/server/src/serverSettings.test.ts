@@ -12,6 +12,7 @@ import {
   SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
+  UsageLimitSourceId,
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
 } from "@supaterm/contracts";
@@ -807,6 +808,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             bitbucket: { email: "me@example.test", accessToken: "bitbucket-secret" },
             gitcafe: { token: "gitcafe-secret" },
           },
+          usageLimitSources: {
+            [UsageLimitSourceId.make("hub")]: {
+              kind: "cliproxy",
+              url: "https://hub.test",
+              enabled: true,
+              managementKey: "quota-secret",
+            },
+          },
           simlockDeviceHosts: [simlockHost("simlock-secret")],
           easDeviceHosts: [
             {
@@ -828,6 +837,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           "gitcafe-secret",
           "expo-secret",
           "simlock-secret",
+          "quota-secret",
         ];
         const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
           secretReferences: true,
@@ -845,6 +855,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           sourceControlHosts: client.sourceControlHosts,
           easDeviceHosts: client.easDeviceHosts,
           simlockDeviceHosts: client.simlockDeviceHosts,
+          usageLimitSources: client.usageLimitSources,
         });
         for (const value of values) assert.include(JSON.stringify(echoed), value);
         const renamed = yield* service.updateProviderInstance({
@@ -895,6 +906,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             serverHost: null,
           }),
           sourceControlHostSecretName({ kind: "gitcafe", field: "token", serverHost: null }),
+          "usage-limit-source-aHVi",
         ];
         for (const name of secretNames) {
           assert.isTrue(Option.isSome(yield* store.get(name)), name);
@@ -921,6 +933,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         );
         yield* service.updateSettings({
           providerInstances: {},
+          usageLimitSources: { [UsageLimitSourceId.make("hub")]: null },
           sourceControlHosts: {
             github: { tokens: {} },
             bitbucket: { accessToken: "" },
@@ -1104,7 +1117,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         };
         const antigravity = ProviderInstanceId.make("antigravity");
         const openCode = ProviderInstanceId.make("opencode");
+        const hub = UsageLimitSourceId.make("hub");
+        const quota = UsageLimitSourceId.make("quota");
+        const savedHubUrl = "https://name:password@hub.test/team?token=secret#private";
         const withProviders = yield* serverSettings.updateSettings({
+          usageLimitSources: {
+            [hub]: {
+              kind: "cliproxy",
+              url: savedHubUrl,
+              enabled: true,
+              managementKey: reference,
+            },
+            [quota]: {
+              kind: "http",
+              url: "https://quota.test",
+              enabled: true,
+              managementKey: reference,
+            },
+          },
           simlockDeviceHosts: [simlockHost(simlockReference)],
           easDeviceHosts: [
             {
@@ -1142,6 +1172,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.equal(legacy.sourceControlHosts.bitbucket?.accessToken, SECRET_REDACTED);
         assert.equal(legacy.easDeviceHosts[0]?.accessToken, SECRET_REDACTED);
         assert.equal(legacy.simlockDeviceHosts[0]?.agentToken, SECRET_REDACTED);
+        assert.equal(legacy.usageLimitSources[hub]?.managementKey, SECRET_REDACTED);
+        assert.equal(
+          legacy.usageLimitSources[hub]?.url,
+          `https://hub.test/team?${SECRET_REDACTED}`,
+        );
+        assert.isUndefined(legacy.usageLimitSources[quota]);
+        assert.equal(
+          ServerSettingsModule.redactServerSettingsForClient(withProviders, {
+            secretReferences: true,
+            httpUsageLimitSources: true,
+          }).usageLimitSources[quota]?.kind,
+          "http",
+        );
         const configOf = (settings: ServerSettings, id: ProviderInstanceId) =>
           settings.providerInstances[id]?.config as Record<string, unknown> | undefined;
         assert.equal(configOf(legacy, antigravity)?.apiKey, SECRET_REDACTED);
@@ -1157,6 +1200,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           sourceControlHosts: legacy.sourceControlHosts,
           easDeviceHosts: legacy.easDeviceHosts,
           simlockDeviceHosts: legacy.simlockDeviceHosts,
+          usageLimitSources: legacy.usageLimitSources,
           providerInstances: {
             ...legacy.providerInstances,
             [openCode]: {
@@ -1171,6 +1215,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         ]);
         assert.deepEqual(echoed.easDeviceHosts[0]?.accessToken, easReference);
         assert.deepEqual(echoed.simlockDeviceHosts[0]?.agentToken, simlockReference);
+        assert.equal(echoed.usageLimitSources[hub]?.url, savedHubUrl);
+        assert.deepEqual(echoed.usageLimitSources[hub]?.managementKey, reference);
+        assert.deepEqual(echoed.usageLimitSources[quota]?.managementKey, reference);
         assert.deepEqual(configOf(echoed, antigravity)?.apiKey, antigravityReference);
         assert.deepEqual(configOf(echoed, openCode)?.serverPassword, openCodeReference);
         assert.deepEqual(echoed.sourceControlHosts.bitbucket?.accessToken, reference);
@@ -1192,6 +1239,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "cloudSpeechCredentials.elevenlabs",
         "easDeviceHosts.[].accessToken",
         "simlockDeviceHosts.[].agentToken",
+        "usageLimitSources.*.managementKey",
       ]);
     }),
   );

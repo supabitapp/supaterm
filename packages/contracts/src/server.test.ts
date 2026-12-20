@@ -184,9 +184,9 @@ describe("server config forward compatibility", () => {
     expect(
       decodeEvent({ version: 1, type: "workspaceIndexUpdated", payload: { files: 12 } }),
     ).toEqual({ type: "unknown-event", eventType: "workspaceIndexUpdated" });
-    expect(decodeEvent({ version: 1, type: "usageLimitSourcesUpdated", payload: {} })).toEqual({
+    expect(decodeEvent({ version: 1, type: "futureSourcesUpdated", payload: {} })).toEqual({
       type: "unknown-event",
-      eventType: "usageLimitSourcesUpdated",
+      eventType: "futureSourcesUpdated",
     });
     expect(() => decodeEvent({ version: 1, type: "settingsUpdated", payload: {} })).toThrow();
     expect(Schema.encodeUnknownSync(codec)(decodeEvent(keybindingsUpdated))).toEqual(

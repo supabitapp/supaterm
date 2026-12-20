@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   providerAuthQuery: null as unknown,
   providerAuth: null as ProviderAuthState | null,
   settings: null as unknown as UnifiedSettings,
+  supportsUsageSources: false,
   canManageProviders: true,
   canWriteSettings: true,
   searchTargetId: null as string | null,
@@ -122,6 +123,10 @@ vi.mock(import("../../state/session"), async (original) => {
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => []) as never,
+  useServerConfigs: (() =>
+    state.supportsUsageSources
+      ? new Map([["remote-device", { environment: { capabilities: { usageLimitSources: true } } }]])
+      : new Map()) as never,
 }));
 vi.mock(import("./settingsLayout"), async (original) => ({
   ...(await original()),
@@ -214,6 +219,7 @@ function panel(options?: {
 async function setup() {
   await page.viewport(1280, 900);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
+  state.supportsUsageSources = false;
   state.canManageProviders = true;
   state.canWriteSettings = true;
   state.searchTargetId = null;
@@ -401,6 +407,34 @@ describe("EnvironmentProviderSettings routing", () => {
       },
       {},
     );
+  });
+});
+
+describe("EnvironmentProviderSettings quota sources", () => {
+  it("saves a tokenless HTTP source on the selected host with provider management access", async () => {
+    await setup();
+    state.supportsUsageSources = true;
+    state.canWriteSettings = false;
+    await using _screen = await render(panel());
+    await userEvent.click(page.getByRole("button", { name: "Add HTTP source" }));
+    const submit = page.getByRole("button", { name: "Add source", exact: true });
+    await expect.element(submit).toBeDisabled();
+    const endpoint = page.getByLabelText("Endpoint URL");
+    await endpoint.fill("https://user:secret@quota.test/plan");
+    await expect.element(submit).toBeDisabled();
+    await endpoint.fill("https://quota.test/plan");
+    await userEvent.click(submit);
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      usageLimitSources: {
+        "http-quota.test": {
+          kind: "http",
+          url: "https://quota.test/plan",
+          managementKey: "",
+          enabled: true,
+        },
+      },
+    });
+    expect(new Set(state.updateEnvironmentIds)).toEqual(new Set([environmentId]));
   });
 });
 

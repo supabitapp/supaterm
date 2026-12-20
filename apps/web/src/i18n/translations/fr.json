@@ -5668,6 +5668,13 @@
   "8d4299c18369f2e4": "Ce compte n’a pas de limites d’abonnement.",
   "b44af9ec1c794684": "Impossible de lire les limites.",
   "7f885e0e9626b3d2": "Aucune limite signalée.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    " : aucun compte Codex, Claude ou Grok. Ignorés : ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], " : aucun compte signalé."],
   "b8b564f4038a8c82": [["days"], " j ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restants · expire dans ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restants"],
@@ -15407,6 +15414,35 @@
   "dc87902396b8ade4": "Lettres, chiffres, '-' ou '_'.",
   "251dfec07b7c3612": "Ce driver n’a aucune configuration requise. Vous pouvez ajouter l’instance maintenant.",
   "08fe32f007e788f1": "Configurer manuellement",
+  "bc6f486ec0d07be1": "Jeton Bearer (facultatif)",
+  "31effb8eda96d61c": "Clé de gestion",
+  "3c5d56cf95f2d856": "Par défaut, le nom d’hôte du hub",
+  "0c026221dcd2820b": "Ajouter une source de quotas HTTP",
+  "e3548407052e9e12": "Ajouter un hub CLIProxyAPI",
+  "cedbce06121a1d2f": [
+    "Consultez les quotas depuis un point de terminaison sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "f371e2fcc7fad6bc": [
+    "Affichez le quota de chaque compte Codex, Claude et Grok regroupé par le hub, à côté des fournisseurs sur",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". La clé reste sur ce serveur."
+  ],
+  "2324770ba91371ac": "URL du point de terminaison",
+  "556a695b117565ac": "URL du hub",
+  "e4e5b75bba51396c": "Jeton Bearer (facultatif)",
+  "e62cedcbcdbafc75": "Clé de gestion",
+  "f1b3d0634ec035cb": "Libellé (facultatif)",
+  "b35256ca61016104": "Ajouter une source",
+  "52814dd6f7d0a15c": "Ajouter le hub",
   "fa19d6dfe885a810": "Confortable",
   "82489df317cb56f7": "Large",
   "238e97d628be7d44": "Pleine largeur",
@@ -19698,6 +19734,11 @@
   "25c5ee52d95f035c": "Si Supaterm ne se rouvre pas après le redémarrage, ouvrez-le à nouveau.",
   "af1ffbe630449b72": ["Passer à ", ["label"]],
   "ae7eee58cd5505bf": ["Cette app ne peut pas changer : ", ["reason"], "."],
+  "72c93eccca3a0af2": "Aucune source de suivi de l’utilisation configurée.",
+  "2a942f0bc16dcc63": "Source de quotas HTTP",
+  "d0c48c036ea14b08": [["name"], " · Désactivé"],
+  "c792e744936dbe1b": "Ajouter une source HTTP",
+  "4032a03ee5301037": "La connexion enregistrée et ses identifiants sont supprimés de cet environnement.",
   "1241bf9eab3df02d": "Désactivé",
   "79e145e56c0e7f4e": "Pendant 90 secondes après la dictée",
   "8bcb3673bd109703": "Toujours",
@@ -20186,6 +20227,7 @@
   "d588ba32a73e7116": "latex tex katex équations formules markdown",
   "11d55d2e33a6a8b3": "lignes longues blocs de code diffs aperçus de fichiers",
   "5201b8c26ff58c79": "raccourcis clavier touches commandes associations json",
+  "c7d523a8080278d1": "Fournisseurs d’utilisation",
   "55c6bf61eb9b363f": "Compacter les fils Claude inactifs",
   "ba742ef27be1950e": "Intervalle de vérification de l’état",
   "17705d2a5c2f4986": "actualiser disponibilité versions état d’authentification modèles sondes en arrière-plan secondes désactivé",

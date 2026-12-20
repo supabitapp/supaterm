@@ -1,3 +1,9 @@
+import {
+  nextPoolReset,
+  poolSources,
+  resolveThreadDetailsLimits,
+  resolveThreadHttpQuotas,
+} from "./ThreadDetailsUsage.logic";
 import { limitsNotice, formatDuration } from "@supaterm/shared/usageLimitsCopy";
 import { msg, useGT, useMessages } from "gt-react";
 import {
@@ -6,16 +12,18 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageWindow,
+  type UsageLimitSourceSnapshots,
 } from "@supaterm/contracts";
 import { ChevronDownIcon, TrendingUpIcon } from "@supaterm/icons";
 import {
-  collectProviderUsageLimits,
+  type LimitPoolWindow,
   type LimitPace,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@supaterm/shared/usageLimits";
+import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
 import { useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
@@ -54,6 +62,8 @@ type UsageTone = "error" | "warning" | null;
 export interface ThreadDetailsLimitsInput {
   readonly providerInstanceId: ProviderInstanceId | null;
   readonly providers: readonly ServerProvider[];
+  readonly sources: UsageLimitSourceSnapshots;
+  readonly model: string | null;
 }
 
 function limitTone(left: number, ahead: boolean): UsageTone {
@@ -92,6 +102,8 @@ export function ThreadDetailsLimits({
   environmentId,
   providerInstanceId,
   providers,
+  sources,
+  model,
 }: ThreadDetailsLimitsInput & { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const m = useMessages();
@@ -104,35 +116,26 @@ export function ThreadDetailsLimits({
   const limitsRef = useRef<HTMLDivElement>(null);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const report =
-    providerInstanceId !== null
-      ? collectProviderUsageLimits(providerInstanceId, providers, now)
-      : null;
+  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
+  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
-  // Only this instance's data: the report keeps one instance per login, and any other entry may be
-  // a different login or workspace, so fall back to the instance's own snapshot.
-  const limits =
-    report?.accounts.find((entry) => entry.instanceId === providerInstanceId)?.limits ??
-    provider?.usageLimits;
-  if (!limits) return null;
-
-  const notice = limitsNotice(limits, m);
-  const readings = notice
-    ? []
-    : limits.windows.map((window) => limitReading(window, now, showUsed));
-  const driver = provider?.driver;
-  // Only native Claude windows use seven_day to distinguish the general allowance.
-  const weeklyReadings = readings.filter(
-    ({ window }) =>
-      window.kind === "weekly" && (driver !== "claudeAgent" || window.id === "seven_day"),
+  if (!resolved && !quotas.length) return null;
+  const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
+  const notice = limits && limitsNotice(limits, m);
+  const windows =
+    resolved?.kind === "pool" ? resolved.windows : notice ? [] : (limits?.windows ?? []);
+  const rows = [
+    ...windows.map((window) => ({
+      key: JSON.stringify([window.kind, window.id]),
+      window,
+      accountLabel: undefined,
+      driver: "members" in window ? window.members[0]?.account.driver : provider?.driver,
+    })),
+    ...quotas.map((quota) => ({ ...quota, driver: provider?.driver })),
+  ];
+  const groups = groupBy(rows, ({ driver, accountLabel }) =>
+    accountLabel === undefined ? (driver ?? "") : JSON.stringify([driver, accountLabel]),
   );
-  const [weekly] = weeklyReadings;
-  const summary = weekly ? [weekly] : readings.length > 3 ? readings.slice(0, 2) : readings;
-  const overflow = (weekly ? weeklyReadings : readings).length - summary.length;
-  const groupKey = driver ?? "";
-  const label =
-    provider?.displayName?.trim() ||
-    (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
 
   return (
     <ThreadDetailsSection
@@ -140,98 +143,152 @@ export function ThreadDetailsLimits({
       title={gt({ context: "thread details section heading" })`Usage`}
       showHeading={false}
       data-thread-details-compact-rows={
-        limits.needsUsageAccess || readings.length === 0 ? true : undefined
+        limits?.needsUsageAccess || rows.length === 0 ? true : undefined
       }
     >
       <div
         ref={limitsRef}
         className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 gap-y-1 text-xs"
       >
-        {limits.needsUsageAccess && providerInstanceId !== null ? (
+        {limits?.needsUsageAccess && providerInstanceId !== null ? (
           <UsageAccessRow
             environmentId={environmentId}
             instanceId={providerInstanceId}
             providers={providers}
           />
-        ) : notice ? (
+        ) : notice && !quotas.length ? (
           <UsageStatusRow
             label={gt({ context: "usage limits row label" })`Limits`}
             value={gt`Unavailable`}
             description={notice}
           />
-        ) : readings.length > 0 ? (
-          <Collapsible
-            open={!(collapsed[groupKey] ?? Boolean(weekly))}
-            onOpenChange={(open) => setCollapsed((current) => ({ ...current, [groupKey]: !open }))}
-            className="col-span-3 min-w-0"
-          >
-            <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
-              {driver ? (
-                <ProviderInstanceIcon
-                  driverKind={driver}
-                  displayName={label}
-                  iconClassName="size-4"
-                />
-              ) : null}
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="truncate">{label}</span>
-                {weekly ? (
-                  <span className="truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:hidden">
-                    {weekly.window.label}
-                  </span>
+        ) : null}
+        {Object.entries(groups).map(([groupKey, group]) => {
+          const { driver, accountLabel, window: first } = group[0];
+          const label =
+            (driver === provider?.driver &&
+              !("members" in first) &&
+              provider?.displayName?.trim()) ||
+            (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
+          const readings = group.map(({ key, window }) => ({
+            key,
+            reading:
+              "members" in window
+                ? poolReading(window, now, showUsed)
+                : limitReading(window, now, showUsed),
+          }));
+          const weeklyReadings = readings.filter(
+            ({ reading: { window } }) =>
+              window.kind === "weekly" &&
+              (accountLabel !== undefined || driver !== "claudeAgent" || window.id === "seven_day"),
+          );
+          const weekly = weeklyReadings[0]?.reading;
+          const summary = weekly
+            ? weeklyReadings.slice(0, 1)
+            : readings.length > 3
+              ? readings.slice(0, 2)
+              : readings;
+          const overflow = (weekly ? weeklyReadings : readings).length - summary.length;
+          return (
+            <Collapsible
+              key={groupKey}
+              open={!(collapsed[groupKey] ?? Boolean(weekly))}
+              onOpenChange={(open) =>
+                setCollapsed((current) => ({ ...current, [groupKey]: !open }))
+              }
+              className="col-span-3 min-w-0"
+            >
+              <CollapsibleTrigger render={<ThreadDetailsControl />} className="group/limits">
+                {driver ? (
+                  <ProviderInstanceIcon
+                    driverKind={driver}
+                    displayName={label}
+                    iconClassName="size-4"
+                  />
                 ) : null}
-              </span>
-              <span className="ms-auto flex shrink-0 items-center gap-2">
-                <span
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="truncate">{label}</span>
+                  {accountLabel ? (
+                    <span className="truncate text-xs font-normal text-muted-foreground">
+                      {accountLabel}
+                    </span>
+                  ) : null}
+                  {weekly ? (
+                    <span className="truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:hidden">
+                      {weekly.window.label}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="ms-auto flex shrink-0 items-center gap-2">
+                  <span
+                    className={cn(
+                      "flex items-center text-xs tabular-nums group-aria-expanded/limits:hidden",
+                      weekly ? "gap-1.5" : "gap-3",
+                    )}
+                  >
+                    {summary.map(({ key, reading: { window, displayed, tone } }) => (
+                      <span key={key} className={limitValueColor(tone)}>
+                        {weekly ? null : <span className="sr-only">{window.label} </span>}
+                        {displayed}%
+                      </span>
+                    ))}
+                    {overflow > 0 ? (
+                      <span className="text-muted-foreground">+{overflow}</span>
+                    ) : null}
+                  </span>
+                  <span className="sr-only group-aria-expanded/limits:hidden">
+                    {showUsed
+                      ? gt({ context: "consumed usage" })`Used`
+                      : gt({ context: "remaining usage" })`Left`}
+                  </span>
+                  <ChevronDownIcon
+                    aria-hidden
+                    className={cn(
+                      THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+                      "-rotate-90 transition-transform group-aria-expanded/limits:rotate-0 motion-reduce:transition-none rtl:group-aria-[expanded=false]/limits:rotate-90",
+                    )}
+                  />
+                </span>
+              </CollapsibleTrigger>
+              <CollapsiblePanel>
+                <div
                   className={cn(
-                    "flex items-center text-xs tabular-nums group-aria-expanded/limits:hidden",
-                    weekly ? "gap-1.5" : "gap-3",
+                    "flex flex-wrap gap-x-3 gap-y-1 pt-0.5",
+                    THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
                   )}
                 >
-                  {summary.map(({ window, displayed, tone }) => (
-                    <span key={window.id} className={limitValueColor(tone)}>
-                      {weekly ? null : <span className="sr-only">{window.label} </span>}
-                      {displayed}%
-                    </span>
+                  {readings.map(({ key, reading }) => (
+                    <LimitRow
+                      key={key}
+                      anchor={limitsRef}
+                      reading={reading}
+                      now={now}
+                      showUsed={showUsed}
+                    />
                   ))}
-                  {overflow > 0 ? <span className="text-muted-foreground">+{overflow}</span> : null}
-                </span>
-                <span className="sr-only group-aria-expanded/limits:hidden">
-                  {showUsed
-                    ? gt({ context: "consumed usage" })`Used`
-                    : gt({ context: "remaining usage" })`Left`}
-                </span>
-                <ChevronDownIcon
-                  aria-hidden
-                  className={cn(
-                    THREAD_DETAILS_PANEL_CHEVRON_CLASS,
-                    "-rotate-90 transition-transform group-aria-expanded/limits:rotate-0 motion-reduce:transition-none rtl:group-aria-[expanded=false]/limits:rotate-90",
-                  )}
-                />
-              </span>
-            </CollapsibleTrigger>
-            <CollapsiblePanel>
-              <div
-                className={cn(
-                  "flex flex-wrap gap-x-3 gap-y-1 pt-0.5",
-                  THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
-                )}
-              >
-                {readings.map((reading) => (
-                  <LimitRow
-                    key={reading.window.id}
-                    anchor={limitsRef}
-                    reading={reading}
-                    now={now}
-                    showUsed={showUsed}
-                  />
-                ))}
-              </div>
-            </CollapsiblePanel>
-          </Collapsible>
-        ) : null}
+                </div>
+              </CollapsiblePanel>
+            </Collapsible>
+          );
+        })}
       </div>
     </ThreadDetailsSection>
+  );
+}
+
+function poolReading(pool: LimitPoolWindow, now: number, showUsed: boolean) {
+  const reset = nextPoolReset(pool, now);
+  const { hubs } = poolSources(pool);
+  return limitReading(
+    {
+      id: pool.id,
+      label: [...hubs, pool.label].join(" · "),
+      kind: pool.kind,
+      usedPercent: pool.usedPercent,
+      ...(reset ? { resetsAt: new Date(reset.at).toISOString() } : {}),
+    },
+    now,
+    showUsed,
   );
 }
 

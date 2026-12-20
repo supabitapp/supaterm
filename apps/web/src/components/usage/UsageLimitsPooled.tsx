@@ -1,15 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   CHATGPT_USAGE_URL,
+  collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  remainingPercent,
+  usageLimitDisplayPercent,
 } from "@supaterm/shared/usageLimits";
-import { collectExternalUsageLinks, collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
+import {
+  collectExternalUsageLinks,
+  collectLimitNotices,
+  formatResetsIn,
+} from "@supaterm/shared/usageLimitsCopy";
 import { ExternalLinkIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
 import { environmentPresentations } from "../../state/presentation";
 import { ensureLocalApi } from "../../localApi";
+import { useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
@@ -52,12 +60,18 @@ export function UsageLimitsSection({
 }) {
   const now = Math.max(refreshedAt, useNowMinuteMs());
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
 
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const quotaSources = collectHttpQuotaSources(presentations);
   const externalLinks = collectExternalUsageLinks(presentations, m);
-  const hasBalances = pools.length > 0;
+  const hasBalances =
+    pools.length > 0 ||
+    quotaSources.some((source) =>
+      source.quotaAccounts?.some((account) => account.windows.length > 0),
+    );
   const prompts = hasBalances ? [] : accessPrompts;
   const notices = collectLimitNotices(presentations, m, prompts);
   return (
@@ -69,6 +83,34 @@ export function UsageLimitsSection({
           now={now}
           showMachine={presentations.size > 1}
         />
+      ))}
+      {quotaSources.map((source) => (
+        <section key={source.key} className="space-y-2">
+          <h2 className="text-base font-semibold">{source.label}</h2>
+          {source.quotaAccounts?.map((account) => (
+            <div key={account.id} className="space-y-1 border-t border-border/70 py-3">
+              <h3 className="text-sm font-medium">{account.label}</h3>
+              {account.windows.map((window) => {
+                const remaining = remainingPercent(window);
+                const reset = formatResetsIn(window, now, m);
+                return (
+                  <div
+                    key={window.id}
+                    className="flex justify-between gap-3 text-sm text-muted-foreground"
+                  >
+                    <span>{window.label}</span>
+                    <span>
+                      {showUsed
+                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                        : gt`${{ remaining }}% left`}
+                      {reset ? ` · ${reset}` : ""}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </section>
       ))}
       {externalLinks.map((link) => (
         <section

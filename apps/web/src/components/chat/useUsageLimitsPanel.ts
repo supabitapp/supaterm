@@ -1,6 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import type { EnvironmentId, ProviderInstanceId, ServerProvider } from "@supaterm/contracts";
+import { msg, useMessages } from "gt-react";
+
+import type {
+  EnvironmentId,
+  ProviderInstanceId,
+  ServerProvider,
+  UsageLimitSourceSnapshots,
+} from "@supaterm/contracts";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@supaterm/shared/usageLimits";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -8,7 +15,6 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { serverEnvironment } from "../../state/server";
 import { toastManager } from "../ui/toast";
 import { usageLimitsBannerItem } from "./ComposerUsageLimits";
-import { msg, useMessages } from "gt-react";
 
 const noLiveProvidersAtom = Atom.make<ReadonlyArray<ServerProvider> | null>(null);
 
@@ -23,8 +29,10 @@ export function useUsageLimitsPanel(input: {
   readonly threadKey: string;
   readonly panelKey: string | null;
   readonly providerInstanceId: ProviderInstanceId | null;
+  readonly model: string | null;
   readonly providerDriver: ServerProvider["driver"] | null;
   readonly providers: readonly ServerProvider[];
+  readonly sources: UsageLimitSourceSnapshots;
 }) {
   const messages = useMessages();
   const {
@@ -33,8 +41,10 @@ export function useUsageLimitsPanel(input: {
     threadKey,
     panelKey,
     providerInstanceId,
+    model,
     providerDriver,
     providers,
+    sources,
   } = input;
   const [panel, setPanel] = useState<{
     readonly key: string;
@@ -60,7 +70,13 @@ export function useUsageLimitsPanel(input: {
     ) ?? providers;
   const report =
     activePanel !== null && providerInstanceId !== null
-      ? collectProviderUsageLimits(providerInstanceId, liveProviders, activePanel.now)
+      ? collectProviderUsageLimits(
+          providerInstanceId,
+          liveProviders,
+          sources,
+          activePanel.now,
+          model,
+        )
       : null;
   const banner =
     report !== null && activePanel !== null
@@ -73,9 +89,15 @@ export function useUsageLimitsPanel(input: {
           messages,
         )
       : null;
-  // Supaterm owns /usage-limits only where Limits has data for the selected provider;
-  // elsewhere the name stays the provider's own and is sent through untouched.
-  const offered = providerDriver !== null && hasProviderUsageLimits(providerDriver, providers);
+  const offered =
+    providerDriver !== null &&
+    hasProviderUsageLimits(
+      providerDriver,
+      providers,
+      sources,
+      providerInstanceId ?? undefined,
+      model,
+    );
 
   // Answered locally from the last Limits snapshot; the agent never sees it.
   const open = useStableCallback(() => {
@@ -84,7 +106,7 @@ export function useUsageLimitsPanel(input: {
       (liveProvidersAtom === null ? null : appAtomRegistry.get(liveProvidersAtom)) ?? providers;
     const nextReport =
       providerInstanceId !== null && panelKey !== null
-        ? collectProviderUsageLimits(providerInstanceId, live, now)
+        ? collectProviderUsageLimits(providerInstanceId, live, sources, now, model)
         : null;
     if (nextReport && panelKey !== null) {
       setPanel({ key: panelKey, threadKey, now });

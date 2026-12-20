@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { DeviceHostId, SecretProviderId } from "@supaterm/contracts";
+import { DeviceHostId, SecretProviderId, UsageLimitSourceId } from "@supaterm/contracts";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 
@@ -122,6 +122,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
         maxLeaseMinutes: 60,
       },
     ];
+    cache.set("hub#token", "stale");
     cache.set("expo#token", "stale");
     cache.set("simlock#token", "stale");
     assert.deepEqual((yield* read()).bitbucket, {
@@ -133,11 +134,20 @@ it.effect("reads a collected reference again once it is invalidated", () =>
       resolver,
       Effect.succeed({
         sourceControlHosts: hosts,
+        usageLimitSources: {
+          [UsageLimitSourceId.make("hub")]: {
+            kind: "cliproxy",
+            url: "https://hub.test",
+            enabled: true,
+            managementKey: source("hub#token"),
+          },
+        },
         easDeviceHosts,
         simlockDeviceHosts,
         cloudSpeechCredentials: { openai: "", xai: "", openrouter: "", elevenlabs: "" },
       }),
     );
+    assert.isFalse(cache.has("hub#token"));
     assert.isFalse(cache.has("expo#token"));
     assert.isFalse(cache.has("simlock#token"));
     assert.deepEqual((yield* read()).bitbucket, {

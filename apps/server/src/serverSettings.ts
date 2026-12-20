@@ -17,6 +17,7 @@ import {
   type ServerSettingsPatch,
   isSecretReference,
   type SecretReference,
+  type UsageLimitSourceId,
 } from "@supaterm/contracts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -167,7 +168,7 @@ const normalizeServerSettings = (
 
 export function redactServerSettingsForClient(
   settings: ServerSettings,
-  client: { readonly secretReferences: boolean },
+  client: { readonly secretReferences: boolean; readonly httpUsageLimitSources?: boolean },
 ): ServerSettings {
   const redacted = mapSettingsSecrets(settings, (secret) =>
     secret.sensitive
@@ -191,6 +192,11 @@ export function redactServerSettingsForClient(
     ...shaped,
     observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
+    usageLimitSources: Object.fromEntries(
+      Object.entries(shaped.usageLimitSources)
+        .filter(([, source]) => client.httpUsageLimitSources || source.kind === "cliproxy")
+        .map(([id, source]) => [id, { ...source, url: publicQuotaUrl(source.url) }]),
+    ),
   });
 }
 
@@ -203,13 +209,27 @@ const mapObservabilityUrls = (
   otlpLogsUrl: f(observability.otlpLogsUrl, "otlpLogsUrl"),
 });
 
-/** A client shown a saved OTLP URL redacted can send that form back; it keeps the saved URL. */
-function withEchoedObservabilityUrls(
-  current: ServerSettings,
-  next: ServerSettings,
-): ServerSettings {
+function publicQuotaUrl(value: string): string {
+  const url = URL.parse(value);
+  if (!url || !/^https?:$/.test(url.protocol)) return SECRET_REDACTED;
+  if (!url.username && !url.password && !url.search && !url.hash) return value;
+  return `${url.origin}${url.pathname}?${SECRET_REDACTED}`;
+}
+
+function withEchoedUrls(current: ServerSettings, next: ServerSettings): ServerSettings {
   return {
     ...next,
+    usageLimitSources: Object.fromEntries(
+      Object.entries(next.usageLimitSources).map(([id, source]) => {
+        const saved = current.usageLimitSources[id as UsageLimitSourceId];
+        return [
+          id,
+          saved && saved.kind === source.kind && source.url === publicQuotaUrl(saved.url)
+            ? { ...source, url: saved.url }
+            : source,
+        ];
+      }),
+    ),
     observability: mapObservabilityUrls(next.observability, (url, key) => {
       const saved = current.observability[key];
       return url !== saved && url === redactConfiguredUrl(saved) ? saved : url;
@@ -1305,10 +1325,7 @@ const make = Effect.gen(function* () {
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withoutRedirectedSecrets(
           current,
-          withEchoedObservabilityUrls(
-            current,
-            withEchoedSecretReferences(current, yield* update(current)),
-          ),
+          withEchoedUrls(current, withEchoedSecretReferences(current, yield* update(current))),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);

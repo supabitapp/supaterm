@@ -6,6 +6,7 @@ import {
   isSecretReference,
   secretReferencesInSettings,
   type ServerSettings,
+  UsageLimitSourceConfig,
 } from "@supaterm/contracts";
 import { getProviderClient } from "@supaterm/client-runtime/provider-clients";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
@@ -19,6 +20,7 @@ type SecretUseSettings = Pick<
   ServerSettings,
   | "providerInstances"
   | "sourceControlHosts"
+  | "usageLimitSources"
   | "easDeviceHosts"
   | "simlockDeviceHosts"
   | "cloudSpeechCredentials"
@@ -84,6 +86,14 @@ export function secretProviderUses(
             settings.sourceControlHosts[definition.kind],
           )
         : [],
+    ),
+    ...Object.entries(settings.usageLimitSources).flatMap(([id, source]) =>
+      uses(
+        { settingsSchema: UsageLimitSourceConfig },
+        `usage-limit:${id}`,
+        source.label ?? source.url,
+        source,
+      ),
     ),
     ...settings.easDeviceHosts.flatMap((host) =>
       uses({ settingsSchema: EasDeviceHostConfig }, `eas:${host.id}`, host.label, host),

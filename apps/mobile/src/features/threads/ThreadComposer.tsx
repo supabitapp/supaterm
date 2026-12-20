@@ -460,7 +460,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const usageLimitsOffered =
     queuedEdit === null &&
     selectedProviderStatus !== null &&
-    hasProviderUsageLimits(selectedProviderStatus.driver, props.serverConfig?.providers ?? []);
+    hasProviderUsageLimits(
+      selectedProviderStatus.driver,
+      props.serverConfig?.providers ?? [],
+      props.serverConfig?.usageLimitSources ?? [],
+      selectedProviderStatus.instanceId,
+      currentModelSelection.model,
+    );
   const handlesFork = queuedEdit === null && props.handlesFork === true;
   const draftRunsLocally = composerRunsDraftLocally({
     text: draftMessage,
@@ -492,7 +498,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     const report = collectProviderUsageLimits(
       currentModelSelection.instanceId,
       props.serverConfig?.providers ?? [],
+      props.serverConfig?.usageLimitSources ?? [],
       Date.now(),
+      currentModelSelection.model,
     );
     onShowUsageLimits(report);
     if (!report) {

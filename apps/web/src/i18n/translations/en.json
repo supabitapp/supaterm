@@ -5571,6 +5571,13 @@
   "8d4299c18369f2e4": "This account has no subscription limits.",
   "b44af9ec1c794684": "Could not read limits.",
   "7f885e0e9626b3d2": "No limits reported.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    ": No Codex, Claude, or Grok accounts. Skipped ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], ": No accounts reported."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],
@@ -15201,6 +15208,34 @@
   "dc87902396b8ade4": "Letters, digits, '-', or '_'.",
   "251dfec07b7c3612": "This driver has no required configuration. You can add the instance now.",
   "08fe32f007e788f1": "Configure manually",
+  "bc6f486ec0d07be1": "Bearer token (optional)",
+  "31effb8eda96d61c": "Management key",
+  "3c5d56cf95f2d856": "Defaults to the hub's host name",
+  "0c026221dcd2820b": "Add an HTTP quota source",
+  "e3548407052e9e12": "Add a CLIProxyAPI hub",
+  "cedbce06121a1d2f": [
+    "Read quotas from an endpoint on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "f371e2fcc7fad6bc": [
+    "Show the quota of every Codex, Claude, and Grok account the hub pools, next to the providers on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". The key stays on that server."
+  ],
+  "2324770ba91371ac": "Endpoint URL",
+  "556a695b117565ac": "Hub URL",
+  "e4e5b75bba51396c": "Bearer token (optional)",
+  "e62cedcbcdbafc75": "Management key",
+  "f1b3d0634ec035cb": "Label (optional)",
+  "b35256ca61016104": "Add source",
+  "52814dd6f7d0a15c": "Add hub",
   "fa19d6dfe885a810": "Comfortable",
   "82489df317cb56f7": "Wide",
   "238e97d628be7d44": "Full",
@@ -19411,6 +19446,11 @@
   "25c5ee52d95f035c": "If Supaterm does not reopen after it restarts, open it again.",
   "af1ffbe630449b72": ["Switch to ", ["label"]],
   "ae7eee58cd5505bf": ["This app cannot switch: ", ["reason"], "."],
+  "72c93eccca3a0af2": "No usage sources configured.",
+  "2a942f0bc16dcc63": "HTTP quota source",
+  "d0c48c036ea14b08": [["name"], " · Disabled"],
+  "c792e744936dbe1b": "Add HTTP source",
+  "4032a03ee5301037": "The saved connection and its credentials are removed from this environment.",
   "1241bf9eab3df02d": "Off",
   "79e145e56c0e7f4e": "For 90 seconds after dictating",
   "8bcb3673bd109703": "Always",
@@ -19888,6 +19928,7 @@
   "d588ba32a73e7116": "latex tex katex equations formulas markdown",
   "11d55d2e33a6a8b3": "long lines code blocks diffs file previews",
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
+  "c7d523a8080278d1": "Usage providers",
   "55c6bf61eb9b363f": "Compact idle Claude threads",
   "ba742ef27be1950e": "Health check interval",
   "17705d2a5c2f4986": "refresh availability versions auth state models background probes seconds off",

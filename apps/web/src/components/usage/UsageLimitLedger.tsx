@@ -167,7 +167,9 @@ function AccountName({
           {gt`Latest from ${{ machine: ledgerSourceLabel(readings[0]!.label) }}`}
         </span>
       ) : showMachine ? (
-        <span>{ledgerSourceLabel(account.environments[0]?.label ?? "")}</span>
+        <span>
+          {ledgerSourceLabel(account.environments[0]?.label ?? account.sourceLabel ?? "")}
+        </span>
       ) : null}
     </div>
   );
@@ -264,7 +266,7 @@ export function UsageLimitLedger({
               ))}
               {credits && (
                 <div role="cell" className="min-w-0 text-xs text-muted-foreground empty:hidden">
-                  {banked?.availableCount ? (
+                  {banked?.availableCount && account.redeem ? (
                     <>
                       <span className="@2xl/ledger:hidden">{gt`Reset credits`}</span>
                       <ResetCredits
@@ -276,6 +278,10 @@ export function UsageLimitLedger({
                         now={now}
                       />
                     </>
+                  ) : banked?.availableCount ? (
+                    <span>
+                      {gt`Reset credits`} · {banked.availableCount}
+                    </span>
                   ) : null}
                 </div>
               )}

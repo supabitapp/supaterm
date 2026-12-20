@@ -99,6 +99,7 @@ import { usePendingThreadRequestsWithTimerPause } from "./chat/usePendingThreadR
 import { isScratchProject } from "@supaterm/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@supaterm/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
+import type { UsageLimitSourceSnapshots } from "@supaterm/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
@@ -502,6 +503,7 @@ const PANE_NAVIGATION_COMMANDS = {
 
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
+const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
 import { useLocale, useMessages, useGT, plural, part as gtPart, msg } from "gt-react";
 
@@ -1751,6 +1753,12 @@ export default function ChatView(props: ChatViewProps) {
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
+  const activeUsageModel =
+    [
+      composerModelSelectionApplies ? composerSelectedModelSelection : null,
+      composerThreadModelSelection,
+    ].find((selection) => selection?.instanceId === activeProviderInstanceId)?.model ?? null;
+
   const conversationProviderStatus =
     providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
     activeProviderStatus;
@@ -1836,6 +1844,7 @@ export default function ChatView(props: ChatViewProps) {
       : [
           routeThreadKey,
           activeProviderInstanceId,
+          activeUsageModel,
           activeThread?.latestRun?.runId ?? "",
           activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? "",
         ].join(":");
@@ -1850,8 +1859,10 @@ export default function ChatView(props: ChatViewProps) {
     threadKey: routeThreadKey,
     panelKey: usageLimitsKey,
     providerInstanceId: activeProviderInstanceId,
+    model: activeUsageModel,
     providerDriver: activeProviderStatus?.driver ?? null,
     providers: providerStatuses,
+    sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
   });
   // Updating a queued message saves `/usage-limits` as its text.
   const usageLimitsOffered =
@@ -4880,6 +4891,8 @@ export default function ChatView(props: ChatViewProps) {
                     onForkFromRun={onForkFromRunStable}
                     taskList={detailsTaskList}
                     usage={{
+                      model: activeUsageModel,
+                      sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                       providerInstanceId: activeProviderInstanceId,
                       providers: providerStatuses,
                     }}

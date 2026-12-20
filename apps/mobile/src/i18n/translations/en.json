@@ -5645,6 +5645,13 @@
   "8d4299c18369f2e4": "This account has no subscription limits.",
   "b44af9ec1c794684": "Could not read limits.",
   "7f885e0e9626b3d2": "No limits reported.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    ": No Codex, Claude, or Grok accounts. Skipped ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], ": No accounts reported."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],
@@ -11940,6 +11947,7 @@
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "fb2fe827fc0ce688": "Signed in",
+  "689e6589f69aad05": "Source",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,

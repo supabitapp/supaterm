@@ -5746,6 +5746,13 @@
   "8d4299c18369f2e4": "Ce compte n’a pas de limites d’abonnement.",
   "b44af9ec1c794684": "Impossible de lire les limites.",
   "7f885e0e9626b3d2": "Aucune limite signalée.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    " : aucun compte Codex, Claude ou Grok. Ignorés : ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], " : aucun compte signalé."],
   "b8b564f4038a8c82": [["days"], " j ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restants · expire dans ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restants"],
@@ -12115,6 +12122,7 @@
   "d0fa717d49d42313": "Masquer l’e-mail du compte",
   "9028c87074e02483": "Afficher l’e-mail du compte",
   "fb2fe827fc0ce688": "Connecté",
+  "689e6589f69aad05": "Source",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,

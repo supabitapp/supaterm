@@ -110,6 +110,7 @@ import * as SourceControlProviderRegistry from "../src/sourceControl/SourceContr
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGeneration from "../src/textGeneration/TextGeneration.ts";
+import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
 import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
 import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval.ts";
 import * as VcsDriverRegistry from "../src/vcs/VcsDriverRegistry.ts";
@@ -367,6 +368,18 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
         markHttpListening: Effect.void,
         enqueueCommand: Effect.fn("wireBench.ServerRuntimeStartup.enqueueCommand")(
           (effect) => effect,
+        ),
+      }),
+    ),
+    Layer.succeed(
+      UsageLimitSources.UsageLimitSources,
+      UsageLimitSources.UsageLimitSources.of({
+        current: Effect.succeed([]),
+        streamChanges: Stream.make([]),
+        refresh: Effect.void,
+        refreshHubs: Effect.fn("wireBench.UsageLimitSources.refreshHubs")(() => Effect.void),
+        consumeResetCredit: Effect.fn("wireBench.UsageLimitSources.consumeResetCredit")(() =>
+          Effect.succeed({ outcome: "noCredit" as const }),
         ),
       }),
     ),
