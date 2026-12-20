@@ -19,6 +19,7 @@ import {
   CloudSpeechModelId,
   CLOUD_SPEECH_LABELS,
   CLOUD_SPEECH_PROVIDER_NAMES,
+  isManagedSettingPath,
   isSecretReference,
   type CloudSpeechModel,
   type CloudSpeechProvider,
@@ -178,7 +179,9 @@ export function CloudVoiceConfiguration({
   const formId = useId();
   const prepared = Option.getOrNull(usePreparedConnection(id));
   const canUse = useEnvironmentScope(id, AuthOrchestrationOperateScope);
-  const canManage = useEnvironmentScope(id, AuthSettingsWriteScope);
+  const canManage =
+    useEnvironmentScope(id, AuthSettingsWriteScope) &&
+    !isManagedSettingPath(environment.serverConfig?.managedPolicy, "cloudSpeechCredentials");
   const canUseReferences = useEnvironmentScope(id, AuthProvidersManageScope);
   const [presence, refresh] = useCloudRead(canUse ? prepared : null, getCloudSpeechKeys);
   const [models, refreshModels] = useCloudRead(

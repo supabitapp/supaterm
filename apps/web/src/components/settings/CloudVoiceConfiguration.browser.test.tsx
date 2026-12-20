@@ -171,6 +171,9 @@ it.each(["Grok Voice Transcribe", "ElevenLabs"])(
           .getByRole("button", { name: `Use ${provider}` })
           .click();
         await expect.element(destination).toHaveTextContent(`${provider} via Laptop`);
+        const silence = screen.getByRole("switch", { name: "Skip silence" });
+        if (provider === "ElevenLabs") await expect.element(silence).not.toBeInTheDocument();
+        else await expect.element(silence).toBeVisible();
         await destination.click();
         await page.getByRole("option", { name: "Off", exact: true }).click();
         await expect.element(destination).toHaveTextContent("Off");

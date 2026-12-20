@@ -16,6 +16,7 @@ import {
   CloudSpeechApiKey,
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   CloudSpeechModelId,
+  isManagedSettingPath,
   isSecretReference,
   type CloudSpeechModel,
   type SecretProviderId,
@@ -191,7 +192,9 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
   const connection = useAtomValue(cloudVoiceConnectionAtom(id));
   const keys = useAtomValue(cloudVoiceKeysAtom(id));
   const reload = useAtomRefresh(cloudVoiceKeysAtom(id));
-  const canManage = useEnvironmentScope(id, AuthSettingsWriteScope);
+  const canManage =
+    useEnvironmentScope(id, AuthSettingsWriteScope) &&
+    !isManagedSettingPath(environment.serverConfig?.managedPolicy, "cloudSpeechCredentials");
   const canUseReferences = useEnvironmentScope(id, AuthProvidersManageScope);
   const [editing, setEditing] = useState<{
     provider: CloudSpeechProvider;

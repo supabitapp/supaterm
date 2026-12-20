@@ -103,7 +103,6 @@ const baseDependencies = Layer.mergeAll(
     Layer.provide(NodeCrypto.layer),
   ),
   ProviderRegistry.layerEmpty,
-  ServerSettings.ServerSettingsService.layerTest(),
   Layer.succeed(
     TextGeneration.TextGeneration,
     TextGeneration.TextGeneration.of({
@@ -119,6 +118,7 @@ const baseDependencies = Layer.mergeAll(
 
 const makeVoiceRoutes = (options: {
   readonly auth: Layer.Layer<EnvironmentAuthenticatedAuth>;
+  readonly lockedSettings?: ReadonlyArray<string>;
   readonly cloud?: Partial<CloudSpeech.CloudSpeech["Service"]>;
   readonly speech?: Partial<SpeechService.SpeechService["Service"]>;
   readonly speechLayer?: Layer.Layer<SpeechService.SpeechService>;
@@ -134,8 +134,45 @@ const makeVoiceRoutes = (options: {
     ),
     Layer.provide(options.speechLayer ?? makeSpeechService(options.speech)),
     Layer.provide(options.auth),
+    Layer.provide(
+      ServerSettings.ServerSettingsService.layerTest(
+        {},
+        options.lockedSettings && {
+          organization: "Example Corp",
+          lockedSettings: options.lockedSettings,
+        },
+      ),
+    ),
     Layer.provide(baseDependencies),
   );
+
+effectIt.effect("refuses OpenRouter authorization before creating a key under managed policy", () =>
+  Effect.gen(function* () {
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      makeVoiceRoutes({
+        auth: principal(AuthSettingsWriteScope),
+        lockedSettings: ["cloudSpeechCredentials"],
+      }).pipe(Layer.provide(HttpServer.layerServices), Layer.provide(NodeServices.layer)),
+      { disableLogger: true },
+    );
+    yield* Effect.addFinalizer(() => Effect.promise(dispose));
+    const context = yield* Layer.build(NodeServices.layer);
+    const response = yield* Effect.promise(() =>
+      handler(
+        new Request("http://localhost/api/voice/cloud/openrouter/sign-in", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ callbackUrl: null }),
+        }),
+        context,
+      ),
+    );
+    expect(response.status).toBe(403);
+    expect(yield* Effect.promise(() => response.json())).toMatchObject({
+      reason: "managed_policy_refused",
+    });
+  }).pipe(Effect.scoped),
+);
 
 effectIt.live("transcribes chunked audio longer than five minutes", () =>
   Effect.gen(function* () {

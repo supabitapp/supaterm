@@ -21,6 +21,7 @@ import {
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   CLOUD_SPEECH_LABELS,
+  isManagedSettingPath,
   CloudSpeechProvider,
   DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
   type EnvironmentId,
@@ -1434,7 +1435,7 @@ export function VoiceSettingsPanel() {
   const appleSpeechLabel = appleSpeechAvailable
     ? APPLE_SPEECH_LABEL
     : gt`Apple Speech (unavailable)`;
-  const canManageKey = useEnvironmentScope(destination.environmentId, AuthSettingsWriteScope);
+  const canWriteSettings = useEnvironmentScope(destination.environmentId, AuthSettingsWriteScope);
   const [pendingCloud, setPendingCloud] = useState<{
     provider: CloudSpeechProvider;
     environmentId: EnvironmentId;
@@ -1511,6 +1512,9 @@ export function VoiceSettingsPanel() {
   const chosenEnvironment = environments.find(
     (environment) => environment.environmentId === destination.environmentId,
   );
+  const canManageKey =
+    canWriteSettings &&
+    !isManagedSettingPath(chosenEnvironment?.serverConfig?.managedPolicy, "cloudSpeechCredentials");
   const chosenUnsupported =
     !destination.cloudProvider &&
     chosenEnvironment?.serverConfig != null &&
@@ -1524,7 +1528,8 @@ export function VoiceSettingsPanel() {
         (model.languages?.length ?? 0) > 1 ||
         settings.speechLanguage !== "auto")),
   );
-  const silenceFilteringAvailable = !destination.device && destination.cloudProvider !== "openai";
+  const silenceFilteringAvailable =
+    !destination.device && (!destination.cloudProvider || destination.cloudProvider === "xai");
   const fillerRemovalAvailable = !destination.device;
   const [confirmingCleanup, setConfirmingCleanup] = useState(false);
 

@@ -8,6 +8,7 @@ import {
   EnvironmentHttpApi,
   type EnvironmentSpeechModels,
   EnvironmentVoiceBodyLimit,
+  isManagedSettingPath,
   requiredScopesForServerSettingsPatch,
   TextGenerationError,
 } from "@supaterm/contracts";
@@ -25,8 +26,10 @@ import {
   annotateEnvironmentRequest,
   failEnvironmentInternal,
   failEnvironmentInvalidRequest,
+  failEnvironmentOperationForbidden,
   requireEnvironmentScope,
 } from "../auth/http.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import * as SpeechPostProcessing from "./postProcessing.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
@@ -129,6 +132,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
     const speech = yield* SpeechService.SpeechService;
     const cloud = yield* CloudSpeech.CloudSpeech;
     const openRouter = yield* OpenRouterSignIn.OpenRouterSignIn;
+    const { managedPolicy } = yield* ServerSettingsService;
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const postProcessing = yield* SpeechPostProcessing.SpeechPostProcessing;
     const guard = Effect.fnUntraced(function* (
@@ -174,6 +178,8 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
             cloudSpeechCredentials: { openrouter: "key" },
           }))
             yield* requireEnvironmentScope(scope);
+          if (isManagedSettingPath(managedPolicy, "cloudSpeechCredentials.openrouter"))
+            return yield* failEnvironmentOperationForbidden("managed_policy_refused");
           const { callbackUrl } = args.payload;
           if (callbackUrl !== null && !isOpenRouterCallback(callbackUrl))
             return yield* failEnvironmentInvalidRequest("invalid_command");
