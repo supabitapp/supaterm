@@ -48,6 +48,13 @@ jobs:
           cache: false
       - name: Install workspace dependencies
         run: mise exec -- vp install --filter=@supaterm/marketing... --filter=@supaterm/web... --filter=supaterm... --filter=@supaterm/scripts...
+      # The docs app keeps its own lockfile outside the workspace.
+      - name: Build docs
+        background: true
+        working-directory: apps/docs
+        run: |
+          pnpm install --frozen-lockfile --ignore-workspace
+          pnpm exec blume build
       # The shared browser cache stays out: any branch can write it, and this job publishes.
       - name: Install Chromium system dependencies
         run: node scripts/node_modules/playwright-core/cli.js install-deps chromium
@@ -65,12 +72,7 @@ jobs:
           if-no-files-found: ignore
       - name: Build site
         run: vp run --filter @supaterm/marketing build
-      # The docs app keeps its own lockfile outside the workspace.
-      - name: Build docs
-        working-directory: apps/docs
-        run: |
-          pnpm install --frozen-lockfile --ignore-workspace
-          pnpm exec blume build
+      - wait-all:
       - name: Stage docs under /docs
         run: node apps/docs/scripts/stage.ts apps/marketing/dist
       - name: Stage site
