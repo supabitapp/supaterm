@@ -1439,8 +1439,10 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
+  const rightPanelSheetHidden = shouldUsePlanSidebarSheet && rightPanelOpen && !ownsPaneInput;
+  const rightPanelVisible = rightPanelOpen && !rightPanelSheetHidden;
   const rightPanelControlsInPanel =
-    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
+    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelVisible;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
   // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
   const renderedRightPanelState =
@@ -4056,9 +4058,10 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls =
     splitPaneId !== null ? (
       <div className="flex h-full items-center gap-1">
-        {rightPanelOpen ? <Separator orientation="vertical" className="h-4" /> : null}
+        {rightPanelVisible ? <Separator orientation="vertical" className="h-4" /> : null}
         <ChatPaneActions
           paneId={splitPaneId}
+          deferFocus={rightPanelSheetHidden}
           shortcuts={{ paneClosable: !activeRightPanelSurface }}
           panelMenu={<PanelMenuItems {...panelToggleControlProps} />}
           attention={
@@ -4151,7 +4154,7 @@ export default function ChatView(props: ChatViewProps) {
     maximized: rightPanelMaximized,
     keybindings,
     getShortcutContext: getShortcutContextStable,
-    layoutControls: rightPanelOpen ? (
+    layoutControls: rightPanelControlsInPanel ? (
       <TooltipProvider>
         <div className="relative mr-px flex items-center gap-1">
           <RightPanelMaximizeControl
@@ -4167,7 +4170,7 @@ export default function ChatView(props: ChatViewProps) {
       ? undefined
       : `supaterm:preview-panel-width:${activeThreadKey}`,
     // A sheet is modal, so in a split only the pane in use shows its own.
-    sheetOpen: rightPanelOpen && ownsPaneInput,
+    sheetOpen: rightPanelControlsInPanel,
     sheetContainer: paneScope?.element,
     sheetAnimationDurationMs: panelAnimationsActive ? panelAnimationDurationMs : 0,
     onClose: closePreviewPanelStable,
