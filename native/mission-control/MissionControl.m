@@ -5,6 +5,8 @@
 
 @interface SupatermMissionControlView : NSView
 @property(nonatomic, strong) CALayer *pulse;
+@property(nonatomic, strong) NSArray *frames;
+@property(nonatomic) CFTimeInterval duration;
 @property(nonatomic) int working;
 @property(nonatomic) int waiting;
 @property(nonatomic) BOOL hasApproval;
@@ -14,8 +16,6 @@
 
 static NSImage *artwork;
 static NSString *pulsePath;
-static NSArray *pulseFrames;
-static CFTimeInterval pulseDuration;
 static const CGFloat artworkPitch = 6;
 static __weak NSWindow *mainWindow;
 static SupatermMissionControlView *panel;
@@ -25,7 +25,8 @@ static const CGFloat minimumScale = 1.04;
 static int connection;
 static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
 
-static NSArray *loadPulse(NSString *path) {
+@implementation SupatermMissionControlView
+- (NSArray *)loadPulse:(NSString *)path {
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (!data) return nil;
     NSDictionary *pulse = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
@@ -54,11 +55,10 @@ static NSArray *loadPulse(NSString *path) {
         [frames addObject:CFBridgingRelease(CGBitmapContextCreateImage(ctx))];
     }
     CGContextRelease(ctx);
-    pulseDuration = [pulse[@"seconds"] doubleValue];
-    return frames.count && pulseDuration > 0 ? frames : nil;
+    self.duration = [pulse[@"seconds"] doubleValue];
+    return frames.count && self.duration > 0 ? frames : nil;
 }
 
-@implementation SupatermMissionControlView
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
 }
@@ -69,19 +69,31 @@ static NSArray *loadPulse(NSString *path) {
     if (animate == (self.pulse != nil)) return;
     [self.pulse removeFromSuperlayer];
     self.pulse = nil;
+    self.frames = nil;
     if (!animate) return;
-    if (!pulseFrames) pulseFrames = loadPulse(pulsePath);
-    if (!pulseFrames) return;
+    self.frames = [self loadPulse:pulsePath];
+    if (!self.frames) return;
     self.pulse = [CALayer layer];
     self.pulse.actions = @{@"contents": NSNull.null};
-    self.pulse.contents = pulseFrames.firstObject;
+    self.pulse.contents = self.frames.firstObject;
     [self.layer addSublayer:self.pulse];
     self.needsLayout = YES;
+}
+
+- (void)advancePulse {
+    if (!self.frames.count) return;
+    NSUInteger index = (NSUInteger)(CACurrentMediaTime() * self.frames.count / self.duration);
+    id frame = self.frames[index % self.frames.count];
+    if (self.pulse.contents != frame) self.pulse.contents = frame;
 }
 
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
     [self syncPulse];
+}
+
+- (BOOL)hasActivity {
+    return self.working || self.waiting;
 }
 
 - (CGFloat)gridPitch {
@@ -90,14 +102,14 @@ static NSArray *loadPulse(NSString *path) {
 
 - (NSPoint)boltCenter {
     CGFloat pitch = self.gridPitch;
-    if (!self.working && !self.waiting) {
+    if (!self.hasActivity) {
         return NSMakePoint(NSMidX(self.bounds), NSMidY(self.bounds) + 11 * pitch);
     }
     return NSMakePoint(NSMidX(self.bounds) - 44 * pitch, NSMidY(self.bounds));
 }
 
 - (CGFloat)artworkScale {
-    return self.gridPitch / artworkPitch * (self.working || self.waiting ? 0.91 : 0.74);
+    return self.gridPitch / artworkPitch * (self.hasActivity ? 0.91 : 0.74);
 }
 
 - (void)layout {
@@ -170,7 +182,7 @@ static void drawRow(int count, NSString *label, NSColor *color, CGFloat y) {
     CGContextSaveGState(ctx);
     CGContextTranslateCTM(ctx, NSMidX(self.bounds), NSMidY(self.bounds));
     CGContextScaleCTM(ctx, pitch, pitch);
-    if (self.working || self.waiting) {
+    if (self.hasActivity) {
         [[NSColor colorWithWhite:0.28 alpha:1] setFill];
         for (NSInteger x = -20; x < 60; x += 2) NSRectFill(NSMakeRect(x - 0.32, -0.32, 0.64, 0.64));
         NSColor *working = [NSColor colorWithSRGBRed:0.49 green:0.83 blue:0.99 alpha:1];
@@ -217,79 +229,88 @@ static BOOL updatePanel(BOOL active) {
         panel.needsDisplay = YES;
         [window.contentView addSubview:panel positioned:NSWindowAbove relativeTo:nil];
     }
-    if (panel.pulse && pulseFrames.count) {
-        NSUInteger index = (NSUInteger)(CACurrentMediaTime() * pulseFrames.count / pulseDuration);
-        id frame = pulseFrames[index % pulseFrames.count];
-        if (panel.pulse.contents != frame) panel.pulse.contents = frame;
-    }
+    [panel advancePulse];
     return YES;
 }
 
-static void spaceChanged(unsigned type, __unused void *data,
-                         __unused size_t length, __unused void *context) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (timer || !mainWindow) return;
-        __block BOOL active = overviewVisible();
-        if (!active && !type) return;
-        __block NSUInteger ticks = 0;
-        __block NSUInteger idleTicks = 0;
-        timer = [NSTimer timerWithTimeInterval:1.0 / samplesPerSecond repeats:YES block:^(NSTimer *tick) {
-            ticks++;
-            if (!active && ticks < 3) return;
-            if (!active || ticks % 6 == 0) active = overviewVisible();
-            idleTicks = updatePanel(active) ? 0 : idleTicks + 1;
-            if (!active || idleTicks >= samplesPerSecond) {
-                [tick invalidate];
-                timer = nil;
-                pulseFrames = nil;
-            }
-        }];
-        [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
-        if (active) updatePanel(YES);
-    });
+static void beginTracking(BOOL notified) {
+    if (timer || !mainWindow) return;
+    __block BOOL active = overviewVisible();
+    if (!active && !notified) return;
+    __block NSUInteger ticks = 0;
+    __block NSUInteger idleTicks = 0;
+    timer = [NSTimer timerWithTimeInterval:1.0 / samplesPerSecond repeats:YES block:^(NSTimer *tick) {
+        ticks++;
+        if (!active && ticks < 3) return;
+        if (!active || ticks % 6 == 0) active = overviewVisible();
+        idleTicks = updatePanel(active) ? 0 : idleTicks + 1;
+        if (!active || idleTicks >= samplesPerSecond) {
+            [tick invalidate];
+            timer = nil;
+        }
+    }];
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    if (active) updatePanel(YES);
 }
 
-void SupatermSetMissionControlActivity(int windowNumber, const char *imagePath, int working, int waiting, bool hasApproval,
-                                        const char *workingLabel, const char *waitingLabel) {
+static void spaceChanged(__unused unsigned type, __unused void *data,
+                         __unused size_t length, __unused void *context) {
+    dispatch_async(dispatch_get_main_queue(), ^{ beginTracking(YES); });
+}
+
+bool SupatermInstallMissionControl(const char *directory) {
+    if (panel) return true;
+    void *library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY);
+    if (!library) return false;
+    int (*mainConnection)(void) = dlsym(library, "SLSMainConnectionID");
+    windowTransform = dlsym(library, "SLSGetCatenatedWindowTransform");
+    int (*subscribe)(typeof(spaceChanged) *, unsigned, void *) = dlsym(library, "CGSRegisterNotifyProc");
+    if (!mainConnection || !windowTransform || !subscribe) return false;
+    connection = mainConnection();
+    NSString *imagePath = [@(directory) stringByAppendingPathComponent:@"Wake.png"];
+    if (![NSFileManager.defaultManager fileExistsAtPath:imagePath]) return false;
+    artwork = [[NSImage alloc] initByReferencingFile:imagePath];
+    pulsePath = [@(directory) stringByAppendingPathComponent:@"Wake.json"];
+    if (@available(macOS 27.0, *)) {
+        if (subscribe(spaceChanged, 1325, NULL)) return false;
+    } else {
+        if (subscribe(spaceChanged, 1327, NULL)) return false;
+    }
+    panel = [[SupatermMissionControlView alloc] init];
+    panel.wantsLayer = YES;
+    panel.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    return true;
+}
+
+typedef struct {
+    int working;
+    int waiting;
+    bool hasApproval;
+    const char *workingLabel;
+    const char *waitingLabel;
+} MissionControlActivity;
+
+void SupatermSetMissionControlActivity(int windowNumber, const MissionControlActivity *activity) {
     NSWindow *window = [NSApp windowWithWindowNumber:windowNumber];
-    if (!window) return;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        void *library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY);
-        if (!library) return;
-        int (*mainConnection)(void) = dlsym(library, "SLSMainConnectionID");
-        windowTransform = dlsym(library, "SLSGetCatenatedWindowTransform");
-        int (*subscribe)(typeof(spaceChanged) *, unsigned, void *) = dlsym(library, "CGSRegisterNotifyProc");
-        if (!mainConnection || !windowTransform || !subscribe) return;
-        connection = mainConnection();
-        if (![NSFileManager.defaultManager fileExistsAtPath:@(imagePath)]) return;
-        artwork = [[NSImage alloc] initByReferencingFile:@(imagePath)];
-        pulsePath = [@(imagePath).stringByDeletingPathExtension stringByAppendingPathExtension:@"json"];
-        if (@available(macOS 27.0, *)) {
-            if (subscribe(spaceChanged, 1325, NULL)) return;
-        } else {
-            if (subscribe(spaceChanged, 1327, NULL)) return;
-        }
-        panel = [[SupatermMissionControlView alloc] init];
-        panel.wantsLayer = YES;
-        panel.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    });
-    if (!panel) return;
-    if (!workingLabel) {
+    if (!panel || !window) return;
+    if (!activity) {
         if (mainWindow == window) {
             [panel removeFromSuperview];
             mainWindow = nil;
+            [timer invalidate];
+            timer = nil;
         }
         return;
     }
-    if (mainWindow != window) [panel removeFromSuperview];
+    BOOL attaching = mainWindow != window;
+    if (attaching) [panel removeFromSuperview];
     mainWindow = window;
-    panel.working = working;
-    panel.waiting = waiting;
-    panel.hasApproval = hasApproval;
-    panel.workingLabel = @(workingLabel);
-    panel.waitingLabel = @(waitingLabel);
+    panel.working = activity->working;
+    panel.waiting = activity->waiting;
+    panel.hasApproval = activity->hasApproval;
+    panel.workingLabel = @(activity->workingLabel);
+    panel.waitingLabel = @(activity->waitingLabel);
     [panel syncPulse];
     panel.needsDisplay = YES;
-    if (!timer) spaceChanged(0, NULL, 0, NULL);
+    if (attaching) beginTracking(NO);
 }
