@@ -9,6 +9,8 @@ import { useEffect } from "react";
 
 import { environmentSnapshotAtom, liveShellEnvironmentIdsAtom } from "../../state/shell";
 
+const idle = { working: 0, waiting: 0, hasApproval: false };
+
 const environmentActivity = Atom.family((id: EnvironmentId) => {
   const source = Atom.withEquality(
     environmentSnapshotAtom(id),
@@ -16,7 +18,7 @@ const environmentActivity = Atom.family((id: EnvironmentId) => {
   );
   return Atom.make((get) => {
     const snapshot = get(source);
-    if (!snapshot) return { working: 0, waiting: 0 };
+    if (!snapshot) return idle;
     const now = Date.now();
     let nextWake = Infinity;
     const live = snapshot.threads.filter((thread) => {
@@ -24,7 +26,7 @@ const environmentActivity = Atom.family((id: EnvironmentId) => {
       const state = threadActivity(thread);
       return state !== null && state.kind !== "result";
     });
-    if (!live.length) return { working: 0, waiting: 0 };
+    if (!live.length) return idle;
     const threads = new Map(
       snapshot.threads.map((thread) => {
         if (thread.snoozedUntil) {
@@ -38,8 +40,11 @@ const environmentActivity = Atom.family((id: EnvironmentId) => {
       get.addFinalizer(deadlineStore(nextWake).subscribe(() => get.refreshSelf()));
     }
     const projects = new Set(snapshot.projects.filter((p) => !p.archivedAt).map((p) => p.id));
-    const rows = activityRows(live, (id) => threads.get(id), now);
-    return activityCounts(rows.filter(({ thread }) => projects.has(thread.projectId)));
+    const rows = activityRows(live, (id) => threads.get(id), now).filter(({ thread }) =>
+      projects.has(thread.projectId),
+    );
+    const { working, waiting } = activityCounts(rows);
+    return { working, waiting, hasApproval: rows.some((row) => row.status === "approval") };
   });
 });
 
@@ -47,26 +52,31 @@ const activity = Atom.withEquality(
   Atom.make((get) => {
     let working = 0;
     let waiting = 0;
-    for (const id of get(liveShellEnvironmentIdsAtom)) {
+    let hasApproval = false;
+    const environments = get(liveShellEnvironmentIdsAtom);
+    if (!environments.size) return null;
+    for (const id of environments) {
       const counts = get(environmentActivity(id));
       working += counts.working;
       waiting += counts.waiting;
+      hasApproval ||= counts.hasApproval;
     }
-    return { working, waiting };
+    return { working, waiting, hasApproval };
   }),
-  (a, b) => a.working === b.working && a.waiting === b.waiting,
+  (a, b) =>
+    a?.working === b?.working && a?.waiting === b?.waiting && a?.hasApproval === b?.hasApproval,
 );
 
 export function MissionControlActivity() {
-  const { working, waiting } = useAtomValue(activity);
+  const counts = useAtomValue(activity);
   const m = useMessages();
-  const workingLabel = m(msg("Working"));
-  const waitingLabel = m(msg("Needs attention"));
+  const workingLabel = counts?.working || counts?.waiting ? m(msg("Working")) : m(msg("All idle"));
+  const waitingLabel = counts?.waiting === 1 ? m(msg("Needs you")) : m(msg("Need you"));
   const publish = window.desktopBridge?.setMissionControlActivity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes live counts to the native Mission Control thumbnail
   useEffect(() => {
-    void publish?.({ working, waiting, workingLabel, waitingLabel }).catch(() => undefined);
-  }, [publish, working, waiting, workingLabel, waitingLabel]);
+    void publish?.(counts && { ...counts, workingLabel, waitingLabel }).catch(() => undefined);
+  }, [publish, counts, workingLabel, waitingLabel]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears the thumbnail when the authenticated shell unmounts
   useEffect(
     () => () => {

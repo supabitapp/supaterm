@@ -76,6 +76,8 @@ if (hostPlatform === "darwin") {
     "Cocoa",
     "-framework",
     "QuartzCore",
+    "-framework",
+    "CoreText",
   ]);
   NodeFS.copyFileSync(
     NodeURL.fileURLToPath(import.meta.resolve("@supaterm/brand/mission-control.png")),

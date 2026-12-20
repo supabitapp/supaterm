@@ -11,7 +11,6 @@ interface WakeScene {
   readonly width: number;
   readonly height: number;
   readonly pitch: number;
-  readonly gridPitch?: number;
   readonly centerX: number;
   readonly centerY: number;
   readonly vignette: number;
@@ -30,14 +29,16 @@ export const WAKE_HEADER = {
   vignette: 0.72,
 } satisfies WakeScene;
 
+const missionPitch = 6;
+const missionWidth = 353 * missionPitch;
+const missionHeight = 205 * missionPitch;
 export const MISSION_CONTROL = {
-  width: 2016,
-  height: 576,
-  pitch: 6,
-  gridPitch: 18,
-  centerX: 252,
-  centerY: 288,
-  vignette: 0.35,
+  width: missionWidth,
+  height: missionHeight,
+  pitch: missionPitch,
+  centerX: missionWidth / 2,
+  centerY: missionHeight / 2,
+  vignette: 0.7,
   trail: false,
 } satisfies WakeScene;
 
@@ -57,7 +58,7 @@ export function missionControlSparkle() {
         Math.round(255 * Math.min(1, glow * 1.7)),
       ]),
   );
-  return { width, height, centerX: MISSION_CONTROL.centerX, seconds, frames };
+  return { width, height, seconds, frames };
 }
 
 const wakeColours = (channel: Channel) => {
@@ -133,22 +134,13 @@ export const paintWake = (page: Page, scene: WakeScene, channel: Channel) =>
       const texture = mulberry32(7);
       art.fillStyle = colours.field;
       art.fillRect(0, 0, width, height);
-      const gridPitch = scene.gridPitch ?? pitch;
-      const gridSize = (grid.square * gridPitch) / grid.pitch;
-      const firstX = (centerX % gridPitch) - gridPitch;
-      const firstY = (centerY % gridPitch) - gridPitch;
-      for (let row = 0; row < Math.ceil(height / gridPitch) + 2; row++) {
-        for (let col = 0; col < Math.ceil(width / gridPitch) + 2; col++) {
+      const firstX = (centerX % pitch) - pitch;
+      const firstY = (centerY % pitch) - pitch;
+      for (let row = 0; row < Math.ceil(height / pitch) + 2; row++) {
+        for (let col = 0; col < Math.ceil(width / pitch) + 2; col++) {
           const shade = 0.85 + texture() * 0.3;
           const rgb = colours.cell.map((value) => Math.round(value * shade));
-          square(
-            art,
-            firstX + col * gridPitch,
-            firstY + row * gridPitch,
-            `rgb(${rgb.join(",")})`,
-            gridSize,
-            (1.25 * gridPitch) / headerPitch,
-          );
+          square(art, firstX + col * pitch, firstY + row * pitch, `rgb(${rgb.join(",")})`);
         }
       }
 

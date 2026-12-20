@@ -1020,6 +1020,7 @@ const activityLabel = Schema.String.check(Schema.isMaxLength(128));
 export const MissionControlActivitySchema = Schema.Struct({
   working: agentCount,
   waiting: agentCount,
+  hasApproval: Schema.Boolean,
   workingLabel: activityLabel,
   waitingLabel: activityLabel,
 });

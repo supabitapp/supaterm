@@ -16,7 +16,7 @@ async function loadActivityPanel(
   if (!Number.isSafeInteger(id) || id <= 0) return;
   const library = koffi.load(environment.path.join(directory, "MissionControl.dylib"));
   const setActivity = library.func(
-    "void SupatermSetMissionControlActivity(int, const char *, int, int, const char *, const char *)",
+    "void SupatermSetMissionControlActivity(int, const char *, int, int, bool, const char *, const char *)",
   );
   const artwork = environment.path.join(directory, "Wake.png");
   const update = (activity: MissionControlActivity | null) => {
@@ -26,7 +26,8 @@ async function loadActivityPanel(
         artwork,
         activity?.working ?? 0,
         activity?.waiting ?? 0,
-        activity?.workingLabel ?? "",
+        activity?.hasApproval ?? false,
+        activity?.workingLabel ?? null,
         activity?.waitingLabel ?? "",
       );
     }
@@ -45,7 +46,7 @@ export async function updateMissionControl(
 ) {
   let panel = panels.get(window);
   if (!panel) {
-    if (!activity?.working && !activity?.waiting) return;
+    if (!activity) return;
     panel = loadActivityPanel(environment, window);
     panels.set(window, panel);
   }

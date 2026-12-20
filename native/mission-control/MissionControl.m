@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <CoreText/CoreText.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 
@@ -6,6 +7,7 @@
 @property(nonatomic, strong) CALayer *pulse;
 @property(nonatomic) int working;
 @property(nonatomic) int waiting;
+@property(nonatomic) BOOL hasApproval;
 @property(nonatomic, copy) NSString *workingLabel;
 @property(nonatomic, copy) NSString *waitingLabel;
 @end
@@ -14,7 +16,7 @@ static NSImage *artwork;
 static NSString *pulsePath;
 static NSArray *pulseFrames;
 static CFTimeInterval pulseDuration;
-static CGFloat pulseCenterX;
+static const CGFloat artworkPitch = 6;
 static __weak NSWindow *mainWindow;
 static SupatermMissionControlView *panel;
 static NSTimer *timer;
@@ -52,7 +54,6 @@ static NSArray *loadPulse(NSString *path) {
         [frames addObject:CFBridgingRelease(CGBitmapContextCreateImage(ctx))];
     }
     CGContextRelease(ctx);
-    pulseCenterX = [pulse[@"centerX"] doubleValue];
     pulseDuration = [pulse[@"seconds"] doubleValue];
     return frames.count && pulseDuration > 0 ? frames : nil;
 }
@@ -83,48 +84,107 @@ static NSArray *loadPulse(NSString *path) {
     [self syncPulse];
 }
 
+- (CGFloat)gridPitch {
+    return MIN(NSWidth(self.bounds) / 145, NSHeight(self.bounds) / 110);
+}
+
+- (NSPoint)boltCenter {
+    CGFloat pitch = self.gridPitch;
+    if (!self.working && !self.waiting) {
+        return NSMakePoint(NSMidX(self.bounds), NSMidY(self.bounds) + 11 * pitch);
+    }
+    return NSMakePoint(NSMidX(self.bounds) - 44 * pitch, NSMidY(self.bounds));
+}
+
+- (CGFloat)artworkScale {
+    return self.gridPitch / artworkPitch * (self.working || self.waiting ? 0.91 : 0.74);
+}
+
 - (void)layout {
     [super layout];
     if (!self.pulse) return;
     CGImageRef image = (__bridge CGImageRef)self.pulse.contents;
-    CGFloat scale = NSHeight(self.bounds) / artwork.size.height;
+    CGFloat scale = self.artworkScale;
     CGFloat width = CGImageGetWidth(image) * scale;
     CGFloat height = CGImageGetHeight(image) * scale;
-    self.pulse.frame = CGRectMake(pulseCenterX * scale - width / 2, NSMidY(self.bounds) - height / 2,
-                                  width, height);
+    NSPoint center = self.boltCenter;
+    self.pulse.frame = CGRectMake(center.x - width / 2, center.y - height / 2, width, height);
 }
 
-static void drawLine(NSString *text, NSFont *font, NSColor *color, NSRect box) {
-    CGFloat width = [text sizeWithAttributes:@{NSFontAttributeName: font}].width;
-    if (width > NSWidth(box)) {
-        font = [NSFont fontWithDescriptor:font.fontDescriptor size:font.pointSize * NSWidth(box) / width];
+static void drawGridText(NSString *text, NSFont *font, NSColor *color, NSRect box, NSTextAlignment alignment) {
+    NSAttributedString *string = [[NSAttributedString alloc] initWithString:text
+        attributes:@{NSFontAttributeName: font}];
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)string);
+    CGRect bounds = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    if (CGRectIsEmpty(bounds)) {
+        CFRelease(line);
+        return;
     }
-    NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: color};
-    NSSize size = [text sizeWithAttributes:attributes];
-    [text drawAtPoint:NSMakePoint(NSMidX(box) - size.width / 2, NSMidY(box) - size.height / 2)
-        withAttributes:attributes];
+    CGFloat scale = MIN(NSWidth(box) / bounds.size.width, NSHeight(box) / bounds.size.height);
+    CGFloat step = MAX(0.125, MIN(1, scale * font.capHeight / 14));
+    size_t width = ceil(bounds.size.width * scale / step);
+    size_t height = ceil(bounds.size.height * scale / step);
+    CGContextRef mask = CGBitmapContextCreate(NULL, width, height, 8, 0, NULL, (CGBitmapInfo)kCGImageAlphaOnly);
+    if (!mask) {
+        CFRelease(line);
+        return;
+    }
+    CGContextTranslateCTM(mask, width / 2.0, height / 2.0);
+    CGContextScaleCTM(mask, scale / step, scale / step);
+    CGContextSetTextPosition(mask, -CGRectGetMidX(bounds), -CGRectGetMidY(bounds));
+    CTLineDraw(line, mask);
+    CFRelease(line);
+    const uint8_t *pixels = CGBitmapContextGetData(mask);
+    size_t stride = CGBitmapContextGetBytesPerRow(mask);
+    CGFloat left = alignment == NSTextAlignmentLeft ? NSMinX(box) : NSMidX(box) - width * step / 2;
+    CGFloat top = NSMidY(box) + height * step / 2;
+    [color setFill];
+    for (size_t y = 0; y < height; y++) {
+        for (size_t x = 0; x < width; x++) {
+            if (pixels[y * stride + x] < 105) continue;
+            NSRectFill(NSMakeRect(left + (x + 0.08) * step, top - (y + 0.92) * step,
+                                  step * 0.84, step * 0.84));
+        }
+    }
+    CGContextRelease(mask);
 }
 
-static void drawStat(int count, NSString *label, NSColor *color, NSRect column) {
-    CGFloat height = NSHeight(column);
-    NSRect number = NSMakeRect(NSMinX(column), height * 0.36, NSWidth(column), height * 0.52);
-    NSRect caption = NSMakeRect(NSMinX(column), height * 0.13, NSWidth(column), height * 0.22);
-    drawLine(@(count).stringValue, [NSFont monospacedDigitSystemFontOfSize:height * 0.43
-        weight:NSFontWeightSemibold], count ? color : [NSColor colorWithWhite:0.48 alpha:1], number);
-    drawLine(label, [NSFont systemFontOfSize:height * 0.15 weight:NSFontWeightMedium],
-        [NSColor colorWithWhite:0.82 alpha:1], caption);
+static void drawRow(int count, NSString *label, NSColor *color, CGFloat y) {
+    if (!count) color = [NSColor colorWithWhite:0.49 alpha:1];
+    drawGridText(@(count).stringValue, [NSFont monospacedDigitSystemFontOfSize:64 weight:NSFontWeightBold],
+                 color, NSMakeRect(-24, y - 10, 30, 20), NSTextAlignmentCenter);
+    drawGridText(label.uppercaseString, [NSFont monospacedSystemFontOfSize:64 weight:NSFontWeightSemibold],
+                 color, NSMakeRect(10, y - 4, 53, 8), NSTextAlignmentLeft);
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [artwork drawInRect:self.bounds];
-    CGFloat width = NSWidth(self.bounds);
-    CGFloat height = NSHeight(self.bounds);
-    [[NSColor colorWithWhite:1 alpha:0.16] setFill];
-    NSRectFill(NSMakeRect(width * 0.56, height * 0.22, 1, height * 0.56));
-    drawStat(self.working, self.workingLabel, NSColor.whiteColor,
-             NSMakeRect(width * 0.25, 0, width * 0.28, height));
-    drawStat(self.waiting, self.waitingLabel, [NSColor colorWithSRGBRed:1 green:0.77 blue:0.42 alpha:1],
-             NSMakeRect(width * 0.59, 0, width * 0.37, height));
+    CGFloat pitch = self.gridPitch;
+    NSPoint center = self.boltCenter;
+    CGFloat scale = self.artworkScale;
+    CGFloat width = artwork.size.width * scale;
+    CGFloat height = artwork.size.height * scale;
+    [[NSColor colorWithSRGBRed:0.035 green:0.043 blue:0.031 alpha:1] setFill];
+    NSRectFill(self.bounds);
+    [artwork drawInRect:NSMakeRect(center.x - width / 2, center.y - height / 2, width, height)];
+    CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, NSMidX(self.bounds), NSMidY(self.bounds));
+    CGContextScaleCTM(ctx, pitch, pitch);
+    if (self.working || self.waiting) {
+        [[NSColor colorWithWhite:0.28 alpha:1] setFill];
+        for (NSInteger x = -20; x < 60; x += 2) NSRectFill(NSMakeRect(x - 0.32, -0.32, 0.64, 0.64));
+        NSColor *working = [NSColor colorWithSRGBRed:0.49 green:0.83 blue:0.99 alpha:1];
+        NSColor *waiting = self.hasApproval
+            ? [NSColor colorWithSRGBRed:0.99 green:0.83 blue:0.30 alpha:1]
+            : [NSColor colorWithSRGBRed:0.65 green:0.71 blue:0.99 alpha:1];
+        drawRow(self.working, self.workingLabel, working, 17.5);
+        drawRow(self.waiting, self.waitingLabel, waiting, -17.5);
+    } else {
+        drawGridText(self.workingLabel.uppercaseString,
+            [NSFont monospacedSystemFontOfSize:64 weight:NSFontWeightSemibold],
+            NSColor.lightGrayColor, NSMakeRect(-35, -29, 70, 8), NSTextAlignmentCenter);
+    }
+    CGContextRestoreGState(ctx);
 }
 @end
 
@@ -146,20 +206,14 @@ static BOOL overviewVisible(void) {
 static BOOL updatePanel(BOOL active) {
     NSWindow *window = mainWindow;
     CGAffineTransform transform;
-    if (!active || !window.isVisible || window.isMiniaturized || !(panel.working || panel.waiting) ||
+    if (!active || !window.isVisible || window.isMiniaturized ||
         windowTransform(connection, (CGWindowID)window.windowNumber, &transform) != kCGErrorSuccess ||
         transform.a <= minimumScale || transform.d <= minimumScale) {
         if (panel.superview) [panel removeFromSuperview];
         return NO;
     }
     if (!panel.superview) {
-        NSRect bounds = window.contentView.bounds;
-        CGFloat width = MIN(NSWidth(bounds) * 0.64, NSHeight(bounds) * 0.9);
-        CGFloat height = width * artwork.size.height / artwork.size.width;
-        CGFloat y = NSHeight(bounds) * 0.09;
-        if (window.contentView.isFlipped) y = NSHeight(bounds) - y - height;
-        panel.frame = NSMakeRect(NSMidX(bounds) - width / 2, y, width, height);
-        panel.layer.cornerRadius = height * 0.2;
+        panel.frame = window.contentView.bounds;
         panel.needsDisplay = YES;
         [window.contentView addSubview:panel positioned:NSWindowAbove relativeTo:nil];
     }
@@ -174,7 +228,7 @@ static BOOL updatePanel(BOOL active) {
 static void spaceChanged(unsigned type, __unused void *data,
                          __unused size_t length, __unused void *context) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (timer || !mainWindow || !(panel.working || panel.waiting)) return;
+        if (timer || !mainWindow) return;
         __block BOOL active = overviewVisible();
         if (!active && !type) return;
         __block NSUInteger ticks = 0;
@@ -195,7 +249,7 @@ static void spaceChanged(unsigned type, __unused void *data,
     });
 }
 
-void SupatermSetMissionControlActivity(int windowNumber, const char *imagePath, int working, int waiting,
+void SupatermSetMissionControlActivity(int windowNumber, const char *imagePath, int working, int waiting, bool hasApproval,
                                         const char *workingLabel, const char *waitingLabel) {
     NSWindow *window = [NSApp windowWithWindowNumber:windowNumber];
     if (!window) return;
@@ -218,19 +272,24 @@ void SupatermSetMissionControlActivity(int windowNumber, const char *imagePath, 
         }
         panel = [[SupatermMissionControlView alloc] init];
         panel.wantsLayer = YES;
-        panel.layer.masksToBounds = YES;
-        panel.layer.cornerCurve = kCACornerCurveContinuous;
-        panel.layer.borderWidth = 1;
-        panel.layer.borderColor = [NSColor colorWithWhite:1 alpha:0.21].CGColor;
+        panel.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     });
     if (!panel) return;
-    if (mainWindow != window || !(working || waiting)) [panel removeFromSuperview];
+    if (!workingLabel) {
+        if (mainWindow == window) {
+            [panel removeFromSuperview];
+            mainWindow = nil;
+        }
+        return;
+    }
+    if (mainWindow != window) [panel removeFromSuperview];
     mainWindow = window;
     panel.working = working;
     panel.waiting = waiting;
+    panel.hasApproval = hasApproval;
     panel.workingLabel = @(workingLabel);
     panel.waitingLabel = @(waitingLabel);
     [panel syncPulse];
     panel.needsDisplay = YES;
-    if (!timer && (working || waiting)) spaceChanged(0, NULL, 0, NULL);
+    if (!timer) spaceChanged(0, NULL, 0, NULL);
 }
