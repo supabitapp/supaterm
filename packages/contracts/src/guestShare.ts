@@ -150,13 +150,6 @@ export const GuestSubmitRequest = Schema.Struct({
 });
 export type GuestSubmitRequest = typeof GuestSubmitRequest.Type;
 
-/** Takes back one of the guest's own messages that waits for the owner or has not started. */
-export const GuestWithdrawRequest = Schema.Struct({
-  shareId: GuestShareId,
-  guestMessageId: GuestMessageId,
-});
-export type GuestWithdrawRequest = typeof GuestWithdrawRequest.Type;
-
 /** Stops the run the page shows as active. A run that already ended makes it a no-op. */
 export const GuestStopRequest = Schema.Struct({ shareId: GuestShareId, runId: RunId });
 export type GuestStopRequest = typeof GuestStopRequest.Type;

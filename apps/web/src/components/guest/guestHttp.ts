@@ -5,7 +5,6 @@ import {
   type GuestRedeemRequest,
   type GuestRespondRequest,
   type GuestStopRequest,
-  type GuestWithdrawRequest,
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -17,7 +16,7 @@ const decodeErrorBody = Schema.decodeUnknownOption(Schema.Struct({ message: Sche
 export const guestRefusal = (json: unknown, fallback: string) =>
   Option.match(decodeErrorBody(json), { onNone: () => fallback, onSome: ({ message }) => message });
 
-type GuestAction = "messages" | "stop" | "respond" | "hold" | "withdraw" | "transcribe";
+type GuestAction = "messages" | "stop" | "respond" | "hold" | "transcribe";
 
 export const guestActionPath = (action: GuestAction, shareId: string) =>
   `${action}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}` as const;
@@ -57,8 +56,7 @@ export async function postGuest(
     | typeof GuestRedeemRequest.Encoded
     | typeof GuestStopRequest.Encoded
     | typeof GuestRespondRequest.Encoded
-    | typeof GuestHoldRequest.Encoded
-    | typeof GuestWithdrawRequest.Encoded,
+    | typeof GuestHoldRequest.Encoded,
 ): Promise<string | null> {
   const outcome = await postGuestRoute(path, {
     headers: { "content-type": "application/json" },

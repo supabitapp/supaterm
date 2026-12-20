@@ -33,7 +33,7 @@ Turning Tailscale HTTPS off pauses the link. It resumes if the same address retu
 - **Does not get**: diffs or the text of file changes, the file browser, the terminal, forking, reverting, or any other thread. A guest sees the thread's model and cannot change it or the permission mode.
 - **Answers at Can send**: approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays with you.
 - **Attachments**: up to 4 files and 10 MB per message. Waiting suggestions hold up to 20 MB in total, and a **Can send** link carries up to 100 MB in total. Dismissing a suggestion, or ending the link while suggestions wait, deletes their files.
-- **Waiting messages**: up to 3 suggestions waiting for you, or 3 sent messages waiting behind running work. A guest can take back their own message while it waits.
+- **Waiting messages**: up to 3 suggestions waiting for you, or 3 sent messages waiting behind running work.
 - **Voice**: when the host has a speech model installed, the guest can dictate. The host turns the recording into text in the guest's draft, and nothing is sent until they send it.
 
 An administrator can limit guest links or turn them off with [`maxGuestAccess`](./managed-policy.md).

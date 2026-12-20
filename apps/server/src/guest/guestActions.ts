@@ -7,7 +7,6 @@ import {
   guestShareAccess,
   type GuestShareId,
   type GuestStopRequest,
-  type GuestWithdrawRequest,
   type NodeId,
   type OrchestrationV2ExecutionNode,
   type ThreadGuestShare,
@@ -25,8 +24,8 @@ const ACTION_BURST = 6;
 const ACTION_REFILL_MS = 10_000;
 
 /**
- * What a guest does beyond sending a message: dictate, take a message back, stop the run and
- * answer the agent. Kept apart from GuestShareService so that file stays close to upstream's.
+ * What a guest does beyond sending a message: dictate, stop the run and answer the agent. Kept
+ * apart from GuestShareService so that file stays close to upstream's.
  */
 export function makeGuestActions({
   orchestrator,
@@ -81,49 +80,6 @@ export function makeGuestActions({
     return yield* voice
       .transcribe(audio)
       .pipe(Effect.mapError((cause) => refuse("voice_unavailable", cause)));
-  });
-
-  const withdraw = Effect.fn("GuestShareService.withdraw")(function* (
-    session: string,
-    request: GuestWithdrawRequest,
-  ) {
-    const { thread, share } = yield* authorize(session);
-    if (request.shareId !== share.id) {
-      return yield* refuse("stale_page");
-    }
-    yield* spendAllowance(share.id);
-    const message = share.messages.find((candidate) => candidate.id === request.guestMessageId);
-    if (message?.status === "pending") {
-      return yield* dispatch({
-        type: "thread.guest-message.dismiss",
-        commandId: yield* commandId("withdraw"),
-        threadId: thread.id,
-        guestMessageId: message.id,
-      });
-    }
-    if (message?.status !== "sent") return yield* unavailable;
-    // Sent but not started: its turn still waits in the queue, where cancelling it is the take-back.
-    const { runs } = yield* orchestrator
-      .getThreadRecords(thread.id, ["runs"], { runStatuses: ["queued"] })
-      .pipe(Effect.mapError(() => unavailable));
-    const queued = runs.filter((run) => run.status === "queued");
-    const { messages } = yield* orchestrator
-      .getThreadRecords(thread.id, ["messages"], {
-        messageIds: queued.map((run) => run.userMessageId),
-      })
-      .pipe(Effect.mapError(() => unavailable));
-    const own = messages.find((candidate) => {
-      const guest = candidate.context?.guest;
-      return guest?.shareId === share.id && guest.guestMessageId === message.id;
-    });
-    const run = queued.find((candidate) => candidate.userMessageId === own?.id);
-    if (run === undefined) return yield* unavailable;
-    yield* dispatch({
-      type: "queued-run.cancel",
-      commandId: yield* commandId("withdraw"),
-      threadId: thread.id,
-      runId: run.id,
-    }).pipe(Effect.mapError(() => unavailable));
   });
 
   /** The session's thread and share, for an action only a link that lets its guest send allows. */
@@ -232,5 +188,5 @@ export function makeGuestActions({
     }).pipe(Effect.provideService(GuestDispatch, { shareId: share.id }));
   });
 
-  return { spendAllowance, transcribe, withdraw, stop, respond, holdQuestion };
+  return { spendAllowance, transcribe, stop, respond, holdQuestion };
 }

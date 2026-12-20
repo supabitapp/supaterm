@@ -601,18 +601,6 @@ function UnplacedGuestMessage({
   const served = message.status !== "dismissed";
   const gt = useGT();
   const m = useMessages();
-  const [takingBack, setTakingBack] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const takeBack = async () => {
-    setTakingBack(true);
-    setFailure(
-      await postGuest(guestActionPath("withdraw", shareId), {
-        shareId,
-        guestMessageId: message.id,
-      }),
-    );
-    setTakingBack(false);
-  };
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
   return (
     <div className="flex flex-col items-end gap-1">
@@ -632,25 +620,7 @@ function UnplacedGuestMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <div className="me-1 flex items-center gap-2">
-        {failure === null ? (
-          <p className="text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
-        ) : (
-          <p role="alert" className="text-2xs text-destructive">
-            {failure}
-          </p>
-        )}
-        {served ? (
-          <Button
-            size="xs"
-            variant="ghost-muted"
-            disabled={takingBack}
-            onClick={() => void takeBack()}
-          >
-            <T>Take back</T>
-          </Button>
-        ) : null}
-      </div>
+      <p className="me-1 text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
     </div>
   );
 }

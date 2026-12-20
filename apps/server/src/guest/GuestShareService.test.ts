@@ -1615,59 +1615,6 @@ it.effect("cancels a guest's waiting messages when its link ends and leaves runn
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
-it.effect("lets a guest take back a message that waits, and only their own", () =>
-  Effect.gen(function* () {
-    const suggesting = yield* joinedGuest;
-    yield* suggesting.guestShares.submit(
-      suggesting.session,
-      { shareId: suggesting.shareId, text: "Never mind" },
-      [],
-    );
-    const [waiting] = yield* waitingMessages;
-    if (waiting === undefined) return assert.fail("Expected a waiting message.");
-    yield* suggesting.guestShares.withdraw(suggesting.session, {
-      shareId: suggesting.shareId,
-      guestMessageId: waiting.id,
-    });
-    assert.deepEqual(
-      (yield* waitingMessages).map((message) => message.status),
-      ["dismissed"],
-    );
-
-    const queuedThreadId = ThreadId.make("thread:guest-take-back");
-    const sending = yield* sendingGuest(queuedThreadId);
-    yield* sending.guestShares.submit(
-      sending.session,
-      { shareId: sending.shareId, text: "First" },
-      [],
-    );
-    yield* sending.guestShares.submit(
-      sending.session,
-      { shareId: sending.shareId, text: "Second" },
-      [],
-    );
-    const sent = (yield* sending.orchestrator.getThreadRecords(queuedThreadId, [])).thread
-      .guestShare?.messages;
-    const [first, second] = sent ?? [];
-    if (first === undefined || second === undefined) return assert.fail("Expected two messages.");
-    const takeBack = (guestMessageId: GuestMessageId) =>
-      sending.guestShares.withdraw(sending.session, {
-        shareId: sending.shareId,
-        guestMessageId,
-      });
-    // The first already runs; the other guest's message is not this guest's to take.
-    assert.equal((yield* Effect.flip(takeBack(first.id))).reason, "unavailable");
-    assert.equal((yield* Effect.flip(takeBack(waiting.id))).reason, "unavailable");
-    yield* takeBack(second.id);
-    const after = yield* sending.orchestrator.getThreadRecords(queuedThreadId, ["runs"]);
-    assert.equal(after.runs.at(-1)?.status, "cancelled");
-    assert.deepEqual(
-      after.thread.guestShare?.messages.map((message) => message.status),
-      ["sent", "dismissed"],
-    );
-  }).pipe(Effect.scoped, Effect.provide(layerTest)),
-);
-
 it.effect("refuses a guest's command when its link does not let the guest send", () =>
   Effect.gen(function* () {
     const { orchestrator, shareId } = yield* joinedGuest;

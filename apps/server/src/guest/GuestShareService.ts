@@ -16,7 +16,6 @@ import {
   type GuestStopRequest,
   type GuestStreamEvent,
   type GuestSubmitRequest,
-  type GuestWithdrawRequest,
   maxGuestAccess,
   MessageId,
   type OrchestrationV2AppThread,
@@ -204,11 +203,6 @@ export class GuestShareService extends Context.Service<
     readonly respond: (
       session: string,
       request: GuestRespondRequest,
-    ) => Effect.Effect<void, GuestShareAccessError>;
-    /** Takes back the guest's own message while it waits for the owner or behind running work. */
-    readonly withdraw: (
-      session: string,
-      request: GuestWithdrawRequest,
     ) => Effect.Effect<void, GuestShareAccessError>;
     /** Keeps a question from lapsing while such a guest writes its answer. */
     readonly holdQuestion: (
@@ -990,7 +984,6 @@ const make = Effect.gen(function* () {
     redeem,
     check,
     transcribe: actions.transcribe,
-    withdraw: actions.withdraw,
     stop: actions.stop,
     respond: actions.respond,
     holdQuestion: actions.holdQuestion,

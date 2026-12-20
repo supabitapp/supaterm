@@ -17,7 +17,6 @@ import {
   GuestRedeemRequest,
   GuestRespondRequest,
   GuestStopRequest,
-  GuestWithdrawRequest,
   GuestStreamEvent,
   GuestSubmitRequest,
   guestSessionCookieName,
@@ -273,9 +272,6 @@ const actionRoute = <Body extends { readonly shareId: string }>(
     }).pipe(Effect.catchTags({ GuestShareAccessError: errorResponse })),
   );
 
-const withdrawRoute = actionRoute("withdraw", GuestWithdrawRequest, (guestShares, session, body) =>
-  guestShares.withdraw(session, body),
-);
 const stopRoute = actionRoute("stop", GuestStopRequest, (guestShares, session, body) =>
   guestShares.stop(session, body),
 );
@@ -464,7 +460,6 @@ export const layerRoutes = Layer.mergeAll(
   sessionRoute,
   submitRoute,
   transcribeRoute,
-  withdrawRoute,
   stopRoute,
   respondRoute,
   holdRoute,
