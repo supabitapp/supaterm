@@ -16,6 +16,7 @@ import {
 import { useLocale } from "gt-react";
 import { useRef, useState, type ReactNode } from "react";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { createTimelineEntriesProjector, derivePhase, type PendingApproval } from "~/session-logic";
 import type { ChatFileAttachment } from "~/types";
@@ -120,6 +121,7 @@ export function ReadOnlyThreadTimeline(props: {
     timelineAnchorMessageId: null,
     setTimelineAnchor: ignore,
   });
+  const scrollToEnd = useStableCallback(() => follow.scrollToEnd(true));
   return (
     <SideThreadsOpenContext value={false}>
       <div className="relative min-h-0 flex-1">
@@ -173,11 +175,11 @@ export function ReadOnlyThreadTimeline(props: {
           bottom={4}
           summary={null}
           composerOverlay={null}
-          onScrollToEnd={() => follow.scrollToEnd(true)}
+          onScrollToEnd={scrollToEnd}
         />
       </div>
       {props.children({
-        scrollToEnd: () => follow.scrollToEnd(true),
+        scrollToEnd,
         activeRunId: runningRunId,
       })}
     </SideThreadsOpenContext>

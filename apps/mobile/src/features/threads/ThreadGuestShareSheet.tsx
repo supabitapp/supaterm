@@ -6,6 +6,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -232,7 +233,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               <Text className="text-sm text-foreground-muted">
                 {threadDeleted
                   ? gt`This thread was deleted.`
-                  : (threadLoadError ?? gt`Checking for an active link…`)}
+                  : threadLoadError !== null
+                    ? threadErrorText(threadLoadError, m)
+                    : gt`Checking for an active link…`}
               </Text>
             ) : activeShare !== null ? (
               <Text className="text-sm text-foreground">

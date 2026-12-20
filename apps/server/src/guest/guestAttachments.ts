@@ -1,11 +1,10 @@
 import {
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
-  isProviderSendTurnSupportedImageMimeType,
 } from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
+import { imageMimeType } from "@supaterm/shared/image";
 import { markdownDestinationHostPath } from "@supaterm/shared/markdownLinks";
-import { chatMarkdownImageSources } from "@supaterm/shared/markdownPipeline";
 import { isAbsolutePath, isNetworkPath } from "@supaterm/shared/path";
 
 /** A file from a guest's message request, saved by the multipart parser to a temporary path. */
@@ -77,8 +76,7 @@ export function guestHostImageType(path: string): string | null {
 export function repliesShowImage<Reply extends { readonly text: string }>(
   path: string,
   replies: ReadonlyArray<Reply>,
-  imageSources: (reply: Reply) => ReadonlyArray<string> = (reply) =>
-    chatMarkdownImageSources(reply.text),
+  imageSources: (reply: Reply) => ReadonlyArray<string>,
 ) {
   // Parsing is the slow part; a reply with no image syntax shows no image.
   return replies.some(
@@ -119,16 +117,14 @@ export function classifyGuestUploads(
       upload.contentType.split(";", 1)[0]!.trim().toLowerCase() || "application/octet-stream";
     if (upload.sizeBytes === 0) return { ok: false, reason: "unsupported_file" };
     if (mimeType.startsWith("image/")) {
-      if (
-        !isProviderSendTurnSupportedImageMimeType(mimeType) ||
-        !matchesImageSignature(mimeType, upload.header)
-      ) {
+      const imageType = imageMimeType({ name: upload.name, mimeType });
+      if (imageType === null || !matchesImageSignature(imageType, upload.header)) {
         return { ok: false, reason: "unsupported_file" };
       }
       attachments.push({
         type: "image",
         name: safeName(upload.name, "image"),
-        mimeType,
+        mimeType: imageType,
         sizeBytes: upload.sizeBytes,
       });
       continue;

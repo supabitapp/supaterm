@@ -214,5 +214,5 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### guest-links
 
 - reason: Guest links reach the host over Tailscale HTTPS, not the hosted tunnel. `GuestAddress` answers where upstream asks its tunnel for a hostname, and guest routes answer only requests that came through that address. A share carries an access level: `suggest` is upstream's behavior, `send` runs guest messages at once and lets the guest stop the run and answer one-time approvals and questions. Supaterm also adds guest presence, voice input, the owner's message length for guests, and a managed `maxGuestAccess` limit. Hosted feature analytics are left out.
-- decided: selective port at d1fdac1c23
+- decided: selective port at d1fdac1c23, brought to 62ee54c88f. Migration 152 (the guest share lookup index) stays the empty entry the sweep registered, so the lookup reads every thread row.
 - revisit: Supaterm gains a public guest address.

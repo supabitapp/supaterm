@@ -149,9 +149,8 @@ function startDocumentTitle(router: AppRouter): void {
       return;
     }
     const m = await getMessages();
-    if (getClientSettings().broadcastMode) return;
     // GuestPage titles the tab after the shared thread.
-    if (onGuestPage) return;
+    if (onGuestPage || getClientSettings().broadcastMode) return;
     const thread =
       openThreadRef === null
         ? null
