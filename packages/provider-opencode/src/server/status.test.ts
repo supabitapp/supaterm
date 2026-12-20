@@ -609,7 +609,7 @@ it.effect("keeps the last listed catalog once its server has stopped", () =>
   }),
 );
 
-it("marks a default OpenCode 2 model so clients do not take the alphabetically first one", () => {
+it("uses the first listed OpenCode 2 model when no default is reported", () => {
   const catalog: ReadonlyArray<OpenCode2Model> = [
     { providerID: "openai", id: "gpt-5.5", name: "GPT 5.5", variants: [] },
     { providerID: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", variants: [] },
@@ -623,10 +623,8 @@ it("marks a default OpenCode 2 model so clients do not take the alphabetically f
     },
   ];
   const models = openCode2ProviderModels({ customModels: [] }, catalog);
-  const resolved =
-    models.find((model) => model.isDefault && !model.isCustom) ??
-    models.find((model) => !model.isCustom);
-
-  NodeAssert.notEqual(resolved?.slug, "opencode-go/beam-contributor");
-  NodeAssert.ok(models.some((model) => model.isDefault));
+  NodeAssert.deepEqual(
+    models.filter((model) => model.isDefault).map((model) => model.slug),
+    ["openai/gpt-5.5"],
+  );
 });
