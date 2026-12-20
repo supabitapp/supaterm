@@ -873,8 +873,12 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   await fileHeader.locator(":scope > [slot=header-prefix] button").click();
   await fileHeader.locator("[data-line]").first().waitFor();
 
-  // Toasts (provider update notices, for one) depend on the capturing machine.
-  await page.addStyleTag({ content: '[data-slot="toast-viewport"] { display: none !important; }' });
+  await page.addStyleTag({
+    content: `
+      :root { --surface-grain: none; }
+      [data-slot="toast-viewport"] { display: none !important; }
+    `,
+  });
   // So does the provider setup banner, which names the machine when a provider CLI is missing.
   const dismissSetup = page.getByRole("button", { name: /^Dismiss .+ setup$/ });
   if ((await dismissSetup.count()) > 0) {

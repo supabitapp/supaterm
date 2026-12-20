@@ -1,7 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight, Check, EyeOff, iconSvgElements, Lock, LockOpen, Monitor, Smartphone } from "@supaterm/icons/nodes";
 import { SUPATERM_DARK_THEME_COLORS as theme } from "@supaterm/shared/themePalettes";
-import { getImage } from "astro:assets";
 // Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
 import desktopScreenshot from "../assets/app-desktop.webp";
 import CommandLine from "../components/CommandLine.astro";
@@ -26,13 +25,6 @@ const colors = {
   "--action-fg": theme.messageActionForeground,
   "--action-hover": theme.messageActionHover,
 };
-
-const screenshot = await getImage({
-  src: desktopScreenshot,
-  widths: [860, 1176, 1470, 1720, 1764, 2352, desktopScreenshot.width],
-  format: "webp",
-  quality: 95,
-});
 ---
 
 <Layout colors={colors}>
@@ -121,9 +113,7 @@ const screenshot = await getImage({
               srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
             />
             <img
-              src={screenshot.src}
-              srcset={screenshot.srcSet.attribute}
-              sizes="(max-width: 960px) min(860px, calc(100vw - 24px)), min(1176px, calc(100vw - 64px))"
+              src={desktopScreenshot.src}
               alt="Supaterm with an agent thread that opened a pull request, beside the diff of its latest turn"
               width={desktopScreenshot.width}
               height={desktopScreenshot.height}
@@ -448,6 +438,11 @@ const screenshot = await getImage({
   :global([data-platform="linux"]) .dl-icon--linux { display: block; }
   :global([data-platform="linux"]) .hero-buttons .btn-ghost { display: none; }
   :global(html:not([data-platform])) .dl-icon--apple { display: block; }
+
+  .hero-preview {
+    position: relative;
+    z-index: 2;
+  }
 
   .hero-screenshot-frame {
     overflow: hidden;
