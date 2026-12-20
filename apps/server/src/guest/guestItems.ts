@@ -42,7 +42,6 @@ export function guestItem(item: OrchestrationV2TurnItem): OrchestrationV2TurnIte
     case "user_message":
     case "assistant_message":
     case "reasoning":
-    case "proposed_plan":
     case "todo_list":
     case "user_input_request":
     case "file_change":
