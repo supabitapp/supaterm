@@ -1,7 +1,11 @@
 import { SourceControlProviderKind } from "@supaterm/contracts";
 import { it as effectIt } from "@effect/vitest";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import type { PullRequestAnswerHandlers } from "@supaterm/client-runtime/state/pull-requests";
+import {
+  deriveSavedPullRequestSummaries,
+  pullRequestPendingEditsAtom,
+  type PullRequestAnswerHandlers,
+} from "@supaterm/client-runtime/state/pull-requests";
 import {
   EnvironmentId,
   ProjectId,
@@ -56,7 +60,6 @@ vi.mock("@supaterm/client-runtime/state/pull-requests", async (importOriginal) =
 });
 import { environmentProjects } from "./projects";
 import {
-  deriveSavedPullRequestSummaries,
   withObservedMergeability,
   newestPullRequestObservation,
   observedPullRequestSummary,
@@ -67,6 +70,7 @@ import {
   rememberPullRequestListAnswer,
   restorePullRequestList,
   usePullRequestList,
+  useInlinePullRequestState,
   useSharedPullRequestSummary,
 } from "./pullRequests";
 
@@ -364,6 +368,24 @@ describe("pull request list answers across a reload", () => {
     }),
   );
 
+  effectIt.effect("updates a passive inline reference from existing previews and details", () =>
+    Effect.gen(function* () {
+      const target = { environmentId: EnvironmentId.make("inline"), input: hosted };
+      const handlers = observations.handlers!;
+      expect(useInlinePullRequestState(target)).toBeNull();
+      yield* handlers.preview!(target, { ...openMergeRequest, isDraft: true }, registry);
+      expect(useInlinePullRequestState(target)).toBe("draft");
+      const edits = pullRequestPendingEditsAtom(target.environmentId);
+      registry.set(edits, [{ reference: hosted, state: "closed" }]);
+      expect(useInlinePullRequestState(target)).toBe("closed");
+      registry.set(edits, []);
+      expect(useInlinePullRequestState(target)).toBe("draft");
+      yield* handlers.detail!(target, mergedMergeRequest, registry);
+      yield* handlers.preview!(target, openMergeRequest, registry);
+      expect(useInlinePullRequestState(target)).toBe("merged");
+    }),
+  );
+
   effectIt.effect("shares live observations between GitLab checkout and hosted references", () =>
     Effect.gen(function* () {
       const projectLookup = vi
@@ -509,6 +531,17 @@ describe("pull request list answers across a reload", () => {
     expect(updated).not.toBe(unchanged);
     expect([...updated.summaries.values()][0]?.title).toBe("Improve widget v2");
 
+    const dismissed = deriveSavedPullRequestSummaries(
+      [
+        {
+          environmentId: local,
+          projectId,
+          pullRequests: [{ ...pullRequests[0]!, source: "stack-dismissed" }],
+        },
+      ],
+      updated,
+    );
+    expect(dismissed.summaries.size).toBe(0);
     const cleared = deriveSavedPullRequestSummaries(
       [{ environmentId: local, projectId, pullRequests: [] }],
       updated,

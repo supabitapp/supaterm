@@ -65,6 +65,11 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import { isStalePullRequestReply } from "../pullRequestReply.ts";
+import {
+  threadPullRequestKeyOf,
+  visibleThreadPullRequests,
+  UNDATED_PULL_REQUEST_UPDATED_AT,
+} from "../threadPullRequests.ts";
 import { sourceControlClients } from "../sourceControlClients.ts";
 import { reuseUnchanged } from "./serverConfigProjection.ts";
 import { sameData } from "./sameData.ts";
@@ -485,7 +490,9 @@ function samePullRequest(reader: PullRequestRef, acted: PullRequestRef) {
   );
 }
 
-type PullRequestStatusOrder = Pick<PullRequestSummary, "state" | "updatedAt" | "observedAt">;
+type PullRequestStatusOrder = Pick<PullRequestSummary, "state" | "observedAt"> & {
+  readonly updatedAt?: string | null | undefined;
+};
 
 /** Positive when `incoming` is the newer answer: merged is final, then the host's date, then arrival. */
 export function comparePullRequestSummaries(
@@ -494,10 +501,26 @@ export function comparePullRequestSummaries(
 ): number {
   const merged = Number(incoming.state === "merged") - Number(current.state === "merged");
   if (merged !== 0) return merged;
-  const updated = Date.parse(incoming.updatedAt) - Date.parse(current.updatedAt);
+  const updated =
+    (incoming.updatedAt ? Date.parse(incoming.updatedAt) : 0) -
+    (current.updatedAt ? Date.parse(current.updatedAt) : 0);
   if (updated !== 0) return updated;
   if (current.observedAt === undefined && incoming.observedAt === undefined) return 0;
   return (incoming.observedAt ?? -Infinity) - (current.observedAt ?? -Infinity);
+}
+
+type InlinePullRequest = PullRequestStatusOrder & Pick<PullRequestSummary, "isDraft">;
+
+export function inlinePullRequestState(
+  saved: InlinePullRequest | null | undefined,
+  observed: InlinePullRequest | null | undefined,
+): PullRequestState | "draft" | null {
+  const latest =
+    saved && observed && comparePullRequestSummaries(saved, observed) >= 0
+      ? observed
+      : (saved ?? observed);
+  if (!latest) return null;
+  return latest.state === "open" && (latest.isDraft ?? saved?.isDraft) ? "draft" : latest.state;
 }
 
 export function newestPullRequestSummary(
@@ -509,9 +532,103 @@ export function newestPullRequestSummary(
   return comparePullRequestSummaries(current, observed) >= 0 ? observed : current;
 }
 
+function threadPullRequestLinkToSummary(
+  link: ThreadPullRequestLink,
+  projectId: ProjectId,
+): PullRequestSummary | null {
+  if (link.snapshot === null) return null;
+  return {
+    ...link.snapshot,
+    provider: (
+      sourceControlClients.findByChangeRequestUrl(link.url) ?? sourceControlClients.get(undefined)
+    ).kind,
+    projectId,
+    repository: link.repository,
+    number: link.number,
+    url: link.url,
+    // Undated links supply fallback fields and can still establish a final merged state.
+    updatedAt: link.snapshot.updatedAt ?? UNDATED_PULL_REQUEST_UPDATED_AT,
+  };
+}
+
+export function savedPullRequestKey(
+  environmentId: EnvironmentId,
+  reference: Pick<PullRequestRef, "host" | "repository" | "number">,
+): string {
+  return reference.host === undefined
+    ? ""
+    : `${environmentId}:${threadPullRequestKeyOf({ ...reference, host: reference.host })}`;
+}
+
+interface SavedPullRequestThreadSource {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly pullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
+}
+
+export interface SavedPullRequestSummariesState {
+  readonly sources: ReadonlyArray<SavedPullRequestThreadSource>;
+  readonly summaries: ReadonlyMap<string, PullRequestSummary>;
+}
+
+export function deriveSavedPullRequestSummaries(
+  threads: ReadonlyArray<SavedPullRequestThreadSource>,
+  previous: SavedPullRequestSummariesState | null,
+): SavedPullRequestSummariesState {
+  if (previous !== null) {
+    let matched = 0;
+    let unchanged = true;
+    for (const thread of threads) {
+      if (thread.pullRequests === undefined || thread.pullRequests.length === 0) continue;
+      const prior = previous.sources[matched];
+      if (
+        prior === undefined ||
+        prior.environmentId !== thread.environmentId ||
+        prior.projectId !== thread.projectId ||
+        prior.pullRequests !== thread.pullRequests
+      ) {
+        unchanged = false;
+        break;
+      }
+      matched += 1;
+    }
+    if (unchanged && matched === previous.sources.length) {
+      return previous;
+    }
+  }
+  const sources: Array<SavedPullRequestThreadSource> = [];
+  const summaries = new Map<string, PullRequestSummary>();
+  for (const thread of threads) {
+    if (thread.pullRequests === undefined || thread.pullRequests.length === 0) continue;
+    sources.push({
+      environmentId: thread.environmentId,
+      projectId: thread.projectId,
+      pullRequests: thread.pullRequests,
+    });
+    for (const link of visibleThreadPullRequests(thread.pullRequests)) {
+      const summary = threadPullRequestLinkToSummary(link, thread.projectId);
+      if (summary === null) continue;
+      const key = savedPullRequestKey(thread.environmentId, link);
+      summaries.set(key, newestPullRequestSummary(summaries.get(key) ?? null, summary) ?? summary);
+    }
+  }
+  return { sources, summaries };
+}
+
+export function createSavedPullRequestSummariesAtom(
+  threads: Atom.Atom<ReadonlyArray<SavedPullRequestThreadSource>>,
+) {
+  return Atom.make((get) =>
+    deriveSavedPullRequestSummaries(
+      get(threads),
+      Option.getOrNull(get.self<SavedPullRequestSummariesState>()),
+    ),
+  );
+}
+
 export type ObservedPullRequestStatus = Pick<
   PullRequestSummary,
-  "state" | "isDraft" | "title" | "updatedAt"
+  "state" | "isDraft" | "title" | "updatedAt" | "observedAt"
 >;
 
 /**
@@ -527,12 +644,7 @@ export function reconcileThreadPullRequestSnapshots(
     const snapshot = link.snapshot;
     const answer = observed(link);
     if (snapshot === null || answer === undefined) return link;
-    // Undated snapshots still count, so a saved merged state is never replaced by an open one.
-    const saved = {
-      state: snapshot.state,
-      updatedAt: snapshot.updatedAt ?? "1970-01-01T00:00:00.000Z",
-    };
-    if (comparePullRequestSummaries(saved, answer) < 0) return link;
+    if (comparePullRequestSummaries(snapshot, answer) < 0) return link;
     const isDraft = answer.isDraft ?? snapshot.isDraft;
     if (
       answer.state === snapshot.state &&
@@ -553,6 +665,16 @@ export function reconcileThreadPullRequestSnapshots(
     };
   });
   return changed ? next : links;
+}
+
+export function applyPullRequestPreviewEdits(
+  preview: PullRequestPreview,
+  edits: ReadonlyArray<PullRequestPendingEdit>,
+) {
+  return edits.reduce(
+    (current, edit) => withEdit(current, edit, ["state", "isDraft", "title"]),
+    preview,
+  );
 }
 
 export function applyPullRequestSummaryEdits(
@@ -1450,6 +1572,7 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
 export interface PullRequestAnswerHandlers {
   readonly list?: QueryAnswerHandler<PullRequestListInput, PullRequestListResult>;
   readonly listStats?: QueryAnswerHandler<PullRequestListStatsInput, PullRequestListStatsResult>;
+  readonly preview?: QueryAnswerHandler<PullRequestRef, PullRequestPreview>;
   readonly detail?: QueryAnswerHandler<PullRequestRef, PullRequestDetail>;
   readonly filesViewed?: QueryAnswerHandler<PullRequestRef, PullRequestFilesViewedResult>;
   readonly checks?: QueryAnswerHandler<PullRequestRef, PullRequestChecks | null>;
@@ -1686,6 +1809,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
           label,
           persistence: previewPersistence,
           tag: WS_METHODS.pullRequestsPreview,
+          ...(onAnswer.preview === undefined ? {} : { onAnswer: onAnswer.preview }),
           execute: (input) => routedRequest(WS_METHODS.pullRequestsPreview, input),
           staleTimeMs: 60_000,
           refreshTrigger: refRefreshTrigger,
@@ -1713,11 +1837,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
                       "observedAt",
                     ]),
                   },
-          edit: (_input, value, edits) =>
-            edits.reduce(
-              (current, edit) => withEdit(current, edit, ["state", "isDraft", "title"]),
-              value,
-            ),
+          edit: (_input, value, edits) => applyPullRequestPreviewEdits(value, edits),
         },
       ),
     );

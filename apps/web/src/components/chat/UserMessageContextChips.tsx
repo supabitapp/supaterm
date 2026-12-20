@@ -50,16 +50,14 @@ import {
   ImageChipButton,
   FileChip,
   ContextChipPopover as UserMessageContextPopover,
-  PULL_REQUEST_CHIP_KINDS,
 } from "../contextChipParts";
 import {
   reviewCommentContextLabel,
   pullRequestContextKindLabel,
   isPullRequestSummaryContext,
   previewAnnotationTargetText,
-  pullRequestContextDisplayState,
 } from "~/lib/composerContextRecords";
-import { ContextChip, ContextChipLabel, type ContextChipKind } from "../ContextChip";
+import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { createContextPresentationRegistry } from "../contextPresentationRegistry";
 import {
   SkillChipPopover,
@@ -204,7 +202,6 @@ function UserMessageSkillChip(props: {
 function UserMessagePullRequestContextChip(props: {
   record: Extract<KnownComposerContextRecord, { kind: "review-comment" }>;
   copyMarkdown: string;
-  kind: ContextChipKind;
 }) {
   const { activeThreadEnvironmentId, openPullRequest, threadRef } = use(TimelineRowCtx);
   const messages = useMessages();
@@ -216,8 +213,6 @@ function UserMessagePullRequestContextChip(props: {
       environmentId={activeThreadEnvironmentId}
       projectId={threadRef ? readThreadShell(threadRef)?.projectId : undefined}
       label={reviewCommentContextLabel(props.record, messages)}
-      kindLabel={pullRequestContextKindLabel(props.record, messages)}
-      kind={props.kind}
       copyMarkdown={props.copyMarkdown}
       onOpen={openPullRequest}
     />
@@ -568,13 +563,11 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           : isFileQuote
             ? context.m(msg("File excerpt"))
             : context.m(msg("Review comment"));
-        const pullRequestState = pullRequestContextDisplayState(record) ?? "unknown";
         if (isPullRequest && record.pullRequest !== undefined) {
           return (
             <UserMessagePullRequestContextChip
               record={record}
               copyMarkdown={context.copyMarkdown}
-              kind={PULL_REQUEST_CHIP_KINDS[pullRequestState]}
             />
           );
         }
@@ -604,7 +597,7 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           <UserMessageContextPopover
             copyMarkdown={context.copyMarkdown}
             accessibleLabel={accessibleLabel}
-            kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
+            kind={isPullRequest ? "pull-request" : "review-comment"}
             icon={isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
             label={label}
             onPreload={preloadUserMessageReviewCommentCard}

@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { observePullRequestSummary } from "./pull-request-observations";
+import { observePullRequestSummaries } from "./pull-request-observations";
 import {
   EMPTY_PULL_REQUEST_STATS_CACHE,
   pullRequestListHead,
@@ -110,7 +110,7 @@ export const composerPullRequests = createPullRequestEnvironmentAtoms(connection
   // refreshed where the new head lands. The detail atom still holds the previous answer here.
   detail: (target, value, registry) =>
     Effect.sync(() => {
-      observePullRequestSummary(registry, target.environmentId, value);
+      observePullRequestSummaries(registry, target.environmentId, [value]);
       updateHeldPages(registry, target.environmentId, (entries) =>
         withObservedPullRequestMergeability(entries, target.input, value),
       );
@@ -118,12 +118,15 @@ export const composerPullRequests = createPullRequestEnvironmentAtoms(connection
       if (Option.isSome(previous) && previous.value.headSha !== value.headSha)
         registry.refresh(composerPullRequests.filesViewed(target));
     }),
+  preview: (target, value, registry) =>
+    Effect.sync(() => observePullRequestSummaries(registry, target.environmentId, [value])),
   filesViewed: (target, _value, registry) =>
     Effect.sync(() =>
       registry.update(filesViewedReadsFamily(filesViewedReadsKey(target)), (reads) => reads + 1),
     ),
   list: (target, value, registry) =>
     Effect.sync(() => {
+      observePullRequestSummaries(registry, target.environmentId, value.entries);
       const statsAtom = pullRequestListStatsFamily(target.environmentId);
       const { cache, refresh } = withListedPullRequests(registry.get(statsAtom), value.entries);
       registry.set(statsAtom, cache);

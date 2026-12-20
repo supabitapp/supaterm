@@ -1,8 +1,10 @@
+import { issueStateKind } from "@supaterm/client-runtime/issue-presentation";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { mSource, msg } from "gt-react-native";
 
+import type { IssueState, PullRequestState } from "@supaterm/contracts";
 import type { MessageResolver } from "../i18n/messages";
 
 import type { CONTEXT_CHIP_ICON_SOURCES } from "./contextChipIcons.generated";
@@ -126,6 +128,24 @@ const PULL_REQUEST_CHIP_PRESENTATIONS = {
   merged: { accent: "#8a70dd", icon: "git-merge" },
   closed: { accent: "#d55665", icon: "git-pull-request-closed" },
 } as const satisfies Record<string, ContextChipPresentation>;
+
+export type InlineLinkState =
+  | { readonly kind: "pull-request"; readonly state: PullRequestState | "draft" | null }
+  | { readonly kind: "issue"; readonly state: IssueState | null };
+
+export function inlineLinkIcon(link: InlineLinkState): { icon: ContextChipIcon; accent?: string } {
+  const { open, merged } = PULL_REQUEST_CHIP_PRESENTATIONS;
+  if (link.kind === "pull-request") {
+    if (!link.state) return { icon: open.icon };
+    return PULL_REQUEST_CHIP_PRESENTATIONS[link.state];
+  }
+  const state = link.state;
+  if (!state) return { icon: "circle" };
+  const kind = issueStateKind(state);
+  if (kind === "open") return { icon: "circle-dot", accent: open.accent };
+  if (kind === "stopped") return { icon: "circle-slash" };
+  return { icon: "circle-check", accent: merged.accent };
+}
 
 export function contextChipPresentation(
   kind: string,

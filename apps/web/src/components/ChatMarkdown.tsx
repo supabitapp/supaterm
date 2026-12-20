@@ -217,7 +217,7 @@ import {
 } from "@supaterm/client-runtime/change-request-links";
 import {
   mayContainStandaloneIssueLink,
-  resolveIssueLinkTarget,
+  resolveInlineIssue,
 } from "@supaterm/client-runtime/issue-links";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import {
@@ -257,7 +257,7 @@ import {
   markdownDestination,
   markdownImageCopy,
 } from "./chat/ChatMarkdownMedia";
-import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
+import { MarkdownExternalLinkContent, markdownLinkIcon } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { rehypeChipPunctuation } from "./chat/markdownChipPunctuation";
@@ -1722,34 +1722,36 @@ const CHAT_MARKDOWN_COMPONENTS = {
             : undefined;
       const isPullRequestAutolink = pullRequestCopy !== undefined;
       const writtenText = plainHastText(node);
-      const referenceLabel =
-        href && writtenText === href ? changeRequestReferenceLabel(href, repositoryIdentity) : null;
       const confirmBeforeOpen = pullRequestAutolink === "reference";
       const pullRequestCandidateUrl =
         confirmBeforeOpen && href
           ? sourceControlClients.changeRequestUrlFromReferenceAutolink(href)
           : href;
+      const pullRequestLink = pullRequestCandidateUrl
+        ? (sourceControlClients.parseChangeRequestUrl(pullRequestCandidateUrl)?.link ?? null)
+        : null;
+      const referenceLabel =
+        href && writtenText === href
+          ? changeRequestReferenceLabel(href, repositoryIdentity, pullRequestLink)
+          : null;
       const pullRequestPreviewTarget = pullRequestCandidateUrl
         ? resolvePullRequestPreviewTarget({
             environmentId,
             projects,
             pullRequestsEnabled,
             url: pullRequestCandidateUrl,
+            link: pullRequestLink,
             projectId: threadRef ? readThreadShell(threadRef)?.projectId : undefined,
           })
         : null;
-      const issueTarget =
-        issuesEnabled && environmentId !== null && href
-          ? resolveIssueLinkTarget({
-              url: href,
-              projects: issueProjects,
-              trackers: issueTrackers,
-            })
+      const inlineIssue =
+        href && faviconHost && (!pullRequestLink || confirmBeforeOpen)
+          ? resolveInlineIssue({ url: href, projects: issueProjects, trackers: issueTrackers })
           : null;
       const issuePreviewTarget =
-        issueTarget === null || environmentId === null
-          ? null
-          : { environmentId, input: issueTarget.ref };
+        issuesEnabled && environmentId !== null && inlineIssue?.target
+          ? { environmentId, input: inlineIssue.target.ref }
+          : null;
       const isSameDocumentLink = href?.startsWith("#") ?? false;
       const onClick = props.onClick;
       const onPointerEnter = props.onPointerEnter;
@@ -1938,9 +1940,17 @@ const CHAT_MARKDOWN_COMPONENTS = {
             });
           }}
         >
-          {faviconHost && hasText && !isPullRequestAutolink ? (
+          {faviconHost && href && hasText && (!isPullRequestAutolink || confirmBeforeOpen) ? (
             <MarkdownExternalLinkContent
-              host={faviconHost}
+              icon={markdownLinkIcon({
+                host: faviconHost,
+                href,
+                environmentId,
+                ambiguous: confirmBeforeOpen,
+                pullRequest: pullRequestPreviewTarget,
+                isPullRequest: pullRequestLink !== null,
+                issue: inlineIssue?.issue,
+              })}
               plainText={referenceLabel ?? writtenText}
             >
               {linkChildren}

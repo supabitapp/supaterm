@@ -1,9 +1,16 @@
 import { faviconUrlForOrigin } from "@supaterm/shared/favicon";
-import { GlobeIcon } from "@supaterm/icons";
+import { CircleIcon, GlobeIcon } from "@supaterm/icons";
 import { Children, memo, useState, type ReactNode } from "react";
 
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
+import { useAtomValue } from "@effect/atom-react";
+import { observedIssueAtom } from "@supaterm/client-runtime/state/issues";
+import type { EnvironmentId, ThreadIssueKey } from "@supaterm/contracts";
+import { issueStatePresentation } from "../issue/issuePresentation";
+import { useMessages } from "gt-react";
+import { type InlinePullRequestTarget, useInlinePullRequestState } from "../../state/pullRequests";
+import { PULL_REQUEST_STATE_PRESENTATION, PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
 import { sourceControlIcon } from "../../sourceControlPresentation";
 
@@ -66,12 +73,86 @@ function breakableExternalLinkText(text: string): ReactNode[] {
   );
 }
 
-export function MarkdownExternalLinkContent({
+const statusClass = "me-1 inline-block size-4 align-text-bottom";
+const unknownClass = `${statusClass} text-muted-foreground`;
+type InlineIssueTarget = { environmentId: EnvironmentId; input: ThreadIssueKey };
+
+function MarkdownIssueIcon({
+  target,
+  ambiguous,
+  href,
+}: {
+  target: InlineIssueTarget;
+  ambiguous: boolean;
+  href: string;
+}) {
+  const issue = useAtomValue(observedIssueAtom(target.environmentId, target.input, href));
+  if (!issue) return ambiguous ? null : <CircleIcon aria-hidden className={unknownClass} />;
+  const { Icon, toneClassName, label } = issueStatePresentation(issue.state);
+  return <Icon role="img" aria-label={label} className={cn(statusClass, toneClassName)} />;
+}
+
+function MarkdownPullRequestIcon({
+  target,
+  fallback,
+}: {
+  target: InlinePullRequestTarget;
+  fallback: ReactNode;
+}) {
+  const state = useInlinePullRequestState(target);
+  const messages = useMessages();
+  if (!state) return fallback;
+  const { Icon, toneClassName, label } = PULL_REQUEST_STATE_PRESENTATION[state];
+  return (
+    <Icon role="img" aria-label={messages(label)} className={cn(statusClass, toneClassName)} />
+  );
+}
+
+export function markdownLinkIcon({
   host,
+  href,
+  environmentId,
+  ambiguous,
+  isPullRequest,
+  pullRequest,
+  issue,
+}: {
+  host: string;
+  href: string;
+  environmentId: EnvironmentId | null;
+  ambiguous: boolean;
+  isPullRequest: boolean;
+  pullRequest: InlinePullRequestTarget | null;
+  issue: ThreadIssueKey | undefined;
+}) {
+  let fallback: ReactNode = null;
+  if (issue && environmentId) {
+    fallback = (
+      <MarkdownIssueIcon
+        target={{ environmentId, input: issue }}
+        href={href}
+        ambiguous={ambiguous}
+      />
+    );
+  } else if (!ambiguous) {
+    if (isPullRequest)
+      fallback = <PullRequestGlyph.pullRequest aria-hidden className={unknownClass} />;
+    else if (issue) fallback = <CircleIcon aria-hidden className={unknownClass} />;
+    else fallback = <MarkdownLinkFavicon host={host} />;
+  }
+  return pullRequest ? (
+    <MarkdownPullRequestIcon target={pullRequest} fallback={fallback} />
+  ) : (
+    fallback
+  );
+}
+
+export function MarkdownExternalLinkContent({
+  icon,
   plainText,
   children,
 }: {
-  host: string;
+  icon: ReactNode;
   plainText: string | null;
   children: ReactNode;
 }) {
@@ -80,7 +161,7 @@ export function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} />
+          {icon}
           {plainText.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(plainText.slice(leadingLength))}
@@ -96,7 +177,7 @@ export function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} />
+          {icon}
           {firstChild.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(firstChild.slice(leadingLength))}
@@ -108,7 +189,7 @@ export function MarkdownExternalLinkContent({
   return (
     <>
       <span className="[overflow-wrap:anywhere]">
-        <MarkdownLinkFavicon host={host} />
+        {icon}
         {firstChild}
       </span>
       {childNodes.slice(1)}

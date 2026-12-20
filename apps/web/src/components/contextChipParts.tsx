@@ -9,24 +9,17 @@ import {
 import { type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
 import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
-import type { PullRequestContextDisplayState } from "~/lib/composerContextRecords";
+import { useInlinePullRequestState } from "~/state/pullRequests";
+import { pullRequestContextKindLabel } from "~/lib/composerContextRecords";
 import { middleTruncateAttachmentName } from "./composerInlineChip";
 import { PullRequestContextDetails } from "./PullRequestContextDetails";
 import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextChip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { preloadPullRequestDetailPanel } from "./chat/rightPanelSurfacePreload";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-
-export const PULL_REQUEST_CHIP_KINDS = {
-  open: "pr-open",
-  draft: "pr-draft",
-  merged: "pr-merged",
-  closed: "pr-closed",
-  unknown: "pull-request",
-} as const satisfies Record<PullRequestContextDisplayState | "unknown", ContextChipKind>;
 
 export function ContextChipShell({
   icon,
@@ -92,8 +85,6 @@ export function PullRequestChip(props: {
   environmentId: EnvironmentId | null;
   projectId: ProjectId | undefined;
   label: string;
-  kindLabel: string;
-  kind: ContextChipKind;
   copyMarkdown?: string;
   onOpen: (event: MouseEvent<HTMLElement>, url: string) => void;
 }) {
@@ -103,14 +94,25 @@ export function PullRequestChip(props: {
     props.metadata.url,
     props.projectId,
   );
+  const messages = useMessages();
+  const liveState = useInlinePullRequestState(
+    props.metadata.state === "merged" ? null : previewTarget,
+  );
   const displayState =
-    props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state;
+    liveState ??
+    (props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state);
+  const metadata = {
+    ...props.metadata,
+    state: displayState === "draft" ? ("open" as const) : displayState,
+    isDraft: displayState === "draft",
+  };
+  const kindLabel = pullRequestContextKindLabel({ pullRequest: metadata }, messages);
   const StateIcon = PULL_REQUEST_STATE_PRESENTATION[displayState].Icon;
   const button = (
     <ContextChip
-      kind={props.kind}
+      kind={`pr-${displayState}`}
       render={<button type="button" />}
-      aria-label={gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`}
+      aria-label={gt`Open ${{ kind: kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`}
       data-markdown-copy={props.copyMarkdown}
       onPointerEnter={preloadPullRequestDetailPanel}
       onFocus={preloadPullRequestDetailPanel}
@@ -128,7 +130,7 @@ export function PullRequestChip(props: {
         originalUrl={props.metadata.url}
         target={previewTarget}
         confirmBeforeOpen={false}
-        fallback={<PullRequestContextDetails metadata={props.metadata} />}
+        fallback={<PullRequestContextDetails metadata={metadata} />}
       />
     );
   }
@@ -137,7 +139,7 @@ export function PullRequestChip(props: {
       render={button}
       label={
         <>
-          <PullRequestContextDetails metadata={props.metadata} />
+          <PullRequestContextDetails metadata={metadata} />
         </>
       }
     />

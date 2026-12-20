@@ -1,6 +1,13 @@
-import type { IssueDetail, IssueEvent } from "@supaterm/contracts";
+import type { IssueDetail, IssueEvent, IssueState } from "@supaterm/contracts";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
+
+export function issueStateKind(state: IssueState) {
+  if (state.category === "open") return "open";
+  return state.closeReason !== undefined && state.closeReason !== "completed"
+    ? "stopped"
+    : "completed";
+}
 
 /** "completed" → "Completed"; a reason the tracker spells with a dash reads as words. */
 function issueCloseReasonLabel(reason: string): string {

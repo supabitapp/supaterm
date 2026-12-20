@@ -1,3 +1,5 @@
+import type { EnvironmentId } from "@supaterm/contracts";
+
 export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;
   readonly selectionHandleColor?: string;
@@ -57,6 +59,7 @@ export interface MarkdownFileContextMenu {
 }
 
 export interface MarkdownLinkCustomization {
+  readonly pullRequestUrl?: string;
   readonly iconTintColor?: string;
   readonly color?: string;
   readonly label?: string;
@@ -78,6 +81,7 @@ export interface MarkdownSelectionMenuItem {
 }
 
 export interface SelectableMarkdownTextProps {
+  readonly environmentId?: EnvironmentId;
   readonly markdown: string;
   readonly userMessage?: boolean;
   readonly textStyle: NativeMarkdownTextStyle;

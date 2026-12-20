@@ -2,7 +2,11 @@ import type { ImageSourcePropType } from "react-native";
 
 export const CONTEXT_CHIP_ICON_SOURCES = {
   bot: require("../../assets/context-chip-icons/bot.png"),
+  circle: require("../../assets/context-chip-icons/circle.png"),
+  "circle-check": require("../../assets/context-chip-icons/circle-check.png"),
   "circle-dashed": require("../../assets/context-chip-icons/circle-dashed.png"),
+  "circle-dot": require("../../assets/context-chip-icons/circle-dot.png"),
+  "circle-slash": require("../../assets/context-chip-icons/circle-slash.png"),
   film: require("../../assets/context-chip-icons/film.png"),
   "git-merge": require("../../assets/context-chip-icons/git-merge.png"),
   "git-pull-request": require("../../assets/context-chip-icons/git-pull-request.png"),

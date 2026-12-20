@@ -2,43 +2,57 @@ import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import {
   comparePullRequestSummaries,
+  savedPullRequestKey,
   reconcileThreadPullRequestSnapshots,
   type ObservedPullRequestStatus,
 } from "@supaterm/client-runtime/state/pull-requests";
-import { threadPullRequestKeyOf } from "@supaterm/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@supaterm/contracts";
+import type { EnvironmentId, PullRequestPreview, ThreadPullRequestLink } from "@supaterm/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
-
-import { rememberBounded } from "./thread-pr-presentation";
 
 const MAX_OBSERVATIONS = 500;
 
 // Keyed by the host's own URL, so checkout selectors and linked references meet on one entry.
-const pullRequestObservationsAtom = Atom.make<ReadonlyMap<string, ObservedPullRequestStatus>>(
-  new Map(),
-).pipe(Atom.keepAlive, Atom.withLabel("mobile:pull-request-observations"));
+export const pullRequestObservationsAtom = Atom.make<
+  ReadonlyMap<string, ObservedPullRequestStatus>
+>(new Map()).pipe(Atom.keepAlive, Atom.withLabel("mobile:pull-request-observations"));
 
-const observationKey = (
-  environmentId: EnvironmentId,
-  link: Pick<ThreadPullRequestLink, "host" | "repository" | "number">,
-) => JSON.stringify([environmentId, threadPullRequestKeyOf(link)]);
-
-/** Records a host answer so linked rows, counts and badges show it over an older saved link. */
-export function observePullRequestSummary(
+export function observePullRequestSummaries(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
-  summary: PullRequestSummary,
+  summaries: ReadonlyArray<
+    Pick<PullRequestPreview, "url" | "title" | "state" | "updatedAt" | "observedAt"> & {
+      readonly isDraft?: boolean | undefined;
+    }
+  >,
 ): void {
-  const link = sourceControlClients.parseChangeRequestUrl(summary.url)?.link;
-  if (link === undefined) return;
-  const key = observationKey(environmentId, link);
-  const { state, isDraft, title, updatedAt } = summary;
   registry.update(pullRequestObservationsAtom, (current) => {
-    const previous = current.get(key);
-    // A late answer read before a merge must not reopen it.
-    return previous !== undefined && comparePullRequestSummaries(previous, summary) < 0
-      ? current
-      : rememberBounded(current, key, { state, isDraft, title, updatedAt }, MAX_OBSERVATIONS);
+    let next: Map<string, ObservedPullRequestStatus> | undefined;
+    for (const summary of summaries) {
+      const link = sourceControlClients.parseChangeRequestUrl(summary.url)?.link;
+      if (!link || !summary.updatedAt) continue;
+      const key = savedPullRequestKey(environmentId, link);
+      const previous = (next ?? current).get(key);
+      if (previous && comparePullRequestSummaries(previous, summary) < 0) continue;
+      const { state, isDraft, title, updatedAt, observedAt } = summary;
+      if (
+        previous &&
+        previous.state === state &&
+        previous.isDraft === isDraft &&
+        previous.title === title &&
+        previous.updatedAt === updatedAt &&
+        previous.observedAt === observedAt
+      )
+        continue;
+      next ??= new Map(current);
+      next.delete(key);
+      next.set(key, { state, isDraft, title, updatedAt, observedAt });
+    }
+    if (!next) return current;
+    for (const oldest of next.keys()) {
+      if (next.size <= MAX_OBSERVATIONS) break;
+      next.delete(oldest);
+    }
+    return next;
   });
 }
 
@@ -52,7 +66,7 @@ export function useReconciledThreadPullRequests(
     environmentId === null || observations.size === 0
       ? links
       : reconcileThreadPullRequestSnapshots(links, (link) =>
-          observations.get(observationKey(environmentId, link)),
+          observations.get(savedPullRequestKey(environmentId, link)),
         ),
   );
 }

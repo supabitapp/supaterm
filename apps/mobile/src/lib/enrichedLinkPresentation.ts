@@ -21,7 +21,9 @@ export function enrichedContextLinkPresentation(
   records?: ReadonlyArray<ComposerContextRecord>,
   resolve?: MessageResolver,
   locale?: string,
-): { accent?: string; icon: ContextChipIconRef; label?: string } | undefined {
+):
+  | { accent?: string; icon: ContextChipIconRef; label?: string; pullRequestUrl?: string }
+  | undefined {
   const reference = parseComposerContextHref(href);
   if (!reference) return undefined;
   const record = records?.find((candidate) => candidate.contextId === reference.contextId);
@@ -30,8 +32,10 @@ export function enrichedContextLinkPresentation(
       ? UNAVAILABLE_CONTEXT_CHIP_PRESENTATION
       : contextChipPresentation(reference.kind, record);
   const size = composerChipSizeSuffix(record, resolve, locale);
+  const pullRequest = record && "pullRequest" in record ? record.pullRequest : undefined;
   return {
     ...(presentation.accent ? { accent: presentation.accent } : {}),
+    ...(pullRequest && pullRequest.state !== "merged" ? { pullRequestUrl: pullRequest.url } : {}),
     icon: contextChipIcon(presentation, contextRecordFileName(record)),
     ...(record && size ? { label: `${record.label} · ${size}` } : {}),
   };

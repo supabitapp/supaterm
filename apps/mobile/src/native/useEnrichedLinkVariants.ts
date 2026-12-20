@@ -4,12 +4,17 @@ import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markd
 import { changeRequestReferenceLabel } from "@supaterm/client-runtime/change-request-links";
 import type { ComposerContextRecord } from "@supaterm/contracts";
 import type { MessageResolver } from "../i18n/messages";
-import { contextChipAccent, contextChipPresentation } from "../lib/composerChipPresentation";
+import {
+  contextChipAccent,
+  contextChipPresentation,
+  inlineLinkIcon,
+} from "../lib/composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES } from "../lib/contextChipIcons.generated";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
+import { useInlineLinkStates } from "../state/inline-link-states";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
@@ -30,6 +35,7 @@ function chipCustomization(
   if (!chip) return undefined;
   return {
     label: chip.label,
+    pullRequestUrl: chip.pullRequestUrl,
     icon: contextChipIconSource(chip.icon),
     chip: { accent: chip.accent, tintsIcon: chip.icon.kind === "chip" },
   };
@@ -108,7 +114,7 @@ export function useEnrichedLinkVariants(
   const { linkCustomization, repositoryIdentity, skills, textStyle, fileEmbedLabel } = props;
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
-  const links = useMemo(() => {
+  const baseLinks = useMemo(() => {
     const byUrl = new Map<string, MarkdownLinkCustomization>();
     for (const url of urls) {
       if (byUrl.has(url)) continue;
@@ -138,6 +144,27 @@ export function useEnrichedLinkVariants(
     fileHrefs,
     fileEmbedLabel,
   ]);
+  const states = useInlineLinkStates(props.environmentId, urls, baseLinks);
+  const links = useMemo(() => {
+    if (states.size === 0) return baseLinks;
+    const result = new Map(baseLinks);
+    for (const [url, state] of states) {
+      const link = baseLinks.get(url);
+      const { icon, accent } = inlineLinkIcon(state);
+      result.set(url, {
+        ...link,
+        color: link?.color ?? textStyle.linkColor,
+        icon: CONTEXT_CHIP_ICON_SOURCES[icon],
+        ...(link?.chip
+          ? { chip: { accent, tintsIcon: true } }
+          : {
+              iconTintColor:
+                contextChipAccent(accent, theme, textStyle.color) ?? textStyle.mutedColor,
+            }),
+      });
+    }
+    return result;
+  }, [baseLinks, states, theme, textStyle]);
   const chipForegrounds = useMemo(
     () =>
       new Map(

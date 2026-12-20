@@ -1,7 +1,6 @@
 import type { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
 import { isAtomCommandInterrupted } from "@supaterm/client-runtime/state/runtime";
 import { parsePullRequestAnchor, pullRequestLinkCommit } from "@supaterm/shared/pullRequestAnchor";
-import type { EnvironmentId, PullRequestRef } from "@supaterm/contracts";
 import {
   cloneElement,
   useRef,
@@ -13,7 +12,11 @@ import {
 } from "react";
 
 import { RelativeTime } from "~/components/RelativeTime";
-import { pullRequestEnvironment, useSharedPullRequestSummary } from "~/state/pullRequests";
+import {
+  type InlinePullRequestTarget,
+  pullRequestEnvironment,
+  useSharedPullRequestSummary,
+} from "~/state/pullRequests";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { useEnvironmentQuery } from "~/state/query";
 import { textDirection } from "~/textDirection";
@@ -27,11 +30,6 @@ import {
   resolvePullRequestState,
 } from "./pullRequestPresentation";
 import { T, useMessages, Var } from "gt-react";
-
-interface PullRequestLinkPreviewTarget {
-  readonly environmentId: EnvironmentId;
-  readonly input: PullRequestRef;
-}
 
 type PullRequestLinkElement = ReactElement<
   ComponentPropsWithoutRef<"a"> | ComponentPropsWithoutRef<"button">
@@ -49,7 +47,7 @@ export function PullRequestLinkPreview({
 }: {
   link: PullRequestLinkElement;
   originalUrl: string;
-  target: PullRequestLinkPreviewTarget;
+  target: InlinePullRequestTarget;
   confirmBeforeOpen?: boolean;
   /** Called on click; the check it returns says whether the click may still open its result. */
   startOpen?: () => () => boolean;
