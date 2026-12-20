@@ -1,7 +1,8 @@
 import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@supaterm/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { threadsThatWentIdle } from "./idleThreadPages.ts";
+import { startIdleThreadPageSaver, threadsThatWentIdle } from "./idleThreadPages.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 const now = "2026-06-01T01:00:00.000Z";
@@ -20,6 +21,7 @@ function thread(
   return {
     id: ThreadId.make(id),
     environmentId,
+    connectionPhase: "connected" as const,
     hasPendingApprovals: state === "pendingApproval",
     hasPendingUserInput: false,
     doneOverride: options.done ? ("done" as const) : null,
@@ -98,5 +100,93 @@ describe("threadsThatWentIdle", () => {
       now,
     );
     expect(ids(second)).toEqual(["listed"]);
+  });
+
+  it("waits for the socket when an early shell reports a completion and rechecks eligibility", () => {
+    const registry = AtomRegistry.make();
+    const rows = (state: "working" | "idle", connectionPhase: "connecting" | "connected") =>
+      ["a", "b", "c"].map((id) => ({
+        ...thread(id, state, {
+          done: id === "a" && state === "idle" && connectionPhase === "connected",
+        }),
+        connectionPhase,
+      }));
+    const threadsAtom = Atom.make(rows("working", "connected"));
+    const saved: string[] = [];
+    const stop = startIdleThreadPageSaver({
+      registry,
+      threadsAtom,
+      save: ({ threadId }) => {
+        saved.push(threadId);
+        return Promise.resolve(AsyncResult.success(undefined));
+      },
+    });
+    registry.set(threadsAtom, rows("idle", "connecting"));
+    expect(saved).toEqual([]);
+    registry.set(threadsAtom, rows("idle", "connected"));
+    expect(saved).toEqual(["b"]);
+    stop();
+    registry.dispose();
+  });
+
+  it("retries a failed page once after reconnect and drops superseded work", async () => {
+    vi.useFakeTimers();
+    const registry = AtomRegistry.make();
+    const rows = (state: "working" | "idle", connectionPhase: "connected" | "connecting") =>
+      ["a", "b"].map((id) => ({ ...thread(id, state), connectionPhase }));
+    const threadsAtom = Atom.make(rows("working", "connected"));
+    const saved: string[] = [];
+    const stop = startIdleThreadPageSaver({
+      registry,
+      threadsAtom,
+      save: ({ threadId }) => {
+        saved.push(threadId);
+        return Promise.resolve(AsyncResult.success("retry" as const));
+      },
+    });
+    try {
+      registry.set(threadsAtom, rows("idle", "connected"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(saved).toEqual(["a", "b"]);
+      registry.set(threadsAtom, rows("idle", "connecting"));
+      await vi.runAllTimersAsync();
+      expect(saved).toEqual(["a", "b"]);
+      registry.set(threadsAtom, [thread("a", "idle"), thread("b", "working")]);
+      await vi.runAllTimersAsync();
+      expect(saved).toEqual(["a", "b", "a"]);
+    } finally {
+      stop();
+      registry.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("drains simultaneous completions across environments without dropping the overflow", async () => {
+    const registry = AtomRegistry.make();
+    const rows = (state: "working" | "idle") =>
+      Array.from({ length: 10 }, (_, i) => ({
+        ...thread(String(i), state),
+        environmentId: EnvironmentId.make("host-" + i),
+      }));
+    const threadsAtom = Atom.make(rows("working"));
+    const saved: string[] = [];
+    const first = Promise.withResolvers<void>();
+    const drained = Promise.withResolvers<void>();
+    const stop = startIdleThreadPageSaver({
+      registry,
+      threadsAtom,
+      save: ({ threadId }) => {
+        saved.push(threadId);
+        if (saved.length === 10) drained.resolve();
+        return first.promise.then(() => AsyncResult.success(undefined));
+      },
+    });
+    registry.set(threadsAtom, rows("idle"));
+    expect(saved).toHaveLength(8);
+    first.resolve();
+    await drained.promise;
+    expect(new Set(saved).size).toBe(10);
+    stop();
+    registry.dispose();
   });
 });

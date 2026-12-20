@@ -4,14 +4,22 @@ import type { Atom, AtomRegistry } from "effect/reactivity";
 import { threadKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { isThreadWorking } from "./threadInbox.ts";
+import type { AtomCommandResult } from "./runtime.ts";
 import { effectiveSnoozed } from "./threadSnooze.ts";
 
 // A reconnect after a long absence can report many finished threads at once.
-const MAX_IDLE_PAGES_PER_UPDATE = 8;
+const MAX_CONCURRENT_IDLE_PAGES = 8;
+const RETRY_DELAY_MS = 2_000;
+
+interface PendingPage {
+  readonly ref: ScopedThreadRef;
+  retried: boolean;
+  timer?: ReturnType<typeof setTimeout> | undefined;
+}
 
 type ListedThread = Pick<
   EnvironmentThreadShell,
-  "environmentId" | "id" | "doneOverride" | "latestRun"
+  "environmentId" | "id" | "doneOverride" | "latestRun" | "connectionPhase"
 > &
   Parameters<typeof isThreadWorking>[0] &
   Parameters<typeof effectiveSnoozed>[0];
@@ -19,6 +27,8 @@ type ListedThread = Pick<
 interface SeenThread {
   readonly working: boolean;
   readonly runId: string | null;
+  readonly eligible: boolean;
+  readonly connected: boolean;
 }
 
 /**
@@ -41,11 +51,12 @@ export function threadsThatWentIdle(
       isThreadWorking(thread) || isOrchestrationV2RunUnsettled(thread.latestRun?.status);
     const runId = thread.latestRun?.runId ?? null;
     const previous = seen.get(key);
-    next.set(key, { working, runId });
-    if (previous === undefined || working) continue;
+    const eligible =
+      !working && thread.doneOverride !== "done" && !effectiveSnoozed(thread, { now });
+    next.set(key, { working, runId, eligible, connected: thread.connectionPhase === "connected" });
+    if (previous === undefined || !eligible) continue;
     // A run can start and finish between two updates, as it does while the app is closed.
     if (!previous.working && previous.runId === runId) continue;
-    if (thread.doneOverride === "done" || effectiveSnoozed(thread, { now })) continue;
     idle.push(thread);
   }
   const finishedAt = (thread: ListedThread) => thread.latestRun?.completedAt ?? "";
@@ -53,7 +64,6 @@ export function threadsThatWentIdle(
     seen: next,
     idle: idle
       .sort((left, right) => finishedAt(right).localeCompare(finishedAt(left)))
-      .slice(0, MAX_IDLE_PAGES_PER_UPDATE)
       .map((thread) => ({ environmentId: thread.environmentId, threadId: thread.id })),
   };
 }
@@ -65,15 +75,62 @@ export function threadsThatWentIdle(
 export function startIdleThreadPageSaver(input: {
   readonly registry: AtomRegistry.AtomRegistry;
   /** The rows a thread list can show: no archived rows and no subagents shown under a parent. */
-  readonly threadsAtom: Atom.Atom<ReadonlyArray<EnvironmentThreadShell>>;
-  readonly save: (ref: ScopedThreadRef) => void;
+  readonly threadsAtom: Atom.Atom<ReadonlyArray<ListedThread>>;
+  readonly save: (ref: ScopedThreadRef) => Promise<AtomCommandResult<void | "retry", unknown>>;
 }): () => void {
   let seen: ReadonlyMap<string, SeenThread> = new Map();
-  const update = (threads: ReadonlyArray<EnvironmentThreadShell>) => {
+  const pending = new Map<string, PendingPage>();
+  const remove = (key: string) => {
+    clearTimeout(pending.get(key)?.timer);
+    pending.delete(key);
+  };
+  const saving = new Set<ScopedThreadRef["environmentId"]>();
+  const drain = () => {
+    for (const [key, page] of pending) {
+      if (saving.size >= MAX_CONCURRENT_IDLE_PAGES) break;
+      if (page.timer !== undefined) continue;
+      const { ref } = page;
+      if (saving.has(ref.environmentId) || !seen.get(key)?.connected) continue;
+      saving.add(ref.environmentId);
+      const finish = (retry: boolean) => {
+        saving.delete(ref.environmentId);
+        if (pending.get(key) === page) {
+          if (retry && !page.retried) {
+            page.retried = true;
+            // oxlint-disable-next-line effecttsgo/global-timers -- Atom subscriptions run outside an Effect runtime
+            page.timer = setTimeout(() => {
+              page.timer = undefined;
+              drain();
+            }, RETRY_DELAY_MS);
+          } else {
+            pending.delete(key);
+          }
+        }
+        drain();
+      };
+      void input.save(ref).then(
+        (result) => finish(result._tag === "Failure" || result.value === "retry"),
+        () => finish(true),
+      );
+    }
+  };
+  const update = (threads: ReadonlyArray<ListedThread>) => {
     // oxlint-disable-next-line effecttsgo/global-date -- Atom subscriptions run outside an Effect runtime
     const result = threadsThatWentIdle(seen, threads, new Date().toISOString());
     seen = result.seen;
-    for (const ref of result.idle) input.save(ref);
+    for (const key of pending.keys()) {
+      if (!seen.get(key)?.eligible) remove(key);
+    }
+    for (const ref of result.idle) {
+      const key = threadKey(ref);
+      remove(key);
+      pending.set(key, { ref, retried: false });
+    }
+    drain();
   };
-  return input.registry.subscribe(input.threadsAtom, update, { immediate: true });
+  const unsubscribe = input.registry.subscribe(input.threadsAtom, update, { immediate: true });
+  return () => {
+    unsubscribe();
+    for (const key of pending.keys()) remove(key);
+  };
 }

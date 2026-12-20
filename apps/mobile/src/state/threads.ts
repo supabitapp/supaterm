@@ -1,12 +1,10 @@
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
 import { useAtomMount } from "@effect/atom-react";
-import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
 import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
   createOptimisticMessagePins,
-  createRunningThreadKeepAliveAtom,
   startIdleThreadPageSaver,
   createOlderDoneThreadAtoms,
   createThreadEnvironmentAtoms,
@@ -70,13 +68,6 @@ export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );
 
-export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
-  environmentIdsAtom: Atom.map(environmentCatalog.catalogValueAtom, (catalog) => [
-    ...enabledEnvironmentIds(catalog),
-  ]),
-  threadsAtom: environmentThreadShells.environmentThreadsAtom,
-  stateAtom: environmentThreads.stateAtom,
-});
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
   Atom.keepAlive,
@@ -180,7 +171,7 @@ export const installIdleThreadPages = () =>
     registry: appAtomRegistry,
     threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
     save: ({ environmentId, threadId }) =>
-      void runAtomCommand(
+      runAtomCommand(
         appAtomRegistry,
         threadEnvironment.saveLatestPage,
         { environmentId, input: { threadId } },

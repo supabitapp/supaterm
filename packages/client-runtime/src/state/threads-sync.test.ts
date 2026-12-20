@@ -2295,7 +2295,61 @@ describe("EnvironmentThreads", () => {
     }),
   );
 
-  it.effect("saves a finished thread's latest page only while nothing holds the thread", () =>
+  const runningProjection: OrchestrationV2ThreadProjection = {
+    ...BASE_PROJECTION,
+    runs: [
+      {
+        id: RunId.make("run-running"),
+        threadId: THREAD_ID,
+        ordinal: 1,
+        providerInstanceId: BASE_PROJECTION.thread.providerInstanceId,
+        modelSelection: BASE_PROJECTION.thread.modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make("message-running"),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status: "running",
+        requestedAt: v2Now,
+        startedAt: v2Now,
+        completedAt: null,
+        checkpointId: null,
+        contextHandoffId: null,
+      },
+    ],
+  };
+
+  it.effect("keeps an existing reader through the final detail when the shell finishes first", () =>
+    Effect.gen(function* () {
+      const updates = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();
+      const harness = yield* makeHarness({
+        socketSnapshots: true,
+        streamFor: (count) => (count === 2 ? Stream.fromQueue(updates) : undefined),
+      });
+      yield* awaitSubscriptionCount(harness, 1);
+      const threads = yield* harness.threads;
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      const live = yield* Deferred.make<void>();
+      const view = yield* threads.changes(ref).pipe(
+        Stream.filter((value) => value.status === "live" && value.sequence === 4),
+        Stream.runForEach(() => Deferred.succeed(live, undefined)),
+        Effect.forkChild,
+      );
+      yield* Queue.offerAll(updates, [snapshot(runningProjection, 4), synchronized()]);
+      yield* Deferred.await(live);
+      const loads = yield* Ref.get(harness.loaderCalls);
+      const save = yield* threads
+        .saveLatestPage(ref)
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Fiber.interrupt(view);
+      yield* Queue.offer(updates, snapshot(BASE_PROJECTION, 5));
+      yield* Fiber.join(save);
+      expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(2);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(loads);
+      expect((yield* Ref.get(harness.savedThreads)).at(-1)?.snapshotSequence).toBe(5);
+    }),
+  );
+
+  it.effect("reopens a recently closed thread offline from the newer completed page", () =>
     Effect.gen(function* () {
       const latestPage: ThreadSnapshotLoadResult = {
         _tag: "present",
@@ -2308,22 +2362,28 @@ describe("EnvironmentThreads", () => {
         },
         history: { historyCursor: "opaque-cursor", hasMoreHistory: true },
       };
-      const harness = yield* makeHarness({ socketSnapshots: true, httpSnapshot: latestPage });
+      let stored: OrchestrationV2ThreadDetailSnapshot = {
+        snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
+        projection: BASE_PROJECTION,
+      };
+      const harness = yield* makeHarness({
+        socketSnapshots: true,
+        httpSnapshots: [{ _tag: "unavailable" }, latestPage],
+        loadCached: Effect.sync(() => Option.some(stored)),
+      });
       yield* awaitSubscriptionCount(harness, 1);
       const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
       const threads = yield* harness.threads;
 
-      // Reading the thread leaves a resume snapshot that the next open paints from.
       yield* threads.changes(ref).pipe(
         Stream.filter((value) => value.status === "live"),
+        Stream.tap(() => threads.saveLatestPage(ref)),
         Stream.runHead,
       );
       const subscriptions = yield* SubscriptionRef.get(harness.subscriptionCount);
-      const loads = yield* Ref.get(harness.loaderCalls);
-      yield* threads.saveLatestPage(ref);
-      expect(yield* Ref.get(harness.loaderCalls)).toBe(loads);
-
-      yield* TestClock.adjust(THREAD_SNAPSHOT_IDLE_TTL_MS + 1);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(0);
+      expect(yield* threads.saveLatestPage(ref)).toBe("retry");
+      expect(yield* Ref.get(harness.backgroundSaves)).toHaveLength(0);
       yield* threads.saveLatestPage(ref);
       expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(subscriptions);
       expect(yield* Ref.get(harness.backgroundSaves)).toMatchObject([
@@ -2334,6 +2394,20 @@ describe("EnvironmentThreads", () => {
           projection: { thread: { title: "Latest page" } },
         },
       ]);
+
+      stored = (yield* Ref.get(harness.backgroundSaves))[0]!;
+      yield* SubscriptionRef.set(harness.supervisorSession, Option.none());
+      for (const elapsed of [0, THREAD_SNAPSHOT_IDLE_TTL_MS + 1]) {
+        yield* TestClock.adjust(elapsed);
+        const reopened = yield* threads.changes(ref).pipe(
+          Stream.filter((value) => Option.isSome(value.data)),
+          Stream.runHead,
+        );
+        expect(Option.getOrThrow(reopened)).toMatchObject({
+          sequence: 11,
+          data: Option.some(stored.projection),
+        });
+      }
 
       // A reader that opens while the page is on its way keeps the saved copy to itself.
       yield* harness.saveLatestThreadPage(() => false);
@@ -2514,29 +2588,7 @@ describe("EnvironmentThreads", () => {
     Effect.gen(function* () {
       const scope = yield* Scope.make();
       const harness = yield* makeHarness().pipe(Effect.provideService(Scope.Scope, scope));
-      const running: OrchestrationV2ThreadProjection = {
-        ...BASE_PROJECTION,
-        runs: [
-          {
-            id: RunId.make("run-running"),
-            threadId: THREAD_ID,
-            ordinal: 1,
-            providerInstanceId: BASE_PROJECTION.thread.providerInstanceId,
-            modelSelection: BASE_PROJECTION.thread.modelSelection,
-            providerThreadId: null,
-            userMessageId: MessageId.make("message-running"),
-            rootNodeId: null,
-            activeAttemptId: null,
-            status: "running",
-            requestedAt: v2Now,
-            startedAt: v2Now,
-            completedAt: null,
-            checkpointId: null,
-            contextHandoffId: null,
-          },
-        ],
-      };
-      yield* Queue.offer(harness.inputs, snapshot(running, 4));
+      yield* Queue.offer(harness.inputs, snapshot(runningProjection, 4));
       yield* Queue.offer(harness.inputs, titleUpdated("Streaming update", 5));
       yield* awaitThreadState(
         harness.observed,
