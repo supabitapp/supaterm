@@ -1079,6 +1079,84 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
   });
 
   it.effect(
+    "defaults Claude in Chrome on only with the extension, browser access, and no opt-out",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "supaterm-claude-chrome-",
+        });
+        const cwd = path.join(home, "project");
+        yield* fileSystem.makeDirectory(path.join(cwd, ".claude"), { recursive: true });
+        yield* fileSystem.writeFileString(
+          path.join(cwd, ".claude/settings.json"),
+          '{"env":{"CLAUDE_CODE_ENABLE_CFC":"1"}}',
+        );
+        const sharedEnv = { PATH: "/usr/bin" };
+        const opened = (opts?: {
+          readonly environment?: NodeJS.ProcessEnv;
+          readonly launchArgs?: string;
+          readonly browserAccess?: boolean;
+        }) =>
+          Effect.scoped(
+            Effect.gen(function* () {
+              const h = yield* makeClaudeHarness({
+                environment: opts?.environment ?? sharedEnv,
+                settings: { ...DEFAULT_CLAUDE_SETTINGS, launchArgs: opts?.launchArgs ?? "" },
+                runtimePolicy: { cwd },
+              }).pipe(
+                Effect.provideService(HostProcess.HomeDirectory, home),
+                Effect.provideService(HostProcess.Platform, "linux"),
+                Effect.provideService(HostProcess.Environment, {}),
+              );
+              const browserAccess = opts?.browserAccess ?? true;
+              yield* (yield* McpProviderSessions.McpProviderSessions).set(
+                makeMcpSession(h.threadId, {
+                  browserToolsAvailable: browserAccess,
+                  capabilities: new Set(
+                    browserAccess ? ["orchestration", "preview"] : ["orchestration"],
+                  ),
+                }),
+              );
+              yield* h.startTurn("Open my dashboard.");
+              const openedOpts = h.claude.latestOptions();
+              assert.notProperty(openedOpts?.extraArgs ?? {}, "chrome");
+              return { env: openedOpts?.env, extraArgs: openedOpts?.extraArgs ?? {} };
+            }),
+          );
+
+        assert.isUndefined((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC);
+        yield* fileSystem.makeDirectory(
+          path.join(
+            home,
+            ".config/google-chrome/Profile 1/Extensions/fcoeoabgfenejglbffodgkkbkcdhcgfn",
+          ),
+          { recursive: true },
+        );
+        assert.deepStrictEqual((yield* opened()).env, {
+          PATH: "/usr/bin",
+          CLAUDE_CODE_ENABLE_CFC: "1",
+        });
+        assert.deepStrictEqual(sharedEnv, { PATH: "/usr/bin" });
+        assert.isUndefined((yield* opened({ browserAccess: false })).env?.CLAUDE_CODE_ENABLE_CFC);
+        const optedOut = yield* opened({ launchArgs: "--no-chrome" });
+        assert.isUndefined(optedOut.env?.CLAUDE_CODE_ENABLE_CFC);
+        assert.isNull(optedOut.extraArgs["no-chrome"]);
+        assert.strictEqual(
+          (yield* opened({ environment: { CLAUDE_CODE_ENABLE_CFC: "0" } })).env
+            ?.CLAUDE_CODE_ENABLE_CFC,
+          "0",
+        );
+        yield* fileSystem.writeFileString(
+          path.join(home, ".claude.json"),
+          '{"claudeInChromeDefaultEnabled":false}',
+        );
+        assert.isUndefined((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
     "sends append launch arguments after Supaterm instructions and merges --settings with user tools",
     () =>
       Effect.gen(function* () {

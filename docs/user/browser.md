@@ -28,5 +28,6 @@ Configure defaults in **Settings → Browser**. Profiles, link handling, viewpor
 Agents can open tabs, navigate, click, type, read accessibility snapshots, and take screenshots and recordings with Supaterm's `preview_*` tools.
 
 - Toggle **Settings → Browser → Agent browser access**, per environment or as a project override. The change applies when the next agent session starts.
+- With access on, new Claude sessions can also connect to [Claude in Chrome](./providers-claude.md#claude-in-chrome) on the machine running Claude and use sites where you're signed in. Turning access off stops automatic connections. Explicit Claude settings such as `--chrome` still apply.
 - **Where agent tabs appear**: **Settings → Browser → Show agent browsers and devices in** chooses **Floating preview** (the default), **Right panel**, or **In the background**, which adds the tab without opening the right panel.
 - **Take control**: On a streamed tab, choose **Take control** before typing into an agent's tab, and **Release control** when you want the agent to continue.
