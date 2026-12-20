@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
 import { createIrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import type { IrohCommand } from "@supaterm/shared/iroh/protocol";
 import * as Effect from "effect/Effect";
@@ -52,8 +53,8 @@ it.effect("starts the helper on first use, shares it, and replaces it after it e
     yield* Effect.promise(() => first.exited);
     expect(yield* helper.start(["https://b.example/"])).not.toBe(first);
     expect(spawned.map(({ commands }) => commands)).toEqual([
-      [{ type: "start", relayUrls: ["https://a.example/"] }],
-      [{ type: "start", relayUrls: ["https://b.example/"] }],
+      [{ type: "start", relayUrls: ["https://a.example/"], lookupUrl: DEFAULT_IROH_LOOKUP_URL }],
+      [{ type: "start", relayUrls: ["https://b.example/"], lookupUrl: DEFAULT_IROH_LOOKUP_URL }],
     ]);
   }).pipe(Effect.provide(powerMonitor)),
 );

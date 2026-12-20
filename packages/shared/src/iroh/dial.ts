@@ -1,4 +1,4 @@
-import type { IrohRoute } from "@supaterm/contracts";
+import { type IrohRoute, publishesIrohHomeRelay } from "@supaterm/contracts";
 import type { LoopbackRelay } from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
 import type { IrohHelperClient } from "./helperClient.ts";
@@ -20,7 +20,12 @@ export async function dialIrohDoorway(
   if (endpointId === null) throw new Error("Not a relay address");
   await running.start(route.relayUrls);
   const dialed = await running.dial(
-    { endpointId, ...route, ...(port === undefined ? {} : { port }) },
+    {
+      endpointId,
+      ...route,
+      ...(publishesIrohHomeRelay(route.relayUrls) ? { byId: true } : {}),
+      ...(port === undefined ? {} : { port }),
+    },
     report,
   );
   let alive = true;
