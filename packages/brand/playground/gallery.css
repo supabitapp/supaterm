@@ -98,20 +98,14 @@ select {
   border-color: var(--line);
   color: inherit;
 }
-#motions,
-#references {
+#overview:not([hidden]) {
   display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-}
-#motions {
-  grid-template-columns: repeat(4, 1fr);
-}
-#references {
-  grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 10px;
 }
 #overview button {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
@@ -120,13 +114,6 @@ select {
   background: #191a1e;
   font-size: 15px;
   cursor: zoom-in;
-}
-#motions button {
-  flex-direction: column;
-}
-#references button {
-  text-align: left;
-  background: #202125;
 }
 small {
   display: block;
@@ -144,12 +131,6 @@ small {
 .viewport canvas {
   display: block;
   width: 100%;
-}
-#references .viewport {
-  width: min(9vw, 88px);
-}
-#references button:last-child .viewport {
-  width: min(7vw, 68px);
 }
 #detail {
   padding: 16px;
@@ -206,30 +187,13 @@ button:enabled:active {
     padding-block: 10px;
     gap: 6px;
   }
-  #references .viewport {
-    width: 70px;
-  }
-  #references button:last-child .viewport {
-    width: 54px;
-  }
 }
-@media (max-width: 680px) {
-  #motions {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  #references button {
-    flex-direction: column;
-    text-align: center;
-  }
-  #references .viewport {
-    width: 76px;
-  }
-  #references button:last-child .viewport {
-    margin: 8px;
-    width: 60px;
+@media (max-width: 760px) {
+  #overview:not([hidden]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .viewport {
-    width: 90px;
+    width: min(90px, 23vw);
   }
   #channels button {
     padding: 0 8px;
@@ -239,28 +203,15 @@ button:enabled:active {
   }
 }
 @media (max-width: 540px) {
-  #motions {
-    grid-template-columns: repeat(2, 1fr);
-  }
   #overview button {
     padding: 12px 3px;
     font-size: 14px;
   }
-  #references,
-  #motions {
+  #overview:not([hidden]) {
     gap: 6px;
   }
-  #references {
-    margin-bottom: 6px;
-  }
-  #references small {
+  small {
     font-size: 11px;
-  }
-  #references .viewport {
-    width: 64px;
-  }
-  #references button:last-child .viewport {
-    width: 48px;
   }
   #channels button {
     font-size: 0;

@@ -177,6 +177,7 @@ function syncInputs() {
 }
 
 function update(key: Key, value: string | number | boolean) {
+  const useMotionTiming = key === "motion" && state.seconds === secondsFor(state.motion);
   Object.assign(state, { [key]: value });
   if (key === "agent" && state.agent !== "custom") {
     const agent = BOLT_STATES[state.agent];
@@ -187,6 +188,7 @@ function update(key: Key, value: string | number | boolean) {
         state.agent === "error" ? "error" : state.palette === "error" ? "icon" : state.palette,
     });
   }
+  if (useMotionTiming) state.seconds = secondsFor(state.motion);
   if (key === "motion" || key === "seconds") state.agent = "custom";
   if (key === "channel") void showChannel(state.channel);
   if (key === "bakedLegend") showIcon();

@@ -1,4 +1,4 @@
-import { mixHex } from "./colour.ts";
+import { mixHex, parseHex, rotateHue, toHex } from "./colour.ts";
 import { BOLT_SHAPE, type BoltShape, type Square } from "./bolt.ts";
 import { clamp01 } from "./motions.ts";
 
@@ -12,8 +12,13 @@ export function bySteps(squares: ReadonlyArray<Square>): Array<Array<Square>> {
   return steps;
 }
 
-export const stepColour = (ink: string, pulse: string, step: number) =>
-  mixHex(ink, pulse, step / GLOW_STEPS);
+export function byFill(squares: ReadonlyArray<Square>) {
+  if (squares[0]?.hue === undefined) return bySteps(squares);
+  return Array.from(Map.groupBy(squares, (square) => square.hue).values());
+}
+
+export const stepColour = (ink: string, pulse: string, step: number, hue?: number) =>
+  hue === undefined ? mixHex(ink, pulse, step / GLOW_STEPS) : toHex(rotateHue(parseHex(ink), hue));
 
 /** The line a palette's gradient runs along, in frame units. */
 export function gradientLine(shape: BoltShape = BOLT_SHAPE) {

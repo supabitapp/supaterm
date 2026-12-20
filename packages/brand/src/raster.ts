@@ -1,6 +1,6 @@
 import { BOLT_SHAPE, type Square } from "./bolt.ts";
 import { parseHex } from "./colour.ts";
-import { bySteps, GLOW_STEPS, glowBlurs, stepColour } from "./draw.ts";
+import { byFill, GLOW_STEPS, glowBlurs, stepColour } from "./draw.ts";
 import type { BoltPalette } from "./palette.ts";
 
 /** Where B's 1000-unit frame lands in a bitmap: a frame point (f, g) is pixel (x + f·scale, y + g·scale). */
@@ -31,10 +31,12 @@ export function makeBoltRaster(
   const layer = new Float32Array(width * height * 4);
   const scratch = new Float32Array(width * height * 4);
   // Each glow step's colour, from rest to the pulse, for B's pixels and each glow layer.
-  const stepColours = (ink: string) =>
-    Array.from({ length: GLOW_STEPS + 1 }, (_, step) =>
+  const stepColours = (ink: string) => ({
+    ink,
+    steps: Array.from({ length: GLOW_STEPS + 1 }, (_, step) =>
       rgbaOf(stepColour(ink, palette.pulse, step)),
-    );
+    ),
+  });
   const pixels = stepColours(palette.ink);
   const blurs = glowBlurs(BOLT_SHAPE);
   const glows = palette.glow
@@ -137,10 +139,14 @@ export function makeBoltRaster(
   const fillSteps = (
     target: Float32Array,
     steps: ReadonlyArray<ReadonlyArray<Square>>,
-    colours: ReadonlyArray<Rgba>,
+    colours: ReturnType<typeof stepColours>,
   ) =>
     steps.forEach((step, index) => {
-      const colour = colours[index];
+      const hue = step[0]?.hue;
+      const colour =
+        hue === undefined
+          ? colours.steps[index]
+          : rgbaOf(stepColour(colours.ink, palette.pulse, index, hue));
       if (colour && step.length > 0) fill(target, step, colour);
     });
 
@@ -148,7 +154,7 @@ export function makeBoltRaster(
     /** B's `squares`, its glow `gain` times as strong. */
     draw(squares: ReadonlyArray<Square>, gain = 1) {
       out.fill(0);
-      const steps = bySteps(squares);
+      const steps = byFill(squares);
       for (const { colours, sigma, opacity } of glows) {
         layer.fill(0);
         fillSteps(layer, steps, colours);

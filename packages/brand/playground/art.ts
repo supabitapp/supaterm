@@ -114,6 +114,7 @@ export function channelArtFor(channel: Channel) {
 }
 
 export function secondsFor(motion: MotionName) {
+  if (motion === "rainbow") return 2.4;
   return (
     Object.values(BOLT_STATES).find((state) => state.motion === motion)?.seconds ??
     (motion.startsWith("err") ? BOLT_STATES.error.seconds : BOLT_STATES.thinking.seconds)

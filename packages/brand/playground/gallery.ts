@@ -12,7 +12,6 @@ import {
   unpremultiplied,
   type ChannelArt,
 } from "./art.ts";
-import rainbowUrl from "./rainbow.webp";
 
 const labels = {
   still: ["Still", "Idle bolt"],
@@ -29,8 +28,8 @@ const labels = {
   errglitch: ["Glitch", "Error"],
   errshort: ["Short circuit", "Power cut"],
   dock: ["Strike", "Current Dock"],
-  rainbow: ["Rainbow", "Archived Dock"],
-} satisfies Record<MotionName | "dock" | "rainbow", [string, string]>;
+  rainbow: ["Rainbow", "Spectrum sweep"],
+} satisfies Record<MotionName | "dock", [string, string]>;
 type Item = keyof typeof labels;
 
 const overview = byId("overview");
@@ -44,14 +43,11 @@ const scrub = byId<HTMLInputElement>("scrub");
 const time = byId("time");
 const back = byId<HTMLButtonElement>("back");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const rainbow = new Image();
-rainbow.src = rainbowUrl;
 const dock = document.createElement("canvas");
 dock.width = dock.height = DOCK_SIZE;
 const tiles = new Map<Item, HTMLElement>();
-const items: Item[] = ["rainbow", "dock", ...MOTIONS];
-const seconds = (item: Item) =>
-  item === "rainbow" ? 2.4 : item === "dock" ? BOLT_STATES.thinking.seconds : secondsFor(item);
+const items: Item[] = ["dock", ...MOTIONS];
+const seconds = (item: Item) => (item === "dock" ? BOLT_STATES.thinking.seconds : secondsFor(item));
 let selected: Item | undefined;
 let channel: Channel = "prod";
 let palette = ICON;
@@ -68,21 +64,7 @@ function paint(canvas: HTMLCanvasElement, item: Item, t: number) {
   if (!ctx) return;
   const size = canvas.width;
   ctx.clearRect(0, 0, size, size);
-  if (item === "rainbow") {
-    const side = rainbow.naturalWidth / 6;
-    const index = Math.floor(t * 36);
-    ctx.drawImage(
-      rainbow,
-      (index % 6) * side,
-      Math.floor(index / 6) * side,
-      side,
-      side,
-      0,
-      0,
-      size,
-      size,
-    );
-  } else if (item === "dock") {
+  if (item === "dock") {
     const bitmap = art.dock.render(t * seconds(item), 0);
     dock.getContext("2d")?.putImageData(unpremultiplied(bitmap, DOCK_SIZE), 0, 0);
     ctx.drawImage(dock, 0, 0, size, size);
@@ -121,7 +103,7 @@ async function prepare(id: number) {
   for (const [item, viewport] of visibleTiles()) {
     if (item === "still") continue;
     const duration = seconds(item);
-    const count = item === "rainbow" ? 36 : Math.round(duration * 24);
+    const count = Math.round(duration * 24);
     const columns = Math.ceil(Math.sqrt(count));
     const rows = Math.ceil(count / columns);
     const size = viewport === large ? 512 : 160;
@@ -191,7 +173,6 @@ function setPlaying(active: boolean, seekTo?: number) {
 }
 
 function syncEditor() {
-  editor.hidden = selected === "rainbow";
   const motion = selected === "dock" || !selected ? BOLT_STATES.thinking.motion : selected;
   editor.href = `./editor.html?motion=${motion}&channel=${channel}`;
 }
@@ -221,7 +202,7 @@ function step(direction: number) {
   select(items[(items.indexOf(selected) + direction + items.length) % items.length]);
 }
 
-[art] = await Promise.all([channelArtFor(channel), rainbow.decode()]);
+art = await channelArtFor(channel);
 
 for (const item of items) {
   const [title, subtitle] = labels[item];
@@ -234,8 +215,7 @@ for (const item of items) {
   label.append(title, caption);
   button.append(viewport, label);
   button.addEventListener("click", () => select(item));
-  const reference = item === "rainbow" || item === "dock" || item === "still";
-  byId(reference ? "references" : "motions").append(button);
+  overview.append(button);
   tiles.set(item, viewport);
 }
 

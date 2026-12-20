@@ -49,6 +49,7 @@ export const MOTIONS = [
   "still",
   "strike",
   "lens",
+  "rainbow",
   "scan",
   "current",
   "twinkle",
@@ -112,6 +113,7 @@ export interface CellMove {
   readonly presence: number;
   readonly glow: number;
   readonly scale: number;
+  readonly hue?: number;
 }
 
 const REST: CellMove = { dx: 0, presence: 1, glow: 0, scale: 1 };
@@ -119,6 +121,8 @@ const band = (cell: Cell) => (cell.x * 0.75 + cell.y * 0.25) / 1300;
 
 const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> = {
   still: () => REST,
+  rainbow: (cell, t, a) =>
+    a <= 0 ? REST : { ...REST, hue: 360 * (t - ((cell.i + cell.j) * a) / 26) },
   current: (cell, t, a) => ({ ...REST, glow: bump(cell.stroke - t, 0.2) * a }),
   scan: (cell, t, a) => ({ ...REST, glow: bump(band(cell) - t + 0.1, 0.17) * a }),
   errshake: (cell, t, a) => {
@@ -239,4 +243,4 @@ export const moveCell = (motion: Motion, cell: Cell) =>
 
 /** Whether a passing pulse may switch B's gap cells on: not in motions that set their own presence. */
 export const fillsGaps = (name: MotionName) =>
-  name !== "still" && name !== "resolve" && name !== "errshort";
+  name !== "still" && name !== "rainbow" && name !== "resolve" && name !== "errshort";
