@@ -15,7 +15,7 @@ The export also records a digest in `icon-inputs.sha256` of the three projects a
 
 Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newer. The script selects the newest compatible Icon Composer exporter and pins design generation 26. Set `ICON_COMPOSER_TOOL` to the full path of `Icon Composer.app/Contents/Executables/ictool` to override discovery. Native macOS rendering uses the selected Xcode's `actool` through `xcrun`.
 
-`vp run playground` in `packages/brand` opens a page for trying B's motions, palettes and proportions on the icon, with the Dock's launch frames beside it as macOS gets them.
+`vp run playground` in `packages/brand` opens the bolt motion gallery. Select a motion to scrub through it, then choose **Open icon editor** to adjust the palette and proportions or compare the result with the Dock launch animation.
 
 ## App Store header
 
