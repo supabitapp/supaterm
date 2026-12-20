@@ -48,6 +48,7 @@ function mapsEqual<K, V>(left: ReadonlyMap<K, V>, right: ReadonlyMap<K, V>): boo
 export function createEnvironmentShellSummaryAtom(input: {
   readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
   readonly shellStateValueAtom: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellState>;
+  readonly leftOutEnvironmentIdsAtom: Atom.Atom<ReadonlySet<EnvironmentId>>;
 }) {
   let previousSummary = EMPTY_ENVIRONMENT_SHELL_SUMMARY;
   return Atom.make((get) => {
@@ -55,11 +56,12 @@ export function createEnvironmentShellSummaryAtom(input: {
     let hasSynchronizingShell = false;
     let firstError: string | null = null;
 
+    const leftOut = get(input.leftOutEnvironmentIdsAtom);
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
       const state = get(input.shellStateValueAtom(environmentId));
-      hasSynchronizingShell ||= state.status === "synchronizing";
-      if (firstError === null) {
-        firstError = Option.getOrNull(state.error)?.message ?? null;
+      if (!leftOut.has(environmentId)) {
+        hasSynchronizingShell ||= state.status === "synchronizing";
+        firstError ??= Option.getOrNull(state.error)?.message ?? null;
       }
       if (Option.isNone(state.snapshot)) {
         continue;

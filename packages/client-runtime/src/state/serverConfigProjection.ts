@@ -7,6 +7,7 @@ import {
   worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
+  withEnvironmentUptime,
   withLegacyPromptSuggestions,
   withRelayAdvertisement,
 } from "@supaterm/contracts";
@@ -317,6 +318,12 @@ export function applyServerConfigProjection(
       return Option.map(current, (projection) => {
         const { payload } = event;
         let next = projection.config;
+        if (payload.alwaysOn !== undefined) {
+          next = {
+            ...next,
+            environment: withEnvironmentUptime(next.environment, payload.alwaysOn),
+          };
+        }
         if (payload.availableEditors !== undefined) {
           const {
             availableEditors: _editors,

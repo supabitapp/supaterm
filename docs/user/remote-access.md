@@ -75,6 +75,14 @@ Built-in Tailscale, which joined the tailnet without the Tailscale app, is gone.
 
 On web and desktop with two or more machines switched on, enable **Settings → Environments → Load balancing** to choose a machine for new threads in projects grouped across environments. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**. Preferences are saved per client, existing threads stay where they started, and choosing a specific machine, branch, or worktree in the composer overrides **Auto balance**. Mobile keeps its manual environment selection.
 
+### Machines that are often offline
+
+Each machine tracks how long its Supaterm server runs, even when no client is connected. If the server runs for less than 22 hours in two of the last three days, Supaterm treats the machine as often offline. New servers need at least two full days of history before that can happen.
+
+**Auto balance** checks available capacity first. When two machines both have spare capacity, it favors the one that stays online even if you set the other to **Prefer**. It never picks a machine set to **Manual only**. You can always pick a connected machine yourself.
+
+When a laptop sleeps, mobile can finish loading and the Issues page can show results from other available machines. The laptop reconnects automatically when it wakes.
+
 ## Desktop-managed SSH
 
 In the desktop app, open **Settings → Environments → Connect an environment → Address or SSH → SSH** and enter a host or SSH alias such as `user@example.com`. Supaterm downloads its server to `~/.supaterm/runtime` on the Linux or Apple Silicon macOS host, starts or reuses a server, and manages the port forward. Projects, credentials, and agent work stay on the remote machine.

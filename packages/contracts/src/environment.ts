@@ -265,9 +265,19 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   relayUrl: Schema.optionalKey(Schema.String),
   /** The relays this host answers the new transport on. Absent when it does not. */
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
+  alwaysOn: Schema.optionalKey(Schema.Boolean),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;
+
+export function withEnvironmentUptime(
+  environment: ExecutionEnvironmentDescriptor,
+  alwaysOn: boolean | null,
+): ExecutionEnvironmentDescriptor {
+  if ((environment.alwaysOn ?? null) === alwaysOn) return environment;
+  const { alwaysOn: _previous, ...rest } = environment;
+  return alwaysOn === null ? rest : { ...rest, alwaysOn };
+}
 
 export const RepositoryIdentityLocator = Schema.Struct({
   source: Schema.Literal("git-remote"),

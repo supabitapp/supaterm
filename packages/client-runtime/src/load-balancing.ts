@@ -8,6 +8,7 @@ export function chooseLoadBalancedEnvironment(
     /** Client receipt time avoids comparing clocks on different machines. */
     receivedAt?: number;
     weight: number;
+    alwaysOn?: boolean | undefined;
   }>,
   now: number,
 ): string | null {
@@ -15,11 +16,11 @@ export function chooseLoadBalancedEnvironment(
   let bestRank = -1;
   let bestScore = 0;
   let bestWeight = 0;
-  for (const { environmentId, resources, receivedAt, weight } of candidates) {
+  for (const { environmentId, resources, receivedAt, weight, alwaysOn } of candidates) {
     if (!Number.isFinite(weight) || weight <= 0) continue;
 
     const sampledAt = receivedAt ?? resources?.sampledAt ?? 0;
-    let rank = 0;
+    let capacityRank = 0;
     let score = 0;
     if (
       resources &&
@@ -30,9 +31,10 @@ export function chooseLoadBalancedEnvironment(
       resources.cpuCount > 0
     ) {
       const memoryAvailable = resources.availableMemoryBytes / resources.totalMemoryBytes;
-      rank = resources.cpuUtilization < 0.95 && memoryAvailable > 0.05 ? 2 : 1;
+      capacityRank = resources.cpuUtilization < 0.95 && memoryAvailable > 0.05 ? 2 : 1;
       score = weight * resources.cpuCount * (1 - resources.cpuUtilization) * memoryAvailable;
     }
+    const rank = capacityRank * 2 + (alwaysOn === false ? 0 : 1);
     if (rank < bestRank) continue;
     if (rank === bestRank && (score < bestScore || (score === bestScore && weight <= bestWeight)))
       continue;

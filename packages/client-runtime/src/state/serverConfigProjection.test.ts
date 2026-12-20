@@ -346,6 +346,7 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
     const settings = DEFAULT_SERVER_SETTINGS;
     const initial = Option.some({
       config: {
+        environment: { label: "Laptop" },
         providers,
         settings,
         availableEditors: [],
@@ -360,12 +361,14 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
       version: 1,
       type: "discoveryUpdated",
       payload: {
+        alwaysOn: false,
         availableEditors: ["file-manager", "zed"],
         shellRevealInFileManager: true,
         shellRevealInFileManagerKind: "file-explorer",
       },
     });
     const afterEditors = Option.getOrThrow(withEditors).config;
+    expect(afterEditors.environment).toEqual({ label: "Laptop", alwaysOn: false });
     expect(afterEditors.availableEditors).toEqual(["file-manager", "zed"]);
     expect(afterEditors.shellRevealInFileManager).toBe(true);
     expect(afterEditors.shellRevealInFileManagerKind).toBe("file-explorer");
@@ -400,9 +403,10 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
     const withoutFileManager = applyServerConfigProjection(withEndpoints, {
       version: 1,
       type: "discoveryUpdated",
-      payload: { availableEditors: ["zed"] },
+      payload: { availableEditors: ["zed"], alwaysOn: null },
     });
     const afterClear = Option.getOrThrow(withoutFileManager).config;
+    expect(afterClear.environment).toEqual({ label: "Laptop" });
     expect(afterClear.availableEditors).toEqual(["zed"]);
     expect(afterClear.shellRevealInFileManager).toBeUndefined();
     expect(afterClear.shellRevealInFileManagerKind).toBeUndefined();

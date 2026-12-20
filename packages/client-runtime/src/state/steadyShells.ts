@@ -442,9 +442,9 @@ export function stepSteadyShells(
  * The connection can bring fresh rows soon. An enabled environment starts out connecting,
  * before its supervisor reports.
  */
-function activeConnection(connection: SupervisorConnectionState): boolean {
-  if (connection === AVAILABLE_CONNECTION_STATE) return true;
-  return connection.phase === "connected" || connection.phase === "connecting";
+function activeConnection(connection: SupervisorConnectionState, alwaysOn: boolean): boolean {
+  if (connection === AVAILABLE_CONNECTION_STATE) return alwaysOn;
+  return connection.phase === "connected" || (connection.phase === "connecting" && alwaysOn);
 }
 
 /**
@@ -491,6 +491,7 @@ export function createSteadyShellAtoms<E>(input: {
   readonly connectionStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<SupervisorConnectionState, E>>;
+  readonly alwaysOnValueAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean | undefined>;
   /** Counts returns of the app from the background. Without it, there are none. */
   readonly foregroundAtom?: Atom.Atom<number>;
   /** Whether a list shows the rows. Without it, one always does. */
@@ -515,14 +516,15 @@ export function createSteadyShellAtoms<E>(input: {
         get(input.connectionStateAtom(environmentId)),
         () => AVAILABLE_CONNECTION_STATE,
       );
+      const alwaysOn = get(input.alwaysOnValueAtom(environmentId)) !== false;
       inputs.push({
         environmentId,
         snapshot,
         serverSequence: snapshot?.snapshotSequence ?? null,
         status: shell.status,
         generation: shell.generation,
-        active: activeConnection(connection),
-        retryAt: retryingAt(connection),
+        active: activeConnection(connection, alwaysOn),
+        retryAt: alwaysOn ? retryingAt(connection) : null,
         rowActions: get(input.rowActionsAtom(environmentId)),
         confirmedResumes: connection.confirmedResumes ?? 0,
       });
@@ -642,7 +644,13 @@ export function createSteadyShellAtoms<E>(input: {
   );
   const syncingEnvironmentIdsAtom = delayedEnvironmentIdsAtom(
     "steady-shells-syncing-environments",
-    (get, environmentId) => get(checkingInAtom(environmentId)) && staleRows(get, environmentId),
+    (get, environmentId) =>
+      get(checkingInAtom(environmentId)) &&
+      staleRows(get, environmentId) &&
+      activeConnection(
+        get(connectionAtom(environmentId)),
+        get(input.alwaysOnValueAtom(environmentId)) !== false,
+      ),
   );
 
   const unconfirmedAtom = Atom.family((environmentId: EnvironmentId) =>

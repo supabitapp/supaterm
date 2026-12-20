@@ -55,6 +55,39 @@ const STALE_PR_LINK: ThreadPullRequestLink = {
 };
 
 describe("Spec: Environment Shell Synchronization", () => {
+  it.effect(
+    "keeps cached pull request matches pending until links arrive without a connection",
+    () => {
+      const box = Shell.box("env-cached-links");
+      return Story.make({
+        name: "shell-cached-links",
+        hosts: [box],
+        seedStorage: (storage) => {
+          storage.shellCache.set(box.environmentId, {
+            ...v2ShellSnapshot,
+            threads: [v2ThreadShell],
+            loadPullRequests: Effect.as(
+              Effect.sleep("1 millis"),
+              new Map([[v2ThreadShell.id, [TEST_PR_LINK]]]),
+            ),
+          });
+        },
+      })(
+        Shell.open(box, { holdWsTicket: true }),
+        Shell.expectState(box, "base cache loaded before its links", (current) => {
+          expect(current.pullRequestLinksPending).toBe(true);
+        }),
+        Story.advance("1 millis"),
+        Shell.expectState(box, "cached links can now be matched", (current) => {
+          expect(current.pullRequestLinksPending).toBe(false);
+          expect(Option.getOrThrow(current.snapshot).threads[0]?.pullRequests).toEqual([
+            TEST_PR_LINK,
+          ]);
+        }),
+      );
+    },
+  );
+
   it.effect("skips unknown shell events and applies the next project update", () => {
     const box = Shell.box("env-shell-forward-compatible");
     return Story.make({ name: "shell-unknown-item", hosts: [box] })(

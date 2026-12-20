@@ -11,12 +11,16 @@ import {
   type NetworkStatus,
 } from "@supaterm/client-runtime/connection";
 
-import type { EnvironmentConnectionSummary as WorkspaceEnvironment } from "@supaterm/client-runtime/state/presentation";
+import {
+  leftOutEnvironmentIds,
+  type EnvironmentConnectionSummary as WorkspaceEnvironment,
+} from "@supaterm/client-runtime/state/presentation";
 
 export type { EnvironmentConnectionSummary as WorkspaceEnvironment } from "@supaterm/client-runtime/state/presentation";
 
 export interface WorkspaceConnectionState {
   readonly hasConnections: boolean;
+  readonly connectingEnvironments: ReadonlyArray<WorkspaceEnvironment>;
   readonly hasReadyEnvironment: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
@@ -100,7 +104,10 @@ function overallConnectionState(
 export function projectWorkspaceConnectionState(
   input: WorkspaceConnectionInput,
 ): WorkspaceConnectionState {
-  const activeEnvironments = input.environments.filter((environment) => environment.isEnabled);
+  const leftOut = leftOutEnvironmentIds(input.environments);
+  const activeEnvironments = input.environments.filter(
+    (environment) => environment.isEnabled && !leftOut.has(environment.environmentId),
+  );
   const connectionState = overallConnectionState(activeEnvironments, input.networkStatus);
   const failedEnvironment = activeEnvironments.find(
     (environment) => environment.connectionError !== null,
@@ -108,6 +115,11 @@ export function projectWorkspaceConnectionState(
 
   return {
     hasConnections: input.environments.length > 0,
+    connectingEnvironments: activeEnvironments.filter(
+      (environment) =>
+        environment.connectionState === "connecting" ||
+        environment.connectionState === "reconnecting",
+    ),
     hasReadyEnvironment: connectionState === "connected",
     connectionState,
     connectionError: failedEnvironment?.connectionError ?? null,
@@ -167,12 +179,7 @@ function resolveWorkspacePhase(
 
 export function projectWorkspaceState(input: WorkspaceInput): WorkspaceState {
   const connection = projectWorkspaceConnectionState(input);
-  const connecting = input.environments.filter(
-    (environment) =>
-      environment.isEnabled &&
-      (environment.connectionState === "connecting" ||
-        environment.connectionState === "reconnecting"),
-  );
+  const connecting = connection.connectingEnvironments;
   const phase = resolveWorkspacePhase(input, connection, connecting);
   return {
     hasConnections: connection.hasConnections,

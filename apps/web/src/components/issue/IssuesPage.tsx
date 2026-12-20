@@ -11,6 +11,7 @@ import {
   type HeldIssuePage,
 } from "@supaterm/client-runtime/issue-list";
 import { issueTrackerDetailText } from "@supaterm/client-runtime/state/issue-trackers";
+import { leftOutEnvironmentIds } from "@supaterm/client-runtime/state/presentation";
 import { issueEntryKey } from "@supaterm/client-runtime/state/issues";
 import type {
   EnvironmentId,
@@ -233,10 +234,13 @@ export function IssuesPage() {
   const capableEnvironments = environments.filter(
     (environment) => environment.serverConfig?.environment.capabilities.issues === true,
   );
+  const enabledEnvironments = capableEnvironments.filter(
+    (environment) => environment.entry.enabled,
+  );
   const environmentLabels = new Map(environments.map((e) => [e.environmentId, e.label] as const));
   const filterProjects = issueFilterProjects(
     projects.filter((project) =>
-      capableEnvironments.some((e) => e.environmentId === project.environmentId),
+      enabledEnvironments.some((e) => e.environmentId === project.environmentId),
     ),
     environmentLabels,
   );
@@ -259,7 +263,7 @@ export function IssuesPage() {
   const eligibleTargets = everyProjectHidden
     ? []
     : issueListTargets(
-        capableEnvironments.map((e) => e.environmentId),
+        enabledEnvironments.map((e) => e.environmentId),
         filterProjects,
         search.hideProjects,
         listInput,
@@ -267,16 +271,10 @@ export function IssuesPage() {
   const connections = useAtomValue(environmentSummaries.environmentsAtom);
   const targetIds = new Set(eligibleTargets.map((target) => target.environmentId));
   const offline = useAtomValue(environmentSummaries.offlineEnvironmentIdsAtom);
-  const hasAlternative = connections.some(
-    (connection) =>
-      targetIds.has(connection.environmentId) &&
-      connection.isEnabled &&
-      !offline.has(connection.environmentId) &&
-      (connection.connectionState === "connected" ||
-        connection.connectionState === "connecting" ||
-        connection.connectionState === "reconnecting"),
+  const leftOut = leftOutEnvironmentIds(
+    connections.filter((connection) => targetIds.has(connection.environmentId)),
+    offline,
   );
-  const leftOut = new Set(hasAlternative ? [...targetIds].filter((id) => offline.has(id)) : []);
   const targets = eligibleTargets.filter((target) => !leftOut.has(target.environmentId));
   const list = useIssueList(targets);
   // Refreshing a list still loading would cancel it and start over, losing the scopes already read.
@@ -665,8 +663,9 @@ export function IssuesPage() {
     />
   ) : noneAnswered && list.isPending ? (
     <PullRequestListGhost ariaLabel={gt`Loading issues`} />
-  ) : noneAnswered && list.error ? (
+  ) : groups.length === 0 && list.error ? (
     <PullRequestsUnavailableState
+      title={gt`Issues unavailable`}
       error={list.error}
       onRetry={list.retry}
       refreshing={list.isPending}
@@ -764,7 +763,7 @@ export function IssuesPage() {
                     selected={row === panelListEntry}
                     showScope={showScope}
                     showTracker={showTracker}
-                    {...(capableEnvironments.length > 1 && environmentLabels.has(row.environmentId)
+                    {...(enabledEnvironments.length > 1 && environmentLabels.has(row.environmentId)
                       ? { environmentLabel: environmentLabels.get(row.environmentId) }
                       : {})}
                     onSelect={selectEntry}
