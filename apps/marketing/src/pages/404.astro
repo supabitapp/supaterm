@@ -5,7 +5,7 @@ import Layout from "../layouts/Layout.astro";
 
 <Layout title="Page not found | Supaterm" description="This page doesn't exist on supaterm.com.">
   <section class="not-found">
-    <div class="not-found-grid" aria-hidden="true"></div>
+    <div class="dot-grid" aria-hidden="true"></div>
 
     <div class="container not-found-inner">
       <div class="not-found-mark"><FloatingB state="error" loops={3} /></div>
@@ -41,18 +41,6 @@ import Layout from "../layouts/Layout.astro";
     padding: 56px 0 88px;
     position: relative;
     overflow: hidden;
-  }
-
-  .not-found-grid {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
   }
 
   .not-found-inner {
