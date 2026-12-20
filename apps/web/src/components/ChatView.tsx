@@ -249,7 +249,11 @@ import {
 import { useChatPaneStore } from "../chatPanes/store";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
-import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
+import { createDiffCommentSession, DiffCommentSessionContext } from "./diffs/useDiffCommentDraft";
+import {
+  useRightPanelSheetLayout,
+  useRightPanelVisibility,
+} from "../hooks/useRightPanelSheetLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   withoutConversationSurfaces,
@@ -1412,7 +1416,13 @@ export default function ChatView(props: ChatViewProps) {
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const activeRightPanelSurface = rightPanelState.isOpen
+  const rightPanelOpen = useRightPanelVisibility(
+    rightPanelState,
+    prefersPlanSidebarSheet ? activeThreadKey : null,
+    splitPaneId !== null,
+    ownsPaneInput,
+  );
+  const activeRightPanelSurface = rightPanelOpen
     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
       null)
     : null;
@@ -1427,23 +1437,20 @@ export default function ChatView(props: ChatViewProps) {
   );
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
   const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
-  const rightPanelOpen = rightPanelState.isOpen;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the
   // store's own object. An object built in this render is new each time, and renders forever.
   const rightPanelPresence = usePanelPresence(
-    rightPanelOpen && activeThreadRef !== null,
+    rightPanelState.isOpen && activeThreadRef !== null,
     storedRightPanelState,
     panelAnimationsActive,
     activeThreadKey,
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
-  const rightPanelSheetHidden = shouldUsePlanSidebarSheet && rightPanelOpen && !ownsPaneInput;
-  const rightPanelVisible = rightPanelOpen && !rightPanelSheetHidden;
   const rightPanelControlsInPanel =
-    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelVisible;
+    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
   // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
   const renderedRightPanelState =
@@ -1464,6 +1471,7 @@ export default function ChatView(props: ChatViewProps) {
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
+  const [diffCommentSession] = useState(createDiffCommentSession);
 
   const latestRunSettled = isLatestRunSettled(activeLatestRun, activeRuntime);
   const activeThreadEnvironmentId = activeThread?.environmentId ?? null;
@@ -4096,10 +4104,9 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls =
     splitPaneId !== null ? (
       <div className="flex h-full items-center gap-1">
-        {rightPanelVisible ? <Separator orientation="vertical" className="h-4" /> : null}
+        {rightPanelOpen ? <Separator orientation="vertical" className="h-4" /> : null}
         <ChatPaneActions
           paneId={splitPaneId}
-          deferFocus={rightPanelSheetHidden}
           shortcuts={{ paneClosable: !activeRightPanelSurface }}
           panelMenu={<PanelMenuItems {...panelToggleControlProps} />}
           attention={
@@ -5012,7 +5019,7 @@ export default function ChatView(props: ChatViewProps) {
       checkpoints={serverProjection?.checkpoints}
       checkpointScopes={serverProjection?.checkpointScopes}
     >
-      {content}
+      <DiffCommentSessionContext value={diffCommentSession}>{content}</DiffCommentSessionContext>
     </FileMetadataThreadProvider>
   );
 }

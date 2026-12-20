@@ -5,12 +5,13 @@ import type { ComposerHandleRef } from "../composerHandleContext";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import type { ChatComposerHandle } from "../components/chat/ChatComposer";
-import { isSplit } from "./layout";
+import { findPane, isSplit, paneTargetKey } from "./layout";
 import { useChatPaneStore } from "./store";
 import { threadRouteLocation, type ThreadRouteTarget } from "../threadRoutes";
 
 export interface PaneScope {
   readonly paneId: string;
+  readonly target: ThreadRouteTarget;
   /** Changes whenever the pane moves or resizes, for surfaces positioned in window coordinates. */
   readonly layoutVersion: string;
   /** The pane is narrower than the right panel's inline layout needs. */
@@ -60,7 +61,7 @@ export function usePaneLayoutVersion(): string | null {
 export function isPaneInputOwner(paneId: string | null): boolean {
   if (paneId === null) return true;
   const layout = useChatPaneStore.getState().layout;
-  return layout === null || layout.cells.length < 2 || layout.focusedPaneId === paneId;
+  return layout === null || layout.focusedPaneId === paneId;
 }
 
 /** A stable check for listeners, read when the event arrives rather than when it was registered. */
@@ -75,7 +76,7 @@ export function usePaneInputOwner(): () => boolean {
 export function useIsPaneInputOwner(): boolean {
   const paneId = use(PaneScopeContext)?.paneId ?? null;
   return useChatPaneStore((state) => {
-    if (paneId === null || state.layout === null || state.layout.cells.length < 2) return true;
+    if (paneId === null || state.layout === null) return true;
     return state.layout.focusedPaneId === paneId;
   });
 }
@@ -86,12 +87,17 @@ export function useIsPaneInputOwner(): boolean {
  * thread the user is now in.
  */
 export function usePaneThreadNavigation() {
-  const paneId = use(PaneScopeContext)?.paneId ?? null;
+  const scope = use(PaneScopeContext);
   const navigate = useNavigate();
   return async (target: ThreadRouteTarget, options?: { readonly replace?: boolean }) => {
-    if (!isPaneInputOwner(paneId)) {
-      useChatPaneStore.getState().retarget(paneId!, target);
-      return;
+    if (scope) {
+      const { layout, retarget } = useChatPaneStore.getState();
+      const current = layout && findPane(layout, scope.paneId);
+      if (!current || paneTargetKey(current.target) !== paneTargetKey(scope.target)) return;
+      if (layout.focusedPaneId !== scope.paneId) {
+        retarget(scope.paneId, target);
+        return;
+      }
     }
     const replace = options?.replace ?? false;
     await navigate({ ...threadRouteLocation(target), replace });

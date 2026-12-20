@@ -247,7 +247,7 @@ export function ThreadRouteView({
     if (!moved) followedMove.current = null;
     if (background) return;
     if (draftGone) {
-      if (useChatPaneStore.getState().close(paneId, { remember: false })) return;
+      if (useChatPaneStore.getState().forgetThread(target)) return;
       void navigate({ to: "/", replace: true });
       return;
     }
@@ -282,6 +282,7 @@ export function ThreadRouteView({
   }, [
     background,
     draftGone,
+    target,
     navigate,
     paneId,
     redirectTarget,
@@ -300,13 +301,13 @@ export function ThreadRouteView({
     if (renderState === "missing") {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
-      if (useChatPaneStore.getState().close(paneId, { remember: false })) return;
+      if (useChatPaneStore.getState().forgetThread(target)) return;
       // A navigation under way, such as archive opening the project's draft, is not replaced.
       if (!background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [background, bootstrapComplete, navigate, navigating, paneId, renderState, target]);
+  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
 
   if (hidden) return null;
   if (visibility === "pending" || (draftRedirect && hidingAnywhere && draftRedirectShell === null))

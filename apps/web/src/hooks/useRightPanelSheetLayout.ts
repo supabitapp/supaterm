@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
+import { type ThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { useOwnerWindow } from "../lib/ownerWindow";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 
@@ -30,4 +31,37 @@ export function useRightPanelSheetLayout(): boolean {
     };
   };
   return useSyncExternalStore(subscribe, () => readSheetLayout(view), getServerSnapshot);
+}
+
+export function useRightPanelVisibility(
+  { isOpen, maximized }: ThreadRightPanelState,
+  narrowThreadKey: string | null,
+  split: boolean,
+  ownsPaneInput: boolean,
+) {
+  const revision = useRightPanelStore((state) =>
+    narrowThreadKey ? (state.openRevisionByThreadKey[narrowThreadKey] ?? 0) : 0,
+  );
+  const [sheet, setSheet] = useState({
+    key: split ? narrowThreadKey : null,
+    revision,
+    visible: false,
+  });
+  const sameSheet = sheet.key !== null && sheet.key === narrowThreadKey;
+  const requested = sheet.visible || revision !== sheet.revision;
+  const suspended = isOpen && sameSheet && !requested;
+  const sheetKey = split || suspended ? narrowThreadKey : null;
+  const visible =
+    isOpen &&
+    ownsPaneInput &&
+    sheetKey !== null &&
+    (maximized === true || (sameSheet && requested));
+  if (
+    sheet.key !== sheetKey ||
+    sheet.visible !== visible ||
+    (!isOpen && sheet.revision !== revision)
+  ) {
+    setSheet({ key: sheetKey, revision, visible });
+  }
+  return isOpen && (sheetKey === null || maximized === true || visible);
 }

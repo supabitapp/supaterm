@@ -78,7 +78,7 @@ import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
 import { useAtomCommand } from "../state/use-atom-command";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
-import { closePaneShowingThread, isThreadShownInSplit } from "../chatPanes/store";
+import { closeBackgroundPane, isThreadShownInSplit, useChatPaneStore } from "../chatPanes/store";
 import { msg, type M, getMessages, useMessages } from "gt-react";
 import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
 
@@ -431,7 +431,7 @@ export function useThreadActions() {
     });
 
     // The focused pane takes a new draft as before; a pane in the background just closes.
-    closePaneShowingThread(threadRef, { remember: true, onlyInBackground: true });
+    closeBackgroundPane(threadRef);
     if (shouldNavigateToDraft && !navigatedDuringArchive) {
       const navigationResult = await settlePromise(() =>
         handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId)),
@@ -487,6 +487,7 @@ export function useThreadActions() {
           releaseComposerDraftUploads(ref);
           clearComposerDraftForThread(ref);
           removeThreadDetailsExpanded(ref);
+          useChatPaneStore.getState().forgetThread({ kind: "server", threadRef: ref });
         }
         expireThreadUndos(target, [...LIST_PLACEMENT_UNDO_KINDS, "archive"]);
         refreshArchivedThreadsForEnvironment(target.environmentId);
@@ -712,6 +713,7 @@ export function useThreadActions() {
       releaseComposerDraftUploads(sideChatRef);
       clearComposerDraftForThread(sideChatRef);
       removeThreadDetailsExpanded(sideChatRef);
+      useChatPaneStore.getState().forgetThread({ kind: "server", threadRef: sideChatRef });
     }
     clearProjectDraftThreadById(
       scopeProjectRef(threadRef.environmentId, thread.projectId),
@@ -720,7 +722,7 @@ export function useThreadActions() {
     clearTerminalUiState(threadRef);
     clearDeletedThreadPanelState(threadRef);
 
-    closePaneShowingThread(threadRef, { remember: false });
+    useChatPaneStore.getState().forgetThread({ kind: "server", threadRef });
     if (shouldNavigateToFallback && !shownInSplit && !navigatedDuringDelete) {
       const fallbackThread = fallbackThreadId
         ? readThreadShell(scopeThreadRef(threadRef.environmentId, fallbackThreadId))

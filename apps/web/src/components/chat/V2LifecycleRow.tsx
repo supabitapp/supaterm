@@ -141,7 +141,9 @@ export function V2LifecycleRow(props: {
         label={item.source.type === "run" ? gt`Forked from conversation` : gt`Conversation fork`}
         icon={GitForkIcon}
         actionLabel={item.source.type === "run" ? gt`Open source conversation` : gt`Open fork`}
-        {...(onOpenThread === null ? {} : { onAction: () => onOpenThread(relatedThreadId) })}
+        {...(onOpenThread === null
+          ? {}
+          : { action: { onClick: () => onOpenThread(relatedThreadId) } })}
       />
     );
   }

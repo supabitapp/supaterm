@@ -48,17 +48,20 @@ describe("commitPaneDrop", () => {
     threadRef: { environmentId: "env" as EnvironmentId, threadId: id as ThreadId },
   });
   const store = () => useChatPaneStore.getState();
+  const workspace = { width: 1600, height: 900 };
   const paneOf = (id: string) => findPaneByTarget(store().layout!, thread(id))!;
 
   beforeEach(() => {
     useChatPaneStore.setState({ layout: null, closed: [], openToSide: null });
-    store().reconcileRoute(thread("a"), { width: 1600, height: 900 });
-    store().split(store().layout!.focusedPaneId, "right", thread("b"), null);
+    store().reconcileRoute(thread("a"), workspace);
+    store().split(store().layout!.focusedPaneId, "right", thread("b"), workspace);
   });
 
   it("moves a thread that is already open instead of opening it twice", () => {
     const dragged = { kind: "threads", threads: [thread("a").threadRef] } as const;
-    expect(commitPaneDrop({ paneId: paneOf("b").id, zone: "bottom" }, dragged)).toBe(true);
+    expect(commitPaneDrop({ paneId: paneOf("b").id, zone: "bottom" }, dragged, workspace)).toBe(
+      true,
+    );
     const targets = store().layout!.cells.map((cell) => cell.target);
     expect(targets).toHaveLength(2);
     expect(
@@ -72,6 +75,7 @@ describe("commitPaneDrop", () => {
     commitPaneDrop(
       { paneId: paneOf("b").id, zone: "center" },
       { kind: "threads", threads: [thread("a").threadRef] },
+      workspace,
     );
     expect(store().layout!.cells).toHaveLength(2);
     expect(paneOf("a").column).not.toBe(before);

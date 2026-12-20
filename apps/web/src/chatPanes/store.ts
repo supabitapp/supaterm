@@ -9,42 +9,41 @@ import { resolveStorage, type StateStorage } from "../lib/storage";
 import { randomUUID } from "../lib/utils";
 import type { ThreadRouteTarget } from "../threadRoutes";
 import {
-  canSplitPane,
-  closeOtherPanes,
   createPaneLayout,
   equalizePaneLayout,
   findPane,
   findPaneByTarget,
   findPromotedDraftPane,
   focusAdjacentPane,
-  focusedPane,
   focusPane,
   isValidPaneLayout,
-  linkSideChatPane,
   movePane,
   orderedPanes,
-  type PaneCell,
   type PaneEdge,
   type PaneLayout,
   type PaneLayoutSize,
-  paneTargetKey,
-  replacePaneTarget,
   setTrackSizes,
   swapPanes,
+  withPaneParent,
 } from "./layout";
 import {
   closePaneWithSideChats,
   type DraftThread,
-  openBeside,
+  normalizeArrangement,
   type ParkedSideChats,
-  promoteParkedDraft,
-  retargetPane,
+  openBeside,
+  openSideChat,
   showInPane,
-  showParkedSideChat,
-  showSideChatBesideParent,
-  swapInSideChat,
-  untieSideChat,
+  routeToPane,
+  type SideChatRequest,
 } from "./sideChats";
+import {
+  closeOtherPanesWithHistory,
+  mapClosedPanes,
+  promoteParkedDraft,
+  removeSideChatTies,
+  reopenPane,
+} from "./history";
 
 const STORAGE_KEY = "supaterm:chat-panes:v1";
 const MAX_CLOSED_RECORDS = 20;
@@ -78,14 +77,20 @@ const PaneLayoutSchema = Schema.Struct({
       row: Schema.Number,
       rowSpan: Schema.Number,
       sideChatOf: Schema.optionalKey(Schema.String),
+      parent: Schema.optionalKey(PaneTargetSchema),
     }),
   ),
   focusedPaneId: Schema.String,
+});
+const ParkedSideChatsSchema = Schema.Struct({
+  parent: PaneTargetSchema,
+  sideChats: Schema.Array(PaneTargetSchema),
 });
 const ClosedPaneRecordSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("pane"),
     target: PaneTargetSchema,
+    previous: Schema.optionalKey(PaneLayoutSchema),
     besidePaneId: Schema.String,
     edge: Schema.Literals(["left", "right", "top", "bottom"]),
     /** The parent thread of a side chat's pane, to tie it again when it reopens. */
@@ -95,13 +100,10 @@ const ClosedPaneRecordSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("layout"),
     layout: PaneLayoutSchema,
+    parkedSideChats: Schema.optionalKey(Schema.Array(ParkedSideChatsSchema)),
     closedAt: Schema.Number,
   }),
 ]);
-const ParkedSideChatsSchema = Schema.Struct({
-  parent: PaneTargetSchema,
-  sideChats: Schema.Array(PaneTargetSchema),
-});
 const PersistedChatPaneState = Schema.Struct({
   layout: Schema.NullOr(PaneLayoutSchema),
   closed: Schema.Array(ClosedPaneRecordSchema),
@@ -149,7 +151,7 @@ interface ChatPaneState {
   parkedSideChats: ReadonlyArray<ParkedSideChats>;
   historyMode: PaneHistoryMode;
   /** Set while the user picks a thread to open beside the focused pane. */
-  openToSide: { readonly edge: PaneEdge } | null;
+  openToSide: { readonly paneId: string; readonly edge: PaneEdge } | null;
   /**
    * The route names the focused pane's thread. With an open-to-side request
    * armed, a thread that is not on screen opens in a new pane instead. A draft's
@@ -159,7 +161,8 @@ interface ChatPaneState {
     target: ThreadRouteTarget,
     workspace: PaneLayoutSize | null,
     draftThread?: DraftThread,
-  ) => void;
+    main?: boolean,
+  ) => "opened" | "blocked";
   /** The next thread opened from anywhere lands beside the focused pane. */
   requestOpenToSide: (edge: PaneEdge) => void;
   cancelOpenToSide: () => void;
@@ -172,28 +175,17 @@ interface ChatPaneState {
     target: ThreadRouteTarget,
     workspace: PaneLayoutSize | null,
   ) => string | null;
-  /** Ties an on-screen side chat to its parent's pane; a no-op unless both are on screen. */
-  linkSideChat: (pair: {
-    readonly parent: ThreadRouteTarget;
-    readonly sideChat: ThreadRouteTarget;
-  }) => void;
-  /** Puts a side chat in its parent's last side chat pane; false without one on screen. */
-  swapInSideChat: (pair: {
-    readonly parent: ThreadRouteTarget;
-    readonly sideChat: ThreadRouteTarget;
-  }) => boolean;
-  /** Shows a side chat tied to its on-screen parent, which keeps focus; false without room. */
-  showSideChatBesideParent: (
-    pair: { readonly parent: ThreadRouteTarget; readonly sideChat: ThreadRouteTarget },
+  openSideChat: (
+    request: SideChatRequest,
     workspace: PaneLayoutSize | null,
-  ) => boolean;
+  ) => "opened" | "blocked" | "main";
   /** Unties a side chat that became a full thread, so it stays when its parent leaves. */
   unlinkSideChat: (sideChat: ThreadRouteTarget) => void;
   promoteParkedDraft: (draftId: DraftId, threadRef: ScopedThreadRef) => void;
   replace: (paneId: string, target: ThreadRouteTarget, workspace: PaneLayoutSize | null) => void;
   /** Swaps a pane's thread without moving the URL, for a background draft that was promoted. */
   retarget: (paneId: string, target: ThreadRouteTarget) => void;
-  /** Closes a pane; `remember: false` skips reopen history, for a thread that no longer exists. */
+  forgetThread: (target: ThreadRouteTarget) => boolean;
   close: (paneId: string, options?: { readonly remember?: boolean }) => boolean;
   closeOthers: (paneId: string) => void;
   move: (paneId: string, targetPaneId: string, edge: PaneEdge) => void;
@@ -204,7 +196,7 @@ interface ChatPaneState {
   }) => void;
   equalize: () => void;
   /** Restores the most recent closed pane or arrangement; returns false when there is none. */
-  reopenClosed: (workspace: PaneLayoutSize | null) => boolean;
+  reopenClosed: (workspace: PaneLayoutSize | null, since?: number) => boolean;
 }
 
 function remember(
@@ -214,22 +206,14 @@ function remember(
   return [record, ...closed].slice(0, MAX_CLOSED_RECORDS);
 }
 
-function focusOpenedPane(layout: PaneLayout, cell: PaneCell, target: ThreadRouteTarget) {
-  const focused = focusPane(layout, cell.id);
-  if (
-    target.kind !== "linked" ||
-    cell.target.kind !== "linked" ||
-    Boolean(target.target.autoConnect) === Boolean(cell.target.target.autoConnect)
-  )
-    return focused;
-  const updated = { ...cell.target.target, autoConnect: target.target.autoConnect === true };
+function restoreLayout(saved: typeof PaneLayoutSchema.Type): PaneLayout {
+  if (!saved.cells.some((cell) => cell.sideChatOf !== undefined)) return saved;
   return {
-    ...focused,
-    cells: focused.cells.map((entry) =>
-      entry.id === cell.id
-        ? { ...entry, target: { kind: "linked" as const, target: updated } }
-        : entry,
-    ),
+    ...saved,
+    cells: saved.cells.map(({ sideChatOf, ...cell }) => {
+      const parent = sideChatOf ? findPane(saved, sideChatOf) : null;
+      return parent ? withPaneParent(cell, parent.target) : cell;
+    }),
   };
 }
 
@@ -241,64 +225,37 @@ export const useChatPaneStore = create<ChatPaneState>()(
       parkedSideChats: [],
       historyMode: "replace",
       openToSide: null,
-      // Runs once per navigation, so an armed open-to-side request is used up either way.
-      reconcileRoute: (target, workspace, draftThread = () => null) =>
-        set((state) => {
-          const { layout: current, openToSide: request } = state;
-          if (current === null) {
-            return {
+      reconcileRoute: (target, workspace, draftThread = () => null, main = false) => {
+        const { layout, parkedSideChats, openToSide } = get();
+        const reset = { openToSide: null, historyMode: "replace" } as const;
+        if (!layout) {
+          set({
+            ...reset,
+            ...normalizeArrangement({
               layout: createPaneLayout(target, randomUUID),
-              openToSide: null,
-              historyMode: "replace",
-            };
-          }
-          const draftPane = findPromotedDraftPane(current, target, draftThread);
-          if (draftPane && !findPaneByTarget(current, target)) {
-            const retargeted = retargetPane(
-              { layout: current, parkedSideChats: state.parkedSideChats },
-              draftPane.id,
-              target,
-            );
-            return {
-              ...retargeted,
-              layout: focusPane(retargeted.layout, draftPane.id),
-              openToSide: null,
-              historyMode: "replace",
-            };
-          }
-          const existing = findPaneByTarget(current, target);
-          if (existing) {
-            const layout = focusOpenedPane(current, existing, target);
-            return layout === current && request === null
-              ? state
-              : { layout, openToSide: null, historyMode: "replace" };
-          }
-          const from = { layout: current, parkedSideChats: state.parkedSideChats };
-          const opened =
-            request &&
-            workspace &&
-            canSplitPane(current, current.focusedPaneId, request.edge, workspace)
-              ? openBeside(
-                  from,
-                  current.focusedPaneId,
-                  request.edge,
-                  target,
-                  randomUUID(),
-                  workspace,
-                )
-              : null;
-          // Navigating from a side chat moves its parent's pane, which takes the side chat along.
-          const focused = focusedPane(current);
-          const anchorId = focused.sideChatOf ?? focused.id;
-          return {
-            ...(opened ??
-              showParkedSideChat(from, anchorId, target, workspace, draftThread) ??
-              showInPane(from, anchorId, target, workspace, draftThread)),
-            openToSide: null,
-            historyMode: "replace",
-          };
-        }),
-      requestOpenToSide: (edge) => set({ openToSide: { edge } }),
+              parkedSideChats,
+            }),
+          });
+          return "opened";
+        }
+        const from = { layout, parkedSideChats };
+        const options = { workspace, createId: randomUUID, draftThread };
+        const draft = findPromotedDraftPane(layout, target, draftThread);
+        const placed = draft
+          ? showInPane(from, draft, target, { ...options, promotion: true })
+          : ((openToSide && openBeside(from, openToSide, target, options)) ??
+            routeToPane(from, target, main, options));
+        if (placed === "blocked") {
+          if (openToSide) set(reset);
+          return "blocked";
+        }
+        if (placed.layout !== layout || openToSide) set({ ...reset, ...placed });
+        return "opened";
+      },
+      requestOpenToSide: (edge) =>
+        set(({ layout }) => ({
+          openToSide: layout ? { paneId: layout.focusedPaneId, edge } : null,
+        })),
       cancelOpenToSide: () => set((state) => (state.openToSide ? { openToSide: null } : state)),
       focus: (paneId) =>
         set((state) => {
@@ -322,135 +279,94 @@ export const useChatPaneStore = create<ChatPaneState>()(
       split: (paneId, edge, target, workspace) => {
         const { layout, parkedSideChats } = get();
         if (!layout) return null;
-        const existing = findPaneByTarget(layout, target);
-        if (existing) {
-          set({ layout: focusOpenedPane(layout, existing, target), historyMode: "push" });
-          return existing.id;
-        }
-        const newPaneId = randomUUID();
-        const next = openBeside(
-          { layout, parkedSideChats },
-          paneId,
-          edge,
-          target,
-          newPaneId,
+        const placed = openBeside({ layout, parkedSideChats }, { paneId, edge }, target, {
           workspace,
-        );
-        if (!next) return null;
-        set({ ...next, historyMode: "push" });
-        return newPaneId;
+          createId: randomUUID,
+        });
+        if (!placed) return null;
+        set({ ...placed, historyMode: "push" });
+        return placed.layout.focusedPaneId;
       },
-      linkSideChat: ({ parent, sideChat }) =>
-        set((state) => {
-          if (!state.layout) return state;
-          const parentPane = findPaneByTarget(state.layout, parent);
-          const sideChatPane = findPaneByTarget(state.layout, sideChat);
-          if (!parentPane || !sideChatPane) return state;
-          const layout = linkSideChatPane(state.layout, sideChatPane.id, parentPane.id);
-          return layout === state.layout ? state : { layout };
-        }),
-      swapInSideChat: ({ parent, sideChat }) => {
+      openSideChat: (request, workspace) => {
         const { layout, parkedSideChats } = get();
-        const parentPane = layout ? findPaneByTarget(layout, parent) : null;
-        if (!layout || !parentPane) return false;
-        const swapped = swapInSideChat({ layout, parkedSideChats }, parentPane.id, sideChat);
-        if (!swapped) return false;
-        set({ ...swapped, historyMode: "push" });
-        return true;
+        if (!layout) return "main";
+        const placed = openSideChat({ layout, parkedSideChats }, request, {
+          workspace,
+          createId: randomUUID,
+        });
+        if (!placed) return "main";
+        if (placed === "blocked") return "blocked";
+        set({ ...placed, historyMode: request.open === "citation" ? "replace" : "push" });
+        return "opened";
       },
-      showSideChatBesideParent: ({ parent, sideChat }, workspace) => {
-        const { layout, parkedSideChats } = get();
-        const shown =
-          layout &&
-          showSideChatBesideParent({ layout, parkedSideChats }, parent, sideChat, workspace);
-        if (!shown) return false;
-        set({ ...shown, historyMode: "replace" });
-        return true;
-      },
-      unlinkSideChat: (sideChat) =>
-        set((state) => {
-          if (!state.layout) return state;
-          const key = paneTargetKey(sideChat);
-          return {
-            ...untieSideChat(
-              { layout: state.layout, parkedSideChats: state.parkedSideChats },
-              sideChat,
-            ),
-            closed: state.closed.map((record) => {
-              if (record.kind !== "pane" || paneTargetKey(record.target) !== key) return record;
-              const { sideChatOf: _sideChatOf, ...untied } = record;
-              return untied;
-            }),
-          };
-        }),
+      unlinkSideChat: (target) => set((state) => removeSideChatTies(state, target, "promoted")),
       promoteParkedDraft: (draftId, threadRef) =>
-        set((state) => ({
-          parkedSideChats: promoteParkedDraft(
-            state.parkedSideChats,
-            { kind: "draft", draftId },
-            { kind: "server", threadRef },
-          ),
-        })),
-      replace: (paneId, target, workspace) =>
-        set((state) => {
-          if (!state.layout || !findPane(state.layout, paneId)) return state;
-          const existing = findPaneByTarget(state.layout, target);
-          if (existing) {
-            return { layout: focusPane(state.layout, existing.id), historyMode: "push" };
-          }
-          const shown = showInPane(
-            { layout: state.layout, parkedSideChats: state.parkedSideChats },
-            paneId,
-            target,
-            workspace,
-          );
-          return { ...shown, historyMode: "push" };
-        }),
-      retarget: (paneId, target) =>
-        set((state) => {
-          if (!state.layout || findPaneByTarget(state.layout, target)) return state;
-          return retargetPane(
-            { layout: state.layout, parkedSideChats: state.parkedSideChats },
-            paneId,
-            target,
-          );
-        }),
+        set((state) =>
+          promoteParkedDraft(state, { kind: "draft", draftId }, { kind: "server", threadRef }),
+        ),
+      replace: (paneId, target, workspace) => {
+        const { layout, parkedSideChats } = get();
+        const pane = layout && findPane(layout, paneId);
+        if (!layout || !pane) return;
+        const placed = showInPane({ layout, parkedSideChats }, pane, target, {
+          workspace,
+          createId: randomUUID,
+        });
+        set({ ...placed, historyMode: "push" });
+      },
+      retarget: (paneId, target) => {
+        const { layout, parkedSideChats } = get();
+        const pane = layout && findPane(layout, paneId);
+        if (!layout || !pane || findPaneByTarget(layout, target)) return;
+        set(
+          showInPane({ layout, parkedSideChats }, pane, target, {
+            workspace: null,
+            createId: randomUUID,
+            background: true,
+            promotion: pane.target.kind === "draft" && target.kind === "server",
+          }),
+        );
+      },
+      forgetThread: (target) => {
+        const state = get();
+        const wasSplit =
+          state.layout !== null &&
+          state.layout.cells.length > 1 &&
+          !!findPaneByTarget(state.layout, target);
+        set({
+          ...removeSideChatTies(state, target, "deleted"),
+          ...(wasSplit ? { historyMode: "replace" } : {}),
+        });
+        return wasSplit;
+      },
       close: (paneId, options) => {
         const { layout, closed, parkedSideChats } = get();
-        const cell = layout ? findPane(layout, paneId) : null;
-        if (!layout || !cell || layout.cells.length < 2) return false;
-        const result = closePaneWithSideChats(
-          { layout, parkedSideChats },
-          paneId,
-          options?.remember === false,
-        );
+        const cell = layout && findPane(layout, paneId);
+        if (!layout || !cell) return false;
+        const skipHistory = options?.remember === false;
+        const result = closePaneWithSideChats({ layout, parkedSideChats }, paneId, skipHistory);
         if (!result) return false;
-        const parent = cell.sideChatOf === undefined ? null : findPane(layout, cell.sideChatOf);
         set({
           ...result.arrangement,
-          closed:
-            options?.remember === false
-              ? closed
-              : remember(closed, {
-                  kind: "pane",
-                  target: cell.target,
-                  besidePaneId: result.closed.reopenBeside.paneId,
-                  edge: result.closed.reopenBeside.edge,
-                  ...(parent ? { sideChatOf: parent.target } : {}),
-                  closedAt: Date.now(),
-                }),
+          closed: skipHistory
+            ? closed
+            : remember(closed, {
+                kind: "pane",
+                target: cell.target,
+                previous: focusPane(layout, paneId),
+                besidePaneId: result.closed.reopenBeside.paneId,
+                edge: result.closed.reopenBeside.edge,
+                closedAt: Date.now(),
+              }),
           historyMode: "replace",
         });
         return true;
       },
       closeOthers: (paneId) => {
-        const { layout, closed } = get();
+        const { layout, closed, parkedSideChats } = get();
         if (!layout || layout.cells.length < 2 || !findPane(layout, paneId)) return;
-        set({
-          layout: closeOtherPanes(layout, paneId),
-          closed: remember(closed, { kind: "layout", layout, closedAt: Date.now() }),
-          historyMode: "replace",
-        });
+        const { record, ...next } = closeOtherPanesWithHistory({ layout, parkedSideChats }, paneId);
+        set({ ...next, closed: remember(closed, record), historyMode: "replace" });
       },
       move: (paneId, targetPaneId, edge) =>
         set((state) => {
@@ -472,42 +388,21 @@ export const useChatPaneStore = create<ChatPaneState>()(
         }),
       equalize: () =>
         set((state) => (state.layout ? { layout: equalizePaneLayout(state.layout) } : state)),
-      reopenClosed: (workspace) => {
+      reopenClosed: (workspace, since = 0) => {
         const { layout, closed, parkedSideChats } = get();
-        const [record, ...rest] = closed;
-        if (!layout || !record) return false;
-        if (record.kind === "layout") {
-          const focused = findPane(layout, layout.focusedPaneId);
-          const restored = focused
-            ? replacePaneTarget(record.layout, record.layout.focusedPaneId, focused.target)
-            : record.layout;
+        if (!layout) return false;
+        for (const record of closed) {
+          if (record.closedAt < since) break;
+          const restored = reopenPane({ layout, parkedSideChats }, record, workspace, randomUUID);
+          if (!restored) continue;
           set({
-            layout: isValidPaneLayout(restored) ? restored : record.layout,
-            closed: rest,
+            ...restored,
+            closed: closed.filter((entry) => entry !== record),
             historyMode: "push",
           });
           return true;
         }
-        const existing = findPaneByTarget(layout, record.target);
-        if (existing) {
-          set({ layout: focusPane(layout, existing.id), closed: rest, historyMode: "push" });
-          return true;
-        }
-        const beside = findPane(layout, record.besidePaneId)?.id ?? layout.focusedPaneId;
-        const reopenedId = randomUUID();
-        const from = { layout, parkedSideChats };
-        const opened = openBeside(from, beside, record.edge, record.target, reopenedId, workspace);
-        const parentPane = record.sideChatOf ? findPaneByTarget(layout, record.sideChatOf) : null;
-        const reopened = opened
-          ? {
-              ...opened,
-              layout: parentPane
-                ? linkSideChatPane(opened.layout, reopenedId, parentPane.id)
-                : opened.layout,
-            }
-          : showInPane(from, layout.focusedPaneId, record.target, workspace);
-        set({ ...reopened, closed: rest, historyMode: "push" });
-        return true;
+        return false;
       },
     }),
     {
@@ -518,23 +413,24 @@ export const useChatPaneStore = create<ChatPaneState>()(
       merge: (persisted, current) => {
         const decoded = Option.getOrNull(decodePersistedChatPaneState(persisted));
         if (!decoded) return current;
-        const layout = decoded.layout && isValidPaneLayout(decoded.layout) ? decoded.layout : null;
+        const layout = decoded.layout && restoreLayout(decoded.layout);
+        const parkedSideChats = decoded.parkedSideChats ?? [];
         return {
           ...current,
-          layout,
-          closed: decoded.closed.filter(
-            (record) => record.kind === "pane" || isValidPaneLayout(record.layout),
-          ),
-          parkedSideChats: decoded.parkedSideChats ?? [],
+          ...(layout && isValidPaneLayout(layout)
+            ? normalizeArrangement({ layout, parkedSideChats })
+            : { layout: null, parkedSideChats }),
+          closed: mapClosedPanes(decoded.closed, {
+            layout: (snapshot) => {
+              const restored = restoreLayout(snapshot);
+              return isValidPaneLayout(restored) ? restored : null;
+            },
+          }).slice(0, MAX_CLOSED_RECORDS),
         };
       },
     },
   ),
 );
-
-export function newestClosedPaneAt(): number | null {
-  return useChatPaneStore.getState().closed[0]?.closedAt ?? null;
-}
 
 export function isThreadShownInSplit(threadRef: ScopedThreadRef): boolean {
   const { layout } = useChatPaneStore.getState();
@@ -545,18 +441,8 @@ export function isThreadShownInSplit(threadRef: ScopedThreadRef): boolean {
   );
 }
 
-/**
- * Closes the split pane showing a thread, for a thread archived or deleted from
- * anywhere. Returns false when the thread is not in a split, so the caller keeps
- * its single-view behavior.
- */
-export function closePaneShowingThread(
-  threadRef: ScopedThreadRef,
-  options: { readonly remember: boolean; readonly onlyInBackground?: boolean },
-): boolean {
+export function closeBackgroundPane(threadRef: ScopedThreadRef): boolean {
   const { layout, close } = useChatPaneStore.getState();
-  if (!layout || layout.cells.length < 2) return false;
-  const pane = findPaneByTarget(layout, { kind: "server", threadRef });
-  if (!pane || (options.onlyInBackground && pane.id === layout.focusedPaneId)) return false;
-  return close(pane.id, { remember: options.remember });
+  const pane = layout && findPaneByTarget(layout, { kind: "server", threadRef });
+  return !!pane && pane.id !== layout.focusedPaneId && close(pane.id);
 }

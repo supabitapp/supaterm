@@ -54,8 +54,9 @@ const thread = (id: string) => ({
   threadRef: { environmentId: "env" as EnvironmentId, threadId: id as ThreadId },
 });
 
-const scope = (paneId: string, layoutVersion = paneId) => ({
+const scope = (paneId: string, threadId: string, layoutVersion = paneId) => ({
   paneId,
+  target: thread(threadId),
   layoutVersion,
   narrow: false,
   collapsed: false,
@@ -68,7 +69,7 @@ function splitPanes() {
   const store = useChatPaneStore.getState();
   store.reconcileRoute(thread("a"), { width: 1600, height: 900 });
   const first = useChatPaneStore.getState().layout!.focusedPaneId;
-  const second = store.split(first, "right", thread("b"), null)!;
+  const second = store.split(first, "right", thread("b"), { width: 1600, height: 900 })!;
   return { first, second };
 }
 
@@ -83,7 +84,7 @@ describe("pane input ownership check", () => {
     const { first, second } = splitPanes();
     const checks = new Set<() => boolean>();
     const element = (layoutVersion: string) => (
-      <PaneScopeProvider value={scope(second, layoutVersion)}>
+      <PaneScopeProvider value={scope(second, "b", layoutVersion)}>
         <OwnershipCheck onRender={(check) => checks.add(check)} />
       </PaneScopeProvider>
     );
@@ -122,10 +123,10 @@ describe("chat shortcuts in a split", () => {
     const found: string[] = [];
     await screen.rerender(
       <>
-        <PaneScopeProvider value={scope(first)}>
+        <PaneScopeProvider value={scope(first, "a")}>
           <PaneShortcuts onFind={() => found.push("first")} />
         </PaneScopeProvider>
-        <PaneScopeProvider value={scope(second)}>
+        <PaneScopeProvider value={scope(second, "b")}>
           <PaneShortcuts onFind={() => found.push("second")} />
         </PaneScopeProvider>
       </>,

@@ -118,6 +118,7 @@ export function SideChatHeaderActions(props: {
     });
     setBusy(false);
     if (result._tag === "Success") {
+      useChatPaneStore.getState().forgetThread({ kind: "server", threadRef });
       releaseComposerDraftUploads(threadRef);
       useComposerDraftStore.getState().clearDraftThread(threadRef);
     } else if (!isAtomCommandInterrupted(result)) {

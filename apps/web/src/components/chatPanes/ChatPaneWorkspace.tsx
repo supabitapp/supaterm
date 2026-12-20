@@ -1,5 +1,5 @@
 import { LinkedThreadPage } from "../chat/LinkedThreadPage";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 
@@ -18,6 +18,7 @@ import {
 import { PaneScopeProvider, registerPaneComposer, type PaneScope } from "../../chatPanes/paneScope";
 import type { DraftThread } from "../../chatPanes/sideChats";
 import { useChatPaneStore } from "../../chatPanes/store";
+import { showSideChatNoRoom } from "../../chatPanes/sideChatFeedback";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { observeResize } from "../../lib/observeResize";
@@ -62,6 +63,7 @@ export function ChatPaneWorkspace({
 }) {
   const layout = useChatPaneStore((state) => state.layout);
   const navigateToTarget = useNavigateToPaneTarget();
+  const router = useRouter();
   const routeKey = paneRouteKey(target);
   const routeKeyRef = useRef(routeKey);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -70,13 +72,19 @@ export function ChatPaneWorkspace({
   useLayoutEffect(() => {
     routeKeyRef.current = routeKey;
     const rect = containerRef.current?.getBoundingClientRect();
-    useChatPaneStore
-      .getState()
-      .reconcileRoute(
-        target,
-        rect ? { width: rect.width, height: rect.height } : null,
-        draftThread,
-      );
+    const store = useChatPaneStore.getState();
+    const result = store.reconcileRoute(
+      target,
+      rect ? { width: rect.width, height: rect.height } : null,
+      draftThread,
+      router.state.location.state.openInMainPane,
+    );
+    if (result === "blocked" && store.layout) {
+      const focused = focusedPane(store.layout).target;
+      routeKeyRef.current = paneRouteKey(focused);
+      navigateToTarget(focused, true);
+      void showSideChatNoRoom();
+    }
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the key identifies the target; a new object for the same thread is not a navigation
   }, [routeKey]);
 
@@ -338,6 +346,7 @@ function ChatPaneFrame(props: {
     : "single";
   const scope: PaneScope = {
     paneId: cell.id,
+    target: cell.target,
     layoutVersion,
     narrow,
     collapsed,

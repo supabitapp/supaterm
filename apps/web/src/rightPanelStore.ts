@@ -154,6 +154,7 @@ interface RightPanelStoreState {
   byThreadKey: Record<string, ThreadRightPanelState>;
   threadPanelPopoverOpenByThreadKey: Record<string, true>;
   userActionRevisionByThreadKey: Record<string, number>;
+  openRevisionByThreadKey: Record<string, number>;
   closeRevisionByThreadKey: Record<string, number>;
   /** Panel terminals the server last listed, per thread and terminal manager snapshot. */
   terminalObservationsByThreadKey: Record<string, PanelTerminalObservation>;
@@ -581,6 +582,7 @@ const userAction = (
     };
   });
   const panelOpen = (updated.byThreadKey[threadKey] ?? EMPTY_THREAD_STATE).isOpen;
+  const revision = (state.userActionRevisionByThreadKey[threadKey] ?? 0) + 1;
   return {
     byThreadKey: updated.byThreadKey,
     threadPanelPopoverOpenByThreadKey:
@@ -589,8 +591,11 @@ const userAction = (
         : updated.threadPanelPopoverOpenByThreadKey,
     userActionRevisionByThreadKey: {
       ...state.userActionRevisionByThreadKey,
-      [threadKey]: (state.userActionRevisionByThreadKey[threadKey] ?? 0) + 1,
+      [threadKey]: revision,
     },
+    ...(panelOpen && !closesView
+      ? { openRevisionByThreadKey: { ...state.openRevisionByThreadKey, [threadKey]: revision } }
+      : {}),
     ...(closesView
       ? {
           closeRevisionByThreadKey: {
@@ -712,6 +717,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       },
       threadPanelPopoverOpenByThreadKey: {},
       userActionRevisionByThreadKey: {},
+      openRevisionByThreadKey: {},
       closeRevisionByThreadKey: {},
       terminalObservationsByThreadKey: {},
       getUserActionRevision: (ref) =>
@@ -1414,6 +1420,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             state.threadPanelPopoverOpenByThreadKey;
           const { [threadKey]: _revision, ...userActionRevisionByThreadKey } =
             state.userActionRevisionByThreadKey;
+          const { [threadKey]: _openRevision, ...openRevisionByThreadKey } =
+            state.openRevisionByThreadKey;
           const { [threadKey]: _closeRevision, ...closeRevisionByThreadKey } =
             state.closeRevisionByThreadKey;
           const { [threadKey]: _observation, ...terminalObservationsByThreadKey } =
@@ -1422,6 +1430,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             byThreadKey,
             threadPanelPopoverOpenByThreadKey,
             userActionRevisionByThreadKey,
+            openRevisionByThreadKey,
             closeRevisionByThreadKey,
             terminalObservationsByThreadKey,
           };

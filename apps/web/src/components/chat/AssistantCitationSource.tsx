@@ -99,6 +99,7 @@ export interface AssistantCitationRequest {
 
 /** Navigation owns activation state across virtual row remounts. */
 export interface AssistantCitationTarget extends AssistantCitationRequest {
+  readonly isInputOwner: () => boolean;
   activationRef: RefObject<{
     scrolled: boolean;
     dismissed: boolean;
@@ -223,8 +224,9 @@ function observeAssistantCitationSource(
       // Screen readers follow focus, not scroll; leave someone already typing alone.
       const active = root.ownerDocument.activeElement;
       if (
-        !(active instanceof HTMLElement) ||
-        !(active.isContentEditable || active.matches("input, textarea, select"))
+        request.isInputOwner() &&
+        (!(active instanceof HTMLElement) ||
+          !(active.isContentEditable || active.matches("input, textarea, select")))
       ) {
         root.focus({ preventScroll: true });
       }

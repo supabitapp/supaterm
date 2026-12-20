@@ -1,49 +1,19 @@
 import { openCommandPalette } from "../commandPaletteBus";
 import type { ThreadRouteTarget } from "../threadRoutes";
-import {
-  canSplitPane,
-  findPaneByTarget,
-  type PaneEdge,
-  type PaneSplitEdge,
-  paneTargetKey,
-} from "./layout";
+import { canSplitPane, findPaneByTarget, type PaneEdge, type PaneSplitEdge } from "./layout";
 import { workspaceSize } from "./paneDrop";
 import { focusPaneComposer } from "./paneScope";
 import { useChatPaneStore } from "./store";
+import type { SideChatRequest } from "./sideChats";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 
-/**
- * Opens a thread in a new pane beside the focused one, or focuses it if it is already on screen.
- * False when there is no room, so the caller can open it in place instead.
- */
 export function openThreadBeside(target: ThreadRouteTarget, edge: PaneEdge): boolean {
   const { layout, split } = useChatPaneStore.getState();
-  const workspace = workspaceSize();
-  if (!layout || !workspace) return false;
-  const fits =
-    findPaneByTarget(layout, target) !== null ||
-    canSplitPane(layout, layout.focusedPaneId, edge, workspace);
-  return fits && split(layout.focusedPaneId, edge, target, workspace) !== null;
+  return layout !== null && split(layout.focusedPaneId, edge, target, workspaceSize()) !== null;
 }
 
-/**
- * Like `openThreadBeside` for either thread of a side chat pair, then ties the pair. Without room,
- * a side chat takes the place of its parent's last side chat.
- */
-export function openSideChatBeside(
-  target: ThreadRouteTarget,
-  pair: { readonly parentRef: ScopedThreadRef; readonly sideChat: ThreadRouteTarget },
-): boolean {
-  const store = useChatPaneStore.getState();
-  const tied = {
-    parent: { kind: "server", threadRef: pair.parentRef },
-    sideChat: pair.sideChat,
-  } as const;
-  if (openThreadBeside(target, "right")) {
-    store.linkSideChat(tied);
-    return true;
-  }
-  return paneTargetKey(target) === paneTargetKey(pair.sideChat) && store.swapInSideChat(tied);
+export function openSideChatBeside(request: SideChatRequest) {
+  return useChatPaneStore.getState().openSideChat(request, workspaceSize());
 }
 
 /** A click into a desktop browser never reaches the pane's DOM, so the browser claims its pane. */

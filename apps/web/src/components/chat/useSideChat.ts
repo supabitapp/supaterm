@@ -20,6 +20,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 
 import { newDraftId, newMessageId, newThreadId, randomUUID } from "~/lib/utils";
+import { showSideChatNoRoom } from "../../chatPanes/sideChatFeedback";
 import { openSideChatBeside } from "../../chatPanes/actions";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
@@ -156,6 +157,17 @@ export function useSideChat(input: {
     const modelSelection = settings.modelSelection ?? parent.modelSelection;
     const draftId = newDraftId();
     const threadId = newThreadId();
+    const target = { kind: "draft", draftId } as const;
+    const parentRef = scopeThreadRef(parent.environmentId, parent.id);
+    const opened = openSideChatBeside({
+      open: "child",
+      parent: { kind: "server", threadRef: parentRef },
+      sideChat: target,
+    });
+    if (opened === "blocked") {
+      void showSideChatNoRoom();
+      return null;
+    }
     const store = useComposerDraftStore.getState();
     store.createSideChatDraft({
       draftId,
@@ -164,9 +176,7 @@ export function useSideChat(input: {
     });
     if (from !== undefined) store.moveComposerContent(from, draftId);
     if (prompt !== "" || from !== undefined) store.setPrompt(draftId, prompt);
-    const target = { kind: "draft", draftId } as const;
-    const parentRef = scopeThreadRef(parent.environmentId, parent.id);
-    if (!openSideChatBeside(target, { parentRef, sideChat: target })) void openPaneThread(target);
+    if (opened === "main") void openPaneThread(target);
     return { parent, draftId, threadId, runtimeMode, modelSelection };
   };
 

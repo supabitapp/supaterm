@@ -173,6 +173,7 @@ import {
   TimelineDisclosureContext,
 } from "./timelineDisclosure";
 import type { HandoffTimelineRun } from "./V2LifecycleRow";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -1413,14 +1414,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
       windowsHost={windowsHost}
     />
   );
-  const openParentThread =
-    parentThreadLink === null
-      ? null
-      : parentThreadLink.remote === undefined
-        ? onOpenThread === undefined
-          ? null
-          : () => onOpenThread(parentThreadLink.threadId)
-        : parentThreadLink.remote.open;
+  const sideThreadTrigger = useSideThreadTrigger();
+  const parentAction = (() => {
+    if (!parentThreadLink) return null;
+    const { remote, threadId, sideChat } = parentThreadLink;
+    if (remote) return remote.open && { onClick: remote.open };
+    if (!onOpenThread) return null;
+    return sideChat
+      ? sideThreadTrigger((intent) => onOpenThread(threadId, undefined, intent))
+      : { onClick: () => onOpenThread(threadId) };
+  })();
   const listHeaderLeadingContent =
     parentThreadLink === null ? (
       topFadeEnabled ? (
@@ -1448,9 +1451,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.remote.environmentLabel }}`
             }
             icon={parentThreadLink.sideChat ? MessagesSquareIcon : BotIcon}
-            {...(openParentThread === null
+            {...(parentAction === null
               ? {}
-              : { actionLabel: gt`Open parent thread`, onAction: openParentThread })}
+              : { actionLabel: gt`Open parent thread`, action: parentAction })}
           />
         </div>
       </div>

@@ -103,5 +103,5 @@ The last matching rule in `keybindings.json` wins, even across different command
 ## Reserved and platform shortcuts
 
 - `mod+w` (desktop) closes the focused terminal, the selected range of right-panel tabs, or the active tab, then the focused side-by-side pane. It never closes the window. On web, browsers intercept `mod+w`. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
-- `mod+shift+t`: Reopens the last closed tab (files, diffs, PRs, browsers, devices, side-by-side panes) in order. Browser tabs reopen as fresh sessions. Rebind on web if your browser intercepts it.
+- `mod+shift+t` reopens the most recently closed tab or side-by-side pane that fits. If a pane won't fit, widen the window or make room and try again. Browser tabs reopen as fresh sessions. Rebind on web if your browser intercepts it.
 - Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).

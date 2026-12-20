@@ -107,8 +107,8 @@ describe("assistant citation navigation", () => {
     const layout = useChatPaneStore.getState().layout!;
     const parentPane = findPaneByTarget(layout, threadTarget(parentThreadId))!;
     expect(layout.focusedPaneId).toBe(parentPane.id);
-    expect(findPaneByTarget(layout, threadTarget(sideChatCitation.threadId))?.sideChatOf).toBe(
-      parentPane.id,
+    expect(findPaneByTarget(layout, threadTarget(sideChatCitation.threadId))?.parent).toEqual(
+      parentPane.target,
     );
   });
 
