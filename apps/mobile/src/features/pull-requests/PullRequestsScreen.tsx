@@ -98,7 +98,6 @@ export function PullRequestsScreen(
   props: {
     readonly sidebar?: boolean;
     readonly selectedPullRequestKey?: string | null;
-    /** Places the list in a frame whose header shows its filters (the Android toolbar). */
     readonly renderFrame?: PullRequestsFrameRender;
   } = {},
 ) {
@@ -518,22 +517,18 @@ export function PullRequestsScreen(
     </View>
   );
   return props.renderFrame ? (
-    <PullRequestsFrame
-      render={props.renderFrame}
-      filters={Platform.OS === "android" ? headerFilterMenu : null}
-      list={list}
-    />
+    <PullRequestsFrame render={props.renderFrame} filters={headerFilterMenu} list={list} />
   ) : (
     list
   );
 }
 
-type PullRequestsFrameRender = (filters: WorkspaceFilterMenu | null, list: ReactNode) => ReactNode;
+type PullRequestsFrameRender = (filters: WorkspaceFilterMenu, list: ReactNode) => ReactNode;
 
 // Rendered as an element so the menu's press handler, which scrolls the list, is not called in render.
 function PullRequestsFrame(props: {
   readonly render: PullRequestsFrameRender;
-  readonly filters: WorkspaceFilterMenu | null;
+  readonly filters: WorkspaceFilterMenu;
   readonly list: ReactNode;
 }) {
   return props.render(props.filters, props.list);

@@ -5,7 +5,7 @@ import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tab
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
 import { useNavigation } from "@react-navigation/native";
-import { use } from "react";
+import { use, type ReactNode } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +35,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabs,
 } from "./WorkspaceTabsContext";
+import type { WorkspaceFilterMenu } from "./workspace-filter-menu";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import {
   WORKSPACE_DOCK,
@@ -132,8 +133,22 @@ function WorkspaceRootContent() {
                 : 16
               : WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap + 16);
   const context = { ...controls, bottomClearance };
-  const issueToolbar =
-    !settingsOpen && state.selectedTab === "issues" && !headerOnly && deviceType !== "phone";
+  const renderListFrame =
+    !settingsOpen &&
+    !headerOnly &&
+    deviceType !== "phone" &&
+    (state.selectedTab === "pullRequests" || state.selectedTab === "issues")
+      ? (filters: WorkspaceFilterMenu, list: ReactNode) => (
+          <>
+            {list}
+            <WorkspaceToolbar
+              sidebar={sidebarNavigation}
+              onNewTask={startNewTask}
+              filters={filters}
+            />
+          </>
+        )
+      : undefined;
 
   return (
     <WorkspaceTabsContext value={context}>
@@ -178,31 +193,16 @@ function WorkspaceRootContent() {
         ) : state.selectedTab === "threads" ? (
           <HomeRouteScreen />
         ) : state.selectedTab === "pullRequests" ? (
-          <PullRequestsScreen />
+          <PullRequestsScreen renderFrame={renderListFrame} />
         ) : state.selectedTab === "issues" ? (
-          <IssuesScreen
-            renderFrame={
-              issueToolbar
-                ? (filters, list) => (
-                    <>
-                      {list}
-                      <WorkspaceToolbar
-                        sidebar={sidebarNavigation}
-                        onNewTask={startNewTask}
-                        filters={filters}
-                      />
-                    </>
-                  )
-                : undefined
-            }
-          />
+          <IssuesScreen renderFrame={renderListFrame} />
         ) : (
           <WorkspaceExtraTab tab={state.selectedTab} />
         )}
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {issueToolbar ||
+        {renderListFrame ||
         (enabled.length === 0 && !settingsOpen) ||
         !workspaceUsesColumns(state.selectedTab, settingsOpen) ? null : (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
