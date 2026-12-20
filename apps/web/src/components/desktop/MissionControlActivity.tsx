@@ -4,7 +4,7 @@ import type { EnvironmentId } from "@supaterm/contracts";
 import { activityCounts, activityRows, threadActivity } from "@supaterm/shared/mobileActivity";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
-import { msg, useMessages } from "gt-react";
+import { msg, plural, useMessages } from "gt-react";
 import { useEffect } from "react";
 
 import { environmentSnapshotAtom, liveShellEnvironmentIdsAtom } from "../../state/shell";
@@ -22,7 +22,6 @@ const environmentActivity = Atom.family((id: EnvironmentId) => {
     const now = Date.now();
     let nextWake = Infinity;
     const live = snapshot.threads.filter((thread) => {
-      if (thread.archivedAt || thread.deletedAt) return false;
       const state = threadActivity(thread);
       return state !== null && state.kind !== "result";
     });
@@ -72,7 +71,9 @@ export function MissionControlActivity() {
   const counts = useAtomValue(activity);
   const m = useMessages();
   const workingLabel = counts?.working || counts?.waiting ? m(msg("Working")) : m(msg("All idle"));
-  const waitingLabel = counts?.waiting === 1 ? m(msg("Needs you")) : m(msg("Need you"));
+  const waitingLabel = m(
+    msg`${plural({ count: counts?.waiting ?? 0 }, { one: "Needs you", other: "Need you" })}`,
+  );
   const publish = window.desktopBridge?.setMissionControlActivity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes live counts to the native Mission Control thumbnail
   useEffect(() => {

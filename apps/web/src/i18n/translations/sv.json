@@ -11597,7 +11597,16 @@
   "f27e279e67a9c931": "Backend tillagd",
   "7a8dae29148e27a5": "Miljön är sparad och återansluter när appen startar.",
   "0926a12d90f0a91a": "Alla inaktiva",
-  "65eac3493c429435": "Behöver dig",
+  "524b8d47e6a3323b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Behöver dig",
+        "other": "Behöver dig"
+      }
+    ]
+  ],
   "525b4957642458df": "Den här SSH-verifieringsfrågan har gått ut. Försök ansluta igen.",
   "f76ea65218a25f9f": "SSH-verifiering krävs",
   "489c335012a78218": [

@@ -203,6 +203,7 @@ export function activityRows(
     { thread: OrchestrationV2ThreadShell; own: ThreadActivity | null; children: ThreadActivity[] }
   >();
   const rootOf = (source: OrchestrationV2ThreadShell) => {
+    if (source.archivedAt || source.deletedAt) return null;
     let thread = source;
     const seen = new Set<ThreadId>();
     while (!isListedThreadLineage(thread.lineage)) {
@@ -213,7 +214,7 @@ export function activityRows(
       if (!parent || parent.archivedAt || parent.deletedAt) return null;
       thread = parent;
     }
-    return thread.archivedAt || thread.deletedAt ? null : thread;
+    return thread;
   };
   for (const source of threads) {
     const root = rootOf(source);

@@ -11728,7 +11728,16 @@
   "f27e279e67a9c931": "Backend hinzugefügt",
   "7a8dae29148e27a5": "Die Umgebung ist gespeichert und verbindet sich beim App-Start neu.",
   "0926a12d90f0a91a": "Alle inaktiv",
-  "65eac3493c429435": "Brauchen dich",
+  "524b8d47e6a3323b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Braucht dich",
+        "other": "Brauchen dich"
+      }
+    ]
+  ],
   "525b4957642458df": "Diese SSH-Verifizierungsabfrage ist abgelaufen. Versuche erneut, dich zu verbinden.",
   "f76ea65218a25f9f": "SSH-Verifizierung erforderlich",
   "489c335012a78218": [

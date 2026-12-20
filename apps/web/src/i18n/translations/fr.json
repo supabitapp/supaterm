@@ -11699,7 +11699,16 @@
   "f27e279e67a9c931": "Backend ajouté",
   "7a8dae29148e27a5": "L’environnement est enregistré et se reconnectera au démarrage de l’app.",
   "0926a12d90f0a91a": "Au repos",
-  "65eac3493c429435": "Vous attendent",
+  "524b8d47e6a3323b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Vous attend",
+        "other": "Vous attendent"
+      }
+    ]
+  ],
   "525b4957642458df": "Cette demande de vérification SSH a expiré. Essayez de vous reconnecter.",
   "f76ea65218a25f9f": "Vérification SSH requise",
   "489c335012a78218": [
