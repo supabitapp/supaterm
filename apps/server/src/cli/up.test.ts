@@ -73,6 +73,7 @@ it.layer(
     readonly status?: Partial<BootService.BootServiceStatus>;
     readonly installFails?: boolean;
     readonly preflightFails?: boolean;
+    readonly interruptReconcile?: boolean;
     readonly restartFails?: boolean;
     readonly restartSkipped?: boolean;
     readonly fails?: boolean;
@@ -140,6 +141,17 @@ it.layer(
       restarts: 1,
     },
     {
+      label: "interruption after staging both routes restores the previous settings",
+      installed: true,
+      interruptReconcile: true,
+      args: ["--yes", "--lan", "--no-relay"],
+      env: "SUPATERM_LAN=false\n",
+      envAfter: "SUPATERM_LAN=false\n",
+      fails: true,
+      installs: 0,
+      restarts: 0,
+    },
+    {
       label: "a failed preflight restores settings without interrupting running turns",
       installed: true,
       status: { current: false },
@@ -194,6 +206,15 @@ it.layer(
       restartFails: true,
       installs: 0,
       restarts: 2,
+    },
+    {
+      label: "accepting defaults with LAN off installs the relay service",
+      installed: false,
+      args: ["--no-lan", "--yes"],
+      env: "",
+      envAfter: "SUPATERM_LAN=false\n",
+      installs: 1,
+      restarts: 0,
     },
     {
       label: "disabling LAN alone never installs an unrequested service",
@@ -404,8 +425,11 @@ it.layer(
         current: input.installed,
         ...input.status,
       };
+      let reads = 0;
       const bootService = BootService.BootService.of({
-        status: Effect.succeed(status),
+        status: Effect.suspend(() =>
+          input.interruptReconcile && ++reads === 2 ? Effect.interrupt : Effect.succeed(status),
+        ),
         withStopped: (operation) => operation,
         restart: Effect.sync(() => restarts++).pipe(
           Effect.andThen(

@@ -13,6 +13,9 @@ they do not introduce a different execution model.
 - [Environment ID initialization](../../apps/server/src/environment/ServerEnvironment.ts) publishes
   atomically and retains repair state so concurrent initializers choose the same winner; do not
   sweep that recovery state as temp cleanup.
+- When a tunnel emits a synthetic HTTP connection, use `TunnelSocket` or call
+  [`markTunnelSocket`](../../apps/server/src/relay/tunnelPeer.ts) before the connection reaches
+  the server. LAN mode checks both socket addresses and closes unmarked tunnel connections.
 - **Routes are untrusted hints.** Only the connecting client can prove reachability. Never fall back
   to loopback when a shareable endpoint is unavailable (loopback names the client's own machine).
   Verify a direct or learned route answers as the expected environment before sending credentials.

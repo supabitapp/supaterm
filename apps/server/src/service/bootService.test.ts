@@ -8,6 +8,7 @@ import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -233,6 +234,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   const timeouts = new Map<string, unknown>();
   const control: {
     failCommand: string | undefined;
+    interruptCommand?: string;
     stateAfterStop?: string;
     /** `undefined` makes `loginctl show-user` fail, as when logind does not know the user. */
     linger: string | undefined;
@@ -264,6 +266,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     ) {
       const command = `${input.command} ${input.args.join(" ")}`;
       commands.push(command);
+      if (command === control.interruptCommand) return yield* Effect.interrupt;
       invocations.push(input);
       timeouts.set(command, input.timeout);
       if (command === "systemctl --user reset-failed supaterm.service")
@@ -1538,35 +1541,37 @@ process.disconnect();
     }),
   );
 
-  it.effect("restores the previous settings before restarting a failed repair", () =>
-    Effect.gen(function* () {
-      const { service, commands, control } = yield* makeHarness();
-      yield* service.install();
-      commands.length = 0;
-      control.failCommand = "systemctl --user daemon-reload";
+  it.effect.each(["failCommand", "interruptCommand"] as const)(
+    "restores the previous settings before restarting after %s",
+    (failure) =>
+      Effect.gen(function* () {
+        const { service, commands, control } = yield* makeHarness();
+        yield* service.install();
+        commands.length = 0;
+        control[failure] = "systemctl --user daemon-reload";
 
-      const error = yield* service
-        .install({
+        const repair = service.install({
           beforeRecovery: Effect.sync(() => {
             commands.push("restore service.env");
           }),
-        })
-        .pipe(Effect.flip);
-      expect(error._tag).toBe("BootServiceCommandError");
-      expect(
-        commands.filter(
-          (command) =>
-            command === "restore service.env" ||
-            (command.startsWith("systemctl ") && !command.includes("show-environment")),
-        ),
-      ).toEqual([
-        "systemctl --user stop supaterm.service",
-        "systemctl --user daemon-reload",
-        "restore service.env",
-        "systemctl --user reset-failed supaterm.service",
-        "systemctl --user restart supaterm.service",
-      ]);
-    }),
+        });
+        if (failure === "interruptCommand")
+          expect(Exit.hasInterrupts(yield* Effect.exit(repair))).toBe(true);
+        else expect((yield* Effect.flip(repair))._tag).toBe("BootServiceCommandError");
+        expect(
+          commands.filter(
+            (command) =>
+              command === "restore service.env" ||
+              (command.startsWith("systemctl ") && !command.includes("show-environment")),
+          ),
+        ).toEqual([
+          "systemctl --user stop supaterm.service",
+          "systemctl --user daemon-reload",
+          "restore service.env",
+          "systemctl --user reset-failed supaterm.service",
+          "systemctl --user restart supaterm.service",
+        ]);
+      }),
   );
 
   it.effect("restarts without overwriting a pending remote update", () =>

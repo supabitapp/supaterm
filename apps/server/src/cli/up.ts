@@ -86,7 +86,7 @@ const planService = (
     (before.service.installed && before.storedLan === undefined && Option.isSome(flags.lan));
   const install =
     before.service.installed ||
-    (ask
+    (ask || flags.yes
       ? routes.lan || routes.relay
       : Option.getOrElse(flags.lan, () => false) || Option.getOrElse(flags.relay, () => false));
   const { installedVersion } = before.service;
@@ -157,6 +157,36 @@ const formatNextSteps = (setup: Setup, hints: Hints) => {
   ].join("\n");
 };
 
+const stageRoutes = Effect.fn("cli.up.stage_routes")(function* (
+  before: Setup,
+  routes: Record<Route, boolean>,
+  writeLan: boolean,
+) {
+  const { baseDir, settingsPath } = yield* ServerConfig.ServerConfig;
+  const relayChanged = routes.relay !== before.relay;
+  const restoreLan = writeLan
+    ? yield* CliService.writeServiceEnv(baseDir, { SUPATERM_LAN: String(routes.lan) })
+    : Effect.void;
+  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const rollback = yield* Effect.gen(function* () {
+    yield* restoreLan;
+    if (relayChanged)
+      yield* editSettingsObject(settingsPath, (settings) => {
+        if (settings.publicRelayEnabled !== routes.relay) return settings;
+        const restored = { ...settings };
+        if (before.storedRelay === undefined) delete restored.publicRelayEnabled;
+        else restored.publicRelayEnabled = before.storedRelay;
+        return restored;
+      });
+  }).pipe(Effect.provide(context), Effect.cached);
+  if (relayChanged)
+    yield* editSettingsObject(settingsPath, (settings) => ({
+      ...settings,
+      publicRelayEnabled: routes.relay,
+    })).pipe(Effect.tapError(() => restoreLan));
+  return rollback;
+});
+
 const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
   const { baseDir, settingsPath } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
@@ -190,7 +220,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     });
   }
   if (routes.lan && !ManagedLimits.allowsRemoteClients(before.policy))
-    return yield* ManagedLimits.refuseRemoteClients(before.policy);
+    return yield* ManagedLimits.refuseRemoteClients(before.policy, "so run again with --no-lan");
   if (routes.relay && !before.relayAllowed) return yield* ManagedLimits.refuseRelay(before.policy);
   const relayChanged = routes.relay !== before.relay;
   if (relayChanged)
@@ -226,28 +256,6 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
     if (!confirmed) return yield* Console.log("Nothing changed.");
   }
 
-  const restoreLan = writeLan
-    ? yield* CliService.writeServiceEnv(baseDir, { SUPATERM_LAN: String(routes.lan) })
-    : Effect.void;
-  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-  const rollback = yield* Effect.gen(function* () {
-    yield* restoreLan;
-    if (relayChanged)
-      yield* editSettingsObject(settingsPath, (settings) => {
-        if (settings.publicRelayEnabled !== routes.relay) return settings;
-        const restored = { ...settings };
-        if (before.storedRelay === undefined) delete restored.publicRelayEnabled;
-        else restored.publicRelayEnabled = before.storedRelay;
-        return restored;
-      });
-  }).pipe(Effect.provide(context), Effect.cached);
-  if (relayChanged)
-    yield* editSettingsObject(settingsPath, (settings) => ({
-      ...settings,
-      publicRelayEnabled: routes.relay,
-    })).pipe(Effect.tapError(() => restoreLan));
-  if (!install) return yield* Console.log("No background service installed.");
-
   const manualSetup = Effect.fn(function* (reason: string) {
     const shellHost = (yield* HostProcess.Environment).SUPATERM_HOST;
     if (shellHost !== undefined)
@@ -259,54 +267,65 @@ const setUp = Effect.fn("cli.up")(function* (flags: SetupFlags) {
       userMessage: `${reason} To run Supaterm manually, keep this command running:\n  ${yield* hints.serve(routes.lan)}`,
     });
   });
-  if (!before.service.supported) return yield* manualSetup("Background service unavailable.");
+  yield* Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const rollback = yield* stageRoutes(before, routes, writeLan);
+      if (!install) return;
+      if (!before.service.supported) return yield* manualSetup("Background service unavailable.");
 
-  if (disruptive && flags.yes)
-    yield* Console.warn("Restarting Supaterm. Running agent turns will stop.");
-  const applyService = Effect.gen(function* () {
-    if (newer) {
-      yield* Console.log(
-        `Keeping installed service version supaterm@${before.service.installedVersion}.`,
-      );
-    } else {
-      const progress = createUpdateProgress();
-      const result = yield* CliService.reconcileService({
-        onProgress: progress.report,
-        beforeRecovery: rollback.pipe(Effect.ignore),
-      }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
-      if (result.changed) return yield* Console.log(CliService.formatServiceChange(result));
-    }
-    if (!restart) return;
-    const outcome = yield* service.restart.pipe(
-      Effect.tapError(() => rollback.pipe(Effect.andThen(service.restart.pipe(Effect.ignore)))),
-    );
-    if (outcome === "queued") yield* Console.log("Restart queued. This session will disconnect.");
-    if (outcome === "skipped")
-      return yield* new CliError.UserError({
-        cause: "restart",
-        userMessage: `The installed service was not restarted. Run \`${hints.serviceStatus}\` to see why.`,
+      if (disruptive && flags.yes)
+        yield* Console.warn("Restarting Supaterm. Running agent turns will stop.");
+      const applyService = Effect.gen(function* () {
+        if (newer) {
+          yield* Console.log(
+            `Keeping installed service version supaterm@${before.service.installedVersion}.`,
+          );
+        } else {
+          const progress = createUpdateProgress();
+          const result = yield* restore(
+            CliService.reconcileService({
+              onProgress: progress.report,
+              beforeRecovery: rollback.pipe(Effect.ignore),
+            }),
+          ).pipe(Effect.ensuring(Effect.sync(progress.finish)));
+          if (result.changed) return yield* Console.log(CliService.formatServiceChange(result));
+        }
+        if (!restart) return;
+        const outcome = yield* service.restart.pipe(
+          Effect.tapError(() => rollback.pipe(Effect.andThen(service.restart.pipe(Effect.ignore)))),
+        );
+        if (outcome === "queued")
+          yield* Console.log("Restart queued. This session will disconnect.");
+        if (outcome === "skipped")
+          return yield* new CliError.UserError({
+            cause: "restart",
+            userMessage: `The installed service was not restarted. Run \`${hints.serviceStatus}\` to see why.`,
+          });
       });
-  });
-  const unavailable = (
-    error: BootService.BootServicePrerequisiteError | BootService.BootServiceUnsupportedError,
-  ) =>
-    before.service.installed
-      ? Effect.fail(
-          new CliError.UserError({
-            cause: error,
-            userMessage: `Service setup failed: ${error.message} Fix that, then run \`${hints.up}\` again.`,
-          }),
-        )
-      : Effect.succeed(error.message);
-  const manualReason = yield* applyService.pipe(
-    Effect.catchTags({
-      BootServicePrerequisiteError: unavailable,
-      BootServiceUnsupportedError: unavailable,
+      const unavailable = (
+        error: BootService.BootServicePrerequisiteError | BootService.BootServiceUnsupportedError,
+      ) =>
+        before.service.installed
+          ? Effect.fail(
+              new CliError.UserError({
+                cause: error,
+                userMessage: `Service setup failed: ${error.message} Fix that, then run \`${hints.up}\` again.`,
+              }),
+            )
+          : Effect.succeed(error.message);
+      const manualReason = yield* applyService.pipe(
+        Effect.catchTags({
+          BootServicePrerequisiteError: unavailable,
+          BootServiceUnsupportedError: unavailable,
+        }),
+        Effect.tapError(() => rollback),
+        Effect.onInterrupt(() => rollback.pipe(Effect.ignore)),
+      );
+      if (manualReason !== undefined)
+        return yield* manualSetup(`Service setup failed: ${manualReason}`);
     }),
-    Effect.tapError(() => rollback),
   );
-  if (manualReason !== undefined)
-    return yield* manualSetup(`Service setup failed: ${manualReason}`);
+  if (!install) return yield* Console.log("No background service installed.");
   const after = yield* readSetup();
   yield* Console.log(`\nThis machine\n${formatSetup(after)}\n\n${formatNextSteps(after, hints)}`);
 });
@@ -337,10 +356,12 @@ export const upCommand = Command.make("up", {
     Flag.optional,
   ),
   noInput: Flag.Boolean("no-input").pipe(
+    Flag.withoutNegation,
     Flag.withDescription("Never prompt. Fail if a choice or restart confirmation is needed."),
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
+    Flag.withAlias("y"),
     Flag.withDescription(
       "Skip prompts and keep unspecified settings. Restarts interrupt running turns.",
     ),

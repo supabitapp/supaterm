@@ -1541,7 +1541,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       Effect.mapError((cause) =>
         cause._tag === "PlatformError" ? new BootServiceInstallError({ cause }) : cause,
       ),
-      Effect.tapError(() =>
+      Effect.onError(() =>
         installed && start && !handOff
           ? (options?.beforeRecovery ?? Effect.void).pipe(
               Effect.andThen(runSteps(manager.restart)),

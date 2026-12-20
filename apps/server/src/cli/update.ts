@@ -704,7 +704,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
 
   progress.success(`Installed Supaterm ${targetVersion}`);
   if (Option.isSome(repointed)) {
-    yield* Console.log("  Run supaterm to get started.\n");
+    yield* Console.log("  Run supaterm to get started or supaterm up for remote access.\n");
   } else {
     // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
     const entry =
