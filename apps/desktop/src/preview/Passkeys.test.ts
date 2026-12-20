@@ -33,8 +33,13 @@ vi.mock("electron", () => ({
   dialog: { showMessageBox },
 }));
 
-const buildService = (platform: NodeJS.Platform, isPackaged: boolean, metadata: string) =>
-  Passkeys.make.pipe(
+const buildService = (
+  platform: NodeJS.Platform,
+  isPackaged: boolean,
+  metadata: string,
+  version = "15.0",
+) =>
+  Passkeys.make(() => version).pipe(
     Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
       platform,
       isPackaged,
@@ -180,6 +185,40 @@ describe("system passkeys", () => {
     native.__setMacosLoaderForTesting(null);
     native.__setPlatformForTesting(null);
   });
+
+  it.effect("keeps Touch ID available on older Macs and as an explicit per-tab choice", () =>
+    Effect.gen(function* () {
+      const older = yield* buildService("darwin", true, fullMetadata, "13.6");
+      assert.isFalse(older.bridgeEnabled);
+      yield* older.configure;
+      assert.equal(configure.mock.calls.length, 1);
+      const service = yield* buildService("darwin", true, fullMetadata, "14.0");
+      const page = makeGuest();
+      const other = makeGuest();
+      const detach = service.attachGuest(page.guest);
+      assert.strictEqual(service.attachGuest(page.guest), detach);
+      service.attachGuest(other.guest);
+      const menu = service.touchIdMenuItem(page.guest);
+      assert.isFalse(menu?.checked);
+      menu?.click?.(
+        { checked: true } as Electron.MenuItem,
+        undefined,
+        {} as Electron.KeyboardEvent,
+      );
+      assert.isTrue(service.touchIdMenuItem(page.guest)?.checked);
+      assert.isFalse(service.touchIdMenuItem(other.guest)?.checked);
+      assert.deepStrictEqual(yield* page.call(PASSKEY_GET_CHANNEL, {}), { useBrowser: true });
+      assert.equal(webauthn.getCredential.mock.calls.length, 0);
+      menu?.click?.(
+        { checked: false } as Electron.MenuItem,
+        undefined,
+        {} as Electron.KeyboardEvent,
+      );
+      assert.isFalse(service.touchIdMenuItem(page.guest)?.checked);
+      detach();
+      assert.isUndefined(service.touchIdMenuItem(page.guest));
+    }),
+  );
 
   it.effect("pins each guest ceremony to the origin of the frame that asked", () =>
     Effect.gen(function* () {

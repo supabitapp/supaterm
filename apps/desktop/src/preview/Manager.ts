@@ -2232,6 +2232,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     wc: Electron.WebContents,
   ) {
     const webContentsId = wc.id;
+    passkeys.attachGuest(wc);
     // A guest can start playing before registration associates it with a visible tab.
     yield* attempt({ operation: "prepareWebview.muteAudio", webContentsId }, () =>
       wc.setAudioMuted(true),

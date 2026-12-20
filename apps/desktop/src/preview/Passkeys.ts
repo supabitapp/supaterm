@@ -56,6 +56,9 @@ export class PreviewPasskeys extends Context.Service<
     readonly bridgeEnabled: boolean;
     readonly configure: Effect.Effect<void>;
     readonly installSessionHandlers: (session: Session) => void;
+    readonly touchIdMenuItem: (
+      guest: WebContents,
+    ) => Electron.MenuItemConstructorOptions | undefined;
     readonly attachGuest: (guest: WebContents) => () => void;
   }
 >()("@supaterm/desktop/preview/Passkeys/PreviewPasskeys") {}
@@ -111,7 +114,9 @@ const isTrustworthyOrigin = (origin: string) => {
 const backendFor = (platform: NodeJS.Platform): PasskeyBackend | undefined =>
   platform === "darwin" ? macPasskeyBackend : undefined;
 
-export const make = Effect.gen(function* () {
+export const make = Effect.fn("PreviewPasskeys.make")(function* (
+  systemVersion: () => string = () => process.getSystemVersion(),
+) {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
 
@@ -126,8 +131,13 @@ export const make = Effect.gen(function* () {
           )
       : undefined;
   const keychainAccessGroup = metadata?.touchIdKeychainAccessGroup;
-  const backend = metadata?.browserPasskeys === true ? backendFor(environment.platform) : undefined;
+  const backend =
+    metadata?.browserPasskeys === true && Number.parseInt(systemVersion(), 10) >= 14
+      ? backendFor(environment.platform)
+      : undefined;
   const bridgeEnabled = backend !== undefined;
+  const useTouchId = new WeakSet<WebContents>();
+  const guests = new WeakMap<WebContents, () => void>();
   const sessionsWithHandlers = new WeakSet<Session>();
 
   return PreviewPasskeys.of({
@@ -149,7 +159,21 @@ export const make = Effect.gen(function* () {
         );
       });
     },
+    touchIdMenuItem: (guest) => {
+      if (!bridgeEnabled || !keychainAccessGroup || !guests.has(guest)) return undefined;
+      return {
+        type: "checkbox",
+        label: m(msg("Use Device-Bound Touch ID Passkeys")),
+        checked: useTouchId.has(guest),
+        click: (item) => {
+          if (item.checked) useTouchId.add(guest);
+          else useTouchId.delete(guest);
+        },
+      };
+    },
     attachGuest: (guest) => {
+      const existing = guests.get(guest);
+      if (existing) return existing;
       if (backend === undefined) return () => {};
       let pending: { id: number; controller: AbortController } | undefined;
       const abort = () => {
@@ -191,6 +215,7 @@ export const make = Effect.gen(function* () {
         if (!host || host.isDestroyed() || !host.isVisible() || !host.isFocused())
           return notAllowed;
 
+        if (useTouchId.has(guest)) return { useBrowser: true };
         const controller = new AbortController();
         const { signal } = controller;
         pending = { id, controller };
@@ -218,15 +243,17 @@ export const make = Effect.gen(function* () {
       };
       const ipc = guest.ipc;
       const detach = () => {
+        if (guests.get(guest) !== detach) return;
+        guests.delete(guest);
         abort();
         guest.off("did-start-navigation", onNavigate);
-        guest.off("destroyed", abort);
+        guest.off("destroyed", detach);
         ipc.off(PASSKEY_CANCEL_CHANNEL, onCancel);
         ipc.removeHandler(PASSKEY_CREATE_CHANNEL);
         ipc.removeHandler(PASSKEY_GET_CHANNEL);
       };
       guest.on("did-start-navigation", onNavigate);
-      guest.once("destroyed", abort);
+      guest.once("destroyed", detach);
       ipc.on(PASSKEY_CANCEL_CHANNEL, onCancel);
       ipc.handle(
         PASSKEY_CREATE_CHANNEL,
@@ -238,9 +265,10 @@ export const make = Effect.gen(function* () {
         (event, publicKey: PublicKeyCredentialRequestOptions, id: number) =>
           serve(event, id, publicKey, (context) => backend.get(publicKey, context)),
       );
+      guests.set(guest, detach);
       return detach;
     },
   });
-}).pipe(Effect.withSpan("PreviewPasskeys.make"));
+});
 
-export const layer = Layer.effect(PreviewPasskeys, make);
+export const layer = Layer.effect(PreviewPasskeys, make());

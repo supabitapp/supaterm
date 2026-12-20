@@ -1,8 +1,7 @@
 diff --git a/dist/index.js b/dist/index.js
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -227,13 +227,17 @@
-         const context = NobjcClass.super(self, "_requestContextWithRequests$error$", requests, outError);
+@@ -228,11 +228,15 @@
          const selfPointer = getObjectPointerString(self);
          if (getControllerState.has(selfPointer)) {
 -          let assertionOptions = context.platformKeyCredentialAssertionOptions();
@@ -24,25 +23,19 @@ diff --git a/dist/index.js b/dist/index.js
 +          }
          }
          return context;
-       }
-@@ -291,6 +295,7 @@
- var ASAuthorizationPublicKeyCredentialPRFRegistrationInput = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationPublicKeyCredentialPRFRegistrationInput");
+@@ -292,4 +296,5 @@
  var ASAuthorizationPublicKeyCredentialParameters = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationPublicKeyCredentialParameters");
  var ASAuthorizationSecurityKeyPublicKeyCredentialAssertion = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationSecurityKeyPublicKeyCredentialAssertion");
 +var ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor");
  var ASAuthorizationSecurityKeyPublicKeyCredentialProvider = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationSecurityKeyPublicKeyCredentialProvider");
  var ASAuthorizationSecurityKeyPublicKeyCredentialRegistration = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationSecurityKeyPublicKeyCredentialRegistration");
- var ASAuthorizationWebBrowserPublicKeyCredentialManager = /* @__PURE__ */ _bindClass(AuthenticationServices, "ASAuthorizationWebBrowserPublicKeyCredentialManager");
-@@ -510,6 +515,7 @@
-   }
+@@ -511,4 +516,5 @@
  }
  function getCredentialInternal(rpid, challenge, nativeWindowHandle, origin, timeout, enabledExtensions = [], allowedCredentialIds, userVerificationPreference, additionalOptions = {}) {
 +  additionalOptions.signal?.throwIfAborted();
    const { promise, resolve, reject } = PromiseWithResolvers();
    const NS_rpID = NSStringFromString(rpid);
-   const NS_challenge = NSDataFromBuffer(challenge);
-@@ -529,7 +535,11 @@
-   setClientDataHash(authController, clientDataHash);
+@@ -530,5 +536,9 @@
    let isFinished = false;
    let timeoutHandlerId = null;
 +  const cancel = () => {
@@ -52,9 +45,7 @@ diff --git a/dist/index.js b/dist/index.js
 +    additionalOptions.signal?.removeEventListener("abort", cancel);
      isFinished = true;
      removeClientDataHash(authController);
-     if (timeoutHandlerId) {
-@@ -540,6 +550,9 @@
-   if (allowedCredentialIds.length > 0) {
+@@ -541,4 +551,7 @@
      const allowedCredentials = NSArrayFromObjects(allowedCredentialIds.map((id) => ASAuthorizationPlatformPublicKeyCredentialDescriptor.alloc().initWithCredentialID$(NSDataFromBuffer(id))));
      platformKeyRequest.setAllowedCredentials$(allowedCredentials);
 +    const securityKeyTransports = NSArrayFromObjects(["usb", "nfc", "ble"].map((transport) => NSStringFromString(transport)));
@@ -62,9 +53,7 @@ diff --git a/dist/index.js b/dist/index.js
 +    securityKeyRequest.setAllowedCredentials$(allowedSecurityKeyCredentials);
    }
    const delegate = createDelegate("ASAuthorizationControllerDelegate", {
-     authorizationController$didCompleteWithAuthorization$: (_, authorization) => {
-@@ -557,12 +570,12 @@
-       if (isPlatform && credential.attachment() === ASAuthorizationPublicKeyCredentialAttachment.Platform) {
+@@ -558,10 +571,10 @@
          authenticatorAttachment = "platform";
        }
 -      const prf = credential.prf();
@@ -74,21 +63,17 @@ diff --git a/dist/index.js b/dist/index.js
        let largeBlobBuffer = null;
        let largeBlobWritten = null;
 -      if (credential.largeBlob()) {
-+      if (isPlatform && credential.largeBlob()) {
++      if (isPlatform && (enabledExtensions.includes("largeBlobRead") || enabledExtensions.includes("largeBlobWrite")) && credential.largeBlob()) {
          const largeBlobData = credential.largeBlob().readData();
          if (largeBlobData) {
-           largeBlobBuffer = bufferFromNSDataDirect(largeBlobData);
-@@ -576,7 +589,7 @@
-         clientDataJSON: clientDataBuffer,
+@@ -577,5 +590,5 @@
          authenticatorData: bufferFromNSDataDirect(credential.rawAuthenticatorData()),
          signature: bufferFromNSDataDirect(credential.signature()),
 -        userHandle: bufferFromNSDataDirect(credential.userID()),
 +        userHandle: credential.userID() ? bufferFromNSDataDirect(credential.userID()) : null,
          prf: [
            prfFirst ? bufferFromNSDataDirect(prfFirst) : null,
-           prfSecond ? bufferFromNSDataDirect(prfSecond) : null
-@@ -595,11 +608,8 @@
-   authController.setDelegate$(delegate);
+@@ -596,10 +609,7 @@
    const presentationContextProvider = createPresentationContextProviderFromNativeWindowHandle(nativeWindowHandle);
    authController.setPresentationContextProvider$(presentationContextProvider);
 +  additionalOptions.signal?.addEventListener("abort", cancel, { once: true });
@@ -101,24 +86,85 @@ diff --git a/dist/index.js b/dist/index.js
 -  }, timeout);
    return promise;
  }
-@@ -702,6 +712,7 @@
-   }
+@@ -627,5 +637,5 @@
+   let prfByCredential;
+   const prfExtension = extensionsData.prf;
+-  if (prfExtension && (prfExtension.eval || prfExtension.evalByCredential)) {
++  if (ASAuthorizationPublicKeyCredentialPRFAssertionInput && prfExtension && (prfExtension.eval || prfExtension.evalByCredential)) {
+     extensions.push("prf");
+     if (prfExtension.eval) {
+@@ -703,4 +713,5 @@
    let errorResult = null;
    const result = await getCredentialInternal(rpId, challenge, nativeWindowHandle, currentOrigin, timeout, enabledExtensions, allowedCredentialsArray, userVerification, {
 +    signal: additionalOptions.signal,
      topFrameOrigin,
      largeBlobDataToWrite: largeBlobWriteBuffer,
-     prf,
-@@ -3040,6 +3051,7 @@
+@@ -826,10 +837,4 @@
+         const selfPointer = getObjectPointerString2(self);
+         if (context && createControllerState.has(selfPointer)) {
+-          let isSecurityKey = false;
+-          let registrationOptions = context.platformKeyCredentialCreationOptions();
+-          if (!registrationOptions) {
+-            registrationOptions = context.securityKeyCredentialCreationOptions();
+-            isSecurityKey = true;
+-          }
+           const [
+             clientDataHash,
+@@ -838,6 +843,4 @@
+             excludeCredentials
+           ] = createControllerState.get(selfPointer);
+-          registrationOptions.setClientDataHash$(NSDataFromBuffer(clientDataHash));
+-          registrationOptions.setChallenge$(null);
+           const supportedAlgos = [];
+           for (const param of pubKeyCredParams) {
+@@ -846,10 +849,4 @@
+               supportedAlgos.push(nsNum);
+             }
+-          }
+-          if (supportedAlgos.length > 0) {
+-            registrationOptions.setSupportedAlgorithmIdentifiers$(NSArrayFromObjects(supportedAlgos));
+-          }
+-          if (!isSecurityKey) {
+-            registrationOptions.setShouldRequireResidentKey$(residentKeyRequired);
+           }
+           const excludeList = [];
+@@ -866,7 +863,14 @@
+             excludeList.push(initializedDescriptor);
+           }
+-          if (excludeList.length > 0) {
+-            registrationOptions.setExcludedCredentials$(NSArrayFromObjects(excludeList));
++          const platform = context.platformKeyCredentialCreationOptions();
++          const securityKey = context.securityKeyCredentialCreationOptions();
++          for (const options of [platform, securityKey]) {
++            if (!options) continue;
++            options.setClientDataHash$(NSDataFromBuffer(clientDataHash));
++            options.setChallenge$(null);
++            if (supportedAlgos.length) options.setSupportedAlgorithmIdentifiers$(NSArrayFromObjects(supportedAlgos));
++            if (excludeList.length) options.setExcludedCredentials$(NSArrayFromObjects(excludeList));
+           }
++          if (platform) platform.setShouldRequireResidentKey$(residentKeyRequired);
+         }
+         return context;
+@@ -2992,5 +2996,5 @@
+       console.warn("[electron-webauthn] largeBlobSupport is enabled but largeBlobSupport is not provided, skipping large blob support");
+     }
+-    if (supportMode) {
++    if (supportMode !== undefined) {
+       const largeBlobInput = ASAuthorizationPublicKeyCredentialLargeBlobRegistrationInput.alloc().initWithSupportRequirement$(supportMode);
+       keyRequest.setLargeBlob$(largeBlobInput);
+@@ -3029,4 +3033,5 @@
+     const nsCredentialParameters = NSArrayFromObjects(credentialParameters);
+     keyRequest.setCredentialParameters$(nsCredentialParameters);
++    keyRequest.setResidentKeyPreference$(NSStringFromString(additionalOptions.residentKey));
    }
+   if (type === "platform" && enabledExtensions.includes("prf")) {
+@@ -3041,4 +3046,5 @@
  }
  function createCredentialInternal(rpid, challenge, username, userID, nativeWindowHandle, origin, timeout, enabledExtensions, attestation = "none", supportedAlgorithmIdentifiers = [], excludeCredentials, residentKeyRequired = false, preferredAuthenticatorAttachment = "all", userVerification = "preferred", additionalOptions = {}) {
 +  additionalOptions.signal?.throwIfAborted();
    const { promise, resolve, reject } = PromiseWithResolvers();
    const NS_rpID = NSStringFromString(rpid);
-   const NS_challenge = NSDataFromBuffer(challenge);
-@@ -3065,7 +3077,11 @@
-   setControllerState(authController, clientDataHash, supportedAlgorithmIdentifiers, residentKeyRequired, excludeCredentials);
+@@ -3066,5 +3072,9 @@
    let isFinished = false;
    let timeoutHandlerId = null;
 +  const cancel = () => {
@@ -128,35 +174,34 @@ diff --git a/dist/index.js b/dist/index.js
 +    additionalOptions.signal?.removeEventListener("abort", cancel);
      isFinished = true;
      removeControllerState(authController);
-     if (timeoutHandlerId) {
-@@ -3076,7 +3092,6 @@
-   const delegate = createDelegate("ASAuthorizationControllerDelegate", {
+@@ -3077,5 +3087,4 @@
      authorizationController$didCompleteWithAuthorization$: (_, authorization) => {
        const credential = authorization.credential();
 -      console.log("Authorization succeeded:", credential);
        const isPlatform = credential instanceof ASAuthorizationPlatformPublicKeyCredentialRegistration;
        const isSecurityKey = credential instanceof ASAuthorizationSecurityKeyPublicKeyCredentialRegistration;
-       if (!isPlatform && !isSecurityKey) {
-@@ -3096,7 +3111,7 @@
-         authenticatorAttachment = "platform";
+@@ -3097,5 +3106,5 @@
        }
        let isLargeBlobSupported = null;
 -      if (enabledExtensions.includes("largeBlob")) {
 +      if (isPlatform && enabledExtensions.includes("largeBlob")) {
          const largeBlobOutput = credential.largeBlob();
          if (largeBlobOutput) {
-           isLargeBlobSupported = largeBlobOutput.isSupported();
-@@ -3105,7 +3120,7 @@
-       let prfFirst = null;
+@@ -3106,5 +3115,5 @@
        let prfSecond = null;
        let isPRFSupported = null;
 -      if (enabledExtensions.includes("prf")) {
 +      if (isPlatform && enabledExtensions.includes("prf")) {
          const prfOutput = credential.prf();
          if (prfOutput) {
-           const prfFirstData = prfOutput.first();
-@@ -3146,11 +3161,8 @@
-   authController.setDelegate$(delegate);
+@@ -3127,5 +3136,5 @@
+         attachment: authenticatorAttachment,
+         transports: ["hybrid", "internal"],
+-        isResidentKey: true,
++        isResidentKey: isPlatform || residentKeyRequired ? true : undefined,
+         publicKeyAlgorithm: publicKey.algorithm(),
+         publicKey: publicKeySPKI,
+@@ -3147,10 +3156,7 @@
    const presentationContextProvider = createPresentationContextProviderFromNativeWindowHandle(nativeWindowHandle);
    authController.setPresentationContextProvider$(presentationContextProvider);
 +  additionalOptions.signal?.addEventListener("abort", cancel, { once: true });
@@ -169,20 +214,40 @@ diff --git a/dist/index.js b/dist/index.js
 -  }, timeout);
    return promise;
  }
-@@ -3290,7 +3302,7 @@
-   if (publicKeyOptions.authenticatorSelection) {
+@@ -3175,5 +3181,6 @@
+   }
+   let prf;
+-  if (isObject(extensionsData.prf)) {
++  if (ASAuthorizationPublicKeyCredentialPRFRegistrationInput && isObject(extensionsData.prf)) {
++    extensions.push("prf");
+     const prfEval = extensionsData.prf.eval;
+     if (prfEval) {
+@@ -3291,5 +3298,5 @@
      if (publicKeyOptions.authenticatorSelection.residentKey === "required") {
        residentKeyRequired = true;
 -    } else if (publicKeyOptions.authenticatorSelection.requireResidentKey) {
 +    } else if (!publicKeyOptions.authenticatorSelection.residentKey && publicKeyOptions.authenticatorSelection.requireResidentKey) {
        residentKeyRequired = true;
      }
-     const userVerifyParam = publicKeyOptions.authenticatorSelection.userVerification;
-@@ -3317,6 +3329,7 @@
-   }
+@@ -3318,4 +3325,7 @@
    let errorResult = null;
    const result = await createCredentialInternal(rpId, challenge, userName, userID, nativeWindowHandle, currentOrigin, timeout, extensions, attestationPreference, supportedAlgorithmIdentifiers, excludeCredentials, residentKeyRequired, preferredAuthenticatorAttachment, userVerificationPreference, {
 +    signal: additionalOptions.signal,
++    residentKey: residentKeyRequired ? "required" : publicKeyOptions.authenticatorSelection?.residentKey === "preferred" ? "preferred" : "discouraged",
++    userDisplayName,
      topFrameOrigin,
      largeBlobSupport,
-     prf
+@@ -3329,5 +3339,5 @@
+       return "NotAllowedError";
+     }
+-    return null;
++    return "NotAllowedError";
+   });
+   if (typeof result === "string") {
+@@ -3344,5 +3354,5 @@
+     extensions: {}
+   };
+-  if (publicKeyOptions.extensions?.credProps) {
++  if (publicKeyOptions.extensions?.credProps && result.isResidentKey !== undefined) {
+     data.extensions.credProps = {
+       rk: result.isResidentKey

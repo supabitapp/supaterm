@@ -361,6 +361,7 @@ function layerTest(input: {
           bridgeEnabled: input.bridgeEnabled ?? false,
           configure: Effect.void,
           installSessionHandlers: () => {},
+          touchIdMenuItem: () => undefined,
           attachGuest: () => () => {},
         }),
         Layer.mock(PreviewManager.PreviewManager)({

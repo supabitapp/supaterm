@@ -687,6 +687,8 @@ export const make = Effect.gen(function* () {
         const menuTemplate: Electron.MenuItemConstructorOptions[] = [];
 
         if (isBrowserContents) {
+          const touchId = previewPasskeys.touchIdMenuItem(contents);
+          if (touchId) menuTemplate.push(touchId);
           menuTemplate.push(
             {
               label: m(msg("Reload")),

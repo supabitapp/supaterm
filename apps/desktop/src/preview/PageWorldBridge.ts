@@ -8,14 +8,25 @@ import {
 } from "./GuestProtocol.ts";
 import { installPageWorld, type PageWorldHost } from "./PageWorld.ts";
 
+const allowsCredential = (feature: string) => {
+  const { featurePolicy } = document as Document & {
+    readonly featurePolicy?: { allowsFeature(name: string): boolean };
+  };
+  return featurePolicy?.allowsFeature(feature) === true;
+};
+
 const host: PageWorldHost = process.argv.includes(PASSKEY_BRIDGE_ARGUMENT)
   ? {
       passkeys: {
         cancel: (id) => ipcRenderer.send(PASSKEY_CANCEL_CHANNEL, id),
-        invoke: (channel, publicKey, id) =>
-          channel === PASSKEY_CREATE_CHANNEL || channel === PASSKEY_GET_CHANNEL
-            ? ipcRenderer.invoke(channel, publicKey, id)
-            : Promise.reject(new Error("Unsupported passkey channel.")),
+        invoke: async (channel, publicKey, id) => {
+          const allowed =
+            (channel === PASSKEY_CREATE_CHANNEL &&
+              allowsCredential("publickey-credentials-create")) ||
+            (channel === PASSKEY_GET_CHANNEL && allowsCredential("publickey-credentials-get"));
+          if (!allowed) return { success: false, error: "NotAllowedError" };
+          return ipcRenderer.invoke(channel, publicKey, id);
+        },
       },
     }
   : {};

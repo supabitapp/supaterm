@@ -3,6 +3,7 @@ import type { CreateCredentialResult, GetCredentialResult } from "electron-webau
 import { PASSKEY_CREATE_CHANNEL, PASSKEY_GET_CHANNEL } from "./GuestProtocol.ts";
 
 export type PasskeyCeremonyResult =
+  | { readonly useBrowser: true }
   | Extract<CreateCredentialResult, { success: true }>
   | Extract<GetCredentialResult, { success: true }>
   | { readonly success: false; readonly error: string };
@@ -206,12 +207,17 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony, cancel: (id:
     channel: PasskeyChannel,
     publicKey: unknown,
     signal: AbortSignal | undefined,
-  ): Promise<PublicKeyCredential> => {
+    useBrowser: () => Promise<Credential | null>,
+  ): Promise<Credential | null> => {
     if (signal?.aborted) throw signal.reason;
     const requestId = ++nextRequestId;
     const ceremony = invoke(channel, toCloneable(publicKey), requestId).then(
       (value) => {
         const result = value as PasskeyCeremonyResult;
+        if ("useBrowser" in result) {
+          if (signal?.aborted) throw signal.reason;
+          return useBrowser();
+        }
         if (!result.success) throw ceremonyError(result.error);
         return "attestationObject" in result.data
           ? credentialFromCreateResult(result.data)
@@ -245,7 +251,9 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony, cancel: (id:
     "create",
     function create(this: CredentialsContainer, options?: CreationOptions) {
       return options?.publicKey && opensSheet(options.mediation)
-        ? run(PASSKEY_CREATE_CHANNEL, options.publicKey, options.signal)
+        ? run(PASSKEY_CREATE_CHANNEL, options.publicKey, options.signal, () =>
+            nativeCreate.call(this, options),
+          )
         : nativeCreate.call(this, options);
     },
   );
@@ -254,7 +262,9 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony, cancel: (id:
     "get",
     function get(this: CredentialsContainer, options?: CredentialRequestOptions) {
       return options?.publicKey && opensSheet(options.mediation)
-        ? run(PASSKEY_GET_CHANNEL, options.publicKey, options.signal)
+        ? run(PASSKEY_GET_CHANNEL, options.publicKey, options.signal, () =>
+            nativeGet.call(this, options),
+          )
         : nativeGet.call(this, options);
     },
   );

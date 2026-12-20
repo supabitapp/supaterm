@@ -127,6 +127,20 @@ describe("installPasskeyBridge", () => {
     });
   });
 
+  it("uses the browser only when selected and never retries a cancelled system sheet", async () => {
+    let useBrowser = true;
+    const { credentials, nativeGet } = install(() =>
+      useBrowser ? { useBrowser } : { success: false, error: "NotAllowedError" },
+    );
+    const publicKey = { challenge: new Uint8Array([1]) };
+    await credentials.get({ publicKey });
+    useBrowser = false;
+    const error = await credentials.get({ publicKey }).catch((cause: unknown) => cause);
+    assert.instanceOf(error, DOMException);
+    assert.equal(error.name, "NotAllowedError");
+    assert.equal(nativeGet.mock.calls.length, 1);
+  });
+
   it("leaves autofill and silent calls with the browser", async () => {
     const { credentials, invoke, nativeCreate, nativeGet } = install(() => {});
     const publicKey = { challenge: new Uint8Array([1]) };

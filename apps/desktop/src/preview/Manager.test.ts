@@ -195,6 +195,7 @@ const managerLayer = (
         configure: Effect.void,
         installSessionHandlers: () => {},
         bridgeEnabled: false,
+        touchIdMenuItem: () => undefined,
         attachGuest: () => () => {},
       }),
     ),
