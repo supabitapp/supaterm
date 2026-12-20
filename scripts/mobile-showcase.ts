@@ -32,7 +32,6 @@ import {
   SHOWCASE_PROJECTS,
   SHOWCASE_THREADS,
   seedShowcaseEnvironment,
-  waitForSeedableSchema,
 } from "./mobile-showcase-environment.ts";
 import { launchShowcaseBrowser, renderShowcaseSlide } from "./mobile-showcase-frame.ts";
 
@@ -595,21 +594,14 @@ async function waitForPort(port: number, label = "Process", timeoutMs = 60_000):
   throw new Error(`${label} did not begin listening on port ${port} within ${timeoutMs}ms.`);
 }
 
-async function waitForFileContent(
-  filePath: string,
-  label: string,
-  timeoutMs = 60_000,
-): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
+async function waitForServerRuntime(baseDir: string): Promise<void> {
+  const runtimePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
+  const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    const content = await NodeFSP.readFile(filePath, "utf8").then(
-      (value) => value.trim(),
-      () => "",
-    );
-    if (content) return content;
+    if (await existingArtifact(runtimePath)) return;
     await delay(250);
   }
-  throw new Error(`${label} was not written to ${filePath} within ${timeoutMs}ms.`);
+  throw new Error(`Timed out waiting for the showcase server to publish ${runtimePath}.`);
 }
 
 async function reserveAvailablePort(): Promise<number> {
@@ -729,7 +721,6 @@ function startShowcaseServer(
 
 interface ShowcaseEnvironment {
   readonly baseDir: string;
-  readonly environmentId: string;
   readonly label: string;
   readonly port: number;
 }
@@ -758,11 +749,12 @@ async function startShowcaseEnvironments(
       labelProbeDirectory,
     );
     track(server);
-    await waitForPort(port, `${environment.label} server`);
-    const dbPath = NodePath.join(baseDir, "userdata", "statev2.sqlite");
-    await waitForSeedableSchema(dbPath);
+    await waitForServerRuntime(baseDir);
     await stopProcess(server);
-    await seedShowcaseEnvironment({ baseDir, projectIds: environment.projectIds });
+    const { dbPath } = await seedShowcaseEnvironment({
+      baseDir,
+      projectIds: environment.projectIds,
+    });
     const captureServer = startShowcaseServer(
       baseDir,
       workspaceRoot,
@@ -773,13 +765,7 @@ async function startShowcaseEnvironments(
     track(captureServer);
     await waitForPort(port, `${environment.label} capture server`);
     await waitForShowcaseThreads(dbPath, environment.projectIds);
-    // The server begins listening before the ServerEnvironment layer
-    // persists the environment id, so poll rather than read once.
-    const environmentId = await waitForFileContent(
-      NodePath.join(baseDir, "userdata", "environment-id"),
-      `${environment.label} environment id`,
-    );
-    started.push({ baseDir, environmentId, label: environment.label, port });
+    started.push({ baseDir, label: environment.label, port });
   }
 
   return started;

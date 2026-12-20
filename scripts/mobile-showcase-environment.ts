@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date -- This host-side fixture creates an isolated local Supaterm environment.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- This host-side fixture creates an isolated local Supaterm environment.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -351,38 +351,6 @@ const SEEDED_THREAD_TABLES = [
   "orchestration_v2_projection_threads",
 ] as const;
 
-const SEEDED_TABLES = [...SEEDED_THREAD_TABLES, "projection_projects"] as const;
-
-function hasSeedableSchema(dbPath: string): boolean {
-  let database: NodeSqlite.DatabaseSync;
-  try {
-    database = new NodeSqlite.DatabaseSync(dbPath, { readOnly: true });
-  } catch {
-    return false;
-  }
-  try {
-    const tableCount = database
-      .prepare(
-        `SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN (${SEEDED_TABLES.map(() => "?").join(", ")})`,
-      )
-      .get(...SEEDED_TABLES) as { count: number };
-    return tableCount.count === SEEDED_TABLES.length;
-  } catch {
-    return false;
-  } finally {
-    database.close();
-  }
-}
-
-export async function waitForSeedableSchema(dbPath: string, timeoutMs = 60_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (hasSeedableSchema(dbPath)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`The environment server did not migrate ${dbPath} within ${timeoutMs}ms.`);
-}
-
 function seedDatabase(
   dbPath: string,
   workspaceRoots: ReadonlyMap<string, string>,
@@ -633,9 +601,6 @@ export async function seedShowcaseEnvironment(input: {
         });
       }),
   );
-  // The environment server begins listening before it finishes migrating the
-  // database, so wait for the schema before deleting from and reseeding it.
-  await waitForSeedableSchema(dbPath);
   seedDatabase(dbPath, workspaceRoots, projects, threads, now);
 
   const terminalDirectory = NodePath.join(input.baseDir, "userdata", "logs", "terminals");
