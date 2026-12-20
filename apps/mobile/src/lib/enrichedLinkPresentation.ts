@@ -32,11 +32,10 @@ export function enrichedContextLinkPresentation(
       ? UNAVAILABLE_CONTEXT_CHIP_PRESENTATION
       : contextChipPresentation(reference.kind, record);
   const size = composerChipSizeSuffix(record, resolve, locale);
+  const pullRequest = record && "pullRequest" in record ? record.pullRequest : undefined;
   return {
     ...(presentation.accent ? { accent: presentation.accent } : {}),
-    ...(record && "pullRequest" in record && record.pullRequest
-      ? { pullRequestUrl: record.pullRequest.url }
-      : {}),
+    ...(pullRequest && pullRequest.state !== "merged" ? { pullRequestUrl: pullRequest.url } : {}),
     icon: contextChipIcon(presentation, contextRecordFileName(record)),
     ...(record && size ? { label: `${record.label} · ${size}` } : {}),
   };

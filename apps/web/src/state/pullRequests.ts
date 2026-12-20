@@ -8,6 +8,7 @@ import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import {
+  applyPullRequestPreviewEdits,
   applyPullRequestSummaryEdits,
   acceptsObservedMergeability,
   comparePullRequestSummaries,
@@ -851,7 +852,14 @@ const inlinePullRequestStateAtom = Atom.family((key: string) => {
       projectRepositoryIdentity(get, environmentId, input),
     );
     const preview = get(observedPreviewAtom(pullRequestSummaryKey(environmentId, reference)));
-    return inlinePullRequestState(get(summary), preview);
+    return inlinePullRequestState(
+      get(summary),
+      preview &&
+        applyPullRequestPreviewEdits(
+          preview,
+          get(pullRequestPendingEditsFor(environmentId, input)),
+        ),
+    );
   });
 });
 

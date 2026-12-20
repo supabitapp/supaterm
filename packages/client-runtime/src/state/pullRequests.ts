@@ -568,6 +568,16 @@ export function reconcileThreadPullRequestSnapshots(
   return changed ? next : links;
 }
 
+export function applyPullRequestPreviewEdits(
+  preview: PullRequestPreview,
+  edits: ReadonlyArray<PullRequestPendingEdit>,
+) {
+  return edits.reduce(
+    (current, edit) => withEdit(current, edit, ["state", "isDraft", "title"]),
+    preview,
+  );
+}
+
 export function applyPullRequestSummaryEdits(
   reference: PullRequestRef | null,
   summary: PullRequestSummary | null,
@@ -1728,11 +1738,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
                       "observedAt",
                     ]),
                   },
-          edit: (_input, value, edits) =>
-            edits.reduce(
-              (current, edit) => withEdit(current, edit, ["state", "isDraft", "title"]),
-              value,
-            ),
+          edit: (_input, value, edits) => applyPullRequestPreviewEdits(value, edits),
         },
       ),
     );

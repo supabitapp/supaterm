@@ -1,7 +1,10 @@
 import { SourceControlProviderKind } from "@supaterm/contracts";
 import { it as effectIt } from "@effect/vitest";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import type { PullRequestAnswerHandlers } from "@supaterm/client-runtime/state/pull-requests";
+import {
+  pullRequestPendingEditsAtom,
+  type PullRequestAnswerHandlers,
+} from "@supaterm/client-runtime/state/pull-requests";
 import {
   EnvironmentId,
   ProjectId,
@@ -371,6 +374,11 @@ describe("pull request list answers across a reload", () => {
       const handlers = observations.handlers!;
       expect(useInlinePullRequestState(target)).toBeNull();
       yield* handlers.preview!(target, { ...openMergeRequest, isDraft: true }, registry);
+      expect(useInlinePullRequestState(target)).toBe("draft");
+      const edits = pullRequestPendingEditsAtom(target.environmentId);
+      registry.set(edits, [{ reference: hosted, state: "closed" }]);
+      expect(useInlinePullRequestState(target)).toBe("closed");
+      registry.set(edits, []);
       expect(useInlinePullRequestState(target)).toBe("draft");
       yield* handlers.detail!(target, mergedMergeRequest, registry);
       yield* handlers.preview!(target, openMergeRequest, registry);

@@ -95,7 +95,9 @@ export function PullRequestChip(props: {
     props.projectId,
   );
   const messages = useMessages();
-  const liveState = useInlinePullRequestState(previewTarget);
+  const liveState = useInlinePullRequestState(
+    props.metadata.state === "merged" ? null : previewTarget,
+  );
   const displayState =
     liveState ??
     (props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state);
