@@ -152,7 +152,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
-import { pickScratchEnvironmentId, useScratchProject } from "../hooks/useScratchProject";
+import { useScratchProject } from "../hooks/useScratchProject";
 import { useStartTriage, useTriageEnvironmentId } from "../hooks/useStartTriage";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
@@ -320,7 +320,6 @@ import {
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
   hasSidebarEnvironmentFilter,
-  isInSidebarEnvironmentScope,
 } from "../sidebarProjectGrouping";
 import { orderItemsByPreferredIds, resolveScopedNewThreadProjectRef } from "./Sidebar.logic";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
@@ -1086,17 +1085,10 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
-  const scratchTargetEnvironmentId = hasEnvironmentFilter
-    ? pickScratchEnvironmentId({
-        primary: primaryEnvironmentId,
-        fallback: currentProjectEnvironmentId,
-        environmentIds: environments.map((environment) => environment.environmentId),
-        scratchWorkspaceRootFor: (id) =>
-          isInSidebarEnvironmentScope(newThreadEnvironmentScope, id)
-            ? scratchWorkspaceRootFor(id)
-            : null,
-      })
-    : scratchEnvironmentId(currentProjectEnvironmentId);
+  const scratchTargetEnvironmentId = scratchEnvironmentId(
+    currentProjectEnvironmentId,
+    newThreadEnvironmentScope,
+  );
   const currentProject = resolveCommandPaletteProject(
     projectByKey,
     currentProjectEnvironmentId,

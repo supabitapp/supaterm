@@ -18,6 +18,11 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
+import {
+  ALL_SIDEBAR_SCOPE,
+  isInSidebarEnvironmentScope,
+  type SidebarEnvironmentScope,
+} from "../sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
@@ -41,11 +46,14 @@ export function pickScratchEnvironmentId(input: {
   readonly fallback: EnvironmentId | null;
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
   readonly scratchWorkspaceRootFor: (environmentId: EnvironmentId) => string | null;
+  readonly scope?: SidebarEnvironmentScope;
 }): EnvironmentId | null {
-  const { primary, fallback, scratchWorkspaceRootFor } = input;
-  if (primary !== null && scratchWorkspaceRootFor(primary) !== null) return primary;
-  if (fallback !== null && scratchWorkspaceRootFor(fallback) !== null) return fallback;
-  const offering = input.environmentIds.filter((id) => scratchWorkspaceRootFor(id) !== null);
+  const { primary, fallback, scope = ALL_SIDEBAR_SCOPE } = input;
+  const available = (id: EnvironmentId) =>
+    isInSidebarEnvironmentScope(scope, id) && input.scratchWorkspaceRootFor(id) !== null;
+  if (primary !== null && available(primary)) return primary;
+  if (fallback !== null && available(fallback)) return fallback;
+  const offering = input.environmentIds.filter(available);
   return offering.length === 1 ? (offering[0] ?? null) : null;
 }
 
@@ -71,8 +79,12 @@ export function createScratchProjectActions(input: {
     });
   };
 
-  const scratchEnvironmentId = (fallback: EnvironmentId | null): EnvironmentId | null =>
+  const scratchEnvironmentId = (
+    fallback: EnvironmentId | null,
+    scope: SidebarEnvironmentScope = ALL_SIDEBAR_SCOPE,
+  ): EnvironmentId | null =>
     pickScratchEnvironmentId({
+      scope,
       primary: input.primaryEnvironmentId(),
       fallback,
       environmentIds: input.environments().map((environment) => environment.environmentId),

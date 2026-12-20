@@ -5,6 +5,7 @@ import {
 } from "@supaterm/client-runtime/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
+  type EnvironmentId,
   type ScopedProjectRef,
   type ThreadGroup,
   type ThreadId,
@@ -442,6 +443,21 @@ export function readRouteThreadContext(router: AnyRouter) {
   };
 }
 
+export function readNewThreadEnvironmentScope(
+  environmentId: EnvironmentId | null,
+  excludedEnvironmentIds: Iterable<EnvironmentId>,
+) {
+  return resolveSidebarEnvironmentScope({
+    environmentId,
+    excludedEnvironmentIds,
+    environments: appAtomRegistry.get(knownEnvironmentsAtom),
+    canClearMissingScope:
+      environmentId !== null &&
+      appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
+      appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
+  });
+}
+
 export async function startNewThread(
   router: AnyRouter,
   handleNewThread: NewThreadHandler,
@@ -454,15 +470,7 @@ export async function startNewThread(
   const context = readRouteThreadContext(router);
   const scope = options?.scope ?? ALL_SIDEBAR_SCOPE;
   const environmentScope = options
-    ? resolveSidebarEnvironmentScope({
-        environmentId: scope.environmentId,
-        excludedEnvironmentIds: scope.excludedEnvironmentIds ?? [],
-        environments: appAtomRegistry.get(knownEnvironmentsAtom),
-        canClearMissingScope:
-          scope.environmentId !== null &&
-          appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
-          appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
-      })
+    ? readNewThreadEnvironmentScope(scope.environmentId, scope.excludedEnvironmentIds ?? [])
     : ALL_SIDEBAR_SCOPE;
   const hasEnvironmentFilter = hasSidebarEnvironmentFilter(environmentScope);
   const groups =

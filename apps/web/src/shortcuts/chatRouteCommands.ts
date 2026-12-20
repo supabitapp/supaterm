@@ -11,6 +11,7 @@ import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
   createNewThreadHandler,
+  readNewThreadEnvironmentScope,
   readRouteThreadContext,
   startNewThread,
 } from "../hooks/useHandleNewThread";
@@ -147,8 +148,11 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     "chat.newLocal": () => void startNewThread(router, handleNewThread, readNewThreadOptions(true)),
     "chat.newWithoutProject": () => {
       const { activeThread, activeDraftThread } = readRouteThreadContext(router);
+      const { sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds } =
+        useUiStateStore.getState();
       const environmentId = scratch.scratchEnvironmentId(
-        activeThread?.environmentId ?? activeDraftThread?.environmentId ?? primaryEnvironmentId(),
+        activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null,
+        readNewThreadEnvironmentScope(sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds),
       );
       if (environmentId === null) return false;
       void scratch.startScratchThread(environmentId);
