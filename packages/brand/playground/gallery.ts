@@ -16,10 +16,11 @@ import {
 const labels = {
   still: ["Still", "Idle bolt"],
   strike: ["Strike", "Thinking"],
+  sparkle: ["Sparkle", "Fine twinkling"],
   lens: ["Lens", "Working"],
   scan: ["Scan", "Diagonal sweep"],
   current: ["Current", "Down the stroke"],
-  twinkle: ["Twinkle", "Pixel sparkle"],
+  twinkle: ["Twinkle", "Soft pulses"],
   drift: ["Drift", "Rolling wave"],
   resolve: ["Resolve", "Dithered reveal"],
   assemble: ["Assemble", "Fly together"],

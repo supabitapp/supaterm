@@ -4,6 +4,8 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
+import { wakePulse } from "../../../scripts/lib/wake-art.ts";
+
 // oxlint-disable-next-line supaterm/no-global-process-runtime -- Native compilation only runs on the actual macOS host.
 const hostPlatform = process.platform;
 
@@ -72,15 +74,22 @@ if (hostPlatform === "darwin") {
     "-fobjc-arc",
     "-framework",
     "Cocoa",
+    "-framework",
+    "QuartzCore",
   ]);
   const artwork = NodeURL.fileURLToPath(
     import.meta.resolve("@supaterm/brand/app-store-header.png"),
   );
   const wake = outputPath("mission-control", "Wake.png");
+  const width = 1920;
+  NodeFS.writeFileSync(
+    outputPath("mission-control", "Wake.json"),
+    JSON.stringify(wakePulse(width)),
+  );
   if (
     !NodeFS.existsSync(wake) ||
     NodeFS.statSync(wake).mtimeMs < NodeFS.statSync(artwork).mtimeMs
   ) {
-    NodeChildProcess.execFileSync("sips", ["-Z", "1920", artwork, "--out", wake]);
+    NodeChildProcess.execFileSync("sips", ["-Z", String(width), artwork, "--out", wake]);
   }
 }

@@ -100,7 +100,7 @@ select {
 }
 #overview:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 #overview button {
@@ -124,7 +124,7 @@ small {
 }
 .viewport {
   display: block;
-  width: clamp(84px, min(12vw, 12dvh), 120px);
+  width: clamp(84px, min(12vw, 11dvh), 120px);
   aspect-ratio: 1;
   overflow: hidden;
 }
@@ -189,11 +189,8 @@ button:enabled:active {
   }
 }
 @media (max-width: 760px) {
-  #overview:not([hidden]) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .viewport {
-    width: min(90px, 23vw);
+    width: min(90px, 18vw);
   }
   #channels button {
     padding: 0 8px;
@@ -208,7 +205,11 @@ button:enabled:active {
     font-size: 14px;
   }
   #overview:not([hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
+  }
+  .viewport {
+    width: 88px;
   }
   small {
     font-size: 11px;

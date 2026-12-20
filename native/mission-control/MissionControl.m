@@ -1,7 +1,10 @@
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 
 static NSImage *artwork;
+static NSString *pulsePath;
+static CAKeyframeAnimation *pulseAnimation;
 static NSMapTable<NSWindow *, NSView *> *windows;
 static NSTimer *timer;
 static const NSUInteger samplesPerSecond = 30;
@@ -9,12 +12,76 @@ static const CGFloat minimumScale = 1.04;
 static int connection;
 static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
 
+static CAKeyframeAnimation *loadPulse(NSString *path) {
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (!data) return nil;
+    NSDictionary *pulse = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    NSUInteger width = [pulse[@"width"] unsignedIntegerValue];
+    NSUInteger height = [pulse[@"height"] unsignedIntegerValue];
+    if (!width || !height) return nil;
+    CGColorSpaceRef colors = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(NULL, width, height, 8, 0, colors,
+                                             (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(colors);
+    if (!ctx) return nil;
+    CGContextTranslateCTM(ctx, 0, height);
+    CGContextScaleCTM(ctx, 1, -1);
+    NSMutableArray *frames = [NSMutableArray array];
+    for (NSArray *frame in pulse[@"frames"]) {
+        CGContextClearRect(ctx, CGRectMake(0, 0, width, height));
+        for (NSArray<NSNumber *> *cell in frame) {
+            CGFloat side = cell[2].doubleValue;
+            CGRect pixel = CGRectMake(cell[0].doubleValue, cell[1].doubleValue, side, side);
+            CGFloat alpha = cell[3].doubleValue / 255;
+            CGContextSetRGBFillColor(ctx, 1, 0.85, 0.35, alpha * 0.18);
+            CGContextFillRect(ctx, CGRectInset(pixel, -3, -3));
+            CGContextSetRGBFillColor(ctx, 1, 1, 0.96, alpha);
+            CGContextFillRect(ctx, pixel);
+        }
+        [frames addObject:CFBridgingRelease(CGBitmapContextCreateImage(ctx))];
+    }
+    CGContextRelease(ctx);
+    if (!frames.count) return nil;
+    CAKeyframeAnimation *animation = [CAKeyframeAnimation animationWithKeyPath:@"contents"];
+    animation.values = frames;
+    animation.calculationMode = kCAAnimationDiscrete;
+    animation.duration = [pulse[@"seconds"] doubleValue];
+    animation.repeatCount = HUGE_VALF;
+    return animation;
+}
+
 @interface SupatermMissionControlView : NSView
+@property(nonatomic, strong) CALayer *pulse;
 @end
 
 @implementation SupatermMissionControlView
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self.pulse removeFromSuperlayer];
+    self.pulse = nil;
+    if (!self.window || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+    if (!pulseAnimation) pulseAnimation = loadPulse(pulsePath);
+    if (!pulseAnimation) return;
+    self.pulse = [CALayer layer];
+    self.pulse.contents = pulseAnimation.values.firstObject;
+    [self.layer addSublayer:self.pulse];
+    [self.pulse addAnimation:pulseAnimation forKey:@"strike"];
+    self.needsLayout = YES;
+}
+
+- (void)layout {
+    [super layout];
+    if (!self.pulse) return;
+    CGImageRef image = (__bridge CGImageRef)self.pulse.contents;
+    CGFloat scale = NSHeight(self.bounds) / artwork.size.height;
+    CGFloat width = CGImageGetWidth(image) * scale;
+    CGFloat height = CGImageGetHeight(image) * scale;
+    self.pulse.frame = CGRectMake(NSMidX(self.bounds) - width / 2, NSMidY(self.bounds) - height / 2,
+                                  width, height);
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -87,6 +154,7 @@ static void spaceChanged(__unused unsigned type, __unused void *data,
             if (!active || idleTicks >= samplesPerSecond) {
                 [tick invalidate];
                 timer = nil;
+                pulseAnimation = nil;
             }
         }];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
@@ -108,6 +176,7 @@ void SupatermObserveMissionControl(int windowNumber, const char *imagePath) {
         connection = mainConnection();
         if (![NSFileManager.defaultManager fileExistsAtPath:@(imagePath)]) return;
         artwork = [[NSImage alloc] initByReferencingFile:@(imagePath)];
+        pulsePath = [@(imagePath).stringByDeletingPathExtension stringByAppendingPathExtension:@"json"];
         if (@available(macOS 27.0, *)) {
             if (subscribe(spaceChanged, 1325, NULL)) return;
         } else {
@@ -117,6 +186,7 @@ void SupatermObserveMissionControl(int windowNumber, const char *imagePath) {
     });
     if (!windows) return;
     NSView *overlay = [[SupatermMissionControlView alloc] init];
+    overlay.wantsLayer = YES;
     overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [windows setObject:overlay forKey:window];
 }

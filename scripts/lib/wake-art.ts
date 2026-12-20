@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
-import { BOLT_GRID } from "@supaterm/brand/bolt";
+import { FLOATING_AMPLITUDE } from "@supaterm/brand/aura";
+import { BOLT_GRID, BOLT_SHAPE, drawBolt } from "@supaterm/brand/bolt";
+import { BOLT_STATES } from "@supaterm/brand/motions";
 import { recolorCoreHex, recolorHex, type Channel } from "@supaterm/brand/channels";
 import { parseHex } from "@supaterm/brand/colour";
 import { ICON, inChannel } from "@supaterm/brand/palette";
@@ -12,6 +14,41 @@ interface WakeScene {
   readonly centerX: number;
   readonly centerY: number;
   readonly vignette: number;
+}
+
+const width = 3840;
+const height = 1646;
+const pitch = 18;
+export const WAKE_HEADER = {
+  width,
+  height,
+  pitch,
+  centerX: width / 2 - pitch,
+  centerY: height / 2 + 8,
+  vignette: 0.72,
+} satisfies WakeScene;
+
+export function wakePulse(artworkWidth: number) {
+  const { motion, seconds } = BOLT_STATES.thinking;
+  const count = Math.round(24 * seconds);
+  const scene = WAKE_HEADER;
+  const ratio = artworkWidth / scene.width;
+  const scale = (ratio * scene.pitch) / BOLT_GRID.pitch;
+  const width = 320;
+  const height = 512;
+  const centerX = width / 2 + (scene.centerX - scene.width / 2) * ratio;
+  const centerY = height / 2 + (scene.centerY - scene.height / 2) * ratio;
+  const frames = Array.from({ length: count }, (_, i) =>
+    drawBolt(BOLT_SHAPE, { name: motion, t: i / count, amplitude: FLOATING_AMPLITUDE })
+      .filter(({ glow }) => glow > 0.03)
+      .map(({ x, y, size, glow }) => [
+        Math.round(centerX + (x - 500) * scale),
+        Math.round(centerY + (y - 500) * scale),
+        Math.round(size * scale),
+        Math.round(255 * Math.min(1, glow * 1.7)),
+      ]),
+  );
+  return { width, height, seconds, frames };
 }
 
 const wakeColours = (channel: Channel) => {
