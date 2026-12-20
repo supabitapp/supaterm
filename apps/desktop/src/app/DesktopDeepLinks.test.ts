@@ -62,11 +62,8 @@ const makeDesktopDeepLinksLayer = ({
     appImagePath: Option.some("/opt/Supaterm.AppImage"),
     isDevelopment,
     branding: DesktopEnvironment.resolveDesktopAppBranding({ isDevelopment, appVersion }),
-    appDataDirectory: "/tmp/app-data",
-    path: {
-      isAbsolute: NodePath.isAbsolute,
-      join: (...parts: ReadonlyArray<string>) => parts.join("/"),
-    },
+    userDataPath: isDevelopment ? "/tmp/app-data/supaterm-dev" : "/tmp/app-data/supaterm-v2",
+    path: NodePath.posix,
   } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
 
   const electronApp = {

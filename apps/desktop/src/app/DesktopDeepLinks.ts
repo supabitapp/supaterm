@@ -67,7 +67,22 @@ export const make = Effect.gen(function* () {
   const electronApp = yield* ElectronApp.ElectronApp;
   const shell = yield* ElectronShell.ElectronShell;
 
-  yield* electronApp.setPath("userData", DesktopUserData.userDataPath(environment));
+  const { userDataPath, windowsLocalStateSource, connectionCatalogPath } = environment;
+  if (windowsLocalStateSource !== undefined) {
+    const dialog = yield* ElectronDialog.ElectronDialog;
+    yield* DesktopUserData.migrateWindowsProfileKey({
+      source: windowsLocalStateSource,
+      userDataPath,
+      connectionCatalogPath,
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, DesktopPreReadyFileSystem.make),
+      Effect.provideService(Path.Path, environment.path),
+      Effect.tapError((error) =>
+        dialog.showErrorBox(m(msg("Supaterm failed to start")), error.message),
+      ),
+    );
+  }
+  yield* electronApp.setPath("userData", userDataPath);
 
   const execPath =
     environment.platform === "linux" && Option.isSome(environment.appImagePath)
@@ -86,7 +101,7 @@ export const make = Effect.gen(function* () {
   // Chromium opens these caches at the first event-loop turn, before ready. Plain Node has none.
   if (process.versions.electron) {
     yield* DesktopUserData.clearStaleGpuCaches({
-      userDataPath: DesktopUserData.userDataPath(environment),
+      userDataPath,
       electronVersion: process.versions.electron,
     }).pipe(
       Effect.provideService(FileSystem.FileSystem, DesktopPreReadyFileSystem.make),

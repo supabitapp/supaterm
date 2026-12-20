@@ -32,6 +32,8 @@ const syncFs = <A>(method: string, path: string, run: () => A) =>
   });
 
 export const make = FileSystem.makeNoop({
+  exists: (path) =>
+    syncFs("exists", path, () => NodeFS.statSync(path, { throwIfNoEntry: false }) !== undefined),
   readFileString: (path) => syncFs("readFileString", path, () => NodeFS.readFileSync(path, "utf8")),
   makeDirectory: (path, options) =>
     syncFs("makeDirectory", path, () => {

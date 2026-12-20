@@ -84,7 +84,7 @@ try {
     {
       stdio: ["ignore", "inherit", "pipe"],
       // HOME stays real: on macOS a fake HOME has no login keychain, and safeStorage blocks the
-      // main process on a keychain dialog. macOS keeps its Electron profile in the runner's HOME.
+      // main process on a keychain dialog. SUPATERM_HOME isolates both the profile and server state.
       env: {
         ...process.env,
         XDG_CONFIG_HOME: NodePath.join(home, ".config"),
