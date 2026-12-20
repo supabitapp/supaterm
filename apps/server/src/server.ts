@@ -1163,7 +1163,7 @@ const layerMakeServer = Layer.unwrap(
           }),
         ).pipe(Layer.provide([DatabaseMaintenance.layer, layerLauncher])),
       ),
-      Layer.provideMerge(AgentMcpServers.layer),
+      Layer.provideMerge(AgentMcpServers.layer.pipe(Layer.provide(layerServerSettings))),
       Layer.provideMerge(McpServerIcons.layer),
       Layer.provideMerge(
         Layer.merge(layerHttpServer, ServiceLauncherClient.layerReportTrialMigrations),
