@@ -342,7 +342,8 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
         reason,
       })),
     resumeAfterLongBackground: Effect.fn("TestConnectionHarness.resumeAfterLongBackground")(
-      function* () {
+      function* (offlineMs = 0) {
+        if (offlineMs > 0) yield* SubscriptionRef.set(networkStatus, "offline");
         yield* SubscriptionRef.update(wakeups, (event) => ({
           sequence: event.sequence + 1,
           reason: "application-background" as const,
@@ -352,6 +353,10 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
           sequence: event.sequence + 1,
           reason: "application-resumed" as const,
         }));
+        if (offlineMs > 0) {
+          yield* TestClock.adjust(offlineMs);
+          yield* SubscriptionRef.set(networkStatus, "online");
+        }
       },
     ),
     closeLatestSession: Effect.fn("TestConnectionHarness.closeLatestSession")(function* (
@@ -2160,12 +2165,12 @@ describe("EnvironmentSupervisor", () => {
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
-  it.effect(
-    "keeps a slow relay socket that answers before the replacement raced after a long resume",
-    () =>
+  it.effect.each([0, 20_000])(
+    "keeps a slow relay socket that beats its replacement after a long resume with %i ms offline",
+    (offlineMs) =>
       Effect.gen(function* () {
         const harness = yield* makeHarness({
-          probe: (attempt) => (attempt === 1 ? Effect.sleep("4 seconds") : Effect.void),
+          probe: (attempt) => (attempt === 1 ? Effect.sleep(offlineMs + 5_000) : Effect.void),
           prepare: (attempt) =>
             Effect.sleep(attempt === 1 ? 0 : "10 seconds").pipe(Effect.as(PREPARED_CONNECTION)),
         });
@@ -2174,7 +2179,7 @@ describe("EnvironmentSupervisor", () => {
         }).pipe(Effect.provide(harness.dependencies));
 
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-        yield* harness.resumeAfterLongBackground();
+        yield* harness.resumeAfterLongBackground(offlineMs);
         yield* TestClock.adjust("15 seconds");
 
         expect(yield* Ref.get(harness.prepareCount)).toBe(2);
@@ -2187,33 +2192,30 @@ describe("EnvironmentSupervisor", () => {
   );
 
   it.effect.each([
-    { resume: "short", deadline: 15_000 },
-    { resume: "long", deadline: 3_000 },
-    { resume: "long while offline", deadline: 3_000 },
-  ])("replaces a silent relay socket at the $resume resume deadline", ({ resume, deadline }) =>
-    Effect.gen(function* () {
-      const harness = yield* makeSilentSocketHarness({ awaitingReply: () => false });
-      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
+    { resume: "short", deadline: 15_000, offlineMs: 0 },
+    { resume: "long", deadline: 3_000, offlineMs: 0 },
+    { resume: "long", deadline: 3_000, offlineMs: 20_000 },
+  ])(
+    "replaces a silent relay socket at the $resume resume deadline after $offlineMs ms offline",
+    ({ resume, deadline, offlineMs }) =>
+      Effect.gen(function* () {
+        const harness = yield* makeSilentSocketHarness({ awaitingReply: () => false });
+        const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
 
-      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-      if (resume === "long while offline") {
-        yield* harness.setNetworkStatus("offline");
-        yield* harness.resumeAfterLongBackground();
-        yield* TestClock.adjust("20 seconds");
-        yield* harness.setNetworkStatus("online");
-      } else if (resume === "long") yield* harness.resumeAfterLongBackground();
-      else yield* harness.wake("application-resumed");
-      yield* TestClock.adjust(deadline - 1);
-      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        if (resume === "long") yield* harness.resumeAfterLongBackground(offlineMs);
+        else yield* harness.wake("application-resumed");
+        yield* TestClock.adjust(deadline - 1);
+        expect(yield* Ref.get(harness.sessionCount)).toBe(1);
 
-      yield* TestClock.adjust(1);
-      expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
-        phase: "connected",
-        generation: 2,
-      });
-    }).pipe(Effect.provide(TestClock.layer())),
+        yield* TestClock.adjust(1);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+          phase: "connected",
+          generation: 2,
+        });
+      }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect(
@@ -2369,13 +2371,13 @@ describe("EnvironmentSupervisor", () => {
     "returns to LAN on %s without waiting for a slower backup route",
     (trigger) =>
       Effect.gen(function* () {
-        let lanAvailable = trigger === "startup";
+        let directRoutesEnabled = trigger === "startup";
         const harness = yield* makeHarness({
           checkRoute: (route) => {
             if (route.target === TAILNET_TARGET)
-              return lanAvailable ? Effect.never : Effect.succeed("silent");
+              return directRoutesEnabled ? Effect.never : Effect.succeed("silent");
             return Effect.succeed(
-              route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered",
+              route.target === LAN_TARGET && !directRoutesEnabled ? "silent" : "answered",
             );
           },
         });
@@ -2388,7 +2390,7 @@ describe("EnvironmentSupervisor", () => {
         ).pipe(Effect.provide(harness.dependencies));
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
         if (trigger === "resume") {
-          lanAvailable = true;
+          directRoutesEnabled = true;
           yield* harness.wake("application-resumed");
         }
         yield* awaitState(
@@ -2399,6 +2401,36 @@ describe("EnvironmentSupervisor", () => {
           LAN_TARGET,
         );
       }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("keeps LAN ahead of a faster backup when leaving relay", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        checkRoute: () => Effect.succeed("answered"),
+        preflight: (route) =>
+          ConnectionDriver.preflightRoute(
+            route,
+            route.target === LAN_TARGET
+              ? Effect.sleep("1 second").pipe(Effect.as("answered" as const))
+              : Effect.succeed("answered"),
+            Effect.succeed(preparedFor(route.target)),
+          ),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...LAN_ENTRY, alternateRoutes: [TAILNET_ROUTE, RELAY_ROUTE] },
+        { initiallyDesired: true, initialPreferredRouteId: Option.some("relay") },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* TestClock.adjust("2 seconds");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation >= 2,
+      );
+      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target).toEqual(
+        LAN_TARGET,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect.each([LAN_ROUTE, TAILNET_ROUTE])(
