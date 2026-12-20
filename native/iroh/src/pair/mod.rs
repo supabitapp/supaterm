@@ -288,7 +288,7 @@ pub async fn join(dialer: &Dialer, text: &str, lookup_url: &str) -> Result<Strin
         }
         match found {
             Some((lookup, Record::Waiting { id, relays })) => {
-                let host = dialer.addr(id, &relays, &[]).await;
+                let host = dialer.addr(id, &relays, &[], false).await;
                 match attempt(&dialer.endpoint, &words, &lookup, host).await {
                     Ok(payload) => return Ok(payload),
                     Err(Attempt::Busy) if Instant::now() < deadline => {

@@ -6,7 +6,11 @@ pub const PROTOCOL_VERSION: u32 = 1;
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum Command {
     #[serde(rename = "start")]
-    Start { relay_urls: Vec<String> },
+    Start {
+        relay_urls: Vec<String>,
+        #[serde(default)]
+        lookup_url: Option<String>,
+    },
     #[serde(rename = "host.start")]
     HostStart {
         secret_key: String,
@@ -14,6 +18,8 @@ pub enum Command {
         ingress: Ingress,
         #[serde(default)]
         bind_port: Option<u16>,
+        #[serde(default)]
+        lookup_url: Option<String>,
     },
     #[serde(rename = "host.stop")]
     HostStop,
@@ -28,6 +34,8 @@ pub enum Command {
         /// the same across restarts.
         #[serde(default)]
         port: Option<u16>,
+        #[serde(default)]
+        by_id: bool,
     },
     #[serde(rename = "dial.close")]
     DialClose { id: String },
@@ -171,8 +179,9 @@ mod tests {
                 relay_urls,
                 direct_addrs,
                 port,
+                by_id,
             } => {
-                assert_eq!(port, None);
+                assert_eq!((port, by_id), (None, false));
                 assert_eq!(relay_urls, ["https://r/", "https://s/"]);
                 assert_eq!(
                     (id.as_str(), endpoint_id.as_str(), direct_addrs.len()),
@@ -189,6 +198,7 @@ mod tests {
             host,
             Command::HostStart {
                 bind_port: None,
+                lookup_url: None,
                 ..
             }
         ));

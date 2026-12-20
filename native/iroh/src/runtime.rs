@@ -178,11 +178,18 @@ impl Runtime {
 
     async fn handle(&mut self, command: Command) -> Result<(), Failure> {
         match command {
-            Command::Start { relay_urls } => {
+            Command::Start {
+                relay_urls,
+                lookup_url,
+            } => {
                 if self.client.is_some() {
                     return Err("already started".into());
                 }
-                let dialer = node::bind_client(&Relays::parse(&relay_urls)?).await?;
+                let dialer = node::bind_client(
+                    &Relays::parse(&relay_urls)?,
+                    node::parse_lookup_url(lookup_url.as_deref())?,
+                )
+                .await?;
                 (self.emit)(Event::Ready {
                     endpoint_id: dialer.endpoint.id().to_string(),
                 });
@@ -193,8 +200,10 @@ impl Runtime {
                 relay_urls,
                 ingress,
                 bind_port,
+                lookup_url,
             } => {
-                self.start_host(secret_key, relay_urls, ingress, bind_port)
+                let lookup = node::parse_lookup_url(lookup_url.as_deref())?;
+                self.start_host(secret_key, relay_urls, ingress, bind_port, lookup)
                     .await?
             }
             Command::HostStop => {
@@ -209,6 +218,7 @@ impl Runtime {
                 relay_urls,
                 direct_addrs,
                 port,
+                by_id,
             } => {
                 let dialer = self.client()?.clone();
                 let target = dialer
@@ -216,6 +226,7 @@ impl Runtime {
                         node::parse_endpoint_id(&endpoint_id)?,
                         &Relays::parse(&relay_urls)?,
                         &direct_addrs,
+                        by_id,
                     )
                     .await;
                 let emit = self.emit.clone();
@@ -301,6 +312,7 @@ impl Runtime {
         relay_urls: Vec<String>,
         ingress: Ingress,
         bind_port: Option<u16>,
+        lookup: Option<url::Url>,
     ) -> Result<(), Failure> {
         let secret = node::parse_secret_key(&secret_key)?;
         let relays = Relays::parse(&relay_urls)?;
@@ -315,7 +327,8 @@ impl Runtime {
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
-        let endpoint = node::bind_host(&relays, secret, host_alpns(false), bind_port).await?;
+        let endpoint =
+            node::bind_host(&relays, secret, host_alpns(false), bind_port, lookup).await?;
         let target = Arc::new(IngressTarget {
             address,
             secret: ingress.secret,

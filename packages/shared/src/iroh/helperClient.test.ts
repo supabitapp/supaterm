@@ -1,3 +1,4 @@
+import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { createIrohHelperClient, IrohHelperError, IrohJoinError } from "./helperClient.ts";
 import type { IrohCommand, IrohEvent } from "./protocol.ts";
@@ -63,7 +64,7 @@ describe("createIrohHelperClient", () => {
     (await first).close();
     (await first).close();
     expect(sent).toEqual([
-      { type: "start", relayUrls: ["https://relay.example/"] },
+      { type: "start", relayUrls: ["https://relay.example/"], lookupUrl: DEFAULT_IROH_LOOKUP_URL },
       { type: "dial.open", id: "id-1", endpointId: "bb", relayUrls: ["https://relay.example/"] },
       {
         type: "dial.open",

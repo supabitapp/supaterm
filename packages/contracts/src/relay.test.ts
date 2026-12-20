@@ -7,6 +7,7 @@ import {
   normalizeIrohRelayUrl,
   normalizeIrohRelayUrls,
   relayAdvertisementFrom,
+  usesSupatermIrohRelays,
   withRelayAdvertisement,
 } from "./relay.ts";
 
@@ -69,6 +70,15 @@ it.each([
   },
 ])("$name", ({ settings, expected }) => {
   expect(effectiveIrohRelayUrls(settings)).toEqual(expected);
+});
+
+it.each([
+  [DEFAULT_IROH_RELAY_URLS, true],
+  [[DEFAULT_IROH_RELAY_URLS[0]], true],
+  [[...DEFAULT_IROH_RELAY_URLS, "https://iroh.example/"], false],
+  [["https://iroh.example/"], false],
+])("a route on %j uses Supaterm's relays: %s", (relayUrls, expected) => {
+  expect(usesSupatermIrohRelays(relayUrls)).toBe(expected);
 });
 
 it("carries the new relay in an advertisement only while the host answers on it", () => {

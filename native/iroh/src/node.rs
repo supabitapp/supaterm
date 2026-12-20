@@ -7,10 +7,12 @@ use std::{
 
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, SecretKey, TransportAddr,
+    address_lookup::{PkarrPublisher, PkarrResolver},
     endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
 use thiserror::Error;
 use tokio::sync::Mutex;
+use url::Url;
 
 use crate::protocol::Via;
 
@@ -41,6 +43,8 @@ pub enum NodeError {
     InvalidEndpointId,
     #[error("invalid secret key")]
     InvalidSecretKey,
+    #[error("invalid lookup URL")]
+    InvalidLookupUrl,
     #[error("could not start the endpoint: {0}")]
     Bind(String),
 }
@@ -82,6 +86,12 @@ pub fn parse_endpoint_id(value: &str) -> Result<EndpointId, NodeError> {
         .ok_or(NodeError::InvalidEndpointId)
 }
 
+pub fn parse_lookup_url(value: Option<&str>) -> Result<Option<Url>, NodeError> {
+    value
+        .map(|value| value.parse().map_err(|_| NodeError::InvalidLookupUrl))
+        .transpose()
+}
+
 pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
     decode_key(value)
         .map(|bytes| SecretKey::from_bytes(&bytes))
@@ -102,8 +112,16 @@ pub struct Dialer {
 }
 
 impl Dialer {
-    /// A saved address that no longer parses is left out. A relay still finds the host.
-    pub async fn addr(&self, id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
+    /// A dial `by_id` names neither relays nor saved addresses: the host's published
+    /// record gives its home relay, so the relays it is not on never see this dial.
+    /// Otherwise a saved address that no longer parses is left out, and a relay still finds the host.
+    pub async fn addr(
+        &self,
+        id: EndpointId,
+        relays: &Relays,
+        direct: &[String],
+        by_id: bool,
+    ) -> EndpointAddr {
         let mut listed = self.listed.lock().await;
         for relay in relays.iter() {
             if listed.insert(relay.clone()) {
@@ -111,6 +129,9 @@ impl Dialer {
                     .insert_relay(relay.clone(), Arc::new(relay_config(relay.clone())))
                     .await;
             }
+        }
+        if by_id {
+            return EndpointAddr::new(id);
         }
         let relays = relays.iter().cloned().map(TransportAddr::Relay);
         let direct = direct
@@ -143,8 +164,12 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
     builder
 }
 
-pub async fn bind_client(relays: &Relays) -> Result<Dialer, NodeError> {
-    let endpoint = builder(relays.iter().cloned())
+pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer, NodeError> {
+    let mut client = builder(relays.iter().cloned());
+    if let Some(url) = lookup {
+        client = client.address_lookup(PkarrResolver::builder(url));
+    }
+    let endpoint = client
         .bind()
         .await
         .map_err(|e| NodeError::Bind(e.to_string()))?;
@@ -169,11 +194,16 @@ pub async fn bind_host(
     secret: SecretKey,
     alpns: Vec<Vec<u8>>,
     port: Option<u16>,
+    lookup: Option<Url>,
 ) -> Result<Endpoint, NodeError> {
     let base = || {
-        builder(relays.iter().cloned())
+        let host = builder(relays.iter().cloned())
             .secret_key(secret.clone())
-            .alpns(alpns.clone())
+            .alpns(alpns.clone());
+        match lookup.clone() {
+            Some(url) => host.address_lookup(PkarrPublisher::builder(url)),
+            None => host,
+        }
     };
     // Windows shows a firewall prompt for a UDP socket bound to a chosen port and
     // none for one the system picks. It blocks unsolicited packets either way
