@@ -5434,6 +5434,11 @@
   "b4737cae9bac4058": "Este link aponta para um pull request que o Supaterm não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "bdad3d4ca351eaec": "Este link aponta para um repositório que o Supaterm não consegue ler.",
+  "0aa07e600292f0a5": [
+    "Quando você para, ",
+    ["environment"],
+    " envia a gravação e dicas de vocabulário, incluindo nomes de projetos, à ElevenLabs. A ElevenLabs cobra uma taxa extra pelas dicas."
+  ],
   "b59c266b518939ca": [
     "Depois que você parar, ",
     ["environment"],
@@ -17256,6 +17261,8 @@
   "e395a22746810e5d": "Este login do OpenRouter expirou. Entre novamente.",
   "f4abbd30baa9742f": "O OpenRouter não aceitou este código. Entre novamente.",
   "3b93e2367d454a12": "Código do OpenRouter",
+  "90cc6b28091703b6": "Ao entrar, você substitui a chave salva. Qualquer pessoa com acesso ao ditado neste ambiente pode gerar cobranças na sua conta da OpenRouter.",
+  "71feb8b2912f21bb": "Continuar para a OpenRouter",
   "efe494823426a7f9": "Entrar novamente",
   "fa06965dfd9ea0d0": "Entrar com o OpenRouter",
   "afbadb4e8f9cf280": "Conclua o login no OpenRouter e depois volte aqui.",

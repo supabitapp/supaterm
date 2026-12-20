@@ -1,13 +1,14 @@
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import {
   finishOpenRouterSignIn,
-  getOpenRouterSignInStatus,
+  waitForOpenRouterSignIn,
   isOpenRouterSignInError,
   startOpenRouterSignIn,
 } from "@supaterm/client-runtime/voice-input";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import { AppState, View } from "react-native";
+import { useAppActive } from "../../lib/appState";
+import { View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
@@ -19,12 +20,12 @@ type Phase =
   | { readonly kind: "waiting"; readonly state: string; readonly complete: () => void }
   | { readonly kind: "code"; readonly state: string; readonly complete: () => void };
 
-export function OpenRouterSignIn({
+export function useOpenRouterSignIn({
   prepared,
   disabled,
   onStart,
 }: {
-  readonly prepared: PreparedConnection;
+  readonly prepared: PreparedConnection | null;
   readonly disabled: boolean;
   readonly onStart: () => () => void;
 }) {
@@ -37,7 +38,17 @@ export function OpenRouterSignIn({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Cancel an outstanding sign-in request when its setup dialog closes.
   useEffect(() => () => active.current?.abort(), []);
 
+  const reset = () => {
+    active.current?.abort();
+    setPhase({ kind: "idle" });
+    setCode("");
+    setError("");
+    setFinishing(false);
+  };
+
   const start = async () => {
+    if (!prepared) return;
+    active.current?.abort();
     const attempt = new AbortController();
     active.current = attempt;
     const complete = onStart();
@@ -50,6 +61,7 @@ export function OpenRouterSignIn({
     if (attempt.signal.aborted) return;
     const opened =
       signIn !== null && (await tryOpenExternalUrl(signIn.authorizationUrl, "provider-auth"));
+    if (attempt.signal.aborted) return;
     if (!signIn || !opened) {
       setError(gt`Couldn’t start signing in with OpenRouter. Try again.`);
       setPhase({ kind: "idle" });
@@ -58,61 +70,41 @@ export function OpenRouterSignIn({
     setPhase({ kind: signIn.pasteCode ? "code" : "waiting", state: signIn.state, complete });
   };
 
+  const visible = useAppActive();
   const waitingFor = phase.kind === "waiting" ? phase : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- OpenRouter finishes in the browser; returning to the app is when the sign-in may have finished.
   useEffect(() => {
-    if (waitingFor === null) return;
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let checking = false;
-    const check = () => {
-      if (checking || AppState.currentState !== "active") return;
-      checking = true;
-      void runSpeech(getOpenRouterSignInStatus(prepared, waitingFor.state)).then(
-        ({ status }) => {
-          checking = false;
-          if (disposed) return;
-          if (status === "signed-in") return waitingFor.complete();
-          if (status === "pending") {
-            clearTimeout(timer);
-            timer = setTimeout(check, 2000);
-            return;
-          }
-          setError(
-            status === "rejected"
-              ? gt`OpenRouter didn’t accept this sign-in. Sign in again.`
-              : status === "unavailable"
-                ? gt`Couldn’t reach OpenRouter. Try again.`
-                : gt`This OpenRouter sign-in expired. Sign in again.`,
-          );
-          setPhase({ kind: "idle" });
-        },
-        () => {
-          checking = false;
-          if (disposed) return;
-          setError(gt`Couldn’t reach OpenRouter. Try again.`);
-          setPhase({ kind: "idle" });
-        },
+    if (waitingFor === null || !prepared || !visible) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const finish = (status: string) => {
+      if (signal.aborted) return;
+      if (status === "signed-in") return waitingFor.complete();
+      setError(
+        status === "rejected"
+          ? gt`OpenRouter didn’t accept this sign-in. Sign in again.`
+          : status === "expired"
+            ? gt`This OpenRouter sign-in expired. Sign in again.`
+            : gt`Couldn’t reach OpenRouter. Try again.`,
       );
+      setPhase({ kind: "idle" });
     };
-    const subscription = AppState.addEventListener("change", check);
-    check();
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      subscription.remove();
-    };
-  }, [waitingFor, prepared, gt]);
+    void runSpeech(waitForOpenRouterSignIn(prepared, waitingFor.state), signal).then(finish, () =>
+      finish("unavailable"),
+    );
+    return () => controller.abort();
+  }, [waitingFor, prepared, gt, visible]);
 
   const finish = async (state: string) => {
     setError("");
     const signal = active.current?.signal;
-    if (phase.kind !== "code" || !signal || signal.aborted) return;
+    if (!prepared || phase.kind !== "code" || !signal || signal.aborted) return;
     setFinishing(true);
     try {
       await runSpeech(finishOpenRouterSignIn(prepared, state, code.trim()), signal);
       if (!signal.aborted) phase.complete();
     } catch (cause) {
+      if (signal.aborted) return;
       setPhase({ kind: "idle" });
       const reason = isOpenRouterSignInError(cause) ? cause.reason : "unavailable";
       setError(
@@ -126,8 +118,12 @@ export function OpenRouterSignIn({
     setFinishing(false);
   };
 
-  return (
+  const control = (
     <View className="gap-3">
+      <Text
+        textRole="footnote"
+        className="text-foreground-muted"
+      >{gt`Signing in replaces any saved key. Anyone with dictation access to this environment can bill your OpenRouter account.`}</Text>
       {phase.kind === "code" ? (
         <>
           <AppTextInput
@@ -176,4 +172,5 @@ export function OpenRouterSignIn({
       </View>
     </View>
   );
+  return { reset, control };
 }

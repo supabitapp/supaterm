@@ -1,7 +1,7 @@
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { cloudSpeechDisclosure } from "@supaterm/shared/speechCopy";
-import { OpenRouterSignIn } from "./OpenRouterSignIn";
+import { useOpenRouterSignIn } from "./OpenRouterSignIn";
 import { setCloudSpeechKey } from "@supaterm/client-runtime/voice-input";
 import {
   configuredSecretSources,
@@ -241,7 +241,25 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
     );
     setEditing({ provider, enable });
   };
+  const canSignIn =
+    canManage && environment.serverConfig?.environment.capabilities.openRouterSignIn;
+  const catalog = AsyncResult.isSuccess(models) ? (models.value?.models ?? null) : null;
+  const modelChosen = isModelId(model) && (catalog?.some((entry) => entry.id === model) ?? false);
+  const signIn = useOpenRouterSignIn({
+    prepared: canSignIn && editing?.provider === "openrouter" ? connection : null,
+    disabled: saving || !modelChosen,
+    onStart: () => {
+      const commit =
+        model !== activeModel ? pendingCloudVoiceChoice(id, "openrouter", model) : null;
+      return () => {
+        reload();
+        if (commit) enable(commit);
+        onClose();
+      };
+    },
+  });
   const reset = () => {
+    signIn.reset();
     setDraft("");
     setModel("");
     setEditing(null);
@@ -272,7 +290,6 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
     reload();
     onClose();
   };
-  const catalog = AsyncResult.isSuccess(models) ? (models.value?.models ?? null) : null;
   const content = (() => {
     if (!AsyncResult.isSuccess(keys) || !keys.value || !connection)
       return (
@@ -360,7 +377,6 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
     const disclosure = cloudSpeechDisclosure(provider, environment.label, messages);
     const key = saved[provider];
     const isActive = active?.provider === provider;
-    const modelChosen = isModelId(model) && (catalog?.some((entry) => entry.id === model) ?? false);
     const modelChanged = model !== (activeModel ?? "");
     const original = environment.serverConfig?.settings.cloudSpeechCredentials?.[provider];
     const keyChanged =
@@ -408,7 +424,10 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
               value={model}
               current={activeModel}
               disabled={saving}
-              onChange={setModel}
+              onChange={(next) => {
+                if (next !== model) signIn.reset();
+                setModel(next);
+              }}
             />
           ) : (
             <ListSection title={gt`Model`}>
@@ -427,24 +446,7 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
         {canManage ? (
           <ListSection title={gt`API key`} footer={keyFooter}>
             <View className="gap-3 px-4 py-3">
-              {routed && environment.serverConfig?.environment.capabilities.openRouterSignIn && (
-                <OpenRouterSignIn
-                  key={model}
-                  prepared={connection}
-                  disabled={saving || !modelChosen}
-                  onStart={() => {
-                    const commit =
-                      !isActive || modelChanged
-                        ? pendingCloudVoiceChoice(id, "openrouter", model)
-                        : null;
-                    return () => {
-                      reload();
-                      if (commit) enable(commit);
-                      onClose();
-                    };
-                  }}
-                />
-              )}
+              {routed && canSignIn && signIn.control}
               {sources.length > 0 && (
                 <View className="flex-row flex-wrap gap-2">
                   <Chip

@@ -160,6 +160,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           })) {
             yield* requireEnvironmentScope(scope);
           }
+          if (args.params.provider === "openrouter") yield* openRouter.invalidatePending;
           yield* cloud
             .setKey(args.params.provider, args.payload.key)
             .pipe(Effect.catch((error) => failEnvironmentInternal("internal_error", error)));
@@ -177,7 +178,9 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           if (callbackUrl !== null && !isOpenRouterCallback(callbackUrl))
             return yield* failEnvironmentInvalidRequest("invalid_command");
           const { label } = yield* environment.getDescriptor;
-          return yield* openRouter.start({ callbackUrl, label: `Supaterm (${label})` });
+          return yield* openRouter
+            .start({ callbackUrl, label: `Supaterm (${label})` })
+            .pipe(Effect.catch((error) => failEnvironmentInternal("internal_error", error)));
         }),
       )
       .handle(
@@ -200,8 +203,9 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           const url = new URL(request.url, "http://localhost");
           const state = url.searchParams.get("state");
           const code = url.searchParams.get("code");
-          const outcome =
-            state && code ? yield* openRouter.finish(state, code).pipe(Effect.result) : undefined;
+          const outcome = state
+            ? yield* openRouter.finish(state, code ?? "").pipe(Effect.result)
+            : undefined;
           const signedIn = outcome?._tag === "Success";
           return HttpServerResponse.text(
             signInPage(

@@ -43,6 +43,12 @@ vi.mock("../../state/environments", async (importOriginal) => ({
 
 const id = EnvironmentId.make("voice-host");
 
+const panel = () => (
+  <SettingsScopeProvider search={{}} onChange={() => {}}>
+    <VoiceSettingsPanel />
+  </SettingsScopeProvider>
+);
+
 async function withVoicePanel(
   route: (url: URL, request: RequestInfo | URL, init?: RequestInit) => Promise<Response> | null,
   body: (screen: Awaited<ReturnType<typeof render>>) => Promise<void>,
@@ -73,11 +79,7 @@ async function withVoicePanel(
       await vi.mocked(usePreparedConnection).withImplementation(
         () => prepared,
         async () => {
-          await using screen = await render(
-            <SettingsScopeProvider search={{}} onChange={() => {}}>
-              <VoiceSettingsPanel />
-            </SettingsScopeProvider>,
-          );
+          await using screen = await render(panel());
           await body(screen);
         },
       );
@@ -177,14 +179,18 @@ it.each(["Grok Voice Transcribe", "ElevenLabs"])(
   },
 );
 
-it.each(["paste", "callback", "superseded"])(
-  "finishes an OpenRouter sign-in via %s",
+it.each(["paste", "callback", "superseded", "blocked popup"])(
+  "handles OpenRouter sign-in with %s",
   async (flow) => {
     chooseAudioDestination({ kind: "environment", environmentId: id });
     const codes: unknown[] = [];
     using _tab = vi
       .spyOn(window, "open")
-      .mockReturnValue({ document: document.implementation.createHTMLDocument() } as Window);
+      .mockReturnValue(
+        flow === "blocked popup"
+          ? null
+          : ({ document: document.implementation.createHTMLDocument() } as Window),
+      );
     await withVoicePanel(
       (url, request, init) => {
         if (url.pathname === "/api/voice/cloud/openrouter/models")
@@ -213,9 +219,27 @@ it.each(["paste", "callback", "superseded"])(
         await destination.click();
         await page.getByRole("option", { name: "OpenRouter via Laptop" }).click();
         const dialog = page.getByRole("dialog");
+        await expect.element(dialog.getByText(/Signing in replaces any saved key/)).toBeVisible();
         await dialog.getByRole("button", { name: "Sign in with OpenRouter" }).click();
+        if (flow === "blocked popup") {
+          const link = dialog.getByRole("link", { name: "Continue to OpenRouter" });
+          await expect.element(link).toHaveAttribute("href", "https://openrouter.ai/auth");
+          await dialog.getByRole("button", { name: "Cancel" }).click();
+          await expect.element(destination).toHaveTextContent("Laptop");
+          return;
+        }
         if (flow === "paste") {
-          await dialog.getByLabelText("Code from OpenRouter").fill("test-code");
+          const code = dialog.getByLabelText("Code from OpenRouter");
+          await code.fill("test-code");
+          await vi.mocked(usePreparedConnection).withImplementation(
+            () => Option.none(),
+            async () => {
+              await screen.rerender(panel());
+              await expect.element(code).not.toBeInTheDocument();
+            },
+          );
+          await screen.rerender(panel());
+          await expect.element(code).toHaveValue("test-code");
           await dialog.getByRole("button", { name: "Finish" }).click();
         }
         await expect.element(dialog).not.toBeInTheDocument();

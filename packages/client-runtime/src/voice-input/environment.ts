@@ -5,6 +5,7 @@ import {
 } from "@supaterm/shared/speech";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Effect from "effect/Effect";
+import * as Schedule from "effect/Schedule";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import {
@@ -175,14 +176,22 @@ export const finishOpenRouterSignIn = (prepared: PreparedConnection, state: stri
     ),
   );
 
-export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: string) =>
+export const waitForOpenRouterSignIn = (prepared: PreparedConnection, state: string) =>
   request({
     group: "voice",
     prepared,
     method: "POST",
     path: (urls) => urls.openRouterSignInStatus(),
     run: ({ client, headers }) => client.openRouterSignInStatus({ headers, payload: { state } }),
-  });
+  }).pipe(
+    Effect.retry({ schedule: Schedule.exponential("2 seconds"), times: 3 }),
+    Effect.repeat({
+      schedule: Schedule.spaced("2 seconds"),
+      while: ({ status }) => status === "pending",
+    }),
+    Effect.map(({ status }) => status),
+    Effect.orElseSucceed(() => "unavailable" as const),
+  );
 
 // Older servers read only Float32, so 16-bit PCM is widened for them before upload.
 const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>

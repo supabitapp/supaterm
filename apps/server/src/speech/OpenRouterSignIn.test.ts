@@ -1,6 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -13,7 +15,10 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
 import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
 
-const setup = (respond: (body: Record<string, string>) => Response) => {
+const setup = (
+  respond: (body: Record<string, string>) => Response,
+  beforeResponse: Effect.Effect<void> = Effect.void,
+) => {
   const exchanges: Array<{ url: string; body: Record<string, string> }> = [];
   const httpLayer = Layer.succeed(
     HttpClient.HttpClient,
@@ -24,8 +29,8 @@ const setup = (respond: (body: Record<string, string>) => Response) => {
             ? JSON.parse(new TextDecoder().decode(request.body.body))
             : {};
         exchanges.push({ url: request.url, body });
-        return HttpClientResponse.fromWeb(request, respond(body));
-      }),
+        return beforeResponse.pipe(Effect.as(HttpClientResponse.fromWeb(request, respond(body))));
+      }).pipe(Effect.flatten),
     ),
   );
   const settingsLayer = ServerSettings.ServerSettingsService.layerTest();
@@ -106,3 +111,49 @@ it.effect("asks for a code to paste without a callback, and reports a refused co
     );
   }).pipe(Effect.provide(fake.layer));
 });
+
+it.effect(
+  "does not replace a newer key or restore a removed key after browser authorization",
+  () => {
+    const fake = setup(() => Response.json({ key: "late-key" }));
+    return Effect.gen(function* () {
+      const signIn = yield* OpenRouterSignIn.OpenRouterSignIn;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      for (const openrouter of ["manual-key", ""]) {
+        const { state } = yield* signIn.start({ callbackUrl: null, label: "Supaterm" });
+        yield* settings.updateSettings({ cloudSpeechCredentials: { openrouter } });
+        expect((yield* signIn.finish(state, "code").pipe(Effect.flip)).reason).toBe("expired");
+        expect((yield* settings.getSettings).cloudSpeechCredentials.openrouter).toBe(openrouter);
+      }
+    }).pipe(Effect.provide(fake.layer));
+  },
+);
+
+it.effect.each(["restart", "interrupt"] as const)("retires an in-flight exchange on %s", (action) =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const fake = setup(
+      () => Response.json({ key: "late-key" }),
+      Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release))),
+    );
+    yield* Effect.gen(function* () {
+      const signIn = yield* OpenRouterSignIn.OpenRouterSignIn;
+      const input = { callbackUrl: null, label: "Supaterm" };
+      const { state } = yield* signIn.start(input);
+      const finishing = yield* signIn.finish(state, "code").pipe(Effect.flip, Effect.forkChild);
+      yield* Deferred.await(started);
+      if (action === "restart") {
+        const next = yield* signIn.start(input);
+        yield* Deferred.succeed(release, undefined);
+        expect((yield* Fiber.join(finishing)).reason).toBe("expired");
+        expect(yield* signIn.status(next.state)).toBe("pending");
+      } else {
+        yield* Fiber.interrupt(finishing);
+      }
+      expect(yield* signIn.status(state)).toBe("expired");
+      const cloud = yield* CloudSpeech.CloudSpeech;
+      expect((yield* cloud.configured()).openrouter).toBe(false);
+    }).pipe(Effect.provide(fake.layer));
+  }),
+);

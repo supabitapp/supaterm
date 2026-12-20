@@ -1,12 +1,13 @@
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import {
   finishOpenRouterSignIn,
-  getOpenRouterSignInStatus,
+  waitForOpenRouterSignIn,
   isOpenRouterSignInError,
   startOpenRouterSignIn,
 } from "@supaterm/client-runtime/voice-input";
 import { useGT } from "gt-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
 import { ensureLocalApi } from "../../localApi";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import { openRouterIcon } from "@supaterm/client-runtime/provider-clients";
@@ -18,15 +19,20 @@ import { Label } from "../ui/label";
 type Phase =
   | { readonly kind: "idle" }
   | { readonly kind: "starting" }
+  | {
+      readonly kind: "link";
+      readonly url: string;
+      readonly next: Extract<Phase, { kind: "waiting" | "code" }>;
+    }
   | { readonly kind: "waiting"; readonly state: string; readonly complete: () => void }
   | { readonly kind: "code"; readonly state: string; readonly complete: () => void };
 
-export function OpenRouterSignIn({
+export function useOpenRouterSignIn({
   prepared,
   disabled,
   onStart,
 }: {
-  readonly prepared: PreparedConnection;
+  readonly prepared: PreparedConnection | null;
   readonly disabled?: boolean;
   readonly onStart: () => () => void;
 }) {
@@ -40,83 +46,85 @@ export function OpenRouterSignIn({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Cancel an outstanding sign-in request when its setup dialog closes.
   useEffect(() => () => active.current?.abort(), []);
 
+  const reset = () => {
+    active.current?.abort();
+    setPhase({ kind: "idle" });
+    setCode("");
+    setError("");
+    setFinishing(false);
+  };
+
   const start = async () => {
+    if (!prepared) return;
+    active.current?.abort();
     const attempt = new AbortController();
     active.current = attempt;
     const complete = onStart();
     setCode("");
     setError("");
     setPhase({ kind: "starting" });
-    try {
-      const signIn = await runEnvironmentSpeech(startOpenRouterSignIn(prepared), {
-        signal: attempt.signal,
-      });
-      if (attempt.signal.aborted) return;
-      await ensureLocalApi().shell.openExternal(signIn.authorizationUrl);
-      setPhase({ kind: signIn.pasteCode ? "code" : "waiting", state: signIn.state, complete });
-    } catch {
+    const signIn = await runEnvironmentSpeech(startOpenRouterSignIn(prepared), {
+      signal: attempt.signal,
+    }).catch(() => null);
+    if (attempt.signal.aborted) return;
+    const opened =
+      signIn &&
+      (await ensureLocalApi()
+        .shell.openExternal(signIn.authorizationUrl)
+        .then(
+          () => true,
+          () => false,
+        ));
+    if (attempt.signal.aborted) return;
+    if (!signIn || (!opened && window.desktopBridge)) {
       setError(gt`Couldn’t start signing in with OpenRouter. Try again.`);
       setPhase({ kind: "idle" });
+      return;
     }
+    const next = {
+      kind: signIn.pasteCode ? "code" : "waiting",
+      state: signIn.state,
+      complete,
+    } as const;
+    setPhase(opened ? next : { kind: "link", url: signIn.authorizationUrl, next });
   };
 
+  const visible = useSyncExternalStore(subscribeDocumentActivity, getDocumentActivity).visible;
   const waitingFor = phase.kind === "waiting" ? phase : null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- OpenRouter finishes in another tab or the system browser; coming back is when the sign-in may have finished.
   useEffect(() => {
-    if (waitingFor === null) return;
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let checking = false;
-    const check = () => {
-      if (checking || document.visibilityState !== "visible") return;
-      checking = true;
-      void runEnvironmentSpeech(getOpenRouterSignInStatus(prepared, waitingFor.state)).then(
-        ({ status }) => {
-          checking = false;
-          if (disposed) return;
-          if (status === "signed-in") return waitingFor.complete();
-          if (status === "pending") {
-            clearTimeout(timer);
-            timer = setTimeout(check, 2000);
-            return;
-          }
-          setError(
-            status === "rejected"
-              ? gt`OpenRouter didn’t accept this sign-in. Sign in again.`
-              : status === "unavailable"
-                ? gt`Couldn’t reach OpenRouter. Try again.`
-                : gt`This OpenRouter sign-in expired. Sign in again.`,
-          );
-          setPhase({ kind: "idle" });
-        },
-        () => {
-          checking = false;
-          if (disposed) return;
-          setError(gt`Couldn’t reach OpenRouter. Try again.`);
-          setPhase({ kind: "idle" });
-        },
+    if (waitingFor === null || !prepared || !visible) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const finish = (status: string) => {
+      if (signal.aborted) return;
+      if (status === "signed-in") return waitingFor.complete();
+      setError(
+        status === "rejected"
+          ? gt`OpenRouter didn’t accept this sign-in. Sign in again.`
+          : status === "expired"
+            ? gt`This OpenRouter sign-in expired. Sign in again.`
+            : gt`Couldn’t reach OpenRouter. Try again.`,
       );
+      setPhase({ kind: "idle" });
     };
-    check();
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [waitingFor, prepared, gt]);
+    void runEnvironmentSpeech(waitForOpenRouterSignIn(prepared, waitingFor.state), { signal }).then(
+      finish,
+      () => finish("unavailable"),
+    );
+    return () => controller.abort();
+  }, [waitingFor, prepared, gt, visible]);
 
   const finish = async (state: string) => {
     setError("");
     const signal = active.current?.signal;
-    if (phase.kind !== "code" || !signal || signal.aborted) return;
+    if (!prepared || phase.kind !== "code" || !signal || signal.aborted) return;
     setFinishing(true);
     try {
       await runEnvironmentSpeech(finishOpenRouterSignIn(prepared, state, code.trim()), { signal });
       if (!signal.aborted) phase.complete();
     } catch (cause) {
+      if (signal.aborted) return;
       setPhase({ kind: "idle" });
       const reason = isOpenRouterSignInError(cause) ? cause.reason : "unavailable";
       setError(
@@ -130,8 +138,8 @@ export function OpenRouterSignIn({
     setFinishing(false);
   };
 
-  if (phase.kind === "code")
-    return (
+  const control =
+    phase.kind === "code" ? (
       <form
         className="grid gap-2"
         onSubmit={(event) => {
@@ -161,34 +169,44 @@ export function OpenRouterSignIn({
         )}
         <OrPasteKey />
       </form>
-    );
-
-  return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || phase.kind === "starting"}
-          onClick={() => void start()}
-        >
-          <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4" />
-          {phase.kind === "waiting" ? gt`Sign in again` : gt`Sign in with OpenRouter`}
-        </Button>
-        {phase.kind === "waiting" && (
-          <p className="text-sm text-muted-foreground" role="status">
-            {gt`Finish signing in on OpenRouter, then come back here.`}
+    ) : (
+      <div className="grid gap-3">
+        <p className="text-sm text-muted-foreground">{gt`Signing in replaces any saved key. Anyone with dictation access to this environment can bill your OpenRouter account.`}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {phase.kind === "link" ? (
+            <Button
+              variant="outline"
+              render={<a href={phase.url} target="_blank" rel="noreferrer noopener" />}
+              onClick={() => setPhase(phase.next)}
+            >
+              {gt`Continue to OpenRouter`}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled || phase.kind === "starting"}
+              onClick={() => void start()}
+            >
+              <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4" />
+              {phase.kind === "waiting" ? gt`Sign in again` : gt`Sign in with OpenRouter`}
+            </Button>
+          )}
+          {phase.kind === "waiting" && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {gt`Finish signing in on OpenRouter, then come back here.`}
+            </p>
+          )}
+        </div>
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
           </p>
         )}
+        <OrPasteKey />
       </div>
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      <OrPasteKey />
-    </div>
-  );
+    );
+  return { control, reset };
 }
 
 function OrPasteKey() {

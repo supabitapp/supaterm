@@ -125,9 +125,9 @@ const makeVoiceRoutes = (options: {
 }) =>
   HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
     Layer.provide(speechHttpApiLayer),
+    Layer.provide(makeCloudSpeech(options.cloud)),
     Layer.provide(
       OpenRouterSignIn.layer.pipe(
-        Layer.provideMerge(makeCloudSpeech(options.cloud)),
         Layer.provide(FetchHttpClient.layer),
         Layer.provide(NodeCrypto.layer),
       ),
@@ -277,6 +277,14 @@ effectIt.effect(
       expect(started.status).toBe(200);
       const signIn = yield* Effect.promise(() => started.json());
       expect(new URL(signIn.authorizationUrl).searchParams.get("callback_url")).toBe(callbackUrl);
+      const denied = yield* call(`openrouter/callback?state=${signIn.state}&error=access_denied`);
+      expect(denied.status).toBe(400);
+      const status = yield* call("openrouter/sign-in/status", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ state: signIn.state }),
+      });
+      expect(yield* Effect.promise(() => status.json())).toEqual({ status: "rejected" });
       const invalid = yield* call("openrouter/callback?state=unknown&code=unused");
       expect(invalid.status).toBe(400);
       expect(invalid.headers.get("cache-control")).toBe("no-store");

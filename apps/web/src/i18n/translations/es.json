@@ -5436,6 +5436,11 @@
   "b4737cae9bac4058": "Este enlace apunta a una pull request que Supaterm no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "bdad3d4ca351eaec": "Este enlace apunta a un repositorio que Supaterm no puede leer.",
+  "0aa07e600292f0a5": [
+    "Cuando terminas, ",
+    ["environment"],
+    " envía la grabación y sugerencias de vocabulario, incluidos los nombres de proyectos, a ElevenLabs. ElevenLabs cobra un suplemento por las sugerencias."
+  ],
   "b59c266b518939ca": [
     "Cuando te detengas, ",
     ["environment"],
@@ -17238,6 +17243,8 @@
   "e395a22746810e5d": "Este inicio de sesión de OpenRouter caducó. Vuelve a iniciar sesión.",
   "f4abbd30baa9742f": "OpenRouter no aceptó este código. Vuelve a iniciar sesión.",
   "3b93e2367d454a12": "Código de OpenRouter",
+  "90cc6b28091703b6": "Al iniciar sesión se reemplaza la clave guardada. Cualquier persona con acceso al dictado en este entorno puede generar cargos en tu cuenta de OpenRouter.",
+  "71feb8b2912f21bb": "Continuar a OpenRouter",
   "efe494823426a7f9": "Volver a iniciar sesión",
   "fa06965dfd9ea0d0": "Iniciar sesión con OpenRouter",
   "afbadb4e8f9cf280": "Termina de iniciar sesión en OpenRouter y luego vuelve aquí.",

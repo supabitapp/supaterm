@@ -65,7 +65,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { OpenRouterSignIn } from "./OpenRouterSignIn";
+import { useOpenRouterSignIn } from "./OpenRouterSignIn";
 import { SecretInput } from "./SecretInput";
 import { SecretSourceSelect } from "./SecretSourceInput";
 
@@ -239,6 +239,21 @@ export function CloudVoiceConfiguration({
     ? modelChosen && keyReady && (!active || modelChanged || keyChanged)
     : credential !== undefined;
 
+  const canSignIn =
+    routed && canManage && environment.serverConfig?.environment.capabilities.openRouterSignIn;
+  const signIn = useOpenRouterSignIn({
+    prepared: canSignIn && connected && !remove ? prepared : null,
+    disabled: busy || !modelChosen,
+    onStart: () => {
+      const commit = !active || modelChanged ? pendingCloudAudioChoice(destination()) : null;
+      return () => {
+        refresh();
+        commit?.();
+        close();
+      };
+    },
+  });
+
   const saveKey = async (value: SettingsSecretValue | null, thenEnable: boolean) => {
     if (!connected || !canManage || busy) return;
     setError("");
@@ -383,7 +398,10 @@ export function CloudVoiceConfiguration({
                     <ModelPicker
                       models={listedModels}
                       value={model}
-                      onChange={setModel}
+                      onChange={(next) => {
+                        if (next !== model) signIn.reset();
+                        setModel(next);
+                      }}
                       disabled={busy}
                       current={currentModel}
                     />
@@ -397,23 +415,7 @@ export function CloudVoiceConfiguration({
                     </p>
                   )}
                 </div>
-                {editingKey &&
-                  environment.serverConfig?.environment.capabilities.openRouterSignIn && (
-                    <OpenRouterSignIn
-                      key={model}
-                      prepared={prepared}
-                      disabled={busy || !modelChosen}
-                      onStart={() => {
-                        const commit =
-                          !active || modelChanged ? pendingCloudAudioChoice(destination()) : null;
-                        return () => {
-                          refresh();
-                          commit?.();
-                          close();
-                        };
-                      }}
-                    />
-                  )}
+                {editingKey && canSignIn && signIn.control}
                 <form
                   id={formId}
                   className="grid gap-3"
@@ -477,7 +479,10 @@ export function CloudVoiceConfiguration({
                 size="sm"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => setRemove(true)}
+                onClick={() => {
+                  signIn.reset();
+                  setRemove(true);
+                }}
               >
                 <T>Remove key…</T>
               </Button>

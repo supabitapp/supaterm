@@ -5487,6 +5487,11 @@
   "b4737cae9bac4058": "Dieser Link verweist auf einen Pull Request, den Supaterm nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "bdad3d4ca351eaec": "Dieser Link verweist auf ein Repository, das Supaterm nicht lesen kann.",
+  "0aa07e600292f0a5": [
+    "Nach dem Stoppen sendet ",
+    ["environment"],
+    " deine Aufnahme und Vokabularhinweise wie Projektnamen an ElevenLabs. Für diese Hinweise berechnet ElevenLabs einen Aufpreis."
+  ],
   "b59c266b518939ca": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -17278,6 +17283,8 @@
   "e395a22746810e5d": "Diese OpenRouter-Anmeldung ist abgelaufen. Melde dich erneut an.",
   "f4abbd30baa9742f": "OpenRouter hat diesen Code nicht akzeptiert. Melde dich erneut an.",
   "3b93e2367d454a12": "Code von OpenRouter",
+  "90cc6b28091703b6": "Die Anmeldung ersetzt einen eventuell gespeicherten Schlüssel. Alle mit Diktierzugriff auf diese Umgebung können Kosten auf deinem OpenRouter-Konto verursachen.",
+  "71feb8b2912f21bb": "Weiter zu OpenRouter",
   "efe494823426a7f9": "Erneut anmelden",
   "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
   "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",

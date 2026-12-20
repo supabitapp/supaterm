@@ -94,7 +94,7 @@ function elevenLabsAudioBody(
   for (const term of speechRecognitionWords(
     options.speechHints,
     options.speechCustomWords.map(({ term }) => term),
-    (term) => term.length <= 50 && term.split(/\s+/).length <= 5,
+    (term) => term.length <= 50 && !/[<>{}[\]\\]/.test(term) && term.split(/\s+/).length <= 5,
   )) {
     form.append("keyterms", term);
   }

@@ -5457,6 +5457,11 @@
   "b4737cae9bac4058": "Ce lien désigne une pull request que Supaterm ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
   "bdad3d4ca351eaec": "Ce lien désigne un dépôt que Supaterm ne peut pas lire.",
+  "0aa07e600292f0a5": [
+    "Une fois la dictée terminée, ",
+    ["environment"],
+    " envoie votre enregistrement et des indications de vocabulaire, dont les noms de projets, à ElevenLabs. ElevenLabs facture un supplément pour ces indications."
+  ],
   "b59c266b518939ca": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
@@ -17305,6 +17310,8 @@
   "e395a22746810e5d": "Cette connexion OpenRouter a expiré. Reconnectez-vous.",
   "f4abbd30baa9742f": "OpenRouter n’a pas accepté ce code. Reconnectez-vous.",
   "3b93e2367d454a12": "Code d’OpenRouter",
+  "90cc6b28091703b6": "La connexion remplace toute clé enregistrée. Toute personne ayant accès à la dictée dans cet environnement peut engendrer des frais sur votre compte OpenRouter.",
+  "71feb8b2912f21bb": "Continuer vers OpenRouter",
   "efe494823426a7f9": "Se reconnecter",
   "fa06965dfd9ea0d0": "Se connecter avec OpenRouter",
   "afbadb4e8f9cf280": "Terminez la connexion sur OpenRouter, puis revenez ici.",

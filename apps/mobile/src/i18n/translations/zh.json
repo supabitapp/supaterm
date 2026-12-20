@@ -5046,6 +5046,11 @@
   "b4737cae9bac4058": "此链接指向 Supaterm 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "bdad3d4ca351eaec": "此链接指向 Supaterm 无法读取的仓库。",
+  "0aa07e600292f0a5": [
+    "停止后，",
+    ["environment"],
+    " 会将录音和词汇提示（包括项目名称）发送给 ElevenLabs。ElevenLabs 会对词汇提示额外收费。"
+  ],
   "b59c266b518939ca": [
     "停止录音后，",
     ["environment"],
@@ -8653,6 +8658,7 @@
   "293d38ac52586556": "无法连接到 OpenRouter。请重试。",
   "e395a22746810e5d": "此次 OpenRouter 登录已过期。请重新登录。",
   "f4abbd30baa9742f": "OpenRouter 不接受此代码。请重新登录。",
+  "90cc6b28091703b6": "登录会替换已保存的密钥。任何有权在此环境中使用听写的人都可以使用你的 OpenRouter 账户产生费用。",
   "3b93e2367d454a12": "来自 OpenRouter 的代码",
   "f7fb3d2fbe739eec": "完成",
   "efe494823426a7f9": "重新登录",
