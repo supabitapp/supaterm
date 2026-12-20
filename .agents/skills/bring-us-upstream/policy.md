@@ -102,6 +102,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ## Fork designs
 
+### terminal-path-punctuation
+
+- reason: Full-width punctuation can be part of a filename. Keep the complete terminal path and use the shorter reading as a fallback when the file does not exist.
+- revisit: Upstream preserves names such as `./notes（draft）.md:12:7` and still resolves paths followed by punctuation.
+
 ### sqlite-history
 
 - reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger.

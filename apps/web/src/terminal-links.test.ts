@@ -1283,6 +1283,7 @@ describe("extractTerminalLinks", () => {
   it.each([
     "src/app/[id]/page.tsx:3:10",
     "node_modules/.pnpm/react@18.3.1/node_modules/react/index.js:12:5",
+    "./notes（draft）.md:12:7",
     "main.c:1:25",
   ])("keeps the complete relative path %s", (text) => {
     expect(extractTerminalLinks(`see ${text} for details`)).toEqual([
@@ -1364,6 +1365,7 @@ describe("extractTerminalLinks", () => {
   it.each([
     ["./src/a.js:1:function inner() {", "./src/a.js:1:function", "./src/a.js:1"],
     ["./src/data.csv:12:5:100", "./src/data.csv:12:5:100", "./src/data.csv:12:5"],
+    ["/tmp/a.txt:12:7，然后", "/tmp/a.txt:12:7，然后", "/tmp/a.txt:12:7"],
   ])("keeps %s whole and offers its location as the fallback", (line, text, fallback) => {
     expect(extractTerminalLinks(line)).toEqual([
       {
