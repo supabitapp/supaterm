@@ -64,6 +64,7 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
+  useHasMcpGatewayEnvironment,
   useHasSecretProvidersEnvironment,
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
@@ -84,6 +85,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/codex-micro": ControlPadIcon,
   "/settings/sidepulse": LightbulbIcon,
   "/settings/providers": BotIcon,
+  "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/skills": PuzzleIcon,
   "/settings/voice": MicIcon,

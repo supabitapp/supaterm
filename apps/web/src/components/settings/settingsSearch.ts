@@ -34,6 +34,7 @@ export type SettingsPath =
   | "/settings/codex-micro"
   | "/settings/sidepulse"
   | "/settings/providers"
+  | "/settings/tools"
   | "/settings/threads"
   | "/settings/skills"
   | "/settings/voice"
@@ -93,6 +94,7 @@ export interface SettingsSearchAvailability {
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
+  readonly hasMcpGatewayEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -1206,6 +1208,18 @@ const SETTINGS_SEARCH_ITEMS = [
       msg(
         "committee and advisor supaterm commitee install uninstall native skills agents delegation",
       ),
+    ],
+  },
+  {
+    id: "mcp-servers",
+    title: msg("MCP servers"),
+    to: "/settings/tools",
+    scope: "environment",
+    mcpGatewayOnly: true,
+    // One entry: Found in your agents is hidden from connections that can't add servers.
+    searchTerms: [
+      msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
+      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
     ],
   },
   {

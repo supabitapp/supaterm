@@ -107,6 +107,9 @@ import * as RelayCompanion from "./relay/RelayCompanion.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
 import * as McpGateway from "./mcp/McpGateway.ts";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as McpServerIcons from "./mcp/McpServerIcons.ts";
+import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
@@ -902,7 +905,14 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   McpGatewayHttp.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink, IdAllocator.layer),
+      Layer.mergeAll(
+        ProjectionStoreV2.layer,
+        McpSignInNotices.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink, IdAllocator.layer),
+          ),
+        ),
+      ),
     ),
   ),
   McpHttpServer.layer.pipe(
@@ -1128,6 +1138,8 @@ const layerMakeServer = Layer.unwrap(
           }),
         ).pipe(Layer.provide([DatabaseMaintenance.layer, layerLauncher])),
       ),
+      Layer.provideMerge(AgentMcpServers.layer),
+      Layer.provideMerge(McpServerIcons.layer),
       Layer.provideMerge(
         Layer.merge(layerHttpServer, ServiceLauncherClient.layerReportTrialMigrations),
       ),

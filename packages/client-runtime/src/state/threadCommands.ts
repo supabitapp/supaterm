@@ -375,7 +375,11 @@ export function createThreadEnvironmentAtoms<R, E>(
       label: "environment-data:commands:thread:mcp-sign-in-complete",
       tag: WS_METHODS.providerMcpSignInComplete,
       onSuccess: ({ environmentId, input }, registry, result) =>
-        Effect.sync(() => markMcpSignedIn(registry, environmentId, input, result.signedInAt)),
+        Effect.sync(() => {
+          markMcpSignedIn(registry, environmentId, input, result.signedInAt);
+          // A gateway sign-in from a thread changes the server's state and icon too.
+          bumpMcpGatewayRevision(registry, environmentId);
+        }),
     }),
   };
   const commands = {

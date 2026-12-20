@@ -42,8 +42,9 @@ references, to the secret store when the file loads. Don't rely on that.
 
 Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
 a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
-them yourself. Give that client's ID and secret under `oauth`, the secret as a `${NAME}` variable or
-saved by an agent like any other key:
+them yourself. In Settings → Tools, edit the server and fill in **OAuth client**, or give that
+client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
+agent like any other key:
 
 ```json
 {

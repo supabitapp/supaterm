@@ -23,6 +23,14 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
+/** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
+export function useHasMcpGatewayEnvironment() {
+  const { environments } = useEnvironments();
+  return environments.some(
+    (environment) => environment.serverConfig?.settings.mcpGatewayEnabled === true,
+  );
+}
+
 export function useAvailableSettingsSearchItems() {
   const { environments } = useEnvironments();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
@@ -44,6 +52,7 @@ export function useAvailableSettingsSearchItems() {
     ) === true;
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
   const hasThreadAutoMarkDone =
     getThreadAutoMarkDoneSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -71,5 +80,6 @@ export function useAvailableSettingsSearchItems() {
     ),
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
+    hasMcpGatewayEnvironment,
   });
 }
