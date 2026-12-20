@@ -44,7 +44,8 @@ const environmentActivity = Atom.family((id: EnvironmentId) => {
       projects.has(thread.projectId),
     );
     const { working, waiting } = activityCounts(rows);
-    return { working, waiting, hasApproval: rows.some((row) => row.status === "approval") };
+    const hasApproval = rows.some(({ waits }) => waits.some((wait) => wait.status === "approval"));
+    return { working, waiting, hasApproval };
   });
 });
 
