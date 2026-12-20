@@ -529,7 +529,7 @@ const model = (id: string): OpenCode2Model => ({
 it.effect("publishes the catalog OpenCode lists after its startup snapshot had settled", () =>
   Effect.gen(function* () {
     const startup = [model("startup-only")];
-    const live = [model("live-only")];
+    const live = [model("live-only"), model("alternate")];
     let listed = startup;
     const read = Effect.sync(() => listed);
     const events = yield* Queue.unbounded<{ readonly type: string }>();
@@ -556,6 +556,11 @@ it.effect("publishes the catalog OpenCode lists after its startup snapshot had s
     yield* Queue.offer(events, { type: "model.updated" });
     yield* TestClock.adjust("1 second");
     NodeAssert.deepEqual(seen.at(-1), live);
+
+    listed = live.toReversed();
+    yield* Queue.offer(events, { type: "model.updated" });
+    yield* TestClock.adjust("1 second");
+    NodeAssert.deepEqual(seen.at(-1), listed);
   }),
 );
 

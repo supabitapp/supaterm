@@ -387,8 +387,12 @@ function subProviderLabelFor(input: {
     : label;
 }
 
-const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) =>
-  models
+const defaultOpenCode2Model = (catalog: ReadonlyArray<OpenCode2Model>) =>
+  catalog.find((model) => model.isDefault) ?? catalog[0];
+
+const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) => {
+  const defaultModel = defaultOpenCode2Model(models);
+  return models
     .map((model) =>
       JSON.stringify([
         model.providerID,
@@ -400,11 +404,12 @@ const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) =>
         model.released,
         model.deprecated,
         model.price,
-        model.isDefault,
+        model === defaultModel,
       ]),
     )
     .toSorted()
     .join("\n");
+};
 
 // A cold OpenCode 2.2.5 503s model reads for about a minute while its location plugins activate.
 const PLUGIN_ACTIVATION_DEADLINE = "2 minutes";
@@ -766,7 +771,7 @@ export function openCode2ProviderModels(
   settings: Pick<OpenCodeSettings, "customModels">,
   catalog: ReadonlyArray<OpenCode2Model>,
 ): ReadonlyArray<ServerProviderModel> {
-  const defaultModel = catalog.find((model) => model.isDefault) ?? catalog[0];
+  const defaultModel = defaultOpenCode2Model(catalog);
   return providerModelsFromSettings(
     markOpenCodeLegacy(
       catalog.map((model) => {
