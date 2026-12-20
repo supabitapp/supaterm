@@ -23,6 +23,7 @@ import {
   checkOpenCodeProviderStatus,
   makeOpenCode2CatalogWatch,
   makeOpenCode2ModelLoader,
+  openCode2ProviderModels,
   type OpenCode2Model,
 } from "./status.ts";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
@@ -528,7 +529,7 @@ const model = (id: string): OpenCode2Model => ({
 it.effect("publishes the catalog OpenCode lists after its startup snapshot had settled", () =>
   Effect.gen(function* () {
     const startup = [model("startup-only")];
-    const live = [model("live-only")];
+    const live = [model("live-only"), model("alternate")];
     let listed = startup;
     const read = Effect.sync(() => listed);
     const events = yield* Queue.unbounded<{ readonly type: string }>();
@@ -555,6 +556,11 @@ it.effect("publishes the catalog OpenCode lists after its startup snapshot had s
     yield* Queue.offer(events, { type: "model.updated" });
     yield* TestClock.adjust("1 second");
     NodeAssert.deepEqual(seen.at(-1), live);
+
+    listed = live.toReversed();
+    yield* Queue.offer(events, { type: "model.updated" });
+    yield* TestClock.adjust("1 second");
+    NodeAssert.deepEqual(seen.at(-1), listed);
   }),
 );
 
@@ -602,3 +608,23 @@ it.effect("keeps the last listed catalog once its server has stopped", () =>
     NodeAssert.deepEqual(seen.at(-1), next);
   }),
 );
+
+it("uses the first listed OpenCode 2 model when no default is reported", () => {
+  const catalog: ReadonlyArray<OpenCode2Model> = [
+    { providerID: "openai", id: "gpt-5.5", name: "GPT 5.5", variants: [] },
+    { providerID: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", variants: [] },
+    {
+      providerID: "opencode-go",
+      id: "beam-contributor",
+      name: "Beam Contributor",
+      providerName: "OpenCode Go",
+      variants: [],
+      price: "0/0",
+    },
+  ];
+  const models = openCode2ProviderModels({ customModels: [] }, catalog);
+  NodeAssert.deepEqual(
+    models.filter((model) => model.isDefault).map((model) => model.slug),
+    ["openai/gpt-5.5"],
+  );
+});
