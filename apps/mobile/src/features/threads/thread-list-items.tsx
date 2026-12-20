@@ -1337,9 +1337,16 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   // The timestamp is precomputed on the list item (same stamps the done
   // tail sorts by) so a minute tick only re-renders rows that draw it.
   // List items keep marked text so they stay the same objects across a language switch.
-  const timeLabel = pendingSync ? gt`Waiting to sync` : props.timeLabel && m(props.timeLabel);
+  const connectionLabel = pendingSync
+    ? gt`Waiting to sync`
+    : showsConnection
+      ? rowStatusLabel?.label
+      : undefined;
+  const timeLabel = connectionLabel ?? (props.timeLabel && m(props.timeLabel));
   const snoozeWakeLabelText =
     props.snoozeWakeLabelText === undefined ? undefined : m(props.snoozeWakeLabelText);
+  const snoozeWakeLabel =
+    connectionLabel === undefined && snoozedRow ? snoozeWakeLabelText : undefined;
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
   const baseAccessibilityLabel = threadListRowAccessibilityLabel(
     {
@@ -1347,10 +1354,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       variant,
       woke: showsWoke,
       statusLabel: statusLabel?.label,
-      // Work whose environment is not connected shows that state where its time would be.
-      timeLabel: !showsConnection || pendingSync ? timeLabel : (rowStatusLabel?.label ?? timeLabel),
-      snoozeWakeLabel:
-        !showsConnection && snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
+      timeLabel,
+      snoozeWakeLabel,
       providerNameLabel,
       hasUnsentDraft,
       hasQueuedMessages: props.hasQueuedMessages === true,
@@ -2010,7 +2015,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
       : null,
     subagents: thread.runningSubagentCount ?? 0,
-    timeLabel: !showsConnection || pendingSync ? timeLabel : (rowStatusLabel?.label ?? timeLabel),
+    timeLabel,
     metrics,
     tone: {
       text: selected
@@ -2344,19 +2349,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
           <Text
             className={cn(
-              "font-mono text-sm tabular-nums",
+              "tabular-nums",
+              connectionLabel === undefined ? "font-mono text-sm" : "text-xs",
               selected
                 ? selectedThreadRowColors.mutedForegroundClassName
                 : rowAppearance.tertiaryForegroundClassName,
             )}
           >
-            {pendingSync
-              ? timeLabel
-              : showsConnection
-                ? rowStatusLabel?.label
-                : snoozedRow && snoozeWakeLabelText !== undefined
-                  ? snoozeWakeLabelText
-                  : timeLabel}
+            {snoozeWakeLabel ?? timeLabel}
           </Text>
         </View>
       </RowPressable>
