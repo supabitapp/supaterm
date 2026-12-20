@@ -9970,7 +9970,7 @@
   "75571b901ae8d7db": "När Claude eller Codex har svarat föreslås vad du kan skicka härnäst. Trådar hos andra leverantörer får inga förslag.",
   "080216bcb7953282": "Förhandsvisningswebbläsare",
   "cc274ca68179cb42": "Agenters webbläsaråtkomst",
-  "f10b70ce3d236ea6": "Låt agenter använda förhandsvisningswebbläsaren i appen.",
+  "9abdf4a0f8768dc0": "Låt agenter använda förhandsvisningswebbläsaren. Nya Claude-sessioner kan också komma åt webbplatser där du är inloggad via Claude in Chrome.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
   "55c6bf61eb9b363f": "Komprimera inaktiva Claude-trådar",

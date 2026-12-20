@@ -157,6 +157,34 @@ export function compareActivity(
   return priority[a.status] - priority[b.status] || b.at - a.at || a.id.localeCompare(b.id);
 }
 
+export function activityCounts(rows: ReadonlyArray<{ readonly status: ActivityStatus }>) {
+  const counts = { working: 0, waiting: 0, completed: 0, failed: 0 };
+  for (const { status } of rows) {
+    if (status === "approval" || status === "user_input") counts.waiting++;
+    else if (status === "starting" || status === "working") counts.working++;
+    else counts[status]++;
+  }
+  return counts;
+}
+
+export function compactActivityRow(
+  row: { threadId: string; thread: string; project: string; status: ActivityStatus; at: number },
+  at: number | undefined,
+  limit = 80,
+) {
+  const clip = (text: string, size: number) =>
+    Array.from(text.slice(0, size * 2))
+      .slice(0, size)
+      .join("");
+  return [
+    row.threadId,
+    clip(row.thread, limit),
+    clip(row.project, Math.ceil(limit / 2)),
+    row.status,
+    ...(at === undefined ? [] : [Math.max(0, at - Math.floor(row.at / 1000))]),
+  ];
+}
+
 export function isActivityResult(status: ActivityStatus) {
   return status === "completed" || status === "failed";
 }

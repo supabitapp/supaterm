@@ -10039,7 +10039,7 @@
   "75571b901ae8d7db": "Cuando Claude o Codex responde, sugiere lo que podrías enviar a continuación. Los hilos de otros proveedores no reciben sugerencias.",
   "080216bcb7953282": "Navegador de vista previa",
   "cc274ca68179cb42": "Acceso de agentes al navegador",
-  "f10b70ce3d236ea6": "Permite que los agentes usen el navegador de vista previa de la app.",
+  "9abdf4a0f8768dc0": "Permite a los agentes usar el navegador de vista previa. Las nuevas sesiones de Claude también pueden acceder a los sitios donde has iniciado sesión mediante Claude in Chrome.",
   "65be55ab7a5695a0": "Experimentos",
   "bfe8496c33b2169d": "Compactación en segundo plano",
   "55c6bf61eb9b363f": "Compactar hilos inactivos de Claude",

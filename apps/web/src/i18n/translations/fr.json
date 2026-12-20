@@ -17514,7 +17514,7 @@
   "af52f21d4bb04853": "Revenir à la dernière sélection",
   "2d16a9e7dc76fa4f": "Méthode de fusion par défaut des pull requests",
   "6654edf7c3238f59": "Dernière sélection",
-  "d0a96ec9247e9993": "Laisser les agents piloter le navigateur partagé. S’applique au démarrage d’une session d’agent.",
+  "9abdf4a0f8768dc0": "Autoriser les agents à utiliser le navigateur intégré. Les nouvelles sessions Claude peuvent aussi accéder aux sites où vous êtes connecté via Claude in Chrome.",
   "c1197b798a412665": "l’accès par défaut au navigateur",
   "cc274ca68179cb42": "Accès des agents au navigateur",
   "1096afe340a30978": "les sous-modules des worktrees",

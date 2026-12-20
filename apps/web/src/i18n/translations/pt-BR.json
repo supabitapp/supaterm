@@ -17465,7 +17465,7 @@
   "af52f21d4bb04853": "Redefinir para o último selecionado",
   "2d16a9e7dc76fa4f": "Método de merge padrão de pull requests",
   "6654edf7c3238f59": "Último selecionado",
-  "d0a96ec9247e9993": "Permite que os agentes controlem o navegador compartilhado. Vale quando uma sessão de agente começa.",
+  "9abdf4a0f8768dc0": "Permita que os agentes usem o navegador de pré-visualização. Novas sessões do Claude também podem acessar sites em que você já fez login por meio do Claude in Chrome.",
   "c1197b798a412665": "acesso padrão ao navegador",
   "cc274ca68179cb42": "Acesso dos agentes ao navegador",
   "1096afe340a30978": "submódulos do worktree",

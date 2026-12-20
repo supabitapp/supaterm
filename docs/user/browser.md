@@ -10,6 +10,12 @@ Supaterm includes a browser beside your conversation so you and your agents can 
 - **Default browser (macOS)**: You can set the desktop app as your [default web browser](./default-browser.md).
 - **From the terminal**: On Linux hosts, pages that commands in a thread's terminal open, like sign-in links, can open as tabs here. On the desktop app this follows **Open links in** ([details](./terminal.md#links-that-open-a-browser)).
 
+## Passkeys on Mac
+
+On macOS 14 or later, choose a website’s passkey option to open the macOS chooser in supported desktop builds.
+
+If a passkey you saved with Touch ID in Supaterm is missing from the chooser, right-click the page, select **Use Device-Bound Touch ID Passkeys**, and try again. This choice applies to that tab. Uncheck it to return to the macOS chooser.
+
 ## Profiles, viewports, and settings
 
 Configure defaults in **Settings → Browser**. Profiles, link handling, viewport, zoom, appearance, and recording settings apply to the desktop app.
@@ -27,6 +33,7 @@ Configure defaults in **Settings → Browser**. Profiles, link handling, viewpor
 
 Agents can open tabs, navigate, click, type, read accessibility snapshots, and take screenshots and recordings with Supaterm's `preview_*` tools.
 
-- Toggle **Settings → Browser → Agent browser access**, per environment or as a project override. The change applies when the next agent session starts.
+- Toggle **Agent browser access** in **Settings → Browser** or, on mobile, **Settings → Threads → Preview browser**. Set it per environment or override it for a project. The change applies when the next agent session starts.
+- With access on, new Claude sessions can also connect to [Claude in Chrome](./providers-claude.md#claude-in-chrome) on the machine running Claude and use sites where you're signed in. Turning access off stops automatic connections. Explicit Claude settings such as `--chrome` still apply.
 - **Where agent tabs appear**: **Settings → Browser → Show agent browsers and devices in** chooses **Floating preview** (the default), **Right panel**, or **In the background**, which adds the tab without opening the right panel.
 - **Take control**: On a streamed tab, choose **Take control** before typing into an agent's tab, and **Release control** when you want the agent to continue.

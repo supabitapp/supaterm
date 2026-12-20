@@ -418,7 +418,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     label={gt`Agent browser access`}
                     subtitle={managedSubtitle(
                       "enableAgentBrowserAccess",
-                      gt`Allow agents to use the in-app preview browser.`,
+                      gt`Let agents use the preview browser. New Claude sessions can also access signed-in sites via Claude in Chrome.`,
                     )}
                     value={uniform("enableAgentBrowserAccess")}
                     disabled={disabledFor("enableAgentBrowserAccess")}

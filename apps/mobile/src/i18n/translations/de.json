@@ -10035,7 +10035,7 @@
   "75571b901ae8d7db": "Nach Antworten von Claude oder Codex vorschlagen, was du als Nächstes senden könntest. Threads anderer Anbieter erhalten keine Vorschläge.",
   "080216bcb7953282": "Vorschau-Browser",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
-  "f10b70ce3d236ea6": "Agenten den In-App-Vorschau-Browser nutzen lassen.",
+  "9abdf4a0f8768dc0": "Agenten dürfen den Vorschaubrowser verwenden. Neue Claude-Sitzungen können über Claude in Chrome auch auf Websites zugreifen, auf denen du angemeldet bist.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
   "55c6bf61eb9b363f": "Inaktive Claude-Threads komprimieren",

@@ -10040,7 +10040,7 @@
   "75571b901ae8d7db": "Depois que o Claude ou o Codex responde, sugere o que você pode enviar em seguida. Threads em outros provedores não recebem sugestões.",
   "080216bcb7953282": "Navegador de pré-visualização",
   "cc274ca68179cb42": "Acesso dos agentes ao navegador",
-  "f10b70ce3d236ea6": "Permite que os agentes usem o navegador de pré-visualização do app.",
+  "9abdf4a0f8768dc0": "Permita que os agentes usem o navegador de pré-visualização. Novas sessões do Claude também podem acessar sites em que você já fez login por meio do Claude in Chrome.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Compactação em segundo plano",
   "55c6bf61eb9b363f": "Compactar conversas inativas do Claude",

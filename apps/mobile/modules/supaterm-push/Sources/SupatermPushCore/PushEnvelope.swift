@@ -15,7 +15,7 @@ extension Data {
   }
 }
 
-struct PushRow: Decodable, Equatable {
+struct PushRow: Codable, Equatable {
   let threadId: String
   let thread: String
   let project: String
@@ -29,6 +29,15 @@ struct PushRow: Decodable, Equatable {
     project = try fields.decode(String.self)
     status = try fields.decode(String.self)
     age = fields.isAtEnd ? nil : try fields.decode(Int.self)
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var fields = encoder.unkeyedContainer()
+    try fields.encode(threadId)
+    try fields.encode(thread)
+    try fields.encode(project)
+    try fields.encode(status)
+    if let age { try fields.encode(age) }
   }
 }
 
@@ -59,6 +68,8 @@ struct PushAlert: Decodable {
   let model: String?
   let waiting: Int?
   let working: Int?
+  let completed: Int?
+  let failed: Int?
 }
 
 struct PushRecipient: Codable {
@@ -148,7 +159,8 @@ struct PushEnvelope {
       switch self {
       case .activity:
         return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970) &&
-          alert.rows?.isEmpty == false && validCount(alert.working) && validCount(alert.waiting)
+          alert.rows?.isEmpty == false && validCount(alert.working) && validCount(alert.waiting) &&
+          validCount(alert.completed ?? 0) && validCount(alert.failed ?? 0)
       case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
       case .tap: return ["completed", "failed", "approval", "user_input", "test", "batch"].contains(alert.kind)
       }

@@ -26,6 +26,9 @@ public final class SupatermPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SupatermPush")
     Events("onChallenge", "onActivityToken")
+    AsyncFunction("setActivityPreview") { (id: String, preview: String?) async throws in
+      try await PushActivities.shared.setPreview(id, preview: preview)
+    }
     AsyncFunction("startActivity") { (id: String, channel: String) async throws -> [String: String]? in
       try await PushActivities.shared.start(id, channel: channel)
     }
@@ -44,7 +47,10 @@ public final class SupatermPushModule: Module {
     }
     OnCreate { SupatermPushSubscriber.module = self }
     OnDestroy {
-      DispatchQueue.main.async { SupatermPushSubscriber.visibleThreads.removeAll() }
+      DispatchQueue.main.async {
+        SupatermPushSubscriber.visibleThreads.removeAll()
+        PushActivities.shared.resetPreviews()
+      }
     }
 
     Function("setThreadVisible") { (environment: String, thread: String, visible: Bool) in

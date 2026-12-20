@@ -1,11 +1,22 @@
 import { getElementContext } from "react-grab/primitives";
 
+import { installPasskeyBridge } from "./PasskeyBridge.ts";
+
+export interface PageWorldHost {
+  readonly passkeys?: {
+    readonly invoke: Parameters<typeof installPasskeyBridge>[0];
+    readonly cancel: Parameters<typeof installPasskeyBridge>[1];
+  };
+}
+
 /**
- * Runs in the page's own JavaScript world: React's fibers cannot be reached from the isolated
- * preload. The preload serializes this function into the page, so the bundler inlines its imports
- * (see `pageWorldFunction` in vite.config.ts), and everything it returns is page-controlled data.
+ * Runs in the page's own JavaScript world: React's fibers and `navigator.credentials` cannot be
+ * reached from the isolated preload. The preload serializes this function into the page, so the
+ * bundler inlines its imports (see `pageWorldFunction` in vite.config.ts), and everything it
+ * returns is page-controlled data.
  */
-export function installPageWorld() {
+export function installPageWorld(host: PageWorldHost) {
+  if (host.passkeys) installPasskeyBridge(host.passkeys.invoke, host.passkeys.cancel);
   return {
     elementContext: async (element: Element) => {
       const context = await getElementContext(element);
@@ -14,7 +25,6 @@ export function installPageWorld() {
         htmlPreview: context.htmlPreview,
         componentName: context.componentName,
         styles: context.styles,
-        // Fibers and elements cannot cross back to the preload, so only plain fields are passed.
         stack: context.stack?.map((frame) => ({
           functionName: frame.functionName,
           fileName: frame.fileName,

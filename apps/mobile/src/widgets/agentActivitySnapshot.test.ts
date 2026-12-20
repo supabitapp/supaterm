@@ -11,7 +11,11 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { mSource } from "gt-react-native";
-import { agentActivityTimeline, buildAgentActivitySnapshot } from "./agentActivitySnapshot";
+import {
+  agentActivityTimeline,
+  buildAgentActivitySnapshot,
+  liveActivityPreview,
+} from "./agentActivitySnapshot";
 
 const now = 1_800_000_000_000;
 const instance = ProviderInstanceId.make("codex");
@@ -76,6 +80,23 @@ describe("buildAgentActivitySnapshot", () => {
     const away = EnvironmentId.make("away");
     expect(build([{ environmentId: away, snapshot: null }]).state).toBe("unavailable");
     expect(build([{ environmentId: away, snapshot: snapshot() }]).state).toBe("idle");
+  });
+
+  it("seeds the iPhone card from live work and counts recent results beyond the five shown rows", () => {
+    const results = Array.from({ length: 6 }, (_, index) =>
+      shell(`done-${index}`, {
+        status: "completed",
+        latestRunId: RunId.make(`run-${index}`),
+        latestRunCompletedAt: DateTime.makeUnsafe(now - 1000),
+      }),
+    );
+    expect(liveActivityPreview(null, now)).toBeNull();
+    expect(liveActivityPreview(snapshot(...results), now)).toBeNull();
+    const active = shell("build", { status: "running", activeRunId: RunId.make("running") });
+    const preview = JSON.parse(liveActivityPreview(snapshot(active, ...results), now)!);
+    expect(preview).toMatchObject({ working: 1, waiting: 0, completed: 6, failed: 0 });
+    expect(preview.rows).toHaveLength(5);
+    expect(preview.rows[0]).toEqual(["build", "build", "App", "working", 59]);
   });
 
   it("ranks a request from one environment above work from another", () => {

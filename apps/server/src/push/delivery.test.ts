@@ -37,12 +37,19 @@ it("bounds multi-thread activity without truncating the primary request or expir
   assert.strictEqual(decoded.thread, title);
   assert.deepStrictEqual(decoded.others, snapshot.others.slice(0, 1));
   assert.strictEqual(decoded.expiresAt, 601);
-  const grouped = sealActivity(keys, snapshot, channel, 1000, "grouped-v2");
+  const grouped = sealActivity(
+    keys,
+    { ...snapshot, completed: 9, failed: 0 },
+    channel,
+    1000,
+    "grouped-v2",
+  );
   assert.strictEqual(grouped.ciphertext.length, 678);
   const activity = await openGroupedActivity(keys, channel, grouped);
   assert.strictEqual(activity.rows.length, 5);
   assert.deepStrictEqual(activity.rows[0], ["first", title, "🔒".repeat(40), "approval"]);
   assert.strictEqual(activity.waiting, 1);
+  assert.strictEqual(activity.completed, 9);
   const final = sealActivity(
     keys,
     { ...snapshot, status: "failed", working: 0, waiting: 0 },

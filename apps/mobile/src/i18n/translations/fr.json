@@ -10065,7 +10065,7 @@
   "75571b901ae8d7db": "Après une réponse de Claude ou de Codex, suggérer ce que vous pourriez envoyer ensuite. Les fils des autres fournisseurs n’ont pas de suggestions.",
   "080216bcb7953282": "Navigateur d’aperçu",
   "cc274ca68179cb42": "Accès des agents au navigateur",
-  "f10b70ce3d236ea6": "Autorise les agents à utiliser le navigateur d’aperçu intégré.",
+  "9abdf4a0f8768dc0": "Autoriser les agents à utiliser le navigateur intégré. Les nouvelles sessions Claude peuvent aussi accéder aux sites où vous êtes connecté via Claude in Chrome.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
   "55c6bf61eb9b363f": "Compacter les fils Claude inactifs",

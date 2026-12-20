@@ -1,7 +1,9 @@
 import type { EnvironmentId, OrchestrationV2ShellSnapshot } from "@supaterm/contracts";
 import {
   type ActivityStatus,
+  activityCounts,
   activityRows,
+  compactActivityRow,
   compareActivity,
   isActivityResult,
 } from "@supaterm/shared/mobileActivity";
@@ -42,6 +44,40 @@ export interface AgentActivitySource {
   snapshot: Pick<OrchestrationV2ShellSnapshot, "threads" | "projects"> | null;
 }
 
+function visibleActivityRows(snapshot: NonNullable<AgentActivitySource["snapshot"]>, now: number) {
+  const byId = new Map(snapshot.threads.map((thread) => [thread.id, thread]));
+  const titles = new Map(
+    snapshot.projects
+      .filter((project) => !project.archivedAt)
+      .map((project) => [project.id, project.title]),
+  );
+  return activityRows(snapshot.threads, (id) => byId.get(id), now).flatMap((row) => {
+    const project = titles.get(row.thread.projectId);
+    if (row.dismissed || project === undefined) return [];
+    if (isActivityResult(row.status) && now - row.at > activityResultRetentionMs) return [];
+    return [{ thread: row.thread, project, status: row.status, at: row.at }];
+  });
+}
+
+export function liveActivityPreview(snapshot: AgentActivitySource["snapshot"], now: number) {
+  if (!snapshot) return null;
+  const rows = visibleActivityRows(snapshot, now);
+  const counts = activityCounts(rows);
+  if (!counts.working && !counts.waiting) return null;
+  const shown = rows.slice(0, shownRows);
+  const at = Math.floor(Math.max(...shown.map((row) => row.at)) / 1000);
+  return JSON.stringify({
+    ...counts,
+    at,
+    rows: shown.map(({ thread, project, status, at: time }) =>
+      compactActivityRow(
+        { threadId: thread.id, thread: thread.title, project, status, at: time },
+        at,
+      ),
+    ),
+  });
+}
+
 function statusLabel(status: ActivityStatus, resolve: MessageResolver) {
   switch (status) {
     case "approval":
@@ -72,29 +108,20 @@ export function buildAgentActivitySnapshot(input: {
   for (const { environmentId, snapshot } of sources) {
     if (!snapshot) continue;
     live = true;
-    const byId = new Map(snapshot.threads.map((thread) => [thread.id, thread]));
-    const archived = new Set(
-      snapshot.projects.flatMap((project) => (project.archivedAt ? [project.id] : [])),
-    );
-    const titles = new Map(snapshot.projects.map((project) => [project.id, project.title]));
-    for (const row of activityRows(snapshot.threads, (id) => byId.get(id), now)) {
-      if (row.dismissed || archived.has(row.thread.projectId) || !titles.has(row.thread.projectId))
-        continue;
-      if (isActivityResult(row.status) && now - row.at > activityResultRetentionMs) continue;
+    for (const { thread, project, status, at } of visibleActivityRows(snapshot, now)) {
       rows.push({
-        id: `${environmentId}/${row.thread.id}`,
-        thread: row.thread.title,
-        project: titles.get(row.thread.projectId) ?? "",
-        status: row.status,
-        label: statusLabel(row.status, resolve),
-        url: input.threadUrl(environmentId, row.thread.id),
-        at: row.at,
+        id: `${environmentId}/${thread.id}`,
+        thread: thread.title,
+        project,
+        status,
+        label: statusLabel(status, resolve),
+        url: input.threadUrl(environmentId, thread.id),
+        at,
       });
     }
   }
   rows.sort(compareActivity);
-  const working = rows.filter((row) => row.status === "working" || row.status === "starting");
-  const waiting = rows.filter((row) => row.status === "approval" || row.status === "user_input");
+  const { working, waiting } = activityCounts(rows);
   const count = (value: number) =>
     resolve(
       msg`${plural({ count: value }, { one: part`${{ count: value }} active agent`, other: part`${{ count: value }} active agents` })}`,
@@ -109,23 +136,23 @@ export function buildAgentActivitySnapshot(input: {
     title:
       state === "unavailable"
         ? resolve(msg("Agent activity"))
-        : waiting.length
-          ? attention(waiting.length)
-          : working.length
-            ? count(working.length)
+        : waiting
+          ? attention(waiting)
+          : working
+            ? count(working)
             : state === "idle"
               ? resolve(msg("No active agents"))
               : (rows[0]?.label ?? ""),
     detail:
       state === "unavailable"
         ? resolve(msg`Open ${{ app: "Supaterm" }} to refresh`)
-        : waiting.length && working.length
-          ? count(working.length)
+        : waiting && working
+          ? count(working)
           : "",
     url: input.home,
     rows: rows.slice(0, shownRows),
-    working: working.length,
-    waiting: waiting.length,
+    working,
+    waiting,
     stale: resolve(msg("Out of date")),
   };
 }

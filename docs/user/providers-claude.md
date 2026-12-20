@@ -51,7 +51,15 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 
 ## Claude in Chrome
 
-To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) in Supaterm threads, add `--chrome` to **Launch arguments** in the Claude instance settings (applies to new sessions). Requires a direct Anthropic `/login` plan—not supported with API keys, `setup-token`, Bedrock/Vertex, or WSL.
+[Agent browser access](./browser.md#agent-browser-access) is on by default. When Supaterm finds [Claude in Chrome](https://code.claude.com/docs/en/chrome) in a standard Chromium browser profile, new Claude sessions automatically request a connection, even if you've never configured `/chrome`.
+
+Ask for the extension by name, for example, “Use Claude in Chrome to check my dashboard.” Supaterm's built-in browser remains the default for ordinary previews.
+
+Supaterm checks the machine running Claude, which may be a remote host. Enable the extension there and use the same account and organization in both the extension and Claude Code. Sign in to Claude Code with `/login` on a direct Anthropic plan. Claude Code handles browser selection, site permissions and organization policy. API keys, `setup-token`, Bedrock, Vertex and WSL don't support this integration.
+
+- If Supaterm misses your profile, add `--chrome` to **Launch arguments** in the Claude instance settings.
+- To keep using the built-in browser without connecting to Chrome, add `--no-chrome` to **Launch arguments** or set `CLAUDE_CODE_ENABLE_CFC=0` in the instance's environment variables.
+- Turning off **Agent browser access** stops Supaterm from requesting the connection automatically. Explicit Claude settings still apply. A project's Claude settings cannot turn the extension on.
 
 ## OpenRouter and local routers
 

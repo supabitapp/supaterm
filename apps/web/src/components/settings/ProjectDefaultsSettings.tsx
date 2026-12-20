@@ -578,7 +578,7 @@ export function AgentBrowserAccessRow() {
       settingKeys={["enableAgentBrowserAccess"]}
       mixed={mixed}
       {...searchableSetting("agent-browser-access")}
-      description={gt`Let agents drive the shared browser. Applies when an agent session starts.`}
+      description={gt`Let agents use the preview browser. New Claude sessions can also access signed-in sites via Claude in Chrome.`}
       resetAction={
         settings.enableAgentBrowserAccess !== DEFAULT_SERVER_SETTINGS.enableAgentBrowserAccess ? (
           <SettingResetButton

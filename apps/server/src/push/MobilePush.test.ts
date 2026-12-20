@@ -846,6 +846,8 @@ it.effect.each([
       );
       const activity = yield* Effect.promise(() => openGroupedActivity(keys, channel, body));
       assert.strictEqual(activity.rows[0][3], status);
+      assert.strictEqual(activity.completed, Number(status === "completed"));
+      assert.strictEqual(activity.failed, 0);
       assert.strictEqual(body.urgent, urgent);
       const legacy = yield* service.configure(sessionId, {
         action: "enable",

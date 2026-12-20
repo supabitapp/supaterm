@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- AES-GCM uses the native cipher and authentication tag APIs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeZlib from "node:zlib";
-import type { ActivityStatus } from "@supaterm/shared/mobileActivity";
+import { type ActivityStatus, compactActivityRow } from "@supaterm/shared/mobileActivity";
 import { batchedPushRevision, pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
 
 export type AlertKind = "completed" | "failed" | "approval" | "user_input";
@@ -34,6 +34,8 @@ export type LiveSnapshot =
       kind: "update";
       working: number;
       waiting: number;
+      completed?: number;
+      failed?: number;
       model: string;
       run: string;
       others: readonly LiveRow[];
@@ -162,22 +164,16 @@ function compactActivity(
   expiresAt: number,
   at?: number,
 ) {
-  const { kind, working, waiting } = snapshot;
+  const { kind, working, waiting, completed, failed } = snapshot;
   const entries = [snapshot, ...snapshot.others];
   const encode = (rows: Array<Array<string | number>>) =>
     NodeZlib.deflateRawSync(
-      serialize({ kind, working, waiting, rows, ...(at === undefined ? {} : { at }) }, expiresAt),
+      serialize(
+        { kind, working, waiting, completed, failed, rows, ...(at === undefined ? {} : { at }) },
+        expiresAt,
+      ),
     );
-  const compact = (limit: number) =>
-    entries.map((row) => [
-      row.threadId,
-      Array.from(row.thread).slice(0, limit).join(""),
-      Array.from(row.project)
-        .slice(0, Math.ceil(limit / 2))
-        .join(""),
-      row.status,
-      ...(at === undefined ? [] : [Math.max(0, at - Math.floor(row.at / 1000))]),
-    ]);
+  const compact = (limit: number) => entries.map((row) => compactActivityRow(row, at, limit));
   for (const limit of [80, 48, 32, 24, 16, 12, 10]) {
     const bytes = encode(compact(limit));
     if (bytes.length <= activitySize) return bytes;

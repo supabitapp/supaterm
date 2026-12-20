@@ -17266,7 +17266,7 @@
   "af52f21d4bb04853": "Reset to last selected",
   "2d16a9e7dc76fa4f": "Default pull request merge method",
   "6654edf7c3238f59": "Last selected",
-  "d0a96ec9247e9993": "Let agents drive the shared browser. Applies when an agent session starts.",
+  "9abdf4a0f8768dc0": "Let agents use the preview browser. New Claude sessions can also access signed-in sites via Claude in Chrome.",
   "c1197b798a412665": "default browser access",
   "cc274ca68179cb42": "Agent browser access",
   "1096afe340a30978": "worktree submodules",

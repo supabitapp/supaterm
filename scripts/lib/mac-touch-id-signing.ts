@@ -1,4 +1,4 @@
-import * as Plist from "plist";
+import Plist from "plist";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,10 +7,12 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+const browserEntitlement = "com.apple.developer.web-browser.public-key-credential";
 const decodeProfile = Schema.decodeUnknownEffect(
   Schema.Struct({
     TeamIdentifier: Schema.Array(Schema.String),
     Entitlements: Schema.Struct({
+      [browserEntitlement]: Schema.optional(Schema.Boolean),
       "keychain-access-groups": Schema.optional(Schema.Array(Schema.String)),
     }),
   }),
@@ -56,7 +58,8 @@ export const prepareMacTouchIdSigning = Effect.fn("prepareMacTouchIdSigning")(fu
     const authorized = (profile.Entitlements["keychain-access-groups"] ?? []).some((group) =>
       group.endsWith("*") ? keychainGroup.startsWith(group.slice(0, -1)) : group === keychainGroup,
     );
-    if (authorized) {
+    const browserPasskeys = profile.Entitlements[browserEntitlement] === true;
+    if (authorized || browserPasskeys) {
       const entitlementsPath = path.join(input.stageAppDir, "entitlements.mac.plist");
       const appEntitlements = yield* fs
         .readFileString(path.join(input.repoRoot, "apps/desktop/resources/entitlements.mac.plist"))
@@ -75,16 +78,22 @@ export const prepareMacTouchIdSigning = Effect.fn("prepareMacTouchIdSigning")(fu
           ...appEntitlements,
           "com.apple.application-identifier": `${teamId}.${input.appId}`,
           "com.apple.developer.team-identifier": teamId,
-          "keychain-access-groups": [keychainGroup],
+          ...(authorized ? { "keychain-access-groups": [keychainGroup] } : {}),
+          ...(browserPasskeys ? { [browserEntitlement]: true } : {}),
         }),
       );
-      yield* Effect.log("[desktop-artifact] Touch ID passkeys enabled.");
+      yield* Effect.log(
+        `[desktop-artifact] Touch ID: ${authorized}, browser passkeys: ${browserPasskeys}.`,
+      );
       return {
         entitlementsPath,
         provisioningProfilePath: profilePath,
-        touchIdKeychainAccessGroup: keychainGroup,
+        webAuthn: {
+          ...(authorized ? { touchIdKeychainAccessGroup: keychainGroup } : {}),
+          browserPasskeys,
+        },
       };
     }
   }
-  yield* Effect.log("[desktop-artifact] Touch ID passkeys disabled.");
+  yield* Effect.log("[desktop-artifact] No passkey entitlements granted.");
 });
