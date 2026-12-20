@@ -139,7 +139,7 @@ jobs:
       ref: ${{ github.sha }}
       release_channel: preview
       label: macOS arm64 preview
-      runner: xcode-27
+      runner: depot-macos-27
       platform: mac
       macos_team_id: ${{ vars.MACOS_PREVIEW_SIGNING_TEAM_ID }}
       target: dmg

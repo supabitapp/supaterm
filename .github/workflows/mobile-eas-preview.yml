@@ -24,7 +24,7 @@ jobs:
       matrix:
         include:
           - platform: ios
-            runner: xcode-27
+            runner: depot-macos-27
           - platform: android
             runner: depot-ubuntu-24.04-8
     runs-on: ${{ matrix.runner }}

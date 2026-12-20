@@ -140,7 +140,7 @@ jobs:
             }
             const allowIos = !iosReleaseMode || mode === 'verify' || (mode === 'internal' && iosReleaseMode === 'manual');
             const include = [
-              { platform: "ios", runner: "xcode-27" },
+              { platform: "ios", runner: "depot-macos-27" },
               { platform: "android", runner: "depot-ubuntu-24.04-8" },
             ].filter(entry => (platform === "all" || entry.platform === platform) && (entry.platform !== "ios" || allowIos));
             core.setOutput('enabled', include.length > 0);
@@ -164,7 +164,7 @@ jobs:
     name: Verify iOS signing
     needs: prepare
     if: inputs.mode == 'verify' && needs.prepare.outputs.enabled == 'true'
-    runs-on: xcode-27
+    runs-on: depot-macos-27
     timeout-minutes: 120
     env:
       APP_VARIANT: production
