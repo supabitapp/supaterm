@@ -4,13 +4,19 @@
 
 @interface SupatermMissionControlView : NSView
 @property(nonatomic, strong) CALayer *pulse;
+@property(nonatomic) int working;
+@property(nonatomic) int waiting;
+@property(nonatomic, copy) NSString *workingLabel;
+@property(nonatomic, copy) NSString *waitingLabel;
 @end
 
 static NSImage *artwork;
 static NSString *pulsePath;
 static NSArray *pulseFrames;
 static CFTimeInterval pulseDuration;
-static NSMapTable<NSWindow *, SupatermMissionControlView *> *windows;
+static CGFloat pulseCenterX;
+static __weak NSWindow *mainWindow;
+static SupatermMissionControlView *panel;
 static NSTimer *timer;
 static const NSUInteger samplesPerSecond = 30;
 static const CGFloat minimumScale = 1.04;
@@ -46,6 +52,7 @@ static NSArray *loadPulse(NSString *path) {
         [frames addObject:CFBridgingRelease(CGBitmapContextCreateImage(ctx))];
     }
     CGContextRelease(ctx);
+    pulseCenterX = [pulse[@"centerX"] doubleValue];
     pulseDuration = [pulse[@"seconds"] doubleValue];
     return frames.count && pulseDuration > 0 ? frames : nil;
 }
@@ -55,11 +62,13 @@ static NSArray *loadPulse(NSString *path) {
     return nil;
 }
 
-- (void)viewDidMoveToWindow {
-    [super viewDidMoveToWindow];
+- (void)syncPulse {
+    BOOL animate = self.window && self.working > 0 &&
+        !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+    if (animate == (self.pulse != nil)) return;
     [self.pulse removeFromSuperlayer];
     self.pulse = nil;
-    if (!self.window || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+    if (!animate) return;
     if (!pulseFrames) pulseFrames = loadPulse(pulsePath);
     if (!pulseFrames) return;
     self.pulse = [CALayer layer];
@@ -69,6 +78,11 @@ static NSArray *loadPulse(NSString *path) {
     self.needsLayout = YES;
 }
 
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self syncPulse];
+}
+
 - (void)layout {
     [super layout];
     if (!self.pulse) return;
@@ -76,30 +90,41 @@ static NSArray *loadPulse(NSString *path) {
     CGFloat scale = NSHeight(self.bounds) / artwork.size.height;
     CGFloat width = CGImageGetWidth(image) * scale;
     CGFloat height = CGImageGetHeight(image) * scale;
-    self.pulse.frame = CGRectMake(NSMidX(self.bounds) - width / 2, NSMidY(self.bounds) - height / 2,
+    self.pulse.frame = CGRectMake(pulseCenterX * scale - width / 2, NSMidY(self.bounds) - height / 2,
                                   width, height);
 }
 
-- (void)drawRect:(NSRect)dirtyRect {
-    NSRect bounds = self.bounds;
-    CGFloat height = NSHeight(bounds);
-    CGFloat width = NSWidth(bounds);
-    CGFloat imageWidth = height * artwork.size.width / artwork.size.height;
-    [[NSColor colorWithWhite:0.04 alpha:1] setFill];
-    NSRectFill(bounds);
-    [artwork drawInRect:NSMakeRect((width - imageWidth) / 2, 0, imageWidth, height)];
+static void drawLine(NSString *text, NSFont *font, NSColor *color, NSRect box) {
+    CGFloat width = [text sizeWithAttributes:@{NSFontAttributeName: font}].width;
+    if (width > NSWidth(box)) {
+        font = [NSFont fontWithDescriptor:font.fontDescriptor size:font.pointSize * NSWidth(box) / width];
+    }
+    NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: color};
+    NSSize size = [text sizeWithAttributes:attributes];
+    [text drawAtPoint:NSMakePoint(NSMidX(box) - size.width / 2, NSMidY(box) - size.height / 2)
+        withAttributes:attributes];
+}
 
-    if (windows.count < 2) return;
-    CGFloat size = MIN(width * 0.048, height * 0.059);
-    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.alignment = NSTextAlignmentCenter;
-    style.lineBreakMode = NSLineBreakByTruncatingTail;
-    [self.window.title drawInRect:NSMakeRect(width * 0.06, height * 0.075, width * 0.88, size * 1.25)
-                   withAttributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:size weight:NSFontWeightSemibold],
-        NSForegroundColorAttributeName: NSColor.whiteColor,
-        NSParagraphStyleAttributeName: style
-    }];
+static void drawStat(int count, NSString *label, NSColor *color, NSRect column) {
+    CGFloat height = NSHeight(column);
+    NSRect number = NSMakeRect(NSMinX(column), height * 0.36, NSWidth(column), height * 0.52);
+    NSRect caption = NSMakeRect(NSMinX(column), height * 0.13, NSWidth(column), height * 0.22);
+    drawLine(@(count).stringValue, [NSFont monospacedDigitSystemFontOfSize:height * 0.43
+        weight:NSFontWeightSemibold], count ? color : [NSColor colorWithWhite:0.48 alpha:1], number);
+    drawLine(label, [NSFont systemFontOfSize:height * 0.15 weight:NSFontWeightMedium],
+        [NSColor colorWithWhite:0.82 alpha:1], caption);
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    [artwork drawInRect:self.bounds];
+    CGFloat width = NSWidth(self.bounds);
+    CGFloat height = NSHeight(self.bounds);
+    [[NSColor colorWithWhite:1 alpha:0.16] setFill];
+    NSRectFill(NSMakeRect(width * 0.56, height * 0.22, 1, height * 0.56));
+    drawStat(self.working, self.workingLabel, NSColor.whiteColor,
+             NSMakeRect(width * 0.25, 0, width * 0.28, height));
+    drawStat(self.waiting, self.waitingLabel, [NSColor colorWithSRGBRed:1 green:0.77 blue:0.42 alpha:1],
+             NSMakeRect(width * 0.59, 0, width * 0.37, height));
 }
 @end
 
@@ -118,42 +143,47 @@ static BOOL overviewVisible(void) {
     return NO;
 }
 
-static BOOL updateOverlays(BOOL active) {
-    BOOL anyShown = NO;
-    id frame = nil;
-    if (active && pulseFrames.count) {
+static BOOL updatePanel(BOOL active) {
+    NSWindow *window = mainWindow;
+    CGAffineTransform transform;
+    if (!active || !window.isVisible || window.isMiniaturized || !(panel.working || panel.waiting) ||
+        windowTransform(connection, (CGWindowID)window.windowNumber, &transform) != kCGErrorSuccess ||
+        transform.a <= minimumScale || transform.d <= minimumScale) {
+        if (panel.superview) [panel removeFromSuperview];
+        return NO;
+    }
+    if (!panel.superview) {
+        NSRect bounds = window.contentView.bounds;
+        CGFloat width = MIN(NSWidth(bounds) * 0.64, NSHeight(bounds) * 0.9);
+        CGFloat height = width * artwork.size.height / artwork.size.width;
+        CGFloat y = NSHeight(bounds) * 0.09;
+        if (window.contentView.isFlipped) y = NSHeight(bounds) - y - height;
+        panel.frame = NSMakeRect(NSMidX(bounds) - width / 2, y, width, height);
+        panel.layer.cornerRadius = height * 0.2;
+        panel.needsDisplay = YES;
+        [window.contentView addSubview:panel positioned:NSWindowAbove relativeTo:nil];
+    }
+    if (panel.pulse && pulseFrames.count) {
         NSUInteger index = (NSUInteger)(CACurrentMediaTime() * pulseFrames.count / pulseDuration);
-        frame = pulseFrames[index % pulseFrames.count];
+        id frame = pulseFrames[index % pulseFrames.count];
+        if (panel.pulse.contents != frame) panel.pulse.contents = frame;
     }
-    for (NSWindow *window in windows) {
-        SupatermMissionControlView *overlay = [windows objectForKey:window];
-        CGAffineTransform transform;
-        BOOL shown = active && window.isVisible && !window.isMiniaturized &&
-            windowTransform(connection, (CGWindowID)window.windowNumber, &transform) == kCGErrorSuccess &&
-            transform.a > minimumScale && transform.d > minimumScale;
-        anyShown |= shown;
-        if (shown && !overlay.superview) {
-            overlay.frame = window.contentView.bounds;
-            overlay.needsDisplay = YES;
-            [window.contentView addSubview:overlay positioned:NSWindowAbove relativeTo:nil];
-        } else if (!shown && overlay.superview) {
-            [overlay removeFromSuperview];
-        } else if (shown && overlay.pulse && frame && overlay.pulse.contents != frame) {
-            overlay.pulse.contents = frame;
-        }
-    }
-    return anyShown;
+    return YES;
 }
 
-static void spaceChanged(__unused unsigned type, __unused void *data,
+static void spaceChanged(unsigned type, __unused void *data,
                          __unused size_t length, __unused void *context) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (timer || !windows.count || !overviewVisible()) return;
+        if (timer || !mainWindow || !(panel.working || panel.waiting)) return;
+        __block BOOL active = overviewVisible();
+        if (!active && !type) return;
         __block NSUInteger ticks = 0;
         __block NSUInteger idleTicks = 0;
         timer = [NSTimer timerWithTimeInterval:1.0 / samplesPerSecond repeats:YES block:^(NSTimer *tick) {
-            BOOL active = ++ticks % 6 != 0 || overviewVisible();
-            idleTicks = updateOverlays(active) ? 0 : idleTicks + 1;
+            ticks++;
+            if (!active && ticks < 3) return;
+            if (!active || ticks % 6 == 0) active = overviewVisible();
+            idleTicks = updatePanel(active) ? 0 : idleTicks + 1;
             if (!active || idleTicks >= samplesPerSecond) {
                 [tick invalidate];
                 timer = nil;
@@ -161,11 +191,12 @@ static void spaceChanged(__unused unsigned type, __unused void *data,
             }
         }];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
-        updateOverlays(YES);
+        if (active) updatePanel(YES);
     });
 }
 
-void SupatermObserveMissionControl(int windowNumber, const char *imagePath) {
+void SupatermSetMissionControlActivity(int windowNumber, const char *imagePath, int working, int waiting,
+                                        const char *workingLabel, const char *waitingLabel) {
     NSWindow *window = [NSApp windowWithWindowNumber:windowNumber];
     if (!window) return;
     static dispatch_once_t once;
@@ -185,11 +216,21 @@ void SupatermObserveMissionControl(int windowNumber, const char *imagePath) {
         } else {
             if (subscribe(spaceChanged, 1327, NULL)) return;
         }
-        windows = [NSMapTable weakToStrongObjectsMapTable];
+        panel = [[SupatermMissionControlView alloc] init];
+        panel.wantsLayer = YES;
+        panel.layer.masksToBounds = YES;
+        panel.layer.cornerCurve = kCACornerCurveContinuous;
+        panel.layer.borderWidth = 1;
+        panel.layer.borderColor = [NSColor colorWithWhite:1 alpha:0.21].CGColor;
     });
-    if (!windows) return;
-    SupatermMissionControlView *overlay = [[SupatermMissionControlView alloc] init];
-    overlay.wantsLayer = YES;
-    overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [windows setObject:overlay forKey:window];
+    if (!panel) return;
+    if (mainWindow != window || !(working || waiting)) [panel removeFromSuperview];
+    mainWindow = window;
+    panel.working = working;
+    panel.waiting = waiting;
+    panel.workingLabel = @(workingLabel);
+    panel.waitingLabel = @(waitingLabel);
+    [panel syncPulse];
+    panel.needsDisplay = YES;
+    if (!timer && (working || waiting)) spaceChanged(0, NULL, 0, NULL);
 }

@@ -26,7 +26,6 @@ import { getDesktopOrigin, getDesktopUrl } from "../electron/ElectronProtocol.ts
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { makeMissionControlObserver } from "../electron/MacMissionControl.ts";
 import {
   MENU_ACTION_CHANNEL,
   TRACKPAD_SCROLL_BEGIN_CHANNEL,
@@ -402,12 +401,6 @@ export const make = Effect.gen(function* () {
   const context = yield* Effect.context<DesktopWindowRuntimeServices>();
   const runFork = Effect.runForkWith(context);
   const runPromise = Effect.runPromiseWith(context);
-  const observeMissionControl = makeMissionControlObserver(environment);
-  const installMissionControl = (window: Electron.BrowserWindow) => {
-    void observeMissionControl(window).catch((cause) => {
-      runFork(logWindowWarning("Mission Control artwork unavailable", { message: String(cause) }));
-    });
-  };
   const mainWindowMutex = yield* Semaphore.make(1);
   const pendingMainReveals = new WeakMap<Electron.BrowserWindow, Effect.Effect<void>>();
   const revealMain = Effect.fn("desktop.window.revealMain")((window: Electron.BrowserWindow) =>
@@ -530,7 +523,6 @@ export const make = Effect.gen(function* () {
     pendingMainReveals.set(window, Effect.void);
     if (environment.platform === "darwin") {
       window.setAutoHideCursor(false);
-      installMissionControl(window);
     }
     let boundsPersistFiber: Fiber.Fiber<void, never> | undefined;
     let pendingBoundsPersistFiber: Fiber.Fiber<void, never> | undefined;
@@ -871,7 +863,6 @@ export const make = Effect.gen(function* () {
       popout.webContents.setZoomLevel(window.webContents.getZoomLevel());
       if (environment.platform === "darwin") {
         syncMacosWindowButtons(popout);
-        installMissionControl(popout);
         // A pop-out opened from a full screen window starts full screen without an enter event.
         if (popout.isFullScreen()) {
           window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, true, frameName);

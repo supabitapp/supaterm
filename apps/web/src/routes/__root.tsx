@@ -30,6 +30,7 @@ import { FirstRunGate } from "../components/onboarding/FirstRunGate";
 import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
+import { MissionControlActivity } from "../components/desktop/MissionControlActivity";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { getCodexMicroBridge } from "../components/codexMicro/codexMicroBridge";
 import { SidePulseCoordinator } from "../components/sidePulse/SidePulseCoordinator";
@@ -204,6 +205,7 @@ function RootRouteBranch() {
           <CodexMicroCoordinator />
         </Suspense>
       )}
+      {window.desktopBridge?.setMissionControlActivity ? <MissionControlActivity /> : null}
       <SidePulseCoordinator />
       {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
       <AppSidebarLayout showSidebar={!isWelcome}>

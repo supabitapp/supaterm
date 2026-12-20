@@ -7,6 +7,7 @@ import {
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
+  MissionControlActivitySchema,
   EDITORS,
   EditorId,
   PickedThemeFileSchema,
@@ -49,6 +50,7 @@ import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import { describeDatabaseUpgrade } from "../../window/DatabaseUpgrade.ts";
 import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as Electron from "electron";
+import { updateMissionControl } from "../../electron/MacMissionControl.ts";
 import { performMacAlignmentHaptic } from "../../electron/MacHaptics.ts";
 import * as MacPermissions from "../../permissions/MacPermissions.ts";
 import * as MacInputMonitoring from "../../permissions/MacInputMonitoring.ts";
@@ -615,6 +617,29 @@ export const performAlignmentHaptic = DesktopIpc.makeIpcMethod({
       try: performMacAlignmentHaptic,
       catch: (cause) => new AlignmentHapticError({ cause }),
     }).pipe(Effect.catch((error) => Effect.logWarning("Could not perform the haptic.", error)));
+  }),
+});
+
+class MissionControlActivityError extends Schema.TaggedError<MissionControlActivityError>()(
+  "MissionControlActivityError",
+  { cause: Schema.Defect() },
+) {}
+
+export const setMissionControlActivity = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.SET_MISSION_CONTROL_ACTIVITY_CHANNEL,
+  payload: Schema.NullOr(MissionControlActivitySchema),
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.setMissionControlActivity")(function* (activity, event) {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    if (environment.platform !== "darwin") return;
+    const main = yield* (yield* ElectronWindow.ElectronWindow).main;
+    if (Option.isNone(main) || main.value.webContents.id !== event?.sender.id) return;
+    yield* Effect.tryPromise({
+      try: () => updateMissionControl(environment, main.value, activity),
+      catch: (cause) => new MissionControlActivityError({ cause }),
+    }).pipe(
+      Effect.catch((cause) => Effect.logWarning("Mission Control activity unavailable", cause)),
+    );
   }),
 });
 
