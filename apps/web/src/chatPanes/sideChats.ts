@@ -1,4 +1,5 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
+import * as Equal from "effect/Equal";
 
 import type { DraftId } from "../draftId";
 import { randomUUID } from "../lib/utils";
@@ -14,6 +15,7 @@ import {
   type PaneEdge,
   type PaneLayout,
   type PaneLayoutSize,
+  paneLayoutFits,
   paneTargetKey,
   replacePaneTarget,
   sideChatPanes,
@@ -203,7 +205,7 @@ function placeSideChat(
   return swapInSideChat(state, parentPaneId, sideChat);
 }
 
-function dropParked(
+export function dropParked(
   parked: ReadonlyArray<ParkedSideChats>,
   key: string,
 ): ReadonlyArray<ParkedSideChats> {
@@ -281,16 +283,40 @@ export function closePaneWithSideChats(
   return closed ? { arrangement: { ...from, layout: closed.layout }, closed } : null;
 }
 
-/** Unties a side chat that became a full thread, whether it is on screen or parked. */
-export function untieSideChat(
+export function restoreClosedLayout(
   state: PaneArrangement,
-  sideChat: ThreadRouteTarget,
-): PaneArrangement {
-  const pane = findPaneByTarget(state.layout, sideChat);
+  previous: PaneLayout,
+  workspace: PaneLayoutSize | null,
+): PaneArrangement | null {
+  if (workspace && !paneLayoutFits(previous, workspace)) return null;
+  const expected = closePaneWithSideChats(
+    { layout: previous, parkedSideChats: [] },
+    previous.focusedPaneId,
+    false,
+  )?.arrangement;
+  if (
+    !expected ||
+    !Equal.equals(expected.layout, focusPane(state.layout, expected.layout.focusedPaneId))
+  )
+    return null;
+  const [parked] = expected.parkedSideChats;
+  if (!parked) return { ...state, layout: previous };
+  const parentKey = paneTargetKey(parked.parent);
+  const current = state.parkedSideChats.find((entry) => paneTargetKey(entry.parent) === parentKey);
+  if (!Equal.equals(current?.sideChats.slice(0, parked.sideChats.length), parked.sideChats))
+    return null;
   return {
-    layout: pane ? unlinkPane(state.layout, pane.id) : state.layout,
-    parkedSideChats: dropParked(state.parkedSideChats, paneTargetKey(sideChat)),
+    layout: previous,
+    parkedSideChats: parked.sideChats.reduce(
+      (entries, target) => dropParked(entries, paneTargetKey(target)),
+      state.parkedSideChats,
+    ),
   };
+}
+
+export function untieSideChat(layout: PaneLayout, sideChat: ThreadRouteTarget): PaneLayout {
+  const pane = findPaneByTarget(layout, sideChat);
+  return pane ? unlinkPane(layout, pane.id) : layout;
 }
 
 /** A draft parked before its first send finished stands for its thread once the draft is gone. */

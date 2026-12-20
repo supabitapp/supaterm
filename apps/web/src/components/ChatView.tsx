@@ -1428,6 +1428,18 @@ export default function ChatView(props: ChatViewProps) {
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
   const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
   const rightPanelOpen = rightPanelState.isOpen;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- dismiss a hidden sheet before a click back into its pane can reopen it over the click target
+  useLayoutEffect(() => {
+    if (
+      paneSplit &&
+      shouldUsePlanSidebarSheet &&
+      rightPanelOpen &&
+      !ownsPaneInput &&
+      activeThreadRef
+    ) {
+      useRightPanelStore.getState().close(activeThreadRef);
+    }
+  }, [paneSplit, shouldUsePlanSidebarSheet, rightPanelOpen, ownsPaneInput, activeThreadRef]);
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the

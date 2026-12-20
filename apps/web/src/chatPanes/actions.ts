@@ -16,14 +16,18 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
  * Opens a thread in a new pane beside the focused one, or focuses it if it is already on screen.
  * False when there is no room, so the caller can open it in place instead.
  */
-export function openThreadBeside(target: ThreadRouteTarget, edge: PaneEdge): boolean {
+export function openThreadBeside(
+  target: ThreadRouteTarget,
+  edge: PaneEdge,
+  beside?: ThreadRouteTarget,
+): boolean {
   const { layout, split } = useChatPaneStore.getState();
   const workspace = workspaceSize();
   if (!layout || !workspace) return false;
+  const paneId = (beside && findPaneByTarget(layout, beside)?.id) ?? layout.focusedPaneId;
   const fits =
-    findPaneByTarget(layout, target) !== null ||
-    canSplitPane(layout, layout.focusedPaneId, edge, workspace);
-  return fits && split(layout.focusedPaneId, edge, target, workspace) !== null;
+    findPaneByTarget(layout, target) !== null || canSplitPane(layout, paneId, edge, workspace);
+  return fits && split(paneId, edge, target, workspace) !== null;
 }
 
 /**
@@ -39,11 +43,15 @@ export function openSideChatBeside(
     parent: { kind: "server", threadRef: pair.parentRef },
     sideChat: pair.sideChat,
   } as const;
-  if (openThreadBeside(target, "right")) {
+  const openingChild = paneTargetKey(target) === paneTargetKey(pair.sideChat);
+  const opened = openingChild
+    ? openThreadBeside(target, "right", tied.parent)
+    : openThreadBeside(target, "left", tied.sideChat);
+  if (opened) {
     store.linkSideChat(tied);
     return true;
   }
-  return paneTargetKey(target) === paneTargetKey(pair.sideChat) && store.swapInSideChat(tied);
+  return openingChild && store.swapInSideChat(tied);
 }
 
 /** A click into a desktop browser never reaches the pane's DOM, so the browser claims its pane. */

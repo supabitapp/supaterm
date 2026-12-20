@@ -172,6 +172,28 @@ describe("side chats", () => {
     expect(targets()).toEqual([thread("a"), thread("t"), thread("u")]);
   });
 
+  it("stay closed after being brought back from the parent's side chat list", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    store().swapInSideChat({ parent: thread("a"), sideChat: thread("t") });
+    store().close(paneOf("t"));
+    openSideChat("a", thread("s"));
+    store().close(paneOf("s"));
+    store().reconcileRoute(thread("x"), roomy);
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a")]);
+  });
+
+  it("keep swapped-out chats closed after closing all other panes", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    store().swapInSideChat({ parent: thread("a"), sideChat: thread("t") });
+    store().closeOthers(paneOf("a"));
+    store().reconcileRoute(thread("x"), roomy);
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a")]);
+  });
+
   it("do not take the place of an unsent side chat, which nothing lists once put away", () => {
     const snug = { width: 1200, height: 900 };
     const draft = { kind: "draft" as const, draftId: DraftId.make("draft-s") };
@@ -248,6 +270,26 @@ describe("side chats", () => {
     store().close(paneOf("b"));
     store().close(paneOf("a"));
     expect(targets()).toEqual([thread("s")]);
+    store().reopenClosed(roomy);
+    store().reconcileRoute(thread("x"), roomy);
+    expect(targets()).toEqual([thread("x")]);
+  });
+
+  it("restore a side chat above its neighbour when reopening its parent", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    store().split(paneOf("s"), "bottom", thread("b"), roomy);
+    store().close(paneOf("a"));
+    expect(targets()).toEqual([thread("b")]);
+    store().reopenClosed(roomy);
+    expect(
+      orderedPanes(layout()).map(({ column, row, rowSpan }) => [column, row, rowSpan]),
+    ).toEqual([
+      [0, 0, 2],
+      [1, 0, 1],
+      [1, 1, 1],
+    ]);
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("b")]);
   });
 
   it("stay on screen when their parent's pane closes because the thread is gone", () => {

@@ -35,9 +35,11 @@ import {
 import {
   closePaneWithSideChats,
   type DraftThread,
+  dropParked,
   openBeside,
   type ParkedSideChats,
   promoteParkedDraft,
+  restoreClosedLayout,
   retargetPane,
   showInPane,
   showParkedSideChat,
@@ -86,6 +88,7 @@ const ClosedPaneRecordSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("pane"),
     target: PaneTargetSchema,
+    previous: Schema.optionalKey(PaneLayoutSchema),
     besidePaneId: Schema.String,
     edge: Schema.Literals(["left", "right", "top", "bottom"]),
     /** The parent thread of a side chat's pane, to tie it again when it reopens. */
@@ -347,7 +350,10 @@ export const useChatPaneStore = create<ChatPaneState>()(
           const sideChatPane = findPaneByTarget(state.layout, sideChat);
           if (!parentPane || !sideChatPane) return state;
           const layout = linkSideChatPane(state.layout, sideChatPane.id, parentPane.id);
-          return layout === state.layout ? state : { layout };
+          return {
+            layout,
+            parkedSideChats: dropParked(state.parkedSideChats, paneTargetKey(sideChat)),
+          };
         }),
       swapInSideChat: ({ parent, sideChat }) => {
         const { layout, parkedSideChats } = get();
@@ -372,14 +378,18 @@ export const useChatPaneStore = create<ChatPaneState>()(
           if (!state.layout) return state;
           const key = paneTargetKey(sideChat);
           return {
-            ...untieSideChat(
-              { layout: state.layout, parkedSideChats: state.parkedSideChats },
-              sideChat,
-            ),
+            layout: untieSideChat(state.layout, sideChat),
+            parkedSideChats: dropParked(state.parkedSideChats, key),
             closed: state.closed.map((record) => {
-              if (record.kind !== "pane" || paneTargetKey(record.target) !== key) return record;
-              const { sideChatOf: _sideChatOf, ...untied } = record;
-              return untied;
+              if (record.kind === "layout") {
+                return { ...record, layout: untieSideChat(record.layout, sideChat) };
+              }
+              const { previous, sideChatOf, ...rest } = record;
+              return {
+                ...rest,
+                ...(sideChatOf && paneTargetKey(record.target) !== key ? { sideChatOf } : {}),
+                ...(previous ? { previous: untieSideChat(previous, sideChat) } : {}),
+              };
             }),
           };
         }),
@@ -434,6 +444,7 @@ export const useChatPaneStore = create<ChatPaneState>()(
               : remember(closed, {
                   kind: "pane",
                   target: cell.target,
+                  previous: focusPane(layout, paneId),
                   besidePaneId: result.closed.reopenBeside.paneId,
                   edge: result.closed.reopenBeside.edge,
                   ...(parent ? { sideChatOf: parent.target } : {}),
@@ -444,11 +455,18 @@ export const useChatPaneStore = create<ChatPaneState>()(
         return true;
       },
       closeOthers: (paneId) => {
-        const { layout, closed } = get();
-        if (!layout || layout.cells.length < 2 || !findPane(layout, paneId)) return;
+        const { layout, closed, parkedSideChats } = get();
+        const kept = layout && findPane(layout, paneId);
+        if (!layout || layout.cells.length < 2 || !kept) return;
+        const key = paneTargetKey(kept.target);
         set({
           layout: closeOtherPanes(layout, paneId),
-          closed: remember(closed, { kind: "layout", layout, closedAt: Date.now() }),
+          parkedSideChats: parkedSideChats.filter((entry) => paneTargetKey(entry.parent) !== key),
+          closed: remember(closed, {
+            kind: "layout",
+            layout: focusPane(layout, paneId),
+            closedAt: Date.now(),
+          }),
           historyMode: "replace",
         });
       },
@@ -493,9 +511,14 @@ export const useChatPaneStore = create<ChatPaneState>()(
           set({ layout: focusPane(layout, existing.id), closed: rest, historyMode: "push" });
           return true;
         }
+        const from = { layout, parkedSideChats };
+        const restored = record.previous && restoreClosedLayout(from, record.previous, workspace);
+        if (restored) {
+          set({ ...restored, closed: rest, historyMode: "push" });
+          return true;
+        }
         const beside = findPane(layout, record.besidePaneId)?.id ?? layout.focusedPaneId;
         const reopenedId = randomUUID();
-        const from = { layout, parkedSideChats };
         const opened = openBeside(from, beside, record.edge, record.target, reopenedId, workspace);
         const parentPane = record.sideChatOf ? findPaneByTarget(layout, record.sideChatOf) : null;
         const reopened = opened
@@ -522,8 +545,10 @@ export const useChatPaneStore = create<ChatPaneState>()(
         return {
           ...current,
           layout,
-          closed: decoded.closed.filter(
-            (record) => record.kind === "pane" || isValidPaneLayout(record.layout),
+          closed: decoded.closed.filter((record) =>
+            record.kind === "pane"
+              ? !record.previous || isValidPaneLayout(record.previous)
+              : isValidPaneLayout(record.layout),
           ),
           parkedSideChats: decoded.parkedSideChats ?? [],
         };
