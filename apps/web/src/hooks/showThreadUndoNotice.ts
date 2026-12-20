@@ -15,9 +15,13 @@ import { type MessageResolver } from "../i18n/messages";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { msg, part, plural, type Msg, getMessages, mSource } from "gt-react";
 
+type UndoResult =
+  | AtomCommandResult<unknown, unknown>
+  | { readonly _tag: "Refused"; readonly message: string };
+
 type UndoOptions = {
   action: "Done" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
-  undo: () => Promise<AtomCommandResult<unknown, unknown> | undefined>;
+  undo: () => Promise<UndoResult | undefined>;
   failureTitle: string;
   claim: ReturnType<typeof ThreadUndo.begin>;
   commit?: () => void;
@@ -101,6 +105,19 @@ let expiry: ReturnType<typeof setTimeout> | undefined;
 // another key or edits text. After that, mod+z is the field's own undo again.
 let shortcutClaimed = false;
 
+function scheduleExpiry() {
+  clearTimeout(expiry);
+  expiry = setTimeout(() => {
+    const expired = liveUndos;
+    liveUndos = [];
+    for (const { claim, commit } of expired) {
+      claim.finish();
+      commit?.();
+    }
+    refreshNotice();
+  }, 5_000);
+}
+
 function refreshNotice() {
   const stale = liveUndos.filter(({ claim }) => !claim.isCurrent());
   liveUndos = liveUndos.filter((entry) => !stale.includes(entry));
@@ -122,13 +139,15 @@ function refreshNotice() {
     count: group.length,
     undo: async () => {
       const current = group.filter((entry) => liveUndos.includes(entry) && entry.claim.isCurrent());
+      if (current.length === 0) return;
+      // Remove before awaiting to prevent repeated actions restoring a group twice.
       liveUndos = liveUndos.filter((entry) => !group.includes(entry));
-      // Claim before awaiting to prevent repeated actions restoring a group twice.
-      for (const entry of current) entry.claim.finish();
       refreshNotice();
       let undone = 0;
+      const refused: UndoOptions[] = [];
       await Promise.all(
-        current.map(async ({ undo, failureTitle }) => {
+        current.map(async (entry) => {
+          const { claim, undo, failureTitle } = entry;
           const reportFailure = async (error: unknown) => {
             const m = await getMessages();
             toastManager.add(
@@ -141,15 +160,42 @@ function refreshNotice() {
           };
           try {
             const result = await undo();
+            if (result?._tag === "Refused") {
+              await reportFailure(new Error(result.message));
+              if (claim.isCurrent()) {
+                refused.push(entry);
+              } else {
+                entry.commit?.();
+              }
+              return;
+            }
+            claim.finish();
             if (result?._tag === "Success") undone++;
             else if (result !== undefined && !isAtomCommandInterrupted(result)) {
               await reportFailure(squashAtomCommandFailure(result));
             }
           } catch (error) {
+            claim.finish();
             await reportFailure(error);
           }
         }),
       );
+      if (refused.length > 0) {
+        const stillCurrent: UndoOptions[] = [];
+        for (const entry of refused) {
+          if (entry.claim.isCurrent()) {
+            stillCurrent.push(entry);
+          } else {
+            entry.commit?.();
+          }
+        }
+        if (stillCurrent.length > 0) {
+          stillCurrent.reverse();
+          liveUndos.push(...stillCurrent);
+          refreshNotice();
+          scheduleExpiry();
+        }
+      }
       // Failures already raise a toast, so only what was actually restored is spoken.
       if (undone > 0) {
         announce((await getMessages())(UNDONE[latest.action]({ count: undone })));
@@ -183,14 +229,5 @@ export function showThreadUndoNotice(options: UndoOptions) {
   liveUndos.push(options);
   shortcutClaimed = true;
   refreshNotice();
-  clearTimeout(expiry);
-  expiry = setTimeout(() => {
-    const expired = liveUndos;
-    liveUndos = [];
-    for (const { claim, commit } of expired) {
-      claim.finish();
-      commit?.();
-    }
-    refreshNotice();
-  }, 5_000);
+  scheduleExpiry();
 }

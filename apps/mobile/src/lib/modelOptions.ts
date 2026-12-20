@@ -1,6 +1,7 @@
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 
@@ -39,6 +40,7 @@ export type ModelOption = {
     readonly displayName: string;
     readonly accentColor?: string;
     readonly showBadge: boolean;
+    readonly initials: string;
   };
   readonly isDefault: boolean;
   readonly isLegacy: boolean;
@@ -406,6 +408,8 @@ function computeModelOptions(
         : undefined;
   };
   const badgeEntries = (config?.providers ?? []).map((provider) => ({
+    instanceId: provider.instanceId,
+    displayName: resolveProviderInstanceDisplayName(provider),
     driverKind: provider.driver,
     enabled: provider.enabled,
     acpRegistryAgentId: registryAgentId(provider.instanceId),
@@ -418,22 +422,22 @@ function computeModelOptions(
     const accentColor = normalizeProviderAccentColor(
       snapshot?.accentColor ?? instance?.accentColor,
     );
-    return {
+    const entry = {
+      instanceId,
       displayName: resolveProviderInstanceDisplayName({
         instanceId,
         driver,
         displayName: snapshot?.displayName ?? instance?.displayName,
       }),
+      driverKind: driver,
+      acpRegistryAgentId: registryAgentId(instanceId),
+      enabled: snapshot?.enabled ?? instance?.enabled ?? false,
+    };
+    return {
+      displayName: entry.displayName,
       ...(accentColor ? { accentColor } : {}),
-      showBadge: shouldShowInstanceBadge(
-        {
-          driverKind: driver,
-          accentColor,
-          acpRegistryAgentId: registryAgentId(instanceId),
-          enabled: snapshot?.enabled ?? instance?.enabled ?? false,
-        },
-        badgeEntries,
-      ),
+      showBadge: shouldShowInstanceBadge({ ...entry, accentColor }, badgeEntries),
+      initials: resolveProviderInstanceInitials(entry, badgeEntries),
     };
   };
 
@@ -449,7 +453,7 @@ function computeModelOptions(
       continue;
     }
 
-    const providerLabel = providerDisplayLabel(provider);
+    const providerLabel = resolveProviderInstanceDisplayName(provider);
     const providerBadge = providerBadgeFor(provider.instanceId);
     const updateRequired = provider.updateRequiredModels?.length
       ? {
@@ -525,11 +529,14 @@ function computeModelOptions(
       const instanceConfig = config?.settings?.providerInstances[fallbackModelSelection.instanceId];
       const providerDriver =
         provider?.driver ?? instanceConfig?.driver ?? fallbackModelSelection.instanceId;
-      const providerLabel = providerDisplayLabel({
-        driver: providerDriver,
-        displayName: provider?.displayName ?? instanceConfig?.displayName,
-        instanceId: fallbackModelSelection.instanceId,
-      });
+      const providerBadge = providerBadgeFor(fallbackModelSelection.instanceId);
+      const providerLabel =
+        providerBadge?.displayName ??
+        providerDisplayLabel({
+          driver: providerDriver,
+          displayName: provider?.displayName ?? instanceConfig?.displayName,
+          instanceId: fallbackModelSelection.instanceId,
+        });
       const shortName = model
         ? resolveModelShortName(model, isProviderDriverKind(providerDriver) ? providerDriver : null)
         : undefined;
@@ -542,7 +549,7 @@ function computeModelOptions(
         providerKey: fallbackModelSelection.instanceId,
         providerLabel,
         providerDriver,
-        providerBadge: providerBadgeFor(fallbackModelSelection.instanceId),
+        providerBadge,
         isDefault: false,
         isLegacy: model?.isLegacy === true,
         ...(isModelSelectionUnavailable(config, fallbackModelSelection, projectId) ||

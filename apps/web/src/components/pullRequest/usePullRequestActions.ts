@@ -41,7 +41,8 @@ import {
   mergeHeadPin,
   readableFailure,
 } from "./pullRequestDetail.logic";
-import { pullRequestEntryKey, type EnvironmentPullRequestEntry } from "./pullRequestList.logic";
+import { pullRequestEntryKey } from "./pullRequestList.logic";
+import type { EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { msg, plural, select, part, useMessages } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";

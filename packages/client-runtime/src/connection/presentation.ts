@@ -1,6 +1,7 @@
 import type { EnvironmentId, ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts";
 import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Option from "effect/Option";
 
@@ -17,6 +18,7 @@ import {
   connectionRouteLabelText,
   connectionRoutes,
   routeHttpBaseUrl,
+  ENCRYPTED_RELAY_LABEL,
 } from "./routes.ts";
 import { connectionRouteLatencyLabel, type ConnectionRouteLatency } from "./routeLatency.ts";
 import { msg, mSource } from "gt-i18n";
@@ -223,9 +225,8 @@ export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): stri
   }
 }
 
-export function connectionAddressLabel(url: string, resolve: M = mSource): string {
-  const name = relayName(url);
-  return name === null ? url : resolve(msg`Relay · ${{ name }}`);
+export function connectionAddressLabel(url: string): string {
+  return isRelayAddress(url) ? ENCRYPTED_RELAY_LABEL : url;
 }
 
 export function distinctRelayLabels(entries: Iterable<ConnectionCatalogEntry>) {

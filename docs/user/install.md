@@ -37,7 +37,7 @@ If `supaterm` reports a server is already running, connect with `supaterm pair` 
 
 ### Intel Macs
 
-There is no standalone `supaterm` command for Intel Macs. Use the Intel build of the desktop app, or build a server from source with the [development runbook](https://github.com/supabitapp/supaterm/blob/main/docs/operations/development.md#first-checkout) tools:
+There is no standalone `supaterm` command for Intel Macs. Use the Intel build of the desktop app, or build a server from source with the [development runbook](https://github.com/supabitapp/supaterm/blob/main/docs/operations/00_development.md#first-checkout) tools:
 
 ```bash
 git clone https://github.com/supabitapp/supaterm
@@ -62,7 +62,7 @@ The desktop app bundles `supaterm` and sets it up on first launch, keeping any `
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Connections → Network & server** to run agents and projects inside WSL (install provider CLIs inside that distro). Supaterm manages its own server runtime inside WSL automatically; the first launch after an app update can take longer.
+Select a WSL distro in **Settings → Sharing & access → Network & server** to run agents and projects inside WSL (install provider CLIs inside that distro). Supaterm manages its server runtime inside WSL. The first launch after an app update can take longer. With **WSL only** on, the `supaterm` command installs in that distro and uses the same server and data as the desktop app.
 
 ## Mobile app
 

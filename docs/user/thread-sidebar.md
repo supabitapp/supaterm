@@ -2,6 +2,12 @@
 
 Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so Supaterm blocks branch switches while one is running.
 
+## Filter the thread list
+
+On web and desktop, open **Thread list options → Environment** and uncheck the environments you want to hide. Their threads and drafts disappear from the sidebar. Check **All environments** to show them again.
+
+The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
+
 ## Start a thread
 
 - **Web and desktop**: **New thread** starts in the current project, or in the one project the sidebar is filtered to. With no current project, it opens **New thread in...** so you can pick one.
@@ -14,7 +20,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 - Deleting a scratch thread leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your Supaterm data directory itself is inside a Git repo).
-- Choose **Turn into project** from the thread menu to promote the folder into a real project in place, then **Initialize Git** if needed.
+- Choose **Turn into project** from the thread menu to make the folder a project in place. To start a repository, choose **Initialize Git** in [Git actions](./source-control.md#show-git-actions).
 
 ### Start in the background and multi-model runs
 
@@ -49,7 +55,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. **Thread list options** also filters the list to one environment or project.
+Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. Use **Thread list options** to show threads from one or more environments or projects.
 
 ### Working threads
 
@@ -104,6 +110,8 @@ The server automatically links the open PR for each thread's branch, even while 
 
 Merging or closing a PR can mark the thread Done if you opened it there, checked it out there, or linked it yourself. This also applies to other PRs in the same stack. If the agent links an unrelated PR, you can track its status without its merge or closure marking the thread Done. While any linked PR is open, merging or closing another PR cannot mark the thread Done.
 
+An agent can also designate a PR for review when it launches a dedicated thread. That PR can mark the review thread Done even in a separate worktree. A fork keeps the PR link but loses the review designation. Asking for a review in an existing thread or having the agent link a PR for context doesn’t give it that designation.
+
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, and project. Threads whose messages contain your words appear under **In messages** and open at the match (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
@@ -115,10 +123,10 @@ Pin messages you want to return to, such as an agreed plan. On web and desktop, 
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
+- **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). If the provider refuses a scheduled resume without giving a new reset time, Supaterm retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
 - **Subagents**: Expand the work duration to follow delegated work. On mobile, tap the agent count to open **Agents**. Stopping a parent thread also stops its delegated subagents. See [Subagents and delegation](./subagents.md).
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (not on Windows).
-- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show, hide, or reorder rows. Turn on **Agent tasks** to see the agent's current step.
+- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show, hide, or reorder rows. [Git actions](./source-control.md#show-git-actions) is hidden by default on web and desktop. Turn on **Agent tasks** to see the agent's current step.
 
 ## Hide tagged threads while recording
 
@@ -152,5 +160,6 @@ Ask a quick side question about a thread without adding to its history. A side c
 - **Ask about a passage** (web/desktop): Select text in an assistant message and choose **Ask in side chat**. A new side chat opens with the selection quoted in its composer; nothing is sent until you send it.
 - **Find later**: Listed above the thread's composer, and under **Side chats** in thread details on web and desktop. Side chats are hidden from the sidebar and search.
 - **Bring results back**: Choose **Bring back** in the side chat to pass its context to the thread's next message; it's available once the side chat has a finished reply and the thread is idle. To link it instead, choose **Add to chat** (web/desktop) or `@`-mention its title in the thread's composer (not readable by external OpenCode servers).
-- **Promote** makes a side chat a full thread that shows in the sidebar and can be forked.
+- **Promote** makes a side chat a full thread that shows in the sidebar.
+- Side chats stay in their original project. To continue in another project, fork the side chat, then move the new thread. Use `/fork` for the latest completed reply or **Fork from this response** for an earlier one. On web and desktop, **Context from** links back to the thread that supplied the side chat's context.
 - **Lifecycle**: Side chats stay until you delete or promote them. Deleting or archiving the thread deletes or archives its side chats.

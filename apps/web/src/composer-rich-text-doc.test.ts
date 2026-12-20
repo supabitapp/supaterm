@@ -6,7 +6,10 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { collapseExpandedComposerCursor, pastedPathQueryLength } from "./composer-logic";
 
-import { buildDocJson, buildTiptapContent } from "./composer-rich-text-doc";
+import {
+  buildDocJson,
+  buildTiptapContent,
+} from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   caretTakesMarksBefore,
   flatToMarkdown,
@@ -17,7 +20,7 @@ import {
   serializeSelection,
   skillChipReplacements,
   stepCaretAcrossStyledEdge,
-} from "./composer-rich-text-map";
+} from "@supaterm/client-runtime/composer-editor/rich-text-map";
 import {
   ComposerBlockExtensions,
   ComposerCodeBlockExtension,
@@ -179,6 +182,21 @@ describe("literal editor answers", () => {
 });
 
 describe("composer rich text document model", () => {
+  it("rebases reused marked runs and chips when editing preceding text", () => {
+    const source = "First line\n> **review** $check and *iterative* notes\n\nNext line";
+    const docFrom = (value: string) =>
+      ProseMirrorNode.fromJSON(
+        schema,
+        buildDocJson(value, (name) => ({ label: name, description: null })),
+      );
+    const doc = docFrom(source);
+    serializeEditorDoc(doc);
+    const editor = EditorState.create({ schema, doc });
+    const changed = editor.apply(editor.tr.insertText("Extra ", 1)).doc;
+    expect(changed.child(1)).toBe(doc.child(1));
+    expect(serializeEditorDoc(changed)).toEqual(serializeEditorDoc(docFrom("Extra " + source)));
+  });
+
   it("rebuilds every skill chip when one sits inside italic or strikethrough", () => {
     for (const value of [
       "Plain $review ok, italic *$review is new*, strike $review end",
@@ -832,6 +850,25 @@ describe("inline code entry", () => {
       expect(marked(editor, "bold")).toEqual([]);
     },
   );
+
+  it.each(["re: *.ts and *.tsx x", "2 * 3 * 4", "**kwargs and **opts", "x ~~ y ~~ z", "*a *b"])(
+    "keeps typed delimiters beside spaces literal in %j",
+    (input) => {
+      const editor = editorFor();
+      type(editor, input);
+      expect(serializeEditorDoc(editor.state.doc).value).toBe(input);
+    },
+  );
+
+  it.each([
+    ["a *b* c", "italic", "b"],
+    ["**two words**", "bold", "two words"],
+    ["~~gone~~", "strike", "gone"],
+  ])("still formats typed %j", (input, mark, text) => {
+    const editor = editorFor();
+    type(editor, input);
+    expect(marked(editor, mark)).toEqual([text]);
+  });
 });
 
 describe("surroundSelectionWithMark", () => {

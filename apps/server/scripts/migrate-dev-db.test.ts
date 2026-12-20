@@ -133,8 +133,8 @@ const createFixtureSource = Effect.fn("createMigrateDevDbFixtureSource")(functio
       ] as const;
       for (const [threadId, projectId, runStatus, payload, updatedAt] of threads) {
         yield* sql`INSERT INTO orchestration_v2_projection_threads
-          (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json)
-          VALUES (${threadId}, ${projectId}, ${threadId}, 'codex', 'full-access', 'default', '2026-08-01', ${updatedAt}, ${payload})`;
+          (thread_id, project_id, title, default_provider, runtime_mode, created_at, updated_at, payload_json)
+          VALUES (${threadId}, ${projectId}, ${threadId}, 'codex', 'full-access', '2026-08-01', ${updatedAt}, ${payload})`;
         yield* sql`INSERT INTO orchestration_v2_projection_runs
           (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
           VALUES (${`run-${threadId}`}, ${threadId}, 1, 'codex', ${runStatus}, '2026-08-01', '{}')`;
@@ -162,10 +162,10 @@ const createFixtureSource = Effect.fn("createMigrateDevDbFixtureSource")(functio
         ('message-archived', 'archived-thread', NULL, NULL, 'user', 0, '2026-08-01', '2026-08-01', '{"text":"needle archived"}')`;
       yield* sql`INSERT INTO scheduled_tasks
         (task_id, title, prompt, enabled, schedule_json, project_id, workspace_strategy_json,
-          model_selection_json, runtime_mode, interaction_mode, created_by, creation_source,
+          model_selection_json, runtime_mode, created_by, creation_source,
           created_at, updated_at, last_run_status, run_count)
         VALUES ('task-1', 'Nightly', 'Run it', 1, '{}', 'project-kept', '{}', '{}',
-          'full-access', 'default', 'user', 'user', '2026-08-01', '2026-08-01', 'never', 0)`;
+          'full-access', 'user', 'user', '2026-08-01', '2026-08-01', 'never', 0)`;
       yield* sql`INSERT INTO auth_sessions (session_id, subject, scopes, method, issued_at, expires_at)
         VALUES ('session-1', 'user', '[]', 'pairing', '2026-08-01', '2027-08-01')`;
     }),
@@ -329,6 +329,12 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
           yield* sql`CREATE TABLE projection_threads (thread_id TEXT PRIMARY KEY)`;
           yield* sql`INSERT INTO projection_threads (thread_id) VALUES ('stopped-thread')`;
           yield* sql`ALTER TABLE projection_projects ADD COLUMN retired_column TEXT`;
+          yield* sql`INSERT INTO orchestration_v2_projection_turn_items
+            (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
+            VALUES ('old-plan', 'stopped-thread', NULL, 1, 'proposed_plan', 'completed',
+              '2026-08-01', '{"markdown":"Plan to publish"}'),
+              ('run-item', 'stopped-thread', 'run-stopped-thread', 2, 'user_message', 'completed',
+              '2026-08-01', '{}')`;
         }),
       );
 
@@ -345,6 +351,30 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
             SELECT migration_id, name FROM effect_sql_migrations`;
           const retired = yield* sql<{ name: string }>`
             SELECT name FROM sqlite_master WHERE name = 'projection_threads'`;
+          assert.deepEqual(
+            yield* sql`SELECT message_id FROM orchestration_v2_message_search AS search
+              JOIN orchestration_v2_projection_messages AS message ON message.rowid = search.rowid
+              WHERE orchestration_v2_message_search MATCH '"Plan to publish"'`,
+            [{ message_id: "old-plan" }],
+          );
+          assert.deepEqual(
+            yield* sql`SELECT item_count FROM orchestration_v2_projection_turn_item_ordinal_buckets
+              WHERE thread_id = 'stopped-thread' AND level = 1`,
+            [{ item_count: 2 }],
+          );
+          assert.deepEqual(
+            yield* sql`SELECT run_key, item_count FROM orchestration_v2_projection_turn_item_counts
+              WHERE thread_id = 'stopped-thread' ORDER BY run_key`,
+            [
+              { run_key: "", item_count: 1 },
+              { run_key: "run-stopped-thread", item_count: 1 },
+            ],
+          );
+          assert.deepEqual(
+            yield* sql`SELECT item_count FROM orchestration_v2_projection_thread_item_counts
+              WHERE thread_id = 'stopped-thread'`,
+            [{ item_count: 2 }],
+          );
           const threads = yield* sql<{ thread_id: string }>`
             SELECT thread_id FROM orchestration_v2_projection_threads ORDER BY thread_id`;
           return { history, retired, threads };

@@ -114,6 +114,7 @@ const runtimeRequest = (
   kind: OrchestrationV2RuntimeRequest["kind"],
   responseCapability: OrchestrationV2RuntimeRequest["responseCapability"],
   createdAt: DateTime.Utc,
+  expiry?: Pick<OrchestrationV2RuntimeRequest, "questionExpiry" | "autoDismissPaused">,
 ): ProviderAdapter.ProviderAdapterEvent => ({
   type: "runtime_request.updated",
   driver: turn.driver,
@@ -126,6 +127,7 @@ const runtimeRequest = (
     kind,
     status: "pending",
     responseCapability,
+    ...expiry,
     createdAt,
     resolvedAt: null,
   },
@@ -174,6 +176,23 @@ export const ProviderEvents = {
       Effect.succeed({
         events: [providerTurn(turn, "running", null, usedTokens)],
         ingested: providerTurnIs(turn, "running"),
+      }),
+    ),
+
+  /** Running snapshots of one turn whose usage climbs from `from`, against a known compaction point. */
+  usageTicks: (threadId: ThreadId, from: number, count: number, autoCompactThreshold: number) =>
+    builder(threadId, `${count} usage ticks from ${from}`, (turn) =>
+      Effect.succeed({
+        events: Array.from({ length: count }, (_, tick) => {
+          const event = providerTurn(turn, "running", null, from + tick);
+          return {
+            ...event,
+            providerTurn: {
+              ...event.providerTurn,
+              tokenUsage: { ...event.providerTurn.tokenUsage!, autoCompactThreshold },
+            },
+          };
+        }),
       }),
     ),
 
@@ -317,7 +336,11 @@ export const ProviderEvents = {
 
   userInputRequest: (
     threadId: ThreadId,
-    input: { readonly id: string; readonly responseMode?: "live" | "message" },
+    input: {
+      readonly id: string;
+      readonly responseMode?: "live" | "message";
+      readonly expiry?: Pick<OrchestrationV2RuntimeRequest, "questionExpiry" | "autoDismissPaused">;
+    },
   ) =>
     builder(
       threadId,
@@ -335,7 +358,7 @@ export const ProviderEvents = {
         const itemId = TurnItemId.make(`item:${input.id}`);
         return {
           events: [
-            runtimeRequest(turn, requestId, "user_input", { type: "message" }, now),
+            runtimeRequest(turn, requestId, "user_input", { type: "message" }, now, input.expiry),
             {
               type: "turn_item.updated",
               driver: turn.driver,
@@ -368,19 +391,16 @@ export const ProviderEvents = {
 
   plan: (
     threadId: ThreadId,
-    input:
-      | { readonly id: string; readonly kind: "proposed_plan"; readonly markdown: string }
-      | {
-          readonly id: string;
-          readonly kind: "todo_list";
-          readonly steps: ReadonlyArray<{
-            readonly id: string;
-            readonly text: string;
-            readonly status: "pending" | "running" | "completed";
-          }>;
-        },
+    input: {
+      readonly id: string;
+      readonly steps: ReadonlyArray<{
+        readonly id: string;
+        readonly text: string;
+        readonly status: "pending" | "running" | "completed";
+      }>;
+    },
   ) =>
-    builder(threadId, `plan ${input.id} (${input.kind})`, (turn) => {
+    builder(threadId, `plan ${input.id}`, (turn) => {
       const planId = PlanId.make(input.id);
       const scope = {
         id: planId,
@@ -394,10 +414,7 @@ export const ProviderEvents = {
           {
             type: "plan.updated",
             driver: turn.driver,
-            plan:
-              input.kind === "proposed_plan"
-                ? { ...scope, kind: "proposed_plan", markdown: input.markdown }
-                : { ...scope, kind: "todo_list", steps: [...input.steps] },
+            plan: { ...scope, kind: "todo_list", steps: [...input.steps] },
           },
         ],
         ingested: (event) =>
@@ -949,7 +966,10 @@ export const ProviderEvents = {
 
   steerUpdated: (
     threadId: ThreadId,
-    input: { readonly status: "pending" | "completed"; readonly atPromptStart?: true },
+    input: {
+      readonly status: "pending" | "completed" | "cancelled";
+      readonly atPromptStart?: true;
+    },
   ) =>
     builder(
       threadId,

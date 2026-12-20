@@ -17,9 +17,9 @@ import {
   type LinkIntermediary,
   linkIntermediaries,
   linkThroughRoutes,
+  peerLinkListState,
   type LinkPairingRoute,
 } from "@supaterm/client-runtime/state/peerLinks";
-import { sessionDeniesScope } from "@supaterm/client-runtime/state/session";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -292,17 +292,10 @@ export function usePeerLinkLists() {
   );
   const results = new Map(ids.map((id, index) => [id, lists[index]]));
   const outgoing = (id: EnvironmentId, index: number) => {
-    const session = sessions[index]!;
-    if (sessionDeniesScope(session, AuthAccessReadScope)) return { state: "unknown" } as const;
-    const list = session._tag === "Failure" ? session : results.get(id);
-    if (list?._tag === "Success") return { state: "loaded", links: list.value.links } as const;
-    if (list?._tag === "Failure") {
-      return {
-        state: "error",
-        message: formatEnvironmentQueryError(list.cause, messages),
-      } as const;
-    }
-    return { state: "loading" } as const;
+    const list = peerLinkListState(sessions[index]!, results.get(id));
+    return list.state === "error"
+      ? ({ state: "error", message: formatEnvironmentQueryError(list.cause, messages) } as const)
+      : list;
   };
   const listByHost = new Map(hostIds.map((id, index) => [id, outgoing(id, index)]));
   return { hosts, listByHost };

@@ -1046,7 +1046,6 @@ export function NewTaskDraftScreen(props: {
     threadId: ThreadId.make(flow.editingPendingTask?.threadId ?? creationMetadata.threadId),
     modelSelection: flow.selectedModel,
     runtimeMode: flow.runtimeMode,
-    interactionMode: "default",
     branch: flow.selectedBranchName,
     worktreePath: flow.selectedWorktreePath,
     createdAt: creationMetadata.createdAt,

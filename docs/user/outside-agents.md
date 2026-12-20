@@ -4,9 +4,9 @@ Connect agents that Supaterm did not start, such as Claude Code or Codex in your
 
 ## Quick setup
 
-In **Settings → Connections → Network & server**, choose **Use in another app (MCP)**, pick what the app may do, and choose **Get code**. Add the MCP URL to the app and enter the code on the sign-in page it opens.
+In **Settings → Sharing & access → Network & server**, choose **Use in another app (MCP)**, pick what the app may do, and choose **Get code**. Add the MCP URL to the app and enter the code on the sign-in page it opens.
 
-- **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Connections → Network & server** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Connections** and choose **Copy MCP URL**.
+- **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Sharing & access → Network & server** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Environments** and choose **Copy MCP URL**. On a headless host, run `supaterm mcp url` to print the running server's MCP URL.
 - **Agents on your own computers** can use `localhost` on the host or any `https` address, such as [Tailscale HTTPS](./remote-access.md#tailscale-https). Sign-in only completes over `https` or `localhost`; a plain-`http` LAN or Tailscale address lets an agent find the environment but not sign in.
 - **Hosted agents** such as ChatGPT must reach the environment from the internet, through an HTTPS address exposed by your host or a reverse proxy.
 - To reach your other machines through the same connection, [link them](./remote-access.md#link-another-environment). A call forwarded over a link keeps the lower of the app's level and the link's.
@@ -27,17 +27,18 @@ In **Settings → Connections → Network & server**, choose **Use in another ap
 
 ## Approve access and permissions
 
-The first time an outside agent connects, it opens a sign-in page on the environment that names the agent and where its access goes. Only approve a sign-in you just started. Approve with a code from **Use in another app (MCP)**, a pairing code from **Settings → Connections** or `supaterm auth pairing create`, or a browser already signed in with permission to manage access.
+The first time an outside agent connects, it opens a sign-in page on the environment that names the agent and where its access goes. Only approve a sign-in you just started. Approve with a code from **Use in another app (MCP)**, a pairing code from **Settings → Sharing & access** or `supaterm auth pairing create`, or a browser already signed in with permission to manage access.
 
 - **Read only** (default): read projects, threads, providers, and models.
 - **Supervised** through **Full access**: also start, message, and stop threads in every project, never with more permissions than the mode you chose. Provider modes that skip approvals need **Full access**.
-- Sign-ins last 30 days. Revoke one anytime in **Settings → Connections → Authorized clients**.
+- Sign-ins last 30 days. Revoke one anytime in **Settings → Sharing & access → Authorized clients**.
 
 ## Available tools and limits
 
 Tools that act as a running Supaterm thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `supaterm_worktree_handoff`) only work for agents running inside Supaterm.
 
 - Use `supaterm_thread_launch` with `supaterm_thread_wait` or `supaterm_thread_read` to run and follow work.
+- If a launch reply is lost, call `supaterm_thread_list` from the same session with the original `clientRequestId`, project and environment. Use `allProjects: true` for Scratch. An empty list can mean the launch is still in flight. Retrying `supaterm_thread_launch` can start work if the first request never arrived.
 - Pass `projectId` or `threadId` explicitly, or `allProjects: true` on `supaterm_thread_list`.
 - **MCP Events (`io.modelcontextprotocol/events`)**: bots can poll or stream turn completions, questions, approvals, and pull request watch updates, or subscribe with a public HTTPS webhook renewed within an hour. The environment buffers the latest 1,000 milestones in memory; after a restart or expired cursor, reread the threads you follow. For a receiver on your own machine or network, set `SUPATERM_MCP_WEBHOOK_ALLOWED_HOSTS` to its host names or IP addresses on the server.
 

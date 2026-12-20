@@ -764,7 +764,7 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   // mcp.json configures it; retry a failed connection at session_start.
   await ensureStarted().catch(() => undefined);
 
-  const reconcileDiscovery = (ctx: Pick<ExtensionContext, "model">) => {
+  const reconcileDiscovery = (ctx?: Pick<ExtensionContext, "model">) => {
     if (!supportsExposure) return;
     // A disabled or replaced search builtin cannot discover deferred tools.
     const hasToolSearch = hasBuiltinToolSearch();
@@ -778,7 +778,7 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
     // Pi still applies --tools/--exclude-tools to this active loadout.
     const required = [
       ...(hasToolSearch ? ["tool_search"] : []),
-      ...(ctx.model?.api === "openai-completions" ? catalog.map((tool) => "mcp__supaterm__" + tool.name) : []),
+      ...(ctx?.model?.api === "openai-completions" ? catalog.map((tool) => "mcp__supaterm__" + tool.name) : []),
     ];
     const missing = required.filter((name) => !active.includes(name));
     if (missing.length > 0) pi.setActiveTools([...active, ...missing]);
@@ -788,7 +788,9 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   pi.on("session_tree", (_event, ctx) => reconcileDiscovery(ctx));
   pi.on("model_select", (_event, ctx) => reconcileDiscovery(ctx));
   pi.on("session_start", async (_event, ctx) => {
-    reconcileDiscovery(ctx);
+    // Supaterm selects the thread's model over RPC after session_start. Eager tools
+    // loaded for Pi's default model would stay active after that switch.
+    reconcileDiscovery();
     try {
       await ensureStarted();
     } catch (error) {

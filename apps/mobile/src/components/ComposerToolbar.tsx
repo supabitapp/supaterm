@@ -41,6 +41,7 @@ export function ComposerInlineControl(props: {
   readonly showChevron?: boolean;
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
+  const iconSlot = Platform.OS === "android" ? 14 * scale : 16;
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel ?? props.label}
@@ -60,9 +61,10 @@ export function ComposerInlineControl(props: {
       style={{ maxWidth: props.maxWidth ?? 190, opacity: props.disabled ? 0.45 : 1 }}
     >
       {props.renderIcon ? (
+        // minWidth, not width: an account tab beside the logo makes the icon wider.
         <View
-          className="size-4 shrink-0 items-center justify-center"
-          style={Platform.OS === "android" ? { width: 14 * scale, height: 14 * scale } : undefined}
+          className="shrink-0 items-center justify-center"
+          style={{ minWidth: iconSlot, height: iconSlot }}
         >
           {props.renderIcon(smallIconSize)}
         </View>

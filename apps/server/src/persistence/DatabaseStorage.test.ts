@@ -240,11 +240,11 @@ it.effect(
         const at = DateTime.formatIso(DateTime.makeUnsafe(startupTime - 2 * minute));
         yield* sql`
         INSERT INTO orchestration_v2_projection_threads (
-          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          thread_id, project_id, title, default_provider, runtime_mode,
           created_at, updated_at, deleted_at, payload_json
         ) VALUES (
           'thread:deleted-before-upgrade', 'project:upgrade', 'private title', 'codex',
-          'full-access', 'default', ${at}, ${at}, ${at}, '{"title":"private title"}'
+          'full-access', ${at}, ${at}, ${at}, '{"title":"private title"}'
         )
       `;
         yield* sql`

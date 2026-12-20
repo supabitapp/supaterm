@@ -1,6 +1,6 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@supaterm/contracts";
 import { ChevronLeftIcon } from "@supaterm/icons";
-import { markdownProseDirection, textDirection } from "~/textDirection";
+import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
 import {
   memo,
   use,
@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type SyntheticEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
@@ -151,33 +150,30 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     setOptimisticSingleSelect(null);
   }
 
-  // A delayed answer only advances its own question, while permission remains granted.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears the auto-advance timer when the question changes, input is disabled, or the panel unmounts
+  const cancelAutoAdvance = useStableCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancel the scheduled selection when its question changes, becomes disabled, or unmounts
   useEffect(() => {
-    const clearAutoAdvance = () => {
-      if (autoAdvanceTimerRef.current !== null) {
-        window.clearTimeout(autoAdvanceTimerRef.current);
-        autoAdvanceTimerRef.current = null;
-      }
-    };
-    if (disabled || activeQuestion?.id === undefined) clearAutoAdvance();
-    return clearAutoAdvance;
-  }, [activeQuestion?.id, disabled]);
+    if (responseDisabled || activeQuestion?.id === undefined) cancelAutoAdvance();
+    return cancelAutoAdvance;
+  }, [activeQuestion?.id, responseDisabled, cancelAutoAdvance]);
 
   // The panel's own window: a thread pop-out has its own keys and focus.
   const ownerDocument = useOwnerWindow().document;
 
   const handleOptionSelection = (questionId: string, optionValue: string) => {
-    if (disabled || isResponding) return;
+    if (responseDisabled) return;
     if (activeQuestion?.multiSelect) {
       onToggleOption(questionId, optionValue);
       return;
     }
     if (!onToggleOption(questionId, optionValue)) return;
     setOptimisticSingleSelect({ questionId, optionValue });
-    if (autoAdvanceTimerRef.current !== null) {
-      window.clearTimeout(autoAdvanceTimerRef.current);
-    }
+    cancelAutoAdvance();
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
       const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
@@ -251,22 +247,17 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return null;
   }
 
-  const promptDirection = markdownProseDirection(
-    prompt.questions
-      .flatMap((question) => [
-        question.header,
-        question.question,
-        ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
-      ])
-      .join(" "),
+  const promptDirection = markdownFieldsDirection(
+    prompt.questions.flatMap((question) => [
+      question.header,
+      question.question,
+      ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
+    ]),
   );
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   const canGoBack = questionIndex > 0 && !isResponding;
-  const goBack = (event: SyntheticEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (canGoBack) onPrevious();
-  };
+  const header = activeQuestion.header.trim();
+  const showHeader = header !== "" && header !== activeQuestion.question.trim();
 
   return (
     <Collapsible
@@ -278,108 +269,102 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         setSummaryFadesIn(!open);
       }}
     >
-      <CollapsibleTrigger
-        render={<ComposerBanner.Row render={<button type="button" />} />}
-        title={
-          isCollapsed
-            ? gt`Show the question and its options`
-            : gt`Hide the question and its options`
-        }
-        data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
-        className="px-4 py-1.5"
-      >
-        <ComposerBanner.Content>
-          <span
-            className={cn(
-              "min-w-0 font-medium text-muted-foreground",
-              isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
-            )}
-            dir={textDirection(activeQuestion.header)}
-          >
-            {activeQuestion.header}
-          </span>
-          {isCollapsed ? (
-            <span
-              data-enter={summaryFadesIn ? "" : undefined}
-              onTransitionEnd={() => setSummaryFadesIn(false)}
-              className={cn(
-                "min-w-0 flex-1 truncate text-secondary-label transition-opacity duration-200 ease-drawer data-enter:starting:opacity-0 motion-reduce:transition-none",
-                questionTextAlign,
-              )}
-              dir={markdownProseDirection(activeQuestion.question)}
-            >
-              {activeQuestion.question}
-            </span>
-          ) : null}
-        </ComposerBanner.Content>
-        <ComposerBanner.Actions>
+      <div className="flex items-center gap-2 px-2 py-1 text-muted-foreground">
+        <CollapsibleTrigger
+          render={<ComposerBanner.Row render={<button type="button" />} />}
+          title={
+            isCollapsed
+              ? gt`Show the question and its options`
+              : gt`Hide the question and its options`
+          }
+          data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
+          className="min-h-8 flex-1 hover:text-foreground pointer-coarse:min-h-11"
+        >
+          <ComposerBanner.Icon>
+            <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
+          </ComposerBanner.Icon>
+          <ComposerBanner.Content className="gap-2">
+            {showHeader || !isCollapsed ? (
+              <span
+                className={cn(
+                  "min-w-0 font-medium",
+                  isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
+                )}
+                dir={showHeader ? textDirection(header) : undefined}
+              >
+                {showHeader ? header : gt`Needs input`}
+              </span>
+            ) : null}
+            {isCollapsed ? (
+              <span
+                data-enter={summaryFadesIn ? "" : undefined}
+                onTransitionEnd={() => setSummaryFadesIn(false)}
+                className={cn(
+                  "min-w-0 flex-1 truncate text-secondary-label transition-opacity duration-200 ease-drawer data-enter:starting:opacity-0 motion-reduce:transition-none",
+                  questionTextAlign,
+                )}
+                dir={markdownProseDirection(activeQuestion.question)}
+              >
+                {activeQuestion.question}
+              </span>
+            ) : null}
+          </ComposerBanner.Content>
+        </CollapsibleTrigger>
+        <ComposerBanner.Actions className="flex-nowrap gap-2">
           {timerDeadline !== null ? (
             <QuestionAutoDismissCountdown deadline={timerDeadline} />
           ) : null}
           {prompt.questions.length > 1 ? (
-            <>
-              {timerDeadline !== null ? <ComposerBanner.Separator /> : null}
+            <span className="flex items-center gap-1 font-medium tabular-nums">
               <Button
-                render={<span role="button" tabIndex={canGoBack ? 0 : -1} />}
-                size="icon-xs"
-                variant="ghost"
+                size="icon-sm"
+                variant="ghost-muted"
                 aria-label={gt`Previous question`}
                 title={gt`Previous question`}
                 aria-disabled={!canGoBack}
-                onClick={goBack}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") goBack(event);
-                }}
+                disabled={!canGoBack}
+                onClick={onPrevious}
               >
                 <ChevronLeftIcon className="size-3.5 rtl:rotate-180" />
               </Button>
-              <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
-                {questionIndex + 1}/{prompt.questions.length}
-              </span>
-            </>
+              {questionIndex + 1}/{prompt.questions.length}
+            </span>
           ) : null}
-          <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
           {prompt.dismissible ? (
-            <ComposerBanner.Dismiss
-              render={<span role="button" tabIndex={0} />}
-              aria-label={gt`Dismiss question without answering`}
+            <Button
+              variant="ghost-muted"
+              size="sm"
               title={gt`Dismiss question without answering`}
-              disabled={isResponding}
+              disabled={responseDisabled}
               data-pending-user-input-dismiss
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
+              onClick={() => {
+                cancelAutoAdvance();
                 onDismiss(prompt.requestId);
               }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
-              }}
-            />
+            >
+              {gt`Skip`}
+            </Button>
           ) : null}
         </ComposerBanner.Actions>
-      </CollapsibleTrigger>
+      </div>
       {timerDeadline !== null ? <QuestionAutoDismissAnnouncer deadline={timerDeadline} /> : null}
       <CollapsiblePanel>
-        <ComposerBanner.Scroll>
-          <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
-            <div id={questionTextId}>
+        <ComposerBanner.Scroll key={activeQuestion.id}>
+          <ComposerBanner.Body className="px-3 pb-2 wrap-anywhere sm:ps-3">
+            <div id={questionTextId} className="px-1 pb-1 text-pretty">
               <ChatMarkdown
                 text={activeQuestion.question}
                 cwd={cwd}
                 threadRef={threadRef}
                 lineBreaks
-                className={cn("font-medium text-foreground", questionTextAlign)}
+                className={cn("font-semibold text-foreground", questionTextAlign)}
               />
             </div>
             <div
-              key={activeQuestion.id}
               ref={optionsRef}
               role="group"
               aria-labelledby={questionTextId}
-              className="-ms-2 mt-2 sm:-ms-1.5"
+              className="mt-2 flex flex-col gap-1 empty:hidden"
             >
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
@@ -390,10 +375,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   isOptimisticallySelected || draftSelectedOptions?.[index] === true;
                 const className = cn(
                   questionTextAlign,
-                  "group flex w-full items-start gap-2.5 rounded-md bg-transparent py-1.5 ps-2 sm:ps-1.5 outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/25",
-                  isSelected ? "text-foreground" : "text-foreground/70 hover:bg-muted/30",
-                  (disabled || isResponding) && "opacity-50 cursor-not-allowed",
-                  !disabled && !isResponding && "cursor-pointer",
+                  "flex min-h-9 w-full items-start gap-2.5 rounded-lg px-3 py-2.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11",
+                  isSelected
+                    ? "bg-foreground/10 text-foreground"
+                    : "bg-foreground/4 text-foreground enabled:hover:bg-foreground/8 enabled:active:bg-foreground/12",
+                  responseDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                 );
                 // The h-5 slots match the label's line box, so the indicator and shortcut stay on its first line.
                 const content = (
@@ -411,7 +397,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       </span>
                       {option.description && option.description !== option.label ? (
                         <span
-                          className="text-secondary-label text-2xs"
+                          className="text-xs/4.5 text-muted-foreground"
                           dir={textDirection(option.description)}
                         >
                           {option.description}
@@ -419,7 +405,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       ) : null}
                     </div>
                     {index < 9 ? (
-                      <span className="flex h-5 min-w-7 shrink-0 items-center justify-end sm:min-w-6">
+                      <span className="flex h-5 min-w-7 shrink-0 items-center justify-end pointer-coarse:hidden">
                         <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                       </span>
                     ) : null}
@@ -431,7 +417,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      disabled={disabled || isResponding}
+                      disabled={responseDisabled}
                       onClick={() => {
                         handleOptionSelection(activeQuestion.id, optionValue);
                       }}
@@ -445,7 +431,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                         cwd={cwd}
                         threadRef={threadRef}
                         lineBreaks
-                        className="ps-9 pe-2 pb-1.5 text-xs text-foreground/70 sm:ps-8"
+                        className="ps-10 pe-3 py-2 text-xs text-muted-foreground"
                       />
                     ) : null}
                   </div>

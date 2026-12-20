@@ -30,6 +30,7 @@ export {
   getEnvironmentSpeechStreamUrl,
   getSpeechModelDownloadOutcome,
   installEnvironmentSpeechModel,
+  speechModelDownloadErrorDetail,
   linkEnvironmentSpeechModels,
   postProcessEnvironmentTranscript,
   removeEnvironmentSpeechModel,
@@ -40,6 +41,15 @@ export {
   updateEnvironmentSpeechAcceleration,
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "./environment.ts";
+export {
+  activeAudioChoice,
+  AudioChoice,
+  AudioDestination,
+  AudioGrant,
+  pendingAudioGrant,
+  VOICE_AUDIO_GRANT_STORAGE_KEY,
+  voiceAudioGrantSavedKey,
+} from "./destination.ts";
 export { openSpeechStream } from "./stream.ts";
 export {
   VoiceTranscriptionError,

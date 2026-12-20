@@ -51,6 +51,7 @@ export class GitHubRest extends Context.Service<
   {
     readonly rest: (input: GitHubRestInput) => Effect.Effect<GitHubRestResponse, GitHubApiError>;
     readonly credential: GitHubRequestPolicy.GitHubRequestPolicy["Service"]["credential"];
+    readonly withRepositoryAccount: GitHubRequestPolicy.GitHubRequestPolicy["Service"]["withRepositoryAccount"];
   }
 >()("@supaterm/source-control-github/server/GitHubRest") {}
 
@@ -216,7 +217,11 @@ export const make = Effect.gen(function* () {
     );
   };
 
-  return GitHubRest.of({ rest, credential: policy.credential });
+  return GitHubRest.of({
+    rest,
+    credential: policy.credential,
+    withRepositoryAccount: policy.withRepositoryAccount,
+  });
 });
 
 export const layer = Layer.effect(GitHubRest, make).pipe(

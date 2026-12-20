@@ -1,3 +1,4 @@
+import { shortcutLabelForCommand } from "../../keybindings";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -26,7 +27,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import {
   DEFAULT_TOKENIZE_MAX_LENGTH,
-  normalizeLineBreaks,
+  uniformLineEndings,
   VirtualizedFile,
   getFiletypeFromFileName,
   type File as FileInstance,
@@ -71,6 +72,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -153,6 +155,7 @@ import {
   resolveVisibleSelectionPlacement,
 } from "./FileSelectionToolbar";
 import LargeFilePreview from "./LargeFilePreview";
+import { countLineBreaks } from "./fullFileText";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
@@ -185,6 +188,11 @@ interface FilePreviewPanelProps {
   projectName: string;
   relativePath: string | null;
   attachment?: ChatFileAttachment;
+  /**
+   * Workspace documents whose previews stay mounted while the panel shows another file, in a
+   * stable order. The right panel keeps the Office documents of its recent tabs this way.
+   */
+  keptDocumentPaths?: ReadonlyArray<string> | undefined;
   onAttachFile?: AttachPreviewFile | undefined;
   threadRef: ScopedThreadRef;
   composerDraftTarget: ScopedThreadRef | DraftId;
@@ -634,6 +642,45 @@ function WorkspaceBinaryFilePreview(props: {
   );
 }
 
+/**
+ * A document preview that stays mounted, at the size it had, while the panel shows another
+ * file. Hidden, it keeps the revision it last showed, so it reloads only once it is read again.
+ */
+function KeptWorkspaceDocument(props: {
+  readonly shown: boolean;
+  readonly workspaceMutationId: string | null;
+  readonly refreshRevision: number;
+  readonly children: (revision: {
+    readonly workspaceMutationId: string | null;
+    readonly refreshRevision: number;
+  }) => ReactNode;
+}) {
+  const live = {
+    workspaceMutationId: props.workspaceMutationId,
+    refreshRevision: props.refreshRevision,
+  };
+  const [latest, setLatest] = useState(live);
+  if (
+    props.shown &&
+    (latest.workspaceMutationId !== live.workspaceMutationId ||
+      latest.refreshRevision !== live.refreshRevision)
+  ) {
+    setLatest(live);
+  }
+  return (
+    <div
+      inert={!props.shown}
+      className={
+        props.shown
+          ? "contents"
+          : "pointer-events-none invisible absolute inset-0 flex flex-col overflow-hidden"
+      }
+    >
+      {props.children(props.shown ? live : latest)}
+    </div>
+  );
+}
+
 /** Clamps to the file's last line; null while a file still loading has not reached the line. */
 function resolveRevealLine(contents: string | undefined, line: number | null, complete = true) {
   if (line === null || contents === undefined) return null;
@@ -1060,7 +1107,7 @@ function EditableFileSurface({
     // A reload from disk can remove the line a comment draft sits on; the draft would stay
     // hidden yet keep line selection and the comment button off for the whole file.
     // Lone CR breaks lines too, as the editor and resolveRevealLine count them.
-    const lineCount = contents.split(/\r\n|\r|\n/).length;
+    const lineCount = lineAnnotations.length ? countLineBreaks(contents) + 1 : 0;
     if (lineAnnotations.some((annotation) => annotation.lineNumber > lineCount)) {
       setLineAnnotations(
         lineAnnotations.flatMap((annotation) => {
@@ -1085,25 +1132,25 @@ function EditableFileSurface({
     },
   };
 
+  const editorBaseline = uniformLineEndings(externalFile.contents);
   const handleEditChange = ({
     file,
     editor,
     lineAnnotations: nextLineAnnotations,
   }: EditorChangeEvent<"file", FileCommentAnnotationGroup, undefined>) => {
-    // The editor echoes a file reloaded from disk with one line ending for the whole file, so a
-    // mixed-EOL file is not an edit. It applies the reload as an undoable edit; undoing it would
-    // autosave the earlier contents over the file on disk, so the reload starts a new history.
-    if (
-      editedContents === null &&
-      normalizeLineBreaks(file.contents) === normalizeLineBreaks(externalFile.contents)
-    ) {
+    // The editor uses one line ending throughout. Undoing back to the loaded text must
+    // restore the original line endings, including mixed ones.
+    const atBaseline = file.contents === editorBaseline;
+    if (editedContents === null && atBaseline) {
+      // A reload is an undoable edit that would autosave the previous file over it.
       editor.getEditState()?.document?.clearHistory();
       return;
     }
-    if (file.contents === getProjectFileContents(environmentId, cwd, relativePath)) return;
-    setEditedContents(file.contents);
-    setProjectFileQueryData(environmentId, cwd, relativePath, file.contents);
-    changeFileSaveSession(saveTarget, file.contents);
+    const nextContents = atBaseline ? externalFile.contents : file.contents;
+    if (nextContents === getProjectFileContents(environmentId, cwd, relativePath)) return;
+    setEditedContents(nextContents);
+    setProjectFileQueryData(environmentId, cwd, relativePath, nextContents);
+    changeFileSaveSession(saveTarget, nextContents);
     if (!nextLineAnnotations) return;
     const remapped = remapFileCommentAnnotations(nextLineAnnotations);
     // The editor hands back the array it was given until an edit moves an annotation.
@@ -1119,7 +1166,7 @@ function EditableFileSurface({
             startLine: entry.startLine,
             endLine: entry.endLine,
             text: entry.text,
-            contents: file.contents,
+            contents: nextContents,
           }),
         );
       }
@@ -1251,7 +1298,7 @@ function EditableFileSurface({
     if (!hasNonCollapsedEditorSelection(selections)) return null;
     const range = resolveEditorSelectedLineRange(
       selections,
-      editor.getEditState()?.document?.lineCount ?? currentContents().split(/\r\n|\r|\n/).length,
+      editor.getEditState()?.document?.lineCount ?? countLineBreaks(currentContents()) + 1,
     );
     if (!range) return null;
     const shadowRoot = scrollContainer.querySelector("diffs-container")?.shadowRoot;
@@ -1489,6 +1536,7 @@ function FilePreviewPanelContent({
   projectName,
   relativePath: requestedPath,
   attachment,
+  keptDocumentPaths,
   onAttachFile,
   threadRef,
   composerDraftTarget,
@@ -1536,7 +1584,14 @@ function FilePreviewPanelContent({
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const remoteOpenState = useRemoteOpenState(environmentId);
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canDownloadDraft = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.draftFileDownloads === true,
+  );
+  const canRevealInFileManager = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.shellRevealInFileManager === true,
+  );
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
   const previewAvailable = usePreviewAvailable(environmentId);
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
@@ -1590,7 +1645,7 @@ function FilePreviewPanelContent({
   const fileManagerAction = fileManagerActionForPath({
     isFolder: relativePath === null || file.isNotFile,
     isSettled: file.data !== null || file.error !== null,
-    canReveal: serverConfig?.shellRevealInFileManager === true,
+    canReveal: canRevealInFileManager,
   });
   // Everything preview-related keys off previewPath; a folder has no preview.
   const previewPath = isFolder ? null : relativePath;
@@ -1697,7 +1752,7 @@ function FilePreviewPanelContent({
     !isDocument &&
     !renderMermaid &&
     file.data?.truncated === true &&
-    (!draft || serverConfig?.environment.capabilities.draftFileDownloads === true);
+    (!draft || canDownloadDraft);
   const copyLargeText = useRef<(() => Promise<string>) | null>(null);
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const { copyToClipboard, isCopied: hasCopied } = useCopyToClipboard<string>({
@@ -1914,7 +1969,7 @@ function FilePreviewPanelContent({
   const openIn = (presentation: "toolbar" | "menu") => (
     <OpenInPicker
       environmentId={environmentId}
-      keybindings={keybindings}
+      openFavoriteEditorShortcutLabel={shortcutLabelForCommand(keybindings, "editor.openFavorite")}
       availableEditors={availableEditors}
       enableShortcut={openInShortcutEnabled}
       openInCwd={absolutePath}
@@ -1968,6 +2023,8 @@ function FilePreviewPanelContent({
         ]
       : []),
   ];
+  const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
+  const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
@@ -2017,6 +2074,11 @@ function FilePreviewPanelContent({
                       ? { path: relativePath, requestId: revealRequestId }
                       : null,
                   );
+                  if (pressed && requestedPath !== null && attachment === undefined) {
+                    useRightPanelStore
+                      .getState()
+                      .settleFileReveal(threadRef, requestedPath, revealRequestId);
+                  }
                 }}
                 icon={renderedMode === "table" ? TableIcon : EyeIcon}
               />
@@ -2060,6 +2122,33 @@ function FilePreviewPanelContent({
         showExplorer={showExplorer}
         content={
           <>
+            {keptDocuments.map((path) => {
+              const shown = path === previewPath;
+              return (
+                <KeptWorkspaceDocument
+                  key={path}
+                  shown={shown}
+                  workspaceMutationId={workspaceMutationId}
+                  refreshRevision={fileRefreshRevision}
+                >
+                  {(revision) => (
+                    <WorkspaceBinaryFilePreview
+                      key={`${environmentId}:${threadRef.threadId}:${resolvePathLinkTarget(path, cwd)}`}
+                      environmentId={environmentId}
+                      threadRef={threadRef}
+                      draftCwd={draft ? cwd : null}
+                      document
+                      absolutePath={resolvePathLinkTarget(path, cwd)}
+                      name={path.split(/[\\/]/).at(-1) || path}
+                      workspaceMutationId={revision.workspaceMutationId}
+                      refreshRevision={revision.refreshRevision}
+                      // Only the shown document draws its actions in the panel's header.
+                      actionsTarget={showsHeader ? (shown ? documentActionsSlot : null) : undefined}
+                    />
+                  )}
+                </KeptWorkspaceDocument>
+              );
+            })}
             {mayOpenEditor ? (
               // Panel focus lands here and passes to the editor once it attaches. sr-only keeps the
               // 1px box workspace focus needs, and clips it so clicks in the file never reach it.
@@ -2074,7 +2163,7 @@ function FilePreviewPanelContent({
                 onFocus={() => queueMicrotask(focusEditorFromContent)}
               />
             ) : null}
-            {isFolder ? null : relativePath && attachment ? (
+            {isFolder || showsKeptDocument ? null : relativePath && attachment ? (
               <AttachmentFilePreview
                 key={`${environmentId}:${attachment.id}`}
                 name={attachment.name}

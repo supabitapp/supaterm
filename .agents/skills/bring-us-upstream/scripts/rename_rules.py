@@ -19,7 +19,7 @@ T3_RULES = [
     (rb"(?<![A-Za-z0-9])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<=[a-z])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<![A-Za-z0-9])t3(?=[A-Z][a-z])", b"supaterm"),
-    (rb"(?<![A-Za-z0-9])t3(?![A-Za-z0-9])", b"supaterm"),
+    (rb"(?<![A-Za-z0-9])(?<!(?<!\\)\\)t3(?![A-Za-z0-9])", b"supaterm"),
     (
         rb"(?<![A-Za-z0-9])t3(?=(?:terminal|highlights|reviewdiff|composereditor|nativecontrols|sourcetext|voicetranscription|websocket|previewtunnel|widgetexpiry|relaytunnel)(?![a-z]))",
         b"supaterm",
@@ -61,7 +61,7 @@ DONE_RULES = [
     (rb"ThreadSettled", b"ThreadDone"),
 ]
 
-DOC_NUMBER = re.compile(rb"(?<=^docs/)((?:internals|operations|user)/)\d\d_")
+DOC_NUMBER = re.compile(rb"(?<=^docs/)(user/)\d\d_")
 FORK_SERVICE = {
     b"bootService",
     b"pinnedRuntime",
@@ -109,6 +109,8 @@ SELF_TEST = [
     (rename_content, b"Open T3 Code", b"Open Supaterm"),
     (rename_content, b"T3Logo", b"SupatermLogo"),
     (rename_content, b"t3 serve --tailscale", b"supaterm serve --tailscale"),
+    (rename_content, b'"Apples\\t3\\t"', b'"Apples\\t3\\t"'),
+    (rename_content, b'"C:\\\\Users\\\\t3\\\\bin\\\\t3.cmd"', b'"C:\\\\Users\\\\supaterm\\\\bin\\\\supaterm.cmd"'),
     (rename_content, b"the promise settled", b"the promise settled"),
     (rename_content, b"unsettled", b"unsettled"),
     (rename_content, b"thread.settledAt", b"thread.doneAt"),
@@ -125,7 +127,8 @@ SELF_TEST = [
     (rename_content, b"awaitPromptSettled", b"awaitPromptSettled"),
     (rename_content, b'from "../cloud/bootService.ts"', b'from "../service/bootService.ts"'),
     (rename_path, b"docs/user/03_remote.md", b"docs/user/remote.md"),
-    (rename_path, b"docs/internals/10_web-ui.md", b"docs/internals/web-ui.md"),
+    (rename_path, b"docs/internals/10_web-ui.md", b"docs/internals/10_web-ui.md"),
+    (rename_path, b"docs/operations/00_development.md", b"docs/operations/00_development.md"),
     (rename_path, b"apps/server/src/cloud/selfUpdate.ts", b"apps/server/src/service/selfUpdate.ts"),
     (rename_path, b"apps/server/src/cloud/CloudLink.ts", b"apps/server/src/cloud/CloudLink.ts"),
     (

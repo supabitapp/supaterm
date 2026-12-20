@@ -1,25 +1,20 @@
 import {
   isRuntimeModeAbove,
   type OrchestrationV2DomainEvent,
-  type ProviderInteractionMode,
   type RuntimeMode,
   type ThreadId,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
 import type * as Ref from "effect/Ref";
 
-export interface DispatchModes {
-  readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
-}
-
-export interface DispatchModeRefusal extends DispatchModes {
+export interface DispatchModeRefusal {
   readonly threadId: ThreadId;
-  readonly mode: "runtime" | "interaction";
+  readonly runtimeMode: RuntimeMode;
 }
 
 /** Recheck target modes under the command lock; the user can raise them after preflight. */
-export interface DispatchModeLimitValue extends DispatchModes {
+export interface DispatchModeLimitValue {
+  readonly runtimeMode: RuntimeMode;
   readonly refused?: Ref.Ref<DispatchModeRefusal | undefined>;
 }
 
@@ -28,18 +23,6 @@ export const DispatchModeLimit = Context.Reference<DispatchModeLimitValue | unde
   { defaultValue: () => undefined },
 );
 
-const interactionModeRank: Record<ProviderInteractionMode, number> = { plan: 0, default: 1 };
-
-export const exceededDispatchModeLimit = (
-  limit: DispatchModes,
-  modes: DispatchModes,
-): "runtime" | "interaction" | undefined =>
-  isRuntimeModeAbove(modes.runtimeMode, limit.runtimeMode)
-    ? "runtime"
-    : interactionModeRank[modes.interactionMode] > interactionModeRank[limit.interactionMode]
-      ? "interaction"
-      : undefined;
-
 /** The administrator's `limits.maxRuntimeMode`, which applies to every caller, the user included. */
 export interface RuntimeModeCeiling {
   readonly organization: string;
@@ -47,7 +30,7 @@ export interface RuntimeModeCeiling {
 }
 
 /** A caller's limit, lowered to the ceiling when the caller may otherwise go above it. */
-export const narrowToCeiling = <Limit extends DispatchModes>(
+export const narrowToCeiling = <Limit extends DispatchModeLimitValue>(
   limit: Limit | undefined,
   ceiling: RuntimeModeCeiling | undefined,
 ): Limit | undefined =>

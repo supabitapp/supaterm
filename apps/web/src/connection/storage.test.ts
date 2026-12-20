@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("ConnectionStorage.makeCatalogStore", () => {
-  it.effect("quarantines malformed catalogs and starts from an empty document", () =>
+  it.effect("preserves an unreadable catalog until the first replacement", () =>
     Effect.gen(function* () {
       const writes: string[] = [];
       const quarantined: string[] = [];
@@ -41,6 +41,9 @@ describe("ConnectionStorage.makeCatalogStore", () => {
       });
 
       expect(yield* store.read).toEqual(emptyCatalog);
+      expect(quarantined).toEqual([]);
+      expect(writes).toEqual([]);
+      yield* store.update(() => emptyCatalog);
       expect(quarantined).toEqual(["{not-json"]);
       expect(writes).toHaveLength(1);
       expect(decodeCatalog(writes[0]!)).toEqual(emptyCatalog);
@@ -97,6 +100,25 @@ describe("ConnectionStorage.makeCatalogStore", () => {
         ]);
         expect(quarantined).toEqual([]);
       }),
+  );
+
+  it.effect("keeps a newer catalog intact when the backup fails", () =>
+    Effect.gen(function* () {
+      const failure = new ConnectionTransientError({
+        reason: "remote-unavailable",
+        detail: "storage full",
+      });
+      const raw = encodeJson({ ...emptyCatalog, schemaVersion: 2 });
+      let stored = raw;
+      const store = yield* ConnectionStorage.makeCatalogStore({
+        read: Effect.sync(() => stored),
+        write: (value) => Effect.sync(() => void (stored = value)),
+        quarantine: () => Effect.fail(failure),
+      });
+      expect(yield* store.read).toEqual(emptyCatalog);
+      expect(yield* Effect.flip(store.update(() => emptyCatalog))).toBe(failure);
+      expect(stored).toBe(raw);
+    }),
   );
 
   it.effect("does not hide catalog read failures", () =>

@@ -26,7 +26,6 @@ export function makeRawThreadShell(
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,
@@ -40,7 +39,6 @@ export function makeRawThreadShell(
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     createdAt: now,
@@ -64,7 +62,6 @@ export function makeThreadShellFixture(
     providerInstanceId: overrides.providerInstanceId,
     modelSelection: overrides.modelSelection,
     runtimeMode: overrides.runtimeMode,
-    interactionMode: overrides.interactionMode,
     branch: overrides.branch,
     worktreePath: overrides.worktreePath,
   });

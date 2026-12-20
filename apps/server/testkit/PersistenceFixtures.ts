@@ -25,7 +25,7 @@ import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStore.ts";
 import * as EffectOutbox from "../src/orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -41,8 +41,7 @@ export const TEST_MODEL_SELECTION = {
   model: "gpt-5.4",
 } satisfies ModelSelection;
 
-export function makePersistenceLayers() {
-  const layerDatabase = SqlitePersistence.layerMemory;
+export function makePersistenceLayers(layerDatabase = SqlitePersistence.layerMemory) {
   const layerEventStore = EventStore.layer.pipe(Layer.provideMerge(layerDatabase));
   const layerProjectionStore = ProjectionStore.layer.pipe(
     Layer.provide(NodeCrypto.layerDigest),
@@ -91,7 +90,6 @@ export function makeThread(
     providerInstanceId: TEST_PROVIDER_INSTANCE_ID,
     modelSelection: TEST_MODEL_SELECTION,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,

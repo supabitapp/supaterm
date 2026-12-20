@@ -1,7 +1,6 @@
 import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
   isRuntimeModeAbove,
   AgentSessionImportProjectChangedError,
@@ -367,7 +366,6 @@ const make = Effect.gen(function* () {
             providerInstanceId: thread.providerInstanceId,
             modelSelection: { instanceId: thread.providerInstanceId, model },
             runtimeMode,
-            interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
             branch: outcome.worktree?.branch ?? null,
             worktreePath: outcome.worktree?.path ?? null,
             linkedPullRequest: null,
@@ -571,7 +569,6 @@ const make = Effect.gen(function* () {
         modelSelection: thread.modelSelection,
         runtimePolicy: {
           runtimeMode: thread.runtimeMode,
-          interactionMode: thread.interactionMode,
           cwd: thread.worktreePath ?? input.workspaceRoot,
         },
         initialNativeThreadId: nativeThreadId,

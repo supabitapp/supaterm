@@ -1,11 +1,17 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@supaterm/contracts";
+import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
+import { resolveScopedNewThreadProjectRef } from "./components/Sidebar.logic";
 import {
+  buildPhysicalToLogicalProjectKeyMap,
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
+  hasSidebarEnvironmentFilter,
   isInSidebarScope,
+  resolveSidebarEnvironmentScope,
   resolveSidebarScope,
   resolveSidebarProjectScopeKeys,
+  filterSidebarProjectScopeKeysByEnvironment,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -173,6 +179,161 @@ describe("environment grouping", () => {
           .environmentId,
       ).toBe(enabled ? toggledEnvironmentId : null);
     }
+  });
+
+  it("reuses a grouping index only for the same project snapshot and grouping inputs", () => {
+    const projects = [
+      makeProject({ repositoryIdentity }),
+      makeProject({ repositoryIdentity, environmentId: remoteEnvironmentId }),
+    ];
+    const input = { projects, settings: defaultGroupingSettings, primaryEnvironmentId };
+    const initial = buildPhysicalToLogicalProjectKeyMap(input);
+    expect(new Set(initial.values()).size).toBe(1);
+    expect(buildPhysicalToLogicalProjectKeyMap({ ...input, settings: { ...input.settings } })).toBe(
+      initial,
+    );
+    const split = buildPhysicalToLogicalProjectKeyMap({
+      ...input,
+      settings: { ...input.settings, sidebarProjectGroupingMode: "separate" },
+    });
+    expect(new Set(split.values()).size).toBe(2);
+    expect(
+      buildPhysicalToLogicalProjectKeyMap({ ...input, projects: projects.slice(0, 1) }).size,
+    ).toBe(1);
+    const current = buildPhysicalToLogicalProjectKeyMap(input);
+    const differentOptions = {
+      ...input,
+      settings: { ...input.settings, sidebarProjectGroupingOverrides: {} },
+    };
+    const changed = buildPhysicalToLogicalProjectKeyMap(differentOptions);
+    expect(changed).not.toBe(current);
+    expect(
+      buildPhysicalToLogicalProjectKeyMap({ ...differentOptions, primaryEnvironmentId: null }),
+    ).not.toBe(changed);
+  });
+
+  it("keeps the project when switching hosts through an empty selection", () => {
+    const input = {
+      projects: [
+        makeProject({ repositoryIdentity }),
+        makeProject({ environmentId: remoteEnvironmentId, repositoryIdentity }),
+      ],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    };
+    const environmentIds = [primaryEnvironmentId, remoteEnvironmentId];
+    const groups = buildSidebarProjectSnapshots({
+      ...input,
+      excludedEnvironmentIds: new Set([remoteEnvironmentId]),
+    });
+    const keys = [groups[0]!.projectKey];
+    const change = { groups, keys, environmentIds, settings: defaultGroupingSettings };
+    expect(
+      filterSidebarProjectScopeKeysByEnvironment({
+        ...change,
+        excludedEnvironmentIds: new Set([primaryEnvironmentId]),
+      }),
+    ).toEqual([]);
+    const empty = new Set(environmentIds);
+    const saved = filterSidebarProjectScopeKeysByEnvironment({
+      ...change,
+      excludedEnvironmentIds: empty,
+    });
+    expect(saved).toEqual(keys);
+    const hidden = buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: empty });
+    const remoteOnly = new Set([primaryEnvironmentId]);
+    const restored = filterSidebarProjectScopeKeysByEnvironment({
+      ...change,
+      groups: hidden,
+      keys: saved,
+      excludedEnvironmentIds: remoteOnly,
+    });
+    const scope = resolveSidebarScope({
+      groups: buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: remoteOnly }),
+      keys: restored,
+    });
+    expect(scope.keys).toEqual(keys);
+    expect(scope.memberKeys).toEqual(new Set(["env-remote:project-1"]));
+  });
+
+  it("uses only visible, active checkouts when opening a new thread in a grouped repository", () => {
+    const identity = { ...repositoryIdentity, rootPath: "/tmp/shared-repo" };
+    const local = makeProject({ repositoryIdentity: identity });
+    const archived = makeProject({
+      id: ProjectId.make("remote-archived"),
+      environmentId: remoteEnvironmentId,
+      workspaceRoot: "/tmp/shared-repo/archived",
+      repositoryIdentity: identity,
+      archivedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const remote = makeProject({
+      id: ProjectId.make("remote"),
+      environmentId: remoteEnvironmentId,
+      repositoryIdentity: identity,
+    });
+    const subfolder = makeProject({
+      ...remote,
+      id: ProjectId.make("remote-subfolder"),
+      workspaceRoot: "/tmp/shared-repo/app",
+    });
+    const groups = buildSidebarProjectSnapshots({
+      projects: [local, archived, subfolder, remote],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    });
+    const localRef = scopeProjectRef(local.environmentId, local.id);
+    const remoteRef = scopeProjectRef(remote.environmentId, remote.id);
+    const archivedRef = scopeProjectRef(archived.environmentId, archived.id);
+    const subfolderRef = scopeProjectRef(subfolder.environmentId, subfolder.id);
+    const remoteOnly = { environmentId: remoteEnvironmentId };
+    const checkouts = [
+      { preferred: localRef, scope: remoteOnly, target: remoteRef },
+      { preferred: archivedRef, scope: remoteOnly, target: remoteRef },
+      { preferred: subfolderRef, scope: remoteOnly, target: subfolderRef },
+      { preferred: subfolderRef, scope: { environmentId: null }, target: subfolderRef },
+      {
+        preferred: localRef,
+        scope: { environmentId: null, excludedEnvironmentIds: new Set([primaryEnvironmentId]) },
+        target: remoteRef,
+      },
+      {
+        preferred: localRef,
+        scope: { environmentId: null, excludedEnvironmentIds: new Set(knownEnvironments.keys()) },
+        target: null,
+      },
+    ];
+    for (const { preferred, scope, target } of checkouts) {
+      const entries = buildSidebarProjectPickerEntries({
+        groups,
+        preferredProjectRef: preferred,
+        environmentScope: scope,
+      });
+      expect(resolveScopedNewThreadProjectRef(entries)).toEqual(target);
+      expect(
+        entries.map(({ targetProject }) =>
+          scopeProjectRef(targetProject.environmentId, targetProject.id),
+        ),
+      ).toEqual(target ? [target] : []);
+    }
+  });
+
+  it("reads exclusions for disabled and removed machines as all environments", () => {
+    const disabled = EnvironmentId.make("env-disabled");
+    const removed = EnvironmentId.make("env-removed");
+    const resolve = (excludedEnvironmentIds: EnvironmentId[]) =>
+      resolveSidebarEnvironmentScope({
+        environmentId: null,
+        excludedEnvironmentIds,
+        environments: new Map([...knownEnvironments, [disabled, false]]),
+        canClearMissingScope: true,
+      });
+
+    expect(hasSidebarEnvironmentFilter(resolve([disabled, removed]))).toBe(false);
+    expect(resolve([remoteEnvironmentId, disabled, removed]).excludedEnvironmentIds).toEqual(
+      new Set([remoteEnvironmentId]),
+    );
   });
 
   it("dedupes stale project rows before logical grouping", () => {

@@ -1,6 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId } from "@supaterm/contracts";
+import * as HostProcess from "@supaterm/shared/HostProcess";
+import { resolveBaseDir } from "./os-jank.ts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { HttpServer } from "effect/http";
@@ -81,10 +83,14 @@ it("names the bound loopback address instead of localhost", () => {
 });
 
 describe("headlessServeOutput", () => {
-  const output = (serviceManaged: boolean) =>
+  const output = (serviceManaged: boolean, baseDir?: string) =>
     Effect.gen(function* () {
       let issued = 0;
       const text = yield* headlessServeOutput({ serviceManaged }).pipe(
+        Effect.updateService(ServerConfig.ServerConfig, (config) => ({
+          ...config,
+          baseDir: baseDir ?? config.baseDir,
+        })),
         Effect.provide(
           Layer.mergeAll(
             Layer.mock(EnvironmentAuth.EnvironmentAuth)({
@@ -107,6 +113,7 @@ describe("headlessServeOutput", () => {
             Layer.mock(HttpServer.HttpServer)({
               address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3773),
             }),
+            NodeServices.layer,
             ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-startup-access-test-" }).pipe(
               Layer.provide(NodeServices.layer),
             ),
@@ -127,7 +134,7 @@ describe("headlessServeOutput", () => {
 
   it.effect("prints the address and the pair command for the background service", () =>
     Effect.gen(function* () {
-      const { text, issued } = yield* output(true);
+      const { text, issued } = yield* output(true, yield* resolveBaseDir(undefined));
       expect(issued).toBe(0);
       expect(text).not.toContain("oken");
       expect(text).toBe(
@@ -138,7 +145,20 @@ describe("headlessServeOutput", () => {
           "",
         ].join("\n"),
       );
-    }),
+    }).pipe(
+      Effect.provide(NodeServices.layer),
+      Effect.provideService(HostProcess.HomeDirectory, "/home/tester"),
+    ),
+  );
+  it.effect(
+    "names the service's Supaterm home in the pair command when it is not the default",
+    () =>
+      Effect.gen(function* () {
+        const { text } = yield* output(true, "/srv/supaterm home");
+        expect(text).toContain(
+          "Run `supaterm pair --base-dir '/srv/supaterm home'` on this machine",
+        );
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/tester")),
   );
 });
 

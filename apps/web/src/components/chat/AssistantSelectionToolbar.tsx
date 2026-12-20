@@ -11,7 +11,15 @@ import {
   type HtmlRenderBox,
   type HtmlRenderSelection,
 } from "@supaterm/shared/htmlRender";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type Ref,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   captureAssistantTextSelection,
@@ -23,6 +31,7 @@ import {
   observeSelectionActions,
   resolveSelectionToolbarMaxWidth,
   resolveSelectionToolbarPosition,
+  type SelectionPoint,
 } from "~/lib/selectionActions";
 import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { Button } from "../ui/button";
@@ -103,7 +112,7 @@ export function AssistantSelectionToolbar({
     citation: AssistantCitation;
     placement: Pick<
       Parameters<typeof resolveSelectionToolbarPosition>[0],
-      "bounds" | "selection" | "anchorLeft"
+      "bounds" | "selection" | "anchorLeft" | "release"
     >;
     source: SelectionSource;
   } | null>(null);
@@ -250,7 +259,7 @@ export function AssistantSelectionToolbar({
       });
       return true;
     };
-    const update = () => {
+    const update = (release: SelectionPoint | null) => {
       if (updateFromRender()) return;
       const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
@@ -306,8 +315,9 @@ export function AssistantSelectionToolbar({
         placement: {
           bounds: viewportRect,
           selection: rect,
-          // The message's own edge, so every selection in it shows the actions in one column.
+          // The message's own edge, so selections without a release point share one column.
           anchorLeft: captured.source.getBoundingClientRect().left,
+          release,
         },
       });
     };
@@ -386,8 +396,19 @@ export function AssistantSelectionToolbar({
     }
     dismiss();
   };
-  const cite = () => {
-    const anchor = source._tag === "document" ? source.anchor : undefined;
+  const cite = (event: MouseEvent<HTMLButtonElement>) => {
+    let anchor = source._tag === "document" ? source.anchor : undefined;
+    if (
+      anchor &&
+      event.detail > 0 &&
+      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
+    ) {
+      const bounds = anchor.source.getBoundingClientRect();
+      anchor = {
+        ...anchor,
+        clickedAt: { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+      };
+    }
     if (tooLong || !onCite(shownSelection.citation, anchor)) return;
     release();
   };

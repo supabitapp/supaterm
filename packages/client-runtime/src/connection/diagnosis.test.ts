@@ -38,7 +38,13 @@ const diagnose = (state: SupervisorConnectionState, via: "relay" | "direct" = "r
   presentConnectionDiagnosis({ hostLabel: "Mac mini", state, via });
 
 it("locates an offline host beyond the reachable relay", () => {
-  const diagnosis = diagnose(backoff(relayFailure("host-offline")));
+  const state = backoff(relayFailure("host-offline"));
+  const diagnosis = diagnose(state);
+  expect(diagnosis?.retryAttempt).toBe(3);
+  expect(diagnose({ ...state, phase: "connecting", attempt: 4, retryAt: null })?.retryAttempt).toBe(
+    4,
+  );
+  expect(diagnose({ ...state, phase: "offline", retryAt: null })?.retryAttempt).toBeNull();
   expect(diagnosis?.headline).toBe("Mac mini is offline");
   expect(diagnosis?.hops.map(({ hop, result }) => `${hop}:${result}`)).toEqual([
     "device:ok",

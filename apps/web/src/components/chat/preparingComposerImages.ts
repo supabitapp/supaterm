@@ -34,6 +34,12 @@ const usePreparingComposerImageStore = create<{
   readonly byTargetKey: Readonly<Record<string, ReadonlyArray<PreparingComposerImage>>>;
 }>(() => ({ byTargetKey: {} }));
 
+export const subscribePreparingComposerImages = usePreparingComposerImageStore.subscribe;
+
+export function readPreparingComposerImageTargetKeys(): ReadonlyArray<string> {
+  return Object.keys(usePreparingComposerImageStore.getState().byTargetKey);
+}
+
 const movedImageThreads = new WeakMap<PreparingComposerImage, ScopedThreadRef>();
 
 export function movedPreparingImageThread(image: PreparingComposerImage) {
@@ -205,8 +211,7 @@ function composerSendSettingsChanged(
   return (
     modelsChanged ||
     (before?.activeProvider ?? null) !== (after?.activeProvider ?? null) ||
-    (before?.runtimeMode ?? null) !== (after?.runtimeMode ?? null) ||
-    (before?.interactionMode ?? null) !== (after?.interactionMode ?? null)
+    (before?.runtimeMode ?? null) !== (after?.runtimeMode ?? null)
   );
 }
 

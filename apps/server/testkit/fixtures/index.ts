@@ -130,16 +130,10 @@ import { assertOpenCode2SkillOutput } from "./opencode2_skill/output.ts";
 import { assertOpenCode2SimpleOutput } from "./opencode2_simple/output.ts";
 import { openCode2ToolCallInput } from "./opencode2_tool_call/input.ts";
 import { assertOpenCode2ToolCallOutput } from "./opencode2_tool_call/output.ts";
-import {
-  assertCodexPlanQuestionsOutput,
-  assertPlanQuestionsOutput,
-} from "./plan_questions/codex_output.ts";
+import { assertPlanQuestionsOutput } from "./plan_questions/output.ts";
 import { planQuestionsInput } from "./plan_questions/input.ts";
 import { acpTitledMultiSelectInput } from "./acp_titled_multiselect/input.ts";
 import { assertAcpTitledMultiSelectOutput } from "./acp_titled_multiselect/output.ts";
-import { assertProposedPlanOutput } from "./proposed_plan/codex_output.ts";
-import { assertProposedPlanCursorOutput } from "./proposed_plan/cursor_output.ts";
-import { proposedPlanInput } from "./proposed_plan/input.ts";
 import { assertQueuedCancelledWhileActiveOutput } from "./queued_cancelled_while_active/codex_output.ts";
 import { queuedCancelledWhileActiveInput } from "./queued_cancelled_while_active/input.ts";
 import { assertQueuedTurnOutput } from "./queued_turn/codex_output.ts";
@@ -1661,38 +1655,11 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
     buildInput: planQuestionsInput,
     providers: [
       {
-        driver: ProviderDriverKind.make("codex"),
-        transcriptFile: new URL("./plan_questions/codex_transcript.ndjson", import.meta.url),
-        modelSelection: CODEX_MODEL_SELECTION,
-        runtimePolicyOverride: READ_ONLY_NEVER_POLICY,
-        assertOutput: assertCodexPlanQuestionsOutput,
-      },
-      {
         driver: ProviderDriverKind.make("grok"),
         transcriptFile: new URL("./plan_questions/grok_transcript.ndjson", import.meta.url),
         modelSelection: GROK_MODEL_SELECTION,
         runtimePolicyOverride: READ_ONLY_NEVER_POLICY,
         assertOutput: assertPlanQuestionsOutput,
-      },
-    ],
-  },
-  {
-    name: "proposed_plan",
-    buildInput: proposedPlanInput,
-    providers: [
-      {
-        driver: ProviderDriverKind.make("codex"),
-        transcriptFile: new URL("./proposed_plan/codex_transcript.ndjson", import.meta.url),
-        modelSelection: CODEX_MODEL_SELECTION,
-        runtimePolicyOverride: READ_ONLY_NEVER_POLICY,
-        assertOutput: assertProposedPlanOutput,
-      },
-      {
-        driver: ProviderDriverKind.make("cursor"),
-        transcriptFile: new URL("./proposed_plan/cursor_transcript.ndjson", import.meta.url),
-        modelSelection: CURSOR_MODEL_SELECTION,
-        runtimePolicyOverride: READ_ONLY_NEVER_POLICY,
-        assertOutput: assertProposedPlanCursorOutput,
       },
     ],
   },

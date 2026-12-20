@@ -32,7 +32,7 @@ import {
   ThreadWorktreeRestore,
   WorktreeRecreateError,
 } from "../workspace/restoreMissingWorktree.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EffectWorker from "./EffectWorker.ts";
@@ -104,9 +104,14 @@ it("stamps authoritative provenance on commands that create threads or messages"
     title: "Thread management",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
+    reviewPullRequest: {
+      host: "github.com",
+      repository: "acme/app",
+      number: 42,
+      url: "https://github.com/acme/app/pull/42",
+    },
     linkOrigin: { sessionId: "forged", label: "Somewhere else" },
     delegatedFrom: {
       environmentId: EnvironmentId.make("environment:elsewhere"),
@@ -125,6 +130,7 @@ it("stamps authoritative provenance on commands that create threads or messages"
     creationSource: "web",
   });
   expect(stamped).toMatchObject({ createdBy: "user", creationSource: "web" });
+  expect(stamped).not.toHaveProperty("reviewPullRequest");
   expect(stamped).not.toHaveProperty("linkOrigin");
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
@@ -159,7 +165,6 @@ it.effect(
         title: "Chokepoint",
         modelSelection: { instanceId, model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -265,7 +270,6 @@ it.effect.each([
         title: "Missing worktree",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: "supaterm/gone",
         worktreePath,
         createdBy: "user",
@@ -336,7 +340,6 @@ const startWithQueuedMessage = Effect.fn("startWithQueuedMessage")(function* () 
     title: "Parent",
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -424,7 +427,6 @@ it.effect(
         task: "Do child work",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         completionWake: "always",
         createdBy: "agent",
         creationSource: "mcp",
@@ -524,7 +526,6 @@ it.effect("forceStopThread refuses once a newer run has started without killing 
       title: "Force stop",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -593,7 +594,6 @@ it.effect("item, timeline and transcript reads carry a running command's live ou
       title: "Live output",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",

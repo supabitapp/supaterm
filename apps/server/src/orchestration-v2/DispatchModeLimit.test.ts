@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -22,6 +21,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
 const adapter = {
@@ -42,7 +42,7 @@ const layerTest = Layer.mergeAll(
   ),
 );
 
-const supervised = { runtimeMode: "approval-required", interactionMode: "default" } as const;
+const supervised = { runtimeMode: "approval-required" } as const;
 
 const createThread = (threadId: ThreadId) =>
   Effect.gen(function* () {
@@ -215,7 +215,6 @@ it.layer(layerWithCeiling)("runtime mode ceiling", (it) => {
         title: "Full",
         modelSelection: { instanceId, model: "gpt-5" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -253,7 +252,7 @@ it.layer(layerWithCeiling)("runtime mode ceiling", (it) => {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const threadId = ThreadId.make("thread:ceiling-mcp");
       yield* createThread(threadId);
-      const fullAccessCaller = { runtimeMode: "full-access", interactionMode: "default" } as const;
+      const fullAccessCaller = { runtimeMode: "full-access" } as const;
       const raise = yield* orchestrator
         .dispatch({
           type: "thread.runtime-mode.set",
@@ -425,7 +424,6 @@ it.layer(layerWithCeiling)("runtime mode ceiling", (it) => {
           task: "Review the change",
           modelSelection: { instanceId, model: "gpt-5" },
           runtimeMode,
-          interactionMode: "default",
           createdBy: "agent",
           creationSource: "mcp",
         });

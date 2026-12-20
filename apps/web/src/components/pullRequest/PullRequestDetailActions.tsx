@@ -265,6 +265,7 @@ export function PullRequestPrimaryAction({
   const armedAutoMergeStatus = queued
     ? armedAutoMergeLabel
     : gt`${{ label: armedAutoMergeLabel }} is enabled: the host will merge this on its own once its requirements are met`;
+  const autoMergeButtonLabel = gt`Auto-merge`;
   return (
     <>
       {/* Said where the Merge button is, because it is the answer to why nobody has
@@ -374,7 +375,7 @@ export function PullRequestPrimaryAction({
               <InlineConfirmLabel
                 armed={confirm.armed === "enable-auto-merge"}
                 idle={
-                  pendingAction === "enable-auto-merge" ? gt`Enabling...` : pendingAutoMergeLabel
+                  pendingAction === "enable-auto-merge" ? gt`Enabling...` : autoMergeButtonLabel
                 }
                 confirm={gt`Confirm auto-merge`}
               />

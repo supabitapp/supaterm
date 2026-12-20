@@ -21,7 +21,7 @@ import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as GitWorkflow from "../src/git/GitWorkflowService.ts";
-import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStore.ts";
 import * as EffectOutbox from "../src/orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -415,7 +415,6 @@ export function makeStubLaunchResult(
       providerInstanceId: input.modelSelection.instanceId,
       modelSelection: input.modelSelection,
       runtimeMode: input.runtimeMode,
-      interactionMode: input.interactionMode,
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,

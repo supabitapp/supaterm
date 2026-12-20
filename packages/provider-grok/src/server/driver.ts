@@ -11,8 +11,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ProviderLatestVersions from "@supaterm/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";
 import * as ProviderEventLoggers from "@supaterm/provider-core/server/ProviderEventLoggers";
-import { makeGrokTextGeneration } from "./textGeneration.ts";
-import { GrokAdapterDriver, type GrokAdapterDriverEnv } from "./adapter.ts";
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@supaterm/provider-core/server/lazyAdapter";
+import { acpSelectionTransition } from "@supaterm/provider-core/server/selectionTransition";
+import type { GrokAdapterDriverEnv } from "./adapter.ts";
+import { GrokProviderCapabilities } from "./constants.ts";
 import { ProviderDriverError } from "@supaterm/provider-core/server/errors";
 import {
   buildInitialGrokProviderSnapshot,
@@ -193,25 +198,30 @@ export const GrokDriver: ProviderDriver<GrokSettings, GrokDriverEnv, Path.Path> 
         Effect.provideService(Path.Path, path),
       ),
     );
-    const orchestrationAdapter = yield* GrokAdapterDriver.create({
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
-      displayName,
-      accentColor,
-      environment,
-      enabled,
-      config,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: "Failed to build Grok orchestration adapter.",
-            cause,
-          }),
+      driver: DRIVER_KIND,
+      getCapabilities: () => Effect.succeed(GrokProviderCapabilities),
+      planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ GrokAdapterDriver }) =>
+        GrokAdapterDriver.create({
+          instanceId,
+          displayName,
+          accentColor,
+          environment,
+          enabled,
+          config,
+        }),
+    });
+    const textGeneration = yield* makeLazyProviderTextGeneration({
+      driver: DRIVER_KIND,
+      load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+        Effect.flatMap(({ makeGrokTextGeneration }) =>
+          makeGrokTextGeneration(effectiveConfig, processEnv),
+        ),
       ),
-    );
-    const textGeneration = yield* makeGrokTextGeneration(effectiveConfig, processEnv);
+    });
 
     // readGrokAccount opens Grok's auth.json, so it waits for usage access.
     const readAccount = Effect.flatMap(usageAccess, (allowed) =>

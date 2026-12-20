@@ -1,10 +1,10 @@
+import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
 import type { WorkGroupScrollAnchor, MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type {
   ScopedThreadRef,
-  ServerProviderSkill,
   EnvironmentId,
   MessageId,
   RunId,
@@ -57,7 +57,7 @@ export interface TimelineRowSharedState {
   workspaceRoot: string | undefined;
   /** Bare commands on this host run in cmd or PowerShell. */
   windowsHost?: boolean;
-  skills: ReadonlyArray<ServerProviderSkill>;
+  skills: ReadonlyArray<ProviderMentionSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
   activeThreadEnvironmentId: EnvironmentId;
   onRevertToTurnCount: (targetTurnCount: number, messageId: MessageId) => void;

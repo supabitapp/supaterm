@@ -1,13 +1,25 @@
+import type { ScopedThreadRef } from "@supaterm/contracts";
+import { previewRuntimeTabId } from "../../browser/previewRuntimeTabId";
+import { useThreadPreviewState } from "../../previewStateStore";
 import type { ReactNode } from "react";
 import { PreviewPanelInline } from "../preview/PreviewPanelLayout";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 
-type ChatRightPanelProps = Omit<RightPanelTabsProps, "mode" | "maximized" | "layoutControls"> & {
+type ChatRightPanelProps = Omit<
+  RightPanelTabsProps,
+  | "mode"
+  | "maximized"
+  | "layoutControls"
+  | "previewSessions"
+  | "desktopByTabId"
+  | "previewRuntimeTabId"
+> & {
+  readonly threadRef: ScopedThreadRef;
   readonly sheet: boolean;
   readonly maximized: boolean;
   readonly layoutControls: ReactNode;
-  readonly widthStorageKey: string;
+  readonly widthStorageKey: string | undefined;
   readonly sheetOpen: boolean;
   readonly sheetContainer: HTMLElement | null | undefined;
   readonly sheetAnimationDurationMs: number;
@@ -21,6 +33,7 @@ type ChatRightPanelProps = Omit<RightPanelTabsProps, "mode" | "maximized" | "lay
  */
 export function ChatRightPanel(props: ChatRightPanelProps) {
   const {
+    threadRef,
     sheet,
     maximized,
     layoutControls,
@@ -31,6 +44,13 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     onClose,
     ...tabs
   } = props;
+  const previewState = useThreadPreviewState(threadRef);
+  const previewProps = {
+    previewSessions: previewState.sessions,
+    desktopByTabId: previewState.desktopByTabId,
+    previewRuntimeTabId: (tabId: string) =>
+      previewRuntimeTabId(threadRef, previewState.serverEpoch, tabId),
+  };
   if (!sheet) {
     return (
       <PreviewPanelInline
@@ -38,7 +58,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
         widthStorageKey={widthStorageKey}
         onCollapse={onClose}
       >
-        <RightPanelTabs {...tabs} mode="inline" maximized={maximized} />
+        <RightPanelTabs {...tabs} {...previewProps} mode="inline" maximized={maximized} />
       </PreviewPanelInline>
     );
   }
@@ -49,7 +69,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
       onClose={onClose}
       container={sheetContainer}
     >
-      <RightPanelTabs {...tabs} mode="sheet" layoutControls={layoutControls} />
+      <RightPanelTabs {...tabs} {...previewProps} mode="sheet" layoutControls={layoutControls} />
     </RightPanelSheet>
   );
 }

@@ -5,8 +5,12 @@ import * as Path from "effect/Path";
 export const userDataPath = (input: {
   readonly appDataDirectory: string;
   readonly isDevelopment: boolean;
+  readonly userDataDirectoryOverride?: string | undefined;
   readonly path: Path.Path;
-}) => input.path.join(input.appDataDirectory, input.isDevelopment ? "supaterm-dev" : "supaterm-v2");
+}) =>
+  input.isDevelopment && input.userDataDirectoryOverride !== undefined
+    ? input.path.resolve(input.userDataDirectoryOverride)
+    : input.path.join(input.appDataDirectory, input.isDevelopment ? "supaterm-dev" : "supaterm-v2");
 
 const GPU_CACHE_DIRECTORIES = [
   "GPUCache",

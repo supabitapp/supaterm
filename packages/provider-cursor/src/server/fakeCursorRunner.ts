@@ -148,7 +148,6 @@ export const openCursorHarness = Effect.fn("CursorTest.openHarness")(function* (
   };
   const runtimePolicy: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy> = {
     runtimeMode: "full-access",
-    interactionMode: "default",
     cwd: workspace,
     ...options.runtimePolicy,
   };

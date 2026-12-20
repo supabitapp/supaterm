@@ -31,6 +31,8 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { subscribeMovedThreadDrafts } from "@supaterm/client-runtime/state/peerLinks";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import { installShowcaseCapture } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
@@ -53,12 +55,24 @@ import { RootStack, rootPathnameFromState } from "./Stack";
 import { appAtomRegistry } from "./state/atom-registry";
 import {
   installComposerAttachmentDraftCleanup,
+  moveComposerDraftContent,
+  unsentComposerDraftKeysAtom,
   subscribeComposerDraftModelReconciliation,
 } from "./state/use-composer-drafts";
-import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
+import {
+  environmentThreadShells,
+  foregroundReturnsAtom,
+  installIdleThreadPages,
+  threadEnvironment,
+} from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
-import { consumeInitialAppURL, restoreDraftLinkState, shouldHandleAppLink } from "./lib/appLinking";
+import {
+  consumeInitialAppURL,
+  restoreDraftLinkState,
+  takeCachedAndroidNotificationPath,
+  shouldHandleAppLink,
+} from "./lib/appLinking";
 import { disarmInlineConfirmsOnTouch } from "./lib/useInlineConfirm";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
@@ -122,6 +136,7 @@ import { environmentCatalog } from "./connection/catalog";
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
+import { markLaunchSettled } from "./lib/launchSettled";
 
 import "../global.css";
 
@@ -153,6 +168,15 @@ const appLinking = {
   prefixes: [Linking.createURL("/"), "supaterm://", "supaterm-dev://", "supaterm-preview://"],
   config: { initialRouteName: "Home" },
   filter: shouldHandleAppLink,
+  ...(Platform.OS === "android" && {
+    subscribe(listener: (url: string) => void) {
+      const subscription = Linking.addEventListener("url", ({ url }) => {
+        if (rootNavigationRef.isReady()) takeCachedAndroidNotificationPath(Linking, url);
+        listener(url);
+      });
+      return () => subscription.remove();
+    },
+  }),
   getInitialURL: async () =>
     (await consumeInitialAppURL({
       getInitialURL: () => Linking.getInitialURL(),
@@ -209,6 +233,11 @@ function handleNavigationReady(): void {
   perfProbe?.startup("navigation-ready");
   handleNavigationStateChange(rootNavigationRef.getRootState());
   flushRootNavigationQueue();
+  if (Platform.OS === "android") {
+    // Expo caches a tap even when the URL event arrives before navigation mounts.
+    const path = takeCachedAndroidNotificationPath(Linking);
+    if (path) linkToAppPath(path);
+  }
 }
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
@@ -235,12 +264,21 @@ const appServiceDisposers = [
     shellStateAtom: environmentShell.stateAtom,
     pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
   }),
+  subscribeMovedThreadDrafts({
+    registry: appAtomRegistry,
+    draftKeysAtom: unsentComposerDraftKeysAtom,
+    threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+    threadRefsAtom: environmentThreadShells.threadRefsAtom,
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    move: (from, to) => moveComposerDraftContent(scopedThreadKey(from), scopedThreadKey(to)),
+  }),
   installAppearanceRuntime(),
   installAgentThreadRowLayout(),
   installSubscriptionUsageRefresh(),
   installUsageSpendingRefresh(),
   installThreadOutboxDelivery(),
   installOfflineEnvironmentMemory(),
+  installIdleThreadPages(),
   installComposerAttachmentUploads(),
   installThreadRequestDraftCleanup(),
   installComposerAttachmentDraftCleanup(),
@@ -327,6 +365,10 @@ function SplashScreenCoordinator() {
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
     markLaunchSplashHidden();
+    if (Platform.OS === "android") {
+      // hide() lets Android draw. Give the first frame a chance to paint before starting speech.
+      requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
+    }
   }, [isReady, navigationReady, shellCachesRead, homeRowsPending, waitEnded, splashPhase]);
 
   return null;

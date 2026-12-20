@@ -14,7 +14,6 @@ import {
 } from "./TimelineToolActivityIcon";
 import {
   workToneIcon,
-  workEntryIconName,
   workEntryRawCommand,
   thoughtPreviewPlugins,
   sliceThoughtPreviewSource,
@@ -22,6 +21,7 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { workEntryDisplay, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
+import { workEntryIconName } from "@supaterm/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
   type EnvironmentId,
@@ -50,7 +50,7 @@ import {
   turnItemDetailRevision,
   turnItemNeedsDetailFetch,
 } from "@supaterm/client-runtime/work-log/item-detail";
-import { claudeSkillInvocation } from "@supaterm/shared/toolActivity";
+import { claudeSkillInvocation, commandNotificationLabel } from "@supaterm/shared/toolActivity";
 import { use, memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   workEntryDisplayIndicatesToolFailure,
@@ -60,6 +60,7 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { findRevealRef } from "./markdownFindContext";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { CircleAlertIcon, ExternalLinkIcon, RotateCcwIcon, XIcon } from "@supaterm/icons";
 import { McpSignInAction } from "./McpSignInAction";
@@ -69,7 +70,7 @@ import { Button, InlineButton } from "../ui/button";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
-import { useQuietThreadShell } from "../../state/entities";
+import { environmentThreadShells } from "../../state/threads";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { environmentPresentations } from "../../state/presentation";
@@ -88,7 +89,9 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 
-const NO_TARGET_ENVIRONMENT = Atom.make(null);
+const NO_TARGET = Atom.make(null);
+const readShellTitle = (shell: { readonly title: string } | null) =>
+  shell === null ? null : shell.title.trim();
 const readThreadTitles = (result: AsyncResult.AsyncResult<Record<ThreadId, string>, unknown>) =>
   AsyncResult.getOrElse(result, () => null);
 
@@ -103,13 +106,16 @@ export function useThreadReadTarget(
   const connectionPhase = useAtomValue(
     canNavigate && remote
       ? environmentPresentations.presentationAtom(ref.environmentId)
-      : NO_TARGET_ENVIRONMENT,
+      : NO_TARGET,
     (environment) => environment?.connection.phase ?? null,
   );
   const connected = connectionPhase === "connected";
-  const shell = useQuietThreadShell(canNavigate ? ref : null);
+  const shellTitle = useAtomValue(
+    canNavigate && ref !== null ? environmentThreadShells.quietThreadShellAtom(ref) : NO_TARGET,
+    readShellTitle,
+  );
   const titles = useEnvironmentQuerySelector(
-    canNavigate && ref && shell === null && (!remote || connected)
+    canNavigate && ref && shellTitle === null && (!remote || connected)
       ? orchestrationEnvironment.threadTitles({
           environmentId: ref.environmentId,
           input: { threadIds: [ref.threadId] },
@@ -121,9 +127,7 @@ export function useThreadReadTarget(
   const { environmentId, threadId } = target.ref;
   const lookedUpTitle = titles?.[threadId];
   const title =
-    shell?.title.trim() ||
-    (typeof lookedUpTitle === "string" ? lookedUpTitle.trim() : "") ||
-    target.title;
+    shellTitle || (typeof lookedUpTitle === "string" ? lookedUpTitle.trim() : "") || target.title;
   if (!title) return null;
   return {
     environmentId,
@@ -468,6 +472,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   }, [labelOnly, expanded, opensFileName, labelCutOff, previewText]);
   const wrapLabel = expanded && (labelOnly || (opensFileName && labelCutOff));
   const selectableLabel = wrapLabel || opensFileName;
+  const commandNotice =
+    !wrapLabel && item?.type === "notification" && item.summary === previewText
+      ? commandNotificationLabel(item)
+      : undefined;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
@@ -553,7 +561,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       </WorkLogRow>
     );
   }
-  const iconConfig = workToneIcon(workEntry.tone);
+  const toneIconClassName = workToneIcon(workEntry.tone).className;
   const showWarningIndicator = workEntry.sourceActivityKind === "runtime.warning";
   const showFailedIndicator =
     !showWarningIndicator && workEntryDisplayIndicatesToolFailure(workEntry);
@@ -562,9 +570,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     showFailedIndicator &&
     (workEntrySignalsSevereFailure(workEntry) || !workLogEntryIsToolLike(workEntry));
   const entryIconName =
-    showWarningIndicator || showDestructiveRowStyle
-      ? "circle-alert"
-      : workEntryIconName(workEntry, messages);
+    showWarningIndicator || showDestructiveRowStyle ? "circle-alert" : workEntryIconName(workEntry);
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
@@ -643,7 +649,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           ? failedToolIconClassName
           : workEntry.tone === "tool"
             ? "text-icon-muted"
-            : iconConfig.className,
+            : toneIconClassName,
   );
   const headingClass = showWarningIndicator
     ? "font-medium text-warning-foreground"
@@ -720,10 +726,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         <div className="min-w-0 flex-1 overflow-hidden">
           <p className="flex min-w-0 w-full items-baseline gap-1.5 text-sm leading-relaxed">
             <span
-              ref={labelRef}
+              ref={commandNotice ? undefined : labelRef}
               className={cn(
                 answerPreview || mcpSignIn ? "min-w-0" : "min-w-0 flex-1",
-                wrapLabel ? "whitespace-pre-wrap wrap-anywhere" : "truncate",
+                wrapLabel
+                  ? "whitespace-pre-wrap wrap-anywhere"
+                  : commandNotice
+                    ? "flex"
+                    : "truncate",
                 selectableLabel && "select-text!",
                 headingClass,
               )}
@@ -740,6 +750,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                       : thoughtPreviewPlugins(gt`Thought`)
                   }
                 />
+              ) : commandNotice ? (
+                <>
+                  <span ref={labelRef} className="truncate">
+                    {commandNotice.label}
+                  </span>
+                  <span className="shrink-0">{commandNotice.suffix}</span>
+                </>
               ) : threadLabel ? (
                 <ThreadReadLabel label={threadLabel} linked={ctx.threadRef !== null} />
               ) : pathTail === undefined ? (
@@ -769,6 +786,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             <TimelineRowTimestamp
               createdAt={workEntry.createdAt}
               timestampFormat={timestampFormat}
+              className="leading-6"
             />
           ) : null}
           {createdThread && openThread ? (
@@ -832,6 +850,16 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             />
           </CollapsiblePanel>
         </Collapsible>
+      ) : null}
+      {(expanded || ctx.findActive) && workEntry.questionAnswer ? (
+        <QuestionAnswerHistory
+          answer={workEntry.questionAnswer}
+          questions={userInputRequestQuestions(workEntry.structuredPayload)}
+          hidden={!expanded}
+          revealRef={findRevealRef(() => {
+            if (!expanded) toggleExpanded();
+          })}
+        />
       ) : null}
     </WorkLogRow>
   );
@@ -899,12 +927,6 @@ function WorkEntryLogDetails({
           />
         </WorkLogDetails>
       ) : null}
-      {workEntry.questionAnswer ? (
-        <QuestionAnswerHistory
-          answer={workEntry.questionAnswer}
-          questions={userInputRequestQuestions(workEntry.structuredPayload)}
-        />
-      ) : null}
       {isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
       {!isReasoning &&
       !labelOnly &&
@@ -950,9 +972,13 @@ function WorkEntryLogDetails({
 function QuestionAnswerHistory({
   answer,
   questions,
+  hidden,
+  revealRef,
 }: {
   answer: import("@supaterm/contracts").UserInputAttachmentAnswerPayload;
   questions: ReturnType<typeof userInputRequestQuestions>;
+  hidden: boolean;
+  revealRef: ReturnType<typeof findRevealRef>;
 }) {
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   const { entries } = getQuestionAnswerHistory(answer, questions, useMessages());
@@ -963,14 +989,20 @@ function QuestionAnswerHistory({
   }));
   const urls = useAssetUrls(activeThreadEnvironmentId, resources);
   return (
-    <div className="ms-7.5 mt-2 space-y-2 wrap-anywhere" onClick={stopRowToggle}>
+    // Mounted while find is open so a collapsed card's matches exist; `beforematch` does not bubble.
+    <div
+      ref={revealRef}
+      hidden={hidden}
+      className="ms-7.5 mt-2 space-y-2"
+      onClick={stopRowToggle}
+      data-thread-find-text="true"
+    >
       {entries.map((entry) => {
+        const question = answer.questionTextById?.[entry.id] ?? entry.question;
         return (
           <div key={entry.id} className="space-y-1">
-            {answer.questionTextById?.[entry.id] ? (
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                {answer.questionTextById[entry.id]}
-              </p>
+            {question ? (
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{question}</p>
             ) : null}
             {entry.text ? (
               <p className="ms-3 whitespace-pre-wrap text-sm text-muted-foreground">{entry.text}</p>

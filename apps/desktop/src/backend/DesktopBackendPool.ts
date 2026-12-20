@@ -241,7 +241,7 @@ export const layer = Layer.effect(
         });
         yield* electronDialog.showErrorBox(
           "WSL backend couldn't start",
-          `${reason}\n\nFalling back to the Windows backend so Supaterm can open. Re-enable the WSL backend from Settings → Connections → Network & server once the WSL distro is fixed.`,
+          `${reason}\n\nFalling back to the Windows backend so Supaterm can open. Re-enable the WSL backend from Settings → Sharing & access → Network & server once the WSL distro is fixed.`,
         );
         // Clearing wslBackendEnabled alone would leave a stale wslOnly:true that silently re-traps
         // the user in wsl-only mode the next time they enable WSL. If the persisted write fails,
@@ -300,15 +300,18 @@ export const layer = Layer.effect(
           Effect.andThen(desktopWindow.handleBackendNotReady),
         ),
       onPreflightFailed: handlePrimaryPreflightFailure,
-      onStateDirOwned: () =>
-        DesktopHomeOwner.readLiveHomeOwner().pipe(
-          Effect.flatMap((owner) =>
-            electronDialog.showErrorBox(
-              m(msg("This Supaterm home is unavailable")),
-              DesktopHomeOwner.homeOwnedMessage(owner),
-            ),
+      onStateDirOwned: (run) =>
+        // A WSL primary owns the distro's home, so the desktop home's owner record says nothing about it.
+        (run.runningDistro === undefined
+          ? DesktopHomeOwner.readLiveHomeOwner().pipe(
+              Effect.map((owner) => DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir)),
+              Effect.provideContext(homeOwnerContext),
+            )
+          : Effect.succeed(DesktopHomeOwner.unknownHomeOwnerMessage(run.wslSupatermHome ?? null))
+        ).pipe(
+          Effect.flatMap((message) =>
+            electronDialog.showErrorBox(m(msg("This Supaterm home is unavailable")), message),
           ),
-          Effect.provideContext(homeOwnerContext),
           Effect.andThen(electronApp.quit),
         ),
     });

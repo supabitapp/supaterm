@@ -18,7 +18,7 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import { CLAUDE_PROVIDER } from "./Adapters/ClaudeAdapter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -58,7 +58,6 @@ const seedRequest = Effect.fnUntraced(function* (
     title: name,
     modelSelection: { instanceId, model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -101,6 +100,7 @@ const seedRequest = Effect.fnUntraced(function* (
       responseCapability: { type: "live", providerSessionId: sessionId },
       createdAt: DateTime.subtract(now, { minutes: 2 }),
       resolvedAt: null,
+      questionExpiry: { atMs: DateTime.toEpochMillis(now) },
       ...overrides,
     },
   });
@@ -114,7 +114,7 @@ const seedRequest = Effect.fnUntraced(function* (
   return { threadId, requestId };
 });
 
-it.effect("expires unanswered questions without a settings dependency", () =>
+it.effect("expires only timed live questions and lets users skip untimed questions", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -127,17 +127,31 @@ it.effect("expires unanswered questions without a settings dependency", () =>
         strength: "strong",
       },
     });
+    const blocking = yield* seedRequest("blocking", { questionExpiry: "never" });
+    yield* orchestrator.dispatch({
+      type: "thread.user-input.auto-dismiss.pause",
+      commandId: CommandId.make("legacy-client-pause"),
+      ...blocking,
+    });
+    assert.isUndefined(
+      (yield* projections.getRuntimeRequest(blocking.threadId, blocking.requestId))
+        ?.autoDismissPaused,
+    );
     const asyncQuestion = yield* seedRequest("async", {
+      questionExpiry: "turnEnd",
       responseCapability: { type: "message" },
     });
     const waiting = [
-      yield* seedRequest("new", { createdAt: DateTime.subtract(now, { seconds: 119 }) }),
+      blocking,
+      asyncQuestion,
+      yield* seedRequest("new", { questionExpiry: { atMs: DateTime.toEpochMillis(now) + 1000 } }),
       yield* seedRequest("approval", { kind: "command" }),
       yield* seedRequest("resolved", { status: "resolved", resolvedAt: now }),
       yield* seedRequest("offline", {
         responseCapability: { type: "not_resumable", reason: "Offline" },
       }),
       yield* seedRequest("other-provider", {
+        questionExpiry: "never",
         nativeRequestRef: {
           driver: ProviderDriverKind.make("opencode"),
           nativeId: "other",
@@ -166,17 +180,25 @@ it.effect("expires unanswered questions without a settings dependency", () =>
       ),
     );
 
-    for (const target of [codex, claude, asyncQuestion]) {
+    for (const target of [codex, claude]) {
       const request = yield* projections.getRuntimeRequest(target.threadId, target.requestId);
       assert.equal(request?.status, "resolved");
       assert.equal(request?.decision, "cancel");
-      assert.deepEqual(request?.answers, target !== asyncQuestion ? {} : undefined);
+      assert.deepEqual(request?.answers, {});
       assert.lengthOf((yield* orchestrator.getThreadProjection(target.threadId)).messages, 0);
     }
     for (const target of waiting) {
       const request = yield* projections.getRuntimeRequest(target.threadId, target.requestId);
       assert.isUndefined(request?.decision);
     }
+    yield* orchestrator.dispatch({
+      type: "thread.user-input.dismiss",
+      commandId: CommandId.make("skip-blocking"),
+      ...blocking,
+    });
+    const skipped = yield* projections.getRuntimeRequest(blocking.threadId, blocking.requestId);
+    assert.equal(skipped?.decision, "cancel");
+    assert.deepEqual(skipped?.answers, {});
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -186,8 +208,7 @@ it.effect("pauses a question on interaction and ignores stale expiry", () =>
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const target = yield* seedRequest("timer-interaction");
     const now = yield* DateTime.now;
-    const cutoff = DateTime.subtract(now, { minutes: 2 });
-    const stale = (yield* projections.getQuestionAutoDismissCandidates(cutoff))[0]!;
+    const stale = (yield* projections.getQuestionAutoDismissCandidates(now))[0]!;
     yield* orchestrator.dispatch({
       type: "thread.user-input.auto-dismiss.pause",
       commandId: CommandId.make("pause-timer"),
@@ -196,7 +217,7 @@ it.effect("pauses a question on interaction and ignores stale expiry", () =>
     assert.isTrue(
       (yield* projections.getRuntimeRequest(target.threadId, target.requestId))?.autoDismissPaused,
     );
-    assert.lengthOf(yield* projections.getQuestionAutoDismissCandidates(cutoff), 0);
+    assert.lengthOf(yield* projections.getQuestionAutoDismissCandidates(now), 0);
     yield* orchestrator.dispatch({
       type: "thread.user-input.auto-dismiss",
       commandId: CommandId.make("stale-expiry-after-pause"),
@@ -227,9 +248,7 @@ it.effect("leaves the cancellation of an archived thread's question to archive, 
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const target = yield* seedRequest("archive-race");
     const now = yield* DateTime.now;
-    const candidate = (yield* projections.getQuestionAutoDismissCandidates(
-      DateTime.subtract(now, { minutes: 2 }),
-    ))[0]!;
+    const candidate = (yield* projections.getQuestionAutoDismissCandidates(now))[0]!;
     yield* orchestrator.dispatch({
       type: "thread.archive",
       commandId: CommandId.make("archive-before-expiry"),

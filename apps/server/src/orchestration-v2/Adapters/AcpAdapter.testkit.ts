@@ -279,7 +279,6 @@ export function makeTurnInput(input: {
       providerInstanceId: input.instanceId,
       modelSelection,
       runtimeMode: "approval-required",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: input.providerThread.id,

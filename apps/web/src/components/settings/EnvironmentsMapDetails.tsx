@@ -33,7 +33,7 @@ import {
   isLinkEdge,
   linkNeedsAttention,
   linkTroubleRank,
-} from "./environmentsMap.logic";
+} from "@supaterm/client-runtime/environments-map";
 import { peerLinkAddresses, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { useForgetPeerLink } from "./LinkedEnvironmentsSettings";

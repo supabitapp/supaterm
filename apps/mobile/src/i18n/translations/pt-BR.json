@@ -2565,6 +2565,24 @@
       }
     ]
   ],
+  "e6923dd37872e51a": "Cinza",
+  "f49d6ba6c406a5f7": "Vermelho",
+  "0785d19a6f4077ec": "Laranja",
+  "a00d971844a867cc": "Âmbar",
+  "8c80d344438840fa": "Amarelo",
+  "8eb77e1d870796b9": "Lima",
+  "dc615616e350315f": "Verde",
+  "07002b88ac8fb6b8": "Esmeralda",
+  "262b629fedc268a3": "Verde-azulado",
+  "40a5dc7485c8277f": "Ciano",
+  "57e9fd618c72e663": "Céu",
+  "6e7978865df6e703": "Azul",
+  "7994d267536a0f7b": "Índigo",
+  "f673f3346658d88e": "Violeta",
+  "36e77667a9ed5c1a": "Roxo",
+  "9bd3a944bac22f40": "Fúcsia",
+  "4650289399883fd1": "Rosa",
+  "24ad1d8afab5ea75": "Rosé",
   "e2255e49d1938b75": "Este servidor não aceita anexos de arquivo.",
   "5887433c45d03e78": "Thread copiada",
   "f8dd92a3549f906f": "Falha ao copiar a thread",
@@ -2610,7 +2628,7 @@
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "85b6d1480b0ddc60": ["O Supaterm em ", ["host"], " não aceitou este dispositivo"],
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
-  "3fcde36d018aaa02": ["Em ", ["host"], ", verifique Configurações → Conexões."],
+  "5b228a8ce68e85bb": ["Em ", ["host"], ", verifique Configurações → Compartilhamento e acesso."],
   "9db468d696b03417": "Conecte este dispositivo à internet. O Supaterm se reconecta sozinho.",
   "8b2be93e420d98bf": ["Atualize o Supaterm em ", ["host"], "."],
   "99002d80c4fb8573": ["Verifique se ", ["host"], " está ativo, online e executando o Supaterm."],
@@ -2714,7 +2732,6 @@
   "783fe8721ae775b4": ["Falha na conexão. Motivo: ", ["error"]],
   "9dbe8b76006179c9": "Falha na conexão",
   "1519e7e4a83d00bb": "Falha ao conectar. Reconectando...",
-  "ca966291dfe0de61": ["Relay · ", ["name"]],
   "93abc30e73aba4af": "Direta",
   "69533e20b6a348d0": "Via relay",
   "279a88b41264b2ee": "As preferências de roteamento de pull requests não estão disponíveis neste cliente.",
@@ -2831,6 +2848,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' excede o limite de anexo de ", ["size"], "."],
+  "b4761d662bed1fc9": "Não é possível criar um fork a partir da última resposta.",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
   "faf9a54c3da0cfa0": "Hub de dispositivos",
   "dd60f32ec278b01d": "Ferramentas do agente",
@@ -3573,11 +3591,22 @@
   "9993eae2878cea04": "Compactando o contexto",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Recusado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Interrompido · ", ["label"]],
+  "9853fc48123a72bc": ["Falha · ", ["label"]],
   "72161971be7a78f6": "Executando comando",
   "0ab0a23e9ef2d537": "Comando com falha",
   "f1a5c9265c6696b0": "Comando recusado",
   "0e2fac3a29f00795": "Comando interrompido",
   "88a050751d858e0e": "Comando executado",
+  "07376fb60aafbb40": ["Recusado · ", ["path"]],
+  "fab434b13ad60559": ["Interrompido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Falha ao criar ", ["label"]],
+  "ff98175d9ea0ed3b": ["Falha ao editar ", ["label"]],
+  "2c35be7a859941f0": ["Criando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Criou ", ["label"]],
+  "e33b2780c2056117": ["Editou ", ["label"]],
   "a1a79fefdf05a9ab": [
     [
       "count",
@@ -3730,7 +3759,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " e ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " e ", ["last"]],
   "645318050ff9cf71": "Raciocínio",
   "fa44b4c161a9e427": ["Raciocínio (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -5483,7 +5511,7 @@
   "1d97fd51ea7cfe62": "Ler arquivos",
   "58d242340f308726": "Navegar pelos arquivos do host, pesquisar workspaces e inspecionar alterações locais.",
   "96abb2b9f5588524": "Gravar arquivos",
-  "47767104cca3319b": "Editar arquivos do workspace e salvar planos no disco.",
+  "50c7e7818ad7800f": "Editar arquivos do workspace.",
   "5986a583df122852": "Ver acesso",
   "bff56e91e88129a9": "Inspecionar links de pareamento e clientes autorizados.",
   "95379b7aea5e3958": "Gerenciar acesso",
@@ -5502,6 +5530,48 @@
   "099eef32a2cf82a1": "Modelo de imagem",
   "26916b8f5cd2d44b": "Modelo de e-mail",
   "06b52c7c27f85367": "Modelo do Slack",
+  "1fa5fc7da32a345d": "O Open VSX retornou detalhes de tema malformados.",
+  "c2e3c3c3b63ea680": "O Open VSX demorou demais para responder.",
+  "027f403ccd41459f": "A pesquisa do Open VSX não está disponível no momento.",
+  "4d61476f04edf4a9": "O Open VSX retornou uma resposta inesperadamente grande.",
+  "2e694fc04d46f45a": "O Open VSX retornou uma resposta ilegível.",
+  "84f1da06fe6a969e": "O Open VSX retornou uma resposta de pesquisa ilegível.",
+  "ec69f8d97868d1c4": "Os detalhes do tema no Open VSX não estão disponíveis.",
+  "6319cbefc79efd83": "O Open VSX retornou uma resposta de detalhes inesperadamente grande.",
+  "ebae9b409a1fa046": "O Open VSX retornou um manifesto inesperadamente grande.",
+  "2d4b659296aa63ad": "Manifesto da extensão",
+  "f6984f01415c7949": "O Open VSX retornou detalhes de tema ilegíveis.",
+  "97bc0c1adce990b6": "Os detalhes do tema no Open VSX não estão disponíveis no momento.",
+  "b1af34ecfb358375": [["description"], " não é um JSON válido."],
+  "d7c1bbca6cd628f4": "O caminho do tema não é um caminho relativo seguro no pacote.",
+  "ce1beeedeb1b46a6": "O caminho do tema sai do pacote da extensão.",
+  "9c16b6c4dda2ddbd": "Esse pacote de extensão não tem diretório ZIP.",
+  "8960d0b3fbb841c4": "Esse pacote de extensão tem um diretório ZIP inválido.",
+  "037fb626ffb2a749": "Esse pacote de extensão tem arquivos demais.",
+  "71a445a24349db4f": "Esse pacote de extensão tem metadados ZIP64 não compatíveis.",
+  "470973131e369710": "Esse pacote de extensão ultrapassa o limite seguro de importação ao ser expandido.",
+  "d433b9cbdfdd059a": "Esse pacote de extensão tem uma taxa de compressão insegura.",
+  "1c56b4b9364b22d4": [["description"], " não está no pacote da extensão."],
+  "95745db4630ee73f": [["description"], " tem metadados de tamanho ilegíveis."],
+  "9d8ceefbe758be27": [["description"], " é grande demais."],
+  "331d927b0401fd43": "Os includes do tema estão aninhados demais.",
+  "a9fea5530c531a91": "Os includes do tema contêm um ciclo.",
+  "fecee82bdd64ccc9": "Essa extensão referencia arquivos de tema demais.",
+  "91c6c1ad2a9d6a9c": "Não foi possível baixar esse tema do Open VSX.",
+  "4af9ddcb8e34d86e": "Essa extensão de tema é grande demais para importar com segurança.",
+  "a70a730797ff0829": "Essa extensão do Open VSX não tem um manifesto legível.",
+  "1c63acc81dd47294": "O manifesto dessa extensão do Open VSX é grande demais.",
+  "7f5db54c4b687546": "Essa extensão não contém temas de cores.",
+  "89d828d37f0323e9": "Essa extensão contém temas de cores demais para importar com segurança.",
+  "75c450c2fa57ab13": "Esse tema do Open VSX não tem um checksum legível.",
+  "0e3160abf579fbe3": "Essa resposta de checksum do Open VSX é inválida.",
+  "d714ff16813afa89": "Esse tema do Open VSX tem um checksum inválido.",
+  "5567f39cde88160b": "Esse tema do Open VSX falhou na verificação de integridade.",
+  "4d514e1225a5edba": "Não foi possível abrir esse pacote de extensão do Open VSX.",
+  "fa5e7cd6b78fa81f": "Esse pacote de extensão não corresponde ao tema do Open VSX selecionado.",
+  "db8f903a7fe7f4bc": "Esse pacote de extensão não corresponde à licença anunciada.",
+  "1e04834c2ea257b5": "Não foi possível importar com segurança um ou mais temas de cores dessa extensão.",
+  "c6b2ce032370ce8d": "Essa extensão não tem temas de cores compatíveis.",
   "a9fc75232c0c5868": [["ms"], " ms"],
   "e52d745db2bfc09c": [["minutes"], "min ", ["seconds"], "s"],
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "min ", ["seconds"], "s"],
@@ -5651,6 +5721,35 @@
   "adc1435d48c7bf60": "Renderizar uma página HTML",
   "badd5d18a9ce67c5": "Enviar uma mensagem",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "A cor de \"",
+    ["role"],
+    "\" precisa ser uma cor CSS literal, como oklch(0.62 0.2 280)."
+  ],
+  "d5dfb268e502f3b3": "As cores do tema precisam ser objetos.",
+  "dd60a46ac888eaea": ["\"", ["role"], "\" não é um papel de cor de tema compatível."],
+  "8a864eb35972718e": "Adicione pelo menos um papel de cor ao arquivo de tema.",
+  "e2d0451ba6d5d4b9": ["O \"", ["name"], "\" do tema precisa ser uma cor CSS literal."],
+  "3dd8c94d9649c4fd": "Arquivos de tema precisam conter um objeto JSON.",
+  "707881616f159f66": [
+    "Este arquivo de tema usa uma versão não compatível. Esperado: ",
+    ["version"],
+    "."
+  ],
+  "5b6419104919e4c6": "Arquivos de tema precisam de um nome (48 caracteres ou menos).",
+  "fca3d4d32e9d71cf": "Arquivos de tema precisam de uma aparência \"light\" ou \"dark\".",
+  "5333882d6c788a59": "Arquivos de tema precisam de um objeto colors.",
+  "0e8dde6012141c76": "IDs de tema só podem conter letras minúsculas, números e hífens.",
+  "3d51a008799623ef": ["O ID de tema \"", ["id"], "\" é reservado."],
+  "1b5616c4e07395de": "Coleções de temas precisam de um ID e um rótulo válidos.",
+  "ba7d611583efec3f": ["O CSS do tema precisa ser um texto de até ", ["max"], " caracteres."],
+  "2824b01c94cdc642": "As variantes do tema precisam ser um objeto.",
+  "cae547f9f04e2b93": "As variantes do tema só podem se chamar \"light\" ou \"dark\".",
+  "52655ea85f8fb5ab": [
+    "As variantes do tema não podem repetir a aparência base \"",
+    ["appearance"],
+    "\"."
+  ],
   "c6fd2848c9e031cd": ["A entrada de licença ", ["number"], " não é um objeto."],
   "2b05c9878fcc5d2a": ["A entrada de licença ", ["number"], " tem um formato inválido."],
   "16cb762620e33d30": "O manifesto de licenças de código aberto tem um formato não suportado.",
@@ -6030,7 +6129,6 @@
   "fd895c390f33d87d": "Mover esta conversa",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Chamada de ferramenta",
-  "16f96e4020f1904a": "Plano proposto",
   "91fd96002f12aebc": "Plano atualizado",
   "dcd6d2153897f9d9": "Mensagem do usuário",
   "f43267cdde770d6a": "Mensagem do assistente",
@@ -6555,7 +6653,6 @@
   "b5563a7c54d190f7": "Não foi possível gerenciar as skills. Verifique a conexão e as permissões da pasta do provedor e tente novamente.",
   "b33b2d8dd1439703": "Esta conexão não tem permissão para gerenciar as skills do provedor.",
   "513da4c9528ceabe": "Nenhum provedor oferece suporte à instalação nativa de skills.",
-  "d5595e3fc72408ca": ["Não compatível: ", ["providers"], "."],
   "a400c4040bb2a105": "Aprovação",
   "84f46bbfb6d142e3": "Resposta",
   "81637e5d81ca080e": "Conectando",
@@ -6866,12 +6963,12 @@
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Conexões ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "1c14543cbcd16d8b": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
+  "3982ffff0001552f": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
   "db241d2806290873": "Para máquinas na sua rede local ou tailnet. A máquina mantém as próprias credenciais dos provedores.",
   "caba0d2991f8a230": "Opções avançadas",
   "7faad0b047fe4aa9": "Escanear QR code",
@@ -6898,7 +6995,8 @@
   "07c684feedd0abad": "Reconecte o ambiente para carregar o terminal.",
   "b93991e0f6be998a": ["O app continuará tentando automaticamente. ", ["error"]],
   "54dc64ded641cab5": "Use versões compatíveis do app e do servidor para conectar.",
-  "c9f816d7067918ca": "Vincular várias máquinas",
+  "a8407ad2baaf4575": "Vincular",
+  "ab5c60589dac7af4": ["A partir de ", ["source"]],
   "9a6eb2d330e82178": ["Vincular a partir de ", ["environment"]],
   "9a39c49efb0558f8": [
     "Não foi possível verificar quais máquinas já estão vinculadas, então nenhuma pode ser escolhida: ",
@@ -6939,13 +7037,14 @@
   "b550d04490078bda": "Os agentes daqui poderão então iniciar threads em cada máquina escolhida, enviar mensagens e aguardá-las. Cada vínculo aparece em Clientes autorizados em Compartilhamento e acesso da respectiva máquina, onde pode ser revogado.",
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
+  "c1bca9ffd214ed5b": ["Este app não tem permissão para ler os vínculos de ", ["label"], "."],
+  "a038d8260417dab9": ["Não foi possível carregar os vínculos de ", ["source"]],
   "1c1929d5704758d3": "Ambientes vinculados",
   "a491e89734f0d7b4": "Os vínculos funcionam em uma só direção. Para adicionar um, mencione outra máquina com @ em uma conversa e aprove a solicitação.",
-  "20fbfc4bcd6c8d30": "Nenhum vínculo de saída",
   "e0817800dcff657b": "Carregando ambientes vinculados…",
-  "0f3e0a572a88bb25": ["Vinculado a partir de ", ["environments"], "."],
-  "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
+  "bfb1bb1181bcf5fe": "Vincule duas máquinas para que os agentes de uma possam trabalhar na outra.",
   "7c2c9cb4b937d487": ["Vínculos para ", ["environments"]],
+  "9426460c8884b2c5": ["Esquecer vínculo de ", ["source"], " para ", ["target"]],
   "0c2beb684fd0c722": [["label"], " não respondeu"],
   "8e8484ee04af60dc": [
     "Revogue \"Supaterm · …\" em Compartilhamento e acesso de ",
@@ -6953,7 +7052,6 @@
     " para encerrar a sessão lá também."
   ],
   "135dc50eb50cd920": "Não foi possível esquecer o vínculo",
-  "6519071b9b999d8c": ["Esquecer vínculo de ", ["source"], " para ", ["label"]],
   "4c3a326123ea9638": ["Esquecer ", ["label"], "?"],
   "bb2a89b261c25020": [
     "Os agentes em ",
@@ -6961,6 +7059,13 @@
     " perderão o acesso a ",
     ["label"],
     ". Se a máquina de destino responder, a sessão deles lá também será encerrada."
+  ],
+  "341610777983f4a1": [
+    "Agentes em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "c22a5d130df5596a": "Esquecer",
   "4c6b2d924da2c94d": "Nenhum ambiente conectado ainda.",
@@ -7253,6 +7358,7 @@
   ],
   "8b479a8cc85ec5d8": "Pesquisar threads",
   "91dd9851247de1ac": "este ambiente",
+  "151bdbc3fd1566aa": "Adicionar ambiente",
   "265b5694c307f960": "Pesquisando nas mensagens das threads…",
   "0a92a01bc45dbf9e": ["Procurando \"", ["query"], "\" nas mensagens."],
   "4fb8f22ba6bb3b31": "Falha na pesquisa",
@@ -7273,6 +7379,7 @@
   "51bc0e376d49308f": "1 hora",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
+  "b7a6a8d6c37949f6": ["Mover ", ["name"], " para outra máquina"],
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
   "64fc680292b5ee66": "Forçar a parada do agente?",
   "55ea72d3bd6f2b84": ["Forçar a parada encerra os processos de ", ["name"], " e o turno dele."],
@@ -7281,11 +7388,14 @@
   "c153f5c952ec25fd": [["count"], " máquinas precisam de atenção"],
   "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
   "a7bebb258ce00a08": [["count"], " máquinas estão quase sem espaço em disco"],
+  "5941295d99a5750d": ["Espera por E/S de disco em ", ["count"], " máquinas"],
   "363c45212a7c270b": [["count"], " máquinas estão sobrecarregadas"],
   "a5f1381358ff85c4": "Pouca memória",
   "17cd422cc04c96ad": [["name"], " está com pouca memória"],
   "73c1c19ec2b2398d": "Quase sem espaço em disco",
   "ac73cf5a2fe2e009": [["name"], " está quase sem espaço em disco"],
+  "761dcc4ab9495a43": "Espera por E/S de disco",
+  "7a223883fd320bba": ["Espera por E/S de disco em ", ["name"]],
   "d931ea4a823c5243": "Máquina sobrecarregada",
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
@@ -7295,6 +7405,8 @@
     ["free"],
     " onde o Supaterm guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
   ],
+  "a2ef71d438eccb33": "Algumas tarefas aguardam uma CPU livre.",
+  "17fa2f20e4ca5c3f": "Algumas tarefas aguardam a conclusão de leituras ou gravações em disco.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -8416,6 +8528,42 @@
   "39e15c4269cce207": ["Conflita com ", ["branch"]],
   "d8e3daf46a53bee5": ["Sem conflitos com ", ["branch"]],
   "7e836a88206ce352": "Branch",
+  "23858658171de9af": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitação de alteração",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
+    " #",
+    ["number"],
+    " não ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "encontrada",
+        "mr": "encontrado",
+        "other": "encontrado"
+      }
+    ]
+  ],
+  "5f9284ed52ff7256": [
+    "Pode ser uma issue em vez de ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "uma solicitação de alteração",
+        "mr": "um merge request",
+        "other": "um pull request"
+      }
+    ],
+    ", ou esta conta não tem acesso a ela."
+  ],
   "be656bbfc4ac900d": [
     "Não foi possível carregar ",
     [
@@ -8527,6 +8675,10 @@
   "bfafbe8a8ebfd36d": ["Copiar branch base ", ["branch"]],
   "740484ce384a4e99": ["Copiar branch head ", ["branch"]],
   "aab252b6f21fd9e3": "Editar",
+  "21143872c444ccc5": "Não foi possível carregar os artefatos",
+  "3a72b1fe5eb40903": "Nenhum artefato para esta revisão",
+  "8a1f9bbe21d7c3c8": "Anterior",
+  "8bbbe76fb972b32d": "Próximo",
   "6c9068d271f17f91": [
     "Excluir ",
     ["branch"],
@@ -8551,6 +8703,7 @@
   "7d0b5223ec4c79e0": "Reconecte para excluir este branch.",
   "81e88eb7eb09297d": [["repository"], " · Offline"],
   "d87f14c8d9a1e099": "Visão geral",
+  "bbb056dfb2f5537f": "Artefatos",
   "1fbb9b3b758e0d32": "Guia",
   "129a5cce3c991555": "Nenhuma atividade corresponde a estes filtros.",
   "eee7d2e73ea2c1eb": [
@@ -10568,14 +10721,14 @@
     },
     ". O agente pode usar esse vínculo como está. Para alterar o acesso dele, esqueça-o em Configurações → Ambientes e vincule novamente."
   ],
-  "d27310b1e15bfff7": "No outro computador, abra Configurações → Conexões → Parear um dispositivo.",
-  "8afab39e02fbeb9e": [
+  "1c3f375510477e37": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
+  "3660baa8e89defa6": [
     "Em ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abra Configurações → Conexões → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
+    ", abra Configurações → Compartilhamento e acesso → Parear um dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
   "f4df93b2da86737f": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "ea7d559887bee188": "aguardando o estado do host",
@@ -10852,7 +11005,7 @@
   "5df4ae7aee07f400": "Próxima pergunta",
   "8670def046a114d1": "Recolhe a entrada do usuário",
   "8c11569d8dc73d24": [["index"], " de ", ["count"]],
-  "fab1b6c87b210073": "Dispensar sem responder",
+  "c9b52596d9e065c0": "Pular",
   "d6b5637818cf8693": "Selecione todas as opções aplicáveis",
   "545e67cafc32dc6b": "Esta conexão não pode enviar respostas.",
   "98aac825980d3341": "Não foi possível descartar a mensagem",
@@ -10894,14 +11047,6 @@
       "v": "v"
     }
   ],
-  "6000c9d9d237a5f1": "Informe um caminho do workspace",
-  "0cd7bc65f49511c7": "Plano salvo no workspace",
-  "63dd1b5421a581ed": "Não foi possível salvar o plano",
-  "640735abeed14519": "Copiar plano",
-  "0a9329ecdd07ae0d": "Salvando...",
-  "fb2c2749f06161e4": "Salvar no workspace",
-  "a9f9bb45dcc92624": "Salvar plano no workspace",
-  "5775e5e751d0b204": "Informe um caminho relativo ao workspace da thread. Um arquivo que já esteja nesse caminho será substituído.",
   "a4c719dc1000e7a4": [
     "Subagente ",
     ["modelDescription"],
@@ -11160,6 +11305,12 @@
   "0bd50ddaa62021e1": "Commit, arquivos, branches",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
+  "b647f53a6b1b9128": "Icon",
+  "99787fcc8906b220": "Emoji",
+  "9f218771174cc38d": "Monograma",
+  "aa0df4eab06f5182": "Letras",
+  "8e13d7c081a05ceb": "Editar grupo",
+  "908656813038aaad": "Remover ícone",
   "f98692d4248cd7c5": "Não foi possível torná-la uma conversa normal",
   "54636ba8f7b5d514": "Esta conversa foi movida para cá por um vínculo limitado",
   "e12d120334726a46": [
@@ -11403,6 +11554,7 @@
   "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
   "6837963e9a802a65": "Pasta atual",
   "cf13d3cec58613fb": "Nenhum projeto",
+  "f583165987358d39": "Aguardando nova tentativa.",
   "d78f456d2f703d4b": ["Retoma ", ["date"], "."],
   "d9bd02973d2041d5": ["Redefinido em ", ["date"], "."],
   "08dda9f2f412fd4b": ["Redefine ", ["date"], "."],
@@ -11415,6 +11567,7 @@
   "7d916906b652735a": "Solicitação copiada. Envie-a ao administrador do seu workspace.",
   "f67e08a6379e5113": "Você atingiu o limite do seu workspace para usar o plano do ChatGPT em outros apps. Copie um pedido para solicitar ao administrador do workspace limites de uso maiores.",
   "b152a7ea4ea18e5b": "Revise suas configurações de uso no ChatGPT.",
+  "248c22f54b1a8665": "Limite de uso atingido. Aguardando nova tentativa.",
   "b67b773912cc66c3": ["Limite de uso atingido. Retoma ", ["date"], "."],
   "848872c6a6fcce86": ["Limite de uso atingido. Redefinido em ", ["date"], "."],
   "e071a7d8652e5d25": ["Limite de uso atingido. Redefine ", ["date"], "."],
@@ -11594,7 +11747,6 @@
   ],
   "87a30d28cd3e9ce7": ["Recolhe as threads de ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Expande as threads de ", ["label"], "."],
-  "e383e5fef833243b": "Renomear grupo",
   "016a8894ec3445da": "Desagrupar threads",
   "47cd1f3aafc890ef": [
     [
@@ -12501,10 +12653,14 @@
   "ee52e0a89639448b": "Ritmo alto",
   "5cbeab7bc06cd98b": "Desbloqueia",
   "9119efe941b9fc8c": "Bloqueado",
+  "5a9071da109c45cb": "Esse arquivo de tema não é um JSON válido.",
+  "891e0ec4c7b45484": "Tema do VS Code",
+  "a7bcc4ed3e4e3383": "Esse tema do VS Code não tem a cor \"editor.background\", então não há base para criar uma paleta.",
   "f1c11ed9b4664e9c": "Mantém juntas na lista as threads relacionadas de uma máquina, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar os grupos. Ative em cada máquina. Toque e segure uma thread e escolha Mais → Adicionar ao grupo, ou Mais → Grupo se ela já estiver agrupada. Forks e threads iniciadas por agentes entram automaticamente. Subagentes ficam separados.",
   "bdb875afd2a2c0b1": "Mantém juntas na lista as threads relacionadas de uma máquina, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar os grupos. Ative em cada máquina. Toque e segure uma thread e, em Mais (e depois Organizar, se aparecer), escolha Adicionar ao grupo ou Mover para o grupo. Forks e threads iniciadas por agentes entram automaticamente. Subagentes ficam separados.",
   "a6a0b3a2fd82fcfe": "Deslizar até o fim",
   "53e02d9eaab60f5a": "Segundo botão",
+  "76d55f86413808ad": "Fundo com a cor do grupo",
   "d3ce7a072d357cf3": "Ações ao deslizar",
   "86542df2932ed704": "Deslizar até o fim aciona o primeiro botão. Adiar abre o seletor de horário.",
   "a244ed9424fae977": "Redefinir ações ao deslizar",
@@ -12561,5 +12717,27 @@
   "280f5129804c69ed": [["label"], " (opcional)"],
   "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
   "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim.",
-  "7ea4418c69b344ce": "Opções"
+  "7ea4418c69b344ce": "Opções",
+  "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " de ", ["total"], " agente trabalhando"],
+        "other": [["live"], " de ", ["total"], " agentes trabalhando"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente concluído"],
+        "other": [["count"], " agentes concluídos"]
+      }
+    ]
+  ]
 }

@@ -59,6 +59,8 @@ import {
   type RpcScopeAuthorization,
   type FileManagerRevealKind,
   type GitActionProgressEvent,
+  type GitRunStackedActionResult,
+  type GitRunStackedActionInput,
   type GitManagerServiceError,
   type MessageId,
   type AcpRegistryDisableProviderInput,
@@ -117,6 +119,8 @@ import {
   compactProviderModelCapabilities,
   diffServerSettingsWire,
   encodeSparseServerSettings,
+  serverConfigSnapshotDigest,
+  serverConfigSnapshotUnchangedEvent,
   serverProviderCheckStamps,
   serverProviderDeltas,
   type FilesystemBrowseFailure,
@@ -144,6 +148,7 @@ import {
 import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
+import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -791,9 +796,10 @@ const withCompactServerConfigStream = (options: {
   readonly keybindingsOverridesOnly: boolean;
   readonly modelCapabilityProfiles: boolean;
   readonly sparseSettings: boolean;
+  readonly initialSettings?: ContractServerSettings;
 }) =>
   Stream.mapAccum(
-    (): ContractServerSettings | undefined => undefined,
+    (): ContractServerSettings | undefined => options.initialSettings,
     (
       lastSentSettings,
       event: ServerConfigStreamEvent,
@@ -1401,21 +1407,24 @@ const enrichProjectShells = Effect.fn("ws.orchestrationV2.enrichProjectShells")(
 );
 
 export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subscribeThread")(
-  function* (input: {
-    readonly threadId: ThreadId;
-    readonly afterSequence?: number;
-    readonly requestCompletionMarker?: boolean;
-    readonly acceptBoundedSnapshot?: boolean;
-    readonly acceptDeferredWork?: boolean;
-    readonly acceptDeferredTurns?: boolean;
-    readonly acceptCompactTurnItems?: boolean;
-    readonly acceptDedupedBodies?: boolean;
-    readonly acceptCompactIds?: boolean;
-    readonly acceptTextDeltas?: boolean;
-    readonly acceptCompactItemBodies?: boolean;
-    readonly acceptPrunedOffWindowMessages?: boolean;
-    readonly acceptHistoryGap?: boolean;
-  }) {
+  function* (
+    input: {
+      readonly threadId: ThreadId;
+      readonly afterSequence?: number;
+      readonly requestCompletionMarker?: boolean;
+      readonly acceptBoundedSnapshot?: boolean;
+      readonly acceptDeferredWork?: boolean;
+      readonly acceptDeferredTurns?: boolean;
+      readonly acceptCompactTurnItems?: boolean;
+      readonly acceptDedupedBodies?: boolean;
+      readonly acceptCompactIds?: boolean;
+      readonly acceptTextDeltas?: boolean;
+      readonly acceptCompactItemBodies?: boolean;
+      readonly acceptPrunedOffWindowMessages?: boolean;
+      readonly acceptHistoryGap?: boolean;
+    },
+    preloadAdapter?: ProviderRegistry.ProviderRegistry["Service"]["preloadAdapter"],
+  ) {
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const dedupeBodies = input.acceptDedupedBodies === true;
     const textDeltas = input.acceptTextDeltas === true;
@@ -1525,6 +1534,8 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
             }),
         ),
       );
+      if (preloadAdapter)
+        yield* preloadAdapter(snapshot.projection.thread.modelSelection.instanceId);
       const { snapshotSequence } = snapshot;
       const snapshotItem = useBoundedSnapshot
         ? buildBoundedThreadStreamSnapshot({
@@ -2064,6 +2075,36 @@ export const resolveSearchThreadInput = Effect.fn("ws.orchestrationV2.resolveSea
   },
 );
 
+export const runGitStackedActionStream = (
+  input: GitRunStackedActionInput,
+  deps: {
+    readonly gitWorkflow: Pick<
+      GitWorkflowService.GitWorkflowService["Service"],
+      "runStackedAction"
+    >;
+    readonly refreshStatus: (cwd: string) => Effect.Effect<void>;
+    readonly beforeCheckout: Effect.Effect<void, GitManagerServiceError>;
+    readonly onSuccess: (result: GitRunStackedActionResult) => Effect.Effect<void>;
+  },
+) =>
+  Stream.callback<GitActionProgressEvent, GitManagerServiceError>((queue) =>
+    deps.gitWorkflow
+      .runStackedAction(input, {
+        actionId: input.actionId,
+        progressReporter: {
+          publish: (event) => Queue.offer(queue, event).pipe(Effect.asVoid),
+        },
+        // Checked once the branch name is ready: preparing it can take a while.
+        beforeCheckout: deps.beforeCheckout,
+      })
+      .pipe(
+        Effect.tap(deps.onSuccess),
+        // A branch or commit can land before a later step fails or the client stops the stream.
+        Effect.ensuring(deps.refreshStatus(input.cwd)),
+        Effect.andThen(Queue.end(queue)),
+      ),
+  );
+
 export const layerServerConfigWsRpc = (connection: {
   readonly currentSession: EnvironmentAuth.AuthenticatedSession;
   readonly client: { readonly secretReferences: boolean; readonly gitRefNames: boolean };
@@ -2080,6 +2121,8 @@ export const layerServerConfigWsRpc = (connection: {
       const deviceHostContext =
         yield* Effect.context<Effect.Services<ReturnType<typeof remoteSshDeviceHosts>>>();
       const shellSyncGeneration = yield* ShellSyncGeneration.ShellSyncGeneration;
+      const checkpointStore = yield* CheckpointStore.CheckpointStore;
+      const connectionScope = yield* Effect.scope;
       const keybindings = yield* Keybindings.Keybindings;
       const environmentTheme = yield* EnvironmentTheme.EnvironmentThemeService;
       const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
@@ -2229,9 +2272,11 @@ export const layerServerConfigWsRpc = (connection: {
           threadFind: true,
           threadFindProgressive: true,
           threadFindServerSkills: true,
+          githubAccountRules: true,
           secretProviderSettings: true,
           secretReferences: true,
           secretRequestReferences: true,
+          pastedSecretFiles: true,
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
@@ -2423,10 +2468,14 @@ export const layerServerConfigWsRpc = (connection: {
                   irohEndpoints: relayAccess.irohEndpoints,
                 },
               );
+              const knownConfigMatched =
+                input.knownConfigDigest !== undefined &&
+                input.knownConfigDigest === serverConfigSnapshotDigest(initialConfig);
+              const initialEvent: ServerConfigStreamEvent = knownConfigMatched
+                ? serverConfigSnapshotUnchangedEvent(initialConfig)
+                : { version: 1 as const, type: "snapshot" as const, config: initialConfig };
               const events = Stream.concat(
-                rpcInitialItems([
-                  { version: 1 as const, type: "snapshot" as const, config: initialConfig },
-                ]),
+                rpcInitialItems([initialEvent]),
                 input.providerStatusDeltas === true || input.checkStampDeltas === true
                   ? updates.pipe(
                       withConfigDeltas(initialConfig.providers, {
@@ -2442,6 +2491,7 @@ export const layerServerConfigWsRpc = (connection: {
                       keybindingsOverridesOnly,
                       modelCapabilityProfiles,
                       sparseSettings,
+                      ...(knownConfigMatched ? { initialSettings: initialConfig.settings } : {}),
                     }),
                   )
                 : events;
@@ -2511,6 +2561,18 @@ export const layerServerConfigWsRpc = (connection: {
             }
             if (input.reloadSecrets === true && input.instanceId === undefined) {
               yield* invalidateSettingsSecrets(secretResolver, serverSettings.getSettings);
+            }
+            if (
+              input.workspaceSnapshotsOnDemand &&
+              input.cwd &&
+              input.instanceId &&
+              !input.fresh &&
+              currentSession.scopes.includes(AuthOrchestrationOperateScope)
+            ) {
+              yield* Effect.forkIn(
+                checkpointStore.prepareProjectCheckpoint(input.cwd),
+                connectionScope,
+              );
             }
             let providers = yield* input.cwd !== undefined && input.instanceId !== undefined
               ? providerRegistry.refreshWorkspaceSnapshot({
@@ -2735,6 +2797,7 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
     const sql = yield* SqlClient.SqlClient;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
+    const providers = yield* ProviderRegistry.ProviderRegistry;
     const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
     const threadViewers = yield* ThreadViewers.ThreadViewers;
     // Rows the shell can omit, read with the same snapshot sequence the shell uses.
@@ -2882,7 +2945,7 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
         Stream.unwrap(
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(threadViewers.view(input.threadId)),
-            Effect.andThen(subscribeOrchestrationV2Thread(input)),
+            Effect.andThen(subscribeOrchestrationV2Thread(input, providers.preloadAdapter)),
           ),
         ),
       [ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput]: (input) =>
@@ -3503,7 +3566,6 @@ export const layerWsRpc = (
                           : { generateTitle: input.generateTitle }),
                         modelSelection: input.modelSelection,
                         runtimeMode: input.runtimeMode,
-                        interactionMode: input.interactionMode,
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
                         ...(input.initialMessage === undefined
@@ -3641,6 +3703,19 @@ export const layerWsRpc = (
           [WS_METHODS.secretsAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(secretRequests.answer(input)),
+            ),
+          [WS_METHODS.secretsStorePasted]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(random.uuidV4().pipe(Effect.orDie)),
+              Effect.flatMap((requestKey) =>
+                secretRequests.savePasted({
+                  threadId: input.threadId,
+                  requestNamespace: "composer",
+                  requestKey,
+                  value: input.value,
+                }),
+              ),
+              Effect.map((file) => ({ file })),
             ),
           [WS_METHODS.serverMobilePush]: (input) => mobilePush.configure(currentSessionId, input),
           [WS_METHODS.serverSearchAcpRegistry]: (input) =>
@@ -3889,7 +3964,6 @@ export const layerWsRpc = (
           [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
               Effect.andThen(threadHandoff.options(threadId)),
-              Effect.map((options) => ({ options })),
             ),
           [WS_METHODS.threadHandoffStart]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -3979,6 +4053,32 @@ export const layerWsRpc = (
             pullRequests.withRoutingCredential(
               input,
               openedPullRequestRead(pullRequests.activity(input)),
+            ),
+          [WS_METHODS.pullRequestsArtifacts]: (input) =>
+            pullRequests.withRoutingCredential(input, pullRequests.artifacts(input)).pipe(
+              Effect.map(({ items, hasNextPage }) => {
+                const requested = input.html;
+                if (requested) {
+                  const report = items.find(
+                    (item) =>
+                      item.number === requested.number && item.updatedAt === requested.updatedAt,
+                  );
+                  return { items: [], hasNextPage, html: report?.html };
+                }
+                return {
+                  items: items.map(
+                    ({ number, name, author, commitSha, markdown, html, updatedAt }) => ({
+                      number,
+                      name,
+                      author,
+                      commitSha,
+                      markdown,
+                      htmlUpdatedAt: html === undefined ? undefined : updatedAt,
+                    }),
+                  ),
+                  hasNextPage,
+                };
+              }),
             ),
           [WS_METHODS.pullRequestsReviewGuide]: (input) =>
             pullRequests.withRoutingCredential(input, reviewGuides.get(input)),
@@ -4129,7 +4229,7 @@ export const layerWsRpc = (
               Effect.ensuring(
                 repositoryIdentityResolver
                   .resolve(input.cwd, { refresh: true })
-                  .pipe(Effect.andThen(refreshGitStatus(input.cwd))),
+                  .pipe(Effect.ignore, Effect.andThen(refreshGitStatus(input.cwd))),
               ),
             ),
           [WS_METHODS.projectsSearchEntries]: (input) =>
@@ -4356,60 +4456,46 @@ export const layerWsRpc = (
               }),
             ),
           [WS_METHODS.gitRunStackedAction]: (input) =>
-            Stream.callback<
-              GitActionProgressEvent,
-              GitManagerServiceError,
-              Effect.Services<ReturnType<typeof assertCheckoutIdle>>
-            >((queue) =>
+            Stream.unwrap(
               Effect.context<Effect.Services<ReturnType<typeof assertCheckoutIdle>>>().pipe(
-                Effect.flatMap((services) =>
-                  gitWorkflow.runStackedAction(input, {
-                    actionId: input.actionId,
-                    progressReporter: {
-                      publish: (event) => Queue.offer(queue, event).pipe(Effect.asVoid),
-                    },
-                    // Checked once the branch name is ready: preparing it can take a while.
+                Effect.map((services) =>
+                  runGitStackedActionStream(input, {
+                    gitWorkflow,
+                    refreshStatus: refreshGitStatus,
                     beforeCheckout: assertCheckoutIdle(
                       "GitWorkflowService.runStackedAction",
                       input.cwd,
                     ).pipe(Effect.provide(services)),
-                  }),
-                ),
-                Effect.matchCauseEffect({
-                  // Earlier steps (branch, commit) may have landed before the failing one.
-                  onFailure: (cause) =>
-                    refreshGitStatus(input.cwd).pipe(Effect.andThen(Queue.failCause(queue, cause))),
-                  onSuccess: (result) =>
-                    (input.threadId === undefined
-                      ? Effect.void
-                      : linkCreatedPullRequest({
-                          threadId: input.threadId,
-                          cwd: input.cwd,
-                          result,
-                          commandId: serverCommandId("pr-created-link"),
-                        }).pipe(
-                          Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
-                          Effect.provideService(ProjectService.ProjectService, projectService),
-                          Effect.provideService(
-                            RepositoryIdentityResolver.RepositoryIdentityResolver,
-                            repositoryIdentityResolver,
-                          ),
-                        )
-                    ).pipe(
-                      Effect.andThen(
-                        refreshPushedPullRequests(input, result).pipe(
-                          Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
-                          Effect.provideService(ProjectStore.ProjectStoreV2, projectStore),
-                          Effect.provideService(
-                            PullRequestService.PullRequestService,
-                            pullRequests,
+                    onSuccess: (result) =>
+                      (input.threadId === undefined
+                        ? Effect.void
+                        : linkCreatedPullRequest({
+                            threadId: input.threadId,
+                            cwd: input.cwd,
+                            result,
+                            commandId: serverCommandId("pr-created-link"),
+                          }).pipe(
+                            Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
+                            Effect.provideService(ProjectService.ProjectService, projectService),
+                            Effect.provideService(
+                              RepositoryIdentityResolver.RepositoryIdentityResolver,
+                              repositoryIdentityResolver,
+                            ),
+                          )
+                      ).pipe(
+                        Effect.andThen(
+                          refreshPushedPullRequests(input, result).pipe(
+                            Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
+                            Effect.provideService(ProjectStore.ProjectStoreV2, projectStore),
+                            Effect.provideService(
+                              PullRequestService.PullRequestService,
+                              pullRequests,
+                            ),
                           ),
                         ),
                       ),
-                      Effect.andThen(refreshGitStatus(input.cwd)),
-                      Effect.andThen(Queue.end(queue).pipe(Effect.asVoid)),
-                    ),
-                }),
+                  }),
+                ),
               ),
             ),
           [WS_METHODS.gitResolvePullRequest]: (input) => gitWorkflow.resolvePullRequest(input),

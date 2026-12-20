@@ -140,7 +140,6 @@ const seedCheckpointScope = Effect.gen(function* () {
           providerInstanceId: ProviderInstanceId.make("codex"),
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: "/repo",
           activeProviderThreadId: null,

@@ -72,62 +72,85 @@ describe("startDesktopUpdateLaunchNotice", () => {
     }
   });
 
-  it("clears the restored state when the server never comes back", async () => {
-    const environmentId = EnvironmentId.make("lost-machine");
-    const stateAtom = serverEnvironment.updateStateAtom(environmentId);
-    const stop = relaunchWhileRestarting(environmentId);
-    // Observed like the UI does, so the registry cannot reset it by dropping the atom.
-    const release = appAtomRegistry.mount(stateAtom);
-    try {
-      await vi.advanceTimersByTimeAsync(32 * 60 * 1000);
-      expect(appAtomRegistry.get(stateAtom)).toEqual({ status: "idle" });
-    } finally {
-      release();
-      stop();
-    }
-  });
+  it.each([
+    { updateId: undefined, timeoutMinutes: 32 },
+    { updateId: "pending", timeoutMinutes: 24 * 60 },
+  ])(
+    "clears the restored state after $timeoutMinutes minutes without a result",
+    async ({ updateId, timeoutMinutes }) => {
+      const environmentId = EnvironmentId.make("lost-machine");
+      const stateAtom = serverEnvironment.updateStateAtom(environmentId);
+      const stop = relaunchWhileRestarting(environmentId, updateId);
+      // Observed like the UI does, so the registry cannot reset it by dropping the atom.
+      const release = appAtomRegistry.mount(stateAtom);
+      try {
+        await vi.advanceTimersByTimeAsync(timeoutMinutes * 60 * 1000 - 1);
+        expect(appAtomRegistry.get(stateAtom)).toMatchObject({ status: "running" });
+        await vi.advanceTimersByTimeAsync(1);
+        expect(appAtomRegistry.get(stateAtom)).toEqual({ status: "idle" });
+      } finally {
+        release();
+        stop();
+      }
+    },
+  );
 
-  it("reports this update's rollback instead of restarting until the timeout", async () => {
-    const environmentId = EnvironmentId.make("rolled-back-machine");
-    const stateAtom = serverEnvironment.updateStateAtom(environmentId);
-    const outcomeAtom = Atom.make<AsyncResult.AsyncResult<ServerSelfUpdateOutcome>>(
-      AsyncResult.initial(),
-    );
-    using _outcome = vi.spyOn(serverEnvironment, "updateOutcome").mockReturnValue(outcomeAtom);
-    using addToast = vi.spyOn(toastManager, "add");
-    const stop = relaunchWhileRestarting(environmentId, "update-2");
-    const release = appAtomRegistry.mount(stateAtom);
-    const outcome = (id: string, reason: string) =>
-      AsyncResult.success<ServerSelfUpdateOutcome>({
-        id,
-        fromVersion: "9.9.8",
-        targetVersion: "9.9.9",
-        status: "rolled-back",
-        reason,
-      });
-    try {
-      expect(appAtomRegistry.get(stateAtom)).toMatchObject({
-        status: "running",
-        updateId: "update-2",
-      });
-      appAtomRegistry.set(outcomeAtom, outcome("update-1", "an earlier attempt"));
-      expect(appAtomRegistry.get(stateAtom)).toMatchObject({ status: "running" });
-
-      appAtomRegistry.set(outcomeAtom, outcome("update-2", "candidate-exited:1"));
-      expect(appAtomRegistry.get(stateAtom)).toEqual({ status: "idle" });
-      expect(addToast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "error",
-          description: expect.objectContaining({
-            props: expect.objectContaining({ children: "Slow: candidate-exited:1" }),
-          }),
-        }),
+  it.each(["rolled-back", "committed"] as const)(
+    "reports this update as %s after a long migration",
+    async (status) => {
+      const environmentId = EnvironmentId.make("rolled-back-machine");
+      const stateAtom = serverEnvironment.updateStateAtom(environmentId);
+      const outcomeAtom = Atom.make<AsyncResult.AsyncResult<ServerSelfUpdateOutcome>>(
+        AsyncResult.initial(),
       );
-    } finally {
-      release();
-      stop();
-    }
-  });
+      using _outcome = vi.spyOn(serverEnvironment, "updateOutcome").mockReturnValue(outcomeAtom);
+      const configAtom = Atom.make<ServerConfig | null>(null);
+      using _config = vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(configAtom);
+      using addToast = vi.spyOn(toastManager, "add");
+      const stop = relaunchWhileRestarting(environmentId, "update-2");
+      const release = appAtomRegistry.mount(stateAtom);
+      const outcome = (id: string) =>
+        AsyncResult.success<ServerSelfUpdateOutcome>({
+          id,
+          fromVersion: "9.9.8",
+          targetVersion: "9.9.9",
+          status,
+          ...(status === "rolled-back" ? { reason: "candidate-exited:1" } : {}),
+        });
+      try {
+        expect(appAtomRegistry.get(stateAtom)).toMatchObject({
+          status: "running",
+          updateId: "update-2",
+        });
+        await vi.advanceTimersByTimeAsync(45 * 60 * 1000);
+        if (status === "committed") {
+          appAtomRegistry.set(configAtom, {
+            environment: { serverVersion: "9.9.9" },
+          } as ServerConfig);
+        }
+        appAtomRegistry.set(outcomeAtom, outcome("update-1"));
+        expect(appAtomRegistry.get(stateAtom)).toMatchObject({ status: "running" });
+
+        appAtomRegistry.set(outcomeAtom, outcome("update-2"));
+        expect(appAtomRegistry.get(stateAtom)).toEqual({ status: "idle" });
+        if (status === "rolled-back") {
+          expect(addToast).toHaveBeenCalledWith(
+            expect.objectContaining({
+              type: "error",
+              description: expect.objectContaining({
+                props: expect.objectContaining({ children: "Slow: candidate-exited:1" }),
+              }),
+            }),
+          );
+        } else {
+          expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
+        }
+      } finally {
+        release();
+        stop();
+      }
+    },
+  );
 });
 
 describe("retryFailedUpdateRunServers", () => {
@@ -163,7 +186,7 @@ describe("retryFailedUpdateRunServers", () => {
     });
     setUpdateEverythingRun(() => ({
       localVersion: null,
-      phase: "servers",
+      phase: "updating",
       restartAt: null,
       machines: [...serverVersions.keys()].map(failedMachine),
     }));

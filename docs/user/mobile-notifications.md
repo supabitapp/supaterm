@@ -40,4 +40,4 @@ Under **Paired environments**, check the status next to your environment.
 
 Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. On iPhone, they also see which updates have high priority and whether an environment is waiting on you. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
 
-Turn off **Device notifications** and live updates to stop delivery to this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect your phone from one environment entirely, revoke its access under **Settings → Connections → Authorized clients** on that computer.
+Turn off **Device notifications** and live updates to stop delivery to this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect your phone from one environment entirely, revoke its access under **Settings → Sharing & access → Authorized clients** on that computer.

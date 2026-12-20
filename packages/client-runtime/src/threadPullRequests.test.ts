@@ -9,6 +9,7 @@ import { threadSearchPullRequests } from "@supaterm/shared/threadPullRequests";
 
 import {
   canStartThreadPullRequestWatch,
+  isBranchPullRequestLinkedElsewhere,
   legacyThreadPullRequestKey,
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuTitle,
@@ -236,6 +237,33 @@ describe("threadSearchPullRequests", () => {
       [42, null],
       [7, "Other change"],
     ]);
+  });
+});
+
+describe("isBranchPullRequestLinkedElsewhere", () => {
+  const thread = (
+    pullRequests: ReadonlyArray<ThreadPullRequestLink>,
+    worktreePath: string | null = null,
+  ) => ({ projectId: "project", worktreePath, pullRequests });
+  const elsewhere = (
+    target: ReturnType<typeof thread>,
+    ...others: ReadonlyArray<ReturnType<typeof thread>>
+  ) =>
+    isBranchPullRequestLinkedElsewhere([target, ...others], target, {
+      url: "https://github.com/supabitapp/supaterm/pull/42",
+      number: 42,
+    });
+
+  it("leaves a shared checkout's branch pull request to the thread that linked it", () => {
+    const owner = thread([link(42)]);
+    const bystander = thread([]);
+    expect(elsewhere(bystander, owner)).toBe(true);
+    expect(elsewhere(owner, bystander)).toBe(false);
+    expect(elsewhere(bystander)).toBe(false);
+    expect(elsewhere(thread([], "/worktrees/feature"), owner)).toBe(false);
+    expect(elsewhere(bystander, { ...owner, projectId: "other" })).toBe(false);
+    expect(elsewhere(bystander, thread([link(42, { source: "stack" })]))).toBe(false);
+    expect(elsewhere(bystander, thread([link(42, { source: "stack-dismissed" })]))).toBe(false);
   });
 });
 

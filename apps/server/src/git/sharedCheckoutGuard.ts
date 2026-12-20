@@ -118,7 +118,9 @@ export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutI
   // open on its own, so one failure keeps what the others found.
   const snapshots = yield* Effect.forEach(
     [
-      ...threadPaths.map((worktreePath) => threadManagement.getShellSnapshot({ worktreePath })),
+      ...threadPaths.map((worktreePath) =>
+        threadManagement.getShellSnapshot({ worktreePath, activityOnly: true }),
+      ),
       ...[...projectIds].map((projectId) =>
         threadManagement.getShellSnapshot({ projectId, activityOnly: true }),
       ),

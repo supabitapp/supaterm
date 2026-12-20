@@ -506,6 +506,8 @@ describe("omitOlderDoneShells", () => {
           "remote-child-parent",
         ]);
         expect(snapshot.olderDone?.counts).toEqual([{ projectId: "project-a", count: 3 }]);
+        // Trimming full shells, as the HTTP snapshot does, keeps the same rows.
+        expect(omit(all).threads.map((thread) => thread.id)).toContain("thread:import:moved");
       }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
   );
 });
@@ -772,7 +774,6 @@ describe("skipUnchangedThreadShells", () => {
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     worktreePath: null,
     activeProviderThreadId: null,
     lineage: { rootThreadId: ThreadId.make(id), parentThreadId: null, relationshipToParent: null },
@@ -781,7 +782,6 @@ describe("skipUnchangedThreadShells", () => {
     creationSource: "web",
     activeRunId: null,
     latestVisibleMessage: null,
-    hasActionableProposedPlan: false,
     itemCount: 1,
     visibleItemCount: 1,
     branch: null,
@@ -896,7 +896,6 @@ describe("diffThreadShell and applyShellStreamWireOptions", () => {
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     pullRequests: [],
@@ -922,7 +921,6 @@ describe("diffThreadShell and applyShellStreamWireOptions", () => {
     latestVisibleMessage: null,
     latestUserMessageAt: null,
     latestUserAuthoredMessageAt: null,
-    hasActionableProposedPlan: false,
     pendingBackgroundTasks: [],
     providerInstanceHistory: [],
     goal: null,
@@ -968,14 +966,14 @@ describe("diffThreadShell and applyShellStreamWireOptions", () => {
     const manyChanges = fullShell("a", {
       title: "New",
       runtimeMode: "approval-required",
-      interactionMode: "plan",
       branch: "feat/x",
       worktreePath: "/tmp/wt",
       status: "completed",
       latestRunStopRequested: true,
       latestRunBackgroundWake: true,
       blockedOnThreadWait: true,
-      hasActionableProposedPlan: true,
+      lastError: "Failed",
+      lastErrorCode: "failed",
       itemCount: 9,
       visibleItemCount: 9,
       updatedAt: at(500),

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   resolveTimelineMinimapHasPersistentGutter,
   resolveTimelineMinimapMarkCount,
@@ -50,17 +51,17 @@ export const createTimelineMinimapPosition = () =>
 export function TimelineMinimap({
   gutter,
   position,
+  scrollNode,
   items,
   stripMap,
-  onWheel,
   onSelect,
   onStep,
 }: {
   gutter: number;
   position: StoreApi<TimelineMinimapPosition>;
+  scrollNode: HTMLElement;
   items: ReadonlyArray<TimelineMinimapItem>;
   stripMap: Map<string, HTMLSpanElement>;
-  onWheel: (event: WheelEvent) => void;
   onSelect: (item: TimelineMinimapItem) => void;
   onStep: (item: TimelineMinimapItem) => void;
 }) {
@@ -68,11 +69,6 @@ export function TimelineMinimap({
   const currentIndex = useStore(position, (state) => state.currentIndex);
   const atEnd = useStore(position, (state) => state.atEnd);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const wheelTargetRef = (node: HTMLDivElement | null) => {
-    if (!node) return;
-    node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
-  };
 
   const [railHeight, setRailHeight] = useState(0);
   const railRef = (node: HTMLDivElement | null) => {
@@ -140,10 +136,12 @@ export function TimelineMinimap({
     return null;
   }
 
-  return (
+  const minimap = (
     <div
       className={cn(
-        "pointer-events-none absolute inset-y-0 left-0 z-40",
+        "pointer-events-none absolute bottom-0 h-[calc(100cqh+var(--chat-header-height,0px))]",
+        // Align to the viewport edge even when the scroller's lane insets differ.
+        "left-[calc(50%-50cqw+(var(--chat-lane-inset-end,0px)-var(--chat-lane-inset-start,0px))/2)]",
         hasPersistentGutter
           ? "opacity-100"
           : "hidden opacity-0 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100 [@media(pointer:fine)]:block",
@@ -151,7 +149,6 @@ export function TimelineMinimap({
       data-testid="timeline-minimap"
       style={{ width: gutter }}
       data-persistent-gutter={hasPersistentGutter ? "true" : "false"}
-      ref={wheelTargetRef}
     >
       <div
         className={cn(
@@ -206,12 +203,15 @@ export function TimelineMinimap({
             className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             onBlur={() => setActiveIndex(null)}
             onClick={(event) => {
-              const nextIndex = resolveActiveIndexFromPointer(event);
+              const withoutPointer = event.detail === 0;
+              const nextIndex = withoutPointer
+                ? (resolvedActiveIndex ?? resolvedCurrentIndex ?? 0)
+                : resolveActiveIndexFromPointer(event);
               const selectedItem = nextIndex === null ? null : (items[nextIndex] ?? null);
               if (selectedItem) {
                 onSelect(selectedItem);
               }
-              event.currentTarget.blur();
+              if (!withoutPointer) event.currentTarget.blur();
             }}
             onFocus={() => setActiveIndex((current) => current ?? resolvedCurrentIndex ?? 0)}
             // Capture so Escape dismisses the preview before embedded side-chat bubble listeners.
@@ -235,11 +235,6 @@ export function TimelineMinimap({
               } else if (event.key === "End") {
                 event.preventDefault();
                 setActiveIndex(items.length - 1);
-              } else if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                if (activeItem) {
-                  onSelect(activeItem);
-                }
               }
             }}
             onMouseLeave={() => setActiveIndex(null)}
@@ -296,36 +291,6 @@ export function TimelineMinimap({
                 />
               );
             })}
-            {preview.value !== null && previewItem ? (
-              // Display-only: it overlaps the message column, and the strip keeps tracking beneath it.
-              <span
-                className="pointer-events-none absolute left-8 w-80 -translate-y-1/2"
-                style={{
-                  top: `${resolveTimelineMinimapTopPercent(preview.value, items.length)}%`,
-                }}
-              >
-                <span
-                  {...preview.props}
-                  className={cn(PRESENCE_POPUP_CLASS, "block origin-left rounded-xl p-3 text-left")}
-                >
-                  <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium leading-5">
-                    {previewItem.userText ?? <T>User message</T>}
-                  </span>
-                  {previewItem.assistantText ? (
-                    <span
-                      className="mt-1 max-h-[3.75rem] overflow-hidden text-muted-foreground text-sm leading-5"
-                      style={{
-                        display: "-webkit-box",
-                        WebkitBoxOrient: "vertical",
-                        WebkitLineClamp: 3,
-                      }}
-                    >
-                      {previewItem.assistantText}
-                    </span>
-                  ) : null}
-                </span>
-              </span>
-            ) : null}
           </button>
           <TimelineMinimapNavigationButton
             direction="next"
@@ -338,6 +303,50 @@ export function TimelineMinimap({
         </div>
       </div>
     </div>
+  );
+  return (
+    <>
+      {createPortal(
+        <div className="pointer-events-none visible sticky bottom-0 z-40 h-0">{minimap}</div>,
+        scrollNode,
+      )}
+      {preview.value !== null && previewItem ? (
+        <div className="pointer-events-none absolute left-0 inset-y-0 z-40 select-none">
+          <div
+            className="absolute top-1/2 -translate-y-1/2"
+            style={{ height: resolveTimelineMinimapHeightStyle(items.length), left: gutter }}
+          >
+            <span
+              className="pointer-events-none absolute left-8 w-80 -translate-y-1/2"
+              style={{
+                top: `${resolveTimelineMinimapTopPercent(preview.value, items.length)}%`,
+              }}
+            >
+              <span
+                {...preview.props}
+                className={cn(PRESENCE_POPUP_CLASS, "block origin-left rounded-xl p-3 text-left")}
+              >
+                <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium leading-5">
+                  {previewItem.userText ?? <T>User message</T>}
+                </span>
+                {previewItem.assistantText ? (
+                  <span
+                    className="mt-1 max-h-[3.75rem] overflow-hidden text-muted-foreground text-sm leading-5"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 3,
+                    }}
+                  >
+                    {previewItem.assistantText}
+                  </span>
+                ) : null}
+              </span>
+            </span>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 

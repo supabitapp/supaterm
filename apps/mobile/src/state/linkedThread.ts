@@ -5,6 +5,7 @@ import {
   supportsLinkedClientPairing,
 } from "@supaterm/client-runtime/linked-thread";
 import type { EnvironmentId, OrchestrationV2Subagent } from "@supaterm/contracts";
+import { Atom } from "effect/reactivity";
 import { useState } from "react";
 
 import { connectPairingUrl, reachesEnvironment } from "../connection/onboarding";
@@ -18,6 +19,11 @@ import {
 } from "./peerLinks";
 import { useEnvironmentQuery } from "./query";
 import { useAtomCommand } from "./use-atom-command";
+import { environmentPresentations } from "./presentation";
+
+const NO_PRESENTATIONS_ATOM: typeof environmentPresentations.presentationsAtom = Atom.make(
+  new Map(),
+).pipe(Atom.withLabel("mobile-linked-thread-reach:empty-presentations"));
 
 /**
  * What places a delegated task's thread: this app's own connections, and the links `environmentId`
@@ -28,19 +34,28 @@ export function useLinkedThreadReach(
   environmentId: EnvironmentId,
   subagents: ReadonlyArray<Pick<OrchestrationV2Subagent, "childThreadId" | "remoteChild">>,
 ) {
-  const { presentationById } = useEnvironments();
+  // Only subscribe to environment presentations when a remote child exists so host churn elsewhere
+  // does not re-render local subagent rows or sheets.
+  const hasRemote = subagents.some(
+    (subagent) => subagent.childThreadId === null && subagent.remoteChild !== undefined,
+  );
+  const presentationById = useAtomValue(
+    hasRemote ? environmentPresentations.presentationsAtom : NO_PRESENTATIONS_ATOM,
+  );
   const ownConnection = (id: EnvironmentId) => {
     const own = presentationById.get(id);
     return own && { connected: own.connection.phase === "connected" };
   };
   const reads = useSupportsLinkedThreadReads(environmentId);
-  const remote = subagents.flatMap((subagent) =>
-    subagent.childThreadId === null &&
-    subagent.remoteChild !== undefined &&
-    ownConnection(subagent.remoteChild.environmentId)?.connected !== true
-      ? [subagent.remoteChild.environmentId]
-      : [],
-  );
+  const remote = hasRemote
+    ? subagents.flatMap((subagent) =>
+        subagent.childThreadId === null &&
+        subagent.remoteChild !== undefined &&
+        ownConnection(subagent.remoteChild.environmentId)?.connected !== true
+          ? [subagent.remoteChild.environmentId]
+          : [],
+      )
+    : [];
   const links = useLinkedEnvironments(reads && remote.length > 0 ? environmentId : null, remote);
   return { ownConnection, isLinked: reads ? (id: EnvironmentId) => links.has(id) : null };
 }

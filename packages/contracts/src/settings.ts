@@ -436,6 +436,7 @@ export const ClientSettingsSchema = Schema.Struct({
   onboardingCompletedAt: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  sharedPanelWidth: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   pullRequestLinksOpenInApp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   composerRichTextEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sendShortcut: Schema.Literals(["enter", "mod-enter-multiline", "mod-enter"]).pipe(
@@ -537,6 +538,7 @@ export const ClientSettingsSchema = Schema.Struct({
   codexMicro: CodexMicroSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   sidePulse: SidePulseSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  broadcastMode: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -724,6 +726,14 @@ const InstanceIdleCompaction = Schema.Literals(
   INSTANCE_IDLE_COMPACTION_MODES.map((mode) => mode.value),
 );
 
+const CLAUDE_QUESTION_TIMEOUTS = [
+  { value: "never", label: "Never" },
+  { value: "5", label: "5 minutes" },
+  { value: "15", label: "15 minutes" },
+  { value: "30", label: "30 minutes" },
+  { value: "60", label: "1 hour" },
+] as const;
+
 export const ClaudeSettings = makeProviderSettingsSchema(
   {
     enabled: Schema.Boolean.pipe(
@@ -775,6 +785,19 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    unattendedQuestionTimeout: Schema.optionalKey(
+      Schema.Literals(CLAUDE_QUESTION_TIMEOUTS.map((option) => option.value)),
+    ).pipe(
+      Schema.annotateKey({
+        title: "Skip unanswered questions",
+        description: "Only for scheduled tasks and agent-started turns. Approvals always wait.",
+        providerSettingsForm: {
+          control: "select",
+          options: CLAUDE_QUESTION_TIMEOUTS,
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
     idleCompaction: InstanceIdleCompaction.pipe(
       Schema.withDecodingDefault(Effect.succeed("default" as const)),
       Schema.annotateKey({
@@ -790,7 +813,14 @@ export const ClaudeSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "idleCompaction",
+      "unattendedQuestionTimeout",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;
@@ -2093,6 +2123,20 @@ export const ServerSettingsPatch = Schema.Struct({
    * it omits; an empty map clears them all.
    */
   sourceControlHosts: Schema.optionalKey(Schema.Record(Schema.String, SourceControlHostSettings)),
+  updateGitHubHostAccount: Schema.optionalKey(
+    Schema.Struct({
+      host: TrimmedNonEmptyString,
+      enabled: Schema.optionalKey(Schema.Boolean),
+      account: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+      rule: Schema.optionalKey(
+        Schema.Struct({
+          kind: Schema.Literals(["owner", "repository"]),
+          name: TrimmedNonEmptyString,
+          account: Schema.NullOr(TrimmedNonEmptyString),
+        }),
+      ),
+    }),
+  ),
   // Whole-map replacement for the new instance config. Patching individual
   // entries is intentionally out of scope: the map is small, and partial
   // patches risk leaving driver-specific config in a half-merged state.

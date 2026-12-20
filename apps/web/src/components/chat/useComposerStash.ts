@@ -2,6 +2,7 @@ import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachment
 import type { EnvironmentId, PreviewAnnotationPayload, ScopedThreadRef } from "@supaterm/contracts";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts";
 import type { PendingUserInputProgress } from "../../pendingUserInput";
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import {
   type Dispatch,
   type RefObject,
@@ -18,7 +19,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
 import { canReferenceThread } from "@supaterm/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { collectComposerPromptInlineTokens } from "@supaterm/client-runtime/composer-editor/mentions";
 import {
   type ComposerFileAttachment,
   type ComposerThreadDraftState,
@@ -66,7 +67,7 @@ import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
 import {
   formatInlineContextReference,
   removeInlineContextReference,
-} from "~/lib/composerContextReferences";
+} from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import {
   asKnownContextRecord,
   isResponseContextRecord,
@@ -131,6 +132,7 @@ export function useComposerStash(input: {
   readonly composerReferenceContexts: ReadonlyArray<ReferenceContextRecord>;
   readonly attachmentTargetKeyRef: RefObject<string>;
   readonly composerDraftTargetKeyRef: RefObject<string>;
+  readonly hasPendingKeys?: boolean;
   readonly composerEditorRef: RefObject<ComposerPromptEditorHandle | null>;
   readonly isRevertingCheckpointRef: RefObject<boolean>;
   readonly pendingThreadImportsRef: RefObject<Map<string, number>>;
@@ -283,9 +285,14 @@ export function useComposerStash(input: {
     return true;
   });
 
+  const currentEnvironment = useStableCallback(() => environmentId);
   const verifyStashEntryFiles = async (menuEntry: PromptStashEntry) => {
     const filesToVerify = menuEntry.files ?? [];
-    if (filesToVerify.some((file) => file.environmentId !== environmentId)) {
+    if (
+      (menuEntry.secretEnvironmentId !== undefined &&
+        menuEntry.secretEnvironmentId !== environmentId) ||
+      filesToVerify.some((file) => file.environmentId !== environmentId)
+    ) {
       toastManager.add({
         type: "error",
         title: m(msg("Stashed files belong to another environment")),
@@ -636,6 +643,7 @@ export function useComposerStash(input: {
     // so abort and leave the entry restorable where the user now is.
     if (
       !expiredAttachmentIds ||
+      currentEnvironment() !== environmentId ||
       composerTargetMovedFrom(targetKey) ||
       refuseRestoreDuringQuestion(menuEntry)
     ) {
@@ -770,6 +778,13 @@ export function useComposerStash(input: {
   const sendAllStashEntriesStable = useStableCallback(sendAllStashEntries);
 
   const stashCurrentPrompt = async () => {
+    if (input.hasPendingKeys) {
+      toastManager.add({
+        type: "info",
+        title: m(msg("Secure or remove pending keys before stashing.")),
+      });
+      return;
+    }
     // Stashing clears the draft. A pasted attachment still downloading would then land in the
     // emptied composer instead of travelling with the entry it belongs to.
     if (pendingDraftWork.has(attachmentTargetKeyRef.current)) {
@@ -879,6 +894,9 @@ export function useComposerStash(input: {
         id: entryId,
         createdAt: new Date().toISOString(),
         prompt,
+        ...(pastedSecretReferenceFiles(prompt).length
+          ? { secretEnvironmentId: environmentId }
+          : {}),
         attachments: [],
         ...(stashedFiles.length > 0 ? { files: stashedFiles } : {}),
         droppedImageNames: [],

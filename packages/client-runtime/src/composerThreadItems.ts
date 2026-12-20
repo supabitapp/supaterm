@@ -19,7 +19,7 @@ import {
 import { fileBasename } from "@supaterm/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
-import { threadSearchSubject, type ThreadSearchShell } from "./state/threadSearch.ts";
+import type { ThreadOpenLedger, ThreadSearchShell } from "./state/threadSearch.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -85,6 +85,8 @@ export function matchComposerThreadItems(
     query: string;
     /** Recency is measured against this time. */
     now: number;
+    /** This client's own opens, which rank like the palette's. */
+    threadOpens: ThreadOpenLedger;
   },
   resolve: M = mSource,
 ): ComposerThreadItem[] {
@@ -106,7 +108,7 @@ export function matchComposerThreadItems(
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   return rankSearchItems(candidates, (shell, options) =>
-    scoreThreadSearch(query, threadSearchSubject(shell, null), input.now, {
+    scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
       ...options,
       picks: false,
     }),

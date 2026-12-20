@@ -70,6 +70,8 @@ describe("connection routes", () => {
     const publicRoute = route("https://remote.example.test", "public");
     const vpnRoute = route("http://100.100.10.2:4389", "vpn");
     const lanRoute = route("http://192.168.1.20:4389", "lan");
+    const nas = route("http://nas.lan:3773/", "nas");
+    expect(insertRoute([vpnRoute], nas)).toEqual([nas, vpnRoute]);
     expect(connectionRouteKind(lanRoute)).toBe("lan");
     expect(connectionRouteKind(vpnRoute)).toBe("vpn");
     expect(

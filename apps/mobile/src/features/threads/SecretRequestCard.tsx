@@ -11,7 +11,7 @@ import {
   SECRET_REQUEST_PRIVACY_NOTE,
   secretRequestLink,
   secretRequestReference,
-  secretRequestSources,
+  configuredSecretSources,
   secretRequestValue,
   type SecretRequestItem,
   type SecretRequestReply,
@@ -26,6 +26,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
+  type ServerSettings,
 } from "@supaterm/contracts";
 import { useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View, type ColorValue } from "react-native";
@@ -46,6 +47,7 @@ const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
 const EXPIRED_SYMBOL: AppSymbolName = "clock";
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
 export function SecretRequestCard(props: {
   readonly environmentId: EnvironmentId;
@@ -119,14 +121,23 @@ function PendingSecretRequestForm(props: {
     serverEnvironment.answerSecretRequest.permissionAtom(props.environmentId),
   );
   const inputs = secretRequestInputs(item, messages);
-  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  const multiple = item.fields !== undefined;
+  const configAtom = serverEnvironment.configValueAtom(props.environmentId);
+  const supportsReferences = useAtomValue(
+    configAtom,
+    (config) => config?.secretProviderSettings === true,
+  );
+  const secretProviders = useAtomValue(
+    configAtom,
+    (config) => config?.settings.secretProviders ?? EMPTY_SECRET_PROVIDERS,
+  );
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
   // A reference answers one value, so a card with fields is always typed.
   const sources =
-    item.fields !== undefined || !canUseReferences || config?.secretProviderSettings !== true
+    multiple || !canUseReferences || !supportsReferences
       ? NO_SOURCES
-      : secretRequestSources(config, config.settings.secretProviders, messages);
+      : configuredSecretSources(secretProviders, messages);
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [reference, setReference] = useState("");

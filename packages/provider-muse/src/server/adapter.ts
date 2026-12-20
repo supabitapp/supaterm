@@ -6,7 +6,6 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
-  type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderRetry,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
@@ -103,105 +102,13 @@ import {
   subagentThreadTitle,
 } from "@supaterm/provider-core/server/subagentProjection";
 import { turnScopedSelectionTransition } from "@supaterm/provider-core/server/selectionTransition";
-import { museItemStatus, museToolPresentation } from "./itemPresentation.ts";
+import { isMuseCommand, museItemStatus, museToolPresentation } from "./itemPresentation.ts";
 
 const MUSE_PROVIDER = ProviderDriverKind.make("muse");
+import { MuseProviderCapabilities } from "./capabilities.ts";
+
 const isOpenSessionError = Schema.is(ProviderAdapter.ProviderAdapterOpenSessionError);
 const isProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
-
-const MuseProviderCapabilities = {
-  runtimePolicy: { enforcement: "native" },
-  sessions: {
-    supportsMultipleProviderThreadsPerSession: false,
-    supportsModelSwitchInSession: true,
-    supportsProviderSwitchingViaHandoff: true,
-    supportsRuntimeModeSwitchInSession: false,
-    pendingRequestsSurviveRestart: false,
-  },
-  threads: {
-    canCreateEmptyThread: true,
-    canReadThreadSnapshot: true,
-
-    canRollbackThread: false,
-    canForkThread: false,
-    canForkFromTurn: false,
-    canForkFromSubagentThread: false,
-    forkWhileSourceActive: "none",
-    exposesNativeThreadId: true,
-  },
-  turns: {
-    exposesNativeTurnId: true,
-    emitsTurnStarted: true,
-    emitsTurnCompleted: true,
-    supportsInterrupt: true,
-    supportsActiveSteering: true,
-    supportsSteeringByInterruptRestart: false,
-    supportsQueuedMessages: true,
-    terminalStatusQuality: "strong",
-  },
-  streaming: {
-    streamsAssistantText: true,
-    streamsReasoning: true,
-    streamsToolOutput: true,
-    streamsPlanText: false,
-    emitsMessageCompleted: true,
-  },
-  tools: {
-    exposesToolItemIds: true,
-    emitsToolStarted: true,
-    emitsToolCompleted: true,
-    emitsToolOutput: true,
-    supportsMcpTools: true,
-    supportsDynamicToolCallbacks: false,
-  },
-  approvals: {
-    supportsCommandApproval: true,
-    supportsFileReadApproval: true,
-    supportsFileChangeApproval: true,
-    supportsApplyPatchApproval: false,
-    approvalsHaveNativeRequestIds: true,
-    approvalCallbacksAreLiveOnly: true,
-    approvalsCanOriginateFromSubagents: true,
-  },
-  planning: {
-    emitsPlanUpdated: true,
-    emitsTodoList: true,
-    emitsProposedPlan: false,
-    supportsStructuredQuestions: true,
-    planDeltasHaveItemIds: false,
-  },
-  subagents: {
-    supportsSubagents: true,
-    exposesSubagentThreadIds: false,
-    emitsSubagentLifecycle: true,
-    canWaitForSubagents: false,
-    canCloseSubagents: false,
-    canForkSubagentThread: false,
-  },
-  context: {
-    acceptsSystemContext: false,
-    acceptsDeveloperContext: false,
-    acceptsSyntheticUserContext: true,
-    canGenerateSummaries: false,
-    canConsumeHandoffSummaries: true,
-    supportsDeltaHandoff: true,
-    supportsFullThreadHandoff: true,
-    maxRecommendedHandoffChars: null,
-  },
-  checkpointing: {
-    appCanCheckpointFilesystem: true,
-    supportsNestedCheckpointScopes: false,
-    providerCanRollbackConversation: false,
-    providerRollbackReturnsSnapshot: false,
-    providerCanReadConversationSnapshot: true,
-  },
-  identity: {
-    nativeThreadIds: "strong",
-    nativeTurnIds: "strong",
-    nativeItemIds: "strong",
-    nativeRequestIds: "strong",
-  },
-} satisfies OrchestrationV2ProviderCapabilities;
 
 export interface MuseAdapterOptions {
   readonly instanceId: ProviderInstanceId;
@@ -328,8 +235,6 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
       input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     ) {
       if (!options.settings.enabled) return yield* protocolError("Muse Code is disabled");
-      if (input.runtimePolicy.interactionMode === "plan")
-        return yield* protocolError("Muse Code does not support dedicated Plan mode");
       const scope = yield* Effect.scope;
       // Native realpath also corrects filesystem case, which Muse validates.
       const requestedCwd = input.runtimePolicy.cwd ?? providerHost.paths.cwd;
@@ -1515,7 +1420,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           case "item/started":
           case "item/updated":
           case "item/completed": {
-            const item = itemEvent!;
+            let item = itemEvent!;
             if (
               item.turnId &&
               !owns(turn, item.turnId) &&
@@ -1524,6 +1429,17 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               return;
             const previous = turn.items.get(item.itemId);
             if (previous && previous.revision >= item.revision) return;
+            if (
+              previous?.kind === item.kind &&
+              (item.tool === undefined || item.tool === previous.tool) &&
+              isMuseCommand(previous)
+            ) {
+              item = {
+                ...item,
+                tool: item.tool ?? previous.tool,
+                args: item.args ?? previous.args,
+              };
+            }
             if (method === "item/started" && MODEL_OUTPUT_KINDS.has(item.kind))
               yield* settleRetries(turn, "completed");
             turn.items.set(item.itemId, item);
@@ -2110,8 +2026,6 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             detail: "Muse already has an active turn; queue through the orchestrator",
             reason: "previous_turn_active",
           });
-        if (turnInput.runtimePolicy.interactionMode === "plan")
-          return yield* protocolError("Muse does not support dedicated Plan mode");
         if (turnInput.runtimePolicy.runtimeMode !== input.runtimePolicy.runtimeMode)
           return yield* protocolError("Runtime policy changes require a fresh Muse host");
 
@@ -2147,6 +2061,9 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           status: "running",
           startedAt,
           completedAt: null,
+          ...(session.model && session.model !== MUSE_DEFAULT_MODEL
+            ? { model: session.model }
+            : {}),
         };
         const turn: ActiveTurn = {
           input: turnInput,

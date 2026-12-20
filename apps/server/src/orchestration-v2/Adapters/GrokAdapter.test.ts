@@ -88,7 +88,6 @@ function runtimePolicy(input: {
 }) {
   return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
     runtimeMode: input.runtimeMode,
-    interactionMode: "default",
     cwd: "/workspace",
     ...(input.approvalPolicy === undefined ? {} : { approvalPolicy: input.approvalPolicy }),
     ...(input.sandboxPolicy === undefined ? {} : { sandboxPolicy: input.sandboxPolicy }),
@@ -97,12 +96,9 @@ function runtimePolicy(input: {
 
 describe("GrokAdapter capabilities", () => {
   it("rejects invalid Grok context metadata and ignores aggregate turn usage", () => {
-    const flavor = makeGrokAcpAdapterFlavor(
-      {
-        makeRuntime: () => Effect.never,
-      } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0],
-      "/home/ada",
-    );
+    const flavor = makeGrokAcpAdapterFlavor({
+      makeRuntime: () => Effect.never,
+    } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]);
     assert.isDefined(flavor.extractContextUsage);
     for (const totalTokens of [-1, 1.5, "42000", Number.MAX_SAFE_INTEGER + 1]) {
       const notification = {
@@ -123,12 +119,9 @@ describe("GrokAdapter capabilities", () => {
   });
 
   it("preserves Grok's rate-limit stop and distinguishes other prompt failures", () => {
-    const flavor = makeGrokAcpAdapterFlavor(
-      {
-        makeRuntime: () => Effect.never,
-      } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0],
-      "/home/ada",
-    );
+    const flavor = makeGrokAcpAdapterFlavor({
+      makeRuntime: () => Effect.never,
+    } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]);
     const limit = flavor.promptFailure?.(
       new EffectAcpErrors.AcpRequestError({
         code: xAiRateLimitedErrorCode,
@@ -144,22 +137,19 @@ describe("GrokAdapter capabilities", () => {
           code: -32603,
           errorMessage: "Internal error",
         }),
-      ).class,
+      )?.class,
       "provider_error",
     );
     assert.equal(
-      flavor.promptFailure?.(new Error("Rate limit mentioned in an ordinary error")).class,
+      flavor.promptFailure?.(new Error("Rate limit mentioned in an ordinary error"))?.class,
       "provider_error",
     );
   });
 
   it("terminalizes only foreground tools under the actual Grok flavor", () => {
-    const flavor = makeGrokAcpAdapterFlavor(
-      {
-        makeRuntime: () => Effect.never,
-      } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0],
-      "/home/ada",
-    );
+    const flavor = makeGrokAcpAdapterFlavor({
+      makeRuntime: () => Effect.never,
+    } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]);
     const foreground = {
       toolCallId: "foreground-1",
       title: "Terminal",
@@ -242,12 +232,9 @@ describe("ACP permission policy", () => {
 });
 
 describe("Grok permission prompts", () => {
-  const disposition = makeGrokAcpAdapterFlavor(
-    {
-      makeRuntime: () => Effect.never,
-    } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0],
-    "/home/ada",
-  ).permissionDisposition;
+  const disposition = makeGrokAcpAdapterFlavor({
+    makeRuntime: () => Effect.never,
+  } as unknown as Parameters<typeof makeGrokAcpAdapterFlavor>[0]).permissionDisposition;
 
   it("leaves Auto prompts to the user unless an explicit policy launched Grok asking", () => {
     assert.equal(
@@ -286,7 +273,6 @@ describe("Grok launch permission mode", () => {
         instanceId,
         settings: LAUNCH_TEST_GROK_SETTINGS,
         environment: {},
-        hostPlatform: "darwin",
         selfInvocation: yield* resolveSelfInvocation(),
       }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner));
       yield* adapter
@@ -306,7 +292,6 @@ describe("Grok launch permission mode", () => {
   ) =>
     ProviderAdapter.ProviderAdapterRuntimePolicy.make({
       runtimeMode,
-      interactionMode: "default",
       cwd: process.cwd(),
       ...override,
     });
@@ -344,7 +329,6 @@ describe("Grok launch permission mode", () => {
             providerInstanceId: instanceId,
             modelSelection,
             runtimeMode: "auto-accept-edits",
-            interactionMode: "default",
             branch: null,
             worktreePath: process.cwd(),
             activeProviderThreadId: null,
@@ -492,7 +476,6 @@ describe("Grok native questions", () => {
         instanceId,
         settings: LAUNCH_TEST_GROK_SETTINGS,
         environment: {},
-        hostPlatform: "darwin",
         selfInvocation: yield* resolveSelfInvocation(),
         makeRuntime: makeAcpReplayRuntime({
           transcript,
@@ -505,7 +488,6 @@ describe("Grok native questions", () => {
       });
       const policy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "approval-required",
-        interactionMode: "default",
         cwd: workspace,
       });
       const modelSelection = { instanceId, model: "grok-build" };
@@ -543,7 +525,6 @@ describe("Grok native questions", () => {
           providerInstanceId: instanceId,
           modelSelection,
           runtimeMode: policy.runtimeMode,
-          interactionMode: "default",
           branch: null,
           worktreePath: workspace,
           activeProviderThreadId: providerThread.id,
@@ -692,7 +673,6 @@ describe("Grok native questions", () => {
         instanceId,
         settings: LAUNCH_TEST_GROK_SETTINGS,
         environment: {},
-        hostPlatform: "darwin",
         selfInvocation: yield* resolveSelfInvocation(),
         makeRuntime: makeAcpReplayRuntime({
           transcript,
@@ -705,7 +685,6 @@ describe("Grok native questions", () => {
       });
       const policy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "approval-required",
-        interactionMode: "default",
         cwd: workspace,
       });
       const modelSelection = { instanceId, model: "grok-build" };
@@ -749,7 +728,6 @@ describe("Grok native questions", () => {
           providerInstanceId: instanceId,
           modelSelection,
           runtimeMode: "approval-required",
-          interactionMode: "default",
           branch: null,
           worktreePath: workspace,
           activeProviderThreadId: providerThread.id,

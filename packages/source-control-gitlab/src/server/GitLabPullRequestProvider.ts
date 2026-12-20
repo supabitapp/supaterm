@@ -1,9 +1,10 @@
 import { removeAgentCredits } from "@supaterm/source-control-core/server/mergeMessage";
-import { SourceControlProviderKind } from "@supaterm/contracts";
+import { SourceControlProviderKind, VcsProcessExitError } from "@supaterm/contracts";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 import type {
   PullRequestActor,
   PullRequestCapabilities,
@@ -104,6 +105,8 @@ const READ_CACHE_CAPACITY = 256;
 /** A host's GitLab version only changes on upgrade. */
 const GRAPHQL_LIST_SUPPORT_TTL = Duration.hours(1);
 
+const isVcsProcessExitError = Schema.is(VcsProcessExitError);
+
 function gitLabProviderFailure(
   error: GitLabPullRequestCli.GitLabPullRequestCliError,
 ): PullRequestProviderFailure {
@@ -111,6 +114,13 @@ function gitLabProviderFailure(
   if (error._tag === "GitLabCliAuthenticationError") return { reason: "unauthenticated" };
   if (error._tag === "GitLabCliRateLimitError") return { reason: "rate-limited" };
   if (error._tag === "GitLabMergeRequestNotFoundError") return { reason: "not-found" };
+  if (
+    error._tag === "GitLabCliCommandError" &&
+    isVcsProcessExitError(error.cause) &&
+    error.cause.failureKind === "not-found"
+  ) {
+    return { reason: "not-found" };
+  }
   return { reason: "failed" };
 }
 

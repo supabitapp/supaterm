@@ -6,6 +6,7 @@ import {
   splitsSurrogatePair,
 } from "@supaterm/shared/assistantCitations";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -149,7 +150,20 @@ function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): stri
   if (node.type === "footnoteDefinition") return "";
   if (node.type === "blockquote") stripGithubAlertMarker(node);
   const separator = INLINE_PARENT_TYPES.has(node.type) ? "" : " ";
-  const text = node.children.map((child) => markdownNodeText(child, options)).join(separator);
+  const parts: string[] = [];
+  for (let index = 0; index < node.children.length; index++) {
+    const child = node.children[index]!;
+    if (!options?.escapeHtml && child.type === "html") {
+      const scripted = markdownScriptNumber(node.children, index);
+      if (scripted !== null) {
+        parts.push(scripted);
+        index += 2;
+        continue;
+      }
+    }
+    parts.push(markdownNodeText(child, options));
+  }
+  const text = parts.join(separator);
   // A thread autolink's only text is its URL.
   return node.type === "link" && parseThreadLinkHref(text) !== null ? "a thread" : text;
 }

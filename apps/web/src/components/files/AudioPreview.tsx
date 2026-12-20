@@ -147,6 +147,23 @@ function AudioChip(props: AudioPreviewProps) {
         className="ml-0 [&_svg]:size-[1.17em]"
         aria-label={actionLabel}
         disabled={loading}
+        onKeyDown={(event) => {
+          const player = audio.current;
+          if (
+            !player ||
+            duration <= 0 ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+          )
+            return;
+          const delta = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
+          if (!delta) return;
+          event.preventDefault();
+          player.currentTime = Math.max(0, Math.min(duration, player.currentTime + delta));
+          setElapsed(player.currentTime);
+        }}
         onClick={() => {
           if (props.failed) {
             open?.();

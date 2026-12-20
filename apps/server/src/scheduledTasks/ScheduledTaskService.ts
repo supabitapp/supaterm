@@ -111,7 +111,6 @@ interface ScheduledTaskRow {
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
   readonly runtime_mode: string;
-  readonly interaction_mode: string;
   readonly created_by: string;
   readonly creation_source: string;
   readonly created_at: string;
@@ -187,12 +186,18 @@ const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
 function nextRunAt(
   task: Pick<ScheduledTask, "enabled" | "schedule">,
   from: DateTime.DateTime,
+  intervalDueAt?: string | null,
 ): string | null {
   if (!task.enabled) return null;
   // A stored interval can decode yet overflow the representable DateTime
   // range; an unrepresentable occurrence means the task has no next run.
   try {
-    const next = nextScheduledRunAt(task.schedule, from);
+    // An interval keeps the cadence of the slot that was due.
+    const dueAt =
+      task.schedule.type === "interval" && intervalDueAt != null
+        ? Option.getOrUndefined(DateTime.make(intervalDueAt))
+        : undefined;
+    const next = nextScheduledRunAt(task.schedule, from, dueAt);
     return next !== null && Number.isFinite(DateTime.toEpochMillis(next)) ? iso(next) : null;
   } catch {
     return null;
@@ -208,14 +213,16 @@ function nextRunAt(
 function nextRunAfterRun(
   task: Pick<ScheduledTask, "enabled" | "schedule" | "lastRunAt">,
   now: DateTime.Zoned,
+  intervalDueAt?: string | null,
 ): string | null {
   const startedAt = task.lastRunAt === null ? Option.none() : DateTime.make(task.lastRunAt);
-  if (Option.isNone(startedAt)) return nextRunAt(task, now);
+  if (Option.isNone(startedAt)) return nextRunAt(task, now, intervalDueAt);
   return nextRunAt(
     task,
     task.schedule.type === "once"
       ? startedAt.value
       : DateTime.max(DateTime.setZone(startedAt.value, now.zone), now),
+    intervalDueAt,
   );
 }
 
@@ -274,7 +281,6 @@ const decodeRow = Effect.fnUntraced(
       workspaceStrategy,
       modelSelection,
       runtimeMode: row.runtime_mode,
-      interactionMode: row.interaction_mode,
       createdBy: row.created_by,
       creationSource: row.creation_source,
       createdAt: row.created_at,
@@ -400,7 +406,6 @@ export const layer = Layer.effect(
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
-        interaction_mode,
         created_by,
         creation_source,
         created_at,
@@ -439,7 +444,6 @@ export const layer = Layer.effect(
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
-        interaction_mode,
         created_by,
         creation_source,
         created_at,
@@ -522,7 +526,6 @@ export const layer = Layer.effect(
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
-          interaction_mode,
           created_by,
           creation_source,
           created_at,
@@ -547,7 +550,6 @@ export const layer = Layer.effect(
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
           ${task.runtimeMode},
-          ${task.interactionMode},
           ${task.createdBy},
           ${task.creationSource},
           ${task.createdAt},
@@ -579,7 +581,6 @@ export const layer = Layer.effect(
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
-          interaction_mode = excluded.interaction_mode,
           gate_script = excluded.gate_script,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
@@ -671,7 +672,7 @@ export const layer = Layer.effect(
     // runDueTasks neither skips the 'running' row forever nor re-fires it: the dispatch may have
     // gone out, so next_run_at advances and run_count counts the attempt.
     const releaseStuckRun = Effect.fn("ScheduledTaskService.releaseStuckRun")(
-      function* (task: ScheduledTask, startedAtIso: string, message: string) {
+      function* (task: ScheduledTask, startedAtIso: string, message: string, keepCadence: boolean) {
         const now = yield* localNow;
         const reread = yield* Effect.result(findTask(task.id));
         if (Result.isSuccess(reread) && reread.success === null) return;
@@ -680,14 +681,14 @@ export const layer = Layer.effect(
           UPDATE scheduled_tasks
           SET last_run_status = 'failed',
               last_run_error = ${message},
-              next_run_at = ${nextRunAfterRun({ ...source, lastRunAt: startedAtIso }, now)},
+              next_run_at = ${nextRunAfterRun({ ...source, lastRunAt: startedAtIso }, now, keepCadence ? source.nextRunAt : null)},
               updated_at = ${iso(now)},
               run_count = run_count + 1
           WHERE task_id = ${task.id} AND last_run_status = 'running'
         `;
         yield* notifyChanged;
       },
-      (effect, task, _startedAtIso, _message) =>
+      (effect, task, _startedAtIso, _message, _keepCadence) =>
         effect.pipe(
           Effect.catch((cause) =>
             Effect.logWarning("Could not release stuck schedule task run", {
@@ -1245,7 +1246,6 @@ export const layer = Layer.effect(
                         titleRenamed: true,
                         modelSelection: active.modelSelection,
                         runtimeMode: active.runtimeMode,
-                        interactionMode: active.interactionMode,
                         workspaceStrategy,
                         initialMessage: {
                           messageId,
@@ -1286,6 +1286,9 @@ export const layer = Layer.effect(
           const [row] = yield* getRows(task.id);
           const current = row === undefined ? null : yield* decodeRow(row);
           const scheduleSource = current ?? task;
+          // An unscheduled run starts a fresh interval, unless an edit during dispatch saved a new slot.
+          const keepIntervalSlot =
+            trigger === "scheduled" || !isSameSchedule(active.schedule, scheduleSource.schedule);
           // A save that pointed the task at another thread mid-run is not refused by this move.
           const movedOff = moved && scheduleSource.threadId === active.threadId;
           const completed: ScheduledTask = {
@@ -1295,7 +1298,11 @@ export const layer = Layer.effect(
             lastRunAt: startedAtIso,
             nextRunAt: movedOff
               ? null
-              : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
+              : nextRunAfterRun(
+                  { ...scheduleSource, lastRunAt: startedAtIso },
+                  completedAt,
+                  keepIntervalSlot ? scheduleSource.nextRunAt : null,
+                ),
             lastRunStatus,
             lastRunError,
             lastRunQueued,
@@ -1334,7 +1341,11 @@ export const layer = Layer.effect(
           yield* watchRunOutcome(active.id, startedAtIso, threadId, messageId);
         }
         return { task: recorded, threadId };
-      }).pipe(Effect.onError((cause) => releaseStuckRun(task, startedAtIso, errorMessage(cause))));
+      }).pipe(
+        Effect.onError((cause) =>
+          releaseStuckRun(task, startedAtIso, errorMessage(cause), trigger === "scheduled"),
+        ),
+      );
 
       // Reserve and release as one bracket so an interrupt cannot leave the task marked busy.
       return yield* Effect.acquireUseRelease(
@@ -1367,7 +1378,7 @@ export const layer = Layer.effect(
       reason = "missed",
       runError?: string,
     ) {
-      const next = nextRunAt(task, now);
+      const next = nextRunAt(task, now, task.nextRunAt);
       yield* Effect.logInfo("Skipping schedule task run", {
         taskId: task.id,
         reason,
@@ -1502,6 +1513,8 @@ export const layer = Layer.effect(
                 )
                   ? iso(slot)
                   : nextRunAfterRun(task, now);
+              const hasIntervalSlot =
+                task.enabled && task.schedule.type === "interval" && Option.isSome(scheduledNext);
               // A one-time run, a still-due fixed-time slot inside its grace period, or an interval
               // run that was due when it started (not a Run now ahead of it) commits its dispatch
               // with an accepted receipt; without one, run it again.
@@ -1514,19 +1527,19 @@ export const layer = Layer.effect(
                       Option.isSome(scheduledNext) &&
                       DateTime.toEpochMillis(scheduledNext.value) <= DateTime.toEpochMillis(slot)
                     ? Option.some(slot)
-                    : task.enabled &&
-                        task.schedule.type === "interval" &&
+                    : hasIntervalSlot &&
                         Option.isSome(startedAt) &&
-                        Option.isSome(scheduledNext) &&
                         DateTime.toEpochMillis(scheduledNext.value) <=
                           DateTime.toEpochMillis(startedAt.value)
                       ? scheduledNext
                       : Option.none();
-              const retry =
-                Option.isSome(retryAt) &&
+              // An edit during dispatch can move the interval slot into the future. Its receipt
+              // still determines cadence even though that slot cannot be retried.
+              const accepted =
+                (Option.isSome(retryAt) || hasIntervalSlot) &&
                 Option.isSome(startedAt) &&
-                (yield* sql`
-                  SELECT 1 FROM orchestration_command_receipts
+                (yield* sql<{ readonly command_id: string }>`
+                  SELECT command_id FROM orchestration_command_receipts
                   WHERE status = 'accepted' AND command_id IN ${sql.in(
                     ["scheduled", "manual"].map(
                       (trigger) =>
@@ -1535,14 +1548,18 @@ export const layer = Layer.effect(
                   )}
                 `.pipe(
                   NodeSqliteClient.readOnly,
-                  Effect.map((rows) => rows.length === 0),
-                  Effect.orElseSucceed(() => false),
+                  Effect.map((rows) => rows.map((row) => row.command_id)),
+                  Effect.orElseSucceed(() => false as const),
                 ));
+              const retry = Option.isSome(retryAt) && accepted !== false && accepted.length === 0;
+              // A dispatched scheduled run keeps the cadence of its slot, as when it finishes.
+              const keepCadence =
+                accepted !== false && accepted.some((id) => id.endsWith(":scheduled"));
               yield* sql`
                 UPDATE scheduled_tasks
                 SET last_run_status = 'failed',
                     last_run_error = 'Run was interrupted by a server restart.',
-                    next_run_at = ${retry && Option.isSome(retryAt) ? iso(retryAt.value) : next},
+                    next_run_at = ${retry ? iso(retryAt.value) : keepCadence ? nextRunAfterRun(task, now, task.nextRunAt) : next},
                     updated_at = ${iso(now)},
                     run_count = run_count + ${retry ? 0 : 1}
                 WHERE task_id IS ${row.task_id} AND last_run_status = 'running'
@@ -1723,7 +1740,6 @@ export const layer = Layer.effect(
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
-        interactionMode: input.interactionMode,
         createdBy: existingTask?.createdBy ?? input.createdBy ?? "user",
         creationSource: input.creationSource ?? "web",
         createdAt: existingTask?.createdAt ?? iso(now),

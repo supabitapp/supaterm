@@ -97,7 +97,6 @@ function makeThread(
     providerInstanceId: threadInstanceId,
     modelSelection: { instanceId: threadInstanceId, model: "gemini-2.5-pro" },
     runtimeMode: "approval-required",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId:

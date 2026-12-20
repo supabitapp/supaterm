@@ -96,6 +96,8 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.editQueuedMessage",
   "thread.previous",
   "thread.next",
+  "conversation.previousTurn",
+  "conversation.nextTurn",
   "thread.recent.next",
   "thread.recent.previous",
   "thread.copyReference",
@@ -183,8 +185,6 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "conversation.scrollUp",
   "conversation.scrollDown",
   "conversation.scrollToEnd",
-  "conversation.previousTurn",
-  "conversation.nextTurn",
   "editor.openFavorite",
   "usage.cost",
   "usage.tokens",
@@ -230,6 +230,8 @@ const renamedCommand = <
 export const RenamedKeybindingCommand = Schema.Union([
   renamedCommand("composer.voice", "composer.dictation"),
   renamedCommand("thread.settle", "thread.mark-done"),
+  renamedCommand("thread.previousTurn", "conversation.previousTurn"),
+  renamedCommand("thread.nextTurn", "conversation.nextTurn"),
 ]);
 
 export const KeybindingValue = TrimmedString.check(
@@ -300,7 +302,8 @@ export type KeybindingWhenNode =
   | { type: "or"; left: KeybindingWhenNode; right: KeybindingWhenNode };
 
 export const ResolvedKeybindingRule = Schema.Struct({
-  command: KeybindingCommand,
+  // A server from before a rename still sends the old name.
+  command: Schema.Union([KeybindingCommand, RenamedKeybindingCommand]),
   shortcut: KeybindingShortcut,
   whenAst: Schema.optional(KeybindingWhenNode),
 }).annotate({ parseOptions: { onExcessProperty: "ignore" } });

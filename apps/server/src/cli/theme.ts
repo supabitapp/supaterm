@@ -35,6 +35,7 @@ import {
   resolveSettingsPaths,
   vetManagedSettingWrite,
 } from "./settingsFile.ts";
+import { resolveHostCliHint } from "./invocation.ts";
 
 const decodeThemeFileJsonExit = Schema.decodeUnknownExit(
   Schema.fromJsonString(EnvironmentThemeFile),
@@ -139,10 +140,10 @@ export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnused
 
 export class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissingError>()(
   "ThemeTargetMissingError",
-  {},
+  { clearCommand: Schema.String },
 ) {
   override get message(): string {
-    return "Provide a theme id or file, or run `supaterm theme clear` to remove the theme.";
+    return `Provide a theme id or file, or run \`${this.clearCommand}\` to remove the theme.`;
   }
 }
 
@@ -401,7 +402,9 @@ const themeSetCommand = Command.make("set", {
       const fs = yield* FileSystem.FileSystem;
       let target = yield* expandHomePath(flags.theme.trim());
       if (target.length === 0) {
-        return yield* new ThemeTargetMissingError();
+        return yield* new ThemeTargetMissingError({
+          clearCommand: yield* resolveHostCliHint("theme clear", flags.baseDir),
+        });
       }
       const paths = yield* resolveThemePaths(flags.baseDir);
 

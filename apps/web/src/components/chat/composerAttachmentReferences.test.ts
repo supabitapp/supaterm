@@ -8,7 +8,7 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { imageContextReference } from "../../lib/composerContextRecords";
-import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 
 afterEach(() => {

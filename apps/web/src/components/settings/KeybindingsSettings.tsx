@@ -1405,23 +1405,41 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
 interface KeybindingsGroupsProps extends KeybindingRowActions {
   groups: ReadonlyArray<KeybindingGroup>;
   savingCommand: KeybindingCommand | null;
+  readOnly: boolean;
 }
 
 function KeybindingsGroups(props: KeybindingsGroupsProps) {
-  const { groups, savingCommand, ...rowActions } = props;
+  const { groups, savingCommand, readOnly, ...rowActions } = props;
   const m = useMessages();
   const anchorIds = keybindingAnchorIds(groups.flatMap((group) => group.rows));
   return groups.map((group) => (
     <SettingsSection key={group.id} id={`keybindings-${group.id}`} title={m(group.title)}>
-      {group.rows.map((row) => (
-        <KeybindingSettingsRow
-          key={row.id}
-          row={row}
-          anchorId={anchorIds.get(row.id)}
-          isSaving={savingCommand === row.command}
-          {...rowActions}
-        />
-      ))}
+      {group.rows.map((row) =>
+        readOnly ? (
+          <SettingsRow
+            key={row.id}
+            id={anchorIds.get(row.id)}
+            className="py-2"
+            title={<KeybindingRowTitle row={row} />}
+            description={row.when || undefined}
+            control={
+              row.isUnassigned || !row.binding ? (
+                <T>Unassigned</T>
+              ) : (
+                <KeybindingPill shortcut={row.binding.shortcut} />
+              )
+            }
+          />
+        ) : (
+          <KeybindingSettingsRow
+            key={row.id}
+            row={row}
+            anchorId={anchorIds.get(row.id)}
+            isSaving={savingCommand === row.command}
+            {...rowActions}
+          />
+        ),
+      )}
     </SettingsSection>
   ));
 }
@@ -1487,13 +1505,15 @@ export function KeybindingsSettingsPanel() {
   const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const { environment: primaryEnvironment, connectedEnvironments } = useSettingsScope();
+  const { scope, environment: primaryEnvironment, connectedEnvironments } = useSettingsScope();
   const canOpenKeybindingsFile = useEnvironmentScope(
     primaryEnvironment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
   const writableIds = useEnvironmentsWithScope(connectedEnvironments, AuthSettingsWriteScope);
+  const projectScoped = scope.kind === "project" || scope.kind === "checkout";
   const canWriteSettings =
+    !projectScoped &&
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every((target) => writableIds.has(target.environmentId));
   const keybindingsConfigPath = primaryEnvironment?.serverConfig?.keybindingsConfigPath ?? null;
@@ -1670,6 +1690,8 @@ export function KeybindingsSettingsPanel() {
           <Button
             type="button"
             variant="outline"
+            size="multiline"
+            className="max-w-full"
             disabled={isAddingBinding || !canWriteSettings}
             onClick={() => setIsAddingBinding(true)}
           >
@@ -1703,13 +1725,15 @@ export function KeybindingsSettingsPanel() {
 
       {!canWriteSettings ? (
         <p className="text-xs text-muted-foreground">
-          {connectedEnvironments.length === 0
-            ? gt`Connect an environment to change keybindings.`
-            : gt`This connection can view keybindings but cannot change them.`}
+          {projectScoped
+            ? gt`Environment-wide setting. Select All projects to change it.`
+            : connectedEnvironments.length === 0
+              ? gt`Connect an environment to change keybindings.`
+              : gt`This connection can view keybindings but cannot change them.`}
         </p>
       ) : null}
-      <div inert={!canWriteSettings} className="flex flex-col gap-6">
-        {isAddingBinding ? (
+      <div className="flex flex-col gap-6">
+        {canWriteSettings && isAddingBinding ? (
           <SettingsGroup>
             <NewKeybindingSettingsRow
               commandOptions={commandOptions}
@@ -1725,7 +1749,12 @@ export function KeybindingsSettingsPanel() {
         {shownGroups === null ? (
           <KeybindingsGroupsSkeleton />
         ) : shownGroups.length > 0 ? (
-          <KeybindingsGroups groups={shownGroups} savingCommand={savingCommand} {...rowActions} />
+          <KeybindingsGroups
+            groups={shownGroups}
+            readOnly={!canWriteSettings}
+            savingCommand={savingCommand}
+            {...rowActions}
+          />
         ) : (
           <SettingsGroup>
             <div className="px-4 py-12 text-center text-sm text-muted-foreground">

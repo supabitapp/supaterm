@@ -7,7 +7,6 @@ import {
   ChatAttachment,
 } from "./chatAttachment.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { ProviderInteractionMode } from "./providerPolicy.ts";
 import { SignInUrl } from "./providerSetup.ts";
 
 export const ProviderSendTurnInput = Schema.Struct({
@@ -23,7 +22,6 @@ export const ProviderSendTurnInput = Schema.Struct({
     ),
   ),
   modelSelection: Schema.optional(ModelSelection),
-  interactionMode: Schema.optional(ProviderInteractionMode),
 });
 export type ProviderSendTurnInput = typeof ProviderSendTurnInput.Type;
 

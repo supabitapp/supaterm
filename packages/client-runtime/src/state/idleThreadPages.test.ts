@@ -1,0 +1,102 @@
+import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@supaterm/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { threadsThatWentIdle } from "./idleThreadPages.ts";
+
+const environmentId = EnvironmentId.make("environment-1");
+const now = "2026-06-01T01:00:00.000Z";
+
+function thread(
+  id: string,
+  state: "working" | "pendingApproval" | "idle",
+  options: {
+    readonly run?: string;
+    readonly done?: boolean;
+    readonly snoozedUntil?: string;
+  } = {},
+) {
+  const working = state !== "idle";
+  const runId = RunId.make(options.run ?? "run-1");
+  return {
+    id: ThreadId.make(id),
+    environmentId,
+    hasPendingApprovals: state === "pendingApproval",
+    hasPendingUserInput: false,
+    doneOverride: options.done ? ("done" as const) : null,
+    snoozedUntil: options.snoozedUntil ?? null,
+    latestRun: {
+      runId,
+      status: working ? ("running" as const) : ("completed" as const),
+      requestedAt: null,
+      startedAt: null,
+      completedAt: working ? null : "2026-06-01T00:30:00.000Z",
+      assistantMessageId: null,
+    },
+    runtime: {
+      status: working ? ("running" as const) : ("completed" as const),
+      activeRunId: working ? runId : null,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "Codex",
+      lastError: null,
+      updatedAt: "2026-06-01T00:00:00.000Z",
+    },
+  };
+}
+
+const ids = (result: ReturnType<typeof threadsThatWentIdle>) =>
+  result.idle.map((ref) => ref.threadId);
+
+describe("threadsThatWentIdle", () => {
+  it("returns a thread only when it stops working after it was first seen", () => {
+    const first = threadsThatWentIdle(
+      new Map(),
+      [thread("a", "working"), thread("b", "idle")],
+      now,
+    );
+    expect(ids(first)).toEqual([]);
+
+    const second = threadsThatWentIdle(
+      first.seen,
+      [thread("a", "idle"), thread("b", "idle"), thread("new", "idle")],
+      now,
+    );
+    expect(ids(second)).toEqual(["a"]);
+
+    expect(ids(threadsThatWentIdle(second.seen, [thread("a", "idle")], now))).toEqual([]);
+  });
+
+  it("returns an idle thread whose run changed between updates", () => {
+    const first = threadsThatWentIdle(new Map(), [thread("a", "idle", { run: "run-1" })], now);
+    expect(
+      ids(threadsThatWentIdle(first.seen, [thread("a", "idle", { run: "run-2" })], now)),
+    ).toEqual(["a"]);
+  });
+
+  it("returns a thread when the run that waited for approval finishes", () => {
+    const running = threadsThatWentIdle(new Map(), [thread("a", "working")], now);
+    const pending = threadsThatWentIdle(running.seen, [thread("a", "pendingApproval")], now);
+    const finished = threadsThatWentIdle(pending.seen, [thread("a", "idle")], now);
+
+    expect(ids(pending)).toEqual([]);
+    expect(ids(finished)).toEqual(["a"]);
+    expect(ids(threadsThatWentIdle(finished.seen, [thread("a", "idle")], now))).toEqual([]);
+  });
+
+  it("skips done and snoozed threads", () => {
+    const first = threadsThatWentIdle(
+      new Map(),
+      [thread("done", "working"), thread("snoozed", "working"), thread("listed", "working")],
+      now,
+    );
+    const second = threadsThatWentIdle(
+      first.seen,
+      [
+        thread("done", "idle", { done: true }),
+        thread("snoozed", "idle", { snoozedUntil: "2026-06-02T00:00:00.000Z" }),
+        thread("listed", "idle"),
+      ],
+      now,
+    );
+    expect(ids(second)).toEqual(["listed"]);
+  });
+});

@@ -1,6 +1,7 @@
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type VcsListRefsResult,
   type VcsRef,
   type ProjectId,
   type WorktreeSubmodules,
@@ -327,18 +328,24 @@ export function resolveLocalCheckoutBranchMismatch(input: {
   return { threadBranch: activeThreadBranch, currentBranch: currentGitBranch };
 }
 
-/**
- * Keeps a picked ref's worktree claim only when a read in that worktree finds it checked out.
- * `freshRead` is `null` when the read failed.
- */
-export function resolveConfirmedSelectedRef(
+export async function resolveConfirmedSelectedRef(
   listedRef: VcsRef,
-  freshRead: { readonly refs: ReadonlyArray<VcsRef> } | null,
-): VcsRef {
-  const checkedOut =
-    freshRead?.refs.some((ref) => ref.name === listedRef.name && !ref.isRemote && ref.current) ??
-    false;
-  return checkedOut ? listedRef : { ...listedRef, worktreePath: null };
+  readPage: (
+    cursor: number | undefined,
+  ) => Promise<Pick<VcsListRefsResult, "refs" | "nextCursor"> | null>,
+): Promise<VcsRef> {
+  let cursor: number | undefined;
+  do {
+    const page = await readPage(cursor);
+    if (page === null) break;
+    const exact = page.refs.find((ref) => ref.name === listedRef.name && !ref.isRemote);
+    if (exact) {
+      if (exact.current || exact.worktreePath === listedRef.worktreePath) return listedRef;
+      break;
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return { ...listedRef, worktreePath: null };
 }
 
 export function resolveBranchSelectionTarget(input: {

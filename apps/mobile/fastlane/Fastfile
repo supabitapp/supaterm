@@ -1,3 +1,4 @@
+require "fileutils"
 require "timeout"
 
 def required_store_env(name)
@@ -19,6 +20,11 @@ def find_ios_store_app(identifier = "com.supaterm.mobile")
   app = Spaceship::ConnectAPI::App.find(identifier)
   UI.user_error!("Supaterm was not found in App Store Connect") unless app&.id == "6823077549"
   app
+end
+
+def write_live_tag(version)
+  return unless version.to_s.match?(/\A\d+\.\d+\.\d+\z/)
+  File.open(required_store_env("GITHUB_OUTPUT"), "a") { |file| file.puts "tag=v#{version}" }
 end
 
 def review_notes(qr_attached:)
@@ -175,6 +181,12 @@ platform :ios do
     )
   end
 
+  desc "Read the version distributed on the App Store"
+  lane :live_version do
+    store_api_key
+    write_live_tag(find_ios_store_app.get_live_app_store_version(platform: "IOS")&.version_string)
+  end
+
   desc "Warn if another iOS version is in review or waiting for release"
   lane :review_status do
     store_api_key
@@ -274,6 +286,17 @@ platform :ios do
 end
 
 platform :android do
+  desc "Read the published version on the Google Play production track"
+  lane :live_version do
+    require "supply"
+    client = Supply::Client.make_from_config(params: {json_key: required_store_env("GOOGLE_PLAY_JSON_KEY_PATH")})
+    releases = client.list_track_release_summaries(required_store_env("MOBILE_APPLICATION_ID"), "production")
+    live = releases.select do |release|
+      release.release_lifecycle_state == "RELEASE_LIFECYCLE_STATE_PUBLISHED" && !Array(release.active_artifacts).empty?
+    end.max_by { |release| release.active_artifacts.map(&:version_code).max }
+    write_live_tag(live&.release_name)
+  end
+
   desc "Upload screenshots and promote the exact internal build to production review"
   lane :review do
     identifier = required_store_env("MOBILE_APPLICATION_ID")
@@ -296,10 +319,17 @@ platform :android do
         UI.user_error!("Google Play did not report a usable review state for build #{version_code}")
       end
     end
+    assets = required_store_env("MOBILE_STORE_ASSETS")
+    notes = ENV["MOBILE_RELEASE_NOTES"].to_s.strip
+    unless notes.empty?
+      changelogs = File.join(assets, "en-US", "changelogs")
+      FileUtils.mkdir_p(changelogs)
+      File.write(File.join(changelogs, "#{version_code}.txt"), notes)
+    end
     upload_to_play_store_review(
       package_name: identifier,
       json_key: key_path,
-      metadata_path: required_store_env("MOBILE_STORE_ASSETS"),
+      metadata_path: assets,
       version_code: version_code,
       track: production_codes.include?(version_code) ? "production" : "internal",
       track_promote_to: "production",
@@ -307,7 +337,7 @@ platform :android do
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_metadata: true,
-      skip_upload_changelogs: true,
+      skip_upload_changelogs: notes.empty?,
       skip_upload_images: false,
       sync_image_upload: true,
       changes_not_sent_for_review: false,

@@ -12,13 +12,11 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
-  type PlanId,
   type ProjectId,
   type ProjectIconOverride,
   type ProjectScript,
   type ProjectTrackedFolder,
   type ProviderApprovalDecision,
-  type ProviderInteractionMode,
   type ProviderUserInputAnswers,
   type RunId,
   type RuntimeMode,
@@ -105,7 +103,6 @@ export interface CreateThreadInput extends CommandMetadata {
   readonly title: string;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   readonly branch: string | null;
   readonly worktreePath: string | null;
 }
@@ -172,10 +169,6 @@ export interface SetThreadRuntimeModeInput extends ThreadCommandInput {
   readonly runtimeMode: RuntimeMode;
 }
 
-export interface SetThreadInteractionModeInput extends ThreadCommandInput {
-  readonly interactionMode: ProviderInteractionMode;
-}
-
 export interface SetThreadToolOverridesInput extends ThreadCommandInput {
   readonly toolOverrides: ThreadToolOverrides;
 }
@@ -192,7 +185,6 @@ interface StartThreadBootstrap {
     readonly title: string;
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
-    readonly interactionMode: ProviderInteractionMode;
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
@@ -232,9 +224,7 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly modelSelection?: ModelSelection;
   readonly titleSeed?: string;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   readonly bootstrap?: StartThreadBootstrap;
-  readonly sourceProposedPlan?: { readonly threadId: ThreadId; readonly planId: PlanId };
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
@@ -578,7 +568,6 @@ export const createThread = Effect.fn("EnvironmentCommands.createThread")(functi
     title: input.title,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,
-    interactionMode: input.interactionMode,
     branch: input.branch,
     worktreePath: input.worktreePath,
   });
@@ -817,17 +806,6 @@ export const setThreadRuntimeMode = Effect.fn("EnvironmentCommands.setThreadRunt
   },
 );
 
-export const setThreadInteractionMode = Effect.fn("EnvironmentCommands.setThreadInteractionMode")(
-  function* (input: SetThreadInteractionModeInput) {
-    return yield* dispatch({
-      type: "thread.interaction-mode.set",
-      commandId: yield* allocateCommandId(input),
-      threadId: input.threadId,
-      interactionMode: input.interactionMode,
-    });
-  },
-);
-
 export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadToolOverrides")(
   function* (input: SetThreadToolOverridesInput) {
     return yield* dispatch({
@@ -919,7 +897,6 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       generateTitle: input.titleSeed !== undefined,
       modelSelection: input.modelSelection ?? thread.modelSelection,
       runtimeMode: input.runtimeMode,
-      interactionMode: input.interactionMode,
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       initialMessage: {
@@ -955,9 +932,6 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         attachments,
         ...(input.titleSeed === undefined ? {} : { titleSeed: input.titleSeed }),
         ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
-        ...(input.sourceProposedPlan === undefined
-          ? {}
-          : { sourcePlanRef: input.sourceProposedPlan }),
         ...(input.freshContext ? { freshContext: true } : {}),
         dispatchMode: { type: "start_immediately" },
       },
@@ -978,9 +952,6 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       attachments,
       ...(input.titleSeed === undefined ? {} : { titleSeed: input.titleSeed }),
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
-      ...(input.sourceProposedPlan === undefined
-        ? {}
-        : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
       ...(requestedMode === "queue" ? {} : { deliveryIntent: requestedMode }),
       dispatchMode:

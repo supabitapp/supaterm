@@ -8,7 +8,7 @@ Install Git and sign in on the machine running your Supaterm server (for a remot
 
 | Host                | Setup                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GitHub**          | In order of precedence: 1) save a token in **Settings → Source control & issues → GitHub**, 2) set `GH_TOKEN` (`GH_ENTERPRISE_TOKEN` with `GH_HOST` for Enterprise) in the server's environment, or 3) sign in with [GitHub CLI](https://cli.github.com/) 2.81.0 or newer (`gh auth login`, with `--hostname` for Enterprise). When `gh` has several logins, expand **GitHub** in Settings to pick the account each host uses or turn a host off.                                 |
+| **GitHub**          | In order of precedence: 1) save a token in **Settings → Source control & issues → GitHub**, 2) set `GH_TOKEN` (`GH_ENTERPRISE_TOKEN` with `GH_HOST` for Enterprise) in the server's environment, or 3) sign in with [GitHub CLI](https://cli.github.com/) 2.81.0 or newer (`gh auth login`, with `--hostname` for Enterprise). When `gh` has several logins, expand **GitHub** in Settings to set a host default, choose an account per owner, or turn a host off.                |
 | **GitLab**          | Install [GitLab CLI](https://gitlab.com/gitlab-org/cli) and run `glab auth login`.                                                                                                                                                                                                                                                                                                                                                                                                |
 | **Forgejo / Gitea** | Install [`fj`](https://codeberg.org/forgejo-contrib/forgejo-cli) (`fj --host https://your-server auth add-token`) or [`gt`](https://gitea.com/gitea/cli) 2.0 or later (`gt auth login --host https://your-server`). `gt` replaces the archived `tea`, so sign in again if you used `tea`. Supaterm prefers a matching `fj` login and falls back to `gt`; servers hosted under a URL subpath use `gt`. Use a full repository URL when you have several servers.                    |
 | **Bitbucket**       | In **Settings → Source control & issues → Bitbucket**, save an **Access token** for one repository, project, or workspace, or an **Atlassian account email** with an **API token** (see [Bitbucket tokens](#bitbucket-tokens) for the access each needs). Or set `SUPATERM_BITBUCKET_ACCESS_TOKEN`, or `SUPATERM_BITBUCKET_EMAIL` with `SUPATERM_BITBUCKET_API_TOKEN`, in the server's environment or [`service.env`](./background-service.md#configure-the-service-environment). |
@@ -18,19 +18,33 @@ Install Git and sign in on the machine running your Supaterm server (for a remot
 
 ### Bitbucket tokens
 
-- **Access token**: Create it in the settings of the repository, project, or workspace it should reach. It reaches nothing else. Give it read and write access to repositories and pull requests. A read-only token can show pull requests but cannot open, comment on, or merge them. To publish new repositories, use a workspace access token and also give it the `repository:admin` scope. A repository or project access token cannot publish.
-- **Atlassian account email + API token**: The token reaches every repository your Atlassian account can. Click **Create an API token** under the API token field. It opens Atlassian's token page with the Bitbucket app, every scope Supaterm uses, and a 30-day expiry already selected. You can change the expiry before you create the token. The scopes are `read:user`, `read:workspace`, `read:repository`, `write:repository`, `admin:repository`, `read:pullrequest`, and `write:pullrequest` (each ending in `:bitbucket`). `admin:repository` is only needed to publish new repositories. Use the same scopes for a token you set in the server's environment. A saved access token wins over the API token, so clear the **Access token** field when you switch to an API token.
+- **Access token**: Create it in the settings of the repository, project, or workspace it should reach. It reaches nothing else. Give it read and write access to repositories and pull requests. A read-only token can show pull requests but cannot open, comment on, or merge them. For agents to read the logs of a failed pipeline, also give it read access to Pipelines; to run the pipeline again, write access too. To publish new repositories, use a workspace access token and also give it the `repository:admin` scope. A repository or project access token cannot publish.
+- **Atlassian account email + API token**: The token reaches every repository your Atlassian account can. Click **Create an API token** under the API token field. It opens Atlassian's token page with the Bitbucket app, every scope Supaterm uses, and a 30-day expiry already selected. You can change the expiry before you create the token. The scopes are `read:user`, `read:workspace`, `read:repository`, `write:repository`, `admin:repository`, `read:pullrequest`, `write:pullrequest`, `read:pipeline`, and `write:pipeline` (each ending in `:bitbucket`). `admin:repository` is only needed to publish new repositories. `read:pipeline` lets agents read the logs of a failed pipeline, and `write:pipeline` lets them run it again; a token created without them keeps working for everything else. Use the same scopes for a token you set in the server's environment. A saved access token wins over the API token, so clear the **Access token** field when you switch to an API token.
 
 > Note: Git `push` and `clone` still need Git SSH or HTTPS credentials on the server, separate from API tokens.
 
 > Note: With several `gt` servers and no `fj` login, `owner/repo` and newly published repositories go to `gt`'s default server (`gt config set default_host https://your-server`). With several `gt` accounts on one server, pick one with `gt auth switch <user> --host https://your-server`. If an SSH remote uses a different host name than the server's web address, run `gt config set ssh_host <ssh-host> --host https://your-server`.
+
+### Several GitHub accounts
+
+If you have multiple `gh` logins, choose one for an organization or repository owner in **Settings → Source control & issues → GitHub**. To override that choice for one repository, open the project's **Source control** settings on web or desktop.
+
+Supaterm uses these choices for its own GitHub reads and writes. A saved token or `GH_TOKEN` takes priority. Otherwise Supaterm tries the repository's login, the owner's login, the host default, then the active `gh` login. It skips logins you have signed out of. Agent commands keep their existing credentials, such as `GH_TOKEN` or the active `gh` login. Git pushes still use your Git credentials.
+
+To set owner and repository rules, update the server and the client you use to edit them. On an updated server, changing the host default from an older client keeps those rules in place.
+
+## Show Git actions
+
+Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
+
+Once **Push** or **Commit & push** starts pushing, select **Cancel** to stop it. This keeps any completed commits and won't undo a push the remote already accepted.
 
 ## Start, clone, or publish a project
 
 - **New project**: Choose **New project** in the command palette (`Cmd/Ctrl+K`) or under **Add Project** and type a name. Supaterm creates a Git repository in `~/.supaterm/projects` with a README, an icon, and a first commit, then opens a thread in it. Turn on **Create private repository** to also publish it to a host you are signed in to.
 - **Clone**: Use **Add Project** to pick a hosting provider or paste a Git URL. A branch or file page copied from GitHub, GitLab, GitCafe, Codeberg, or Bitbucket also works. The project opens right away while the clone runs in the background, so you can draft your first prompt. When the host refuses the machine's SSH key, Supaterm clones over HTTPS instead; when GitHub refuses HTTPS credentials, it retries over SSH.
 - **Clone into host folders**: Turn this on in **Settings → Threads** (or **Source control & issues** on mobile) for [ghq](https://github.com/x-motemen/ghq)-style `<host>/<owner>/<repo>` paths under **Add project starts in**.
-- **Publish**: For a local repository without a remote, **Publish repository** creates the hosted repository, adds it as `origin`, and pushes your commits.
+- **Publish**: For a local repository without a remote, **Publish repository** in [Git actions](#show-git-actions) creates the hosted repository, adds it as `origin`, and pushes your commits.
 
 ## Review turn changes
 
@@ -38,7 +52,7 @@ The Diff pane shows each turn's own edits, the uncommitted changes, the whole br
 
 ## Create, review, and merge pull requests
 
-- **Create**: Commit, push, and open pull requests from a thread's Git actions. Supaterm can write commit messages, titles, and descriptions; choose **Repository conventions** or **Custom instructions** in **Settings → Source control & issues → Commits & pull requests**.
+- **Create**: Commit, push, and open pull requests from a thread's [Git actions](#show-git-actions). Supaterm can write commit messages, titles, and descriptions; choose **Repository conventions** or **Custom instructions** in **Settings → Source control & issues → Commits & pull requests**.
 - **Review**: Open **Pull requests** to read changes, comments, checks, and commits, request reviewers, check out a branch, or merge. GitLab calls these merge requests. Line comments stay as drafts until you submit the review. If someone pushes while you review, choose **Load new commits** before merging or submitting.
 - On web and desktop, choose **Approve** in the pull request header and confirm to submit an approval. If you have draft comments, finish the review to submit them together.
 - When a GitHub branch requires a merge queue, merging a ready pull request adds it to the queue. Open the pull request to check its position or choose **Remove from queue**.
@@ -63,14 +77,14 @@ Turn on **Review guides (beta)** in **Settings → Source control & issues** to 
 
 ### Pull request sharing across environments
 
-Off by default. In **Settings → Connections → Pull request sharing** (**Pull request routing** on mobile), choose **Read PRs** or **Read and act** for each environment you trust. Review reads and actions can then go through another connected environment signed in to the same account on the same host; credentials stay on their machines. Enable it on both environments, and grant **Read and act** only to environments you control.
+Off by default. In **Settings → Environments → Pull request sharing** (**Pull request routing** on mobile), choose **Read PRs** or **Read and act** for each environment you trust. Review reads and actions can then go through another connected environment signed in to the same account on the same host; credentials stay on their machines. Enable it on both environments, and grant **Read and act** only to environments you control.
 
 ## Linked pull requests and watching
 
 A thread can link several pull requests, including ones from another repository on the same host. Creating one from Git actions, `gh pr create`, `glab mr create`, or an agent's `link_pull_request` call links it automatically. Manage links in **Linked items** or with **Link pull request to thread** in the command palette. For a custom review URL, give the agent the full URL, repository path, and numeric review ID. Without a supported hosting integration, the link is saved but its status is not tracked.
 
 - **Agent pull request tools**: Agents can read, open, update, reply on, and merge pull requests in the thread's repository with your configured sign-in. A merge is refused if someone pushed since the agent last read the pull request.
-- **Watch a pull request**: Ask the agent to watch or babysit a pull request, or turn it on in **Linked items**. The server checks every 2 minutes and wakes the agent on failed checks, passing required checks, comments or reviews from someone else, conflicts, a merge-queue drop on github.com, or a merge or close. A successful merge by the watching agent itself skips the wake-up.
+- **Watch a pull request**: Ask the agent to watch or babysit a pull request, or turn it on in **Linked items**. The server checks every 2 minutes. For hosts such as Forgejo that report check results separately without live updates, it also polls running checks every 30 seconds. It wakes the agent on failed checks, passing required checks, comments or reviews from someone else, conflicts, a merge-queue drop on github.com, or a merge or close. A successful merge by the watching agent itself skips the wake-up.
   - A watched thread stays in **Working** while checks run, or until the pull request merges or closes when you asked the agent to act on it. It is never marked Done automatically.
   - Watching ends on merge or close, when you press Stop, when you mark the thread Done or archive it, after 10 comment-only wakes in a row, or after 8 failed reads in a row. In the thread details card, click the eye on a watched pull request to stop watching. Subagents cannot watch pull requests; the thread that delegated to them does.
 
@@ -98,3 +112,4 @@ Open **Issues** from the sidebar's utility row or **Open issues** in the command
 - **Push fails**: Check the Git remote's SSH or HTTPS credentials, which are separate from API access.
 - **Fork pull request badge missing**: Set the branch's upstream with `git branch --set-upstream-to=<remote>/<branch>`.
 - **A review cannot load**: Open it on the host's site while you resolve connectivity, permissions, or rate limits.
+- **Background fetch or start from origin cannot authenticate, but `git fetch` works**: These fetches never prompt, so Supaterm clears `GIT_ASKPASS` for them. If a helper that never opens a dialog or waits for input supplies your credentials, set `SUPATERM_GIT_PRESERVE_ASKPASS=1` in the server's environment (for the background service, in [`service.env`](./background-service.md#configure-the-service-environment)).

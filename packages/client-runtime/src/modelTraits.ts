@@ -1,4 +1,8 @@
-import type { ModelSelection, ProviderOptionDescriptor } from "@supaterm/contracts";
+import type {
+  ModelSelection,
+  ProviderOptionChoice,
+  ProviderOptionDescriptor,
+} from "@supaterm/contracts";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
@@ -10,16 +14,11 @@ import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-const REASONING_DESCRIPTOR_IDS: ReadonlySet<string> = new Set([
-  ...REASONING_EFFORT_OPTION_IDS,
-  "thinking",
-]);
-
 /** The model's reasoning control: a known effort id, or a select its agent marked as reasoning. */
 export function isReasoningControl(descriptor: ProviderOptionDescriptor): boolean {
   return (
     (descriptor.type === "select" && descriptor.role === "reasoning") ||
-    REASONING_DESCRIPTOR_IDS.has(descriptor.id)
+    REASONING_EFFORT_OPTION_IDS.includes(descriptor.id)
   );
 }
 
@@ -106,6 +105,16 @@ export function getTraitSelectChange(
       replaceDescriptorCurrentValue(selected.descriptors, descriptor.id, value),
     ),
   };
+}
+
+/** Custom model presets store translated labels. Providers can also give a named tier their own id. */
+export function serviceTierSpeed(
+  option: ProviderOptionChoice | undefined,
+): "fast" | "ultrafast" | null {
+  if (!option || option.id === "default") return null;
+  if (option.id === "ultrafast") return "ultrafast";
+  if (option.id === "fast" || option.id === "priority") return "fast";
+  return option.label === "Fast" ? "fast" : option.label === "Ultrafast" ? "ultrafast" : null;
 }
 
 /**

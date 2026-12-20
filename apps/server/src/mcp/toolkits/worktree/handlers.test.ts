@@ -11,7 +11,6 @@ import {
   ThreadId,
   type ManagedPolicySummary,
   type OrchestrationV2DomainEvent,
-  type ProviderInteractionMode,
   type RuntimeMode,
   type WorktreeMcpHandoffResult,
 } from "@supaterm/contracts";
@@ -52,13 +51,7 @@ const environmentId = EnvironmentId.make("environment:handoff");
 
 interface Modes {
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
 }
-
-const belowFullAccess: ReadonlyArray<Modes> = [
-  { runtimeMode: "auto", interactionMode: "default" },
-  { runtimeMode: "full-access", interactionMode: "plan" },
-];
 
 type HandoffServices =
   | McpInvocationContext.McpInvocationContext
@@ -82,6 +75,7 @@ const handoffFrom = <A, E>(
     readonly setupScriptRuns: ReadonlyArray<string>;
   }) => Effect.Effect<A, E, HandoffServices>,
   managedPolicy?: ManagedPolicySummary,
+  options?: { readonly plainFolderRepositories?: number },
 ) => {
   const scope: McpInvocationContext.McpInvocationScope = {
     environmentId,
@@ -149,10 +143,10 @@ const handoffFrom = <A, E>(
           ...real,
           localStatus: () =>
             Effect.succeed({
-              isRepo: true,
+              isRepo: options?.plainFolderRepositories === undefined,
               hasPrimaryRemote: false,
-              isDefaultRef: true,
-              refName: "main",
+              isDefaultRef: options?.plainFolderRepositories === undefined,
+              refName: options?.plainFolderRepositories === undefined ? "main" : null,
               hasWorkingTreeChanges: false,
               workingTree: { files: [], insertions: 0, deletions: 0 },
             }),
@@ -201,12 +195,23 @@ const handoffFrom = <A, E>(
       driver.execute({ operation: "handoff-test", cwd, args });
     const project = path.join(tmp, "project");
     yield* fileSystem.makeDirectory(project, { recursive: true });
-    yield* run(project, "init", "-b", "main");
-    yield* run(project, "config", "user.email", "handoff@example.test");
-    yield* run(project, "config", "user.name", "Handoff");
-    yield* fileSystem.writeFileString(path.join(project, "README.md"), "project\n");
-    yield* run(project, "add", ".");
-    yield* run(project, "commit", "-m", "initial");
+    if (options?.plainFolderRepositories !== undefined) {
+      for (let index = 1; index <= options.plainFolderRepositories; index += 1) {
+        const repo = path.join(project, `repo${index}`);
+        yield* fileSystem.makeDirectory(repo, { recursive: true });
+        yield* run(repo, "init", "-b", "main");
+        yield* run(repo, "config", "user.email", "handoff@example.test");
+        yield* run(repo, "config", "user.name", "Handoff");
+        yield* run(repo, "commit", "--allow-empty", "-m", "initial");
+      }
+    } else {
+      yield* run(project, "init", "-b", "main");
+      yield* run(project, "config", "user.email", "handoff@example.test");
+      yield* run(project, "config", "user.name", "Handoff");
+      yield* fileSystem.writeFileString(path.join(project, "README.md"), "project\n");
+      yield* run(project, "add", ".");
+      yield* run(project, "commit", "-m", "initial");
+    }
 
     yield* projectStore.apply({
       sequence: 1,
@@ -267,12 +272,14 @@ const handoffFrom = <A, E>(
 
     const marker = path.join(tmp, "ran");
     const hookMarker = path.join(tmp, "post-checkout-ran");
-    const hooks = path.join(project, ".git", "hooks");
-    const hook = path.join(hooks, "post-checkout");
-    yield* run(project, "config", "core.hooksPath", hooks);
-    yield* fileSystem.makeDirectory(hooks, { recursive: true });
-    yield* fileSystem.writeFileString(hook, `#!/bin/sh\ntouch "${hookMarker}"\n`);
-    yield* fileSystem.chmod(hook, 0o755);
+    if (options?.plainFolderRepositories === undefined) {
+      const hooks = path.join(project, ".git", "hooks");
+      const hook = path.join(hooks, "post-checkout");
+      yield* run(project, "config", "core.hooksPath", hooks);
+      yield* fileSystem.makeDirectory(hooks, { recursive: true });
+      yield* fileSystem.writeFileString(hook, `#!/bin/sh\ntouch "${hookMarker}"\n`);
+      yield* fileSystem.chmod(hook, 0o755);
+    }
 
     const toolkit = yield* WorktreeToolkit.pipe(
       Effect.provide(McpToolAccess.HandlersLayer.layer(WorktreeHandlers.layer)),
@@ -307,28 +314,30 @@ const handoffFrom = <A, E>(
   }).pipe(Effect.provide(layerWorktree), Effect.scoped);
 };
 
-it.live.each(belowFullAccess)(
-  "supaterm_worktree_handoff from a $runtimeMode/$interactionMode thread leaves an approved layout command unrun",
-  (modes) =>
-    handoffFrom(modes, ({ handoff, writeLayout, approveLayout, layoutRan, setupScriptRuns }) =>
-      Effect.gen(function* () {
-        yield* writeLayout;
-        yield* approveLayout;
+it.live(
+  "supaterm_worktree_handoff from an Auto thread leaves an approved layout command unrun",
+  () =>
+    handoffFrom(
+      { runtimeMode: "auto" },
+      ({ handoff, writeLayout, approveLayout, layoutRan, setupScriptRuns }) =>
+        Effect.gen(function* () {
+          yield* writeLayout;
+          yield* approveLayout;
 
-        const result = yield* handoff;
+          const result = yield* handoff;
 
-        assert.include(result.message, "only have run from a thread in Full access");
-        assert.isUndefined(result.worktreePath);
-        assert.isFalse(yield* layoutRan);
-        assert.deepEqual(setupScriptRuns, []);
-      }),
+          assert.include(result.message, "only have run from a thread in Full access");
+          assert.isUndefined(result.worktreePath);
+          assert.isFalse(yield* layoutRan);
+          assert.deepEqual(setupScriptRuns, []);
+        }),
     ),
 );
 
-it.live.each(belowFullAccess)(
-  "supaterm_worktree_handoff from a $runtimeMode/$interactionMode thread skips repository hooks and setup scripts",
-  (modes) =>
-    handoffFrom(modes, ({ handoff, hookRan, setupScriptRuns }) =>
+it.live(
+  "supaterm_worktree_handoff from an Auto thread skips repository hooks and setup scripts",
+  () =>
+    handoffFrom({ runtimeMode: "auto" }, ({ handoff, hookRan, setupScriptRuns }) =>
       Effect.gen(function* () {
         const result = yield* handoff;
 
@@ -343,7 +352,7 @@ it.live.each(belowFullAccess)(
 
 it.live("supaterm_worktree_handoff from a Full access thread runs an approved layout command", () =>
   handoffFrom(
-    { runtimeMode: "full-access", interactionMode: "default" },
+    { runtimeMode: "full-access" },
     ({ handoff, writeLayout, approveLayout, layoutRan, hookRan, setupScriptRuns }) =>
       Effect.gen(function* () {
         yield* writeLayout;
@@ -358,7 +367,7 @@ it.live("supaterm_worktree_handoff from a Full access thread runs an approved la
   ),
 );
 
-const fullAccess: Modes = { runtimeMode: "full-access", interactionMode: "default" };
+const fullAccess: Modes = { runtimeMode: "full-access" };
 const limitedToAuto: ManagedPolicySummary = {
   organization: "Example Corp",
   lockedSettings: [],
@@ -390,23 +399,39 @@ it.live(
 it.live(
   "supaterm_worktree_handoff neither runs nor approves a layout command nobody approved",
   () =>
-    handoffFrom(
-      { runtimeMode: "full-access", interactionMode: "default" },
-      ({ handoff, writeLayout, layoutRan }) =>
-        Effect.gen(function* () {
-          yield* writeLayout;
+    handoffFrom({ runtimeMode: "full-access" }, ({ handoff, writeLayout, layoutRan }) =>
+      Effect.gen(function* () {
+        yield* writeLayout;
 
+        const result = yield* handoff;
+
+        assert.include(result.message, "nobody has approved as it is written now");
+        assert.isFalse(yield* layoutRan);
+        const { commands } = yield* (yield* TaskFolders.TaskFolders).layoutCommands(projectId);
+        assert.deepEqual(
+          commands.map((command) => command.approved),
+          [false],
+        );
+        assert.include((yield* handoff).message, "nobody has approved as it is written now");
+        assert.isFalse(yield* layoutRan);
+      }),
+    ),
+);
+
+it.live(
+  "supaterm_worktree_handoff in a plain folder with more than 8 repositories checks out all of them",
+  () =>
+    handoffFrom(
+      fullAccess,
+      ({ handoff }) =>
+        Effect.gen(function* () {
           const result = yield* handoff;
 
-          assert.include(result.message, "nobody has approved as it is written now");
-          assert.isFalse(yield* layoutRan);
-          const { commands } = yield* (yield* TaskFolders.TaskFolders).layoutCommands(projectId);
-          assert.deepEqual(
-            commands.map((command) => command.approved),
-            [false],
-          );
-          assert.include((yield* handoff).message, "nobody has approved as it is written now");
-          assert.isFalse(yield* layoutRan);
+          assert.isString(result.worktreePath, result.message);
+          const taskFolder = yield* (yield* TaskFolders.TaskFolders).find(result.worktreePath);
+          assert.lengthOf(taskFolder?.repositories ?? [], 9);
         }),
+      undefined,
+      { plainFolderRepositories: 9 },
     ),
 );

@@ -93,6 +93,17 @@ const browserTestApiPort = 20_000 + ((Hash.string(import.meta.dirname) >>> 0) % 
 
 const browserTestProject = {
   extends: true,
+  plugins: [
+    {
+      name: "supaterm:pending-media",
+      configureServer(server) {
+        server.middlewares.use("/__pending-media", (_request, response) => {
+          response.setHeader("Cache-Control", "no-store");
+          response.flushHeaders();
+        });
+      },
+    },
+  ],
   // Pre-bundle lazy browser and worker dependencies to avoid mid-run reloads.
   optimizeDeps: {
     include: [

@@ -9,7 +9,7 @@ import {
   SECRET_REQUEST_PRIVACY_NOTE,
   secretRequestReasonParts,
   secretRequestReference,
-  secretRequestSources,
+  configuredSecretSources,
   secretRequestValue,
   type SecretRequestInput,
   type SecretRequestItem,
@@ -25,6 +25,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
+  type ServerSettings,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
@@ -39,7 +40,7 @@ import {
   MinusIcon,
   ShieldCheckIcon,
 } from "@supaterm/icons";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { serverEnvironment } from "../../state/server";
@@ -99,7 +100,20 @@ export function SecretRequestCard(props: {
   return <PendingSecretRequestForm environmentId={props.environmentId} item={item} />;
 }
 
+type FillSecret = (value: string) => boolean;
+const pendingRequests = new Map<string, Set<FillSecret>>();
+
+export function fillPendingSecretRequest(
+  environmentId: EnvironmentId,
+  threadId: string,
+  value: string,
+) {
+  const requests = pendingRequests.get(`${environmentId}\u0000${threadId}`);
+  return requests ? [...requests].reverse().some((fill) => fill(value)) : false;
+}
+
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
 const VARIABLE_NAME = /^[A-Z_][A-Z0-9_]{0,47}$/;
 
@@ -127,12 +141,20 @@ function HostLink(props: { readonly href: string; readonly host: string }) {
 }
 
 function useSecretRequestSources(environmentId: EnvironmentId) {
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const configAtom = serverEnvironment.configValueAtom(environmentId);
+  const supportsReferences = useAtomValue(
+    configAtom,
+    (config) => config?.secretProviderSettings === true,
+  );
+  const secretProviders = useAtomValue(
+    configAtom,
+    (config) => config?.settings.secretProviders ?? EMPTY_SECRET_PROVIDERS,
+  );
   const messages = useMessages();
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  return canUseReferences && config?.secretProviderSettings === true
-    ? secretRequestSources(config, config.settings.secretProviders, messages)
+  return canUseReferences && supportsReferences
+    ? configuredSecretSources(secretProviders, messages)
     : NO_SOURCES;
 }
 
@@ -169,6 +191,33 @@ function PendingSecretRequestForm(props: {
   const [error, setError] = useState<string | null>(null);
   // Enter and click can both submit before a render.
   const inFlight = useRef(false);
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const fill = useEffectEvent((value: string) => {
+    if (inFlight.current || source !== null) return false;
+    const index = inputs.findIndex(
+      (input) => input.masked && !secretRequestValue(values, input.key),
+    );
+    const input = inputs[index];
+    if (!input) return false;
+    flushSync(() => {
+      setError(null);
+      setValues((current) => ({ ...current, [input.key]: value }));
+    });
+    formRef.current?.ownerDocument.getElementById(inputId(index))?.focus();
+    return true;
+  });
+  const requestKey = `${props.environmentId}\u0000${item.threadId}`;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
+  useEffect(() => {
+    const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
+    const take = (value: string) => fill(value);
+    pendingRequests.set(requestKey, requests.add(take));
+    return () => {
+      requests.delete(take);
+      if (!requests.size) pendingRequests.delete(requestKey);
+    };
+  }, [requestKey]);
 
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);
@@ -231,6 +280,7 @@ function PendingSecretRequestForm(props: {
 
   return (
     <form
+      ref={formRef}
       data-v2-item-type={item.type}
       className="flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
       onSubmit={onSubmit}

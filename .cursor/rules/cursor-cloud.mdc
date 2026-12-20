@@ -11,7 +11,7 @@ These notes apply only to Cursor Cloud agents. Follow the shared
 ## Toolchain
 
 Use the tool versions pinned in [mise.toml](../../mise.toml) and follow
-[First checkout](../../docs/operations/development.md#first-checkout) for setup.
+[First checkout](../../docs/operations/00_development.md#first-checkout) for setup.
 Run commands in a login shell so the provisioned toolchain is on `PATH`, or use
 `mise exec --` as the development runbook describes. Before installing dependencies,
 check `node --version` and `vp --version` against the pinned tool versions.
@@ -24,9 +24,9 @@ URL before testing the UI.
 
 The explicit home isolates a regular clone's state in `.supaterm/userdata`; linked worktrees
 already select that directory by default. Never run against `~/.supaterm/userdata`.
-Follow [Test data](../../AGENTS.md#test-data) for fixtures when working in a linked worktree.
+Follow [Test data](../../AGENTS.md#dev-servers-and-test-data) for fixtures when working in a linked worktree.
 
-Use the [Replay provider](../../docs/operations/development.md#replay-provider) to test
+Use the [Replay provider](../../docs/operations/00_development.md#replay-provider) to test
 agent turns without a paid provider account. Pair the browser automation available in
 your environment with the startup URL.
 

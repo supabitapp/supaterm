@@ -106,11 +106,13 @@ import {
   useDeferredValue,
   useEffect,
   useId,
+  useImperativeHandle,
   useReducer,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
@@ -119,7 +121,7 @@ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
-import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { useHandleNewThread, useNewThreadEnvironmentScope } from "../hooks/useHandleNewThread";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { useForkThread } from "../hooks/useForkThread";
 import { useSideChat, useSideChatBlockedReason } from "./chat/useSideChat";
@@ -157,22 +159,21 @@ import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
 import {
-  useEnvironmentProviders,
+  readEnvironmentProviders,
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
-  useDescendantSubagentShells,
+  useThreadHasSubagents,
   useProjects,
   useServerConfigs,
-  useThreadProjection,
-  useVisibleThreadShells,
+  useQuietThreadProjection,
+  readVisibleThreadShells,
   useAnyEnvironmentHiding,
   useEnvironmentThreadRefs,
   useHiddenThreadKeys,
   waitForProject,
 } from "../state/entities";
-import { hasAnyThreadSubagents } from "@supaterm/client-runtime/state/thread-subagents";
 import { filterSearchableThreads } from "@supaterm/client-runtime/state/thread-search";
 import {
   resolveThreadActionProjectRef,
@@ -314,11 +315,13 @@ import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import { createFocusedComposerRef } from "../chatPanes/paneScope";
+import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 import {
-  isPickableProjectMember,
-  pickableProjectGroups,
-} from "@supaterm/client-runtime/state/project-grouping";
-import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
+  buildSidebarProjectPickerEntries,
+  buildSidebarProjectSnapshots,
+  hasSidebarEnvironmentFilter,
+} from "../sidebarProjectGrouping";
+import { orderItemsByPreferredIds, resolveScopedNewThreadProjectRef } from "./Sidebar.logic";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
@@ -379,6 +382,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
   const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
   const [composerHandleRef] = useState(createFocusedComposerRef);
+  const submenuEscapeRef = useRef<(() => boolean) | null>(null);
 
   return (
     <ComposerHandleContext value={composerHandleRef}>
@@ -396,6 +400,15 @@ export function CommandPalette({ children }: { children: ReactNode }) {
             dispatchCommandPalette({ _tag: "BackToCommand" });
             return;
           }
+          if (
+            !open &&
+            eventDetails.reason === "escape-key" &&
+            state.mode === "command" &&
+            submenuEscapeRef.current?.()
+          ) {
+            eventDetails.cancel();
+            return;
+          }
           setOpen(open);
         }}
       >
@@ -409,6 +422,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
           setOpen={setOpen}
           openChildSearch={openChildSearch}
           initialContext={state.restoredSearch}
+          submenuEscapeRef={submenuEscapeRef}
         />
       </CommandDialog>
     </ComposerHandleContext>
@@ -430,6 +444,7 @@ function CommandPaletteDialog(props: {
     context: CommandPaletteReturnContext,
   ) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
+  readonly submenuEscapeRef: RefObject<(() => boolean) | null>;
 }) {
   const gt = useGT();
   const composerHandleRef = useComposerHandleContext();
@@ -481,6 +496,7 @@ function CommandPaletteDialog(props: {
           setOpen={props.setOpen}
           openChildSearch={props.openChildSearch}
           initialContext={props.initialContext}
+          submenuEscapeRef={props.submenuEscapeRef}
         />
       )}
     </CommandDialogPopup>
@@ -496,6 +512,7 @@ function OpenCommandPaletteDialog(props: {
     context: CommandPaletteReturnContext,
   ) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
+  readonly submenuEscapeRef: RefObject<(() => boolean) | null>;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -596,7 +613,7 @@ function OpenCommandPaletteDialog(props: {
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const activeThreadRef = useActiveThreadRef(activeThread);
-  const activeThreadProjection = useThreadProjection(activeThreadRef);
+  const activeThreadProjection = useQuietThreadProjection(activeThreadRef);
   const isRewinding = useComposerDraftStore(
     (store) =>
       activeThreadRef !== null && store.rewindingThreadKeys.has(scopedThreadKey(activeThreadRef)),
@@ -692,11 +709,10 @@ function OpenCommandPaletteDialog(props: {
         messages,
       )
     : null;
-  // Exclude subagents, delegated tasks, side chats, and departed copies so opening a project lands on a top-level thread.
-  const threads = filterSearchableThreads(useVisibleThreadShells());
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const providersByEnvironment = useEnvironmentProviders();
-  const activeDescendantSubagentShells = useDescendantSubagentShells(activeThreadRef);
+  const activeThreadHasSubagents = useThreadHasSubagents(
+    activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
+  );
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
@@ -715,6 +731,7 @@ function OpenCommandPaletteDialog(props: {
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   // Back and submenu moves stay local, so the palette store alone cannot tell a view was left.
   const viewGeneration = useRef(0);
+  const [pendingBrowseItemValue, setPendingBrowseItemValue] = useState<string | null>(null);
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
     null,
   );
@@ -833,6 +850,10 @@ function OpenCommandPaletteDialog(props: {
   const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
   const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
   const projectGroups = useSortedProjectGroups(environmentLabelById);
+  const newThreadEnvironmentScope = useNewThreadEnvironmentScope();
+  const hasEnvironmentFilter = hasSidebarEnvironmentFilter(newThreadEnvironmentScope);
+  const viewed = activeThread ?? activeDraftThread;
+  const viewedProjectRef = viewed ? scopeProjectRef(viewed.environmentId, viewed.projectId) : null;
   const contextualProjectRef = resolveThreadActionProjectRef({
     activeDraftThread,
     activeThread: activeThread ?? undefined,
@@ -843,6 +864,32 @@ function OpenCommandPaletteDialog(props: {
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
   });
+  const newThreadPickerEntries = hasEnvironmentFilter
+    ? buildSidebarProjectPickerEntries({
+        groups: pickableProjectGroups(
+          orderItemsByPreferredIds({
+            items: buildSidebarProjectSnapshots(
+              {
+                projects,
+                settings: clientSettings,
+                excludedEnvironmentIds: newThreadEnvironmentScope.excludedEnvironmentIds,
+                groupScratchProjects: true,
+                primaryEnvironmentId,
+                resolveEnvironmentLabel: (id) => environmentLabelById.get(id) ?? null,
+              },
+              messages,
+            ),
+            preferredIds: projectGroups.map((group) => group.projectKey),
+            getId: (group) => group.projectKey,
+          }),
+        ),
+        preferredProjectRef: viewedProjectRef,
+        environmentScope: newThreadEnvironmentScope,
+      })
+    : projectPickerEntries;
+  const scopedNewThreadProjectRef = hasEnvironmentFilter
+    ? resolveScopedNewThreadProjectRef(newThreadPickerEntries)
+    : null;
   const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({
     ...targetProject,
     displayName: group.displayName,
@@ -853,13 +900,23 @@ function OpenCommandPaletteDialog(props: {
       group,
     ]),
   );
+  const newThreadGroupByTargetKey = hasEnvironmentFilter
+    ? new Map(
+        newThreadPickerEntries.map(({ group, targetProject }) => [
+          `${targetProject.environmentId}:${targetProject.id}`,
+          group,
+        ]),
+      )
+    : projectGroupByTargetKey;
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
   // A row's target record can change when another machine's copy loads, so the kept
   // order follows the project group instead.
-  const rowOrderKey = (prefix: string) => (item: CommandPaletteActionItem) =>
-    projectGroupByTargetKey.get(item.value.slice(prefix.length + 1))?.projectKey ?? item.value;
-  const projectPin = (project: CommandPaletteProject) => {
-    const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
+  const rowOrderKey =
+    (prefix: string, groups = projectGroupByTargetKey) =>
+    (item: CommandPaletteActionItem) =>
+      groups.get(item.value.slice(prefix.length + 1))?.projectKey ?? item.value;
+  const projectPin = (project: CommandPaletteProject, groups = projectGroupByTargetKey) => {
+    const group = groups.get(`${project.environmentId}:${project.id}`);
     return group && canPinProjectGroup(group)
       ? {
           name: group.displayName,
@@ -1028,7 +1085,10 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
-  const scratchTargetEnvironmentId = scratchEnvironmentId(currentProjectEnvironmentId);
+  const scratchTargetEnvironmentId = scratchEnvironmentId(
+    currentProjectEnvironmentId,
+    newThreadEnvironmentScope,
+  );
   const currentProject = resolveCommandPaletteProject(
     projectByKey,
     currentProjectEnvironmentId,
@@ -1128,7 +1188,8 @@ function OpenCommandPaletteDialog(props: {
         )
       : null;
     const now = new Date().toISOString();
-    const openableThreads = threads.filter(
+    // Exclude subagents, delegated tasks, side chats, and departed copies so opening a project lands on a top-level thread.
+    const openableThreads = filterSearchableThreads(readVisibleThreadShells()).filter(
       (thread) => thread.doneOverride !== "done" && !effectiveSnoozed(thread, { now }),
     );
     const latestThread = groupedProjectKeys
@@ -1171,41 +1232,30 @@ function OpenCommandPaletteDialog(props: {
 
   const openingOrderThreadItems = useOrderWhileOpen(
     (() => {
-      const isScratch = (project: CommandPaletteProject) =>
-        isScratchProject(project, scratchWorkspaceRootFor(project.environmentId));
       const currentEntry =
         currentProjectId === null
           ? undefined
-          : projectPickerEntries.find((entry) => entry.isPreferred);
+          : newThreadPickerEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
+        projects: newThreadPickerEntries.flatMap(({ group, targetProject }) =>
+          isScratchProject(targetProject, scratchWorkspaceRootFor(targetProject.environmentId))
+            ? []
+            : [{ ...targetProject, displayName: group.displayName }],
+        ),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
-        projectGroupByTargetKey,
+        projectGroupByTargetKey: newThreadGroupByTargetKey,
         locationByEnvironmentId: projectEnvironmentLocationById,
-        pin: projectPin,
+        pin: (project) => projectPin(project, newThreadGroupByTargetKey),
         runProject: async (project) => {
-          const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
-          const contextualProjectIsEligible =
-            contextualProjectRef !== null &&
-            group?.memberProjects.some(
-              (member) =>
-                member.environmentId === contextualProjectRef.environmentId &&
-                member.id === contextualProjectRef.projectId &&
-                isPickableProjectMember(member),
-            );
-          await handleNewThread(
-            contextualProjectIsEligible
-              ? contextualProjectRef
-              : scopeProjectRef(project.environmentId, project.id),
-          );
+          await handleNewThread(scopeProjectRef(project.environmentId, project.id));
         },
       });
       if (scratchTargetEnvironmentId === null) return projectItems;
 
       const noProjectIndex = newThreadNoProjectIndex(
-        projectPickerEntries.map(({ group, targetProject, isPreferred }) => ({
+        newThreadPickerEntries.map(({ group, targetProject, isPreferred }) => ({
           isScratch: isScratchProject(
             targetProject,
             scratchWorkspaceRootFor(targetProject.environmentId),
@@ -1228,7 +1278,7 @@ function OpenCommandPaletteDialog(props: {
         ...projectItems.slice(noProjectIndex),
       ];
     })(),
-    rowOrderKey("new-thread-in"),
+    rowOrderKey("new-thread-in", newThreadGroupByTargetKey),
     true,
   );
   // Root search suggestions copy these numbers; the picker renumbers its shown rows below.
@@ -1270,6 +1320,7 @@ function OpenCommandPaletteDialog(props: {
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     viewGeneration.current += 1;
     browseNavigation.invalidate();
+    setPendingBrowseItemValue(null);
     dispatchSearch({ type: "push", view });
     setHighlightedItemValue(null);
   });
@@ -1277,6 +1328,7 @@ function OpenCommandPaletteDialog(props: {
   const popView = useStableCallback((): void => {
     viewGeneration.current += 1;
     browseNavigation.invalidate();
+    setPendingBrowseItemValue(null);
     cloneLookupGeneration.current += 1;
     setIsRemoteProjectLookingUp(false);
     setAddProjectCloneFlow(null);
@@ -1292,6 +1344,7 @@ function OpenCommandPaletteDialog(props: {
 
   function handleQueryChange(nextQuery: string, source: EventTarget | null): void {
     browseNavigation.invalidate();
+    setPendingBrowseItemValue(null);
     if (isRemoteProjectRepositoryStep && nextQuery !== query) {
       cloneLookupGeneration.current += 1;
       setIsRemoteProjectLookingUp(false);
@@ -1317,7 +1370,22 @@ function OpenCommandPaletteDialog(props: {
     }
   }
 
-  const startAddProjectBrowse = async (environmentId: EnvironmentId): Promise<void> => {
+  const runBrowseNavigation = async (
+    pendingItemValue: string | null,
+    load: () => Promise<void>,
+    commit: () => void,
+  ): Promise<void> => {
+    setPendingBrowseItemValue(pendingItemValue);
+    await browseNavigation.run(load, () => {
+      setPendingBrowseItemValue(null);
+      commit();
+    });
+  };
+
+  const startAddProjectBrowse = async (
+    environmentId: EnvironmentId,
+    pendingItemValue: string,
+  ): Promise<void> => {
     const initialQuery = getAddProjectInitialQueryForEnvironment(environmentId);
     const initialBrowsePath = getBrowseDirectoryPath(initialQuery);
     const browseCwd = getBrowseCwdForEnvironment(environmentId);
@@ -1327,7 +1395,8 @@ function OpenCommandPaletteDialog(props: {
       initialQuery,
     };
 
-    await browseNavigation.run(
+    await runBrowseNavigation(
+      pendingItemValue,
       () =>
         initialBrowsePath.length > 0
           ? prefetchBrowsePath(initialBrowsePath, environmentId, browseCwd)
@@ -1381,17 +1450,18 @@ function OpenCommandPaletteDialog(props: {
     environmentId: EnvironmentId,
     readinessBySource: AddProjectRemoteSourceReadiness,
   ): CommandPaletteView["groups"] => {
+    const localFolderItemValue = `action:add-project:${environmentId}:local`;
     const sourceItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [
       {
         kind: "action",
-        value: `action:add-project:${environmentId}:local`,
+        value: localFolderItemValue,
         searchTerms: ["local", "folder", "directory", "browse"],
         title: gt`Local folder`,
         description: gt`Browse a folder on disk`,
         icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
         keepOpen: true,
         run: async () => {
-          await startAddProjectBrowse(environmentId);
+          await startAddProjectBrowse(environmentId, localFolderItemValue);
         },
       },
     ];
@@ -1637,10 +1707,10 @@ function OpenCommandPaletteDialog(props: {
   const newThreadActions: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
-    const activeProjectTitle =
-      projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
-      currentProject?.title ??
-      null;
+    const activeProjectTitle = hasEnvironmentFilter
+      ? scopedNewThreadProjectRef && newThreadPickerEntries[0]?.group.displayName
+      : (projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
+        currentProject?.title);
 
     if (activeProjectTitle) {
       newThreadActions.push({
@@ -1659,6 +1729,10 @@ function OpenCommandPaletteDialog(props: {
         icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "chat.newLocal",
         run: async () => {
+          if (scopedNewThreadProjectRef) {
+            await handleNewThread(scopedNewThreadProjectRef);
+            return;
+          }
           await startNewThreadFromContext({
             activeDraftThread,
             activeThread: activeThread ?? undefined,
@@ -1733,7 +1807,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "find-current-thread",
       title: gt`Find in current thread`,
-      searchTerms: ["find", "search", "messages", "plans"],
+      searchTerms: ["find", "search", "messages"],
       icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.find",
       run: async () => {
@@ -1831,7 +1905,7 @@ function OpenCommandPaletteDialog(props: {
       searchTerms: ["find", "search", "browser", "preview", "page"],
       icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "preview.find",
-      shortcutContext: { previewFocus: true, previewOpen: true },
+      shortcutContext: { previewFocus: true },
       run: async () => {
         dispatchPreviewAction("find");
       },
@@ -1877,15 +1951,11 @@ function OpenCommandPaletteDialog(props: {
               project.environmentId === promptLinkProjectRef?.environmentId &&
               project.id === promptLinkProjectRef.projectId,
           ),
-          providers:
-            (promptLinkProjectRef
-              ? providersByEnvironment.get(promptLinkProjectRef.environmentId)
-              : undefined) ?? [],
           threadModelSelection: activeThread?.modelSelection ?? null,
           threadStarted: threadHasStarted(activeThread),
         };
   const plainPromptLink = promptLinkInput
-    ? composerPromptLink({ ...promptLinkInput, withContext: false })
+    ? composerPromptLink({ ...promptLinkInput, providers: [], withContext: false })
     : null;
   if (promptLinkInput !== null && plainPromptLink !== null) {
     actionItems.push({
@@ -1897,17 +1967,25 @@ function OpenCommandPaletteDialog(props: {
       run: () => copyPromptLink(plainPromptLink),
     });
     if (promptLinkRepositoryOf(promptLinkInput.project) !== null) {
-      const contextLink = composerPromptLink({ ...promptLinkInput, withContext: true });
-      if (contextLink !== null) {
-        actionItems.push({
-          kind: "action",
-          value: "action:copy-prompt-link-with-context",
-          searchTerms: ["copy", "share", "prompt", "link", "repository", "model"],
-          title: gt`Copy prompt link with repo and model`,
-          icon: <LinkIcon className={ITEM_ICON_CLASS} />,
-          run: () => copyPromptLink(contextLink),
-        });
-      }
+      actionItems.push({
+        kind: "action",
+        value: "action:copy-prompt-link-with-context",
+        searchTerms: ["copy", "share", "prompt", "link", "repository", "model"],
+        title: gt`Copy prompt link with repo and model`,
+        icon: <LinkIcon className={ITEM_ICON_CLASS} />,
+        // Provider statuses change on every push, so the link reads them when picked.
+        run: async () => {
+          const contextLink = composerPromptLink({
+            ...promptLinkInput,
+            providers:
+              (promptLinkProjectRef
+                ? readEnvironmentProviders(promptLinkProjectRef.environmentId)
+                : undefined) ?? [],
+            withContext: true,
+          });
+          if (contextLink !== null) await copyPromptLink(contextLink);
+        },
+      });
     }
   }
 
@@ -2002,11 +2080,7 @@ function OpenCommandPaletteDialog(props: {
     const hasSubagents =
       activeThread.pendingBackgroundTasks.some((task) => task.kind === "subagent") ||
       (activeThread.runningSubagentCount ?? 0) > 0 ||
-      hasAnyThreadSubagents({
-        currentThreadId: activeThread.id,
-        projection: activeThreadProjection?.projection ?? null,
-        shells: activeDescendantSubagentShells,
-      });
+      activeThreadHasSubagents;
     actionItems.push({
       kind: "action",
       value: "action:open-thread-subagents",
@@ -2150,7 +2224,10 @@ function OpenCommandPaletteDialog(props: {
       icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
       keepOpen: true,
       run: async () => {
-        await startAddProjectBrowse(wslAddProjectEnvironmentOption.environmentId);
+        await startAddProjectBrowse(
+          wslAddProjectEnvironmentOption.environmentId,
+          "action:add-project:wsl-folder",
+        );
       },
     });
   }
@@ -2524,7 +2601,9 @@ function OpenCommandPaletteDialog(props: {
       }
       if (!isCurrent()) return;
       const latestThread = getLatestThreadForProject(
-        threads.filter((thread) => thread.environmentId === existing.environmentId),
+        filterSearchableThreads(readVisibleThreadShells()).filter(
+          (thread) => thread.environmentId === existing.environmentId,
+        ),
         existing.id,
         clientSettings.sidebarThreadSortOrder,
       );
@@ -2949,7 +3028,9 @@ function OpenCommandPaletteDialog(props: {
           caseSensitive: !isWindowsPlatform(browseEnvironmentPlatform),
         })
       : appendBrowsePathSegment(browsePath.directoryPath, name);
-    await browseNavigation.run(
+    const entry = visibleBrowseEntries.find((candidate) => candidate.name === name);
+    await runBrowseNavigation(
+      entry ? `browse:${entry.fullPath}` : null,
       () => prefetchBrowsePath(getBrowseDirectoryPath(nextQuery)),
       () => {
         setHighlightedItemValue(null);
@@ -2966,7 +3047,8 @@ function OpenCommandPaletteDialog(props: {
     }
 
     const nextQuery = getCloneDestinationPath(parentPath, pinnedCloneDirectoryName);
-    await browseNavigation.run(
+    await runBrowseNavigation(
+      "browse:up",
       () => prefetchBrowsePath(parentPath),
       () => {
         setHighlightedItemValue(null);
@@ -3160,6 +3242,12 @@ function OpenCommandPaletteDialog(props: {
           openBesidePlaceholder ??
           getCommandPaletteInputPlaceholder(paletteMode, messages));
   const isSubmenu = paletteMode === "submenu" || paletteMode === "submenu-browse";
+  const handleSubmenuEscape = useStableCallback((): boolean => {
+    if (!isSubmenu) return false;
+    popView();
+    return true;
+  });
+  useImperativeHandle(props.submenuEscapeRef, () => handleSubmenuEscape, [handleSubmenuEscape]);
   const hasHighlightedBrowseItem = highlightedItemValue?.startsWith("browse:") ?? false;
   const canWriteSourceControl = useEnvironmentScope(
     addProjectCloneFlow?.environmentId ?? null,
@@ -3289,7 +3377,8 @@ function OpenCommandPaletteDialog(props: {
     const matchingItem =
       isJump || isNewThread
         ? displayedGroups
-            .flatMap((group) => group.items)
+            // A setting row only shows its keybinding; pressing those keys never opens the setting.
+            .flatMap((group) => (group.value === "settings-search" ? [] : group.items))
             .find((item) => item.shortcutCommand === command)
         : undefined;
     if (isJump || matchingItem) {
@@ -3773,7 +3862,10 @@ function OpenCommandPaletteDialog(props: {
     >
       {gt`Open in ${{ app: fileManagerName }}`}
     </CommandFooterAction>
-  ) : isThreadSearchPending && !isLinkedThreadSearch && !isBrowsing ? (
+  ) : isThreadSearchPending &&
+    !isLinkedThreadSearch &&
+    !isBrowsing &&
+    resultRows.rows.length > 0 ? (
     // In the footer, so the list keeps its height while message results may
     // still arrive below it.
     <span className="text-muted-foreground text-xs">
@@ -3851,6 +3943,7 @@ function OpenCommandPaletteDialog(props: {
       }}
       onValueChange={(nextQuery, { event }) => handleQueryChange(nextQuery, event.target)}
       pendingSelectionRef={remountSelectionRef}
+      escapeLabel={isSubmenu ? gt`Back` : undefined}
       showBackHint={isSubmenu}
       value={query}
     >
@@ -3890,9 +3983,15 @@ function OpenCommandPaletteDialog(props: {
           rows={resultRows.rows}
           listRef={resultListRef}
           highlightedItemValue={highlightedItemValue}
+          pendingItemValue={pendingBrowseItemValue}
           isActionsOnly={isActionsOnly}
           keybindings={keybindings}
           onExecuteItem={executeItem}
+          onHoverItem={(value) => {
+            if (highlightedItemValue !== null) return;
+            setHighlightedItemValue(value);
+            if (threadSearchQuery.length > 0) setInteractedSearchQuery(threadSearchQuery);
+          }}
           {...(addProjectCloneFlow?.step === "repository"
             ? {
                 emptyStateMessage:

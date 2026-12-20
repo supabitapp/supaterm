@@ -16,7 +16,9 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import {
   clearComposerDraft,
   composerDraftsAtom,
+  getComposerDraftSnapshot,
   questionAttachmentDraftsAtom,
+  setComposerDraftText,
 } from "./use-composer-drafts";
 import {
   composerAttachmentUploadsAtom,
@@ -36,11 +38,13 @@ import {
 import {
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
+  appendUnsentAnswers,
   onThreadRequestsResolved,
   pruneResolvedUserInputDrafts,
   questionAnswerModel,
   resolvedQuestionDraftKeys,
   seedUserInputDraftAnswers,
+  unsentCustomAnswers,
   userInputDraftKey,
 } from "@supaterm/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
@@ -152,14 +156,28 @@ function pruneResolvedRequestDrafts(
 
 /**
  * Stop cancels an open question and a provider timeout expires it; neither sent
- * its attachments, so they move to the thread's own draft before pruning.
+ * its typed answers or attachments, so they move to the thread's own draft before pruning.
  */
-function returnUnsentAttachmentsToThreadDraft(
+function returnUnsentAnswersToThreadDraft(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   unansweredRequestIds: ReadonlyArray<RuntimeRequestId>,
 ): void {
   if (unansweredRequestIds.length === 0) return;
+  const threadKey = scopedThreadKey(environmentId, threadId);
+  const unsentAnswers = unsentCustomAnswers(
+    appAtomRegistry.get(userInputDraftsByRequestKeyAtom),
+    environmentId,
+    threadId,
+    unansweredRequestIds,
+  );
+  if (unsentAnswers.length > 0) {
+    setComposerDraftText(
+      threadKey,
+      appendUnsentAnswers(getComposerDraftSnapshot(threadKey).text, unsentAnswers),
+    );
+  }
+
   const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
   const drafts = appAtomRegistry.get(questionAttachmentDraftsAtom(prefix));
   const otherRequestKeys = new Set(
@@ -168,7 +186,7 @@ function returnUnsentAttachmentsToThreadDraft(
   const attachments = Object.entries(drafts).flatMap(([key, draft]) =>
     otherRequestKeys.has(key) ? [] : draft.attachments,
   );
-  appendUnsentQuestionAttachments(scopedThreadKey(environmentId, threadId), attachments);
+  appendUnsentQuestionAttachments(threadKey, attachments);
 }
 
 // Resolution can come from anywhere: another device, an interrupt, the turn
@@ -176,7 +194,7 @@ function returnUnsentAttachmentsToThreadDraft(
 export function installThreadRequestDraftCleanup(): () => void {
   return onThreadRequestsResolved(
     ({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
-      returnUnsentAttachmentsToThreadDraft(environmentId, threadId, unansweredRequestIds);
+      returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
       pruneResolvedRequestDrafts(environmentId, threadId, pendingRequestIds, unansweredRequestIds);
     },
   );
@@ -318,7 +336,7 @@ export function useSelectedThreadRequests() {
   const pauseQuestionTimer = useCallback(
     (requestId: RuntimeRequestId) => {
       const request = activePendingUserInputs.find((entry) => entry.requestId === requestId);
-      if (!selectedThreadShell || !canPauseUserInputAutoDismiss || request?.autoDismissAt == null)
+      if (!selectedThreadShell || !canPauseUserInputAutoDismiss || !request?.pausesOnInteraction)
         return;
       void pauseOnInteraction(
         {

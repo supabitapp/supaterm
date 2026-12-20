@@ -2,7 +2,6 @@ import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   EnvironmentId,
   MessageId,
-  PlanId,
   RunId,
   TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
@@ -34,7 +33,6 @@ export function makeThreadProjectionFixture(): OrchestrationV2ThreadProjection {
       providerInstanceId,
       modelSelection: { instanceId: providerInstanceId, model: "gpt-5.4" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,
@@ -99,7 +97,6 @@ export function makeThreadFixture(overrides: ThreadFixtureOverrides = {}): Threa
     providerInstanceId,
     modelSelection,
     runtimeMode: overrides.runtimeMode ?? "full-access",
-    interactionMode: overrides.interactionMode ?? "default",
     branch: overrides.branch ?? null,
     worktreePath: overrides.worktreePath ?? null,
     activeProviderThreadId: overrides.activeProviderThreadId ?? null,
@@ -120,7 +117,6 @@ export function makeThreadFixture(overrides: ThreadFixtureOverrides = {}): Threa
       overrides.latestUserMessageAt === null || overrides.latestUserMessageAt === undefined
         ? null
         : DateTime.makeUnsafe(overrides.latestUserMessageAt),
-    hasActionableProposedPlan: overrides.hasActionableProposedPlan ?? false,
     itemCount: overrides.itemCount ?? 0,
     visibleItemCount: overrides.visibleItemCount ?? 0,
     createdAt,
@@ -222,24 +218,17 @@ export function makeStreamingTimelineFixture(text = "") {
   return { threadId, runId, historyRunId, visibleTurnItems, time, base };
 }
 
-/** The streaming fixture, ending in streaming thinking or a streaming plan instead of assistant text. */
-export function makeStreamingWorkTimelineFixture(kind: "reasoning" | "proposed_plan") {
+/** The streaming fixture, ending in streaming thinking instead of assistant text. */
+export function makeStreamingWorkTimelineFixture() {
   const fixture = makeStreamingTimelineFixture();
-  const live = {
+  const streamingItem: OrchestrationV2TurnItem = {
     ...fixture.base("live-streaming", fixture.runId, 7),
-    status: "running" as const,
+    status: "running",
     completedAt: null,
+    type: "reasoning",
+    text: "",
+    streaming: true,
   };
-  const streamingItem: OrchestrationV2TurnItem =
-    kind === "proposed_plan"
-      ? {
-          ...live,
-          type: "proposed_plan",
-          planId: PlanId.make("live-plan"),
-          markdown: "",
-          streaming: true,
-        }
-      : { ...live, type: "reasoning", text: "", streaming: true };
   const visibleTurnItems = fixture.visibleTurnItems.map((row) =>
     row.item.id === "live-assistant-item"
       ? { ...row, sourceItemId: streamingItem.id, item: streamingItem }
@@ -260,12 +249,7 @@ export function withStreamedText(
     const updated = DateTime.makeUnsafe(updatedAt);
     return {
       ...row,
-      item:
-        row.item.type === "proposed_plan"
-          ? { ...row.item, markdown: text, updatedAt: updated }
-          : row.item.type === "reasoning"
-            ? { ...row.item, text, updatedAt: updated }
-            : row.item,
+      item: row.item.type === "reasoning" ? { ...row.item, text, updatedAt: updated } : row.item,
     };
   });
 }

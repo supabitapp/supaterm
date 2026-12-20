@@ -30,13 +30,14 @@ export const MessageCopyButton = memo(function MessageCopyButton({
 }) {
   const m = useMessages();
   const gt = useGT();
-  const label = labelProp ?? gt`Copy message`;
+  const idleLabel = labelProp ?? gt`Copy message`;
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     onError: (error: Error) => showAnchoredCopyErrorToast(ref, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
     ...(extraFlavors ? { extraFlavors } : {}),
   });
+  const label = isCopied ? gt`Copied` : idleLabel;
 
   const Icon = isCopied ? CheckIcon : icon;
   return (

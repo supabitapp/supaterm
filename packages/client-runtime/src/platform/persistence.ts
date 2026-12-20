@@ -59,6 +59,10 @@ export class ConnectionTargetStore extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<ConnectionTarget>, ConnectionPersistenceError>;
     readonly listDisabled: Effect.Effect<ReadonlyArray<EnvironmentId>, ConnectionPersistenceError>;
     readonly listPinned: Effect.Effect<ReadonlyArray<EnvironmentId>, ConnectionPersistenceError>;
+    readonly listLastConnectedRoutes: Effect.Effect<
+      ReadonlyMap<EnvironmentId, string>,
+      ConnectionPersistenceError
+    >;
   }
 >()("@supaterm/client-runtime/platform/persistence/ConnectionTargetStore") {}
 
@@ -74,6 +78,7 @@ export class ConnectionRegistrationStore extends Context.Service<
       environmentId: EnvironmentId,
       routes: ReadonlyArray<PersistedConnectionTarget>,
       profiles?: ReadonlyArray<ConnectionProfile>,
+      preferredRouteId?: string,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
     readonly remove: (
       target: ConnectionTarget,
@@ -91,6 +96,10 @@ export class ConnectionRegistrationStore extends Context.Service<
     readonly setLabel: (
       environmentId: EnvironmentId,
       label: string,
+    ) => Effect.Effect<void, ConnectionPersistenceError>;
+    readonly setLastConnectedRoute: (
+      environmentId: EnvironmentId,
+      routeId: string | null,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
   }
 >()("@supaterm/client-runtime/platform/persistence/ConnectionRegistrationStore") {}
@@ -118,6 +127,16 @@ export class EnvironmentCacheStore extends Context.Service<
       environmentId: EnvironmentId,
       snapshot: OrchestrationV2ThreadDetailSnapshot,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
+    /**
+     * Saves a copy fetched for a thread this client holds no state for. It writes only while
+     * `wanted()` holds and the stored copy is absent or has a lower sequence, both checked at
+     * the write, and never removes a copy. Returns whether it wrote.
+     */
+    readonly saveThreadIfNewer: (
+      environmentId: EnvironmentId,
+      snapshot: OrchestrationV2ThreadDetailSnapshot,
+      wanted: () => boolean,
+    ) => Effect.Effect<boolean, ConnectionPersistenceError>;
     readonly removeThread: (
       environmentId: EnvironmentId,
       threadId: ThreadId,

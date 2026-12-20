@@ -23,8 +23,8 @@ import {
   EMPTY_TERMINAL_OUTPUT,
   terminalOutputPlainText,
 } from "@supaterm/shared/terminalOutput";
-import { HeadlessTerminal } from "@supaterm/terminal-vt/headless";
-import { GhosttyRuntime } from "@supaterm/terminal-vt/runtime";
+import { HeadlessTerminal } from "@supaterm/terminal-ghostty/headless";
+import { GhosttyRuntime } from "@supaterm/terminal-ghostty/runtime";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
@@ -229,7 +229,9 @@ const make = Effect.gen(function* () {
   // A runtime per terminal: WebAssembly memory only grows, so a shared one would keep its peak.
   const newRuntime = Effect.tryPromise({
     try: () => {
-      wasm ??= import("@supaterm/terminal-vt/nodeWasm").then((module) => module.loadGhosttyWasm());
+      wasm ??= import("@supaterm/terminal-ghostty/nodeWasm").then((module) =>
+        module.loadGhosttyWasm(),
+      );
       return wasm.then(({ vt, writePty }) => GhosttyRuntime.instantiate(vt, writePty));
     },
     catch: (cause) => new TerminalToolError({ reason: "start_failed", cause }),

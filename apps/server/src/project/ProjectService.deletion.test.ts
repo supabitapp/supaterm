@@ -104,7 +104,6 @@ function nativeThreadCreated(projectId: ProjectId, threadId: ThreadId) {
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,

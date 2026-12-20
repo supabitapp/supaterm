@@ -3,7 +3,7 @@ import {
   type OrchestrationV2LinkOrigin,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  type ProviderInteractionMode,
+  type RunId,
   type RuntimeMode,
   type ThreadId,
 } from "@supaterm/contracts";
@@ -31,7 +31,7 @@ import {
   callerLinkOrigin,
 } from "./linkOrigin.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
-import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
+import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import {
   assertFullAccess,
   assertLiveCaller,
@@ -178,12 +178,14 @@ export const readsHistory = <P, A, E, R>(handle: (params: P) => Effect.Effect<A,
 export const readsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
   declare((params: P) => requireThreadCaller.pipe(Effect.flatMap(() => handle(params))), undefined);
 
-export const actsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+export const actsAsCaller = <P, A, E, R>(
+  handle: (params: P, activeRunId: RunId | null) => Effect.Effect<A, E, R>,
+) =>
   declare(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
-        Effect.flatMap(() => handle(params)),
+        Effect.flatMap(({ caller }) => handle(params, caller?.activeRunId ?? null)),
       ),
     undefined,
   );
@@ -192,13 +194,15 @@ export const actsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A,
  * Acts as the calling thread in ways a side chat may not: starting threads it owns, or moving the
  * checkout it shares with its parent.
  */
-export const actsAsFullThread = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+export const actsAsFullThread = <P, A, E, R>(
+  handle: (params: P, activeRunId: RunId | null) => Effect.Effect<A, E, R>,
+) =>
   declare(
     (params: P) =>
       requireThreadCaller.pipe(
         Effect.andThen(writingCaller),
         Effect.tap(refuseSideChat),
-        Effect.flatMap(() => handle(params)),
+        Effect.flatMap(({ caller }) => handle(params, caller?.activeRunId ?? null)),
       ),
     undefined,
   );
@@ -335,16 +339,12 @@ export const either = <P, A, E, R, A2, E2, R2>(
 
 const escalationDenied = (refusal: DispatchModeRefusal) =>
   new OrchestratorMcpFailure({
-    code:
-      refusal.mode === "runtime"
-        ? "runtime_mode_escalation_denied"
-        : "interaction_mode_escalation_denied",
-    message: `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this caller's. Its user changed it while this call ran.`,
+    code: "runtime_mode_escalation_denied",
+    message: `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode} mode, above this caller's. Its user changed it while this call ran.`,
   });
 
 export interface StartedModes {
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   /** The linked environment the caller acts for. The thread must carry it. */
   readonly linkOrigin: OrchestrationV2LinkOrigin | undefined;
 }
@@ -355,10 +355,7 @@ export interface StartedModes {
  * with its `linkOrigin`, or a refusal where the tool cannot carry one.
  */
 export const startsThreads = <P, A, E, R>(
-  modes: (params: P) => {
-    readonly runtimeMode?: RuntimeMode | undefined;
-    readonly interactionMode?: ProviderInteractionMode | undefined;
-  },
+  modes: (params: P) => { readonly runtimeMode?: RuntimeMode | undefined },
   handle: (params: P, modes: StartedModes) => Effect.Effect<A, E, R>,
   linked: "stamped" | { readonly refused: string },
 ) => {
@@ -366,10 +363,6 @@ export const startsThreads = <P, A, E, R>(
     const requested = modes(params);
     return {
       runtimeMode: yield* resolveRuntimeMode(caller.limits.runtimeMode, requested.runtimeMode),
-      interactionMode: yield* resolveInteractionMode(
-        caller.limits.interactionMode,
-        requested.interactionMode,
-      ),
       linkOrigin: callerLinkOrigin(caller),
     } satisfies StartedModes;
   });
@@ -400,7 +393,7 @@ export const afterForwarding = <P, A, E, R, E2, R2>(
   );
 
 const fullAccessRequired =
-  "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.";
+  "Changing projects or environment settings needs a live full-access calling thread or a full-access client.";
 const changesEnvironment = "change projects or environment settings";
 
 /** Recheck after waits before writing; caller modes may have changed. */

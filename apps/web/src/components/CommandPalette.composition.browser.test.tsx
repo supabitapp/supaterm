@@ -78,6 +78,7 @@ vi.mock("../hooks/useScratchProject", () => ({
   }),
 }));
 vi.mock("../hooks/useHandleNewThread", () => ({
+  useNewThreadEnvironmentScope: () => ({ environmentId: null, excludedEnvironmentIds: new Set() }),
   useHandleNewThread: () => ({
     activeDraftThread: null,
     activeThread: null,
@@ -146,8 +147,11 @@ vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   useProjects: () => scopes.projects,
   useThreadShells: () => [],
-  useThreadProjection: () => null,
+  useQuietThreadProjection: () => null,
+  useThreadHasSubagents: () => false,
   useVisibleThreadShells: () => [],
+  usePaletteThreadShells: () => [],
+  readVisibleThreadShells: () => [],
   useHiddenThreadKeys: () => new Set(),
   useAnyEnvironmentHiding: () => false,
   useEnvironmentThreadRefs: () => [],

@@ -1,3 +1,4 @@
+import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
@@ -57,7 +58,7 @@ describe("sharedIrohClient", () => {
     event(1, JSON.stringify({ type: "dial.ready", id: "1", origin: "http://127.0.0.1:7" }));
     expect((await dial).origin).toBe("http://127.0.0.1:7");
     expect(sent).toEqual([
-      [1, { type: "start", relayUrls }],
+      [1, { type: "start", relayUrls, lookupUrl: DEFAULT_IROH_LOOKUP_URL }],
       [1, { type: "dial.open", id: "1", endpointId: "bb", relayUrls }],
     ]);
   });
@@ -81,7 +82,10 @@ describe("sharedIrohClient", () => {
     event(1, JSON.stringify({ type: "ready", endpointId: "the ended session" }));
     event(2, JSON.stringify({ type: "ready", endpointId: "cc" }));
     expect(await started).toBe("cc");
-    expect(sent.at(-1)).toEqual([2, { type: "start", relayUrls }]);
+    expect(sent.at(-1)).toEqual([
+      2,
+      { type: "start", relayUrls, lookupUrl: DEFAULT_IROH_LOOKUP_URL },
+    ]);
   });
 
   it("stops its native session when the client is stopped", async () => {

@@ -8,11 +8,12 @@ import {
   TurnItemId,
 } from "@supaterm/contracts";
 import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
-import { searchableMessageSegments, searchablePlanSegments } from "@supaterm/shared/threadFindText";
 import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
 } from "@supaterm/shared/threadSearch";
+import { claudeResumeCompactionAge } from "@supaterm/shared/claudeCompaction";
+import { questionAnswerEntries } from "@supaterm/shared/questionAnswers";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@supaterm/shared/toolOutput";
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
@@ -76,7 +77,7 @@ interface RenderedSnapshot {
 }
 class TextKey extends Data.Class<{
   text: string;
-  role: "user" | "assistant" | "plan";
+  role: "user" | "assistant";
   streaming: boolean;
   hasContext: boolean;
   cwd: string | undefined;
@@ -91,14 +92,8 @@ function textKey(
   theme: TextKey["theme"],
 ) {
   return new TextKey({
-    text:
-      item.type === "proposed_plan"
-        ? item.markdown
-        : item.type === "user_message" || item.type === "assistant_message"
-          ? item.text
-          : "",
-    role:
-      item.type === "proposed_plan" ? "plan" : item.type === "user_message" ? "user" : "assistant",
+    text: item.type === "user_message" || item.type === "assistant_message" ? item.text : "",
+    role: item.type === "user_message" ? "user" : "assistant",
     streaming: item.type === "assistant_message" && item.streaming,
     hasContext: item.type === "user_message" && item.context !== undefined,
     cwd,
@@ -107,26 +102,32 @@ function textKey(
   });
 }
 
+type ThreadFindTextModule = typeof import("@supaterm/shared/threadFindText");
+
+// The Markdown pipeline is a large import graph that most boots never search.
+const loadThreadFindText = Effect.promise(() => import("@supaterm/shared/threadFindText"));
+
 function parseText(
+  threadFindText: ThreadFindTextModule,
   key: TextKey,
   windowsDrivePaths: boolean,
   homeDirectory: string,
 ): readonly string[] {
-  return key.role === "plan"
-    ? searchablePlanSegments(key.text, key.cwd, key.theme, windowsDrivePaths, homeDirectory)
-    : (searchableMessageSegments(
-        {
-          role: key.role,
-          text: key.text,
-          streaming: key.streaming,
-          context: key.hasContext ? { version: 1, records: [] } : undefined,
-        },
-        key.cwd,
-        key.skills,
-        key.theme,
-        windowsDrivePaths,
-        homeDirectory,
-      ) ?? []);
+  return (
+    threadFindText.searchableMessageSegments(
+      {
+        role: key.role,
+        text: key.text,
+        streaming: key.streaming,
+        context: key.hasContext ? { version: 1, records: [] } : undefined,
+      },
+      key.cwd,
+      key.skills,
+      key.theme,
+      windowsDrivePaths,
+      homeDirectory,
+    ) ?? []
+  );
 }
 
 function documentFor(row: OrchestrationV2ProjectedTurnItem, count: number): FindDocument {
@@ -230,11 +231,12 @@ function resultForSelection(
   snapshotSequence: number,
 ): OrchestrationV2SearchThreadResult {
   let startIndex = 0;
-  const entries = documents.flatMap(({ entryId, runId, count }) => {
-    const entry = { entryId, runId, count, startIndex };
+  const entries: Array<NonNullable<OrchestrationV2SearchThreadResult["navigation"]>[number]> = [];
+  for (const { entryId, runId, count } of documents) {
+    if (count === 0) continue;
+    entries.push({ entryId, runId, count, startIndex });
     startIndex += count;
-    return count > 0 ? [entry] : [];
-  });
+  }
   const selectedEntry = entries.findIndex((entry) => entry.entryId === selected.document?.entryId);
   const navigation =
     entries.length <= 17
@@ -356,7 +358,9 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
     Cache.make({
       capacity,
       lookup: (key: TextKey) =>
-        Effect.map(windowsDrivePaths, (drivePaths) => parseText(key, drivePaths, homeDirectory)),
+        Effect.zipWith(windowsDrivePaths, loadThreadFindText, (drivePaths, threadFindText) =>
+          parseText(threadFindText, key, drivePaths, homeDirectory),
+        ),
     });
   // Text keys are message content, so entries never go stale. Cache TTL only expires on access
   // and would keep the last searched threads forever. Each search borrows this for its whole
@@ -450,9 +454,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
       const candidates = index
         .map((row, position) => ({ ...row, position }))
         .filter((row) =>
-          ["user_message", "assistant_message", "proposed_plan", "user_input_request"].includes(
-            row.item.type,
-          ),
+          ["user_message", "assistant_message", "user_input_request"].includes(row.item.type),
         );
       const loadAll = Effect.fnUntraced(function* (rows: readonly FindRow[]) {
         const loaded: FindPayload[] = [];
@@ -479,7 +481,21 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
               (emptyReplyRunIds.has(row.item.runId) || beforeDirective.has(row.position)),
           ),
       );
-      return { payloads, toolPayloads, cwd, sequence, cacheKey, documentKey, sourceThreadIds };
+      const compactedRunIds = new Set(
+        index.flatMap((row) =>
+          row.item.type === "compaction" && row.item.runId !== null ? [row.item.runId] : [],
+        ),
+      );
+      return {
+        payloads,
+        toolPayloads,
+        compactedRunIds,
+        cwd,
+        sequence,
+        cacheKey,
+        documentKey,
+        sourceThreadIds,
+      };
     },
     (effect) => sql.withTransaction(effect).pipe(NodeSqliteClient.readOnly),
     (effect, input) =>
@@ -509,11 +525,28 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           );
 
         const foldedAnswerRunIds = new Map<string, OrchestrationV2TurnItem["runId"]>();
+        const answeredCards = new Map<number, RenderedDocument>();
         for (const payload of payloads) {
           if (payload.type !== "user_input_request") continue;
-          const { item } = yield* decode(payload);
-          if (item.type === "user_input_request" && item.questionAnswer)
-            foldedAnswerRunIds.set(`async-answer:${item.questionAnswer.requestId}`, item.runId);
+          const decoded = yield* decode(payload);
+          const { item } = decoded;
+          if (item.type !== "user_input_request" || !item.questionAnswer) continue;
+          foldedAnswerRunIds.set(`async-answer:${item.questionAnswer.requestId}`, item.runId);
+          // The timeline replaces an answered Claude resume prompt with its run's compaction.
+          if (
+            item.runId !== null &&
+            data.compactedRunIds?.has(item.runId) &&
+            claudeResumeCompactionAge(item.questionAnswer) !== null
+          )
+            continue;
+          const segments = questionAnswerEntries(item.questionAnswer, item.questions).flatMap(
+            (entry) => [entry.question, entry.text].filter((text): text is string => Boolean(text)),
+          );
+          answeredCards.set(payload.position, {
+            ...documentFor(decoded, 0),
+            segments,
+            sourceLength: segments.reduce((sum, text) => sum + text.length, 0),
+          });
         }
         // The timeline hides an empty reply's fallback when its run shows an HTML render or MCP app.
         const embeddedResultRunIds = new Set<OrchestrationV2TurnItem["runId"]>();
@@ -531,7 +564,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           data.rendered ??
           payloads.filter(
             (row) =>
-              row.type !== "user_input_request" &&
+              (row.type !== "user_input_request" || answeredCards.has(row.position)) &&
               !(row.type === "user_message" && foldedAnswerRunIds.get(row.entryId) === row.runId),
           );
         const documents = new Map<number, FindDocument & RenderedDocument>();
@@ -539,8 +572,11 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           const cached = documents.get(row.position);
           if (cached) return cached;
           let rendered: RenderedDocument;
+          const card = "segments" in row ? undefined : answeredCards.get(row.position);
           if ("segments" in row) {
             rendered = row;
+          } else if (card) {
+            rendered = card;
           } else {
             const decoded = yield* decode(row);
             const previous = renders.get(row.position - 1);

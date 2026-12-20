@@ -80,7 +80,7 @@ const isProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
 
 const THREAD_ID = ThreadId.make("thread-pi-test");
 const SESSION_ID = ProviderSessionId.make("provider-session-pi-test");
-const BASE_POLICY = { runtimeMode: "full-access", interactionMode: "default", cwd: null } as const;
+const BASE_POLICY = { runtimeMode: "full-access", cwd: null } as const;
 const CONTINUATION = { createdBy: "agent", creationSource: "provider" } as const;
 const IDLE_STATE_PATCH = { isStreaming: false, isCompacting: false, pendingMessageCount: 0 };
 
@@ -295,29 +295,6 @@ const wasDispatched = Effect.fn("PiTest.wasDispatched")(function* (
 });
 
 describe("PiAdapter", () => {
-  piTest(
-    "rejects unsupported Plan mode before opening a session or starting a turn",
-    Effect.gen(function* () {
-      const fake = yield* makeFakePi();
-      const adapter = yield* makeFakePiAdapter(fake);
-      const openError = yield* AdapterHarness.open(adapter, {
-        threadId: THREAD_ID,
-        providerSessionId: SESSION_ID,
-        modelSelection: sel("default"),
-        runtimePolicy: { ...BASE_POLICY, interactionMode: "plan" },
-      }).pipe(Effect.flip);
-      assert.match(openError.message, /does not support dedicated Plan mode/);
-      assert.isEmpty(fake.allRequests());
-
-      const { thread } = yield* openPi({ fake });
-      const turnError = yield* thread
-        .startTurn("Plan request", { runtimePolicy: { interactionMode: "plan" } })
-        .pipe(Effect.flip);
-      assert.include(turnError.cause, { detail: "Pi does not support dedicated Plan mode" });
-      assert.isEmpty(fake.requestsOf("prompt"));
-    }),
-  );
-
   piTest(
     "replaces keyed extension statuses while idle without producing conversation items",
     Effect.gen(function* () {
@@ -1949,23 +1926,23 @@ describe("PiAdapter", () => {
     Effect.gen(function* () {
       const { fake, harness, thread } = yield* openPi();
       yield* beginTurn(thread, fake);
-      const patch = "--- a.ts\n+++ a.ts\n@@ -1 +1 @@\n-old\n+new\n";
+      const patch = "--- @a.ts\n+++ @a.ts\n@@ -1 +1 @@\n-old\n+new\n";
       const fc = (fileName: string, status: string) =>
         awaitItem(harness, "file_change", (i) => i.fileName === fileName && i.status === status);
       yield* fake.emitAll(
         pi.toolStart("call_edit", "edit", {
-          path: "a.ts",
+          path: "@a.ts",
           edits: [{ oldText: "old", newText: "new" }],
         }),
         pi.toolEnd(
           "call_edit",
           "edit",
-          textResult("Successfully replaced 1 block(s) in a.ts.", {
+          textResult("Successfully replaced 1 block(s) in @a.ts.", {
             details: { diff: "-1 old\n+1 new", patch, firstChangedLine: 1 },
           }),
         ),
-        pi.toolStart("call_write", "write", { path: "b.ts", content: "export {};\n" }),
-        pi.toolEnd("call_write", "write", textResult("Successfully wrote to b.ts")),
+        pi.toolStart("call_write", "write", { path: "@@b.ts", content: "export {};\n" }),
+        pi.toolEnd("call_write", "write", textResult("Successfully wrote to @@b.ts")),
         pi.toolStart("call_edit_failed", "edit", {
           path: "c.ts",
           edits: [{ oldText: "missing", newText: "new" }],
@@ -1974,8 +1951,11 @@ describe("PiAdapter", () => {
           isError: true,
         }),
       );
-      assert.equal((yield* fc("a.ts", "completed")).diffStr, patch);
-      assert.equal((yield* fc("b.ts", "completed")).newStr, "export {};\n");
+      assert.equal(
+        (yield* fc("a.ts", "completed")).diffStr,
+        "--- a.ts\n+++ a.ts\n@@ -1 +1 @@\n-old\n+new\n",
+      );
+      assert.equal((yield* fc("@b.ts", "completed")).newStr, "export {};\n");
       assert.equal((yield* fc("c.ts", "failed")).diffStr, "Could not find the text in c.ts.");
     }),
   );

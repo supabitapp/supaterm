@@ -38,10 +38,14 @@ export interface ComposerPrimaryActionInput {
  */
 export type ComposerStopPhase = "idle" | "pending" | "timedOut" | "landed";
 
-export interface ComposerStopState {
-  readonly runId: string | null;
-  readonly phase: ComposerStopPhase;
-}
+export type ComposerStopState =
+  | { readonly runId: string | null; readonly phase: "idle" | "landed" }
+  | {
+      readonly runId: string | null;
+      readonly phase: "pending" | "timedOut";
+      /** Only a clicked Stop lands behind the guard; a shortcut leaves no pointer over Stop. */
+      readonly clicked: boolean;
+    };
 
 const COMPOSER_STOP_PENDING_MAX_MS = 10_000;
 const COMPOSER_STOP_LANDED_CLICK_GUARD_MS = 500;
@@ -61,20 +65,20 @@ export function stepComposerStop(
   // Losing permission also clears canInterrupt; it does not acknowledge the stop.
   if (!input.canOperateThread) return state;
   if ((state.phase === "pending" || state.phase === "timedOut") && !input.canInterrupt) {
-    return { ...state, phase: "landed" };
+    return { runId: state.runId, phase: state.clicked ? "landed" : "idle" };
   }
-  if (state.phase === "landed" && input.canInterrupt) return { ...state, phase: "idle" };
+  if (state.phase === "landed" && input.canInterrupt) return { runId: state.runId, phase: "idle" };
   return state;
 }
 
-export function requestComposerStop(state: ComposerStopState): ComposerStopState {
-  return state.phase === "pending" ? state : { ...state, phase: "pending" };
+export function requestComposerStop(state: ComposerStopState, clicked: boolean): ComposerStopState {
+  return state.phase === "pending" ? state : { runId: state.runId, phase: "pending", clicked };
 }
 
 /** The phase a timer ends: an unanswered stop can be retried, and the click guard lifts. */
 export function expireComposerStop(state: ComposerStopState): ComposerStopState {
   if (state.phase === "pending") return { ...state, phase: "timedOut" };
-  if (state.phase === "landed") return { ...state, phase: "idle" };
+  if (state.phase === "landed") return { runId: state.runId, phase: "idle" };
   return state;
 }
 

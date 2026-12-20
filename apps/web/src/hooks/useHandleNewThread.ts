@@ -5,6 +5,7 @@ import {
 } from "@supaterm/client-runtime/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
+  type EnvironmentId,
   type ScopedProjectRef,
   type ThreadGroup,
   type ThreadId,
@@ -18,13 +19,21 @@ import {
   type DraftThreadState,
   useComposerDraftStore,
 } from "../composerDraftStore";
+import { hasPendingKeys } from "../components/chat/pendingKeys";
 import { newDraftId, newThreadId } from "../lib/utils";
 import {
   orderItemsByPreferredIds,
   resolveScopedNewThreadProjectRef,
 } from "../components/Sidebar.logic";
 import { openCommandPalette } from "../commandPaletteBus";
-import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import {
+  ALL_SIDEBAR_SCOPE,
+  buildSidebarProjectPickerEntries,
+  hasSidebarEnvironmentFilter,
+  resolveSidebarEnvironmentScope,
+  type ResolvedSidebarScope,
+  type SidebarProjectSnapshot,
+} from "../sidebarProjectGrouping";
 import {
   deriveLogicalProjectKeyFromSettings,
   getProjectOrderKey,
@@ -51,7 +60,8 @@ import { getClientSettings, useClientSettings } from "./useSettings";
 import { getLocalStorageItem, useLocalStorage } from "./useLocalStorage";
 import * as Schema from "effect/Schema";
 import { useAtomValue } from "@effect/atom-react";
-import { defaultProjectFallbackReadyAtom } from "../state/projects";
+import { defaultProjectFallbackReadyAtom, environmentProjects } from "../state/projects";
+import { allEnvironmentProjectSnapshotsReadyAtom, knownEnvironmentsAtom } from "../state/shell";
 import { useThreadRouteTarget } from "./useThreadRouteTarget";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
@@ -133,10 +143,12 @@ export function createNewThreadHandler(router: AnyRouter) {
       setModelSelection,
       setPrompt,
     } = useComposerDraftStore.getState();
+    const hasContent = (id: DraftId) =>
+      hasPendingKeys(id) || composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
     const seedPrompt = (draftId: DraftId) => {
       if (options?.prompt === undefined) return;
-      if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
+      if (hasContent(draftId)) return;
       setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
@@ -224,8 +236,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       markPromotedDraftThreadByRef(storedDraftThreadRef);
     }
     const emptyStoredDraftThread =
-      reusableStoredDraftThread &&
-      !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
+      reusableStoredDraftThread && !hasContent(reusableStoredDraftThread.draftId)
         ? reusableStoredDraftThread
         : null;
     const latestActiveDraftThread: DraftThreadState | null =
@@ -317,7 +328,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
       latestActiveDraftThread.promotedTo == null &&
-      !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
+      !hasContent(currentRouteTarget.draftId)
     ) {
       if (
         hasBranchOption ||
@@ -432,20 +443,58 @@ export function readRouteThreadContext(router: AnyRouter) {
   };
 }
 
+export function readNewThreadEnvironmentScope(
+  environmentId: EnvironmentId | null,
+  excludedEnvironmentIds: Iterable<EnvironmentId>,
+) {
+  return resolveSidebarEnvironmentScope({
+    environmentId,
+    excludedEnvironmentIds,
+    environments: appAtomRegistry.get(knownEnvironmentsAtom),
+    canClearMissingScope:
+      environmentId !== null &&
+      appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
+      appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
+  });
+}
+
 export async function startNewThread(
   router: AnyRouter,
   handleNewThread: NewThreadHandler,
-  scopedProjectGroups: readonly SidebarProjectSnapshot[] = [],
-  shiftKey = false,
+  options?: {
+    readonly scope: ResolvedSidebarScope;
+    readonly projectGroups: readonly SidebarProjectSnapshot[];
+    readonly shiftKey?: boolean;
+  },
 ) {
   const context = readRouteThreadContext(router);
-  const projectRef = resolveScopedNewThreadProjectRef({
-    shiftKey,
-    scopedProjectGroups,
-    viewed: context.activeThread ?? context.activeDraftThread,
-  });
+  const scope = options?.scope ?? ALL_SIDEBAR_SCOPE;
+  const environmentScope = options
+    ? readNewThreadEnvironmentScope(scope.environmentId, scope.excludedEnvironmentIds ?? [])
+    : ALL_SIDEBAR_SCOPE;
+  const hasEnvironmentFilter = hasSidebarEnvironmentFilter(environmentScope);
+  const groups =
+    hasEnvironmentFilter && scope.groups.length === 0
+      ? (options?.projectGroups ?? [])
+      : scope.groups;
+  const viewed = context.activeThread ?? context.activeDraftThread;
+  const projectRef = options?.shiftKey
+    ? null
+    : resolveScopedNewThreadProjectRef(
+        buildSidebarProjectPickerEntries({
+          groups,
+          environmentScope,
+          preferredProjectRef: viewed
+            ? scopeProjectRef(viewed.environmentId, viewed.projectId)
+            : null,
+        }),
+      );
   if (projectRef) {
     await handleNewThread(projectRef);
+    return;
+  }
+  if (hasEnvironmentFilter) {
+    openCommandPalette({ open: "new-thread-in" });
     return;
   }
   const lastUsedProjectKey = readLastUsedProjectKey();
@@ -461,6 +510,20 @@ export async function startNewThread(
     handleNewThread,
   });
   if (!started) openCommandPalette({ open: "new-thread-in" });
+}
+
+export function useNewThreadEnvironmentScope() {
+  const environmentId = useUiStateStore((state) => state.sidebarEnvironmentScopeId);
+  const excludedEnvironmentIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const environments = useAtomValue(knownEnvironmentsAtom);
+  const snapshotsReady = useAtomValue(allEnvironmentProjectSnapshotsReadyAtom);
+  const configsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
+  return resolveSidebarEnvironmentScope({
+    environmentId,
+    excludedEnvironmentIds,
+    environments,
+    canClearMissingScope: snapshotsReady && configsReady,
+  });
 }
 
 export function useHandleNewThread() {

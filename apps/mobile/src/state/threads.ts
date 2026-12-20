@@ -1,5 +1,5 @@
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
-import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { useAtomMount } from "@effect/atom-react";
 import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
 import {
   createEnvironmentThreadDetailAtoms,
@@ -7,19 +7,19 @@ import {
   createEnvironmentThreadStateAtoms,
   createOptimisticMessagePins,
   createRunningThreadKeepAliveAtom,
-  EMPTY_ENVIRONMENT_THREAD_STATE,
-  type EnvironmentThreadState,
+  startIdleThreadPageSaver,
   createOlderDoneThreadAtoms,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
 } from "@supaterm/client-runtime/state/threads";
 import { createSteadyShellAtoms } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
@@ -38,7 +38,6 @@ export const olderDoneThreads = createOlderDoneThreadAtoms(
 const directThreadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
-  environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
 );
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({
@@ -174,22 +173,16 @@ export function startOpeningEnvironmentThread(environmentId: EnvironmentId, thre
   setTimeout(release, OPENING_THREAD_HOLD_MS);
 }
 
-const EMPTY_THREAD_STATE_ATOM = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE)).pipe(
-  Atom.withLabel("mobile-environment-thread:empty"),
-);
-
-export function useEnvironmentThread(
-  environmentId: EnvironmentId | null,
-  threadId: ThreadId | null,
-): EnvironmentThreadState {
-  const result = useAtomValue(
-    environmentId !== null && threadId !== null
-      ? environmentThreads.stateAtom(environmentId, threadId)
-      : EMPTY_THREAD_STATE_ATOM,
-  );
-  const state = AsyncResult.getOrElse(
-    result,
-    () => EMPTY_ENVIRONMENT_THREAD_STATE,
-  ) as EnvironmentThreadState;
-  return state;
-}
+/** Saves each listed thread's latest page as it stops working, whatever screen shows. */
+export const installIdleThreadPages = () =>
+  startIdleThreadPageSaver({
+    registry: appAtomRegistry,
+    threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
+    save: ({ environmentId, threadId }) =>
+      void runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.saveLatestPage,
+        { environmentId, input: { threadId } },
+        { reportFailure: false },
+      ),
+  });

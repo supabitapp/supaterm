@@ -185,7 +185,6 @@ try {
       title: thread.title,
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: "main",
       worktreePath: null,
       createdBy: "user",

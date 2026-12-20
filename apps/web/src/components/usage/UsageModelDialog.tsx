@@ -2,7 +2,10 @@ import { formatPercent, formatTokens, formatUsd } from "@supaterm/shared/usageFo
 import { isModelCostUnknown, type ModelTotals } from "@supaterm/shared/usageMerge";
 import { useRef } from "react";
 
-import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import {
+  mergeAnsweredUsage,
+  type EnvironmentUsageStatus,
+} from "@supaterm/client-runtime/state/usage-selection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import {

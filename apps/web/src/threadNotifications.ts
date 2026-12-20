@@ -1,9 +1,9 @@
+import { play, unlock, type Handle } from "@anaarsonist/ruido";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import type { ClientSettings } from "@supaterm/contracts/settings";
-
-import completionUrl from "./assets/notification-completion.mp3";
-import inputUrl from "./assets/notification-input.mp3";
 import { msg, type Msg } from "gt-react";
+
+import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
 
 type NotificationMode = ClientSettings["notificationMode"];
 export const NOTIFICATION_MODE_LABELS = {
@@ -80,58 +80,21 @@ export function setNotificationBadge(count: number) {
   void bridge?.setNotificationBadge({ count, image }).catch(() => undefined);
 }
 
-let audioContext: AudioContext | undefined;
-const buffers = new Map<string, Promise<AudioBuffer>>();
+const playing: Partial<Record<ThreadNotificationKind, Handle>> = {};
+let primed = false;
 
-const playingUntil = new Map<string, number>();
-
-function loadNotificationBuffer(context: AudioContext, url: string): Promise<AudioBuffer> {
-  let buffer = buffers.get(url);
-  if (!buffer) {
-    buffer = fetch(url)
-      .then((response) => response.arrayBuffer())
-      .then((data) => context.decodeAudioData(data))
-      .catch((error: unknown) => {
-        buffers.delete(url);
-        throw error;
-      });
-    buffers.set(url, buffer);
-  }
-  return buffer;
-}
-
-/** Called from a gesture so browsers allow later background playback. */
 export function unlockNotificationAudio() {
-  // Firefox's dom.webaudio.enabled=false removes AudioContext.
-  if (typeof AudioContext === "undefined") return;
-  const firstUnlock = audioContext === undefined;
-  audioContext ??= new AudioContext();
-  void audioContext.resume().catch(() => undefined);
-  if (!firstUnlock) return;
-  // Fetch and decode during interaction so the first alert is ready when the thread finishes.
-  for (const url of [completionUrl, inputUrl]) {
-    void loadNotificationBuffer(audioContext, url).catch(() => undefined);
-  }
+  if (primed) return;
+  void unlock().then((ready) => {
+    if (ready) primed = true;
+  });
 }
 
 export async function playNotificationSound(
-  kind: "completion" | "input",
+  kind: ThreadNotificationKind,
   shouldPlay: () => boolean,
 ) {
-  if (!audioContext || audioContext.state !== "running") return;
-  const context = audioContext;
-  const url = kind === "completion" ? completionUrl : inputUrl;
-  try {
-    const decoded = await loadNotificationBuffer(context, url);
-    if (!shouldPlay() || context.state !== "running") return;
-
-    if (context.currentTime < (playingUntil.get(url) ?? 0)) return;
-    const source = context.createBufferSource();
-    source.buffer = decoded;
-    source.connect(context.destination);
-    source.start();
-    playingUntil.set(url, context.currentTime + decoded.duration);
-  } catch {
-    // A failed load is retried on the next alert.
-  }
+  if (!primed || !(await unlock())) return;
+  if (!shouldPlay() || playing[kind]?.playing) return;
+  playing[kind] = play(kind === "completion" ? "success" : "notify", { emphasis: "strong" });
 }

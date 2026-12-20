@@ -9,6 +9,7 @@ type BoltState = keyof typeof BOLT_STATES;
 // B's size in its canvas, and in the aura's larger one, as a share of the frame it is drawn in.
 export const BOLT_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
 export const BOLT_FILL = (1.6 * BOLT_SCALE * BOLT_SHAPE.height) / 1000;
+export const MARK_DOTS = BOLT_GRID.height / (BOLT_FILL * BOLT_GRID.square);
 const AURA_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 2.4;
 
 let clockOffset = 0;
@@ -128,7 +129,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   }
 
   function aura(squares: ReadonlyArray<Square>, gain: number) {
-    const px = Math.round(auraCanvas.clientWidth); // soft anyway: CSS resolution is plenty, and cheap
+    const px = Math.round(auraCanvas.clientWidth * 0.75);
     if (!px) return;
     fit(auraCanvas, px);
     actx.globalCompositeOperation = "source-over";

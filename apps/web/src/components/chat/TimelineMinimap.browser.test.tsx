@@ -18,7 +18,7 @@ it("previews the active turn without re-rendering in a loop", async () => {
       position={createTimelineMinimapPosition()}
       items={items}
       stripMap={new Map()}
-      onWheel={() => undefined}
+      scrollNode={document.body}
       onSelect={() => undefined}
       onStep={() => undefined}
     />,

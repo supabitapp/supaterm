@@ -1,5 +1,6 @@
+import { PreviewPanelGroup, PreviewPanelInline, PreviewPanelSibling } from "./PreviewPanelLayout";
 import type { CSSProperties, ReactNode } from "react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import stylesheet from "~/index.css?inline";
@@ -67,5 +68,51 @@ describe("resizable panel width", () => {
 
     content.parentElement!.parentElement!.setAttribute("data-panel-toggling", "");
     expect(getComputedStyle(content).minWidth).toBe("400px");
+  });
+
+  it("clamps panel width to the row container without a synchronous clientWidth read on mount", async () => {
+    const storageKey = "test:preview-panel-clamp-width";
+    const styles = document.createElement("style");
+    styles.textContent = stylesheet;
+    document.head.append(styles);
+    const clientWidthSpy = vi.spyOn(Element.prototype, "clientWidth", "get");
+    const panel = (rowWidth: number) => (
+      <div style={{ width: rowWidth }}>
+        <PreviewPanelGroup maximized={false} style={{ height: 320 }}>
+          <PreviewPanelSibling>
+            <div>Chat</div>
+          </PreviewPanelSibling>
+          <PreviewPanelInline
+            defaultWidth={600}
+            widthStorageKey={storageKey}
+            open
+            onCollapse={() => undefined}
+          >
+            <div role="region" aria-label="Clamped panel" />
+          </PreviewPanelInline>
+        </PreviewPanelGroup>
+      </div>
+    );
+    try {
+      vi.stubGlobal("innerWidth", 1280);
+      await using screen = await render(panel(800));
+      const host = screen.container.querySelector<HTMLElement>("[data-preview-panel-inline]")!;
+
+      // 800 - 360 (sibling column min width) = 440px cap delivered by ResizeObserver.
+      await vi.waitFor(() => {
+        expect(host.getBoundingClientRect().width).toBe(440);
+      });
+      expect(clientWidthSpy).not.toHaveBeenCalled();
+
+      await screen.rerender(panel(760));
+      await vi.waitFor(() => {
+        expect(host.getBoundingClientRect().width).toBe(400);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      clientWidthSpy.mockRestore();
+      styles.remove();
+      localStorage.removeItem(storageKey);
+    }
   });
 });

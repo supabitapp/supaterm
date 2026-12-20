@@ -27,7 +27,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { resolveMediaSource } from "../mediaSource.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import {
-  ASSET_URL_MAX_IN_FLIGHT,
+  AssetUrlMinter,
   createAssetEnvironmentAtoms,
   makeRevisionedAssetUrlFamily,
   isAssetUrlRefused,
@@ -125,7 +125,13 @@ const makeAssetUrlHarness = Effect.fn("TestAssetUrl.makeHarness")(function* (
   const registry = AtomRegistry.make();
   yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
   const atoms = createAssetEnvironmentAtoms(
-    Atom.runtime(Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry)),
+    Atom.runtime(
+      AssetUrlMinter.layer.pipe(
+        Layer.provideMerge(
+          Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+        ),
+      ),
+    ),
   );
   return {
     started,
@@ -153,36 +159,37 @@ describe("asset URL requests", () => {
   it.effect("keeps a thread of images from flooding one environment with requests", () =>
     Effect.gen(function* () {
       const harness = yield* makeAssetUrlHarness([remote]);
-      const total = ASSET_URL_MAX_IN_FLIGHT * 3;
+      const total = AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT * 3;
       harness.mountImages(remote, total);
 
-      for (let call = 0; call < ASSET_URL_MAX_IN_FLIGHT; call += 1) {
+      for (let call = 0; call < AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT; call += 1) {
         yield* Queue.take(harness.started);
       }
-      expect(harness.inFlight(remote)).toBe(ASSET_URL_MAX_IN_FLIGHT);
+      expect(harness.inFlight(remote)).toBe(AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT);
 
       // Each answer admits the next waiting request.
       for (let call = 0; call < total; call += 1) {
         yield* harness.release(remote);
-        if (call < total - ASSET_URL_MAX_IN_FLIGHT) yield* Queue.take(harness.started);
+        if (call < total - AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT)
+          yield* Queue.take(harness.started);
       }
-      expect(harness.maxInFlight(remote)).toBe(ASSET_URL_MAX_IN_FLIGHT);
+      expect(harness.maxInFlight(remote)).toBe(AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT);
     }),
   );
 
   it.effect("frees the limit when the session behind the requests is replaced", () =>
     Effect.gen(function* () {
       const harness = yield* makeAssetUrlHarness([remote]);
-      harness.mountImages(remote, ASSET_URL_MAX_IN_FLIGHT * 2);
-      for (let call = 0; call < ASSET_URL_MAX_IN_FLIGHT; call += 1) {
+      harness.mountImages(remote, AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT * 2);
+      for (let call = 0; call < AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT; call += 1) {
         yield* Queue.take(harness.started);
       }
 
       yield* harness.replaceSession(remote);
-      for (let call = 0; call < ASSET_URL_MAX_IN_FLIGHT; call += 1) {
+      for (let call = 0; call < AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT; call += 1) {
         yield* Queue.take(harness.started);
       }
-      expect(harness.maxInFlight(remote)).toBe(ASSET_URL_MAX_IN_FLIGHT);
+      expect(harness.maxInFlight(remote)).toBe(AssetUrlMinter.ASSET_URL_MAX_IN_FLIGHT);
     }),
   );
 });
@@ -254,7 +261,13 @@ describe("desktop-local media fallback", () => {
     const registry = AtomRegistry.make();
     yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
     const atoms = createAssetEnvironmentAtoms(
-      Atom.runtime(Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry)),
+      Atom.runtime(
+        AssetUrlMinter.layer.pipe(
+          Layer.provideMerge(
+            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+          ),
+        ),
+      ),
       Atom.make({ environmentId: local, httpBaseUrl: "https://media-local.test" }),
     );
     const load = (source: string) => {

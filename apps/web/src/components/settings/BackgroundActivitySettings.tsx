@@ -161,7 +161,7 @@ function BackgroundActivityAdvancedDialog({
               >
                 <SelectTrigger
                   size="sm"
-                  className="w-full sm:w-40"
+                  className="w-full shrink-0 sm:w-auto"
                   aria-label={gt`Shared background policy`}
                 >
                   <SelectValue>{m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeProfile])}</SelectValue>

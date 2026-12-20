@@ -6,7 +6,6 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
-  PlanId,
   ProviderInstanceId,
   RunAttemptId,
   RunId,
@@ -174,7 +173,6 @@ describe("orchestration V2 contracts", () => {
         providerInstanceId: "codex",
         modelSelection: { instanceId: "codex", model: "gpt-5-codex" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,
@@ -656,7 +654,13 @@ describe("background work kinds from older or newer servers", () => {
       pendingBackgroundTasks: [
         { taskId: "bg-1", description: "Background sleep", taskType: "local_bash" },
         { taskId: "bg-2" },
-        { taskId: "bg-3", description: "Nightly", kind: "workflow", schedule: "0 3 * * *" },
+        {
+          taskId: "bg-3",
+          description: "Nightly",
+          kind: "workflow",
+          runId: "run-1",
+          schedule: "0 3 * * *",
+        },
         { taskId: "bg-4", description: "npm test", kind: "command" },
         { taskId: "bg-5", kind: "subagent", childThreadId: "thread-child" },
         { taskId: "bg-6", kind: "subagent", providerInstanceId: "claudeAgent" },
@@ -665,7 +669,7 @@ describe("background work kinds from older or newer servers", () => {
     expect(providerThread.pendingBackgroundTasks).toEqual([
       { taskId: "bg-1", description: "Background sleep", kind: "background_task" },
       { taskId: "bg-2", kind: "background_task" },
-      { taskId: "bg-3", description: "Nightly", kind: "background_task" },
+      { taskId: "bg-3", description: "Nightly", kind: "background_task", runId: "run-1" },
       { taskId: "bg-4", description: "npm test", kind: "command" },
       { taskId: "bg-5", kind: "subagent", childThreadId: "thread-child" },
       { taskId: "bg-6", kind: "subagent", providerInstanceId: "claudeAgent" },
@@ -849,7 +853,7 @@ describe("thread stream text-delta contract", () => {
   const decodeItem = Schema.decodeUnknownSync(codec);
   const decodeSubscribeInput = Schema.decodeUnknownSync(OrchestrationV2SubscribeThreadInput);
 
-  it("round-trips message, turn-item, and plan text-delta frames", () => {
+  it("round-trips message and turn-item text-delta frames", () => {
     const later = DateTime.makeUnsafe("2026-04-20T00:00:01.000Z");
     const items = [
       {
@@ -874,21 +878,26 @@ describe("thread stream text-delta contract", () => {
         chunk: " next step",
         occurredAt: later,
       },
-      {
-        kind: "text-delta" as const,
-        sequence: 12,
-        target: "plan" as const,
-        id: PlanId.make("plan-1"),
-        mirrorItemId: TurnItemId.make("plan-item-1"),
-        offset: 8,
-        chunk: "\n- step 2",
-        occurredAt: later,
-      },
     ];
     for (const item of items) {
       const wire = JSON.parse(JSON.stringify(encodeItem(item)));
       expect(decodeItem(wire)).toEqual(item);
     }
+  });
+
+  it("skips an older server's plan text delta without failing the subscription", () => {
+    expect(
+      decodeItem({
+        kind: "text-delta",
+        sequence: 12,
+        target: "plan",
+        id: "plan-1",
+        mirrorItemId: "plan-item-1",
+        offset: 8,
+        chunk: "\n- step 2",
+        occurredAt: "2026-04-20T00:00:01.000Z",
+      }),
+    ).toEqual({ kind: "unknown-event", sequence: 12, eventType: "text-delta:plan" });
   });
 
   it("accepts acceptTextDeltas as an additive opt-in on subscribeThread", () => {

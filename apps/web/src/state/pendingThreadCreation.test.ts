@@ -42,7 +42,6 @@ function entry(status: PendingThreadTurn["status"]): PendingThreadTurn {
         },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         dispatchMode: "queue",
         bootstrap: {
           createThread: {
@@ -50,7 +49,6 @@ function entry(status: PendingThreadTurn["status"]): PendingThreadTurn {
             title: "Say hi.",
             modelSelection,
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             createdAt: "2026-10-18T00:00:00Z",

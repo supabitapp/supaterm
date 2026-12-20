@@ -4,7 +4,10 @@ import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { shouldPreserveAssistantLineBreaks } from "@supaterm/shared/markdownPipeline";
 import { MessageId, type TurnItemId } from "@supaterm/contracts";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
-import { agentWorkingDirectories } from "@supaterm/client-runtime/workspace-basename-lookup";
+import {
+  agentWorkingDirectories,
+  agentDelegateWorktrees,
+} from "@supaterm/client-runtime/workspace-basename-lookup";
 import { use, useState } from "react";
 import type { ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
@@ -15,13 +18,13 @@ import {
 } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
-import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import {
   readResponseSubagents,
   readThreadTurnItems,
   useAssistantMessageText,
+  readEnvironmentThreadsWithFamily,
 } from "../../state/entities";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
@@ -63,15 +66,26 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               renderInsights
               previewMarkdownFences
               cwd={ctx.markdownCwd}
-              agentDirectories={() =>
-                ctx.threadRef && row.projectedItem && ctx.markdownCwd
-                  ? agentWorkingDirectories(
-                      readThreadTurnItems(ctx.threadRef),
-                      row.projectedItem,
-                      ctx.markdownCwd,
-                    )
-                  : []
-              }
+              agentDirectories={() => {
+                const { threadRef, markdownCwd } = ctx;
+                const reply = row.projectedItem;
+                if (!threadRef || !reply || !markdownCwd) return [];
+                const items = readThreadTurnItems(threadRef);
+                const visited = agentWorkingDirectories(items, reply, markdownCwd);
+                return [
+                  () => visited,
+                  async () =>
+                    agentDelegateWorktrees(
+                      items,
+                      reply,
+                      [markdownCwd, ...visited],
+                      await readEnvironmentThreadsWithFamily(
+                        threadRef.environmentId,
+                        reply.sourceThreadId,
+                      ),
+                    ),
+                ];
+              }}
               threadRef={ctx.threadRef ?? undefined}
               isStreaming={Boolean(row.message.streaming)}
               streamingId={row.message.id}
@@ -339,34 +353,6 @@ function AssistantCopyButton({
   }
 
   return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
-}
-
-export function ProposedPlanTimelineRow({
-  row,
-}: {
-  row: Extract<TimelineRow, { kind: "proposed-plan" }>;
-}) {
-  const ctx = use(TimelineRowCtx);
-
-  return (
-    <div className="min-w-0 px-1 py-0.5">
-      <ProposedPlanCard
-        planMarkdown={row.proposedPlan.planMarkdown}
-        environmentId={ctx.activeThreadEnvironmentId}
-        threadRef={ctx.threadRef ?? undefined}
-        cwd={ctx.markdownCwd}
-        workspaceRoot={ctx.workspaceRoot}
-        findActive={ctx.findActive}
-        citationSource={{
-          messageId: MessageId.make(row.id),
-          ...(ctx.threadRef ? { threadRef: ctx.threadRef } : {}),
-          itemKey: row.id,
-          request: ctx.citationRequest,
-          listRef: ctx.listRef,
-        }}
-      />
-    </div>
-  );
 }
 
 export function HtmlRenderTimelineRow({

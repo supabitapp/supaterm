@@ -2,13 +2,14 @@ import { assert, it, describe } from "@effect/vitest";
 import {
   EventId,
   MessageId,
-  PlanId,
   RunId,
+  RuntimeRequestId,
   TurnItemId,
   type OrchestrationV2TurnItem,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadHistoryPage,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2DomainEvent,
@@ -88,7 +89,6 @@ const thread = (
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,
@@ -112,12 +112,9 @@ function item(
   id: string,
   ordinal: number,
   text: string,
-  kind: "user_message" | "assistant_message" | "proposed_plan" = "assistant_message",
+  kind: "user_message" | "assistant_message" = "assistant_message",
   owner = threadId,
-): Extract<
-  OrchestrationV2TurnItem,
-  { type: "user_message" | "assistant_message" | "proposed_plan" }
-> {
+): Extract<OrchestrationV2TurnItem, { type: "user_message" | "assistant_message" }> {
   const base = {
     id: TurnItemId.make(id),
     threadId: owner,
@@ -135,8 +132,6 @@ function item(
     completedAt: at(100 - ordinal),
     updatedAt: at(1),
   };
-  if (kind === "proposed_plan")
-    return { ...base, type: kind, planId: PlanId.make(id), markdown: text, streaming: false };
   if (kind === "user_message")
     return {
       ...base,
@@ -308,30 +303,28 @@ describe("V2 thread find", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("searches visible rendered messages and plans in canonical item order", () =>
+  it.effect("searches visible rendered messages in canonical item order", () =>
     Effect.gen(function* () {
       const projection = yield* setup;
       yield* putItems([
         item("user", 1, "Check **the build**", "user_message"),
         item("assistant", 2, "check the build twice: check the build"),
-        item("plan-item", 3, "# Check the build\nShip it", "proposed_plan"),
-        item("url", 4, "[documentation](https://hidden.example/needle)"),
+        item("url", 3, "[documentation](https://hidden.example/needle)"),
       ]);
       const matches = [];
-      for (let index = 0; index < 4; index++) {
+      for (let index = 0; index < 3; index++) {
         const result = yield* projection.searchThread({
           threadId,
           query: "CHECK THE BUILD",
           index,
         });
-        assert.equal(result.totalMatches, 4);
+        assert.equal(result.totalMatches, 3);
         matches.push(result.match);
       }
       assert.deepEqual(matches, [
         { entryId: "user", runId, occurrence: 0 },
         { entryId: "assistant", runId, occurrence: 0 },
         { entryId: "assistant", runId, occurrence: 1 },
-        { entryId: "plan-item", runId, occurrence: 0 },
       ]);
       assert.equal(
         (yield* projection.searchThread({ threadId, query: "hidden.example" })).totalMatches,
@@ -339,7 +332,7 @@ describe("V2 thread find", () => {
       );
       assert.equal(
         (yield* projection.searchThread({ threadId, query: "check", index: 99 })).activeIndex,
-        3,
+        2,
       );
     }).pipe(Effect.provide(layerTest)),
   );
@@ -366,6 +359,68 @@ describe("V2 thread find", () => {
       const path = yield* projection.searchThread({ threadId, query: "privacy" });
       assert.equal(path.totalMatches, 1);
       assert.equal(path.match?.entryId, "fallback");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("finds the question and same-run answer shown in an answered question card", () =>
+    Effect.gen(function* () {
+      const projection = yield* setup;
+      const card: OrchestrationV2TurnItem = {
+        ...item("question", 1, ""),
+        type: "user_input_request",
+        requestId: RuntimeRequestId.make("question"),
+        questions: [
+          {
+            id: "q",
+            header: "Pick",
+            question: "Which zorblatt should I use?",
+            options: [{ label: "Alpha", description: "Use alpha." }],
+          },
+        ],
+        questionAnswer: {
+          requestId: "question",
+          answers: { q: "quixmorn please" },
+          attachmentsByQuestionId: {},
+        },
+      };
+      yield* putItems([
+        card,
+        item("async-answer:question", 2, "quixmorn please", "user_message"),
+        item("reply", 3, "Done."),
+      ]);
+      for (const query of ["zorblatt", "quixmorn"])
+        assert.equal((yield* projection.searchThread({ threadId, query })).totalMatches, 1, query);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("skips an answered Claude resume prompt its run's compaction replaced", () =>
+    Effect.gen(function* () {
+      const projection = yield* setup;
+      const question =
+        "This session is 2h 5m old and uses 250,000 tokens. Compact it before continuing?";
+      const prompt: OrchestrationV2TurnItem = {
+        ...item("resume", 1, ""),
+        type: "user_input_request",
+        requestId: RuntimeRequestId.make("resume"),
+        questions: [{ id: "q", header: "Compact", question, options: [] }],
+        questionAnswer: {
+          requestId: "resume",
+          answers: { q: "Compact and continue" },
+          attachmentsByQuestionId: {},
+          questionTextById: { q: question },
+        },
+      };
+      const compaction: OrchestrationV2TurnItem = {
+        ...item("compaction", 2, ""),
+        type: "compaction",
+        driver: ProviderDriverKind.make("claudeAgent"),
+      };
+      yield* putItems([prompt, compaction, item("reply", 3, "Done.")]);
+      assert.equal(
+        (yield* projection.searchThread({ threadId, query: "Compact it before continuing" }))
+          .totalMatches,
+        0,
+      );
     }).pipe(Effect.provide(layerTest)),
   );
 

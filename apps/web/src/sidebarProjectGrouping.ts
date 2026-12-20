@@ -130,9 +130,33 @@ export function resolveSidebarProjectScopeKeys(input: {
   ];
 }
 
-/** What the sidebar lists: one environment or all, and the chosen projects' checkouts or every project. */
-export interface SidebarScope {
+export function filterSidebarProjectScopeKeysByEnvironment(input: {
+  readonly groups: readonly SidebarProjectSnapshot[];
+  readonly environmentIds: readonly EnvironmentId[];
+  readonly keys: readonly string[];
+  readonly settings: ProjectGroupingSettings;
+  readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
+}): readonly string[] {
+  if (input.environmentIds.every((id) => input.excludedEnvironmentIds.has(id))) return input.keys;
+  // Only an explicit deselection drops a project. Already hidden and unloaded groups keep their keys.
+  const hidden = new Set(
+    input.groups
+      .filter((group) =>
+        group.memberProjectRefs.every((ref) => input.excludedEnvironmentIds.has(ref.environmentId)),
+      )
+      .map((group) => group.projectKey),
+  );
+  return input.keys.filter(
+    (key) => !hidden.has(resolveSidebarProjectScopeKey({ ...input, key }) ?? key),
+  );
+}
+
+export interface SidebarEnvironmentScope {
+  readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly environmentId: EnvironmentId | null;
+}
+
+export interface SidebarScope extends SidebarEnvironmentScope {
   readonly memberKeys: ReadonlySet<string> | null;
 }
 
@@ -154,8 +178,18 @@ export function isInSidebarScope(
   projectId: string,
 ): boolean {
   return (
-    (scope.environmentId === null || scope.environmentId === environmentId) &&
+    isInSidebarEnvironmentScope(scope, environmentId) &&
     (scope.memberKeys === null || scope.memberKeys.has(`${environmentId}:${projectId}`))
+  );
+}
+
+export function isInSidebarEnvironmentScope(
+  scope: SidebarEnvironmentScope,
+  environmentId: EnvironmentId,
+): boolean {
+  return (
+    !scope.excludedEnvironmentIds?.has(environmentId) &&
+    (scope.environmentId === null || scope.environmentId === environmentId)
   );
 }
 
@@ -182,6 +216,26 @@ function resolveEnvironmentScope(input: {
   return enabled ? environmentId : null;
 }
 
+export function resolveSidebarEnvironmentScope(input: {
+  readonly environmentId: EnvironmentId | null;
+  readonly excludedEnvironmentIds: Iterable<EnvironmentId>;
+  readonly environments: ReadonlyMap<EnvironmentId, boolean> | null;
+  readonly canClearMissingScope: boolean;
+}) {
+  return {
+    environmentId: resolveEnvironmentScope(input),
+    excludedEnvironmentIds: new Set(
+      Array.from(input.excludedEnvironmentIds).filter(
+        (id) => input.environments === null || input.environments.get(id) === true,
+      ),
+    ),
+  };
+}
+
+export function hasSidebarEnvironmentFilter(scope: SidebarEnvironmentScope): boolean {
+  return scope.environmentId !== null || (scope.excludedEnvironmentIds?.size ?? 0) > 0;
+}
+
 /**
  * A scope's environment, its project keys, the groups it shows, and every checkout they own.
  * An archived project, or one with no checkout in the chosen environment, reads as all
@@ -206,7 +260,8 @@ export function resolveSidebarScope(input: {
       .map((group) => group.projectKey),
   );
   const keys = resolveSidebarProjectScopeKeys(input).filter((key) => !excludedKeys.has(key));
-  const groups = input.groups.filter((group) => keys.includes(group.projectKey));
+  const groups =
+    keys.length === 0 ? [] : input.groups.filter((group) => keys.includes(group.projectKey));
   return {
     environmentId,
     keys,
@@ -218,11 +273,30 @@ export function resolveSidebarScope(input: {
   };
 }
 
+// Browser history, thread menus and pull-request actions can all ask for the same
+// grouping. Keep only the latest settings per immutable project snapshot.
+const projectKeyMaps = new WeakMap<
+  ReadonlyArray<Project>,
+  ProjectGroupingSettings & {
+    readonly primaryEnvironmentId: EnvironmentId | null;
+    readonly mapping: ReadonlyMap<string, string>;
+  }
+>();
+
 export function buildPhysicalToLogicalProjectKeyMap(input: {
   projects: ReadonlyArray<Project>;
   settings: ProjectGroupingSettings;
   primaryEnvironmentId: EnvironmentId | null;
-}): Map<string, string> {
+}): ReadonlyMap<string, string> {
+  const cached = projectKeyMaps.get(input.projects);
+  if (
+    cached &&
+    cached.primaryEnvironmentId === input.primaryEnvironmentId &&
+    cached.sidebarProjectGroupingMode === input.settings.sidebarProjectGroupingMode &&
+    cached.sidebarProjectGroupingOverrides === input.settings.sidebarProjectGroupingOverrides
+  ) {
+    return cached.mapping;
+  }
   const mapping = new Map<string, string>();
   const groups = buildProjectGroups({
     projects: input.projects,
@@ -234,6 +308,12 @@ export function buildPhysicalToLogicalProjectKeyMap(input: {
       mapping.set(member.physicalProjectKey, group.key);
     }
   }
+  projectKeyMaps.set(input.projects, {
+    sidebarProjectGroupingMode: input.settings.sidebarProjectGroupingMode,
+    sidebarProjectGroupingOverrides: input.settings.sidebarProjectGroupingOverrides,
+    primaryEnvironmentId: input.primaryEnvironmentId,
+    mapping,
+  });
   return mapping;
 }
 
@@ -241,6 +321,7 @@ export function buildSidebarProjectSnapshots(
   input: {
     projects: ReadonlyArray<Project>;
     settings: ProjectGroupingSettings;
+    excludedEnvironmentIds?: ReadonlySet<EnvironmentId> | undefined;
     groupScratchProjects?: boolean;
     primaryEnvironmentId: EnvironmentId | null;
     resolveEnvironmentLabel: (environmentId: EnvironmentId) => string | null;
@@ -249,9 +330,12 @@ export function buildSidebarProjectSnapshots(
   },
   resolve: MessageResolver = mSource,
 ): SidebarProjectSnapshot[] {
+  const excluded = input.excludedEnvironmentIds;
   return buildProjectGroups(
     {
-      projects: input.projects,
+      projects: excluded?.size
+        ? input.projects.filter((project) => !excluded.has(project.environmentId))
+        : input.projects,
       groupScratchProjects: input.groupScratchProjects ?? false,
       settings: input.settings,
       preferredEnvironmentId: input.primaryEnvironmentId,
@@ -315,10 +399,16 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  environmentScope?: SidebarEnvironmentScope;
 }) {
-  const preferredProjectRef = input.preferredProjectRef;
+  const { preferredProjectRef, environmentScope } = input;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
-    const members = group.memberProjects.filter(isPickableProjectMember);
+    const members = group.memberProjects.filter(
+      (member) =>
+        isPickableProjectMember(member) &&
+        (environmentScope === undefined ||
+          isInSidebarEnvironmentScope(environmentScope, member.environmentId)),
+    );
     const isPreferred = preferredProjectRef
       ? group.memberProjectRefs.some(
           (projectRef) =>
@@ -341,7 +431,7 @@ export function buildSidebarProjectPickerEntries(input: {
       members.find(
         (project) => project.environmentId === group.environmentId && project.id === group.id,
       ) ??
-      members[0];
+      selectGroupDefaultProject(members);
     if (!targetProject) return [];
 
     return [{ group, targetProject, isPreferred }];

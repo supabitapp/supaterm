@@ -29,8 +29,6 @@ import {
   MESSAGE_STEERING_STEER_PROMPT,
   MULTI_TURN_FIRST_PROMPT,
   MULTI_TURN_SECOND_PROMPT,
-  PLAN_QUESTIONS_PROMPT,
-  PROPOSED_PLAN_PROMPT,
   PROVIDER_THREAD_RESUME_FIRST_PROMPT,
   PROVIDER_THREAD_RESUME_SECOND_PROMPT,
   SIMPLE_PROMPT,
@@ -60,9 +58,6 @@ import {
 import { codexReplayRecordingOutputRecords } from "./codexReplayRecordingRecords.ts";
 import { makeReplayRecorderDeferredRegistry } from "./replayRecorderDeferredRegistry.ts";
 
-const CODEX_REPLAY_PLAN_MODE_DEVELOPER_INSTRUCTIONS =
-  process.env.SUPATERMX_REPLAY_PLAN_DEVELOPER_INSTRUCTIONS ??
-  "You are in Plan mode. Prefer request_user_input for clarifying questions. When presenting a complete plan, wrap it in <proposed_plan> and </proposed_plan>.";
 // Match adapter frames so recordings replay unchanged.
 const CODEX_CLIENT_CAPABILITIES = {
   experimentalApi: true,
@@ -88,8 +83,6 @@ const SCENARIO_NAMES = [
   "provider_thread_resume",
   "todo_list",
   "web_search",
-  "plan_questions",
-  "proposed_plan",
   "message_steering",
   "turn_interrupt",
   "turn_interrupt_mid_tool",
@@ -101,9 +94,7 @@ const SCENARIO_NAMES = [
 ] as const;
 
 type ScenarioName = (typeof SCENARIO_NAMES)[number];
-type TurnStartParams = CodexSchema.ClientRequestParamsByMethod["turn/start"] & {
-  readonly collaborationMode?: CodexSchema.V2TurnStartParams__CollaborationMode;
-};
+type TurnStartParams = CodexSchema.ClientRequestParamsByMethod["turn/start"];
 type TurnStartInput = TurnStartParams["input"];
 type TurnStartResponse = CodexSchema.ClientRequestResponsesByMethod["turn/start"];
 type SandboxPolicy = NonNullable<TurnStartParams["sandboxPolicy"]>;
@@ -115,7 +106,6 @@ interface ReplayRun {
   readonly description: string;
   readonly steps: ReadonlyArray<ReplayStep>;
   readonly turnDefaults?: Omit<TurnStartParams, "input" | "threadId">;
-  readonly interactionMode?: "plan";
   /** Recorder overrides; replay ignores keys listed in the header's `recorderThreadConfigKeys`. */
   readonly threadConfig?: Readonly<Record<string, boolean | number | string>>;
 }
@@ -327,17 +317,6 @@ function granularApprovalPolicy(): ApprovalPolicy {
 
 function scenarioModel(scenario: ReplayScenario): string {
   return CODEX_REPLAY_MODEL_OVERRIDE ?? scenario.model ?? CODEX_REPLAY_DEFAULT_MODEL;
-}
-
-function planCollaborationMode(model: string): CodexSchema.V2TurnStartParams__CollaborationMode {
-  return {
-    mode: "plan",
-    settings: {
-      developer_instructions: CODEX_REPLAY_PLAN_MODE_DEVELOPER_INSTRUCTIONS,
-      model,
-      reasoning_effort: "medium",
-    },
-  };
 }
 
 function scenarios(): ReadonlyArray<ReplayScenario> {
@@ -644,43 +623,6 @@ function scenarios(): ReadonlyArray<ReplayScenario> {
           name: "web-search",
           description: "Default-mode turn that should surface a webSearch item.",
           steps: [{ type: "turn", label: "web-search", prompt: WEB_SEARCH_PROMPT }],
-        },
-      ],
-    },
-    {
-      name: "plan_questions",
-      fileName: "plan_questions.ndjson",
-      description: "One plan-mode turn that asks a structured clarifying question.",
-      runs: [
-        {
-          name: "plan-questions",
-          description: "Plan-mode turn intended to surface item/tool/requestUserInput.",
-          prompt: PLAN_QUESTIONS_PROMPT,
-          interactionMode: "plan",
-          turnDefaults: {
-            approvalPolicy: "never",
-            sandboxPolicy: readOnlyFullAccessSandbox(),
-          },
-          steps: [{ type: "turn", label: "plan-questions", prompt: PLAN_QUESTIONS_PROMPT }],
-        },
-      ],
-    },
-    {
-      name: "proposed_plan",
-      fileName: "proposed_plan.ndjson",
-      description: "One plan-mode turn that emits a proposed plan document.",
-      runs: [
-        {
-          name: "proposed-plan",
-          description:
-            "Plan-mode turn intended to surface item/plan/delta and completed plan item.",
-          prompt: PROPOSED_PLAN_PROMPT,
-          interactionMode: "plan",
-          turnDefaults: {
-            approvalPolicy: "never",
-            sandboxPolicy: readOnlyFullAccessSandbox(),
-          },
-          steps: [{ type: "turn", label: "proposed-plan", prompt: PROPOSED_PLAN_PROMPT }],
         },
       ],
     },
@@ -1259,9 +1201,6 @@ const runReplaySession = Effect.fn("record-codex-app-server-replay-fixture.runRe
         model,
         summary: "detailed",
         approvalsReviewer: "user",
-        ...(run.interactionMode === "plan"
-          ? { collaborationMode: planCollaborationMode(model) }
-          : {}),
         ...run.turnDefaults,
         ...step.turnOverrides,
         input: turnInput(step.prompt),

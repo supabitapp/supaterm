@@ -24,7 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
@@ -126,7 +126,6 @@ const seedAcpThread = Effect.fn("test.seedAcpThread")(function* (
         providerInstanceId: acpInstanceId,
         modelSelection: { instanceId: acpInstanceId, model: "default" },
         runtimeMode: "approval-required",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         activeProviderThreadId: null,

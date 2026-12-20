@@ -153,9 +153,9 @@ export function resolveMarkdownFontSizes(baseFontSize: number): ResolvedMarkdown
     h1: Math.max(16, Math.round(21 * scale)),
     h2: Math.max(14, Math.round(19 * scale)),
     h3: Math.max(13, Math.round(17 * scale)),
-    h4: Math.max(12, Math.round(15 * scale)),
+    h4: Math.max(12, m),
     h5: Math.max(12, Math.round(15 * scale)),
-    h6: Math.max(12, Math.round(15 * scale)),
+    h6: Math.max(12, Math.round(14 * scale)),
     bodyLineHeight: Math.max(18, Math.round(MOBILE_TYPOGRAPHY.body.lineHeight * scale)),
     codeBlockFontSize,
     codeBlockLineHeight: codeBlockFontSize + 6,
@@ -212,7 +212,12 @@ export function resolveComposerTextRole(
   os: string,
 ) {
   if (os !== "ios") return role;
-  return { fontSize: role.fontSize * fontScale, lineHeight: role.lineHeight * fontScale };
+  // At fractional line heights, the hint can make a one-line suggestion look
+  // multiline to the iOS editor. It then reports zero width and the composer loops.
+  return {
+    fontSize: role.fontSize * fontScale,
+    lineHeight: Math.ceil(role.lineHeight * fontScale),
+  };
 }
 
 export function resolveNativeMarkdownTypography(baseFontSize: number): NativeMarkdownTypography {

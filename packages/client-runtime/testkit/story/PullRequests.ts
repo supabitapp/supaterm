@@ -15,6 +15,7 @@ import {
   PullRequestRoutingResult,
   PullRequestStack,
   PullRequestSummary,
+  PullRequestUnavailableError,
   SourceControlProviderKind,
   WS_METHODS,
   type EnvironmentId,
@@ -30,6 +31,7 @@ import {
 } from "@supaterm/contracts";
 import { expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
+import * as PullRequestRefreshes from "../../src/state/pullRequestRefreshes.ts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -109,6 +111,7 @@ const enc = {
   issueLinkedThreads: Schema.encodeSync(IssueLinkedThreadsResult),
   refreshSignal: Schema.encodeSync(PullRequestRefreshSignal),
   prError: Schema.encodeSync(PullRequestOperationError),
+  prUnavailable: Schema.encodeSync(PullRequestUnavailableError),
 };
 const decodeSubmitReview = Schema.decodeUnknownSync(PullRequestSubmitReviewInput);
 const decodeJsonUnknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -320,6 +323,7 @@ const defaultHostConfig = (traceLabel: string) => {
     stack: null as PullRequestStack | null,
     labelCandidates: { candidates: [], truncated: false } as PullRequestLabelCandidateList,
     unsupportedRouting: false,
+    providerUnsupportedRouting: false,
     failSummary: null as PullRequestOperationError | null,
     failMutation: null as PullRequestOperationError | null,
     failRunActionOnExpectedAccountId: null as {
@@ -470,7 +474,8 @@ const makeClientSession = (
 ) =>
   Effect.gen(function* () {
     const registry = yield* atomRegistry().pipe(Scope.provide(scope));
-    const atomRuntime = yield* makeAtomRuntime(state);
+    // A fresh client starts with its own refresh streams, as a new app session does.
+    const atomRuntime = yield* makeAtomRuntime(state, PullRequestRefreshes.layer);
     const actionReplies: Array<{ readonly target: unknown; readonly reply: PullRequestSummary }> =
       [];
     const listAnswers: Array<ReadonlyArray<PullRequestListEntry>> = [];
@@ -645,6 +650,15 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
             socket.sendExitDie(
               request.id,
               `Unknown request tag: ${WS_METHODS.pullRequestsRouting}`,
+            );
+            return;
+          }
+          if (cfg.providerUnsupportedRouting) {
+            socket.sendExitFail(
+              request.id,
+              enc.prUnavailable(
+                new PullRequestUnavailableError({ reason: "provider-unsupported" }),
+              ),
             );
             return;
           }

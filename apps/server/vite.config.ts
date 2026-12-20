@@ -21,8 +21,11 @@ import {
 export { shouldBundleCliDependency };
 
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
-const terminalVtDir = NodePath.join(import.meta.dirname, "../../packages/terminal-vt");
-const ghosttyNodeWasmPath = NodePath.join(terminalVtDir, "src/nodeWasm.ts");
+const terminalGhosttyDir = NodePath.join(
+  import.meta.dirname,
+  "../../packages/terminal-ghostty/src",
+);
+const ghosttyNodeWasmPath = NodePath.join(terminalGhosttyDir, "nodeWasm.ts");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =
   process.env.APP_VERSION?.trim() ||
@@ -107,7 +110,9 @@ export default mergeConfig(
           load(id) {
             if (NodePath.resolve(id) !== ghosttyNodeWasmPath) return;
             const base64 = (name: string) =>
-              NodeFS.readFileSync(NodePath.join(terminalVtDir, "vendor", name)).toString("base64");
+              NodeFS.readFileSync(NodePath.join(terminalGhosttyDir, "vendor", name)).toString(
+                "base64",
+              );
             return [
               'const decode = (value) => Uint8Array.from(Buffer.from(value, "base64"));',
               "export const loadGhosttyWasm = async () => ({",

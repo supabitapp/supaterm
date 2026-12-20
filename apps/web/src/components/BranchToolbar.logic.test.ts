@@ -368,10 +368,26 @@ describe("resolveConfirmedSelectedRef", () => {
       [{ ...listed, current: true }],
       "/worktree-b",
     ],
-    ["the claimed worktree lists it but not as current", [listed], null],
-  ] as const)("%s", (_label, refs, expected) => {
-    expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
-      expected,
+    ["the claimed worktree lists it but not as current", [{ ...listed, worktreePath: null }], null],
+    ["the claimed worktree is detached while rebasing it", [listed], "/worktree-b"],
+  ] as const)("%s", async (_label, refs, expected) => {
+    const selected = await resolveConfirmedSelectedRef(listed, async () => ({
+      refs,
+      nextCursor: null,
+    }));
+    expect(selected.worktreePath).toBe(expected);
+  });
+
+  it("finds the rebasing checkout even when a similar default branch fills the first page", async () => {
+    const rebasing = { ...listed, name: "release" };
+    const selected = await resolveConfirmedSelectedRef(rebasing, async (cursor) =>
+      cursor === undefined
+        ? {
+            refs: [{ ...listed, name: "release-next", isDefault: true, worktreePath: null }],
+            nextCursor: 1,
+          }
+        : { refs: [rebasing], nextCursor: null },
     );
+    expect(selected.worktreePath).toBe("/worktree-b");
   });
 });

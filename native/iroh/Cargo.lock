@@ -3206,6 +3206,7 @@ dependencies = [
  "iroh-dns",
  "iroh-relay",
  "jni 0.21.1",
+ "n0-future",
  "ndk-context",
  "serde",
  "serde_json",
@@ -3215,6 +3216,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "url",
  "zeroize",
 ]
 

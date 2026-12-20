@@ -39,11 +39,10 @@ import {
   OPENCODE_1_UNSUPPORTED_MESSAGE,
   type ProbedOpenCode,
 } from "./versionProbe.ts";
-import { ServiceUnavailableError } from "@opencode/protocol/errors";
+import * as Predicate from "effect/Predicate";
 
 const OPENCODE_PRESENTATION = {
   displayName: "OpenCode",
-  showInteractionModeToggle: false,
 } as const;
 
 class OpenCodeProbeError extends Schema.TaggedError<OpenCodeProbeError>()("OpenCodeProbeError", {
@@ -408,11 +407,12 @@ const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) =>
 // A cold OpenCode 2.2.5 503s model reads for about a minute while its location plugins activate.
 const PLUGIN_ACTIVATION_DEADLINE = "2 minutes";
 
-const isServiceUnavailable = Schema.is(ServiceUnavailableError);
 const isActivatingPlugins = (error: unknown): boolean =>
   OpenCodeRuntime.isOpenCodeRuntimeError(error)
     ? isActivatingPlugins(error.cause)
-    : isServiceUnavailable(error) && error.service === "plugin";
+    : Predicate.isObject(error) &&
+      error._tag === "ServiceUnavailableError" &&
+      error.service === "plugin";
 
 /** A cold server can list a partial catalog; two agreeing reads reduce that startup race. */
 const settleOpenCode2Catalog = <E>(
@@ -720,7 +720,8 @@ export function openCode2SkillsToServerProviderSkills(
       const description = trimOptional(skill.description);
       return {
         name: skill.id,
-        path: skill.path,
+        // Built-ins report a virtual `/builtin/<id>.md`; name them like OpenCode 1 so clients know no file exists.
+        path: skill.path === `/builtin/${skill.id}.md` ? `skill://${skill.id}` : skill.path,
         enabled: true,
         ...(skill.name === skill.id ? {} : { displayName: skill.name }),
         ...(description ? { description, shortDescription: description } : {}),
@@ -747,7 +748,6 @@ export function openCode2CommandsToServerProviderSlashCommands(
 // OpenCode has no reviewer; Auto asks like Supervised.
 const OPENCODE_2_PRESENTATION = {
   ...OPENCODE_PRESENTATION,
-  showInteractionModeToggle: true,
   supportedRuntimeModes: ["approval-required", "auto-accept-edits", "auto", "full-access"],
 } as const;
 

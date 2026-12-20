@@ -11,6 +11,7 @@ import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
   createNewThreadHandler,
+  readNewThreadEnvironmentScope,
   readRouteThreadContext,
   startNewThread,
 } from "../hooks/useHandleNewThread";
@@ -22,7 +23,9 @@ import { buildSidebarProjectSnapshots, resolveSidebarScope } from "../sidebarPro
 import { readProjects } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { environmentProjects } from "../state/projects";
 import { readEnvironmentScope } from "../state/session";
+import { allEnvironmentProjectSnapshotsReadyAtom, knownEnvironmentsAtom } from "../state/shell";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -108,34 +111,48 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
       : false;
   };
-  const readScopedProjectGroups = () => {
+  const readNewThreadOptions = (local = false) => {
     const settings = selectProjectGroupingSettings(getClientSettings());
-    const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId } = useUiStateStore.getState();
-    const { groups } = resolveSidebarScope({
-      groups: buildSidebarProjectSnapshots(
-        {
-          projects: readProjects(),
-          groupScratchProjects: true,
-          settings,
-          primaryEnvironmentId: primaryEnvironmentId(),
-          resolveEnvironmentLabel: () => null,
-        },
-        m,
-      ),
-      keys: sidebarProjectScopeKeys,
+    const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds } =
+      useUiStateStore.getState();
+    if (local && sidebarExcludedEnvironmentIds.length === 0 && sidebarEnvironmentScopeId === null)
+      return undefined;
+    const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
+    const projectGroups = buildSidebarProjectSnapshots(
+      {
+        projects: readProjects(),
+        excludedEnvironmentIds,
+        groupScratchProjects: true,
+        settings,
+        primaryEnvironmentId: primaryEnvironmentId(),
+        resolveEnvironmentLabel: () => null,
+      },
+      m,
+    );
+    const scope = resolveSidebarScope({
+      groups: projectGroups,
+      keys: local ? [] : sidebarProjectScopeKeys,
       environmentId: sidebarEnvironmentScopeId,
+      environments: appAtomRegistry.get(knownEnvironmentsAtom),
+      canClearMissingScope:
+        sidebarEnvironmentScopeId !== null &&
+        appAtomRegistry.get(allEnvironmentProjectSnapshotsReadyAtom) &&
+        appAtomRegistry.get(environmentProjects.projectConfigsReadyAtom),
       settings,
     });
-    return groups;
+    return { scope: { ...scope, excludedEnvironmentIds }, projectGroups };
   };
 
   const commands: CommandHandlers = {
-    "chat.new": () => void startNewThread(router, handleNewThread, readScopedProjectGroups()),
-    "chat.newLocal": () => void startNewThread(router, handleNewThread),
+    "chat.new": () => void startNewThread(router, handleNewThread, readNewThreadOptions()),
+    "chat.newLocal": () => void startNewThread(router, handleNewThread, readNewThreadOptions(true)),
     "chat.newWithoutProject": () => {
       const { activeThread, activeDraftThread } = readRouteThreadContext(router);
+      const { sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds } =
+        useUiStateStore.getState();
       const environmentId = scratch.scratchEnvironmentId(
-        activeThread?.environmentId ?? activeDraftThread?.environmentId ?? primaryEnvironmentId(),
+        activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null,
+        readNewThreadEnvironmentScope(sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds),
       );
       if (environmentId === null) return false;
       void scratch.startScratchThread(environmentId);

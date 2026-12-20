@@ -276,21 +276,18 @@ export function BackgroundTaskOutputPopover({ handle }: { handle: BackgroundTask
                 )}
               </span>
             </div>
-            {payload.command !== undefined ? (
-              <div className="mb-2 max-h-32 overflow-y-auto rounded-md border border-border bg-muted/20 p-2 font-mono text-(length:--font-size-code,var(--text-2xs)) whitespace-pre-wrap break-words select-text">
-                <ShellCommandBlock command={payload.command} />
+            <ShellCommandBlock command={payload.command}>
+              {/* Fixed, so the popover keeps its place while output streams in. */}
+              <div className="h-80 leading-relaxed [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
+                <CommandOutputPanel
+                  output={orchestrationEnvironment.v2.backgroundTaskOutput({
+                    environmentId: payload.environmentId,
+                    input: { threadId: payload.threadId, taskId: payload.taskId },
+                  })}
+                  waitingLabel={gt`No output yet.`}
+                />
               </div>
-            ) : null}
-            {/* Fixed, so the popover keeps its place while output streams in. */}
-            <div className="h-80 font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed whitespace-pre-wrap break-words select-text [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
-              <CommandOutputPanel
-                output={orchestrationEnvironment.v2.backgroundTaskOutput({
-                  environmentId: payload.environmentId,
-                  input: { threadId: payload.threadId, taskId: payload.taskId },
-                })}
-                waitingLabel={gt`No output yet.`}
-              />
-            </div>
+            </ShellCommandBlock>
           </PopoverPopup>
         )
       }

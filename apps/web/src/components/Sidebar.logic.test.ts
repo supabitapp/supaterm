@@ -8,7 +8,6 @@ import {
   filterSidebarV2VisibleThreads,
   formatWorkingDurationLabel,
   orderSidebarRows,
-  resolveScopedNewThreadProjectRef,
   getFallbackThreadIdAfterDelete,
   hasUnseenCompletion,
   pinOrderKeyBetween,
@@ -26,6 +25,7 @@ import {
   sidebarMarkerId,
   planSidebarGroupMove,
   planSidebarThreadDrop,
+  applySidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
   shouldNavigateAfterThreadPark,
@@ -37,7 +37,11 @@ import {
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
-import { sortPinnedThreadsByOrderKey } from "@supaterm/client-runtime/state/thread-sort";
+import {
+  activeThreadSortKey,
+  sortActiveThreadsByOrderKey,
+  sortPinnedThreadsByOrderKey,
+} from "@supaterm/client-runtime/state/thread-sort";
 import {
   adjacentGroupMembers,
   placePinnedGroups,
@@ -137,10 +141,8 @@ describe("resolveSidebarRowStatus", () => {
     updatedAt: "2026-03-09T10:05:00.000Z",
   };
   const failed = {
-    hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
-    interactionMode: "default" as const,
     runtime: failedRuntime,
     latestRun: { ...makeLatestRun(), status: "failed" as const },
   };
@@ -402,8 +404,6 @@ describe("resolveThreadStatusPill", () => {
   it("shows failed, not completed, when the unseen run failed", () => {
     const failed = {
       ...baseThread,
-      interactionMode: "default" as const,
-      hasActionableProposedPlan: false,
       latestRun: { ...makeLatestRun(), status: "failed" as const },
       lastVisitedAt: "2026-03-09T10:04:00.000Z",
       runtime: {
@@ -705,8 +705,6 @@ describe("Working shelf", () => {
     awaited: true as const,
   };
   const idle = {
-    interactionMode: "default" as const,
-    hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
     latestRun: makeLatestRun(),
@@ -1296,40 +1294,6 @@ describe("resolveSidebarRouteReveal", () => {
   });
 });
 
-describe("resolveScopedNewThreadProjectRef", () => {
-  const local = { environmentId: "env-local", projectId: "api" };
-  const remote = { environmentId: "env-remote", projectId: "api-remote" };
-  const api = { environmentId: "env-local", id: "api", memberProjectRefs: [local, remote] };
-  const viewedWeb = { environmentId: "env-local", projectId: "web" };
-
-  it("starts in the one scoped project even while another project's thread is open", () => {
-    expect(
-      resolveScopedNewThreadProjectRef({
-        shiftKey: false,
-        scopedProjectGroups: [api],
-        viewed: viewedWeb,
-      }),
-    ).toBe(local);
-    expect(
-      resolveScopedNewThreadProjectRef({
-        shiftKey: false,
-        scopedProjectGroups: [api],
-        viewed: null,
-      }),
-    ).toBe(local);
-  });
-
-  it("keeps the viewed thread's environment when that thread is in the scoped project", () => {
-    expect(
-      resolveScopedNewThreadProjectRef({
-        shiftKey: false,
-        scopedProjectGroups: [api],
-        viewed: { environmentId: "env-remote", projectId: "api-remote" },
-      }),
-    ).toBe(remote);
-  });
-});
-
 describe("orderSidebarRows", () => {
   it("places draft rows after the pinned threads, as the sidebar lists them", () => {
     const sectionByThreadKey = new Map([
@@ -1417,5 +1381,45 @@ describe("filterSidebarV2VisibleThreads", () => {
         (entry) => entry.id,
       ),
     ).toEqual(["thread-left"]);
+  });
+});
+
+describe("applySidebarThreadDrop", () => {
+  it("marking a group origin done after it was dragged below another group keeps the group below it", () => {
+    const groupA = { id: "a", name: "A" };
+    const groupB = { id: "b", name: "B" };
+    const lifecycle = {
+      pinnedAt: null,
+      pinOrderKey: null,
+      activeOrderKey: null,
+      snoozedAt: null,
+      snoozedUntil: null,
+      doneAt: null,
+      doneOverride: null,
+      reopenedAt: null,
+    };
+    const b1 = { ...lifecycle, id: "b1", createdAt: "2026-06-02T09:00:00.000Z", group: groupB };
+    // Reopened after B formed, then its heading was dragged below B.
+    const a1 = {
+      ...lifecycle,
+      id: "a1",
+      createdAt: "2026-06-01T09:00:00.000Z",
+      doneOverride: "active" as const,
+      reopenedAt: "2026-06-03T09:00:00.000Z",
+      activeOrderKey: pinOrderKeyBetween(activeThreadSortKey(b1), null)!,
+      activeOrderAt: "2026-06-04T09:00:00.000Z",
+      group: groupA,
+    };
+    const a2 = { ...lifecycle, id: "a2", createdAt: "2026-06-05T09:00:00.000Z", group: groupA };
+    expect(sortActiveThreadsByOrderKey([a1, b1, a2]).map((thread) => thread.id)).toEqual([
+      "b1",
+      "a1",
+      "a2",
+    ]);
+
+    const done = applySidebarThreadDrop(a1, "done", "2026-06-06T09:00:00.000Z");
+    expect(
+      sortActiveThreadsByOrderKey([b1, a2], undefined, [done, b1, a2]).map((thread) => thread.id),
+    ).toEqual(["b1", "a2"]);
   });
 });

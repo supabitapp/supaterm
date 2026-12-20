@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import {
   isSecretReference,
   type EnvironmentId,
@@ -8,14 +8,16 @@ import {
 } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { XIcon } from "@supaterm/icons";
+import { CheckIcon, TriangleAlertIcon, XIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 
+import { cn } from "../../lib/utils";
 import { deviceSimlockIdentityCheck } from "../../state/device";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { formatEnvironmentQueryError } from "../../state/query";
 
-import { Button } from "../ui/button";
+import { CommandBlock } from "../CommandBlock";
+import { Button, InlineButton } from "../ui/button";
 import {
   Dialog,
   DialogDescription,
@@ -84,6 +86,7 @@ export function SimlockDeviceHostEditor(props: {
         ? gt`Enter a valid secret reference.`
         : null;
   const several = props.environments.length > 1;
+  const tokensLabelId = useId();
 
   const limit = (
     field: "maxLeases" | "maxLeaseMinutes",
@@ -92,7 +95,12 @@ export function SimlockDeviceHostEditor(props: {
     max: number,
   ) => (
     <label className="block space-y-1.5">
-      <span>{label}</span>
+      <span className="flex items-baseline justify-between gap-2">
+        {label}{" "}
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {min}–{max}
+        </span>
+      </span>
       <Input
         type="number"
         min={min}
@@ -163,16 +171,23 @@ export function SimlockDeviceHostEditor(props: {
                 }}
               />
             </label>
-            <div className="space-y-3">
+            <div
+              className="space-y-3"
+              role={several ? "group" : undefined}
+              aria-labelledby={several ? tokensLabelId : undefined}
+            >
+              {several ? (
+                <p id={tokensLabelId} className="text-sm">
+                  <T>Agent tokens</T>
+                </p>
+              ) : null}
               {props.environments.map((environment) => (
                 <SimlockTokenField
                   key={`${environment.environmentId}:${origin}`}
                   environmentId={environment.environmentId}
+                  environmentLabel={several ? environment.label : null}
                   hostId={props.isNew ? null : props.host.id}
                   gatewayUrl={origin}
-                  label={
-                    several ? gt`Agent token · ${{ label: environment.label }}` : gt`Agent token`
-                  }
                   {...simlockTokenForGateway(
                     environment,
                     next.id,
@@ -193,35 +208,41 @@ export function SimlockDeviceHostEditor(props: {
                   }
                 />
               ))}
+              <div className="space-y-2 text-xs text-muted-foreground">
+                <p>
+                  {several ? (
+                    <T>
+                      Create one per environment with this command, or leave it blank to add it
+                      later.
+                    </T>
+                  ) : (
+                    <T>Create one with this command, or leave it blank to add it later.</T>
+                  )}
+                </p>
+                <CommandBlock
+                  wrap
+                  className="text-xs text-foreground"
+                  command="simlock --gateway token create --role agent"
+                />
+                <p>
+                  <T>
+                    A blank token uses the machine's <code>AGENT_DEVICE_DAEMON_AUTH_TOKEN</code>{" "}
+                    when its <code>AGENT_DEVICE_DAEMON_BASE_URL</code> is this gateway.
+                  </T>
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {limit("maxLeases", gt`Devices at once`, 1, 20)}
+                {limit("maxLeaseMinutes", gt`Lease minutes`, 5, 240)}
+              </div>
               <p className="text-xs text-muted-foreground">
-                {several ? (
-                  <T>
-                    Leases, drives, and streams devices. Create one per environment with{" "}
-                    <code>simlock --gateway token create --role agent</code>, or leave it blank to
-                    add it later. A blank token uses the machine's{" "}
-                    <code>AGENT_DEVICE_DAEMON_AUTH_TOKEN</code> when its{" "}
-                    <code>AGENT_DEVICE_DAEMON_BASE_URL</code> is this gateway.
-                  </T>
-                ) : (
-                  <T>
-                    Leases, drives, and streams devices. Create one with{" "}
-                    <code>simlock --gateway token create --role agent</code>, or leave it blank to
-                    add it later. A blank token uses the machine's{" "}
-                    <code>AGENT_DEVICE_DAEMON_AUTH_TOKEN</code> when its{" "}
-                    <code>AGENT_DEVICE_DAEMON_BASE_URL</code> is this gateway.
-                  </T>
-                )}
+                {props.isNew
+                  ? gt`A lease ends after the lease minutes even while in use.`
+                  : gt`A lease ends after the lease minutes even while in use. Saving restarts this host, which releases its devices.`}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              {limit("maxLeases", gt`Devices at once`, 1, 20)}
-              {limit("maxLeaseMinutes", gt`Lease minutes`, 5, 240)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {props.isNew
-                ? gt`A lease ends after the lease minutes even while in use.`
-                : gt`A lease ends after the lease minutes even while in use. Saving restarts this host, which releases its devices.`}
-            </p>
             {problem === null || !gatewayUrl ? null : (
               <p className="text-xs text-destructive" role="alert">
                 {problem}
@@ -244,9 +265,9 @@ export function SimlockDeviceHostEditor(props: {
 
 function SimlockTokenField(props: {
   environmentId: EnvironmentId;
+  environmentLabel: string | null;
   hostId: string | null;
   gatewayUrl: string | null;
-  label: ReactNode;
   token: SimlockTokenEntry;
   saved: SettingsSecretValue;
   busy: boolean;
@@ -259,6 +280,10 @@ function SimlockTokenField(props: {
   const sources = useSecretSources(props.environmentId);
   const [inputKey, setInputKey] = useState(0);
   const [checking, setChecking] = useState(props.token.kind === "saved");
+  const name =
+    props.environmentLabel === null
+      ? gt`Agent token`
+      : gt`Agent token · ${{ label: props.environmentLabel }}`;
   const savedLiteral = typeof props.saved === "string" && props.saved !== "";
   const entered =
     props.token.kind !== "new"
@@ -293,35 +318,43 @@ function SimlockTokenField(props: {
         });
   const check = useAtomValue(identityAtom);
   const refresh = useAtomRefresh(identityAtom);
-  const identity = AsyncResult.isSuccess(check) ? check.value : null;
-  const status =
-    !checking || props.gatewayUrl === null ? null : check._tag === "Initial" || check.waiting ? (
-      <span className="text-muted-foreground">
-        <T>Checking…</T>
-      </span>
-    ) : identity ? (
-      <span className="text-muted-foreground">
-        {identity.tokenSource === "env"
-          ? gt`Using this machine's agent-device token (${{ signedInAs: identity.signedInAs }}).`
-          : gt`Accepted as ${{ signedInAs: identity.signedInAs }}.`}
-      </span>
-    ) : AsyncResult.isFailure(check) ? (
-      <span
-        className={props.token.kind === "cleared" ? "text-muted-foreground" : "text-destructive"}
-      >
-        {formatEnvironmentQueryError(check.cause, m)}
-      </span>
-    ) : null;
+  const result =
+    !checking || props.gatewayUrl === null
+      ? null
+      : check._tag === "Initial" || check.waiting
+        ? { tone: "text-muted-foreground", icon: <Spinner size="xs" />, text: <T>Checking…</T> }
+        : check._tag === "Success"
+          ? {
+              tone: "text-muted-foreground",
+              icon: <CheckIcon className="size-3 text-success-foreground" />,
+              text:
+                check.value.tokenSource === "env"
+                  ? gt`Using this machine's agent-device token (${{ signedInAs: check.value.signedInAs }}).`
+                  : gt`Accepted as ${{ signedInAs: check.value.signedInAs }}.`,
+            }
+          : {
+              ...(props.token.kind === "cleared"
+                ? { tone: "text-muted-foreground", icon: null }
+                : { tone: "text-destructive", icon: <TriangleAlertIcon className="size-3" /> }),
+              text: formatEnvironmentQueryError(check.cause, m),
+            };
   return (
-    <div className="space-y-1.5 text-sm">
-      <label htmlFor={id} className="block">
-        {props.label}
+    <div className="space-y-1.5">
+      <label
+        htmlFor={id}
+        className={
+          props.environmentLabel === null
+            ? "block text-sm"
+            : "block text-xs text-muted-foreground wrap-anywhere"
+        }
+      >
+        {props.environmentLabel ?? name}
       </label>
       <div className="flex items-center gap-2">
         <SecretSourceInput
           key={inputKey}
           id={id}
-          aria-label={gt`Agent token`}
+          aria-label={name}
           environmentId={props.environmentId}
           className="min-w-0 flex-1"
           configured={props.token.kind === "saved" && typeof props.saved === "string"}
@@ -355,17 +388,31 @@ function SimlockTokenField(props: {
             <XIcon className="size-3.5" />
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
+      </div>
+      <div className="flex items-start justify-between gap-3 text-xs pointer-coarse:items-center">
+        <p role="status" className={cn("flex min-w-0 items-start gap-1.5", result?.tone)}>
+          {result?.icon ? (
+            <span aria-hidden className="flex h-4 shrink-0 items-center">
+              {result.icon}
+            </span>
+          ) : null}
+          {result ? (
+            <span className="min-w-0 wrap-anywhere">
+              {props.environmentLabel === null ? null : (
+                <span className="sr-only">{props.environmentLabel}: </span>
+              )}
+              {result.text}
+            </span>
+          ) : null}
+        </p>
+        <InlineButton
+          touchTarget="padded"
           disabled={props.busy || !props.gatewayUrl || (checking && check.waiting)}
           onClick={() => (checking ? refresh() : setChecking(true))}
         >
           <T>Test connection</T>
-        </Button>
+        </InlineButton>
       </div>
-      {status ? <p className="text-xs">{status}</p> : null}
     </div>
   );
 }

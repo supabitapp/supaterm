@@ -26,12 +26,7 @@ import { useThreadFind } from "./useThreadFind";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { ThreadFindPositionReader } from "./threadFind";
-import {
-  attachThreadFindTimeline,
-  closeThreadFind,
-  openThreadFind,
-  useThreadFindStore,
-} from "./threadFindStore";
+import { attachThreadFindTimeline, openThreadFind, useThreadFindStore } from "./threadFindStore";
 
 const queries = vi.hoisted(() => ({
   results: new Map<string, OrchestrationV2SearchThreadResult>(),
@@ -149,8 +144,8 @@ describe("V2 find state", () => {
     const navigationId = find.timelineProps.findNavigationId;
     const requests = vi.mocked(orchestrationEnvironment.threadFindProgressive).mock.calls.length;
     await act(async () => {
-      find.barProps.onNext();
-      find.barProps.onPrevious();
+      find.barProps.onStep(1);
+      find.barProps.onStep(-1);
     });
     expect(orchestrationEnvironment.threadFindProgressive).toHaveBeenCalledTimes(requests);
     queries.results.set(a, { ...partial, complete: true, totalMatches: 123, activeIndex: 42 });
@@ -163,7 +158,7 @@ describe("V2 find state", () => {
     expect(orchestrationEnvironment.threadFind).not.toHaveBeenCalled();
     queries.pending = false;
     await screen.rerender(<Probe environmentId={a} progressive />);
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(orchestrationEnvironment.threadFindProgressive).toHaveBeenCalledTimes(requests + 1);
   });
 
@@ -261,20 +256,20 @@ describe("V2 find state", () => {
     await act(async () => find.barProps.onQueryChange("COD4"));
     const requests = vi.mocked(orchestrationEnvironment.threadFind).mock.calls.length;
     await act(async () => {
-      find.barProps.onNext();
-      find.barProps.onNext();
+      find.barProps.onStep(1);
+      find.barProps.onStep(1);
     });
     expect(find.barProps.activeIndex).toBe(2);
     expect(find.timelineProps.activeFindMatch).toEqual({ entryId: "first", runId, occurrence: 2 });
     expect(find.timelineProps.findNavigationId).toBe(3);
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(find.timelineProps.activeFindMatch).toEqual({ entryId: "second", runId, occurrence: 0 });
     await act(async () => {
-      find.barProps.onNext();
-      find.barProps.onNext();
+      find.barProps.onStep(1);
+      find.barProps.onStep(1);
     });
     expect(find.barProps.activeIndex).toBe(0);
-    await act(async () => find.barProps.onPrevious());
+    await act(async () => find.barProps.onStep(-1));
     expect(find.barProps.activeIndex).toBe(4);
     expect(find.timelineProps.activeFindMatch).toEqual({ entryId: "second", runId, occurrence: 1 });
     expect(orchestrationEnvironment.threadFind).toHaveBeenCalledTimes(requests);
@@ -293,7 +288,7 @@ describe("V2 find state", () => {
     await act(async () => openFind());
     await act(async () => find.barProps.onQueryChange("COD4"));
     const requests = vi.mocked(orchestrationEnvironment.threadFind).mock.calls.length;
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     queries.results.set(a, {
       ...initial,
       snapshotSequence: 10,
@@ -306,7 +301,7 @@ describe("V2 find state", () => {
     expect(find.barProps.activeIndex).toBe(2);
     expect(find.barProps.matchCount).toBe(11);
     expect(find.timelineProps.findNavigationId).toBe(2);
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(find.timelineProps.activeFindMatch?.occurrence).toBe(2);
     expect(find.barProps.activeIndex).toBe(3);
     expect(orchestrationEnvironment.threadFind).toHaveBeenCalledTimes(requests);
@@ -323,13 +318,13 @@ describe("V2 find state", () => {
     await using screen = await render(<Probe environmentId={a} />);
     await act(async () => openFind());
     await act(async () => find.barProps.onQueryChange("COD4"));
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(find.timelineProps.activeFindMatch?.occurrence).toBe(1);
     queries.pending = true;
     queries.results.delete(a);
     await act(async () => {
-      find.barProps.onNext();
-      find.barProps.onNext();
+      find.barProps.onStep(1);
+      find.barProps.onStep(1);
     });
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
@@ -366,7 +361,7 @@ describe("V2 find state", () => {
     await using screen = await render(<Probe environmentId={a} />);
     await act(async () => openFind());
     await act(async () => find.barProps.onQueryChange("COD4"));
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(find.timelineProps.activeFindMatch?.entryId).toBe("second");
     threadDetail.content = { runs: [], visibleTurnItems: [] };
     await screen.rerender(<Probe environmentId={a} />);
@@ -397,7 +392,7 @@ describe("V2 find state", () => {
     expect(find.barProps.activeIndex).toBe(2);
     expect(find.timelineProps.activeFindMatch?.entryId).toBe("second");
     expect(find.timelineProps.findNavigationId).toBe(2);
-    await act(async () => find.barProps.onPrevious());
+    await act(async () => find.barProps.onStep(-1));
     expect(find.timelineProps.activeFindMatch?.entryId).toBe("inserted");
   });
 
@@ -413,7 +408,7 @@ describe("V2 find state", () => {
     await act(async () => find.barProps.onQueryChange("COD4"));
     threadDetail.content = { runs: [], visibleTurnItems: [] };
     await screen.rerender(<Probe environmentId={a} />);
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
       input: {
@@ -449,7 +444,7 @@ describe("V2 find state", () => {
     });
     expect(find.barProps.activeIndex).toBe(4);
     queries.results.set(a, messageResult(5));
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
       input: {
@@ -463,7 +458,7 @@ describe("V2 find state", () => {
     });
     expect(find.timelineProps.activeFindMatch?.entryId).toBe("message:7");
     queries.results.set(a, messageResult(4));
-    await act(async () => find.barProps.onPrevious());
+    await act(async () => find.barProps.onStep(-1));
     expect(find.barProps.activeIndex).toBe(4);
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
@@ -486,8 +481,8 @@ describe("V2 find state", () => {
     await act(async () => find.barProps.onQueryChange("COD4"));
     queries.pending = true;
     queries.results.delete(a);
-    await act(async () => find.barProps.onNext());
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
+    await act(async () => find.barProps.onStep(1));
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
       input: {
@@ -538,7 +533,7 @@ describe("V2 find state", () => {
     expect(find.timelineProps.activeFindMatch?.entryId).toBe("message:6");
     expect(find.timelineProps.findNavigationId).toBe(1);
     expect(find.barProps.status).toBeNull();
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
       input: {
@@ -561,7 +556,7 @@ describe("V2 find state", () => {
     await act(async () => find.barProps.onQueryChange("COD4"));
     queries.pending = true;
     queries.results.delete(a);
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     threadDetail.content = { visibleTurnItems: [], runs: [] };
     await screen.rerender(<Probe environmentId={a} />);
     await act(async () => vi.advanceTimersByTime(300));
@@ -594,7 +589,7 @@ describe("V2 find state", () => {
     await act(async () => find.barProps.onQueryChange("COD4"));
     queries.pending = true;
     queries.results.delete(a);
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(find.timelineProps.activeFindMatch?.entryId).toBe("message:2");
     expect(find.timelineProps.findNavigationId).toBe(1);
     expect(find.barProps.status).toBeNull();
@@ -617,7 +612,7 @@ describe("V2 find state", () => {
       occurrence: 1,
     });
     await act(async () => find.barProps.onQueryChange("COD4"));
-    await act(async () => find.barProps.onNext());
+    await act(async () => find.barProps.onStep(1));
     expect(orchestrationEnvironment.threadFind).toHaveBeenLastCalledWith({
       environmentId: a,
       input: {
@@ -680,33 +675,6 @@ describe("V2 find state", () => {
     await screen.rerender(<Probe environmentId={a} />);
     expect(find.barProps.open).toBe(true);
     expect(find.barProps.query).toBe("needle");
-  });
-
-  it("preserves plan item ID and run ownership for navigation", async () => {
-    setup();
-    queries.results.set(a, {
-      snapshotSequence: 9,
-      totalMatches: 1,
-      activeIndex: 0,
-      match: { entryId: "plan-item", runId, occurrence: 0 },
-    });
-    await using _screen = await render(<Probe environmentId={a} />);
-    await act(async () => {
-      openFind();
-    });
-    await act(async () => {
-      find.barProps.onQueryChange("needle");
-    });
-    expect(find.timelineProps.activeFindMatch).toEqual({
-      entryId: "plan-item",
-      runId,
-      occurrence: 0,
-    });
-    await act(async () => {
-      closeThreadFind(shownThreadKey);
-    });
-    expect(find.timelineProps.activeFindMatch).toBeNull();
-    expect(find.timelineProps.findQuery).toBe("");
   });
 
   it("drops results on environment changes even when the thread IDs are identical", async () => {

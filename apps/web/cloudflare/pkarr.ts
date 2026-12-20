@@ -1,4 +1,4 @@
-// The lookup server for pairing words: a pkarr relay (https://pkarr.org) that keeps
+// The lookup server for pairing words and hosts' home relays: a pkarr relay (https://pkarr.org) that keeps
 // each record in its own Durable Object, so "only a newer record replaces it" holds.
 
 const RECORD_TTL_MS = 60 * 60 * 1000;

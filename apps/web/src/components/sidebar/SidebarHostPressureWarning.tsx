@@ -1,10 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
+  hostReportsMoveBlockers,
+  threadCanMoveNow,
+} from "@supaterm/client-runtime/state/peerLinks";
+import {
   canHideHostPressureUntilClear,
   type HostPressureHide,
   HostPressureDismissals,
   hideHostPressure,
+  hostPressureExplanation,
+  hostPressureSummary,
+  hostPressureTitle,
   macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@supaterm/client-runtime/host-pressure-dismissals";
@@ -26,10 +33,11 @@ import { useNowMinuteMs } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
 import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
+import { canMoveThreadsAtom, openThreadHandoffDialog } from "../../state/threadHandoff";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { Button, InlineButton } from "../ui/button";
-import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 
@@ -44,7 +52,7 @@ type Strained = {
 const DISMISSALS_KEY = "supaterm:host-pressure-dismissals";
 
 export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
-  const gt = useGT();
+  const m = useMessages();
   const dismissLabelId = useId();
   const configs = useServerConfigs();
   const pressures = useAtomValue(environmentHostPressureAtom);
@@ -63,8 +71,10 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const only = strained.length === 1 ? strained[0]! : null;
   if (strained.length === 0) return null;
   // One icon in the footer utility row, so warnings never shift the thread list above.
-  const fullTitle =
-    only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);
+  const fullTitle = m(
+    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
+  );
+  // The click time, not the minute tick, so an hour is a full hour.
   const hide = (choice: HostPressureHide) =>
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
@@ -140,82 +150,25 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   );
 });
 
-const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
-const titleGroups = (kinds: ReadonlyArray<HostPressureKind>) => [...new Set(kinds.map(titleGroup))];
-
-function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
-  const count = strained.length;
-  const groups = new Set(strained.map((entry) => titleGroup(entry.kinds[0]!)));
-  if (groups.size > 1) return gt`${{ count }} machines need attention`;
-  switch ([...groups][0]!) {
-    case "memory":
-      return gt`${{ count }} machines are low on memory`;
-    case "disk":
-      return gt`${{ count }} machines are almost out of disk space`;
-    default:
-      return gt`${{ count }} machines are overloaded`;
-  }
-}
-
-function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
-  switch (kind) {
-    case "memory":
-      return name === null ? gt`Low on memory` : gt`${{ name }} is low on memory`;
-    case "disk":
-      return name === null
-        ? gt`Almost out of disk space`
-        : gt`${{ name }} is almost out of disk space`;
-    case "cpu":
-    case "io":
-      return name === null ? gt`Machine overloaded` : gt`${{ name }} is overloaded`;
-  }
-}
-
-function kindExplanation(
-  gt: GT,
-  kind: HostPressureKind,
-  pressure: HostPressure | null,
-): string | null {
-  switch (kind) {
-    case "memory":
-      return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
-    case "disk":
-      return pressure === null || pressure.diskFreeBytes === null
-        ? gt`Agents fail once the disk is full. Remove worktrees you no longer need.`
-        : gt`${{ free: formatBytes(pressure.diskFreeBytes) }} left where Supaterm keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
-    case "cpu":
-    case "io":
-      return null;
-  }
-}
-
 function KindExplanations(props: {
   readonly kinds: ReadonlyArray<HostPressureKind>;
   readonly pressure: HostPressure | null;
   readonly machineName: string | null;
 }) {
-  const gt = useGT();
   const m = useMessages();
-  return titleGroups(props.kinds).map((kind, index) => {
-    const explanation =
-      kind === "memory" && props.pressure?.macOSMemory
-        ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
-        : kindExplanation(gt, kind, props.pressure);
-    return (
-      <div key={kind} className={index === 0 ? undefined : "mt-3"}>
-        <PopoverTitle>
-          <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
-        </PopoverTitle>
-        {explanation === null ? null : (
-          <p className="mt-1 max-w-64 text-2xs text-muted-foreground">{explanation}</p>
-        )}
-      </div>
-    );
-  });
+  return props.kinds.map((kind, index) => (
+    <div key={kind} className={index === 0 ? undefined : "mt-3"}>
+      <PopoverTitle>
+        <span className="wrap-anywhere">{m(hostPressureTitle(kind, props.machineName))}</span>
+      </PopoverTitle>
+      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+        {m(hostPressureExplanation(kind, props.pressure, formatBytes))}
+      </p>
+    </div>
+  ));
 }
 
 function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) {
-  const gt = useGT();
   const m = useMessages();
   const kinds = HOST_PRESSURE_KINDS.filter((kind) =>
     props.strained.some((entry) => entry.kinds.includes(kind)),
@@ -226,9 +179,9 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
       {props.strained.map((entry) => (
         <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
           <p className="truncate text-xs font-medium">{entry.label}</p>
-          {titleGroups(kinds).length > 1 ? (
+          {kinds.length > 1 ? (
             <p className="mt-0.5 text-2xs text-muted-foreground">
-              {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
+              {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
             </p>
           ) : null}
           {entry.kinds.includes("memory") && entry.pressure.macOSMemory ? (
@@ -290,6 +243,12 @@ function HostPressureAgentRow(props: {
   const threadRef = threadId === null ? null : scopeThreadRef(props.environmentId, threadId);
   const thread = useQuietThreadShell(threadRef);
   const forceStop = useForceStopThread(props.environmentId);
+  const reportsBlockers = hostReportsMoveBlockers(useServerConfigs().get(props.environmentId));
+  const canMove =
+    useAtomValue(canMoveThreadsAtom(props.environmentId)) &&
+    reportsBlockers &&
+    thread !== null &&
+    threadCanMoveNow(thread);
   const name =
     thread?.title ??
     (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
@@ -314,6 +273,14 @@ function HostPressureAgentRow(props: {
       <span className="shrink-0 text-muted-foreground tabular-nums">
         {hostPressureAgentUsage(gt, props.agent, props.rankedBy)}
       </span>
+      {threadRef !== null && canMove ? (
+        <PopoverClose
+          render={<InlineButton tone="muted" />}
+          onClick={() => openThreadHandoffDialog(threadRef)}
+        >
+          <T>Move</T>
+        </PopoverClose>
+      ) : null}
       {threadId !== null && forceStop.canForceStop ? (
         <InlineButton
           tone="muted"

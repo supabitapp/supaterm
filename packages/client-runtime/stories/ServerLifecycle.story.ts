@@ -335,6 +335,18 @@ describe("Spec: Server Self-Update Recovery", () => {
 
         Server.pushUpdateReady(host, "0.0.30", { at: "2026-08-01T00:01:00.000Z" }),
         Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
+        Story.Host.setSilent(host, true),
+        Story.Host.dropSockets(host, { code: 1006 }),
+        Story.advance("45 minutes"),
+        Server.expectUpdateState(host, {
+          status: "running",
+          stage: "resuming",
+          updateId: "update-1",
+        }),
+        Story.Host.setSilent(host, false),
+        Story.Client.retryNow(host),
+        Story.Client.awaitConnected(host, { minGeneration: 3 }),
+        Story.settle(),
         Server.pushUpdateReady(host, "0.0.31", {
           at: "2026-08-01T00:05:00.000Z",
           updateOutcome: committedOutcome,
@@ -549,6 +561,66 @@ describe("Spec: Server Config Cache and Provider Catalog Digests", () => {
       );
     },
   );
+
+  it.effect("keeps a folder scan's personal skill names for sent messages across a restart", () => {
+    const host = Server.host("env-skill-mentions", {
+      serverConfig: { providers: [Server.provider("claudeAgent", "claudeAgent")] },
+    });
+    const skill = (name: string, scope: string, root = `/${scope}`) => ({
+      name,
+      path: `${root}/${name}/SKILL.md`,
+      scope,
+      enabled: true,
+    });
+    const retained = [{ instanceId: "claudeAgent", skills: ["land"] }];
+    const scan = (
+      instanceId: string,
+      cwd: string,
+      checkedAt: string,
+      skills: ReadonlyArray<ReturnType<typeof skill>>,
+      fallbackCwd?: string,
+    ) =>
+      refreshProviderSteps(
+        host,
+        { instanceId, cwd },
+        Server.provider(instanceId, instanceId, {
+          workspaceSnapshots: [
+            {
+              cwd,
+              ...(fallbackCwd === undefined ? {} : { fallbackCwd }),
+              checkedAt,
+              slashCommands: [],
+              skills,
+            },
+          ],
+        }),
+      );
+
+    return Story.make({ name: "provider-skill-mentions", hosts: [host] })(
+      Server.connect(host),
+      ...scan(
+        "claudeAgent",
+        "/repo",
+        "2026-04-10T00:02:00.000Z",
+        [
+          skill("land", "user"),
+          skill("deploy", "project"),
+          // A relative config directory: user scope, but the folder's own files.
+          skill("lint", "user", "/repo/.claude/skills"),
+          skill("ship", "user", "/main/.claude/skills"),
+        ],
+        "/main",
+      ),
+      Server.expectSkillMentions(host, retained),
+      // No folder has a scan after a restart, and Claude lists no skills outside one.
+      Server.restart(host),
+      Server.expectSkillMentions(host, retained),
+      // The server answers another folder from a scan it ran before `old` was renamed to `land`.
+      ...scan("claudeAgent", "/other", "2026-04-10T00:01:00.000Z", [skill("old", "user")]),
+      ...scan("codex", "/repo", "2026-04-10T00:03:00.000Z", [skill("review", "user")]),
+      Server.expectSkillMentions(host, [...retained, { instanceId: "codex", skills: ["review"] }]),
+    );
+  });
 });
 
 describe("Spec: Server Lifecycle Stream and Host Resources", () => {

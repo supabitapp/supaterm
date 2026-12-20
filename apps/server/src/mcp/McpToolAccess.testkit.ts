@@ -2,7 +2,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   ProjectId,
-  type ProviderInteractionMode,
   ProviderInstanceId,
   RunId,
   type RuntimeMode,
@@ -21,7 +20,6 @@ export const liveThreadShell = (
   id: ThreadId,
   modes: {
     readonly runtimeMode?: RuntimeMode;
-    readonly interactionMode?: ProviderInteractionMode;
     readonly activeRunId?: RunId | null;
     readonly sideChatOf?: ThreadId;
   } = {},
@@ -34,7 +32,6 @@ export const liveThreadShell = (
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
     runtimeMode: modes.runtimeMode ?? "full-access",
-    interactionMode: modes.interactionMode ?? "default",
     branch: null,
     worktreePath: null,
     createdBy: "user",
@@ -56,7 +53,6 @@ export const liveThreadShell = (
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     createdAt: EPOCH,
@@ -91,7 +87,6 @@ export const idleThreadProjection = (
     pendingRuntimeRequest: _pendingRuntimeRequest,
     latestVisibleMessage: _latestVisibleMessage,
     latestUserMessageAt: _latestUserMessageAt,
-    hasActionableProposedPlan: _hasActionableProposedPlan,
     itemCount: _itemCount,
     visibleItemCount: _visibleItemCount,
     lastVisitedAt,

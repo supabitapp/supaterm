@@ -1,4 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
+import { ProviderSessionId } from "@supaterm/contracts";
+import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
@@ -6,7 +8,7 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
   const story = Story.make({ name: "checkpoint-rollback" });
 
   it.effect(
-    "rolls back later completed runs, retires their plans and task lists, and keeps earlier plans active",
+    "rolls back later completed runs, retires their task lists, and keeps earlier task lists active",
     () => {
       const t1 = Thread.ref("rollback-plans");
       return story(
@@ -14,7 +16,6 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
         Story.emit(
           Provider.plan(t1, {
             id: "plan-kept-tasks",
-            kind: "todo_list",
             steps: [{ id: "step-1", text: "Kept step", status: "completed" }],
           }),
         ),
@@ -26,15 +27,7 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
         Story.emit(
           Provider.plan(t1, {
             id: "plan-discarded-tasks",
-            kind: "todo_list",
             steps: [{ id: "step-2", text: "Discarded step", status: "running" }],
-          }),
-        ),
-        Story.emit(
-          Provider.plan(t1, {
-            id: "plan-discarded-proposed",
-            kind: "proposed_plan",
-            markdown: "# Discarded plan",
           }),
         ),
         Story.emit(Provider.turnCompleted(t1)),
@@ -48,7 +41,6 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
           const byId = new Map<string, string>(p.plans.map((plan) => [plan.id, plan.status]));
           assert.equal(byId.get("plan-kept-tasks"), "active");
           assert.equal(byId.get("plan-discarded-tasks"), "superseded");
-          assert.equal(byId.get("plan-discarded-proposed"), "superseded");
         }),
       );
     },
@@ -77,6 +69,39 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
       Story.shell(t1, (shell) => {
         assert.isNull(shell.latestVisibleMessage);
         assert.deepEqual(shell.pendingBackgroundTasks ?? [], []);
+      }),
+    );
+  });
+
+  it.effect("resends an edited only message in a fresh session without an empty handoff", () => {
+    const t1 = Thread.ref("rollback-edit-only-message");
+    return Story.make({
+      name: "rollback-edit-only-message",
+      providers: { codex: { scriptResumeThread: true } },
+    })(
+      Story.runningTurn(t1, "one"),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.emit(Provider.streamEnded(t1)),
+
+      Story.when(Thread.rollback(t1, 0, { restoreFiles: false })),
+      Story.call(Provider.rollbackThread, { threadId: t1 }),
+      Story.succeed(Provider.rollbackThread),
+
+      Story.when(Thread.send(t1, "two")),
+      Story.call(Provider.resumeThread, { threadId: t1 }),
+      Story.fail(
+        Provider.resumeThread,
+        ({ driver, providerThreadId }) =>
+          new ProviderAdapter.ProviderAdapterResumeThreadError({
+            driver,
+            providerSessionId: ProviderSessionId.make("story-session"),
+            providerThreadId,
+          }),
+      ),
+      Story.turnStarts(t1, "two"),
+      Story.projection(t1, ({ contextHandoffs, turnItems }) => {
+        assert.isEmpty(contextHandoffs);
+        assert.isFalse(turnItems.some((item) => item.type === "handoff"));
       }),
     );
   });

@@ -71,16 +71,19 @@ function enrichedStyle(
     marginTop: 0,
     marginBottom: 8,
   };
-  const heading = (level: number) => {
+  const heading = (level: number, leading: number, marginBottom: number) => {
     const fontSize = style.headingFontSizes?.[level - 1] ?? style.fontSize * (1.6 - level * 0.1);
     return {
       ...body,
-      color: style.strongColor,
+      color: level > 4 ? style.mutedColor : style.strongColor,
       fontFamily: style.headingFontFamily,
       fontWeight: "bold",
       fontSize,
-      lineHeight: fontSize * 1.35,
+      lineHeight: fontSize * leading,
+      // No larger than the body's bottom margin: above it, the iOS renderer inserts a spacer
+      // after it records link ranges, which shifts every link in the heading by one character.
       marginTop: 8,
+      marginBottom,
     };
   };
   return {
@@ -94,12 +97,12 @@ function enrichedStyle(
       marginBottom: 12,
     },
     inlineMath: { color: style.color },
-    h1: heading(1),
-    h2: heading(2),
-    h3: heading(3),
-    h4: heading(4),
-    h5: heading(5),
-    h6: heading(6),
+    h1: heading(1, 1.25, 6),
+    h2: heading(2, 1.3, 6),
+    h3: heading(3, 1.35, 4),
+    h4: heading(4, 1.4, 4),
+    h5: heading(5, 1.4, 4),
+    h6: heading(6, 1.4, 4),
     strong: { color: style.strongColor, fontFamily: style.boldFontFamily, fontWeight: "bold" },
     link: { color: style.linkColor, underline: true },
     code: {
@@ -145,7 +148,6 @@ function enrichedStyle(
     },
     blockquote: {
       ...body,
-      color: style.mutedColor,
       backgroundColor: "transparent",
       borderColor: style.quoteMarkerColor,
       borderWidth: 2,
@@ -157,13 +159,14 @@ function enrichedStyle(
       markerColor: style.mutedColor,
       // The bullet is centred on the gap's edge and scales with the system text size; the gap must too.
       gapWidth: 12 * fontScale,
+      itemSpacing: 4,
     },
-    thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 8 },
+    thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 16 },
     table: {
       ...body,
       ...block,
-      headerTextColor: style.strongColor,
-      headerBackgroundColor: style.codeBlockBackgroundColor,
+      headerTextColor: style.mutedColor,
+      headerBackgroundColor: "transparent",
       rowEvenBackgroundColor: "transparent",
       rowOddBackgroundColor: "transparent",
       cellPaddingHorizontal: 10,

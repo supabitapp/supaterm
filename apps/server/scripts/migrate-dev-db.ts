@@ -21,6 +21,7 @@ import { Command, Flag } from "effect/cli";
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import { rebuildMessageSearch } from "../src/orchestration-v2/messageSearchIndex.ts";
 import { runMigrations } from "../src/persistence/Migrations.ts";
+import { retireProposedPlans } from "../src/persistence/retirePlanMode.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 
@@ -218,6 +219,12 @@ const CLEARED_TABLES: ReadonlyArray<string> = [
   "peer_environment_links",
 ];
 
+const TRIGGER_MAINTAINED_TABLES = new Set([
+  "orchestration_v2_projection_turn_item_ordinal_buckets",
+  "orchestration_v2_projection_turn_item_counts",
+  "orchestration_v2_projection_thread_item_counts",
+]);
+
 const PROVIDER_SESSIONS_TABLE = "orchestration_v2_projection_provider_sessions";
 
 // Done threads stay: they are most of real history, and the UI shows them. A fork stays listed
@@ -253,7 +260,12 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
     WHERE schema = 'main' AND type = 'table'
       AND name NOT LIKE 'sqlite_%' AND name <> 'effect_sql_migrations'`)
     .map((row) => row.name)
-    .filter((name) => sourceTables.has(name) && !CLEARED_TABLES.includes(name));
+    .filter(
+      (name) =>
+        sourceTables.has(name) &&
+        !CLEARED_TABLES.includes(name) &&
+        !TRIGGER_MAINTAINED_TABLES.has(name),
+    );
   const filtered = sourceTables.has("orchestration_v2_projection_threads");
 
   yield* sql.withTransaction(
@@ -295,6 +307,8 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
           SELECT name, seq FROM src.sqlite_sequence
           WHERE name IN (SELECT name FROM main.sqlite_master WHERE type = 'table')`;
       }
+      // Migrations ran on the empty schema, before an older source's plans arrived.
+      yield* retireProposedPlans;
     }),
   );
   yield* sql`DETACH DATABASE src`;

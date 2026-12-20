@@ -41,7 +41,6 @@ describe("Provider switch with imported history", () => {
           providerInstanceId: codexModel.instanceId,
           modelSelection: codexModel,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
           activeProviderThreadId: null,

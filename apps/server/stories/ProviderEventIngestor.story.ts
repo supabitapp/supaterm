@@ -57,7 +57,7 @@ describe("Spec: Provider Event Ingestion", () => {
   });
 
   it.effect(
-    "cancels live approvals and questions at turn end and keeps message questions open",
+    "closes untouched async questions at turn end and keeps drafts and ordinary messages",
     () => {
       const t1 = Thread.ref("questions-at-turn-end");
       return story(
@@ -74,6 +74,20 @@ describe("Spec: Provider Event Ingestion", () => {
         Story.emit(Provider.approvalRequest(t1, { id: "approval" })),
         Story.emit(Provider.userInputRequest(t1, { id: "q-live" })),
         Story.emit(Provider.userInputRequest(t1, { id: "q-message", responseMode: "message" })),
+        Story.emit(
+          Provider.userInputRequest(t1, {
+            id: "q-async",
+            responseMode: "message",
+            expiry: { questionExpiry: "turnEnd" },
+          }),
+        ),
+        Story.emit(
+          Provider.userInputRequest(t1, {
+            id: "q-draft",
+            responseMode: "message",
+            expiry: { questionExpiry: "turnEnd", autoDismissPaused: true },
+          }),
+        ),
         Story.emit(Provider.turnCompleted(t1)),
         Story.runs(t1, ["completed"]),
         Story.projection(t1, (p) => {
@@ -88,6 +102,8 @@ describe("Spec: Provider Event Ingestion", () => {
           );
           assert.equal(status("q-live"), "cancelled");
           assert.equal(status("q-message"), "pending");
+          assert.equal(status("q-async"), "cancelled");
+          assert.equal(status("q-draft"), "pending");
         }),
         Story.when(Thread.markDone(t1)),
         Story.call(Provider.unloadThread, { threadId: t1 }),
@@ -320,18 +336,23 @@ describe("Regressions: Provider Event Ingestion", () => {
     { name: "after the answer when read at the next prompt", atPromptStart: true },
   ])("keeps a late-read steer $name", ({ atPromptStart }) => {
     const t1 = Thread.ref(`late-steer-${atPromptStart ? "prompt-start" : "queued"}`);
+    const steerStory = Story.make({
+      name: "steer-receipt",
+      providers: { codex: { driver: "codex", reportsSteerAcceptance: true } },
+    });
     let queuedAt = -1;
     let answerAt = -1;
     const steerOf = (p: OrchestrationV2ThreadProjection) =>
       p.turnItems.find((item) => item.type === "user_message" && item.inputIntent === "steer");
     const answerOf = (p: OrchestrationV2ThreadProjection) =>
       p.turnItems.find((item) => item.id === "answer-before-steer");
-    return story(
+    return steerStory(
       Story.runningTurn(t1, "run the build"),
       Story.when(Thread.steer(t1, "Steer behind a command")),
       Story.call(Provider.steerTurn, { threadId: t1, text: "Steer behind a command" }),
+      Story.projection(t1, (p) => assert.equal(steerOf(p)?.status, "pending")),
       Story.succeed(Provider.steerTurn),
-      Story.emit(Provider.steerUpdated(t1, { status: "pending" })),
+      Story.emit(Provider.noWait(Provider.steerUpdated(t1, { status: "pending" }))),
       Story.projection(t1, (p) => {
         queuedAt = steerOf(p)?.ordinal ?? -1;
       }),

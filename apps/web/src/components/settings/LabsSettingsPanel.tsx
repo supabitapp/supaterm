@@ -25,85 +25,91 @@ export function LabsSettingsPanel() {
     );
   const showThreadGroups = supported("threadGroups");
   const showBackgroundCompaction = supported("backgroundCompaction");
-  const showBeta = showThreadGroups || showBackgroundCompaction || threadPopoutsSupported;
   const showAlpha = supported("simlockDeviceHosts");
   return (
     <SettingsPageContainer>
-      {!showBeta && !showAlpha ? (
-        <p className="text-sm text-muted-foreground">{gt`No experimental features are available here.`}</p>
-      ) : null}
-      {showBeta ? (
-        <SettingsSection id="beta" title={gt`Beta`}>
-          {showThreadGroups ? (
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("thread-groups")}
-              settingKeys={["threadGroupsEnabled"]}
-              description={gt`Group sidebar threads across projects and machines. Right-click a thread and choose Add to group or Move to group; forks and agent-started threads join automatically. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
-              control={
-                <ScopedSwitch
-                  settingKeys={["threadGroupsEnabled"]}
-                  checked={settings.threadGroupsEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ threadGroupsEnabled: Boolean(checked) })
-                  }
-                  aria-label={gt`Thread groups`}
-                />
-              }
+      <SettingsSection id="beta" title={gt`Beta`}>
+        {showThreadGroups ? (
+          <SettingsRow
+            serverScoped
+            {...searchableSetting("thread-groups")}
+            settingKeys={["threadGroupsEnabled"]}
+            description={gt`Group sidebar threads across projects and machines. Right-click a thread and choose Add to group or Move to group; forks and agent-started threads join automatically. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
+            control={
+              <ScopedSwitch
+                settingKeys={["threadGroupsEnabled"]}
+                checked={settings.threadGroupsEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ threadGroupsEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Thread groups`}
+              />
+            }
+          />
+        ) : null}
+        {showThreadGroups ? (
+          <SettingsRow
+            {...searchableSetting("thread-group-tint")}
+            devicePreference
+            description={gt`Tint a thread group and its threads with the group's icon color.`}
+            control={
+              <SettingsSwitch
+                checked={settings.sidebarThreadGroupTint}
+                onCheckedChange={(checked) =>
+                  updateSettings({ sidebarThreadGroupTint: Boolean(checked) })
+                }
+                aria-label={gt`Group color background`}
+              />
+            }
+          />
+        ) : null}
+        <SettingsRow
+          {...searchableSetting("broadcast-mode")}
+          devicePreference
+          description={gt`Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.`}
+          control={
+            <SettingsSwitch
+              checked={settings.broadcastMode}
+              onCheckedChange={(broadcastMode) => updateSettings({ broadcastMode })}
+              aria-label={searchableSetting("broadcast-mode").title}
             />
-          ) : null}
-          {showThreadGroups ? (
-            <SettingsRow
-              {...searchableSetting("thread-group-tint")}
-              devicePreference
-              description={gt`Tint a thread group and its threads with the group's icon color.`}
-              control={
-                <SettingsSwitch
-                  checked={settings.sidebarThreadGroupTint}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ sidebarThreadGroupTint: Boolean(checked) })
-                  }
-                  aria-label={gt`Group color background`}
-                />
-              }
-            />
-          ) : null}
-          {threadPopoutsSupported ? (
-            <SettingsRow
-              {...searchableSetting("thread-popout-windows")}
-              devicePreference
-              description={gt`Open a thread in its own window, from its title or right-click menu.`}
-              control={
-                <SettingsSwitch
-                  checked={settings.threadPopoutWindowsEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
-                  }
-                  aria-label={gt`Thread pop-out windows`}
-                />
-              }
-            />
-          ) : null}
-          {showBackgroundCompaction ? (
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("background-compaction-beta")}
-              settingKeys={["backgroundCompactionEnabled"]}
-              description={m(backgroundCompactionDescription)}
-              control={
-                <ScopedSwitch
-                  settingKeys={["backgroundCompactionEnabled"]}
-                  checked={settings.backgroundCompactionEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
-                  }
-                  aria-label={gt`Background compaction`}
-                />
-              }
-            />
-          ) : null}
-        </SettingsSection>
-      ) : null}
+          }
+        />
+        {threadPopoutsSupported ? (
+          <SettingsRow
+            {...searchableSetting("thread-popout-windows")}
+            devicePreference
+            description={gt`Open a thread in its own window, from its title or right-click menu.`}
+            control={
+              <SettingsSwitch
+                checked={settings.threadPopoutWindowsEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Thread pop-out windows`}
+              />
+            }
+          />
+        ) : null}
+        {showBackgroundCompaction ? (
+          <SettingsRow
+            serverScoped
+            {...searchableSetting("background-compaction-beta")}
+            settingKeys={["backgroundCompactionEnabled"]}
+            description={m(backgroundCompactionDescription)}
+            control={
+              <ScopedSwitch
+                settingKeys={["backgroundCompactionEnabled"]}
+                checked={settings.backgroundCompactionEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Background compaction`}
+              />
+            }
+          />
+        ) : null}
+      </SettingsSection>
       {showAlpha ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
           <SimlockHostsRow />

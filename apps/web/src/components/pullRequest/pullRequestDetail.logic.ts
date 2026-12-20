@@ -4,8 +4,10 @@ import {
   pullRequestLinkCommit,
   resolvePullRequestReviewAnchor,
 } from "@supaterm/shared/pullRequestAnchor";
-import { stripInlineContextReferences } from "~/lib/composerContextReferences";
+import { stripInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
+import type { PullRequestDetailTab } from "~/rightPanelStore";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
@@ -25,7 +27,6 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   GitCommandError,
   PullRequestDetail,
-  PullRequestOperationError,
   pullRequestActionAllowed,
   type PullRequestAction,
   type PullRequestActor,
@@ -619,19 +620,20 @@ export function groupPullRequestTimelineConversations(
   events: ReadonlyArray<PullRequestTimelineEvent>,
 ): ReadonlyArray<PullRequestTimelineRow> {
   const rows: PullRequestTimelineRow[] = [];
+  let group: PullRequestTimelineEvent[] | undefined;
   for (const event of events) {
     if (
       (event.kind === "comment" || event.kind === "review") &&
       event.thread === undefined &&
       pullRequestReviewOutcome(event.reviewState) === null
     ) {
-      const last = rows.at(-1);
-      if (last?.kind === "comments") {
-        rows[rows.length - 1] = { kind: "comments", events: [...last.events, event] };
-      } else {
-        rows.push({ kind: "comments", events: [event] });
+      if (!group) {
+        group = [];
+        rows.push({ kind: "comments", events: group });
       }
+      group.push(event);
     } else {
+      group = undefined;
       rows.push({ kind: "event", event });
     }
   }
@@ -892,7 +894,16 @@ function markdownExcerpt(
         }
       }
     }
-    if ("children" in node) for (const child of node.children) visit(child);
+    if ("children" in node) {
+      for (let index = 0; index < node.children.length; index++) {
+        const scripted = markdownScriptNumber(node.children, index);
+        if (scripted === null) visit(node.children[index]!);
+        else {
+          append(scripted);
+          index += 2;
+        }
+      }
+    }
     if (!EXCERPT_PHRASING.has(node.type)) append(" ");
   };
   visit(excerptParser.parse(body));
@@ -1095,7 +1106,10 @@ export function buildPullRequestTimeline(
           },
         ]
       : []),
-  ].toSorted((left, right) => (instant(right.at) || 0) - (instant(left.at) || 0));
+  ]
+    .map((event) => ({ event, timestamp: instant(event.at) || 0 }))
+    .sort((left, right) => right.timestamp - left.timestamp)
+    .map(({ event }) => event);
 }
 
 const FINDING_LIMIT = 20;
@@ -1104,14 +1118,16 @@ const FINDING_BODY_MAX_LENGTH = 1_000;
 function bounded(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length <= FINDING_BODY_MAX_LENGTH) return trimmed;
-  // Cut on a whole grapheme, so a flag or joined emoji at the cut is not left in half.
-  const characters = Array.from(trimmed);
-  let end = 0;
-  for (let units = 0; end < characters.length; end++) {
-    units += characters[end]!.length;
+  // Cut on a whole grapheme, so a flag or joined emoji at the cut is not left in half. The check
+  // reads only up to the first excluded code point, so the rest of the body is never expanded.
+  const characters: string[] = [];
+  let units = 0;
+  for (const character of trimmed) {
+    characters.push(character);
+    units += character.length;
     if (units > FINDING_BODY_MAX_LENGTH - 3) break;
   }
-  end = graphemeCutIndex(characters, end);
+  const end = graphemeCutIndex(characters, characters.length - 1);
   return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}...`;
 }
 
@@ -1734,12 +1750,6 @@ export function buildAskAboutGuideStopHandoff(input: {
   };
 }
 
-const isPullRequestOperationError = Schema.is(PullRequestOperationError);
-
-export function isPullRequestNotFound(failure: unknown): boolean {
-  return isPullRequestOperationError(failure) && failure.reason === "not-found";
-}
-
 const OPERATION_PREFIX = /^(?:Pull request|Issue) operation \w+ failed:\s*/iu;
 
 const HOST_LABELS = sourceControlClients.definitions
@@ -1966,15 +1976,13 @@ export function resolveDisplayedPullRequestDetail(input: {
     : null;
 }
 
-export type PullRequestActivityTab = "summary" | "guide" | "timeline" | "code";
-
-export function pullRequestTabUsesActivity(tab: PullRequestActivityTab): boolean {
-  return tab !== "guide";
+export function pullRequestTabUsesActivity(tab: PullRequestDetailTab): boolean {
+  return tab !== "guide" && tab !== "artifacts";
 }
 
 export function shouldLoadPullRequestActivity(input: {
-  readonly activeTab: PullRequestActivityTab;
-  readonly mountedTabs?: ReadonlySet<PullRequestActivityTab> | null;
+  readonly activeTab: PullRequestDetailTab;
+  readonly mountedTabs?: ReadonlySet<PullRequestDetailTab> | null;
   readonly activityIntent?: boolean;
   readonly backgroundThread?: boolean;
   readonly hasTimelineReveal?: boolean;

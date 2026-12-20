@@ -17,6 +17,7 @@ import type { AtomCommandResult } from "./runtime.ts";
 import { resolveQuickAction } from "./vcs.ts";
 import {
   applyVcsActionProgressEvent,
+  type VcsActionState,
   beginVcsActionState,
   consumeVcsActionProgress,
   createVcsActionManager,
@@ -146,6 +147,23 @@ describe("vcsActionState", () => {
       hookName: null,
       lastOutputLine: null,
     });
+  });
+
+  it("only offers cancellation once checkout and commit have yielded to the push", () => {
+    const cancel = () => {};
+    let state: VcsActionState = beginVcsActionState({
+      operation: "run_change_request",
+      label: "Running",
+      actionId,
+    });
+    for (const phase of ["branch", "commit", "push"] as const) {
+      state = applyVcsActionProgressEvent(
+        state,
+        progress({ actionId, action, cwd, kind: "phase_started", phase, label: phase }),
+        cancel,
+      );
+      expect(state.cancel).toBe(phase === "push" ? cancel : undefined);
+    }
   });
 
   it.effect("consumes progress through the terminal event and returns its result", () =>

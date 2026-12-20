@@ -13,6 +13,30 @@ const restart = Effect.service(PendingDoneScripts.PendingDoneScripts).pipe(
 );
 
 describe("PendingDoneScripts", () => {
+  it.effect("continues protecting a worktree when the durable dequeue fails", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("dequeue-failed");
+      const doneAt = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO pending_done_scripts (thread_id, done_at)
+        VALUES (${threadId}, ${DateTime.formatIso(doneAt)})`;
+      const pending = yield* restart;
+      yield* sql`
+        CREATE TRIGGER reject_dequeue BEFORE DELETE ON pending_done_scripts
+        BEGIN SELECT RAISE(ABORT, 'dequeue failed'); END
+      `;
+      yield* pending.clear(threadId, doneAt);
+      assert.isTrue(yield* pending.isPersisted(threadId));
+      assert.isTrue(pending.isQueued(threadId, doneAt));
+      assert.isTrue(pending.has(threadId));
+
+      yield* sql`DROP TRIGGER reject_dequeue`;
+      yield* pending.clear(threadId, doneAt);
+      assert.isFalse(yield* pending.isPersisted(threadId));
+      assert.isFalse(pending.has(threadId));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  );
+
   it.effect("keeps a queued Done script across restarts until it is cleared", () =>
     Effect.gen(function* () {
       const queued = ThreadId.make("queued");

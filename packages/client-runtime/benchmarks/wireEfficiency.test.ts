@@ -68,6 +68,7 @@ import { createLinkedPullRequestSummaryAtomFamily } from "../src/state/pullReque
 import { createReviewEnvironmentAtoms } from "../src/state/review.ts";
 import { environmentSessionGenerationAtom } from "../src/state/runtime.ts";
 import { createServerEnvironmentAtoms } from "../src/state/server.ts";
+import { makeThreadOpenLedger } from "../src/state/threadSearch.ts";
 import { createThreadVisitTracker } from "../src/state/threadVisits.ts";
 
 interface ClientWireEfficiencyMetric {
@@ -499,7 +500,6 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
       streamsAssistantText: true,
       streamsReasoning: true,
       streamsToolOutput: true,
-      streamsPlanText: false,
       emitsMessageCompleted: true,
     },
     tools: {
@@ -522,9 +522,7 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
     planning: {
       emitsPlanUpdated: true,
       emitsTodoList: true,
-      emitsProposedPlan: false,
       supportsStructuredQuestions: true,
-      planDeltasHaveItemIds: false,
     },
     subagents: {
       supportsSubagents: false,
@@ -785,6 +783,7 @@ const measureThreadVisitDispatchesPer60sStream = Effect.fn(
       const dispatches: Array<VisitThreadInput> = [];
       const visitQueue = yield* Queue.unbounded<VisitThreadInput>();
       const tracker = createThreadVisitTracker({
+        threadOpens: makeThreadOpenLedger(),
         threadShellAtom: () => shellAtom,
         sessionGenerationAtom: () => sessionGenerationAtom,
         visit: {

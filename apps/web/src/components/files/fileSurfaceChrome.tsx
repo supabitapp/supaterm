@@ -7,6 +7,7 @@ import {
 import { EllipsisIcon, type IconComponent } from "@supaterm/icons";
 import { readFilePreviewSize } from "@supaterm/client-runtime/file-preview";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
+import { resolveEventKeys } from "@supaterm/shared/keybindingMatching";
 
 import { T, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -280,10 +281,10 @@ export function isScopedSelectAllEvent(event: ReactKeyboardEvent<HTMLElement>) {
   const mac = isMacPlatform(navigator.platform);
   // React bubbles keys from portaled children (the image dialog) through this surface.
   return (
-    event.key.toLowerCase() === "a" &&
     (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
     !event.shiftKey &&
     !event.altKey &&
+    resolveEventKeys(event).has("a") &&
     isElementOfAnyWindow(event.target) &&
     event.currentTarget.contains(event.target)
   );

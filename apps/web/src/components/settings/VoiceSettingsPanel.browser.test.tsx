@@ -16,16 +16,22 @@ import { render } from "../../../test/render";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { readBrowserClientSettings } from "../../clientPersistenceStorage";
 import { chooseRecordingMicrophone } from "../../speech/browserMicrophones";
+import { chooseTranscriptCleanup } from "../../speech/voiceConsent";
 import {
   useEnvironmentSpeechInput,
   useVoiceTranscriptionDestination,
 } from "../../speech/useEnvironmentSpeechInput";
 import { useEnvironmentScope } from "../../state/session";
-import { SettingsScopeProvider } from "./SettingsScopeContext";
+import {
+  SettingsScopeProvider,
+  useOptionalSettingsScope,
+  useSettingsScope,
+} from "./SettingsScopeContext";
 import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
 
 vi.mock(import("../../speech/useEnvironmentSpeechInput"), { spy: true });
 vi.mock(import("../../state/session"), { spy: true });
+vi.mock(import("./SettingsScopeContext"), { spy: true });
 
 vi.mock("../../connection/runtime", async () => {
   const [rpc, { Atom }] = await Promise.all([
@@ -459,4 +465,35 @@ it("records from the first connected microphone in the saved order", async () =>
   await expect
     .element(screen.getByRole("button", { name: "Forget System default" }))
     .not.toBeInTheDocument();
+});
+
+it("keeps device-only voice preferences read-only while a project is selected", async () => {
+  using cleanup = new DisposableStack();
+  const previous = getClientSettings();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  cleanup.defer(() => chooseTranscriptCleanup(false));
+  chooseTranscriptCleanup(true);
+  __setClientSettingsForTests({
+    ...previous,
+    speechPostProcessingPrompt: { mode: "custom", customInstructions: "Keep punctuation" },
+  });
+  using _scope = vi.mocked(useOptionalSettingsScope).mockImplementation(() => {
+    const context = useSettingsScope();
+    return { ...context, scope: { ...context.scope, kind: "project" } as typeof context.scope };
+  });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  for (const locator of [
+    screen.getByRole("switch", { name: "Clean up transcripts" }),
+    screen.getByRole("combobox", { name: "Dictation shortcut mode", exact: true }),
+    screen.getByRole("combobox", { name: "Keep the microphone warm", exact: true }),
+    screen.getByRole("combobox", { name: "Cleanup instructions", exact: true }),
+    screen.getByRole("textbox", { name: "Custom cleanup instructions", exact: true }),
+    screen.getByRole("textbox", { name: "Correction phrase", exact: true }),
+    screen.getByRole("textbox", { name: "Add a word or phrase to the dictionary" }),
+  ])
+    expect(locator.element().closest("[inert]")).not.toBeNull();
 });

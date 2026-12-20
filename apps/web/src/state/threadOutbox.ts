@@ -6,7 +6,15 @@ import { createBrowserThreadOutbox, type ThreadOutboxEntry } from "./threadOutbo
 import { isDirectUploadConnection } from "@supaterm/client-runtime/connection";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { StartThreadTurnInput } from "@supaterm/client-runtime/operations";
-import { runAtomCommand, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import { EnvironmentThreads } from "@supaterm/client-runtime/state/threads";
+import { connectionAtomRuntime } from "../connection/runtime";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import {
+  provideAtomRuntime,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@supaterm/client-runtime/state/runtime";
 import {
   runAttachmentUploadCycle,
   verifyPersistedAttachmentUpload,
@@ -148,7 +156,7 @@ export const threadOutboxDeliverableAtom = Atom.family((environmentId: Environme
   Atom.make((get) => isThreadOutboxDeliverable(environmentId, get)),
 );
 
-// The composer's branch and modes for this turn, which the thread itself must carry.
+// The composer's branch and runtime mode for this turn, which the thread itself must carry.
 async function applyThreadSettings(payload: OutboxTurn) {
   const { environmentId } = payload;
   const thread = appAtomRegistry
@@ -176,16 +184,6 @@ async function applyThreadSettings(payload: OutboxTurn) {
       },
     });
   }
-  if (thread.interactionMode !== payload.input.interactionMode) {
-    await command(directThreadEnvironment.setInteractionMode, {
-      ...target,
-      input: {
-        threadId: thread.id,
-        commandId: CommandId.make(`${payload.input.commandId}:interaction`),
-        interactionMode: payload.input.interactionMode,
-      },
-    });
-  }
 }
 
 // Best effort: the thread already exists, so a failed link is only logged.
@@ -205,6 +203,37 @@ async function linkCheckoutPullRequest(payload: OutboxTurn, url: string) {
     console.warn("Failed to link the checked-out pull request to its thread.", error);
   });
 }
+
+const startComposerTurn: typeof directThreadEnvironment.startTurn = {
+  label: directThreadEnvironment.startTurn.label,
+  run: (registry, target) => {
+    const dispatch = directThreadEnvironment.startTurn.run(registry, target);
+    const { environmentId, input } = target;
+    if (input.bootstrap) return dispatch;
+    const runEnded = Stream.unwrap(
+      Effect.map(EnvironmentThreads.EnvironmentThreads, (threads) =>
+        threads.changes({ environmentId, threadId: input.threadId }, { activeOnly: true }),
+      ),
+    ).pipe(
+      Stream.filter((state) =>
+        Option.exists(state.data, (thread) =>
+          thread.runs.some(
+            (run) => run.userMessageId === input.message.messageId && run.completedAt !== null,
+          ),
+        ),
+      ),
+      Stream.runHead,
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.never,
+          onSome: ({ sequence }) => Effect.succeed({ sequence }),
+        }),
+      ),
+      provideAtomRuntime(registry, connectionAtomRuntime),
+    );
+    return Effect.raceFirst(dispatch, runEnded);
+  },
+};
 
 export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
   storage: browserThreadOutboxStorage,
@@ -343,7 +372,7 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
     if (!appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId))
       throw new Error("Environment is not connected.");
     const { context: _, ...message } = payload.input.message;
-    await command(directThreadEnvironment.startTurn, {
+    await command(startComposerTurn, {
       ...target,
       input: {
         ...payload.input,

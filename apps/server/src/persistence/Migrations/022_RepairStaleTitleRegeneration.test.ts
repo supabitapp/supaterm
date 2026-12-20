@@ -27,7 +27,6 @@ layer("022_RepairStaleTitleRegeneration", (it) => {
           providerInstanceId: "codex",
           modelSelection: { instanceId: "codex", model: "gpt-5.4" },
           runtimeMode: "full-access",
-          interactionMode: "default",
           createdBy: parentThreadId === undefined ? "user" : "agent",
           creationSource: "web",
           branch: null,

@@ -187,9 +187,19 @@ export const Client = {
     return doStep(`register ${label}`, (state) => state.registry().register(registration));
   },
 
-  registerRelay(ref: HostRef, options?: { readonly bearerToken?: string }): StoryStep {
+  registerRelay(
+    ref: HostRef,
+    options?: {
+      readonly bearerToken?: string;
+      readonly origin?: string;
+      readonly connectionId?: string;
+    },
+  ): StoryStep {
     return doStep(`register relay for ${ref.environmentId}`, (state) =>
-      Client.registerBearer(ref, { ...options, httpBaseUrl: state.linkRelay(ref) }).run(state),
+      Client.registerBearer(ref, {
+        ...options,
+        httpBaseUrl: state.linkRelay(ref, options?.origin),
+      }).run(state),
     );
   },
 

@@ -198,7 +198,6 @@ beforeEach(() => {
       model: "model",
     },
     runtimeMode: "full-access",
-    interactionMode: "default",
     createdBy: "user",
     creationSource: "mobile",
     createdAt: "2026-10-22T00:00:00.000Z",

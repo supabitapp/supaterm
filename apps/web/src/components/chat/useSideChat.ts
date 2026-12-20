@@ -134,7 +134,6 @@ export function useSideChat(input: {
     | "worktreePath"
     | "modelSelection"
     | "runtimeMode"
-    | "interactionMode"
   > | null;
   /** The parent composer's settings; the parent's own fill any it leaves out. */
   readonly readSettings: () => {
@@ -197,8 +196,6 @@ export function useSideChat(input: {
       draftId,
       targetThreadId: threadId,
       enqueue: () => {
-        // The fork copied the parent's current modes; this client's copy of the parent may lag.
-        const modes = readThreadShell(scopeThreadRef(parent.environmentId, threadId)) ?? parent;
         return enqueueThreadOutboxTurn({
           environmentId: parent.environmentId,
           input: {
@@ -214,7 +211,6 @@ export function useSideChat(input: {
             titleSeed:
               content?.titleSeed ?? deriveThreadTitleSeed({ text, attachments: [] }, messages),
             runtimeMode,
-            interactionMode: modes.interactionMode,
             dispatchMode: "auto",
             createdAt: new Date().toISOString(),
           },

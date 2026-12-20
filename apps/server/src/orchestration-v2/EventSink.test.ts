@@ -112,7 +112,6 @@ it.effect("rejects a planned fork whose source was deleted before it committed",
       providerInstanceId,
       modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,
@@ -239,7 +238,6 @@ it.effect("keeps usage reported after a turn settled over the run's older snapsh
             providerInstanceId,
             modelSelection: { instanceId: providerInstanceId, model: "kimi" },
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch: null,
             worktreePath: null,
             activeProviderThreadId: null,
@@ -484,7 +482,6 @@ it.effect("drops a turn-end cancellation of a question answered after the termin
       providerInstanceId,
       modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,
@@ -1823,7 +1820,7 @@ it.layer(layerTest)("EventSinkV2 streaming, guards, and atomicity", (it) => {
         })).committed,
       );
       assert.isTrue(Option.isSome(yield* outbox.get(captureEffect.id)));
-      yield* outbox.awaitAvailable;
+      yield* outbox.awaitAvailable("housekeeping");
 
       const staleCaptureEffect = { ...captureEffect, id: "effect:foundation-stale-capture" };
       const reachedPrecommitGap = yield* Deferred.make<void>();
@@ -2091,10 +2088,10 @@ describe("EventSinkV2 commit ordering and interruption consistency", () => {
             const delegate = yield* EffectOutbox.EffectOutboxV2;
             return EffectOutbox.EffectOutboxV2.of({
               ...delegate,
-              notifyAvailable: (count) =>
+              notifyAvailable: (lanes, count) =>
                 Deferred.succeed(firstCommitted, undefined).pipe(
                   Effect.andThen(Deferred.await(releaseFirst)),
-                  Effect.andThen(delegate.notifyAvailable(count)),
+                  Effect.andThen(delegate.notifyAvailable(lanes, count)),
                 ),
             });
           }),
@@ -2206,9 +2203,9 @@ describe("EventSinkV2 commit ordering and interruption consistency", () => {
                         : Effect.void,
                     ),
                   ),
-              notifyAvailable: (count) =>
+              notifyAvailable: (lanes, count) =>
                 (committed ? pause : Effect.void).pipe(
-                  Effect.andThen(delegate.notifyAvailable(count)),
+                  Effect.andThen(delegate.notifyAvailable(lanes, count)),
                 ),
             });
           }),

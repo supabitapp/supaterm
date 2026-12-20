@@ -9,7 +9,7 @@ import { useThreadTerminalActions } from "../components/terminal/useThreadTermin
 import { useOwnerWindow } from "../lib/ownerWindow";
 import { confirmRightPanelSurfacesClose } from "../lib/rightPanelCloseConfirm";
 import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
-import { setActivePreviewTab, useThreadPreviewState } from "../previewStateStore";
+import { readThreadPreviewState, setActivePreviewTab } from "../previewStateStore";
 import {
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
@@ -42,7 +42,6 @@ export function useRightPanelSurfaceClose(input: {
     threadRef?.environmentId ?? null,
     AuthPreviewOperateScope,
   );
-  const previewState = useThreadPreviewState(threadRef);
   const terminalActions = useThreadTerminalActions(threadRef);
   const storeCloseTerminal = useTerminalUiStateStore((state) => state.closeTerminal);
   const panel = useRightPanelStore((state) =>
@@ -54,7 +53,7 @@ export function useRightPanelSurfaceClose(input: {
     if (canOperatePreview && surface.kind === "preview" && surface.resourceId) {
       void closePreviewSession({
         closePreview,
-        snapshot: previewState.sessions[surface.resourceId] ?? null,
+        snapshot: readThreadPreviewState(ref).sessions[surface.resourceId] ?? null,
         tabId: surface.resourceId,
         threadRef: ref,
       });
@@ -109,7 +108,11 @@ export function useRightPanelSurfaceClose(input: {
           surface.kind !== "terminal" ||
           readEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope),
       ),
-      { desktopByTabId: previewState.desktopByTabId, terminalCloseTarget, view },
+      {
+        desktopByTabId: readThreadPreviewState(threadRef).desktopByTabId,
+        terminalCloseTarget,
+        view,
+      },
     ).then((confirmed) => {
       if (confirmed) finishClose(toClose);
     });

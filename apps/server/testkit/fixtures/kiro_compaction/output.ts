@@ -10,11 +10,6 @@ import {
 } from "../shared.ts";
 import { KIRO_COMPACTION_MARKER } from "./input.ts";
 
-function promptText(frame: unknown): string {
-  const prompt = field(field(frame, "params"), "prompt");
-  return Array.isArray(prompt) ? prompt.map((block) => String(field(block, "text"))).join("") : "";
-}
-
 export function assertKiroCompactionOutput(
   result: OrchestratorV2ScenarioResult,
   transcript: ProviderReplayTranscript,
@@ -27,11 +22,6 @@ export function assertKiroCompactionOutput(
   assert.lengthOf(
     outbound.filter((frame) => field(frame, "method") === "_kiro/session/compact"),
     1,
-  );
-  // Compaction drops Supaterm's instructions from Kiro's context, so the next prompt carries them again.
-  assert.deepEqual(
-    prompts.map((frame) => promptText(frame).startsWith("<supaterm_instructions>")),
-    [true, true],
   );
 
   assertBaseProjection({

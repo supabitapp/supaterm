@@ -247,6 +247,21 @@ export const sameDatabase = (a: FileSystem.File.Info, b: FileSystem.File.Info) =
   Equal.equals(a.ino, b.ino) &&
   Equal.equals(a.uid, b.uid);
 
+const OFFLINE_CACHE_MIN_KIB = 64 * 1024;
+const OFFLINE_CACHE_MAX_KIB = 512 * 1024;
+
+// Offline repair holds the only connection, so it can trade memory and per-commit syncs for speed.
+// temp_store stays on disk: VACUUM builds its whole temp copy there.
+const applyOfflinePragmas = Effect.fnUntraced(function* (sql: SqlClient.SqlClient) {
+  yield* sql`PRAGMA synchronous = NORMAL`;
+  const cacheKiB = Math.min(
+    OFFLINE_CACHE_MAX_KIB,
+    Math.max(OFFLINE_CACHE_MIN_KIB, Math.floor(NodeOS.totalmem() / 1024 / 8)),
+  );
+  yield* sql.unsafe(`PRAGMA cache_size = -${cacheKiB}`);
+  yield* sql.unsafe(`PRAGMA threads = ${Math.min(8, Math.max(1, NodeOS.availableParallelism()))}`);
+});
+
 const lockExclusively = Effect.fn("DatabaseMaintenance.lockExclusively")(function* (
   databasePath: string,
 ) {
@@ -317,12 +332,19 @@ const make = Effect.gen(function* () {
     const rewrite = Effect.gen(function* () {
       if (target._tag === "Startup") yield* fs.writeFileString(failure, interruptedCleanup);
       const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
+      yield* applyOfflinePragmas(sql);
       yield* onStep("prune-events");
-      const { deletedEventCount } = yield* maintenance.pruneEventStore();
+      const { deletedEventCount } = yield* maintenance.pruneEventStore(Effect.void, {
+        offline: true,
+      });
       yield* onStep("vacuum");
       yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
       // VACUUM can renumber the rowids used by search. Finish rebuilding the index before honoring shutdown.
       yield* sql`VACUUM`.pipe(Effect.andThen(rebuildSearch), Effect.uninterruptible);
+      // Reclaim pages freed by the FTS5 rebuild. NodeSqliteClient drains only bounded batches.
+      while ((yield* sql`PRAGMA incremental_vacuum(4096)`).length > 0) {
+        yield* Effect.yieldNow;
+      }
       yield* checkpoint;
       return deletedEventCount;
     });

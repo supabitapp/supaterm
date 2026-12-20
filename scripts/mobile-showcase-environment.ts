@@ -206,7 +206,6 @@ export const SHOWCASE_THREADS = [
     title: "Pick a compaction strategy",
     branch: "feat/sliced-compaction",
     minutesAgo: 34,
-    state: "plan" as const,
     request:
       "Choose a compaction strategy that keeps long agent threads useful without hiding decisions.",
     response:
@@ -437,7 +436,6 @@ function seedDatabase(
       const updatedAt = minutesBefore(now, thread.minutesAgo);
       const done = "done" in thread && thread.done === true;
       const snoozeMinutes = "snoozeMinutes" in thread ? thread.snoozeMinutes : undefined;
-      const interactionMode = "state" in thread && thread.state === "plan" ? "plan" : "default";
       insert("orchestration_v2_projection_threads", {
         thread_id: thread.id,
         project_id: thread.projectId,
@@ -445,7 +443,6 @@ function seedDatabase(
         default_provider: MODEL_SELECTION.instanceId,
         provider_instance_id: MODEL_SELECTION.instanceId,
         runtime_mode: "full-access",
-        interaction_mode: interactionMode,
         active_provider_thread_id: null,
         created_at: createdAt,
         updated_at: updatedAt,
@@ -460,7 +457,6 @@ function seedDatabase(
           providerInstanceId: MODEL_SELECTION.instanceId,
           modelSelection: MODEL_SELECTION,
           runtimeMode: "full-access",
-          interactionMode,
           branch: thread.branch,
           worktreePath: workspaceRoot,
           pullRequests: [],

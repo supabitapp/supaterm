@@ -582,7 +582,7 @@ export function createSteadyShellAtoms<E>(input: {
   /** Whether the environment shows rows that this connection has not refreshed yet. */
   const staleRows = (get: Atom.AtomContext, environmentId: EnvironmentId): boolean => {
     const shell = get(stateAtom).shells.get(environmentId);
-    if (shell === undefined || shell.shown === null) return false;
+    if (!shell?.shown?.threads.length) return false;
     const { status, error } = get(input.shellStateAtom(environmentId));
     // `cached` without an error: the rows came from the device cache or a dropped socket, and
     // this connection has not synchronized them yet, as on a cold start or a missed probe.

@@ -1,4 +1,3 @@
-import type { ProviderInteractionMode } from "@supaterm/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 
 const THEME_ROUTING = `- A user who asks by name to restyle Supaterm itself means the app they run: \`supaterm_theme_read\`, then \`supaterm_theme_set\`. One who says they are working on Supaterm's source, or on a project's own styles, wants a file edit.
@@ -19,7 +18,10 @@ Ordinary coding tasks need no Supaterm tools.
       : `Use \`delegate_task\` for subagents, including when the child uses your provider and model. Set \`isolation:"worktree"\` for a separate checkout.`
   } Workflow only when asked.
 - Call \`orchestrator_capabilities\` once per thread, before the first \`delegate_task\`. Again only after an error or a user-named provider change. Settings go in \`target.options\`. Provider or model unavailable: say so. Never switch unasked or fall back to native tools, Workflow or CLIs. Never make a child's checkout in the shell or in \`task\`.
-- Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`supaterm_thread_send\`. Fix small review findings yourself; start no delegate for them. When told to proceed without a delegate, or to run fewer, \`task_cancel\` the extras. Start no replacement.
+- Start a new \`delegate_task\` by default for reviews and re-checks. Include the original brief, prior findings and objections.
+- If the user wants to keep working with a reviewer, continue the delegate's thread with \`supaterm_thread_send\` even after the review ends. For native reviewers, use the provider's follow-up tool if available.
+- Give reviewers in separate worktrees a commit they can access or a patch. Before asking a remote reviewer to check unpushed work, run \`git diff --binary\` locally against their base. Include relevant new files and uncommitted edits, then paste the complete patch into the initial task or follow-up.
+- Fix small findings yourself. If the user asks for fewer delegates or none, use \`task_cancel\` to stop the extras without replacing them.
 - Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`supaterm_thread_interrupt\` on a \`childThreadId\`.
 - As a subagent or child, do the work yourself. Start no subagents unless your task says to.`,
   `- \`supaterm_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
@@ -81,33 +83,23 @@ const SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS =
 // its tools, so they need the terminal transport other harnesses never use.
 const SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS = `ACP fallback: if the Supaterm tools are absent and \`SUPATERM_ACP_MCP_NODE\` is present, call them through the terminal: \`ELECTRON_RUN_AS_NODE=1 "$SUPATERM_ACP_MCP_NODE" \${SUPATERM_ACP_MCP_ENTRYPOINT:+"$SUPATERM_ACP_MCP_ENTRYPOINT"} acp-mcp-call orchestrator_capabilities '{}'\` (\`SUPATERM_ACP_MCP_ENTRYPOINT\` is unset for a standalone executable). Delegate with \`acp-mcp-call delegate_task '{"task":"...","target":{"providerInstanceId":"...","model":"..."},"mode":"async","clientRequestId":"..."}'\`. On Windows, run \`SUPATERM_ACP_MCP_CALL\` instead and pipe the JSON to stdin, as in PowerShell \`'{}' | & $env:SUPATERM_ACP_MCP_CALL orchestrator_capabilities -\`, writing non-ASCII characters as \`\\uXXXX\` escapes.`;
 
-const SUPATERM_ACP_DEFAULT_MODE_INSTRUCTIONS = `## Supaterm interaction mode: Default
-
-Prefer making reasonable assumptions and carrying out the user's request. Ask a concise question only when a missing user decision would materially change the result. Treat this mode as active until Supaterm supplies a different interaction-mode instruction.`;
-
-const SUPATERM_ACP_PLAN_MODE_INSTRUCTIONS = `## Supaterm interaction mode: Plan
-
-Investigate with read-only actions and do not edit files or otherwise execute the implementation. Resolve discoverable facts before asking questions. When the requirements are decision complete, return a concrete implementation plan and do not start implementing it. Treat this mode as active until Supaterm supplies a different interaction-mode instruction.`;
-
 export interface SupatermAcpInstructionState {
-  readonly interactionMode: ProviderInteractionMode;
   readonly hasSupatermMcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
-/** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
+/** ACP lacks system/developer fields; inject context on first prompt and tool changes. */
 export function supatermAcpPromptWithInstructions(input: {
   readonly prompt: string;
   readonly state: SupatermAcpInstructionState;
   readonly previousState?: SupatermAcpInstructionState;
 }): string {
   // Native slash commands must remain at the start of the prompt.
-  if (input.prompt.trimStart().startsWith("/")) return input.prompt;
+  if (input.prompt.trimStart().startsWith("/") || !input.state.hasSupatermMcp) return input.prompt;
   if (
-    input.previousState?.interactionMode === input.state.interactionMode &&
-    input.previousState.hasSupatermMcp === input.state.hasSupatermMcp &&
+    input.previousState?.hasSupatermMcp === true &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
     input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
     input.previousState.toolExposure === input.state.toolExposure
@@ -115,22 +107,43 @@ export function supatermAcpPromptWithInstructions(input: {
     return input.prompt;
   }
   const instructions = [
-    input.state.interactionMode === "plan"
-      ? SUPATERM_ACP_PLAN_MODE_INSTRUCTIONS
-      : SUPATERM_ACP_DEFAULT_MODE_INSTRUCTIONS,
-    ...(input.state.hasSupatermMcp
-      ? [
-          ...(input.state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-          ...(input.state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
-          SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(input.state.toolExposure === "deferred-proxy"
-            ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
-          SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
-        ]
+    ...(input.state.hasBrowserTools ? [SUPATERM_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+    ...(input.state.hasDeviceTools ? [SUPATERM_DEVICE_TOOL_INSTRUCTIONS] : []),
+    SUPATERM_ORCHESTRATION_INSTRUCTIONS.trim(),
+    ...(input.state.toolExposure === "deferred-proxy"
+      ? [SUPATERM_ACP_DEFERRED_PROXY_INSTRUCTIONS]
       : []),
+    SUPATERM_ACP_MCP_FALLBACK_INSTRUCTIONS,
   ];
   return `<supaterm_instructions>\n${instructions.join("\n\n")}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
+}
+
+const SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE =
+  /^<supaterm(?:_orchestration)?_instructions>[\s\S]*?<\/supaterm(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
+// buildRuntimeInstructions' block always opens with this and is always the prompt's last block.
+const SUPATERM_RUNTIME_INSTRUCTIONS =
+  /^\s*<runtime_info>In case you're asked: you are running in Supaterm/;
+
+/** Whether text opens like Supaterm's prompt envelope, before its end has been seen. */
+export function startsWithSupatermPromptInstructions(text: string): boolean {
+  return /^<supaterm(?:_orchestration)?_instructions>/.test(text);
+}
+
+/** Unwraps Supaterm's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
+export function stripSupatermPromptInstructions(text: string): string {
+  if (SUPATERM_RUNTIME_INSTRUCTIONS.test(text)) return "";
+  const match = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
+  if (match !== null) return match[1] ?? match[2] ?? "";
+  const tail = text.lastIndexOf("\n<runtime_info>");
+  if (
+    tail !== -1 &&
+    SUPATERM_RUNTIME_INSTRUCTIONS.test(text.slice(tail + 1)) &&
+    (text.endsWith("</runtime_info>") ||
+      text.endsWith("</pull_request_linking>") ||
+      text.endsWith("</workspace_folders>"))
+  )
+    return text.slice(0, tail).replace(/\r$/, "");
+  return text;
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

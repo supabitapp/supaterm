@@ -95,7 +95,7 @@ export function NativeMermaidBlock({
           gap: 8,
         }}
       >
-        <Text style={{ flex: 1, color: textStyle.mutedColor, fontSize }}>
+        <Text style={{ flex: 1, color: textStyle.color, fontSize }}>
           {failed ? gt`Mermaid · diagram unavailable` : "Mermaid"}
         </Text>
         {diagram !== null ? (
@@ -121,7 +121,7 @@ export function NativeMermaidBlock({
             <SymbolView
               name="arrow.up.left.and.arrow.down.right"
               size={12}
-              tintColor={textStyle.mutedColor}
+              tintColor={textStyle.color}
               type="monochrome"
             />
           </Pressable>
@@ -129,7 +129,7 @@ export function NativeMermaidBlock({
         <CopyTextButton
           accessibilityLabel={gt`Copy Mermaid source`}
           text={source}
-          tintColor={textStyle.mutedColor}
+          tintColor={textStyle.color}
           copiedTintColor={textStyle.linkColor}
           backgroundColor={textStyle.codeBackgroundColor}
           borderColor={textStyle.dividerColor}

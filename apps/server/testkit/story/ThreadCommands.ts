@@ -11,7 +11,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type ProjectId,
   type ProviderApprovalDecision,
-  type ProviderInteractionMode,
   type ProviderUserInputAnswers,
   type RunId,
   type ScheduledTaskId,
@@ -107,6 +106,7 @@ interface SendOptions {
   readonly freshContext?: boolean;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly notification?: OrchestrationV2Notification;
+  readonly explicitQueue?: true;
 }
 
 const dispatchMessage = (
@@ -133,6 +133,7 @@ const dispatchMessage = (
   ...(options.freshContext === undefined ? {} : { freshContext: options.freshContext }),
   ...(options.scheduledTaskId === undefined ? {} : { scheduledTaskId: options.scheduledTaskId }),
   ...(options.notification === undefined ? {} : { notification: options.notification }),
+  ...(options.explicitQueue === undefined ? {} : { explicitQueue: options.explicitQueue }),
   dispatchMode,
   createdBy: options.createdBy ?? "user",
   creationSource: options.creationSource ?? "web",
@@ -149,7 +150,6 @@ export const Thread = {
       readonly title?: string;
       readonly modelSelection?: ModelSelection;
       readonly runtimeMode?: RuntimeMode;
-      readonly interactionMode?: ProviderInteractionMode;
       readonly branch?: string;
       readonly worktreePath?: string;
     } = {},
@@ -166,7 +166,6 @@ export const Thread = {
         title: options.title ?? tid,
         modelSelection: options.modelSelection ?? ctx.defaultModel,
         runtimeMode: options.runtimeMode ?? "full-access",
-        interactionMode: options.interactionMode ?? "default",
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
         createdBy: "user",
@@ -548,7 +547,6 @@ export const Thread = {
           task,
           modelSelection: ctx.defaultModel,
           runtimeMode: "full-access" as const,
-          interactionMode: "default" as const,
           completionWake: options.completionWake ?? "always",
           createdBy: "agent" as const,
           creationSource: "mcp" as const,
@@ -855,29 +853,33 @@ export const Thread = {
       readonly worktreePath?: string | null;
       readonly expectedWorktreePath?: string | null;
       readonly expectedEmpty?: boolean;
-      readonly continuation?: { readonly text: string };
+      readonly continuation?: { readonly text: string } | "resume";
     },
   ): CommandBuilder => ({
     _tag: "CommandBuilder",
     label: "thread.metadata.update",
     threadId,
-    build: (ctx, tid) => {
+    build: Effect.fn("Story.Thread.updateMetadata")(function* (ctx, tid) {
       const { continuation, ...rest } = fields;
-      return Effect.succeed({
+      const input =
+        continuation === "resume"
+          ? {
+              resumeRunId: yield* orFail(
+                activeRunId(yield* projectionOf(ctx.orchestrator, tid)),
+                "thread.metadata.update: no run to resume",
+              ),
+            }
+          : continuation;
+      return {
         type: "thread.metadata.update",
         commandId: ctx.nextCommandId("metadata"),
         threadId: tid,
         ...rest,
-        ...(continuation === undefined
+        ...(input === undefined
           ? {}
-          : {
-              continuation: {
-                messageId: ctx.nextMessageId("continuation"),
-                text: continuation.text,
-              },
-            }),
-      });
-    },
+          : { continuation: { messageId: ctx.nextMessageId("continuation"), ...input } }),
+      };
+    }),
   }),
 };
 

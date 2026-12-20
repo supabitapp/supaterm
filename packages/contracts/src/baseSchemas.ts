@@ -144,6 +144,21 @@ export const OmittedWhenNull = <Value extends Schema.Top>(value: Value) => {
   );
 };
 
+/** A retired field that supported older peers still require: it always encodes `value` and decodes to nothing. */
+export const RetiredWireField = <Legacy extends Schema.Top>(
+  legacy: Legacy,
+  value: Legacy["Type"],
+) =>
+  Schema.optionalKey(legacy).pipe(
+    Schema.decodeTo(
+      Schema.optionalKey(Schema.Never),
+      SchemaTransformation.transformOptional<never, Legacy["Type"]>({
+        decode: () => Option.none(),
+        encode: () => Option.some(value),
+      }),
+    ),
+  );
+
 const UnknownArrayElement = Schema.Unknown.pipe(
   Schema.decodeTo(Schema.Undefined, {
     decode: SchemaGetter.succeed(undefined),

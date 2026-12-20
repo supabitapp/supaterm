@@ -52,7 +52,6 @@ export function threadCreated(
         model: provider === "codex" ? "gpt-5.4" : "claude-sonnet-4-6",
       },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       activeProviderThreadId: null,

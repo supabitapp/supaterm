@@ -32,7 +32,7 @@ export interface AdaptiveWorkspaceActions {
   /** Opens a workspace tab with its list and, with columns, the page it last showed. */
   readonly openWorkspaceTab: (
     tab: WorkspaceTab | "settings",
-    options?: { readonly columns?: boolean },
+    source?: "select" | "restore",
   ) => void;
   readonly setAuxiliaryPaneWidth: (width: number) => void;
   readonly setNativeInspectorWidth: (width: number) => void;

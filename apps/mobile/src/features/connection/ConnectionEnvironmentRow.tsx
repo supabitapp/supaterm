@@ -69,7 +69,6 @@ export function ConnectionEnvironmentRow(props: {
     enabled,
     canRetry,
     diagnosis,
-    attempt,
     statusLabel,
     statusTraceId,
     failed: hasConnectionFailure,
@@ -162,9 +161,9 @@ export function ConnectionEnvironmentRow(props: {
           {diagnosis ? (
             <>
               <Text className="text-xs text-danger-foreground">{diagnosis.headline}</Text>
-              {attempt > 0 ? (
+              {diagnosis.retryAttempt !== null ? (
                 <Text className="text-xs text-foreground-muted tabular-nums">
-                  {gt`Retrying · attempt ${{ attempt }}`}
+                  {gt`Retrying · attempt ${{ attempt: diagnosis.retryAttempt }}`}
                 </Text>
               ) : null}
             </>

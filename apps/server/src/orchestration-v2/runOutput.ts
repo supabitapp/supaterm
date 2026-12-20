@@ -25,11 +25,18 @@ const outputSchemaProblem = (schema: OutputSchema): string | null =>
       ? "The output schema is not a usable JSON Schema."
       : null;
 
+export const isProviderCommand = (message: {
+  readonly text: string;
+  readonly attachments?: ReadonlyArray<unknown> | undefined;
+}): boolean =>
+  (message.attachments?.length ?? 0) === 0 &&
+  isSlashCommandMessage({ role: "user", text: message.text });
+
 export const outputRequestProblem = (
   schema: OutputSchema,
   message: { readonly text: string; readonly attachments?: ReadonlyArray<unknown> | undefined },
 ): string | null =>
-  isSlashCommandMessage({ role: "user", text: message.text })
+  isProviderCommand(message)
     ? "A command cannot be asked for a result. Ask for it in a message."
     : outputSchemaProblem(schema);
 

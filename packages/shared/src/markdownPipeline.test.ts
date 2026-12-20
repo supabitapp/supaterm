@@ -446,6 +446,36 @@ it("keeps raw and percent-encoded Windows drive file links through the shared Ma
   ]);
 });
 
+it("keeps positioned relative file links whose name reads as a URL scheme through the shared Markdown sanitizer", () => {
+  const processor = unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+  type Node = { tagName?: string; properties?: { href?: string }; children?: Node[] };
+  const hrefs = (node: Node): Array<string | undefined> => [
+    ...(node.tagName === "a" ? [node.properties?.href] : []),
+    ...(node.children ?? []).flatMap(hrefs),
+  ];
+  const tree = processor.runSync(
+    processor.parse(
+      [
+        "[.gitignore](.gitignore:3) and [README.md](README.md:3) and [report](file:2026/report.md)",
+        "[a.ts](src\\a.ts:3) and [notes](~\\work\\notes.md:3) and [share](\\\\\\\\host\\share\\a.ts:3) and [n](notes%5C100%.md:3)",
+      ].join("\n\n"),
+    ),
+  ) as Node;
+  expect(hrefs(tree)).toEqual([
+    "./.gitignore:3",
+    "./README.md:3",
+    "file:2026/report.md",
+    "src/a.ts:3",
+    "~/work/notes.md:3",
+    "./%5C%5C%5C%5Chost%5Cshare%5Ca.ts:3",
+    "notes/100%25.md:3",
+  ]);
+});
+
 it("keeps backslashes that CommonMark would read as escapes in prose Windows paths", () => {
   const processor = unified()
     .use(remarkParse)
@@ -682,8 +712,15 @@ it.each([["default", CHAT_MARKDOWN_REMARK_PLUGINS]] as const)(
       "/tmp/x.md:3",
     ]);
     expect(
-      links("See /Users/me/app/foo.ts#L10-L20. and /Users/me/app/Makefile#L10 or /tmp/a.ts#L4C2"),
-    ).toEqual(["/Users/me/app/foo.ts#L10-L20", "/Users/me/app/Makefile#L10", "/tmp/a.ts#L4C2"]);
+      links(
+        "See /Users/me/app/foo.ts#L10-L20. and /Users/me/app/Makefile#L10 or /tmp/a.ts#L4C2 /tmp/b.ts#L4C2-L6C1",
+      ),
+    ).toEqual([
+      "/Users/me/app/foo.ts#L10-L20",
+      "/Users/me/app/Makefile#L10",
+      "/tmp/a.ts#L4C2",
+      "/tmp/b.ts#L4C2-L6C1",
+    ]);
     expect(
       links("/Users/me/a.ts#intro /Users/me/#L10 /tmp/a#b.ts#L1 /tmp/a?b.ts#L1 /tmp/a.ts#L0"),
     ).toEqual([]);
@@ -754,6 +791,15 @@ it("links each of two absolute paths joined by punctuation without a space", () 
   ]) {
     expect(links(`${first}${separator}${second}`)).toEqual([first, second]);
   }
+  expect(links("C:\\Users\\me\\a.md,C:\\Users\\me\\b.md")).toEqual([
+    "file:///C:/Users/me/a.md",
+    "file:///C:/Users/me/b.md",
+  ]);
+  expect(links("C:/Users/me/a.md;D:/work/b.md")).toEqual([
+    "file:///C:/Users/me/a.md",
+    "file:///D:/work/b.md",
+  ]);
+  expect(links("/tmp/notes,a:/x.md")).toEqual(["/tmp/notes,a:/x.md"]);
 });
 
 // Stored media sizes are keyed on the server from this parse and read back by each client's renderer.

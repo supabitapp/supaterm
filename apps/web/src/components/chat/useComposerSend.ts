@@ -11,6 +11,8 @@ import {
 } from "@supaterm/contracts";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import {
+  FORK_UNAVAILABLE,
+  type ForkLatest,
   outboxDispatchMode,
   type ComposerDispatchMode,
 } from "@supaterm/client-runtime/state/composer-dispatch";
@@ -59,7 +61,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-requests";
 import { enqueueThreadOutboxTurn, enqueueThreadOutboxTurns } from "../../state/threadOutbox";
 import type { OutboxVoice } from "../../state/threadOutboxSchema";
-import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
+import { ensureInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
 import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
@@ -76,6 +78,7 @@ import {
   submitCodexFeedback,
 } from "@supaterm/client-runtime/state/threads";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
+import { hasPendingKeys } from "./pendingKeys";
 import { readEnvironmentScope } from "../../state/session";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { runMobileComposerTransition } from "./draftHeroTransition";
@@ -132,6 +135,7 @@ function readEnvironmentPresentation(environmentId: EnvironmentId) {
 }
 
 function draftHasNonPromptContent(target: ComposerThreadTarget) {
+  if (hasPendingKeys(composerTargetKey(target))) return true;
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
 }
@@ -184,7 +188,7 @@ interface ComposerSendInput {
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  readonly onForkThread: (() => void) | undefined;
+  readonly onForkLatest: ForkLatest | undefined;
   readonly usageLimitsKey: string | null;
   readonly usageLimitsOffered: UsageLimitsPanel["offered"];
   readonly openUsageLimits: UsageLimitsPanel["open"];
@@ -261,7 +265,7 @@ export function useComposerSend(input: ComposerSendInput) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable,
-    onForkThread,
+    onForkLatest,
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
@@ -363,6 +367,34 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     if (
+      !queuedRunEdit.isEditing &&
+      !activePendingUserInput &&
+      pendingApprovals.length === 0 &&
+      !directAnnotation &&
+      isForkComposerCommand(promptAtSend) &&
+      !draftHasNonPromptContent(composerDraftTarget) &&
+      countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0
+    ) {
+      if (!onForkLatest) {
+        toastManager.add({ type: "info", title: m(FORK_UNAVAILABLE) });
+        return;
+      }
+      await onForkLatest(() => {
+        if (
+          currentRouteThreadKeyRef.current !== routeThreadKey ||
+          promptRef.current !== promptAtSend ||
+          draftHasNonPromptContent(composerDraftTarget) ||
+          countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0
+        )
+          return false;
+        setComposerDraftPrompt(composerDraftTarget, "");
+        promptRef.current = "";
+        composerRef.current?.resetCursorState();
+        return true;
+      });
+      return;
+    }
+    if (
       usageLimitsOffered &&
       usageLimitsKey !== null &&
       !directAnnotation &&
@@ -412,6 +444,7 @@ export function useComposerSend(input: ComposerSendInput) {
     };
     if (
       !readCanQueueComposerMessage(environmentId) ||
+      (!queuedRunEdit.isEditing && hasPendingKeys(composerTargetKey(composerDraftTarget))) ||
       !activeThread ||
       // Saving a queued edit is fine; steering or restarting with it starts a turn.
       (input.workspaceMissing &&
@@ -428,7 +461,11 @@ export function useComposerSend(input: ComposerSendInput) {
     if (sendInFlightRef.current) {
       if (directAnnotation) {
         notifyDirectAnnotationAttached();
-      } else {
+      } else if (
+        promptAtSend.trim().length > 0 ||
+        draftHasNonPromptContent(composerDraftTarget) ||
+        countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0
+      ) {
         toastManager.add(
           stackedThreadToast({
             type: "info",
@@ -661,7 +698,6 @@ export function useComposerSend(input: ComposerSendInput) {
       selectedProviderModels: ctxSelectedProviderModels,
       selectedPromptEffort: ctxSelectedPromptEffort,
       selectedModelSelection: ctxSelectedModelSelection,
-      interactionMode: sendInteractionMode,
     } = sendCtx;
     const { images: composerImages, previewAnnotations: composerPreviewAnnotations } =
       mergeDirectPreviewAnnotation({
@@ -791,14 +827,8 @@ export function useComposerSend(input: ComposerSendInput) {
 
       return;
     }
-    const localCommand =
-      freshSessionAvailable && isClearComposerCommand(trimmed)
-        ? () => armFreshSession(routeThreadKey)
-        : isForkComposerCommand(trimmed)
-          ? onForkThread
-          : undefined;
-    if (composerHoldsOnlyText && localCommand !== undefined) {
-      localCommand();
+    if (composerHoldsOnlyText && freshSessionAvailable && isClearComposerCommand(trimmed)) {
+      armFreshSession(routeThreadKey);
       promptRef.current = "";
       clearComposerDraftContent(composerDraftTarget);
       composerRef.current?.resetCursorState();
@@ -962,7 +992,6 @@ export function useComposerSend(input: ComposerSendInput) {
         selections: multipleModelSelections ?? [],
         providerInstanceEntries,
         messageText: messageTextForSend,
-        interactionMode: sendInteractionMode,
       },
       m,
     )) {
@@ -1138,7 +1167,6 @@ export function useComposerSend(input: ComposerSendInput) {
                 messageId: messageIdForSend,
                 selection: ctxSelectedModelSelection,
                 text: outgoingMessageText,
-                interactionMode: sendInteractionMode,
               },
             ]
           : multipleTargets.map((target) => ({
@@ -1171,7 +1199,6 @@ export function useComposerSend(input: ComposerSendInput) {
                     title,
                     modelSelection: target.selection,
                     runtimeMode,
-                    interactionMode: target.interactionMode,
                     branch: activeThreadBranch,
                     worktreePath:
                       multipleModelSelections === null ? activeThread.worktreePath : null,
@@ -1203,7 +1230,6 @@ export function useComposerSend(input: ComposerSendInput) {
               modelSelection: target.selection,
               titleSeed: title,
               runtimeMode,
-              interactionMode: target.interactionMode,
               dispatchMode: turnDispatchMode,
               ...(freshArm === undefined ? {} : { freshContext: true }),
               ...(bootstrap ? { bootstrap } : {}),
@@ -1316,7 +1342,7 @@ export function useComposerSend(input: ComposerSendInput) {
 
   /**
    * Bound when Send is pressed on a recording that is the whole message, so it keeps this
-   * thread, model and modes; the outbox transcribes it through its destination and sends the text.
+   * thread, model and runtime mode; the outbox transcribes it through its destination and sends the text.
    */
   const prepareVoiceSend = (dispatchMode: ComposerDispatchMode) => {
     const sendCtx = composerRef.current?.getSendContext();
@@ -1327,7 +1353,6 @@ export function useComposerSend(input: ComposerSendInput) {
       message: { messageId: newMessageId(), role: "user" as const, text: "", attachments: [] },
       modelSelection: sendCtx.selectedModelSelection,
       runtimeMode,
-      interactionMode: sendCtx.interactionMode,
       dispatchMode: outboxDispatchMode({
         dispatchMode: freshTurnDispatchMode(dispatchMode, freshArm !== undefined),
         setupRunning: sendQueuesBehindSetup,
@@ -1353,10 +1378,12 @@ export function useComposerSend(input: ComposerSendInput) {
     const refresh =
       args[3] || sendInFlightRef.current || readPendingEnvironmentChange() !== null
         ? null
-        : refreshBeforeSend();
+        : refreshBeforeSend(isGitRepo);
     if (refresh === null) return onSend(...args);
-    const { result: ready, draftReady } = await waitBeforeSend(refresh);
-    if (ready && draftReady) return onSendLatest(...args);
+    const { result, draftReady } = await waitBeforeSend(refresh);
+    if (!draftReady) return;
+    if (result === "changed") return reportDraftChangedBeforeSend();
+    if (result) return onSendLatest(...args);
   };
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {

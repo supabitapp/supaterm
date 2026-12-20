@@ -3,6 +3,7 @@ import { type EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts";
 import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
 import type { AnyRouter } from "@tanstack/react-router";
+import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as commandPalette from "../commandPaletteBus";
@@ -15,7 +16,11 @@ import { isMacPlatform } from "../lib/utils";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import * as entities from "../state/entities";
+import { environmentPresentations } from "../state/presentation";
+import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { projectEnvironment } from "../state/projects";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { knownEnvironmentsAtom } from "../state/shell";
 import { useUiStateStore } from "../uiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
@@ -288,6 +293,61 @@ describe("chat route commands", () => {
     expect(actions).toEqual(["find"]);
   });
 
+  it("opens No Project on the visible machine and follows filter changes while registered", () => {
+    const local = EnvironmentId.make("local");
+    const remote = EnvironmentId.make("remote");
+    const machine = {
+      connection: { phase: "connected" },
+      serverConfig: { scratchWorkspaceRoot: "/scratch" },
+    };
+    const machines = new Map([
+      [local, machine],
+      [remote, machine],
+    ]);
+    const known = new Map([
+      [local, true],
+      [remote, true],
+    ]);
+    const bindings = compileResolvedKeybindingsConfig([
+      { key: "mod+j", command: "chat.newWithoutProject" },
+    ]);
+    const get = appAtomRegistry.get.bind(appAtomRegistry);
+    using _registry = vi.spyOn(appAtomRegistry, "get").mockImplementation(((
+      atom: Parameters<typeof get>[0],
+    ) => {
+      if (atom === primaryServerKeybindingsAtom) return bindings;
+      if (atom === primaryEnvironmentIdAtom) return local;
+      if (atom === environmentPresentations.presentationsAtom) return machines;
+      if (atom === knownEnvironmentsAtom) return known;
+      return get(atom);
+    }) as typeof get);
+    using open = vi.spyOn(projectEnvironment.openScratch, "run").mockReturnValue(Effect.interrupt);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(routerAt(CHAT).router));
+    const { sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds } = useUiStateStore.getState();
+    stack.defer(() =>
+      useUiStateStore.setState({ sidebarEnvironmentScopeId, sidebarExcludedEnvironmentIds }),
+    );
+    useUiStateStore.setState({
+      sidebarEnvironmentScopeId: null,
+      sidebarExcludedEnvironmentIds: [local],
+    });
+    expect(pressMod("j").defaultPrevented).toBe(true);
+    expect(open.mock.calls.at(-1)?.[1].environmentId).toBe(remote);
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [local, remote] });
+    expect(pressMod("j").defaultPrevented).toBe(false);
+    expect(open).toHaveBeenCalledOnce();
+    useUiStateStore.setState({
+      sidebarEnvironmentScopeId: remote,
+      sidebarExcludedEnvironmentIds: [],
+    });
+    expect(pressMod("j").defaultPrevented).toBe(true);
+    expect(open.mock.calls.at(-1)?.[1].environmentId).toBe(remote);
+    known.set(remote, false);
+    expect(pressMod("j").defaultPrevented).toBe(true);
+    expect(open.mock.calls.at(-1)?.[1].environmentId).toBe(local);
+  });
+
   it("runs New Local bindings conditioned on draftThreadRoute only on a draft", () => {
     const { router, navigate } = routerAt([
       ...CHAT,
@@ -353,11 +413,36 @@ describe("chat route commands", () => {
     using stack = new DisposableStack();
     stack.defer(installChatRouteCommands(router));
     useUiStateStore.setState({ sidebarProjectScopeKeys: [idleKey] });
-    stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
+    stack.defer(() =>
+      useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] }),
+    );
 
     expect(runCommand("chat.new", "menu")).toBe(true);
 
     expect(openPicker).not.toHaveBeenCalled();
     expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+
+    useUiStateStore.setState({
+      sidebarProjectScopeKeys: [],
+      sidebarExcludedEnvironmentIds: [EnvironmentId.make("hidden")],
+    });
+    using fallback = vi
+      .spyOn(chatThreadActions, "startNewThreadFromContext")
+      .mockResolvedValue(true);
+    for (const command of ["chat.new", "chat.newLocal"] as const) {
+      openPicker.mockClear();
+      expect(runCommand(command, "menu")).toBe(true);
+      expect(openPicker).toHaveBeenCalledWith({ open: "new-thread-in" });
+    }
+    expect(fallback).not.toHaveBeenCalled();
+    _projects.mockReturnValue([
+      project("active"),
+      { ...project("idle"), environmentId: EnvironmentId.make("hidden") },
+    ]);
+    expect(runCommand("chat.new", "menu")).toBe(true);
+    expect(handleNewThread).toHaveBeenLastCalledWith({
+      environmentId: "local",
+      projectId: "active",
+    });
   });
 });

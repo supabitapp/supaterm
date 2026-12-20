@@ -240,7 +240,6 @@ export const openMuseHarness = Effect.fn("MuseTest.openHarness")(function* (
   const threadId = options.threadId ?? ThreadId.make("thread-muse-test");
   const runtimePolicy = {
     runtimeMode: "full-access" as const,
-    interactionMode: "default" as const,
     cwd: null,
     ...options.runtimePolicy,
   };

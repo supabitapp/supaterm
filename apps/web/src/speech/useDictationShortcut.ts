@@ -4,9 +4,15 @@ import { useEffect, useRef, type RefObject } from "react";
 
 import { usePaneInputOwner } from "../chatPanes/paneScope";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
+import {
+  ESCAPE_LAYER_SELECTOR,
+  threadFindTakesEscape,
+} from "../components/chat/composerFocusRedirect";
+import { stashDrawerTakesEscape } from "../components/chat/ComposerStashMenu";
 import { useClientSettings } from "../hooks/useSettings";
 import { resolveShortcutCommand, shortcutLabelForCommand } from "../keybindings";
 import { isElementOfAnyWindow, useOwnerWindow } from "../lib/ownerWindow";
+import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
 
 const HOLD_THRESHOLD_MS = 300;
@@ -80,26 +86,53 @@ const targetScope = (field: HTMLElement | null | undefined) =>
 // Keys an outside editor (the preview guest) relays arrive on window, so remember their editor.
 const relayedFrom = new WeakMap<Event, symbol>();
 
-// Escape inside another shown dictation editor, or the dialog hosting it, belongs to that editor;
-// Escape inside any other dialog belongs to that dialog, so it closes before dictation cancels.
-// The editor itself is checked before dialogs, since one dialog can host several editors.
+// Escape belongs first to an open layer outside this editor, then to another shown dictation
+// editor or the dialog hosting it, then to any other dialog, so those close before dictation
+// cancels. The editor is checked before dialogs, since one dialog can host several editors.
 function inOtherShortcutTarget(id: symbol, event: Event) {
   const source = relayedFrom.get(event);
   if (source) return source !== id;
   const target = event.target;
   if (!isElementOfAnyWindow(target)) return false;
-  const own = shortcutTargets.get(id)?.read().targetRef?.current;
+  const input = shortcutTargets.get(id)?.read();
+  const own = input?.targetRef?.current;
   const others = [...shortcutTargets].flatMap(([other, { view, read }]) => {
     if (other === id || view.document !== target.ownerDocument) return [];
     const field = read().targetRef?.current;
     return field?.getClientRects().length ? [field] : [];
   });
+  if (openLayerOutside(target, own, input?.modelPickerOpen ?? false)) return true;
   for (const scope of [(field?: HTMLElement | null) => field, targetScope]) {
     if (scope(own)?.contains(target)) return false;
     if (others.some((field) => scope(field)?.contains(target))) return true;
   }
   const dialog = target.closest('[role="dialog"]');
   return !!dialog && !dialog.contains(own ?? null);
+}
+
+// An open drawer, menu or find bar that does not host this editor dismisses on Escape first.
+// Every find bar takes Escape from inside it; the thread find bar also takes it in the focus
+// context useChatShortcuts gives it, and the stash drawer only from the targets it handles.
+function openLayerOutside(
+  target: Element,
+  own: HTMLElement | null | undefined,
+  modelPickerOpen: boolean,
+) {
+  if (target.closest('[role="search"]')) return true;
+  const doc = target.ownerDocument;
+  const findTakesEscape = threadFindTakesEscape({
+    terminalFocus: getTerminalFocusOwner(doc.activeElement) !== null,
+    previewFocus: isPreviewFocused(doc),
+    modelPickerOpen,
+  });
+  return [...doc.querySelectorAll(`${ESCAPE_LAYER_SELECTOR},[data-thread-find-bar]`)].some(
+    (layer) =>
+      !layer.contains(own ?? null) &&
+      !layer.closest("[inert]") &&
+      (!layer.matches("[data-thread-find-bar]") || findTakesEscape) &&
+      (!layer.matches('[data-composer-stash-drawer="true"]') ||
+        stashDrawerTakesEscape(layer, target)),
+  );
 }
 
 type HoldPress = {

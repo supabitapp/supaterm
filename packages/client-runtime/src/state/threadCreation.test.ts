@@ -33,14 +33,12 @@ const input: StartThreadTurnInput = {
   },
   titleSeed: "Build a dashboard",
   runtimeMode: "full-access",
-  interactionMode: "default",
   bootstrap: {
     createThread: {
       projectId: v2ThreadShell.projectId,
       title: "New thread",
       modelSelection: v2ThreadShell.modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: "main",
       worktreePath: null,
       createdAt: "2026-06-20T00:00:00.000Z",

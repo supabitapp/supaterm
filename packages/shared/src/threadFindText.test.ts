@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { searchableMessageSegments, searchablePlanSegments } from "./threadFindText.ts";
+import { searchableMessageSegments } from "./threadFindText.ts";
 
 it("skips the footnotes label that only screen readers get", () => {
   const text = "Release notes are out.[^1]\n\n[^1]: Footnotes live here.";
@@ -188,20 +188,12 @@ it.each([
     ].join(" "),
     expected: ["notes.ts · L42–64 relative web notes.ts · L64 port:42-64", "/tmp/notes.ts:42-64\n"],
   },
-  {
-    source: "plan",
-    cwd: String.raw`\\server\share\repo`,
-    text: "[notes.ts](file://server/share/repo/notes.ts#L42-L64) [other](file://other/share/notes.ts#L42-L64)",
-    expected: ["Proposed plan", "notes.ts · L42–64 other"],
-  },
 ] as const)(
   "indexes the displayed file range in $source text",
   ({ source, cwd, text, expected }) => {
-    const segments =
-      source === "plan"
-        ? searchablePlanSegments(text, cwd)
-        : searchableMessageSegments({ role: source, text, streaming: false }, cwd);
-    expect(segments).toEqual(expected);
+    expect(searchableMessageSegments({ role: source, text, streaming: false }, cwd)).toEqual(
+      expected,
+    );
   },
 );
 
@@ -244,6 +236,14 @@ it.each([
   expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([
     "Cache the result",
     "The cache is warm.",
+  ]);
+});
+
+it("joins soft line breaks when an insight appears only inside a code block", () => {
+  const text = "```text\n`★ Insight ─────`\n```\n\nWrapped\nprose.";
+  expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([
+    "`★ Insight ─────`\n",
+    "Wrapped prose.",
   ]);
 });
 

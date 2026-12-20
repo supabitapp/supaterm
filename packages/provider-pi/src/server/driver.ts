@@ -14,10 +14,15 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderLatestVersions from "@supaterm/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@supaterm/provider-core/server/ProviderHost";
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@supaterm/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@supaterm/provider-core/server/selectionTransition";
 import { piUsageReader, type PiUsageReaderEnv } from "./usage.ts";
 import { PiMaintenanceResolver } from "./maintenance.ts";
-import { makePiTextGeneration } from "./textGeneration.ts";
-import { PiAdapterDriver, type PiAdapterDriverEnv } from "./adapter.ts";
+import type { PiAdapterDriverEnv } from "./adapter.ts";
+import { PiProviderCapabilities } from "./capabilities.ts";
 import { ProviderDriverError } from "@supaterm/provider-core/server/errors";
 import {
   buildInitialPiProviderSnapshot,
@@ -123,29 +128,30 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       ),
     );
 
-    const orchestrationAdapter = yield* PiAdapterDriver.create({
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
-      displayName,
-      accentColor,
-      environment,
-      enabled,
-      config,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: "Failed to build Pi orchestration adapter.",
-            cause,
-          }),
+      driver: DRIVER_KIND,
+      getCapabilities: () => Effect.succeed(PiProviderCapabilities),
+      planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ PiAdapterDriver }) =>
+        PiAdapterDriver.create({
+          instanceId,
+          displayName,
+          accentColor,
+          environment,
+          enabled,
+          config,
+        }),
+    });
+    const textGeneration = yield* makeLazyProviderTextGeneration({
+      driver: DRIVER_KIND,
+      load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+        Effect.flatMap(({ makePiTextGeneration }) =>
+          makePiTextGeneration(effectiveConfig, processEnv, host.compatibility),
+        ),
       ),
-    );
-    const textGeneration = yield* makePiTextGeneration(
-      effectiveConfig,
-      processEnv,
-      host.compatibility,
-    );
+    });
 
     const checkProvider = fileSystem
       .makeDirectory(probeCwd, { recursive: true })

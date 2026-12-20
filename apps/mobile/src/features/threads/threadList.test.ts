@@ -54,6 +54,8 @@ import {
   type ThreadListRowItem,
 } from "./threadList";
 
+import { threadTitleActions } from "./threadTitleActions";
+
 const environmentId = EnvironmentId.make("environment-1");
 
 function makeThread(
@@ -79,6 +81,13 @@ const linkedPullRequest = {
   number: 42,
   url: "https://github.com/supabitapp/supaterm/pull/42",
 };
+
+it("offers the matching pin action in the title menu only for eligible threads", () => {
+  const thread = makeThread({ id: ThreadId.make("pin"), title: "Pin" });
+  expect(threadTitleActions(thread, NOW)?.pin).toBe("pinThread");
+  expect(threadTitleActions({ ...thread, pinnedAt: NOW }, NOW)?.pin).toBe("unpinThread");
+  expect(threadTitleActions({ ...thread, archivedAt: NOW }, NOW)).toBeNull();
+});
 
 describe("resolveThreadListSnoozeMenuSelection", () => {
   it("resolves a duration from the environment's own snooze options", () => {
@@ -2268,6 +2277,11 @@ describe("Working section", () => {
       ["older", false],
     ]);
     const listedRows = buildThreadListRowItems({ ...pinnedGroup, pendingTasks: [] });
+    const header = listedRows.find((item) => item.type === "list-group")!;
+    const updated = { ...header.heading.group, icon: { kind: "emoji", emoji: "🚀" } } as const;
+    expect(
+      threadListRowsAreEqual(header, { ...header, heading: { ...header.heading, group: updated } }),
+    ).toBe(false);
     expect(
       listedRows.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type)),
     ).toEqual([

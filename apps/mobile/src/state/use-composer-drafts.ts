@@ -11,14 +11,12 @@ import {
   OrchestrationMessageContext,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProjectId as ProjectIdSchema,
-  ProviderInteractionMode as ProviderInteractionModeSchema,
   ProviderOptionSelection as ProviderOptionSelectionSchema,
   RuntimeMode as RuntimeModeSchema,
   ScopedProjectRef as ScopedProjectRefSchema,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
-  type ProviderInteractionMode,
   type ProviderOptionSelection,
   type RuntimeMode,
   type ScopedProjectRef,
@@ -30,7 +28,7 @@ import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { parseScopedThreadKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { lazyScopedThreadKeySet, parseScopedThreadKey } from "@supaterm/client-runtime/environment";
 import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
@@ -501,7 +499,6 @@ export interface ComposerDraft {
   readonly importedShareIds?: ReadonlyArray<string>;
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
-  readonly interactionMode?: ProviderInteractionMode;
   /** `/clear` armed this draft: its next message starts a fresh provider session. */
   readonly freshContext?: boolean;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
@@ -542,12 +539,7 @@ export interface ComposerDraftWorkspaceSelection {
 
 export type ComposerDraftSettingsUpdate = Pick<
   ComposerDraft,
-  | "modelSelection"
-  | "runtimeMode"
-  | "interactionMode"
-  | "freshContext"
-  | "workspaceSelection"
-  | "project"
+  "modelSelection" | "runtimeMode" | "freshContext" | "workspaceSelection" | "project"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -580,7 +572,6 @@ const ComposerDraftSchema = Schema.Struct({
   importedShareIds: Schema.optional(Schema.Array(Schema.String)),
   modelSelection: Schema.optional(ModelSelectionSchema),
   runtimeMode: Schema.optional(RuntimeModeSchema),
-  interactionMode: Schema.optional(ProviderInteractionModeSchema),
   freshContext: Schema.optional(Schema.Boolean),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
@@ -756,7 +747,6 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.attachments.length === 0 &&
     draft.modelSelection === undefined &&
     draft.runtimeMode === undefined &&
-    draft.interactionMode === undefined &&
     draft.freshContext !== true &&
     draft.workspaceSelection === undefined
   );
@@ -802,7 +792,6 @@ export function decodePersistedComposerState(value: unknown): {
               draft.text.length === 0 &&
               draft.attachments.length === 0 &&
               draft.runtimeMode === undefined &&
-              draft.interactionMode === undefined &&
               draft.workspaceSelection === undefined
               ? { ...draft, modelSelection: undefined }
               : draft,
@@ -1504,10 +1493,7 @@ export function subscribeComposerDraftModelReconciliation(input: {
   const unsubscribeDrafts = appAtomRegistry.subscribe(composerDraftsAtom, (drafts) =>
     input.registry.set(draftsAtom, drafts),
   );
-  const threadKeysAtom = Atom.map(
-    input.threadRefsAtom,
-    (refs) => new Set(refs.map(scopedThreadKey)),
-  );
+  const threadKeysAtom = Atom.map(input.threadRefsAtom, lazyScopedThreadKeySet);
   const matchesAtom = Atom.make((get) => {
     const threadKeys = get(threadKeysAtom);
     const matches: Array<readonly [string, ComposerDraft]> = [];
@@ -1555,6 +1541,34 @@ export function subscribeComposerDraftModelReconciliation(input: {
     unsubscribeMatches();
     unsubscribeDrafts();
   };
+}
+
+/** Drafts holding something the user wrote, which a thread's move takes along. */
+export const unsentComposerDraftKeysAtom = Atom.map(composerDraftsAtom, (drafts) =>
+  Object.entries(drafts).flatMap(([key, draft]) =>
+    draft.text.length > 0 || draft.attachments.length > 0 ? [key] : [],
+  ),
+);
+
+/**
+ * Moves `from`'s unsent text, attachments and context to `to`, unless `to` has its own. An
+ * attachment uploaded to `from`'s machine uploads again when sent from `to`.
+ */
+export function moveComposerDraftContent(from: string, to: string): void {
+  updateComposerDrafts((current) => {
+    const source = current[from];
+    const destination = normalizeDraft(current[to]);
+    if (!source || destination.text.length > 0 || destination.attachments.length > 0) {
+      return current;
+    }
+    const moved = withComposerDraft(current, to, {
+      ...destination,
+      text: source.text,
+      attachments: source.attachments,
+      ...(source.context === undefined ? {} : { context: source.context }),
+    });
+    return clearComposerDraftContentState(moved, from);
+  });
 }
 
 export function clearComposerDraftContentState(
@@ -1752,7 +1766,6 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
     a.importedShareIds === b.importedShareIds &&
     a.modelSelection === b.modelSelection &&
     a.runtimeMode === b.runtimeMode &&
-    a.interactionMode === b.interactionMode &&
     a.freshContext === b.freshContext &&
     a.workspaceSelection === b.workspaceSelection
   );
@@ -1792,12 +1805,7 @@ export function undoComposerDraftMergeState(
       .map((attachment) => attachment.id),
   );
   const undoSetting = <
-    K extends
-      | "modelSelection"
-      | "runtimeMode"
-      | "interactionMode"
-      | "freshContext"
-      | "workspaceSelection",
+    K extends "modelSelection" | "runtimeMode" | "freshContext" | "workspaceSelection",
   >(
     key: K,
   ): ComposerDraft[K] => (existing[key] === merged[key] ? snapshot[key] : existing[key]);
@@ -1816,7 +1824,6 @@ export function undoComposerDraftMergeState(
     ),
     modelSelection: undoSetting("modelSelection"),
     runtimeMode: undoSetting("runtimeMode"),
-    interactionMode: undoSetting("interactionMode"),
     freshContext: undoSetting("freshContext"),
     workspaceSelection: undoSetting("workspaceSelection"),
   };
@@ -2084,10 +2091,7 @@ export const composerDraftUploadSourcesAtom = Atom.make((get): ComposerDraftUplo
   }),
 );
 
-type ComposerDraftSettings = Pick<
-  ComposerDraft,
-  "modelSelection" | "runtimeMode" | "interactionMode" | "freshContext"
->;
+type ComposerDraftSettings = Pick<ComposerDraft, "modelSelection" | "runtimeMode" | "freshContext">;
 const EMPTY_DRAFT_SETTINGS: ComposerDraftSettings = {};
 
 const composerDraftSettingsAtom = Atom.family((draftKey: string) =>
@@ -2096,7 +2100,6 @@ const composerDraftSettingsAtom = Atom.family((draftKey: string) =>
     return {
       modelSelection: draft.modelSelection,
       runtimeMode: draft.runtimeMode,
-      interactionMode: draft.interactionMode,
       freshContext: draft.freshContext,
     };
   }).pipe(
@@ -2104,7 +2107,6 @@ const composerDraftSettingsAtom = Atom.family((draftKey: string) =>
       (a: ComposerDraftSettings, b: ComposerDraftSettings) =>
         a.modelSelection === b.modelSelection &&
         a.runtimeMode === b.runtimeMode &&
-        a.interactionMode === b.interactionMode &&
         a.freshContext === b.freshContext,
     ),
   ),

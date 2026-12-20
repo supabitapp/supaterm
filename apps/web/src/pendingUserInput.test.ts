@@ -1,6 +1,6 @@
 import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import { formatInlineContextReference } from "./lib/composerContextReferences";
+import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 
 import {

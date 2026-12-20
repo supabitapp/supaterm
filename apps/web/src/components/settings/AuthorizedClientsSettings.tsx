@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { relayName } from "@supaterm/shared/relay/name";
+import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
 import { type ReactNode, type ComponentProps, memo, useId, useState } from "react";
 import {
@@ -9,6 +9,7 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
+import { useBroadcastModeEnabled } from "../../hooks/useBroadcastMode";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -45,7 +46,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
-import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
+import { isRelayAddress, parseRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { DeviceInvitation } from "./pairingUrls";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
@@ -335,8 +336,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               dotClassName="bg-warning"
             />
           </div>
-          <div className="min-w-0 space-y-1">
-            <h3 className="text-sm font-medium text-foreground wrap-anywhere">{primaryLabel}</h3>
+          <div data-broadcast-private className="min-w-0 space-y-1">
+            <h3
+              data-broadcast-private
+              className="text-sm font-medium text-foreground wrap-anywhere"
+            >
+              {primaryLabel}
+            </h3>
             <p className="text-xs text-muted-foreground tabular-nums">
               <SharedTooltipTrigger render={<span />} label={expiresAbsolute}>
                 {formatExpiresInLabel(pairingLink.expiresAt, nowMs, messages)}
@@ -415,6 +421,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               </DialogHeader>
               <DialogPanel>
                 <Textarea
+                  data-broadcast-field
                   readOnly
                   value={revealValue}
                   rows={isRevealValueUrl ? 4 : 3}
@@ -506,7 +513,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
               <SharedTooltipTrigger
                 render={
-                  <code className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
+                  <code
+                    data-broadcast-private
+                    className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground"
+                  >
                     {qrPairingUrl}
                   </code>
                 }
@@ -617,9 +627,12 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
             />
           </div>
-          <div className="min-w-0 space-y-1">
+          <div data-broadcast-private className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-              <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+              <h3
+                data-broadcast-private
+                className="min-w-0 text-sm font-medium text-foreground wrap-anywhere"
+              >
                 {primaryLabel}
               </h3>
               {clientSession.current ? (
@@ -736,6 +749,8 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokeClientSession,
   canRevoke,
 }: PairingClientsListProps) {
+  const broadcasting = useBroadcastModeEnabled();
+  const canRevokeRow = canRevoke && !broadcasting;
   return (
     <>
       {pairingLinks.map((pairingLink) => (
@@ -752,7 +767,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           defaultEndpointKey={defaultEndpointKey}
           revokingPairingLinkId={revokingPairingLinkId}
           onRevoke={onRevokePairingLink}
-          canRevoke={canRevoke}
+          canRevoke={canRevokeRow}
         />
       ))}
 
@@ -762,7 +777,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           clientSession={clientSession}
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
-          canRevoke={canRevoke}
+          canRevoke={canRevokeRow}
         />
       ))}
 
@@ -800,8 +815,7 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
   const needsTailscaleSetup = isTailscaleHttpsEndpoint(endpoint) && endpoint.status !== "available";
   const canDisableTailscaleServe =
     isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
-  const shouldShowEndpointUrl = !needsTailscaleSetup;
-  const endpointAddress = relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl;
+  const shouldShowEndpointUrl = !needsTailscaleSetup && !isRelayAddress(endpoint.httpBaseUrl);
   // These rows belong to this desktop's own backend, whose policy the primary environment reports.
   const remoteDenial = managedCapabilityDenial(
     usePrimaryManagedPolicy(),
@@ -822,10 +836,10 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
             <SharedTooltipTrigger
               render={
                 <p className="min-w-0 truncate text-xs leading-5 text-muted-foreground">
-                  {endpointAddress}
+                  {endpoint.httpBaseUrl}
                 </p>
               }
-              label={endpointAddress}
+              label={endpoint.httpBaseUrl}
             />
           ) : null}
           {!isAvailable ? (
@@ -893,9 +907,7 @@ export function NetworkAccessDescription({
 
   const summary = (
     <>
-      <span className="min-w-0 truncate">
-        {relayName(endpoint.httpBaseUrl) ?? endpoint.httpBaseUrl}
-      </span>
+      <span className="min-w-0 truncate">{connectionAddressLabel(endpoint.httpBaseUrl)}</span>
       {hiddenEndpointCount > 0 ? (
         <span className="shrink-0 text-xs font-medium">
           {expanded ? gt`Hide` : `+${hiddenEndpointCount}`}

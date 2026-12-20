@@ -40,7 +40,7 @@ const PROJECT_ID = ProjectId.make("project-render");
 const CODEX = ProviderInstanceId.make("codex");
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
 
-// The defaults are desktop-only; the browser test binds the same keys everywhere.
+// Users can bind Ctrl+Tab back to the recent thread switcher.
 const TEST_KEYBINDINGS = compileResolvedKeybindingsConfig([
   { key: "ctrl+tab", command: "thread.recent.next" },
   { key: "ctrl+shift+tab", command: "thread.recent.previous" },
@@ -71,7 +71,6 @@ function threadShell(name: string) {
     providerInstanceId: CODEX,
     modelSelection: { instanceId: CODEX, model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: "main",
     worktreePath: null,
     activeProviderThreadId: null,
@@ -85,7 +84,6 @@ function threadShell(name: string) {
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,
-    hasActionableProposedPlan: false,
     itemCount: 2,
     visibleItemCount: 2,
     createdAt: AT,

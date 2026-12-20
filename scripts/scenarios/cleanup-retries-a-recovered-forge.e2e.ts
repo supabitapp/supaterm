@@ -80,7 +80,6 @@ test(
             creationSource: "web",
             modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model: "showcase" },
             runtimeMode: "full-access",
-            interactionMode: "default",
             branch,
             worktreePath: worktree,
           });

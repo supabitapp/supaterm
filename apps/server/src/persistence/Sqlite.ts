@@ -13,7 +13,6 @@ import {
   BUILD_MIGRATION_HEAD,
   checkMigrations,
   checkDatabaseFile,
-  ensureUnrecordedSchema,
   isDatabaseBusy,
   runMigrations,
 } from "./Migrations.ts";
@@ -63,8 +62,33 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
     }),
   });
 
+const setupOwnedDatabase = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const { latest } = yield* checkMigrations();
+  const tables = yield* sql<{
+    readonly count: number;
+  }>`SELECT COUNT(*) AS count FROM sqlite_schema WHERE type = 'table'`;
+  if (tables[0]?.count === 0) yield* sql`PRAGMA auto_vacuum = INCREMENTAL;`;
+  yield* sql`PRAGMA journal_mode = WAL;`;
+  if (latest < BUILD_MIGRATION_HEAD) {
+    yield* sql`PRAGMA temp_store = FILE;`;
+    yield* runMigrations();
+    yield* sql`PRAGMA temp_store = MEMORY;`;
+  }
+  // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
+  // Connections cache stats; reload after deleting them.
+  const statTables = yield* sql`SELECT 1 FROM sqlite_schema WHERE name = 'sqlite_stat1'`;
+  if (statTables.length > 0) {
+    yield* sql`DELETE FROM sqlite_stat1;`;
+    yield* sql`ANALYZE sqlite_schema;`;
+  }
+});
+
 // CLI commands open the server's database from another process; migrating behind its owner changes the schema it runs on.
-const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")(function* () {
+const setupCliDatabase = Effect.fn("SqlitePersistence.setupCliDatabase")(function* () {
+  const { latest } = yield* checkMigrations();
+  if (latest === BUILD_MIGRATION_HEAD) return;
+
   const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
   yield* ServerOwnership.holdServerOwnershipLock(serverRuntimeStatePath).pipe(
     Effect.catchTags({
@@ -72,22 +96,16 @@ const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")
         Effect.fail(new ServerOwnsDatabaseError({ stateDir })),
     }),
   );
-  yield* runMigrations();
+  yield* setupOwnedDatabase;
 }, Effect.scoped);
 
-const makeLayerSetup = <E, R>(migrate: Effect.Effect<unknown, E, R>) =>
+const makeLayerSetup = <E, R>(setupDatabase: Effect.Effect<void, E, R>) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       // CLI and server write from separate processes; wait rather than fail with SQLITE_BUSY.
       yield* sql`PRAGMA busy_timeout = 5000;`;
-      const { latest } = yield* checkMigrations();
       yield* sql`PRAGMA foreign_keys = ON;`;
-      const tables = yield* sql<{
-        readonly count: number;
-      }>`SELECT COUNT(*) AS count FROM sqlite_schema WHERE type = 'table'`;
-      if (tables[0]?.count === 0) yield* sql`PRAGMA auto_vacuum = INCREMENTAL;`;
-      yield* sql`PRAGMA journal_mode = WAL;`;
       // FULL fsyncs every event commit; NORMAL syncs only at WAL checkpoints.
       // App crashes lose nothing; OS crashes or power loss can roll back post-checkpoint commits without corruption.
       yield* sql`PRAGMA synchronous = NORMAL;`;
@@ -98,19 +116,11 @@ const makeLayerSetup = <E, R>(migrate: Effect.Effect<unknown, E, R>) =>
       yield* sql`PRAGMA temp_store = MEMORY;`;
       // PASSIVE checkpoints retain peak WAL size until the last connection closes.
       yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
-      if (latest < BUILD_MIGRATION_HEAD) yield* migrate;
-      else yield* ensureUnrecordedSchema();
-      // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
-      // Connections cache stats; reload after deleting them.
-      const statTables = yield* sql`SELECT 1 FROM sqlite_schema WHERE name = 'sqlite_stat1'`;
-      if (statTables.length > 0) {
-        yield* sql`DELETE FROM sqlite_stat1;`;
-        yield* sql`ANALYZE sqlite_schema;`;
-      }
+      yield* setupDatabase;
     }).pipe(Effect.withSpan("Sqlite.setup")),
   );
 
-const layerSetup = makeLayerSetup(runMigrations());
+const layerSetup = makeLayerSetup(setupOwnedDatabase);
 
 const makeLayerFromPath = <E, R>(setup: Layer.Layer<never, E, R>) =>
   Effect.fn("makeSqlitePersistenceLive")(function* (dbPath: string) {
@@ -180,5 +190,5 @@ export const layerConfig = makeLayerConfig(layerFromPath);
 
 /** For CLI commands: pending migrations run only while no server owns the Supaterm home. */
 export const layerCliConfig = makeLayerConfig(
-  makeLayerFromPath(makeLayerSetup(runMigrationsAsOwner())),
+  makeLayerFromPath(makeLayerSetup(setupCliDatabase())),
 );

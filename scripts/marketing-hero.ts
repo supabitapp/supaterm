@@ -3,8 +3,8 @@
 /**
  * `vp run screenshots:marketing [--skip-build] [--keep] [--out <file.webp>]` regenerates
  * apps/marketing/src/assets/app-desktop.webp; all state lives in a temp dir, never ~/.supaterm.
- * Only the production build draws the release art behind the sidebar header. Projection rows skip
- * the event log, so payloads are schema-decoded first and a schema change fails here, not at boot.
+ * Projection rows skip the event log, so payloads are schema-decoded first and a schema change
+ * fails here, not at boot.
  */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -45,6 +45,7 @@ const REPO_ROOT = NodePath.resolve(import.meta.dirname, "..");
 const SERVER_BIN = NodePath.join(REPO_ROOT, "apps/server/src/bin.ts");
 const DEFAULT_OUTPUT = NodePath.join(REPO_ROOT, "apps/marketing/src/assets/app-desktop.webp");
 const VIEWPORT = { width: 1440, height: 900 };
+const MAX_HERO_BYTES = 512 * 1024;
 const CHECKPOINT_REFS_PREFIX = "refs/supaterm/orchestration-v2/checkpoints";
 
 const NOW = Date.now();
@@ -240,7 +241,6 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       providerInstanceId: input.model.instanceId,
       modelSelection: input.model,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: input.branch,
       worktreePath: input.worktreePath,
       pullRequests: input.pullRequest
@@ -266,7 +266,6 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       default_provider: input.model.instanceId,
       provider_instance_id: input.model.instanceId,
       runtime_mode: payload.runtimeMode,
-      interaction_mode: payload.interactionMode,
       active_provider_thread_id: null,
       created_at: input.createdAt,
       updated_at: input.updatedAt,
@@ -840,7 +839,7 @@ function installChromium(): Promise<void> {
     NodePath.dirname(require.resolve("playwright-core/package.json")),
     "cli.js",
   );
-  return run(NodeProcess.execPath, [cli, "install", "chromium"]);
+  return run(NodeProcess.execPath, [cli, "install", "--only-shell", "chromium"]);
 }
 
 async function capture(page: Page, pairingUrl: string, environmentId: string): Promise<Buffer> {
@@ -852,8 +851,10 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   const lastReplyLine = HERO_THREAD.turns.at(-1)!.reply.trim().split("\n").at(-1)!;
   await page.getByText(lastReplyLine, { exact: true }).waitFor();
 
-  await page.getByRole("button", { name: "Open diff" }).last().click();
-  await page.getByText("Latest turn", { exact: true }).waitFor();
+  await page.keyboard.press("ControlOrMeta+d");
+  await page.getByRole("button", { name: /^Diff scope:/ }).click();
+  await page.getByRole("menuitemradio", { name: "Latest turn" }).click();
+  await page.getByRole("button", { name: "Diff scope: Latest turn" }).waitFor();
   // Opening the panel narrows the chat, but the timeline keeps the turn rail it
   // measured for the wide layout until the window resizes, so nudge the window.
   // Each size must reach a frame, or the two resizes cancel out unobserved.
@@ -873,22 +874,21 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   await fileHeader.locator(":scope > [slot=header-prefix] button").click();
   await fileHeader.locator("[data-line]").first().waitFor();
 
-  await page
-    .locator("button[aria-expanded=false]", {
-      hasText: NodePath.posix.dirname(HERO_THREAD.diffFile),
-    })
-    .last()
-    .click();
-  await page
-    .getByText(NodePath.posix.basename(HERO_THREAD.diffFile), { exact: true })
-    .last()
-    .waitFor();
-
-  // Toasts (provider update notices, for one) depend on the capturing machine.
-  await page.addStyleTag({ content: '[data-slot="toast-viewport"] { display: none !important; }' });
+  await page.addStyleTag({
+    content: `
+      :root { --surface-grain: none; }
+      [data-slot="toast-viewport"] { display: none !important; }
+    `,
+  });
+  const dismissSetup = page.getByRole("button", { name: /^Dismiss .+ setup$/ });
+  if ((await dismissSetup.count()) > 0) {
+    await dismissSetup.click();
+    await dismissSetup.waitFor({ state: "detached" });
+  }
   // Park the pointer on the empty header so no row shows a hover state.
   await page.mouse.move(700, 25);
   await page.waitForTimeout(500);
+  await page.evaluate("document.fonts.ready");
   return await page.screenshot({ type: "png" });
 }
 
@@ -913,10 +913,12 @@ async function main(): Promise<void> {
   const workspace = await createWorkspace(root);
   const port = await reservePort();
   const { server, pairingUrl } = startServer(root, home, port);
-  const browser = await chromium.launch().catch(async (error: unknown) => {
-    await stopServer(server);
-    throw error;
-  });
+  const browser = await chromium
+    .launch({ args: ["--font-render-hinting=none"] })
+    .catch(async (error: unknown) => {
+      await stopServer(server);
+      throw error;
+    });
   try {
     const startupPairingUrl = await pairingUrl;
     const environmentId = (
@@ -938,11 +940,25 @@ async function main(): Promise<void> {
       deviceScaleFactor: 2,
       colorScheme: "dark",
     });
-    const png = await capture(await context.newPage(), startupPairingUrl, environmentId);
+    const page = await context.newPage();
+    const png = await capture(page, startupPairingUrl, environmentId).catch(async (error) => {
+      const failurePath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero-failure.png");
+      await page
+        .screenshot({ path: failurePath })
+        .then(() => NodeProcess.stderr.write(`Capture failed; the page is in ${failurePath}\n`))
+        .catch(() => {});
+      throw error;
+    });
     // The full-quality PNG outlives the temp directory for PR before/after evidence.
     const pngPath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero.png");
     await NodeFSP.writeFile(pngPath, png);
-    await sharp(png).webp({ quality: 90, effort: 6, smartSubsample: true }).toFile(values.out);
+    const webp = await sharp(png).webp({ lossless: true, effort: 6 }).toBuffer();
+    if (webp.length > MAX_HERO_BYTES) {
+      throw new Error(
+        `Hero is ${webp.length} bytes, over the ${MAX_HERO_BYTES} byte budget. Check the capture for surface grain.`,
+      );
+    }
+    await NodeFSP.writeFile(values.out, webp);
     NodeProcess.stdout.write(
       `Wrote ${NodePath.relative(REPO_ROOT, values.out)} (PNG: ${pngPath})\n`,
     );

@@ -42,6 +42,7 @@ export function MarkdownDetails({
           data-markdown-details-summary=""
         >
           <span
+            aria-hidden
             className={cn(
               "flex shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
               !isOpen && "rtl:rotate-180",

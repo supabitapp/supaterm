@@ -28,14 +28,20 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### workflows
 
-- paths: `apps/server/src/workflows/**`, `apps/web/src/components/workflows/**`, `packages/client-runtime/src/workflows*`
+- paths: `apps/server/src/workflows/**`, `apps/web/src/components/workflows/**`, `packages/client-runtime/src/workflows*`, `docs/user/workflows.md`
 - reason: Durable workflows engine and inbox. Supaterm has scheduled tasks and its automations UI instead.
 - revisit: Upstream automations depend on workflows.
 
 ### hosted-services
 
-- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`
+- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`, `docs/internals/06_t3-connect.md`, `docs/operations/02_connect-setup.md`, `docs/operations/05_relay-observability.md`, `docs/user/t3-connect-troubleshooting.md`, `docs/user/guest-links.md`
 - reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account.
+- revisit: never
+
+### product-analytics
+
+- paths: `docs/internals/08_product-analytics.md`
+- reason: Supaterm collects no product usage data; see `docs/user/telemetry.md`.
 - revisit: never
 
 ### read-aloud
@@ -47,7 +53,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### desktop-custom-frontends
 
-- paths: `apps/desktop/src/**/DesktopCustomFrontend*`, `apps/desktop/src/**/FrontendServer*`, `apps/desktop/src/**/DesktopFrontendPicker*`, `apps/desktop/vite/desktopFrontend.ts`
+- paths: `apps/desktop/src/**/DesktopCustomFrontend*`, `apps/desktop/src/**/FrontendServer*`, `apps/desktop/src/**/DesktopFrontendPicker*`, `apps/desktop/vite/desktopFrontend.ts`, `docs/user/custom-frontends.md`
 - reason: Desktop always loads the bundled web client.
 - revisit: never
 
@@ -95,6 +101,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - revisit: Labs grows.
 
 ## Fork designs
+
+### sqlite-history
+
+- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger.
+- revisit: A later migration rebuilds the affected tables or changes these reads.
 
 ### done-not-settled
 

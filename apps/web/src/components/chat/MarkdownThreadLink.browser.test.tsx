@@ -12,7 +12,7 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
-} from "../../markdown-clipboard";
+} from "@supaterm/shared/markdownClipboard";
 import { formatThreadLink } from "@supaterm/shared/threadLinks";
 import { linkedThreadSurface } from "../../linkedThreadSurface";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
@@ -34,9 +34,34 @@ const state = vi.hoisted(() => ({
   connected: [] as Array<string>,
 }));
 
+vi.mock(import("../../state/threads"), async (original) => {
+  const actual = await original();
+  const { Atom: EffectAtom } = await import("effect/reactivity");
+  const byEnvironment = new Map<string, Atom.Atom<unknown>>();
+  return {
+    ...actual,
+    environmentThreadShells: {
+      ...actual.environmentThreadShells,
+      quietThreadShellAtom: (ref: { environmentId: string }) => {
+        let atom = byEnvironment.get(ref.environmentId);
+        if (atom === undefined) {
+          atom = EffectAtom.make(() =>
+            ref.environmentId === "remote"
+              ? state.remote
+              : ref.environmentId === "saved-vm"
+                ? state.cached
+                : null,
+          );
+          byEnvironment.set(ref.environmentId, atom);
+        }
+        return atom;
+      },
+    } as never,
+  };
+});
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
-  useQuietThreadShell: ((ref: { environmentId: string } | null) =>
+  readThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote"
       ? state.remote
       : ref?.environmentId === "saved-vm"

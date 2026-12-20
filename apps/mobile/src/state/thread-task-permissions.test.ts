@@ -64,7 +64,6 @@ const state = vi.hoisted(() => ({
     projectId: "project",
     modelSelection: { instanceId: "codex", model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     runtime: null,
     latestRun: null as unknown,
   },
@@ -128,7 +127,9 @@ vi.mock("./use-thread-selection", () => ({
 vi.mock("./use-thread-detail", () => ({
   useSelectedThreadProjection: () =>
     state.projection === null ? null : { projection: state.projection },
-  useSelectedThreadVisibleTurnItems: () => [],
+  useSelectedQuietThreadStructure: () =>
+    state.projection === null ? null : { projection: state.projection },
+  useSelectedQuietVisibleTurnItems: () => [],
   useSelectedThreadPendingRequests: () => state.pendingRequests,
 }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: <A>(command: A) => command }));
@@ -206,13 +207,17 @@ vi.mock("./use-remote-environment-registry", () => ({ setPendingConnectionError:
 
 import { Alert } from "react-native";
 import { useThreadComposerState } from "./use-thread-composer-state";
-import { useSelectedThreadRequests } from "./use-selected-thread-requests";
+import {
+  installThreadRequestDraftCleanup,
+  useSelectedThreadRequests,
+} from "./use-selected-thread-requests";
 import { appAtomRegistry } from "./atom-registry";
 import {
   questionAttachmentDraftKey,
   questionAttachmentPreparationAtom,
 } from "./question-attachments";
 import { composerDraftsAtom } from "./use-composer-drafts";
+import { makeThreadRequestsResolvedAnnouncer } from "@supaterm/client-runtime/state/thread-requests";
 
 beforeEach(() => {
   state.queuedEdit = null;
@@ -512,6 +517,42 @@ describe("mobile task permissions", () => {
       const answer = useSelectedThreadRequests().activePendingUserInputDrafts[state.question.id];
       expect(answer).toMatchObject({ attachmentCount: 1 });
       expect(answer).not.toHaveProperty("selectedOptionValues");
+    },
+  );
+
+  it.each(["cancelled", "expired"] as const)(
+    "returns a typed custom answer to the thread draft when its question is %s",
+    (status) => {
+      const requestId = RuntimeRequestId.make(`unsent-${status}`);
+      const environmentId = EnvironmentId.make("secondary");
+      const threadId = ThreadId.make("thread");
+      state.draft.text = "";
+      state.pendingRequests = {
+        approvals: [],
+        userInputs: [
+          {
+            requestId,
+            createdAt: "2026-09-05T00:00:00.000Z",
+            responseCapability: "live",
+            dismissible: false,
+            questions: [state.question],
+          },
+        ],
+      };
+      const typed = "A long answer I typed but did not send";
+      useSelectedThreadRequests().onChangeUserInputCustomAnswer(
+        requestId,
+        state.question.id,
+        typed,
+      );
+
+      const uninstall = installThreadRequestDraftCleanup();
+      const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
+      announce([{ id: requestId, status: "pending" }]);
+      announce([{ id: requestId, status }]);
+      uninstall();
+
+      expect(state.draft.text).toContain(typed);
     },
   );
 

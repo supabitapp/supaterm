@@ -25,7 +25,7 @@ import {
   useShownImageAssetUrlState,
 } from "../../assets/assetUrls";
 import { cn } from "../../lib/utils";
-import { DRIVE_COLON } from "../../markdown-clipboard";
+import { DRIVE_COLON } from "@supaterm/shared/markdownClipboard";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";

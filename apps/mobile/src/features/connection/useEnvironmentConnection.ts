@@ -63,7 +63,7 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
     serverConfig,
     address:
       (SHOWCASE_ENABLED ? null : details?.address) ??
-      connectionAddressLabel(environment.displayUrl, m),
+      connectionAddressLabel(environment.displayUrl),
     relayPath: SHOWCASE_ENABLED ? undefined : details?.relayPath,
     unsupported,
     enabled,

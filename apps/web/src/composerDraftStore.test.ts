@@ -1,3 +1,4 @@
+import { pastedSecretReference } from "@supaterm/client-runtime/secret-request";
 const COMPOSER_DRAFT_STORAGE_KEY = "supaterm:composer-drafts:v1";
 import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
 import { createEnvironmentThreadShellAtoms } from "@supaterm/client-runtime/state/threads";
@@ -7,6 +8,7 @@ import {
   EMPTY_SHELL_STATE,
   type EnvironmentShellState,
   type EnvironmentShellStatus,
+  type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 import * as Option from "effect/Option";
@@ -60,7 +62,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import {
   clearAllComposerDraftHistory,
   getOrCreateComposerDraftPayloads,
-} from "./components/chat/composerDraftHistoryCache";
+} from "@supaterm/client-runtime/composer-editor/draft-history-cache";
 import { createMemoryStorage } from "./lib/storage";
 
 import {
@@ -73,7 +75,9 @@ import {
   markPromotedDraftThreadByRef,
   resolveDraftPromotionNavigationTarget,
   restoreFailedBackgroundDraftThread,
+  restoreComposerHandoffFiles,
   subscribeDraftThreadPromotion,
+  subscribeMovedComposerDrafts,
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   composerFileNeedsReattach,
@@ -84,7 +88,7 @@ import {
   DraftId,
 } from "./composerDraftStore";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
-import { insertInlineContextReference } from "./lib/composerContextReferences";
+import { insertInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { terminalContextReference } from "./lib/composerContextRecords";
 import {
   modelContextRecord,
@@ -92,6 +96,13 @@ import {
 } from "@supaterm/shared/composerContextReferences";
 import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
 import { createDeferredStorage } from "./lib/storage";
+import { questionAttachmentDraftId } from "./questionAttachments";
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+  getPreparingComposerImages,
+  movedPreparingImageThread,
+} from "./components/chat/preparingComposerImages";
 
 function makeImage(input: {
   id: string;
@@ -821,7 +832,7 @@ describe("composerDraftStore side chat drafts", () => {
     resetComposerDraftStore();
   });
 
-  it("starts a side chat draft on its parent's model and modes", () => {
+  it("starts a side chat draft on its parent's model and runtime mode", () => {
     const draftId = DraftId.make("side-chat-draft");
     const modelSelection = createModelSelection(CLAUDE_AGENT_INSTANCE, "claude-opus-5-5", [
       { id: "effort", value: "max" },
@@ -838,15 +849,11 @@ describe("composerDraftStore side chat drafts", () => {
         worktreePath: null,
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "plan",
       },
     });
 
     const state = useComposerDraftStore.getState();
-    expect(state.getDraftSession(draftId)).toMatchObject({
-      runtimeMode: "full-access",
-      interactionMode: "plan",
-    });
+    expect(state.getDraftSession(draftId)).toMatchObject({ runtimeMode: "full-access" });
     expect(state.getComposerDraft(draftId)).toMatchObject({
       modelSelectionByProvider: { [CLAUDE_AGENT_INSTANCE]: modelSelection },
       activeProvider: CLAUDE_AGENT_INSTANCE,
@@ -944,6 +951,37 @@ describe("composerDraftStore project draft thread mapping", () => {
     }
   });
 
+  it("clears an environment's question attachment drafts", () => {
+    const store = useComposerDraftStore.getState();
+    const localQuestionDraftId = questionAttachmentDraftId(
+      TEST_ENVIRONMENT_ID,
+      threadId,
+      "request-1",
+      "question-1",
+    );
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const revokeSpy = vi.fn<(url: string) => void>();
+    URL.revokeObjectURL = revokeSpy;
+
+    try {
+      store.setPrompt(localQuestionDraftId, "question answer");
+      store.addImages(localQuestionDraftId, [
+        makeImage({ id: "img-question", previewUrl: "blob:local-question" }),
+      ]);
+
+      clearComposerDraftsEnvironment(TEST_ENVIRONMENT_ID);
+
+      const next = useComposerDraftStore.getState();
+      expect(next.getComposerDraft(localQuestionDraftId)).toBeNull();
+      expect(partializeComposerDraftStoreState(next).draftsByThreadKey).not.toHaveProperty(
+        localQuestionDraftId,
+      );
+      expect(revokeSpy).toHaveBeenCalledWith("blob:local-question");
+    } finally {
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
+  });
+
   it("keeps a group draft apart from the project's ordinary draft, through a reload", () => {
     const store = useComposerDraftStore.getState();
     const group = { id: "group-1", name: "Launch" };
@@ -990,7 +1028,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       envMode: "worktree",
       startFromOrigin: true,
       runtimeMode: "approval-required",
-      interactionMode: "plan",
     });
     store.setPrompt(draftId, "keep this prompt");
     markPromotedDraftThreadByRef(scopeThreadRef(TEST_ENVIRONMENT_ID, threadId));
@@ -1008,7 +1045,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       envMode: "worktree",
       startFromOrigin: true,
       runtimeMode: "approval-required",
-      interactionMode: "plan",
       promotedTo: null,
     });
     expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt).toBe(
@@ -1211,7 +1247,6 @@ function modelReconciliationHarness(
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
   };
@@ -1364,6 +1399,134 @@ function draftPromotionHarness() {
     },
   };
 }
+
+function movedDraftHarness(
+  readFile: Parameters<typeof subscribeMovedComposerDrafts>[0]["readFile"] = () =>
+    Promise.reject(new Error("Unexpected file read")),
+) {
+  const here = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("thread-moving"));
+  const there = scopeThreadRef(EnvironmentId.make("environment-there"), ThreadId.make("moved"));
+  type Shell = Pick<EnvironmentThreadShell, "handoff">;
+  const move = { handoffId: "handoff", environmentId: there.environmentId, label: "There" };
+  const shellAtom = Atom.make<Shell | null>({ handoff: { ...move, state: "departing" } });
+  const registry = AtomRegistry.make({
+    scheduleTask: (task) => {
+      task();
+      return () => {};
+    },
+  });
+  onTestFinished(() => registry.dispose());
+  onTestFinished(
+    subscribeMovedComposerDrafts({
+      registry,
+      readFile,
+      threadRefsAtom: Atom.make<ReadonlyArray<ScopedThreadRef>>([here]),
+      threadShellAtom: () => shellAtom,
+      catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
+    }),
+  );
+  return {
+    here,
+    there,
+    depart() {
+      registry.set(shellAtom, {
+        handoff: { ...move, state: "departed", threadId: there.threadId },
+      });
+    },
+  };
+}
+
+it("takes an unsent draft and its preparing images along when its thread moves", () => {
+  resetComposerDraftStore();
+  const { here, there, depart } = movedDraftHarness();
+  const store = useComposerDraftStore.getState();
+  const image = { ...makeImage({ id: "preparing", previewUrl: "blob:preparing" }), hidden: false };
+  addPreparingComposerImages(composerTargetKey(here), [image]);
+  onTestFinished(() => {
+    cancelPreparingComposerImages(composerTargetKey(here));
+    cancelPreparingComposerImages(composerTargetKey(there));
+  });
+  store.setPrompt(here, "Half-written message");
+  expect(store.getComposerDraft(here)?.prompt).toBe("Half-written message");
+
+  depart();
+
+  expect(store.getComposerDraft(there)?.prompt).toBe("Half-written message");
+  expect(store.getComposerDraft(here)).toBeNull();
+  expect(getPreparingComposerImages(composerTargetKey(here))).toEqual([]);
+  expect(getPreparingComposerImages(composerTargetKey(there))).toEqual([image]);
+  expect(movedPreparingImageThread(image)).toEqual(there);
+
+  store.clearComposerPromptAndImages(there);
+  const reference = pastedSecretReference(
+    "EXAMPLE_KEY",
+    "/home/me/.supaterm/userdata/secrets/files/0439a05833b753350439a05833b75335",
+  );
+  store.setPrompt(here, reference);
+  expect(store.getComposerDraft(here)?.prompt).toBe(reference);
+  expect(store.getComposerDraft(there)?.prompt ?? "").toBe("");
+  store.setPrompt(here, "Ready to move");
+  expect(store.getComposerDraft(there)?.prompt).toBe("Ready to move");
+});
+
+it.each([false, true])(
+  "recovers uploaded files after departure with a concurrent destination edit (%s)",
+  async (edited) => {
+    resetComposerDraftStore();
+    const download = Promise.withResolvers<File>();
+    const readFile = vi.fn(() => download.promise);
+    const { here, there, depart } = movedDraftHarness(readFile);
+    const store = useComposerDraftStore.getState();
+    const file = makeFile("report");
+    const uploaded = {
+      ...file,
+      file: null,
+      uploadEnvironmentId: here.environmentId,
+      uploadedAttachmentId: "source-report",
+    };
+    store.setPrompt(here, "Review this report");
+    store.addFiles(here, [uploaded]);
+    const original = store.getComposerDraft(here);
+    const signal = new AbortController().signal;
+
+    await expect(
+      restoreComposerHandoffFiles(
+        here,
+        there.environmentId,
+        async () => {
+          throw new Error("Download unavailable");
+        },
+        signal,
+      ),
+    ).rejects.toThrow("Download unavailable");
+    expect(store.getComposerDraft(here)).toEqual(original);
+
+    depart();
+    expect(store.getComposerDraft(here)).toEqual(original);
+    expect(store.getComposerDraft(there)).toBeNull();
+
+    expect(readFile).toHaveBeenCalledWith(uploaded, expect.any(AbortSignal));
+    if (edited) store.setPrompt(there, "Keep my destination edit");
+    store.setPrompt(here, "Review the revised report");
+    const restored = Promise.withResolvers<void>();
+    onTestFinished(
+      useComposerDraftStore.subscribe((state) => {
+        if (state.getComposerDraft(edited ? here : there)?.files[0]?.file) restored.resolve();
+      }),
+    );
+    download.resolve(file.file!);
+    await restored.promise;
+    if (edited) {
+      expect(store.getComposerDraft(there)?.prompt).toBe("Keep my destination edit");
+      expect(store.getComposerDraft(here)?.prompt).toBe("Review the revised report");
+      store.clearComposerPromptAndImages(there);
+    }
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(store.getComposerDraft(here)).toBeNull();
+    expect(store.getComposerDraft(there)?.files).toEqual([file]);
+    expect(store.getComposerDraft(there)?.prompt).toBe("Review the revised report");
+  },
+);
 
 describe("composerDraftStore draft promotion", () => {
   const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-promotion"));
@@ -1531,7 +1694,6 @@ describe("composerDraftStore modelSelection", () => {
     store.addImage(threadRef, makeImage({ id: "image", previewUrl: "blob:keep-image" }));
     store.setTerminalContexts(threadRef, [makeTerminalContext({ id: "terminal" })]);
     store.setRuntimeMode(threadRef, "approval-required");
-    store.setInteractionMode(threadRef, "plan");
     store.setModelSelection(threadRef, pick, { explicit: true });
     const before = draftFor(threadId, TEST_ENVIRONMENT_ID)!;
     const remoteRef = scopeThreadRef(OTHER_TEST_ENVIRONMENT_ID, threadId);

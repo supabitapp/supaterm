@@ -163,6 +163,9 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
       in them. Absent on servers from before linking, which clients must not
       offer linking for. */
   peerLinks: Schema.optionalKey(Schema.Boolean),
+  /** Thread shells carry `handoffBlocked`. Older servers hide held runs from the shell and never
+      send it, so its absence there does not mean a move would be accepted. */
+  threadHandoffBlocked: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
   /** Server honors `dismissMcpSignIn`; older servers drop it, so clients hide "Don't ask again". */
@@ -208,6 +211,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Refuses a review whose `expectedHeadSha` is no longer the head. Older servers drop the
       field, and the host then reviews its newest commit. */
   pullRequestReviewHeadPin: Schema.optionalKey(Schema.Boolean),
+  pullRequestArtifacts: Schema.optionalKey(Schema.Boolean),
   /** Serves a draft's workspace file with `disposition: "attachment"`. Older servers drop the
       field and refuse text files, so a draft keeps its first megabyte there. */
   draftFileDownloads: Schema.optionalKey(Schema.Boolean),

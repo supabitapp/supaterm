@@ -1,4 +1,4 @@
-import { CommandId, USER_INPUT_AUTO_DISMISS_TIMEOUT_MS } from "@supaterm/contracts";
+import { CommandId } from "@supaterm/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -23,9 +23,7 @@ const make = Effect.gen(function* () {
 
   const sweep = Effect.gen(function* () {
     const now = yield* DateTime.now;
-    const requests = yield* projections.getQuestionAutoDismissCandidates(
-      DateTime.subtract(now, { milliseconds: USER_INPUT_AUTO_DISMISS_TIMEOUT_MS }),
-    );
+    const requests = yield* projections.getQuestionAutoDismissCandidates(now);
 
     for (const request of requests) {
       const { threadId, requestId, deadline } = request;

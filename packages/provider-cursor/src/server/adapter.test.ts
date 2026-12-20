@@ -1256,6 +1256,41 @@ describe("CursorAdapter", () => {
     }).pipe(Effect.scoped, Effect.provide(CURSOR_TEST_LAYER)),
   );
 
+  it.effect("keeps saved Cursor Task steps without call IDs as separate child items", () =>
+    Effect.gen(function* () {
+      const { events, childThreadId } = yield* runCursorTaskTurn(
+        [],
+        [
+          { toolCall: { readToolCall: { args: { path: "one.json" }, result: { success: {} } } } },
+          { toolCall: { readToolCall: { args: { path: "two.json" }, result: { success: {} } } } },
+          { type: "toolCall", message: readTool("three.json", "{}") },
+          { type: "toolCall", message: readTool("four.json", "{}") },
+          {
+            toolCall: {
+              toolCallId: "1",
+              readToolCall: { args: { path: "five.json" }, result: { success: {} } },
+            },
+          },
+        ],
+      );
+      const itemIdsByTitle = new Map<string, string>();
+      for (const e of events) {
+        if (e.type === "turn_item.updated" && e.turnItem.threadId === childThreadId) {
+          if (e.turnItem.type === "dynamic_tool")
+            itemIdsByTitle.set(e.turnItem.title ?? "", e.turnItem.id);
+        }
+      }
+      assert.deepEqual([...itemIdsByTitle.keys()].toSorted(), [
+        "Read five.json",
+        "Read four.json",
+        "Read one.json",
+        "Read three.json",
+        "Read two.json",
+      ]);
+      assert.equal(new Set(itemIdsByTitle.values()).size, 5);
+    }).pipe(Effect.scoped, Effect.provide(CURSOR_TEST_LAYER)),
+  );
+
   it.effect("keeps the last 256 KiB of streamed shell output when the result carries none", () =>
     Effect.gen(function* () {
       const chunks = Array.from({ length: 3000 }, (_, index) => `${index}`.padEnd(255, ".") + "\n");
@@ -1615,7 +1650,7 @@ describe("CursorAdapter", () => {
   );
 
   it("maps runtime modes to the SDK sandbox and auto-review controls", () => {
-    const base = { interactionMode: "default" as const, cwd: "/tmp/cursor-adapter" };
+    const base = { cwd: "/tmp/cursor-adapter" };
     type Policy = Parameters<typeof cursorRuntimeAgentPolicy>[0];
     type Platform = Parameters<typeof cursorRuntimeAgentPolicy>[1];
     const cases: ReadonlyArray<
@@ -1680,7 +1715,7 @@ describe("CursorAdapter", () => {
     const options = makeCursorAgentOptions({
       apiKey: "secret-cursor-api-key",
       modelSelection: { instanceId: CURSOR_INSTANCE, model: "composer-2.5" },
-      runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: "/workspace" },
+      runtimePolicy: { runtimeMode: "full-access", cwd: "/workspace" },
       threadId,
       platform: "linux",
     });
@@ -1702,7 +1737,7 @@ describe("CursorAdapter", () => {
       threadId: ThreadId.make("cursor-project-settings"),
       platform: "linux" as const,
     };
-    const policy = { cwd: "/workspace", interactionMode: "default" as const };
+    const policy = { cwd: "/workspace" as const };
     for (const runtimeMode of [
       "approval-required",
       "auto",
@@ -2036,7 +2071,7 @@ const liveAgentOptions = (model: string, cwd: string, threadId: string) =>
   makeCursorAgentOptions({
     apiKey: "synthetic-cursor-api-key",
     modelSelection: { instanceId: CURSOR_INSTANCE, model },
-    runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd },
+    runtimePolicy: { runtimeMode: "full-access", cwd },
     threadId: ThreadId.make(threadId),
     platform: "linux",
   });

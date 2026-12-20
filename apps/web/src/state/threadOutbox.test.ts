@@ -4,7 +4,6 @@ import {
   CommandId,
   EnvironmentId,
   MessageId,
-  PlanId,
   ProviderInstanceId,
   ProjectId,
   ThreadId,
@@ -48,7 +47,6 @@ vi.mock("../rpc/atomRegistry", async () => {
                     id: "thread",
                     branch: "old",
                     runtimeMode: "approval-required",
-                    interactionMode: "plan",
                   },
                 ]
               : [],
@@ -80,7 +78,6 @@ vi.mock("./threadCommands", () => ({
     startTurn: { label: "send" },
     updateMetadata: { label: "branch" },
     setRuntimeMode: { label: "runtime" },
-    setInteractionMode: { label: "interaction" },
     linkPullRequest: { label: "link" },
     snapshotAtom: () => "snapshot",
   },
@@ -168,7 +165,6 @@ function target() {
       },
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test-model" },
       runtimeMode: "full-access" as const,
-      interactionMode: "default" as const,
     },
   };
 }
@@ -186,7 +182,6 @@ function worktreeTarget() {
           title: "Offline task",
           modelSelection: original.input.modelSelection,
           runtimeMode: original.input.runtimeMode,
-          interactionMode: original.input.interactionMode,
           branch: null,
           worktreePath: null,
           createdAt: "2026-10-09T00:00:00Z",
@@ -235,7 +230,6 @@ function pendingTaskWithFollowUp() {
             title: "Task",
             modelSelection: original.input.modelSelection,
             runtimeMode: original.input.runtimeMode,
-            interactionMode: original.input.interactionMode,
             branch: null,
             worktreePath: null,
             createdAt: "2026-10-06T00:00:00Z",
@@ -536,7 +530,7 @@ describe("web thread outbox delivery", () => {
     await webThreadOutbox.drain();
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "generated-command",
@@ -550,35 +544,24 @@ describe("web thread outbox delivery", () => {
     );
   });
 
-  it("applies saved thread settings before delivering a plan follow-up", async () => {
+  it("applies saved thread settings before delivering a follow-up", async () => {
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
-    const original = target();
-    await enqueueThreadOutboxTurn({
-      ...original,
-      branch: "main",
-      input: {
-        ...original.input,
-        sourceProposedPlan: { threadId: ThreadId.make("thread"), planId: PlanId.make("plan") },
-      },
-    });
+    await enqueueThreadOutboxTurn({ ...target(), branch: "main" });
     harness.existingThread = true;
     harness.online = true;
     await webThreadOutbox.drain();
     expect(harness.run.mock.calls.map((call) => call[1].label)).toEqual([
       "branch",
       "runtime",
-      "interaction",
       "send",
     ]);
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
           runtimeMode: "full-access",
-          interactionMode: "default",
-          sourceProposedPlan: { threadId: "thread", planId: "plan" },
         }),
       }),
       expect.anything(),
@@ -596,7 +579,7 @@ describe("web thread outbox delivery", () => {
     await recovered.drain();
     expect(harness.run).toHaveBeenCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
@@ -669,7 +652,7 @@ describe("web thread outbox delivery", () => {
     expect(harness.verify).toHaveBeenCalled();
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
@@ -704,7 +687,7 @@ describe("web thread outbox delivery", () => {
     expect(harness.transcribe).toHaveBeenCalledOnce();
     expect(harness.run).toHaveBeenLastCalledWith(
       expect.anything(),
-      { label: "send" },
+      { label: "send", run: expect.any(Function) },
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
@@ -776,7 +759,6 @@ describe("web thread outbox delivery", () => {
       title: "Offline task",
       modelSelection: base.input.modelSelection,
       runtimeMode: base.input.runtimeMode,
-      interactionMode: base.input.interactionMode,
       branch: "main",
       worktreePath: null,
       createdAt: "2026-10-06T00:00:00Z",
@@ -826,7 +808,6 @@ describe("web thread outbox delivery", () => {
             title: "Task",
             modelSelection: original.input.modelSelection,
             runtimeMode: original.input.runtimeMode,
-            interactionMode: original.input.interactionMode,
             branch: null,
             worktreePath: null,
             createdAt: "2026-10-06T00:00:00Z",
@@ -956,7 +937,6 @@ describe("web thread outbox delivery", () => {
               title: "Task",
               modelSelection: original.input.modelSelection,
               runtimeMode: original.input.runtimeMode,
-              interactionMode: original.input.interactionMode,
               branch: null,
               worktreePath: null,
               createdAt: "2026-10-06T00:00:00Z",

@@ -79,7 +79,7 @@ test(
       } as typeof WebSocket.prototype.addEventListener;
     }, SOCKET_FRAME_PART_PREFIX);
 
-    await supaterm.open(thread);
+    await supaterm.open(thread, { threadDetailsItems: { gitActions: true } });
     const actions = screen.getByRole("button", "Git action options");
     await actions.tap();
     await screen.getByRole("menuitem", "Commit", { exact: true }).tap();

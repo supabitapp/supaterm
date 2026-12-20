@@ -23,7 +23,6 @@ export interface PullRequestTestThread {
   readonly title: string;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly pullRequests: ReadonlyArray<ThreadPullRequestLink>;
@@ -46,7 +45,6 @@ export function v2PullRequestThread(thread: PullRequestTestThread): Orchestratio
     providerInstanceId: thread.modelSelection.instanceId,
     modelSelection: thread.modelSelection,
     runtimeMode: thread.runtimeMode,
-    interactionMode: thread.interactionMode,
     branch: thread.branch,
     worktreePath: thread.worktreePath,
     pullRequests: thread.pullRequests,
@@ -69,7 +67,6 @@ export function v2PullRequestThread(thread: PullRequestTestThread): Orchestratio
     latestUserMessageAt: thread.latestUserMessageAt
       ? DateTime.makeUnsafe(thread.latestUserMessageAt)
       : null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     createdAt: DateTime.makeUnsafe(thread.createdAt),
@@ -121,7 +118,9 @@ export function pullRequestServiceTestLayer(
     withRoutingCredential: (_input, operation) => operation,
     summary: unused("PullRequestService.summary"),
     batchesReads: () => Effect.succeed(true),
+    mergeLandsStack: () => Effect.succeed(false),
     stack: () => Effect.succeed(null),
+    linkStack: () => Effect.succeed(null),
     subscribeMerges: Effect.succeed(Stream.empty),
     subscribeStateChanges: Effect.succeed(Stream.empty),
     reportState: () => Effect.void,
@@ -134,9 +133,11 @@ export function pullRequestServiceTestLayer(
     detail: unused("PullRequestService.detail"),
     preview: unused("PullRequestService.preview"),
     checks: unused("PullRequestService.checks"),
+    pollsChecks: () => false,
     watchFingerprint: unused("PullRequestService.watchFingerprint"),
     activity: unused("PullRequestService.activity"),
-    changes: () => Stream.empty,
+    artifacts: unused("PullRequestService.artifacts"),
+    changes: () => Effect.succeed(Stream.empty),
     servesProject: () => Effect.succeed(false),
     addressedProject: () => Effect.undefined,
     threadComments: unused("PullRequestService.threadComments"),

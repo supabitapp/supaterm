@@ -81,7 +81,6 @@ test(
               model: "multi-turn",
             },
             runtimeMode: "full-access",
-            interactionMode: "default",
             workspaceStrategy: { type: "existing_worktree", worktreePath: worktree },
           });
         }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layer)),

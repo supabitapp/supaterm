@@ -25,7 +25,7 @@ test(
     await write("actual");
     const thread = await supaterm.thread({ project, title: "First commit", messages: ["first"] });
 
-    await supaterm.open(thread);
+    await supaterm.open(thread, { threadDetailsItems: { gitActions: true } });
     await screen.getByRole("button", "Git action options").tap();
     await screen.getByRole("menuitem", "Commit").tap();
     const row = screen.getByRole("button", "Open new.txt in editor");

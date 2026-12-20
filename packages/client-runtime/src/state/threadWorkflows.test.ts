@@ -81,9 +81,9 @@ describe("thread workflows", () => {
       resolveThreadForkSource({
         thread: { id: threadId, forkedFrom: null, lineage: topLevelLineage(threadId) },
         runs: [
-          { id: RunId.make("run:fork-running"), ordinal: 3, status: "running" },
-          { id: finishedRunId, ordinal: 2, status: "waiting" },
-          { id: RunId.make("run:fork-older"), ordinal: 1, status: "completed" },
+          { id: RunId.make("run:fork-running"), threadId, ordinal: 3, status: "running" },
+          { id: finishedRunId, threadId, ordinal: 2, status: "waiting" },
+          { id: RunId.make("run:fork-older"), threadId, ordinal: 1, status: "completed" },
         ],
       }),
     ).toEqual({ sourceThreadId: threadId, runId: finishedRunId });
@@ -110,36 +110,51 @@ describe("thread workflows", () => {
     expect(
       resolveThreadForkSource({
         thread,
-        runs: [{ id: localRunId, ordinal: 1, status: "running" }],
+        runs: [{ id: localRunId, threadId: forkThreadId, ordinal: 1, status: "running" }],
       }),
     ).toEqual({ sourceThreadId, runId: sourceRunId });
     expect(
       resolveThreadForkSource({
         thread,
-        runs: [{ id: localRunId, ordinal: 1, status: "failed" }],
+        runs: [{ id: localRunId, threadId: forkThreadId, ordinal: 1, status: "failed" }],
       }),
     ).toEqual({ sourceThreadId: forkThreadId, runId: localRunId });
   });
 
-  it("has no fork source before the first provider-finished run, or in a side chat", () => {
-    const threadId = ThreadId.make("thread:new");
-    const thread = { id: threadId, forkedFrom: null, lineage: topLevelLineage(threadId) };
+  it("forks a side chat only after a local run finishes", () => {
+    const parentThreadId = ThreadId.make("thread:parent");
+    const parentRunId = RunId.make("run:parent");
+    const threadId = ThreadId.make("thread:side-chat");
+    const runId = RunId.make("run:side-chat");
+    const thread = {
+      id: threadId,
+      forkedFrom: { type: "run" as const, threadId: parentThreadId, runId: parentRunId },
+      lineage: {
+        parentThreadId,
+        relationshipToParent: "fork" as const,
+        rootThreadId: parentThreadId,
+        sideChat: true,
+      },
+    };
     expect(resolveThreadForkSource({ thread, runs: [] })).toBeNull();
     expect(
       resolveThreadForkSource({
         thread,
-        runs: [{ id: RunId.make("run:first"), ordinal: 1, status: "running" }],
+        runs: [
+          { id: parentRunId, threadId: parentThreadId, ordinal: 2, status: "completed" },
+          { id: runId, threadId, ordinal: 1, status: "running" },
+        ],
       }),
     ).toBeNull();
     expect(
       resolveThreadForkSource({
-        thread: {
-          ...thread,
-          lineage: { ...thread.lineage, relationshipToParent: "fork", sideChat: true },
-        },
-        runs: [{ id: RunId.make("run:first"), ordinal: 1, status: "completed" }],
+        thread,
+        runs: [
+          { id: parentRunId, threadId: parentThreadId, ordinal: 2, status: "completed" },
+          { id: runId, threadId, ordinal: 1, status: "completed" },
+        ],
       }),
-    ).toBeNull();
+    ).toEqual({ sourceThreadId: threadId, runId });
   });
 
   it("allows a completed thread to switch providers after its session detaches", () => {

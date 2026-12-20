@@ -59,7 +59,6 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     title: "Thread",
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     runtime: null,
     messages: [],
     createdAt: "2026-03-01T00:00:00.000Z",

@@ -168,7 +168,7 @@ const BackgroundWaitTool = Tool.make("supaterm_background_wait", {
   dependencies,
 })
   .annotate(Tool.Title, "Wait on background work")
-  // Only marks which tasks keep the thread Working; Claude Plan mode blocks tools without this.
+  // Only marks which tasks keep the thread Working.
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   // Claude Code defers MCP tools behind ToolSearch; agents that call this without loading guess `taskId`.
@@ -244,7 +244,7 @@ const CreateThreadsTool = Tool.make("create_threads", {
 
 const ThreadListTool = Tool.make("supaterm_thread_list", {
   description:
-    "List threads newest first, in one project or with `allProjects`. Page with `cursor`.",
+    "Newest first by project or `allProjects`. Page with `cursor`. `clientRequestId` finds your active launch (a miss may be in flight).",
   parameters: OrchestratorMcpThreadListInput,
   success: OrchestratorMcpThreadListResult,
   failure: OrchestratorMcpFailure,

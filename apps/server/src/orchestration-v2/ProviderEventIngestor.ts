@@ -82,18 +82,16 @@ export const ProviderEventIngestorV2Error = Schema.Union([
 ]);
 export type ProviderEventIngestorV2Error = typeof ProviderEventIngestorV2Error.Type;
 
-type TodoListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
-
 function withPlanStepDurations(
-  plan: TodoListPlan,
-  previous: TodoListPlan | undefined,
+  plan: OrchestrationV2PlanArtifact,
+  previous: OrchestrationV2PlanArtifact | undefined,
   occurredAt: DateTime.Utc,
-): TodoListPlan {
+): OrchestrationV2PlanArtifact {
   const occurredAtIso = DateTime.formatIso(occurredAt);
   const occurredAtMs = DateTime.toEpochMillis(occurredAt);
   const previousById = new Map(previous?.steps.map((step) => [step.id, step]));
   // Provider step IDs may be positional. Changed text must not inherit another task's timing.
-  const previousStep = (step: TodoListPlan["steps"][number]) => {
+  const previousStep = (step: OrchestrationV2PlanArtifact["steps"][number]) => {
     const prior = previousById.get(step.id);
     return prior?.text === step.text ? prior : undefined;
   };
@@ -159,12 +157,29 @@ function runsOffNativeBranch(input: {
   readonly reportingRunId: RunId | undefined;
 }): ReadonlyArray<OrchestrationV2Run> {
   const { attempts, providerTurns, runs } = input.projection;
+  const attemptById = new Map<string, (typeof attempts)[number]>();
+  for (const attempt of attempts) {
+    if (!attemptById.has(attempt.id)) attemptById.set(attempt.id, attempt);
+  }
+  const turnIndexById = new Map<string, number>();
+  const turnIndexByAttemptId = new Map<string, number>();
+  providerTurns.forEach((turn, index) => {
+    if (!turnIndexById.has(turn.id)) turnIndexById.set(turn.id, index);
+    if (turn.runAttemptId !== null && !turnIndexByAttemptId.has(turn.runAttemptId)) {
+      turnIndexByAttemptId.set(turn.runAttemptId, index);
+    }
+  });
   const nativeTurnId = (run: OrchestrationV2Run) => {
-    const attempt = attempts.find((candidate) => candidate.id === run.activeAttemptId);
+    if (run.activeAttemptId === null) return null;
+    const attempt = attemptById.get(run.activeAttemptId);
     if (attempt === undefined) return null;
-    const ref = providerTurns.find(
-      (turn) => turn.id === attempt.providerTurnId || turn.runAttemptId === attempt.id,
-    )?.nativeTurnRef;
+    // Earliest turn matching either key, as a single list scan would pick.
+    const index = Math.min(
+      (attempt.providerTurnId === null ? undefined : turnIndexById.get(attempt.providerTurnId)) ??
+        Infinity,
+      turnIndexByAttemptId.get(attempt.id) ?? Infinity,
+    );
+    const ref = providerTurns[index]?.nativeTurnRef;
     return ref?.strength === "strong" ? ref.nativeId : null;
   };
   const settled = runs.flatMap((run) =>
@@ -606,18 +621,17 @@ export const layer: Layer.Layer<
               ];
             }
             case "thread_model_selection.updated": {
-              const { instanceId, changes } = input.event;
+              const { instanceId, modelChange, changes } = input.event;
               const thread = yield* projections.getThread(input.event.threadId).pipe(
                 Effect.catchTags({
                   ProjectionStoreThreadNotFoundError: () => Effect.succeed(null),
                 }),
               );
               const current = thread?.modelSelection;
-              if (thread === null || current?.instanceId !== instanceId || !current.options) {
-                return [];
-              }
-              let changed = false;
-              const options = current.options.map((option) => {
+              if (thread === null || current?.instanceId !== instanceId) return [];
+              const model = modelChange?.from === current.model ? modelChange.to : current.model;
+              let changed = model !== current.model;
+              const options = current.options?.map((option) => {
                 const change = changes.find(
                   (candidate) => candidate.id === option.id && candidate.from === option.value,
                 );
@@ -631,7 +645,11 @@ export const layer: Layer.Layer<
                 yield* makeDomainEvent(input, {
                   type: "thread.model-selection-updated",
                   threadId: thread.id,
-                  payload: { ...thread, modelSelection: { ...current, options }, updatedAt: now },
+                  payload: {
+                    ...thread,
+                    modelSelection: { ...current, model, ...(options ? { options } : {}) },
+                    updatedAt: now,
+                  },
                   occurredAt: now,
                 }),
               ];
@@ -737,21 +755,11 @@ export const layer: Layer.Layer<
             case "plan.updated": {
               const occurredAt = yield* DateTime.now;
               const plan = input.event.plan;
-              const previous =
-                plan.kind === "todo_list"
-                  ? yield* projections.getPlan(plan.threadId, plan.id)
-                  : undefined;
-              const payload =
-                plan.kind === "todo_list"
-                  ? {
-                      ...withPlanStepDurations(
-                        plan,
-                        previous?.kind === "todo_list" ? previous : undefined,
-                        occurredAt,
-                      ),
-                      ...(input.runId === undefined ? {} : { reportedByRunId: input.runId }),
-                    }
-                  : plan;
+              const previous = yield* projections.getPlan(plan.threadId, plan.id);
+              const payload = {
+                ...withPlanStepDurations(plan, previous, occurredAt),
+                ...(input.runId === undefined ? {} : { reportedByRunId: input.runId }),
+              };
               return [
                 yield* makeDomainEvent(input, {
                   type: "plan.updated",
@@ -929,12 +937,18 @@ export const layer: Layer.Layer<
             effect.pipe(
               Effect.tap((storedEvents) =>
                 Effect.gen(function* () {
-                  if (
-                    storedEvents.length === 0 ||
-                    input.event.type !== "turn.terminal" ||
-                    input.event.status !== "failed" ||
-                    input.event.failure.class !== "usage_limit"
-                  )
+                  if (storedEvents.length === 0) return;
+                  // Native children report their final failure without a root terminal.
+                  const { event } = input;
+                  const terminal =
+                    event.type === "turn_item.updated" &&
+                    event.retryModel &&
+                    event.turnItem.type === "error"
+                      ? event.turnItem
+                      : event.type === "turn.terminal"
+                        ? event
+                        : undefined;
+                  if (terminal?.status !== "failed" || terminal.failure.class !== "usage_limit")
                     return;
                   const instance = yield* instances.getInstance(input.providerInstanceId);
                   if (!instance?.snapshot.refreshUsage) return;

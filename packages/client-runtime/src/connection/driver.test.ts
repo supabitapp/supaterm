@@ -110,6 +110,115 @@ describe("direct route connection attempts", () => {
     }),
   );
 
+  it.effect("gives the remembered LAN address a head start over a faster LAN peer", () =>
+    Effect.gen(function* () {
+      const home = route("home", "192.168.1.9:4389");
+      const checking = yield* Deferred.make<void>();
+      const fiber = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [home] },
+        (candidate) =>
+          candidate.target === lan.target
+            ? Deferred.succeed(checking, undefined).pipe(
+                Effect.andThen(Effect.sleep(100)),
+                Effect.as("answered" as const),
+              )
+            : Effect.succeed("answered"),
+        (candidate) => Effect.succeed(lease(candidate)),
+        undefined,
+        { prioritizedRouteId: "lan" },
+      ).pipe(Effect.forkChild);
+      yield* Deferred.await(checking);
+      yield* TestClock.adjust(100);
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(lan.target);
+    }),
+  );
+
+  it.effect("races same-kind backups when the first saved route is unreachable", () =>
+    Effect.gen(function* () {
+      const home = route("home", "192.168.1.9:4389");
+      const fast = route("fast", "192.168.1.10:4389");
+      const fiber = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [home, fast] },
+        (candidate) => {
+          if (candidate === home) return Effect.never;
+          return Effect.succeed(candidate === fast ? "answered" : "silent");
+        },
+        (candidate) => Effect.succeed(lease(candidate)),
+        undefined,
+        { prioritizedRouteId: "lan" },
+      ).pipe(Effect.forkChild);
+      yield* TestClock.adjust(0);
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value.prepared.target : undefined).toEqual(
+        fast.target,
+      );
+    }),
+  );
+
+  it.effect("tries a cooled-down route only after every other route fails", () =>
+    Effect.gen(function* () {
+      const attempted: ConnectionRoute[] = [];
+      const result = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [tailnet, relay] },
+        () => Effect.succeed("answered"),
+        (route) =>
+          Effect.gen(function* () {
+            attempted.push(route);
+            if (route.target !== lan.target) return yield* transient();
+            return lease(route);
+          }),
+        undefined,
+        { cooledDownRouteIds: new Set(["lan"]) },
+      );
+      expect(result.prepared.target).toEqual(lan.target);
+      expect(attempted).toEqual([tailnet, relay, lan]);
+      expect(result.attemptedRouteIds).toEqual(["tailnet", "relay", "lan"]);
+    }),
+  );
+
+  it.effect.each([
+    {
+      name: "the answered cooldown route while a fallback is silent",
+      late: false,
+      expected: lan,
+      attempts: ["tailnet", "lan"],
+    },
+    {
+      name: "the fallback that answers before the cooldown route",
+      late: true,
+      expected: tailnet,
+      attempts: ["tailnet"],
+    },
+  ])("connects over $name", ({ late, expected, attempts }) =>
+    Effect.gen(function* () {
+      const fiber = yield* connectOverRoutes(
+        { ...lan, enabled: true, alternateRoutes: [tailnet, relay] },
+        (candidate) => {
+          if (candidate === relay) {
+            return Effect.sleep("15 seconds").pipe(Effect.as<RouteCheck>("silent"));
+          }
+          const answered = Effect.succeed<RouteCheck>("answered");
+          return late
+            ? Effect.sleep(candidate === tailnet ? 600 : 200).pipe(Effect.andThen(answered))
+            : answered;
+        },
+        (candidate) => {
+          if (candidate === relay) return Effect.never;
+          if (candidate === tailnet && !late) return transient();
+          return Effect.succeed(lease(candidate));
+        },
+        undefined,
+        { cooledDownRouteIds: new Set(["lan"]) },
+      ).pipe(Effect.forkChild);
+      yield* TestClock.adjust(700);
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value : undefined).toMatchObject({
+        prepared: { target: expected.target },
+        attemptedRouteIds: attempts,
+      });
+    }),
+  );
+
   it.effect.each([lan, tailnet])(
     "prefers a direct route over a relay that also answers: %#",
     (direct) =>

@@ -1,4 +1,5 @@
 import type { EnvironmentId, PullRequestAction } from "@supaterm/contracts";
+import { type EnvironmentPullRequestEntry } from "@supaterm/client-runtime/pull-request-list-merge";
 import { EyeIcon, type IconComponent, LayersIcon, PenLineIcon, UsersIcon } from "@supaterm/icons";
 import { Fragment, useDeferredValue, type RefCallback } from "react";
 
@@ -7,7 +8,6 @@ import { Separator } from "../ui/separator";
 import {
   pullRequestEntryKey,
   scorePullRequestMatch,
-  type EnvironmentPullRequestEntry,
   type PullRequestGroup,
 } from "./pullRequestList.logic";
 import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";

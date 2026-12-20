@@ -4,14 +4,12 @@ import {
   type ThreadPullRequestLink,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2PlanArtifact,
   type OrchestrationV2Run,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   EventId,
   MessageId,
-  PlanId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -80,7 +78,6 @@ const emptyProjection = {
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     activeProviderThreadId: null,
@@ -858,8 +855,6 @@ describe("applyOrchestrationV2ThreadTextDelta", () => {
   const messageId = MessageId.make("msg-delta");
   const replyId = TurnItemId.make("item-reply-delta");
   const reasoningId = TurnItemId.make("item-reasoning-delta");
-  const planId = PlanId.make("plan-delta");
-  const planItemId = TurnItemId.make("item-plan-delta");
 
   const streamingMessage: OrchestrationV2ConversationMessage = {
     id: messageId,
@@ -915,51 +910,18 @@ describe("applyOrchestrationV2ThreadTextDelta", () => {
     streaming: true,
     deferredWork: { cursor: "work-1", itemCount: 5, lastOrdinal: 2 },
   };
-  const streamingPlan: OrchestrationV2PlanArtifact = {
-    id: planId,
-    threadId,
-    runId,
-    nodeId: NodeId.make("node-plan"),
-    status: "draft",
-    kind: "proposed_plan",
-    markdown: "# Plan",
-  };
-  const streamingPlanItem: OrchestrationV2TurnItem = {
-    id: planItemId,
-    type: "proposed_plan",
-    threadId,
-    runId,
-    nodeId: NodeId.make("node-plan"),
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    parentItemId: null,
-    ordinal: 3,
-    status: "running",
-    title: null,
-    startedAt: now,
-    completedAt: null,
-    updatedAt: now,
-    planId,
-    markdown: "# Plan",
-    streaming: true,
-  };
-
   const baseProjection: OrchestrationV2ThreadProjection = {
     ...emptyProjection,
     runs: [{ ...run, status: "running", completedAt: null }],
     messages: [streamingMessage],
-    plans: [streamingPlan],
-    turnItems: [streamingReply, streamingReasoning, streamingPlanItem],
-    visibleTurnItems: [streamingReply, streamingReasoning, streamingPlanItem].map(
-      (item, position) => ({
-        position,
-        visibility: "local" as const,
-        sourceThreadId: threadId,
-        sourceItemId: item.id,
-        item,
-      }),
-    ),
+    turnItems: [streamingReply, streamingReasoning],
+    visibleTurnItems: [streamingReply, streamingReasoning].map((item, position) => ({
+      position,
+      visibility: "local" as const,
+      sourceThreadId: threadId,
+      sourceItemId: item.id,
+      item,
+    })),
   };
 
   it("applies fused message+reply deltas, preserves O(1) array replacement hints, and completes on done", () => {
@@ -1017,7 +979,7 @@ describe("applyOrchestrationV2ThreadTextDelta", () => {
     });
   });
 
-  it("applies reasoning turn-item deltas while retaining deferredWork, and fused plan deltas", () => {
+  it("applies reasoning turn-item deltas while retaining deferredWork", () => {
     const afterReasoning = applyOrchestrationV2ThreadTextDelta(baseProjection, {
       kind: "text-delta",
       sequence: 12,
@@ -1034,22 +996,6 @@ describe("applyOrchestrationV2ThreadTextDelta", () => {
       status: "completed",
       completedAt: later,
       deferredWork: streamingReasoning.deferredWork,
-    });
-
-    const afterPlan = applyOrchestrationV2ThreadTextDelta(afterReasoning, {
-      kind: "text-delta",
-      sequence: 13,
-      target: "plan",
-      id: planId,
-      mirrorItemId: planItemId,
-      offset: 6,
-      chunk: "\n1. Ship",
-      occurredAt: laterStill,
-    });
-    expect(afterPlan?.plans[0]).toMatchObject({ markdown: "# Plan\n1. Ship" });
-    expect(afterPlan?.turnItems[2]).toMatchObject({
-      markdown: "# Plan\n1. Ship",
-      updatedAt: laterStill,
     });
   });
 
@@ -1093,7 +1039,7 @@ describe("applyOrchestrationV2ThreadTextDelta", () => {
     const threeCharReasoning: OrchestrationV2TurnItem = { ...streamingReasoning, text: "Thi" };
     const wrongMirrorProjection: OrchestrationV2ThreadProjection = {
       ...baseProjection,
-      turnItems: [streamingReply, threeCharReasoning, streamingPlanItem],
+      turnItems: [streamingReply, threeCharReasoning],
       visibleTurnItems: baseProjection.visibleTurnItems.map((row) =>
         row.sourceItemId === reasoningId ? { ...row, item: threeCharReasoning } : row,
       ),

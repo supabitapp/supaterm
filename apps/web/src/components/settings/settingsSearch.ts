@@ -42,6 +42,7 @@ export type SettingsPath =
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
+  | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
@@ -53,8 +54,7 @@ export type SettingsSearchScope =
   | "environment-defaults"
   | "project-defaults"
   | "project"
-  | "checkout"
-  | "connections";
+  | "checkout";
 
 export interface SettingsSearchItem {
   readonly id: string;
@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly requiresToolApprovals?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
+  readonly keybindingCommand?: KeybindingCommand;
   readonly requiresThreadAutoMarkDone?: boolean;
 }
 
@@ -112,7 +113,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/devices": msg("Devices"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
-  "/settings/connections": msg("Connections"),
+  "/settings/connections": msg("Environments"),
+  "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
@@ -130,9 +132,9 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     paths: [
       "/settings/general",
       "/settings/appearance",
-      "/settings/connections",
       "/settings/chat",
       "/settings/keybindings",
+      "/settings/voice",
     ],
   },
   {
@@ -140,33 +142,36 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     foldable: true,
     paths: [
       "/settings/providers",
-      "/settings/threads",
       "/settings/skills",
-      "/settings/voice",
+      "/settings/threads",
+      "/settings/archived",
       "/settings/browser",
       "/settings/devices",
     ],
   },
   {
-    heading: msg("Projects & code"),
+    heading: msg("Code"),
     foldable: true,
     paths: [
       "/settings/projects",
       "/settings/source-control",
       "/settings/diffs",
       "/settings/worktrees",
-      "/settings/secrets",
     ],
   },
   {
-    heading: msg("App & updates"),
+    heading: msg("Connections"),
+    foldable: true,
+    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+  },
+  {
+    heading: msg("App"),
     foldable: true,
     paths: [
       "/settings/codex-micro",
       "/settings/sidepulse",
       "/settings/maintenance",
       "/settings/labs",
-      "/settings/archived",
       "/settings/about",
     ],
   },
@@ -198,6 +203,7 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     id: keybindingSearchAnchorId(command),
     title: commandLabel(command, untranslated),
     to: "/settings/keybindings" as const,
+    keybindingCommand: command,
     searchTerms: [command, ...commandSearchTerms(command), ...defaultKeys],
     secondary: true,
   };
@@ -228,6 +234,9 @@ function sourceControlHostSearchItems(
           credentials
             ? msg`${{ names }} ${{ cli: credentials.cliName }} account login user host switch multiple accounts disable sign in token personal access token pat api key credential`
             : msg`${{ names }} ${{ fields: Object.keys(definition.settings.fields).join(" ") }} token credentials sign in`,
+          ...(credentials?.accountRules
+            ? ["owner organization org work company per repository"]
+            : []),
         ],
         environmentOnly: true,
         scope: "environment-defaults" as const,
@@ -249,7 +258,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "add-device",
     environmentOnly: true,
     title: msg("Pair a device"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [
       msg("Phone"),
       msg("pairing words add device"),
@@ -262,7 +271,7 @@ const SETTINGS_SEARCH_ITEMS = [
     requiresClientAccess: true,
     environmentOnly: true,
     title: msg("Authorized clients"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("Paired devices"), msg("Revoke others"), msg("Pairing links")],
   },
   {
@@ -440,6 +449,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
+    id: "shared-panel-width",
+    title: msg("Shared panel width"),
+    to: "/settings/appearance",
+    searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",
@@ -584,6 +599,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Group color background"),
     to: "/settings/labs",
     searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
+  },
+  {
+    id: "broadcast-mode",
+    title: msg("Broadcast mode"),
+    to: "/settings/labs",
+    searchTerms: [msg("streaming screen sharing privacy secrets")],
   },
   {
     id: "thread-popout-windows",
@@ -1422,7 +1443,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "environment-icon",
     title: msg("Environment icon"),
-    to: "/settings/connections",
+    to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
   },
@@ -1448,21 +1469,21 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "public-relay",
     title: msg("Encrypted Relay"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("remote end-to-end encrypted tunnel pairing companion")],
     localBackendManagementOnly: true,
   },
   {
     id: "network-access",
     title: msg("Network access"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("expose backend remote pairing local machine interfaces host restart")],
     localBackendManagementOnly: true,
   },
   {
     id: "tailscale-https",
     title: msg("Tailscale HTTPS"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("serve magicdns endpoint remote secure network")],
     desktopOnly: true,
     localBackendManagementOnly: true,
@@ -1470,7 +1491,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "wsl-backend",
     title: msg("WSL backend"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [
       msg(
         "windows subsystem linux distro second server projects stop windows backend restart wsl only",
@@ -1485,13 +1506,13 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-url",
     primaryEnvironmentOnly: true,
     title: msg("MCP URL"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [
       msg("localhost loopback port forwarding open on this device browser tabs stream security"),
     ],
@@ -1499,7 +1520,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "connections-environment",
     title: msg("Sharing & access"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [
       msg(
         "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
@@ -1511,14 +1532,14 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "connection-permissions",
     environmentOnly: true,
     title: msg("Your permissions"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("Sharing & access")],
   },
   {
     id: "network-and-server",
     environmentOnly: true,
     title: msg("Network & server"),
-    to: "/settings/connections",
+    to: "/settings/access",
     searchTerms: [msg("Sharing & access"), msg("Version"), msg("Use in another app (MCP)")],
   },
   {
@@ -1527,6 +1548,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/connections",
     searchTerms: [
       msg("Environments"),
+      msg("Connections"),
       msg("add environment pair backend host code ssh config agent tunnel saved"),
     ],
   },
@@ -1593,7 +1615,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
-  "/settings/connections": "connections",
+  "/settings/connections": null,
+  "/settings/access": null,
   "/settings/secrets": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
@@ -1602,7 +1625,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
-  ["/settings/access", "/settings/connections"],
   ["/settings/integrations", "/settings/browser"],
   ["/settings/storage", "/settings/maintenance"],
 ]);
@@ -1683,7 +1705,6 @@ export function isSettingsSearchScopeAvailable(
 ): boolean {
   switch (requiredScope) {
     case null:
-    case "connections":
       return true;
     case "environment":
     case "checkout":

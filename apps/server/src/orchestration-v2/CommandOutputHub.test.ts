@@ -76,7 +76,6 @@ const seedThread = Effect.gen(function* () {
     providerInstanceId: modelSelection.instanceId,
     modelSelection,
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath: null,
     branchPullRequest: null,

@@ -9,7 +9,7 @@ import {
   type ComposerChangeKind,
   groupUndoByChangeKind,
   markAsClipboardEdit,
-} from "./composer-undo-grouping";
+} from "@supaterm/client-runtime/composer-editor/undo-grouping";
 
 const schema = getSchema([StarterKit]);
 

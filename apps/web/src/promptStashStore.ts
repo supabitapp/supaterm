@@ -1,4 +1,4 @@
-import { ComposerContextRecord, ForwardCompatibleArray } from "@supaterm/contracts";
+import { ComposerContextRecord, EnvironmentId, ForwardCompatibleArray } from "@supaterm/contracts";
 import {
   collectComposerContextReferences,
   toKindScopedComposerContextId,
@@ -10,7 +10,7 @@ import {
   PersistedComposerFileAttachment,
   PersistedComposerImageAttachment,
 } from "./composerDraftStore";
-import { removeInlineContextReference } from "./lib/composerContextReferences";
+import { removeInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
 import { mSource, msg } from "gt-react";
 
@@ -26,6 +26,7 @@ const StashEntrySchema = Schema.Struct({
   id: Schema.String,
   createdAt: Schema.String,
   prompt: Schema.String,
+  secretEnvironmentId: Schema.optionalKey(EnvironmentId),
   attachments: Schema.Array(PersistedComposerImageAttachment),
   files: Schema.optionalKey(Schema.Array(PersistedComposerFileAttachment)),
   droppedImageNames: Schema.Array(Schema.String),

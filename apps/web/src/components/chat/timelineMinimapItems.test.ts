@@ -98,6 +98,17 @@ describe("resolveTimelineMinimapPreview", () => {
       "Array[int](0) misses on a cold start. Comment: why *twice*? Where do __init__.py and math.ts cover this now?",
     );
   });
+  it("keeps raised and lowered numbers apart from the digits before them", () => {
+    const preview = resolveTimelineMinimapPreview({
+      id: "turn-1",
+      rowIndex: 0,
+      pin: null,
+      userText: null,
+      assistantText: "Capacity is 10<sup>6</sup> rows of H<sub>2</sub>O, decay 10<sup>-3</sup>",
+    });
+    expect(preview?.assistantText).toBe("Capacity is 10⁶ rows of H₂O, decay 10⁻³");
+  });
+
   it("keeps single tildes as the user message bubble shows them", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
@@ -154,6 +165,10 @@ describe("resolveTimelineMinimapPreview", () => {
     [
       "<dl>\n<dt><code>--force</code>:</dt>\n<dd>Skips the <b>check</b>.</dd>\n</dl>",
       "--force: Skips the check.",
+    ],
+    [
+      "Capacity is 10<sup>6</sup> rows of H<sub>2</sub>O, decay 10<sup>-3</sup>",
+      "Capacity is 10⁶ rows of H₂O, decay 10⁻³",
     ],
     ["<dl><dt>Term</dt><dd><p>One.</p><p>Two.</p></dd></dl>", "Term One. Two."],
   ])("keeps rendered word spacing in %s", (assistantText, expected) => {

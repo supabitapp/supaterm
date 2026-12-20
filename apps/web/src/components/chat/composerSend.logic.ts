@@ -1,5 +1,5 @@
 import type { EnvironmentId, ThreadContextRecord } from "@supaterm/contracts";
-import { collectInlineContextIds } from "../../lib/composerContextReferences";
+import { collectInlineContextIds } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";
 import { msg, mSource } from "gt-react";

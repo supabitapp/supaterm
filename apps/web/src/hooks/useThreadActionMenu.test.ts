@@ -69,7 +69,7 @@ vi.mock("../state/entities", () => ({
     runtime: null,
     latestRun: state.latestRun,
   }),
-  useProjects: () => [
+  readProjects: () => [
     { id: "project", environmentId: "primary", workspaceRoot: "/primary" },
     { id: "project", environmentId: "secondary", workspaceRoot: "/secondary" },
   ],

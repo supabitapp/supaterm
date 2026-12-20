@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import "~/index.css";
+
+import { act, fakeTimers, render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -14,7 +16,7 @@ const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId
 const prompt: PendingUserInput = {
   requestId: RuntimeRequestId.make("question-shortcuts"),
   createdAt: "2026-10-31T00:00:00.000Z",
-  dismissible: false,
+  dismissible: true,
   responseCapability: "live",
   questions: [
     {
@@ -27,22 +29,56 @@ const prompt: PendingUserInput = {
   ],
 };
 
-function panel(onToggleOption: (questionId: string, optionValue: string) => boolean) {
+function panel(
+  onToggleOption: (questionId: string, optionValue: string) => boolean,
+  { onDismiss = vi.fn(), onAdvance = vi.fn(), input = prompt } = {},
+) {
   return (
     <ComposerPendingUserInputPanel
-      pendingUserInputs={[prompt]}
+      pendingUserInputs={[input]}
       cwd={undefined}
       threadRef={threadRef}
       respondingRequestIds={[]}
       answers={{}}
       questionIndex={0}
       onToggleOption={onToggleOption}
-      onAdvance={vi.fn()}
+      onAdvance={onAdvance}
       onPrevious={vi.fn()}
-      onDismiss={vi.fn()}
+      onDismiss={onDismiss}
     />
   );
 }
+
+it("skips a live question without selecting an option", async () => {
+  const onDismiss = vi.fn();
+  const toggle = vi.fn();
+  await using screen = await render(panel(toggle, { onDismiss }));
+  await userEvent.click(screen.getByRole("button", { name: "Skip" }));
+  expect(onDismiss).toHaveBeenCalledExactlyOnceWith(prompt.requestId);
+  expect(toggle).not.toHaveBeenCalled();
+});
+
+it("cancels automatic submission when the user skips a single-choice answer", async () => {
+  const toggle = vi.fn(() => true);
+  const onDismiss = vi.fn();
+  const onAdvance = vi.fn();
+  const input = {
+    ...prompt,
+    questions: prompt.questions.map((q) => ({ ...q, multiSelect: false })),
+  };
+  await using screen = await render(panel(toggle, { input, onDismiss, onAdvance }));
+  using _timers = fakeTimers();
+  const option = screen.getByRole("button", { name: /Incremental/ }).element() as HTMLButtonElement;
+  const skip = screen.getByRole("button", { name: "Skip" }).element() as HTMLButtonElement;
+  await act(() => {
+    option.click();
+    skip.click();
+  });
+  await act(() => vi.runOnlyPendingTimers());
+  expect(toggle).toHaveBeenCalledExactlyOnceWith("question", "Incremental");
+  expect(onDismiss).toHaveBeenCalledExactlyOnceWith(prompt.requestId);
+  expect(onAdvance).not.toHaveBeenCalled();
+});
 
 it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
   { focus: "a page button", control: <button type="button" aria-label="Focused" />, toggles: true },
@@ -199,4 +235,46 @@ it("lets active option digits answer the question before type-to-focus types int
 
   expect(onToggleOption.mock.calls).toEqual([["question", "Incremental"]]);
   expect(composerKeys).toEqual(["2", "a", "1"]);
+});
+
+it("shows the next question from the top after the previous one was scrolled", async () => {
+  const tallQuestion = (index: number) => ({
+    id: `tall-${index}`,
+    header: `Topic ${index + 1}`,
+    question: `Question ${index + 1} text`,
+    options: Array.from({ length: 12 }, (_, option) => ({
+      label: `Option ${index + 1}.${option + 1}`,
+      description: "A description long enough to make the card taller than its scroll area.",
+    })),
+    multiSelect: false,
+  });
+  const tallPrompt: PendingUserInput = { ...prompt, questions: [tallQuestion(0), tallQuestion(1)] };
+  const tallPanel = (questionIndex: number) => (
+    <div style={{ height: 400 }}>
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={[tallPrompt]}
+        cwd={undefined}
+        threadRef={threadRef}
+        respondingRequestIds={[]}
+        answers={{}}
+        questionIndex={questionIndex}
+        onToggleOption={vi.fn(() => true)}
+        onPrevious={vi.fn()}
+        onAdvance={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    </div>
+  );
+  await using screen = await render(tallPanel(0));
+  await expect.element(screen.getByText("Question 1 text")).toBeVisible();
+  const viewport = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+  expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+  viewport.scrollTop = viewport.scrollHeight;
+  expect(viewport.scrollTop).toBeGreaterThan(0);
+
+  await screen.rerender(tallPanel(1));
+  await expect.element(screen.getByText("Question 2 text")).toBeInTheDocument();
+
+  const current = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+  expect(current.scrollTop).toBe(0);
 });

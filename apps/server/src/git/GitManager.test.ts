@@ -1012,12 +1012,14 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const inFlight = yield* Effect.forkChild(lookup);
       yield* Deferred.await(gate.reached);
+      // A differently named upstream is the branch's base, so with no own-name ref it has no PR.
       yield* runGit(repoDir, ["branch", "--set-upstream-to=origin/feature/raced-head"]);
+      yield* runGit(repoDir, ["update-ref", "-d", "refs/remotes/origin/feature/racing-upstream"]);
       yield* manager.invalidateStatus(repoDir);
       yield* Deferred.succeed(gate.release, undefined);
       yield* Fiber.join(inFlight);
 
-      expect((yield* lookup)?.number).toBe(238);
+      expect((yield* lookup)?.number).toBeUndefined();
     }),
   );
 
@@ -2190,7 +2192,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
   );
 
   it.effect(
-    "status does not inherit a release PR from a worktree's non-default base upstream",
+    "status does not inherit a release PR from a plain git branch's non-default base upstream",
     () =>
       Effect.gen(function* () {
         const repoDir = yield* makeTempDir("supaterm-git-manager-");
@@ -2202,7 +2204,6 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["fetch", "origin"]);
         yield* runGit(repoDir, ["remote", "set-head", "origin", "main"]);
         yield* runGit(repoDir, ["checkout", "-b", "feature/from-dev", "origin/dev"]);
-        yield* runGit(repoDir, ["config", "branch.feature/from-dev.supaterm-merge-base", "dev"]);
 
         const { manager, providerCalls } = yield* makeManager({
           providerScenario: {
@@ -2762,6 +2763,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         const cwd = yield* fs.realPath(yield* makeTempDir("supaterm-git-manager-"));
         yield* initRepo(cwd);
         yield* runGit(cwd, ["remote", "add", "origin", yield* createBareRemote()]);
+        yield* runGit(cwd, ["branch", "feature/implement-stacked-git-actions"]);
         yield* fs.writeFileString(NodePath.join(cwd, "feature.txt"), "feature\n");
         const gate = {
           matches: (args: ReadonlyArray<string>) => args.includes("push"),
@@ -2775,11 +2777,17 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         );
 
         const events: string[] = [];
-        const record = (name: string) => Effect.sync(() => events.push(name));
+        const record = (name: string) => Effect.sync(() => void events.push(name));
         const action = yield* workflow
           .runStackedAction(
             { cwd, actionId: "publish", action: "commit_push", featureBranch: true },
             {
+              progressReporter: {
+                publish: (event) =>
+                  event.kind === "phase_started" && event.createdBranch
+                    ? record(`${event.phase} ${event.createdBranch}`)
+                    : Effect.void,
+              },
               beforeCheckout: Effect.gen(function* () {
                 yield* withTurnStartLease(cwd, record("start")).pipe(
                   Effect.forkChild({ startImmediately: true }),
@@ -2801,11 +2809,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         );
         const duringPush = [...events];
         yield* Deferred.succeed(gate.release, undefined);
-        expect((yield* Fiber.join(action)).push.status).toBe("pushed");
+        const result = yield* Fiber.join(action);
+        expect(result.push.status).toBe("pushed");
         yield* Fiber.join(checkout);
         yield* Fiber.join(later);
         yield* Fiber.join(cleanup);
-        expect(duringPush).toEqual(["checkout", "start"]);
+        expect(duringPush).toEqual(["checkout", `commit ${result.branch.name}`, "start"]);
         expect(events.indexOf("switch")).toBeLessThan(events.indexOf("later"));
       }),
   );
@@ -3257,7 +3266,6 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               providerInstanceId,
               modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
               runtimeMode: "full-access",
-              interactionMode: "default",
               branch: null,
               worktreePath: repoDir,
               activeProviderThreadId: null,
@@ -3410,7 +3418,6 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         providerInstanceId: modelSelection.instanceId,
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: input.worktreePath,
         activeProviderThreadId: null,

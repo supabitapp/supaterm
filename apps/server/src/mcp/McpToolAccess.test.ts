@@ -9,7 +9,6 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
-  ProviderInteractionMode,
   ProviderThreadId,
   RunId,
   RuntimeMode,
@@ -44,7 +43,7 @@ const projectId = ProjectId.make("project:mcp-test");
 const codexInstanceId = ProviderInstanceId.make("codex");
 const claudeInstanceId = ProviderInstanceId.make("claude");
 const supervisedThreadId = ThreadId.make("thread:supervised");
-const planThreadId = ThreadId.make("thread:plan");
+const otherSupervisedThreadId = ThreadId.make("thread:other-supervised");
 const fullAccessThreadId = ThreadId.make("thread:full-access");
 const endedThreadId = ThreadId.make("thread:ended");
 const backgroundThreadId = ThreadId.make("thread:background");
@@ -58,7 +57,6 @@ const seedThread = (
   threadId: ThreadId,
   options: {
     readonly runtimeMode?: RuntimeMode;
-    readonly interactionMode?: ProviderInteractionMode;
     readonly archivedAt?: DateTime.Utc | null;
     readonly sideChatOf?: ThreadId;
   } = {},
@@ -199,11 +197,8 @@ const makeSeededThreadsLayer = () => {
       yield* seedThread(projections, supervisedThreadId, { runtimeMode: "approval-required" });
       yield* seedRun(projections, supervisedThreadId, "running");
 
-      yield* seedThread(projections, planThreadId, {
-        runtimeMode: "approval-required",
-        interactionMode: "plan",
-      });
-      yield* seedRun(projections, planThreadId, "running");
+      yield* seedThread(projections, otherSupervisedThreadId, { runtimeMode: "approval-required" });
+      yield* seedRun(projections, otherSupervisedThreadId, "running");
 
       yield* seedThread(projections, fullAccessThreadId);
       yield* seedRun(projections, fullAccessThreadId, "running");
@@ -304,10 +299,7 @@ const ProbeToolkit = Toolkit.make(
   }),
   Tool.make("starts_threads", {
     ...probe,
-    parameters: Schema.Struct({
-      runtimeMode: Schema.optional(RuntimeMode),
-      interactionMode: Schema.optional(ProviderInteractionMode),
-    }),
+    parameters: Schema.Struct({ runtimeMode: Schema.optional(RuntimeMode) }),
   }),
   Tool.make("writes_environment", probe),
 );
@@ -329,7 +321,7 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
   ),
   starts_threads: McpToolAccess.startsThreads(
     (input) => input,
-    (_, modes) => Effect.succeed({ ran: `${modes.runtimeMode}/${modes.interactionMode}` }),
+    (_, modes) => Effect.succeed({ ran: modes.runtimeMode }),
     "stamped",
   ),
   writes_environment: McpToolAccess.writesEnvironment(() => ran),
@@ -407,7 +399,6 @@ const call = (
   );
 
 const supervised = threadCaller(supervisedThreadId);
-const plan = threadCaller(planThreadId);
 const fullAccess = threadCaller(fullAccessThreadId);
 const ended = threadCaller(endedThreadId);
 const background = threadCaller(backgroundThreadId);
@@ -466,18 +457,12 @@ it.layer(probeServer())("local tool access", (it) => {
     ["writes", fullAccessLinkedClient, {}, "ran"],
 
     ["writes_threads", supervised, {}, "ran"],
-    ["writes_threads", supervised, { threadId: planThreadId }, "ran"],
+    ["writes_threads", supervised, { threadId: otherSupervisedThreadId }, "ran"],
     [
       "writes_threads",
       supervised,
       { threadId: fullAccessThreadId },
       "runtime_mode_escalation_denied",
-    ],
-    [
-      "writes_threads",
-      plan,
-      { threadId: supervisedThreadId },
-      "interaction_mode_escalation_denied",
     ],
     ["writes_threads", ended, { threadId: supervisedThreadId }, "parent_not_active"],
     ["writes_threads", supervisedClient, { threadId: supervisedThreadId }, "ran"],
@@ -492,7 +477,7 @@ it.layer(probeServer())("local tool access", (it) => {
     ["acts_as_full_thread", supervised, {}, "ran"],
     ["acts_as_full_thread", ended, {}, "parent_not_active"],
     ["forks_threads", supervised, {}, "ran"],
-    ["forks_threads", supervised, { threadId: planThreadId }, "ran"],
+    ["forks_threads", supervised, { threadId: otherSupervisedThreadId }, "ran"],
     [
       "forks_threads",
       supervised,
@@ -500,16 +485,14 @@ it.layer(probeServer())("local tool access", (it) => {
       "runtime_mode_escalation_denied",
     ],
 
-    ["starts_threads", supervised, {}, "approval-required/default"],
+    ["starts_threads", supervised, {}, "approval-required"],
     [
       "starts_threads",
       supervised,
       { runtimeMode: "full-access" },
       "runtime_mode_escalation_denied",
     ],
-    ["starts_threads", plan, {}, "approval-required/plan"],
-    ["starts_threads", plan, { interactionMode: "default" }, "interaction_mode_escalation_denied"],
-    ["starts_threads", fullAccess, { runtimeMode: "auto", interactionMode: "plan" }, "auto/plan"],
+    ["starts_threads", fullAccess, { runtimeMode: "auto" }, "auto"],
     ["starts_threads", ended, {}, "parent_not_active"],
 
     ["writes_environment", fullAccess, {}, "ran"],
@@ -545,7 +528,7 @@ it.layer(probeServer())("local tool access", (it) => {
           client: {
             ...autoLink.client!,
             linked: true,
-            narrowedTo: { runtimeMode: "full-access", interactionMode: "default" },
+            narrowedTo: { runtimeMode: "full-access" },
           },
         };
         const { content } = yield* McpServer.McpServer.pipe(
@@ -634,7 +617,6 @@ const linkedProbe = {
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
     runtimeMode: Schema.optional(RuntimeMode),
-    interactionMode: Schema.optional(ProviderInteractionMode),
   }),
 };
 const LinkedProbeToolkit = Toolkit.make(
@@ -697,11 +679,11 @@ it.layer(makeLinkedProbeServer())("linked tool access", (it) => {
     ["writes_with_capability", readOnlyClient, { environmentId: box }, "capability_denied"],
     [
       "starts_threads",
-      plan,
-      { environmentId: box, interactionMode: "default" },
-      "interaction_mode_escalation_denied",
+      supervised,
+      { environmentId: box, runtimeMode: "full-access" },
+      "runtime_mode_escalation_denied",
     ],
-    ["starts_threads", plan, { environmentId: box }, "starts_threads in environment-box"],
+    ["starts_threads", supervised, { environmentId: box }, "starts_threads in environment-box"],
     ["writes_environment", supervised, { environmentId: box }, "capability_denied"],
     [
       "writes_environment",

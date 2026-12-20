@@ -1,3 +1,4 @@
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { useAtomValue } from "@effect/atom-react";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
@@ -289,6 +290,14 @@ export function SettingsThreadRowsRouteScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         scrollEnabled={!dragging}
       >
+        <SettingsSection>
+          <SettingsSwitchRow
+            label={gt`Group color background`}
+            value={ready && preferences.value.sidebarThreadGroupTint === true}
+            disabled={!ready}
+            onValueChange={(value) => void save({ sidebarThreadGroupTint: value })}
+          />
+        </SettingsSection>
         <SettingsSection
           title={gt({ context: "sample of how thread rows look" })`Preview`}
           trailing={

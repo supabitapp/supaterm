@@ -77,7 +77,6 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     worktreePath: null,
     activeProviderThreadId: null,
     lineage: {
@@ -90,7 +89,6 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     creationSource: "web",
     activeRunId: null,
     latestVisibleMessage: null,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     lastVisitedAt: null,
@@ -236,6 +234,27 @@ describe("resolveAutoMarkDoneAt", () => {
     };
     expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toBeNull();
 
+    const review = { ...link, reviewTarget: true };
+    const worktree = {
+      ...thread,
+      branch: "review/pr-42",
+      worktreePath: "/reviews/pr-42",
+      branchPullRequest: null,
+    };
+    expect(
+      ThreadDoneService.resolveAutoMarkDoneAt({
+        ...input,
+        thread: { ...worktree, pullRequests: [review] },
+      }),
+    ).toEqual(thread.latestRunCompletedAt);
+    const open = { ...persistedLink("open", at(-60_000)), number: 43 };
+    expect(
+      ThreadDoneService.resolveAutoMarkDoneAt({
+        ...input,
+        thread: { ...worktree, pullRequests: [review, open] },
+      }),
+    ).toBeNull();
+
     // A checked-out fork can have a different local branch name.
     const branchPullRequest = { ...link, projectId: thread.projectId };
     expect(
@@ -332,18 +351,23 @@ describe("resolveAutoMarkDoneAt", () => {
     ).toBeNull();
   });
 
-  it("keeps an idle thread whose persisted link was never synced", () => {
+  it("marks an idle thread done whose link was never synced only while retention is off", () => {
+    const input = {
+      thread: shell({
+        latestUserMessageAt: at(-4 * DAY_MS),
+        pullRequests: [persistedLink(null, at(-5 * DAY_MS))],
+      }),
+      pullRequest: null,
+      nowMs: NOW_MS,
+      autoMarkDoneAfterDays: 3,
+      autoMarkDoneOnMerge: true,
+      autoMarkDoneKeepPullRequests: false,
+    };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toEqual(at(-4 * DAY_MS));
     expect(
       ThreadDoneService.resolveAutoMarkDoneAt({
-        thread: shell({
-          latestUserMessageAt: at(-4 * DAY_MS),
-          pullRequests: [persistedLink(null, at(-5 * DAY_MS))],
-        }),
-        pullRequest: null,
-        nowMs: NOW_MS,
-        autoMarkDoneAfterDays: 3,
-        autoMarkDoneOnMerge: true,
-        autoMarkDoneKeepPullRequests: false,
+        ...input,
+        autoMarkDoneKeepPullRequests: true,
       }),
     ).toBeNull();
   });
@@ -954,6 +978,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       invalidateStatus: (cwd) => Ref.update(invalidatedCwds, (cwds) => [...cwds, cwd]),
     }),
     Layer.mock(PullRequestService.PullRequestService)({
+      pollsChecks: () => false,
       summary: pullRequestSummary,
       subscribeMerges: PubSub.subscribe(mergedPullRequests).pipe(
         Effect.map((subscription) => Stream.fromSubscription(subscription)),
@@ -1062,7 +1087,6 @@ const appThread = (
     providerInstanceId: ProviderInstanceId.make("codex"),
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     branch: null,
     worktreePath,
     activeProviderThreadId: null,
@@ -3458,6 +3482,17 @@ describe("isSnoozed", () => {
     };
     expect(ProjectionStore.isSnoozed(thread, NOW_MS)).toBe(true);
     expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toEqual(at(-DAY_MS));
+    const reopened = { ...thread, doneOverride: "active" as const };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, thread: reopened })).toEqual(
+      at(-DAY_MS),
+    );
+    expect(
+      ThreadDoneService.resolveAutoMarkDoneAt({
+        ...input,
+        thread: reopened,
+        pullRequest: { state: "merged", mergedAt: DateTime.formatIso(at(-3 * DAY_MS)) },
+      }),
+    ).toBeNull();
     expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, pullRequest: null })).toBeNull();
   });
 });

@@ -59,6 +59,7 @@ import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { searchSlashCommandItems } from "./composerSlashCommandSearch";
 import { getDisplayModelName } from "./providerIconUtils";
 import { msg, useGT, useMessages } from "gt-react";
+import { threadOpens } from "~/state/threadOpens";
 
 const COMPOSER_PULL_REQUEST_LIST_LIMIT = 99;
 const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
@@ -66,8 +67,8 @@ const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
 const MODEL_COMMAND_DESCRIPTION = msg("Switch response model for this thread");
 const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
+const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
-const FORK_COMMAND_DESCRIPTION = msg("Fork this thread into a new one");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -245,6 +246,7 @@ export function useComposerMenuItems({
             excludeThreadId: activeThreadId,
             query: composerTrigger.query,
             now,
+            threadOpens,
           },
           resolveMessage,
         ),
@@ -371,8 +373,8 @@ export function useComposerMenuItems({
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
-          (item.command.name !== "clear" || !freshSessionAvailable) &&
-          (item.command.name !== "fork" || !forkAvailable),
+          item.command.name !== "fork" &&
+          (item.command.name !== "clear" || !freshSessionAvailable),
       );
       return dedupeSlashMenuItems(
         searchSlashCommandItems(

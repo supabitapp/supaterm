@@ -1,6 +1,8 @@
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import {
   CommandId,
+  survivesProviderTurn,
+  questionExpiryFields,
   isProviderNativeSubagentThread,
   type OrchestrationV2DomainEvent,
   type ProviderThreadId,
@@ -21,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as DelegateLaunches from "./DelegateLaunches.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
@@ -168,6 +171,7 @@ const cancelledItem = (
 
 export const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
+  const launches = yield* Effect.serviceOption(DelegateLaunches.DelegateLaunches);
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const ids = yield* IdAllocator.IdAllocatorV2;
@@ -305,7 +309,7 @@ export const make = Effect.gen(function* () {
       const messageRequests = pendingRequests.filter(
         (request) =>
           recoveredRequestIds.has(request.id) ||
-          (request.responseCapability.type === "message" &&
+          (survivesProviderTurn(request) &&
             (request.kind !== "user_input" ||
               questionItems.get(request.id)?.nodeId === request.nodeId)),
       );
@@ -663,7 +667,11 @@ export const make = Effect.gen(function* () {
           threadId: projection.thread.id,
           nodeId: question.nodeId,
           occurredAt: now,
-          payload: { ...question, responseCapability: { type: "message" } },
+          payload: {
+            ...question,
+            ...questionExpiryFields("never"),
+            responseCapability: { type: "message" },
+          },
         });
       }
       for (const request of requests) {
@@ -1107,6 +1115,29 @@ export const make = Effect.gen(function* () {
   const reconcile = Effect.fn("ProviderRuntimeRecoveryService.reconcile")(function* (
     trigger: "startup" | "shutdown",
   ) {
+    if (trigger === "startup" && Option.isSome(launches)) {
+      // Check the current allowance before resending a parked child on this instance.
+      const now = yield* DateTime.now;
+      const limited = yield* projections
+        .getLimitRecoveryCandidates({
+          now,
+          autoResume: false,
+          snooze: false,
+          activeLimitsOnly: true,
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) => new ProviderRuntimeRecoveryError({ operation: "read-projections", cause }),
+          ),
+        );
+      for (const thread of limited) {
+        yield* launches.value.observe(thread.providerInstanceId, {
+          resetAt: thread.usageLimitResetAt ?? null,
+          model: thread.latestRunModel,
+          updatedAt: thread.latestRunCompletedAt ?? thread.updatedAt,
+        });
+      }
+    }
     const continueAfterRestart = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
     const threadIds = yield* projections
       .getRecoveryThreadIds("runtime")

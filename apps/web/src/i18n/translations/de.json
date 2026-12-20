@@ -2655,7 +2655,7 @@
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
   "25e08b65af7e6c86": ["Supaterm auf ", ["host"], " hat nicht geantwortet"],
-  "3fcde36d018aaa02": ["Prüfe auf ", ["host"], " Einstellungen → Verbindungen."],
+  "5b228a8ce68e85bb": ["Prüfe auf ", ["host"], " Einstellungen → Freigabe & Zugriff."],
   "9db468d696b03417": "Verbinde dieses Gerät mit dem Internet. Supaterm verbindet sich von selbst neu.",
   "8b2be93e420d98bf": ["Aktualisiere Supaterm auf ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -2763,7 +2763,6 @@
   "783fe8721ae775b4": ["Verbindung fehlgeschlagen. Grund: ", ["error"]],
   "9dbe8b76006179c9": "Verbindung fehlgeschlagen",
   "1519e7e4a83d00bb": "Verbindung fehlgeschlagen. Verbinde neu...",
-  "ca966291dfe0de61": ["Relay · ", ["name"]],
   "93abc30e73aba4af": "Direkt",
   "69533e20b6a348d0": "Über Relay",
   "279a88b41264b2ee": "Einstellungen für das Pull-Request-Routing sind auf diesem Client nicht verfügbar.",
@@ -2880,6 +2879,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
+  "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "faf9a54c3da0cfa0": "Geräte-Hub",
   "dd60f32ec278b01d": "Agenten-Tools",
@@ -3611,11 +3611,19 @@
   "9993eae2878cea04": "Kontext wird komprimiert",
   "652d49a870f94e28": ["Kontext komprimiert: ", ["before"], " → ", ["after"], " Tokens"],
   "16c02d4e869171fd": "Kontext komprimiert",
+  "5ef0f0c490befdec": ["Abgelehnt · ", ["label"]],
+  "dd7a0e610bf902ea": ["Gestoppt · ", ["label"]],
+  "9853fc48123a72bc": ["Fehlgeschlagen · ", ["label"]],
   "72161971be7a78f6": "Befehl läuft",
   "0ab0a23e9ef2d537": "Befehl fehlgeschlagen",
   "f1a5c9265c6696b0": "Befehl abgelehnt",
   "0e2fac3a29f00795": "Befehl gestoppt",
   "88a050751d858e0e": "Befehl ausgeführt",
+  "07376fb60aafbb40": ["Abgelehnt · ", ["path"]],
+  "fab434b13ad60559": ["Gestoppt · ", ["path"]],
+  "ab679a5ba95bf9b2": [["label"], " konnte nicht erstellt werden"],
+  "ff98175d9ea0ed3b": [["label"], " konnte nicht bearbeitet werden"],
+  "2c35be7a859941f0": [["label"], " wird erstellt"],
   "a1a79fefdf05a9ab": [
     [
       "count",
@@ -3768,7 +3776,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " und ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " und ", ["last"]],
   "645318050ff9cf71": "Gedanke",
   "fa44b4c161a9e427": ["Gedanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -5545,7 +5552,7 @@
   "1d97fd51ea7cfe62": "Dateien lesen",
   "58d242340f308726": "Dateien des Hosts durchsuchen, Arbeitsbereiche durchsuchen und lokale Änderungen prüfen.",
   "96abb2b9f5588524": "Dateien schreiben",
-  "47767104cca3319b": "Dateien im Arbeitsbereich bearbeiten und Pläne auf der Festplatte speichern.",
+  "50c7e7818ad7800f": "Dateien im Arbeitsbereich bearbeiten.",
   "5986a583df122852": "Zugriff ansehen",
   "bff56e91e88129a9": "Kopplungslinks und autorisierte Clients prüfen.",
   "95379b7aea5e3958": "Zugriff verwalten",
@@ -5713,6 +5720,11 @@
   "adc1435d48c7bf60": "HTML-Seite rendern",
   "badd5d18a9ce67c5": "Nachricht senden",
   "0a88f7770070aeed": ["Terminal ", ["number"]],
+  "ad2f325760285323": [
+    "Die Farbe für „",
+    ["role"],
+    "“ muss eine literale CSS-Farbe sein, etwa oklch(0.62 0.2 280)."
+  ],
   "c6fd2848c9e031cd": ["Lizenzeintrag ", ["number"], " ist kein Objekt."],
   "2b05c9878fcc5d2a": ["Lizenzeintrag ", ["number"], " hat eine ungültige Struktur."],
   "16cb762620e33d30": "Das Manifest der Open-Source-Lizenzen hat ein nicht unterstütztes Format.",
@@ -5891,8 +5903,18 @@
   "2d4b659296aa63ad": "Erweiterungsmanifest",
   "f6984f01415c7949": "Open VSX hat unlesbare Design-Details zurückgegeben.",
   "97bc0c1adce990b6": "Die Design-Details von Open VSX sind gerade nicht verfügbar.",
+  "b1af34ecfb358375": [["description"], " ist kein gültiges JSON."],
   "d7c1bbca6cd628f4": "Der Design-Pfad ist kein sicherer relativer Paketpfad.",
   "ce1beeedeb1b46a6": "Der Design-Pfad verlässt das Erweiterungspaket.",
+  "9c16b6c4dda2ddbd": "Dieses Erweiterungspaket hat kein ZIP-Verzeichnis.",
+  "8960d0b3fbb841c4": "Dieses Erweiterungspaket hat ein ungültiges ZIP-Verzeichnis.",
+  "037fb626ffb2a749": "Dieses Erweiterungspaket enthält zu viele Dateien.",
+  "71a445a24349db4f": "Dieses Erweiterungspaket enthält nicht unterstützte ZIP64-Metadaten.",
+  "470973131e369710": "Dieses Erweiterungspaket überschreitet entpackt das sichere Importlimit.",
+  "d433b9cbdfdd059a": "Dieses Erweiterungspaket hat ein unsicheres Kompressionsverhältnis.",
+  "1c56b4b9364b22d4": [["description"], " fehlt im Erweiterungspaket."],
+  "95745db4630ee73f": [["description"], " hat unlesbare Größenangaben."],
+  "9d8ceefbe758be27": [["description"], " ist zu groß."],
   "331d927b0401fd43": "Design-Includes sind zu tief verschachtelt.",
   "a9fea5530c531a91": "Design-Includes enthalten einen Zyklus.",
   "fecee82bdd64ccc9": "Diese Erweiterung verweist auf zu viele Design-Dateien.",
@@ -5906,6 +5928,7 @@
   "0e3160abf579fbe3": "Die Prüfsummenantwort von Open VSX ist ungültig.",
   "d714ff16813afa89": "Dieses Open-VSX-Design hat eine ungültige Prüfsumme.",
   "5567f39cde88160b": "Dieses Open-VSX-Design hat die Integritätsprüfung nicht bestanden.",
+  "4d514e1225a5edba": "Dieses Open-VSX-Erweiterungspaket konnte nicht geöffnet werden.",
   "fa5e7cd6b78fa81f": "Dieses Erweiterungspaket passt nicht zum ausgewählten Open-VSX-Design.",
   "db8f903a7fe7f4bc": "Dieses Erweiterungspaket passt nicht zur angegebenen Lizenz.",
   "1e04834c2ea257b5": "Mindestens ein Farbdesign dieser Erweiterung konnte nicht sicher importiert werden.",
@@ -5959,7 +5982,6 @@
   "55f0ea2207e185b2": "Oktopus",
   "cef63eba7dc7839b": "Setzling",
   "9a8dda489915918e": ["Bild ", ["index"], " (vor dem Neuladen nicht gespeichert)"],
-  "cac09e9841b2fb51": "Planvorschau nicht verfügbar.",
   "16a8f79402aa42c5": "ChatGPT-Anmeldung konnte nicht abgeschlossen werden",
   "c1301f048c3acc87": "Die Umgebung, für die sie bestimmt war, ist auf diesem Gerät nicht verfügbar.",
   "6e4e458bf87aab2f": "Kehre zum Anbieter zurück und versuche es erneut.",
@@ -6033,13 +6055,29 @@
   "394d2bba8dd9a14b": "Diese Design-Sammlung ist ungültig.",
   "f37e463f2a53cc01": "Deine installierten Designs haben sich während des Downloads dieses Pakets geändert. Versuche es erneut.",
   "d5dfb268e502f3b3": "Design-Farben müssen Objekte sein.",
+  "dd60a46ac888eaea": ["„", ["role"], "“ ist keine unterstützte Design-Farbrolle."],
   "8a864eb35972718e": "Füge der Design-Datei mindestens eine Farbrolle hinzu.",
+  "e2d0451ba6d5d4b9": ["„", ["name"], "“ des Designs muss eine literale CSS-Farbe sein."],
   "3dd8c94d9649c4fd": "Design-Dateien müssen ein JSON-Objekt enthalten.",
+  "707881616f159f66": [
+    "Diese Design-Datei verwendet eine nicht unterstützte Version. Erwartet: ",
+    ["version"],
+    "."
+  ],
   "5b6419104919e4c6": "Design-Dateien brauchen einen Namen (höchstens 48 Zeichen).",
+  "fca3d4d32e9d71cf": "Design-Dateien brauchen eine Darstellung „light“ oder „dark“.",
   "5333882d6c788a59": "Design-Dateien brauchen ein colors-Objekt.",
   "0e8dde6012141c76": "Design-IDs dürfen nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
+  "3d51a008799623ef": ["Die Design-ID „", ["id"], "“ ist reserviert."],
   "1b5616c4e07395de": "Design-Sammlungen brauchen eine gültige ID und Bezeichnung.",
+  "ba7d611583efec3f": ["Design-CSS muss Text mit höchstens ", ["max"], " Zeichen sein."],
   "2824b01c94cdc642": "Design-Varianten müssen ein Objekt sein.",
+  "cae547f9f04e2b93": "Design-Varianten dürfen nur „light“ oder „dark“ heißen.",
+  "52655ea85f8fb5ab": [
+    "Design-Varianten dürfen die Basisdarstellung „",
+    ["appearance"],
+    "“ nicht wiederholen."
+  ],
   "353b3edce762f5cc": "Aus",
   "6218c3fb8624cbcd": "Nur Benachrichtigungen",
   "763ad513af5fa9d2": "Nur Ton",
@@ -6068,6 +6106,7 @@
   "2c71b812ba3d3492": "Versionskonflikt. Bringe Client und Server auf dieselbe Supaterm-Version.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
+  "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
   "d8c6ecae71665200": "Dieses Projekt richtet Worktrees mit einem eigenen Befehl ein, den in seiner jetzigen Form niemand genehmigt hat. Über diese Verbindung lässt er sich nicht genehmigen: Genehmige ihn in einem Client, der das Terminal verwenden darf.",
   "10daa080e8af2b4c": "Der Worktree-Layout-Befehl konnte nicht genehmigt werden.",
   "97b85134b9d73306": "Responsiv",
@@ -7110,6 +7149,7 @@
   "f1f3d81d2a97f0ed": "Wird initialisiert...",
   "463a465f7da99e88": "Git initialisieren",
   "f138b297bd462725": "Optionen für Git-Aktionen",
+  "2f138fe15b316411": "Summen werden geladen",
   "52a49c91029053f0": "Ordner",
   "49ab62abc64e7594": "Standard-Branch",
   "105f99a4e5b6c362": "Dateien",
@@ -8936,7 +8976,6 @@
   "b5563a7c54d190f7": "Skills konnten nicht verwaltet werden. Prüfe die Verbindung und die Berechtigungen des Anbieterordners und versuche es erneut.",
   "b33b2d8dd1439703": "Diese Verbindung hat keine Berechtigung, Anbieter-Skills zu verwalten.",
   "513da4c9528ceabe": "Kein Anbieter unterstützt die native Installation von Skills.",
-  "d5595e3fc72408ca": ["Nicht unterstützt: ", ["providers"], "."],
   "be48163601ab4072": "Dieses Terminal kann keine mehrzeiligen Skripte ausführen. Kopiere das Skript stattdessen.",
   "328f309eec767a3e": "Das Terminal wurde geschlossen, bevor das Skript lief.",
   "cbb0ab0547a749c5": "Nur lesen",
@@ -8991,8 +9030,8 @@
     " ausführen. Genehmige nur eine Anmeldung, die du dort gerade gestartet hast."
   ],
   "e9f4b93c4ec30453": "Anmeldecode",
-  "81374104d172a2c3": [
-    "Erstelle einen unter Einstellungen → Verbindungen oder führe",
+  "3b67c1782e0cb067": [
+    "Erstelle einen unter Einstellungen → Freigabe & Zugriff oder führe",
     " ",
     {
       "t": "code",
@@ -9312,6 +9351,8 @@
   "fd3d28e560342291": "Wartet",
   "d1def98deabfd57e": "Aktiv",
   "400a3b16d52edf6a": "Öffnen",
+  "f375755981ab2e2b": "Behebe vor dem Senden doppelte Schlüsselnamen.",
+  "32137d14e14a2f21": "Schütze oder entferne die ausstehenden Schlüssel vor dem Senden.",
   "8178a60ae9696668": "Aktualisiere diesen Server, um Dateien mit Antworten auf Fragen zu senden",
   "ed9c6eb7c5321dcf": "Hänge die unterbrochene Datei erneut an oder entferne sie",
   "9c1fd8d1616cfe23": "Hänge die unterbrochenen Dateien erneut an oder entferne sie",
@@ -9330,6 +9371,8 @@
   "bbe74fb72b580e54": "Ordner kann nicht hinzugefügt werden",
   "3d8f1885a3a44cc6": "Ordner können nur auf einem Server referenziert werden, der auf diesem Computer läuft",
   "06b27eebdd3f33be": "Ordnerauswahl konnte nicht geöffnet werden",
+  "107939c6a1f8b95e": "Diese Antwort erfordert eine Auswahl. Prüfe die eingefügten Schlüssel nach dem Antworten in deinem Entwurf.",
+  "ceb38970ff933095": "Nicht alle Schlüssel konnten geschützt werden. Versuche es erneut.",
   "e09777ac514010b6": "Thread-Kontext wird geladen…",
   "479375e8d537cea3": [
     [
@@ -9362,6 +9405,8 @@
   "5ab6871c01dee1db": "Gib deine eigene Antwort ein oder lass das Feld leer, um die ausgewählte Option zu verwenden",
   "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
+  "6f4555929091e289": "Schlüssel schützen",
+  "c26bcadea290b1d5": ["Alle schützen (", ["count"], ")"],
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
@@ -9792,21 +9837,21 @@
     },
     " kann keine Kopplungscodes erstellen."
   ],
-  "8afab39e02fbeb9e": [
+  "3660baa8e89defa6": [
     "Öffne auf ",
     {
       "i": 1,
       "v": "v"
     },
-    " Einstellungen → Verbindungen → Gerät koppeln. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
+    " Einstellungen → Freigabe & Zugriff → Gerät koppeln. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
   ],
-  "00a83051d77b8461": [
+  "b45e9badadee2740": [
     "Diese Umgebung ist bereits mit ",
     {
       "i": 1,
       "v": "v"
     },
-    " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Verbindungen."
+    " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Umgebungen."
   ],
   "000b0df227182d39": "Andere Adresse…",
   "02a9a9ff42e37247": "einer verknüpften Umgebung",
@@ -9971,28 +10016,9 @@
   "70267e0b78c1df51": "Sende eine Nachricht, um die Unterhaltung zu beginnen.",
   "c0d48615f949d20c": "Frühere Aktivität wird geladen…",
   "1382fb890bd09119": "Frühere Aktivität erneut laden",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " Tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Kontext komprimiert: ",
+  "34cd7ecdba15034c": "Kontext komprimiert",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -10005,7 +10031,7 @@
       "i": 3,
       "v": "v"
     },
-    " Tokens"
+    " Tokens)"
   ],
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
   "a060187e70ab99ff": "Neues Modell",
@@ -10098,6 +10124,7 @@
   "be4b06cff597f678": "Rechtes Panel umschalten, ein Gerät läuft",
   "38e8614f6df6aa4e": "Panelgröße wiederherstellen",
   "c49793ad30124210": "Panel maximieren",
+  "e899a947a2091ee6": "Schlüsselname",
   "c13eacff748c818e": "Nachricht loslösen",
   "e7f022b49476cf3f": "Nachricht anheften",
   "611f108bef62e01b": [
@@ -10114,50 +10141,8 @@
   "b47ce541bc17521b": ["Du · ", ["time"]],
   "a30c0c3311abd999": "Angeheftete Nachrichten",
   "351e5f2bd70acb68": "Nachricht loslösen",
-  "6235ffd3f9e6e53e": "Die Zwischenablage-API ist beim Kopieren des Plans nicht verfügbar.",
-  "b2087513c8c98673": "Der Plan konnte nicht in die Zwischenablage kopiert werden.",
-  "4ec45d8f95fdcfe2": "Plan konnte nicht kopiert werden",
-  "80a67966e7dfb289": "Beim Kopieren ist ein Fehler aufgetreten.",
-  "16f96e4020f1904a": "Vorgeschlagener Plan",
-  "6daa4fed550a9d8e": "Arbeitsbereichspfad ist nicht verfügbar",
-  "59b1319c8aabaa79": "Dieser Thread hat keinen Arbeitsbereichspfad zum Speichern.",
-  "6000c9d9d237a5f1": "Gib einen Arbeitsbereichspfad ein",
-  "0cd7bc65f49511c7": "Plan im Arbeitsbereich gespeichert",
-  "63dd1b5421a581ed": "Plan konnte nicht gespeichert werden",
-  "a5f71ece2dcb7510": "Beim Speichern ist ein Fehler aufgetreten.",
-  "aa777039f667dfd0": "Plan",
-  "edc383735f7efaa6": "Planaktionen",
   "b873028b281c2720": "Kopiert!",
-  "493f112918702671": "In die Zwischenablage kopieren",
-  "83573caaca81c9e4": "Plan einklappen",
-  "ab327fb1fdb92a79": "Plan ausklappen",
   "0a9329ecdd07ae0d": "Wird gespeichert...",
-  "ac670afc4c280e6f": "Als Markdown herunterladen",
-  "7b4d16e6e203579d": "Im Arbeitsbereich speichern",
-  "2e6574ee1fa81515": "Plan im Arbeitsbereich speichern",
-  "954be62193f24a4c": [
-    "Gib einen Pfad relativ zu",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ein."
-  ],
-  "dcd203d82cc65b22": [
-    "Gib einen Pfad relativ zum ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "Arbeitsbereich"
-    },
-    " ein."
-  ],
-  "fc3b6bf340ccc47b": "Arbeitsbereichspfad",
   "acd51e3666266cfb": "Modell wählen",
   "0be86227fb4a7c00": [["model"], " (nicht verfügbar)"],
   "d6a4c0d3faa2a88f": "Modelle wählen",
@@ -10269,6 +10254,11 @@
   "e3426df9c51dfdb9": "Ausführen",
   "05d9e1b5134052c8": "Zum Ende scrollen",
   "d11234c744676a1e": [["label"], " anzeigen"],
+  "fe7cbb7c366db384": "Der vollständige Schlüssel erscheint im Entwurf und nach dem Senden im Chatverlauf.",
+  "0754bbb9be3c7dbc": "Unverändert einfügen",
+  "9b20df3e21a3d401": "Umbenennen",
+  "8cbef9d49220e19b": "Doppelter Schlüsselname",
+  "8322e484448eb9c1": "Vorhandenen ersetzen",
   "653405e4ed498d9f": "Senden",
   "a45eb2b93ef43033": "Der Nebenchat konnte nicht hochgestuft werden",
   "a35ead4a249eb413": "Der Nebenchat konnte nicht gelöscht werden",
@@ -10443,7 +10433,6 @@
   "8c4d63afc3ec27fc": "Wenig Speicherplatz",
   "6db1a671fe0d556c": "Rechnerauslastung",
   "a249c54a2e2de3b4": "CPU",
-  "83957709a2df5485": ["Rechner überlastet · ", ["cpus"]],
   "9086c514bf648d6b": [
     [
       "count",
@@ -10460,6 +10449,9 @@
   "6778478234b4ac79": ["Wenig Arbeitsspeicher · ", ["available"], " verfügbar"],
   "b4d3e3d43fd03323": "Festplatte",
   "41301931ddd142c7": [["used"], " von ", ["total"], " belegt, ", ["free"], " frei"],
+  "1e8399e4f616e26d": "Datenträger-I/O",
+  "e8b1eff0331c7115": "Hohe Wartezeit",
+  "4c87b38125336ea7": "Erhöhte Wartezeit",
   "8ab1235557b08956": "Wähle, was angezeigt wird",
   "3a251910fef3daf5": [
     [
@@ -10745,6 +10737,7 @@
   "be370e07948a1bd6": ["Auf ", ["machine"], " öffnen"],
   "8b89c0dbe806dc05": ["Verschieben nach ", ["machine"], " fehlgeschlagen"],
   "54aa046892677e0e": "Erneut versuchen",
+  "c0e9fd86385c81bd": "Entferne eingefügte Schlüssel aus dem Entwurf, bevor du diesen Thread verschiebst.",
   "ad21c43bec138cbf": ["Der Thread konnte nicht nach ", ["machine"], " verschoben werden"],
   "eb1ec0903b8ed338": "Dieser Rechner hat keine verknüpften Rechner.",
   "36b67972144524cb": "Verknüpfe einen in den Einstellungen",
@@ -11108,6 +11101,7 @@
   "72c2bd3bc227aba3": "Normal",
   "75cdbffdefbbae3a": "Ultrafast-Modus an",
   "79c3a186139f8c86": "Fast-Modus an",
+  "08e4f118ba567126": "Warten auf den nächsten Versuch",
   "46119b67f9a0235a": ["Wird ", ["time"], " fortgesetzt"],
   "d476966d0432c477": ["Wurde ", ["time"], " zurückgesetzt"],
   "48ccf4190b671dc7": ["Wird ", ["time"], " zurückgesetzt"],
@@ -11331,6 +11325,8 @@
   "8adb8d5bf0dd8021": "Rechnerauslastung",
   "65ffeb57c792abf4": "Herkunft und Nebenchats",
   "be81ceabbb653b72": ["Bearbeitet ", ["label"]],
+  "0f8f5455c3cd666f": [["label"], " erstellt"],
+  "e33b2780c2056117": [["label"], " bearbeitet"],
   "42f51f3ddf0d05fa": ["Sucht im Web nach ", ["label"]],
   "d5e49858274cf431": ["Sucht nach ", ["label"]],
   "d68b45e475008816": [["text"], " Mehr im Thread."],
@@ -11439,8 +11435,8 @@
   "9b9e4718603d7ee4": "Antwortmodell für diesen Thread wechseln",
   "7622fc5f36567f48": "Eine Nebenfrage in einem neuen Nebenchat stellen",
   "fc03ea4f0b8998b7": "Wie /side",
+  "18617c48ad63b6fb": "Ab der letzten Antwort forken",
   "cdba0f49a3696806": "Eine neue Sitzung starten; frühere Nachrichten bleiben sichtbar",
-  "84d382c2292111f3": "Diesen Thread in einen neuen forken",
   "5b64e8bec77304dd": "Anbieterbefehl ausführen",
   "574819fc38a37ad1": "Anbieter-Skill ausführen",
   "aa0675d23935cd93": "Für dieses Projekt sind keine Pull Requests verfügbar.",
@@ -11504,6 +11500,7 @@
   "989a6088ad746efc": "Der Browserspeicher hat das Löschen abgelehnt, daher könnte dieser Prompt nach dem Neuladen wieder erscheinen.",
   "a34def4c3f125e31": [["sentCount"], " von ", ["total"], " zurückgelegten Prompts gesendet"],
   "10e1d413e083b6cf": "Die übrigen sind noch zurückgelegt.",
+  "fca93266dde179b4": "Schütze oder entferne die ausstehenden Schlüssel vor dem Zurücklegen.",
   "b345a9b725d6628f": "Lege erneut ab, sobald der Chip aufgelöst ist.",
   "eb62502ae9bd9efb": "Ein eingefügtes Bild wird noch komprimiert.",
   "007822d7fd32df98": "Lege erneut ab, sobald die Komprimierung abgeschlossen ist.",
@@ -12130,6 +12127,7 @@
   "56d3f4a265db57b9": "Wird aktualisiert…",
   "17b6d4a362afabc4": "Dateien aktualisieren",
   "3e7ac644de5ef747": "Dateien durchsuchen",
+  "fa7de5b27d4622aa": "In neuem Tab öffnen",
   "c505637f45050dc1": "Vorschau öffnen",
   "9b06e8601b5b3727": "Erwähnung kopieren",
   "b0e67819483ba238": "Erwähnung konnte nicht kopiert werden",
@@ -12451,6 +12449,7 @@
   "6040bfe66c32b5d2": "Abfrage des Arbeitsbereichs fehlgeschlagen.",
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
+  "fd0322cdd77dacec": "Dateidownload wird vorbereitet…",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
   "bbb158c9f8808458": "Der Kommentar konnte nicht gepostet werden",
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
@@ -12576,6 +12575,7 @@
   "b09ad1ea73a1d76c": "Neueste",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
   "d1e2a4e443e39c86": "Wähle zuerst ein Issue aus",
+  "8077d6efcae6cf94": "Issues werden geladen",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -12987,7 +12987,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Koppeln",
   "98045d469f0a9baa": "Wo erhalte ich eine Einladung?",
-  "d27310b1e15bfff7": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät koppeln.",
+  "1c3f375510477e37": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät koppeln.",
   "4f5fd40a778ea875": [
     "Starte dort zuerst Supaterm oder führe ",
     {
@@ -13015,12 +13015,12 @@
   "ee5ea2a473b25b0c": "Telefon einrichten",
   "dec8a9bdf3bcd653": "Telefon verbinden",
   "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
-  "3aa7f57db4627b55": [
+  "e7043f1f630e7b9c": [
     "Füge zur direkten Kopplung unter ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Verbindungen"
+      "c": "Freigabe & Zugriff"
     },
     " ein Gerät hinzu."
   ],
@@ -13122,7 +13122,6 @@
   "fd70fd2901ce4695": "An Chat anhängen",
   "f5c8b08a9b00899b": "Screenshot-Pfad kann nicht kopiert werden",
   "a46a40ee11ab130e": "Aufnahmepfad kann nicht kopiert werden",
-  "b0f0eb1ac68d5dc8": "Zwischenablage-API nicht verfügbar.",
   "18e5707fbb0bbd10": "Screenshot kann nicht kopiert werden",
   "409b7b3fddc75973": "Aufnahme kann nicht gestoppt werden",
   "cb25da6e6a0ee47f": "Aufnahme kann nicht gestartet werden",
@@ -13356,6 +13355,12 @@
     " ",
     "konnte nicht geladen werden"
   ],
+  "8ee720af9d54a762": "Vorschau nicht verfügbar",
+  "21143872c444ccc5": "Artefakte konnten nicht geladen werden",
+  "8a1f9bbe21d7c3c8": "Zurück",
+  "5eb8c8980296dbfb": "Weiter",
+  "c317fa79a76d4963": "Quelltext",
+  "552a619e54d5a384": "Keine Artefakte für diese Version",
   "92bb23bf0e906311": ["Dieser Branch ist nicht auf dem Stand von ", ["baseBranch"], "."],
   "03183bdbc98d63e5": [
     [
@@ -13823,6 +13828,7 @@
   "024ec064a9f0b185": "Leitfaden",
   "74e3163daa24f352": "Zeitleiste",
   "260d3f90ee2189e8": "Code",
+  "fbbc0fcfaa7c13a2": "Artefakte",
   "2b93a48530141456": "Checkout-Befehl konnte nicht kopiert werden",
   "3024842038c65a19": [
     [
@@ -15292,14 +15298,14 @@
   "c1870c996d00a8f9": ["Route zu ", ["environment"], " hinzufügen"],
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
   "57523972fdd8efe5": "Kopple diesen Rechner erneut über eine andere Adresse, etwa seinen Tailscale-Namen. Er wird den vorhandenen Routen hinzugefügt, statt einen zweiten Rechner anzulegen.",
-  "872f54749403dfed": [
+  "992762e796535e13": [
     "Erstelle auf ",
     ["environment"],
-    " einen Kopplungscode, in dessen Einstellungen → Verbindungen oder mit `supaterm auth pairing create`, und gib ihn hier ein."
+    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `supaterm auth pairing create`, und gib ihn hier ein."
   ],
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "6376c778fad07067": "Gib einen Backend-Host und einen Kopplungscode ein.",
-  "1c14543cbcd16d8b": "Öffne auf dem anderen Computer Einstellungen → Verbindungen → Gerät koppeln.",
+  "3982ffff0001552f": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät koppeln.",
   "f99ae64efd13a6f4": "Füge eine Einladung von Supaterm ein oder gib eine Adresse und einen Code ein.",
   "60adb9ac8a8e147c": "Verbindungsmethode",
   "b1e9f89276e44442": "Adresse oder SSH",
@@ -15382,6 +15388,9 @@
   "3a33b12eaf43c6a3": "Gilt für Menüs, Dialoge und das Eingabefeld.",
   "90ecb89daa5f71d0": "Glasdeckkraft",
   "0652b727552bc684": "Glas-Deckkraft",
+  "b782e83d7a9d58a7": "In jedem Thread dieselbe Breite für das rechte Panel verwenden. Wenn deaktiviert, behält jeder Thread seine eigene Breite.",
+  "59f0dc83e2209280": "gemeinsame Bereichsbreite",
+  "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden",
   "8f2a223f35e15370": "Chatbreite",
   "32c32aa9d218981f": "Chatbreite",
   "178bafafeb9d19bb": "Komfortabel (Standard)",
@@ -15771,6 +15780,25 @@
     "Ein anderes supaterm unter ",
     ["path"],
     " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von Supaterm zu verwenden."
+  ],
+  "16c9c6d310538974": [
+    "Die CLI von Supaterm als `supaterm` in jedem Terminal in WSL (",
+    ["distro"],
+    ") ausführen."
+  ],
+  "985671631c3dd1db": [
+    "In WSL (",
+    ["distro"],
+    ") unter ",
+    ["path"],
+    " installiert. Öffne ein neues WSL-Terminal, um es zu verwenden."
+  ],
+  "8575d5a262e13edc": [
+    "In WSL (",
+    ["distro"],
+    ") unter ",
+    ["path"],
+    " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `supaterm` auszuführen."
   ],
   "e83c0fa65e9c878f": "Die CLI von Supaterm als `supaterm` in jedem Terminal ausführen.",
   "497204e7b2dfae2d": [
@@ -17056,8 +17084,6 @@
   "489a884a95a62511": "Unterhaltung: Nach oben scrollen",
   "68e58a38f1c08d4a": "Unterhaltung: Nach unten scrollen",
   "3ebd97fc74e10289": "Unterhaltung: Zum Ende scrollen",
-  "41a5de6d7528fb54": "Unterhaltung: Vorherige Runde",
-  "ffdee54de5b9d87b": "Unterhaltung: Nächste Runde",
   "8d71d280ab32e12a": "Editor: Favoriten öffnen",
   "7966c09e415a4f70": "Modellauswahl: Umschalten",
   "3f1877579ffd92cf": "Modellauswahl: Vorheriger Anbieter",
@@ -17135,6 +17161,7 @@
   "7654e172ff3b2511": "Tastenkürzel konnte nicht entfernt werden",
   "f8c163a469780599": "Das Tastenkürzel wurde nicht entfernt.",
   "0d1271defa812dae": "keybindings.json öffnen",
+  "7baeba88b961ec4c": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
   "ba861fd9cbf4595e": "Verbinde eine Umgebung, um Tastenkürzel zu ändern.",
   "d2579ef5c9a5da83": "Diese Verbindung kann Tastenkürzel anzeigen, aber nicht ändern.",
   "c1997c9f49f13a31": "Supaterm erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
@@ -17144,7 +17171,6 @@
   "d188aae2ef2f1815": "Kein Tastenkürzel zugewiesen. Klicke auf „Nicht zugewiesen“, um eines festzulegen.",
   "d3866ead082d14e5": "Tastenkürzel hinzufügen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
-  "efeecf1a7af9dd5a": "Hier sind keine experimentellen Funktionen verfügbar.",
   "9d32746c0e493ffb": "Beta",
   "f033c7b30f841d28": "Gruppiere Thread-Seitenleisten projekt- und rechnerübergreifend. Klicke mit der rechten Maustaste auf einen Thread und wähle Zur Gruppe hinzufügen oder In Gruppe verschieben; Forks und von Agenten gestartete Threads kommen automatisch dazu. Agenten auf aktivierten Rechnern können Gruppen sehen und bearbeiten. Beim Ausschalten werden Gruppen ausgeblendet, aber nicht gelöscht.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
@@ -17291,7 +17317,6 @@
     ["target"],
     " endet ebenfalls, wenn es antwortet."
   ],
-  "03592c81d5ca3922": "Agenten auf dem linken Rechner können auf dem rechten arbeiten.",
   "8c1c9c2e21ee461c": "Agenten auf",
   "21dc8d3db9e0d82c": "Können arbeiten auf",
   "130e51beb6cf5aad": "Umgebung verknüpfen",
@@ -17814,6 +17839,10 @@
   "1133859d617c8eea": "CLAUDE_CONFIG_DIR-Pfad",
   "edc61db5a86061b3": "Automatisch komprimieren nach",
   "7fd508716da071e1": "Inaktive Threads komprimieren",
+  "d6eaae39684bd18d": "Unbeantwortete Fragen überspringen",
+  "7b1f73040f808990": "Nur bei geplanten Aufgaben und von Agenten gestarteten Durchläufen. Genehmigungen warten immer.",
+  "d5a4c33eb7212f5d": "5 Minuten",
+  "33bb34f0c7261736": "15 Minuten",
   "5c23fb5b38762b09": "GCP-Projekt",
   "fddda8ab066bb6b8": "GCP-Standort",
   "ec1c7c1a84bb3b28": "ACP-Quelle",
@@ -18368,6 +18397,7 @@
   "f969738f6417c716": "Bis zum Zurücksetzen der Limits zurückstellen",
   "d5110e041bd41b25": "Optionen zum Zurückstellen",
   "ce4c1599719b5fd0": "Zeilenumbruch",
+  "1774ab1bf4f8947d": "Gemeinsame Panelbreite",
   "5b0e2687bc15a535": "Thread-Zeilen der Seitenleiste",
   "fb920656e7f3dc28": "Diff-Dateien einklappen",
   "705185649eb930eb": "Leerzeichenänderungen im Diff",
@@ -18613,50 +18643,20 @@
   "589fd089a068b764": ["Akzeptiert als ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Agent-Token entfernen",
   "5e2462b7cffbb1ec": "Gateway-URL",
-  "421783b2de6419f4": [
-    "Leiht, steuert und streamt Geräte. Erstelle eines pro Umgebung mit",
-    " ",
+  "b2dade6e5e526524": "Agent-Tokens",
+  "d35de2506ad585ef": "Erstelle eines pro Umgebung mit diesem Befehl oder lass es leer, um es später hinzuzufügen.",
+  "94db722de0f7822e": "Erstelle eines mit diesem Befehl oder lass es leer, um es später hinzuzufügen.",
+  "cac4f586efc0dbd7": [
+    "Ein leeres Token verwendet das ",
     {
       "t": "code",
       "i": 1,
-      "c": "simlock --gateway token create --role agent"
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
     },
-    " oder lass es leer, um es später hinzuzufügen. Ein leeres Token verwendet das",
-    " ",
+    " des Rechners, wenn dessen ",
     {
       "t": "code",
       "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " des Rechners, wenn dessen",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
-    },
-    " dieses Gateway ist."
-  ],
-  "74f3dd9df612bf6b": [
-    "Leiht, steuert und streamt Geräte. Erstelle eines mit",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "simlock --gateway token create --role agent"
-    },
-    " oder lass es leer, um es später hinzuzufügen. Ein leeres Token verwendet das",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
-    },
-    " des Rechners, wenn dessen",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
       "c": "AGENT_DEVICE_DAEMON_BASE_URL"
     },
     " dieses Gateway ist."
@@ -18668,7 +18668,9 @@
   ],
   "45d907abe3f0b2b6": "Simlock-Host nicht überall entfernt",
   "5ddd836e07594051": "Simlock-Pool (Alpha)",
+  "6e9feebdb0c3abf2": ["Optionen für ", ["host"]],
   "45a0bc211c695e67": "Simlock-Host nicht überall gespeichert",
+  "451ec998f2528e9e": ["Nur auf ", ["environments"]],
   "693ea2b78c273b2a": "Installiert",
   "fd75e79dc12ef8db": "Wird deinstalliert…",
   "07b773573e17e28a": "Deinstallieren",
@@ -18741,7 +18743,26 @@
   "ca77d995e6f1d5a0": [["label"], " auf ", ["host"], " verwenden"],
   "c8725cc6e6144255": [["label"], "-Konto für ", ["host"]],
   "988c50e4064bcff2": ["Konto ", ["number"]],
+  "aaa9c9ba42349d8f": ["Überschreibung entfernen für ", ["name"]],
   "c1645a1ac3027f29": [["cli"], " meldet diese Anmeldung als ungültig."],
+  "ecc1823f3b7b99dc": [["label"], " Konto für ", ["owner"], " auf ", ["host"]],
+  "371d90deafc56de4": [["label"], " Konto für ", ["repository"], " auf ", ["host"]],
+  "d4e2e7e2e99a84aa": "Ein gespeicherter Token hat Vorrang vor dem hier ausgewählten Konto.",
+  "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
+  "54603e12d94d2b7d": [["label"], " Konto · ", ["environment"]],
+  "d9d03bb9f1e156ab": [["label"], " Konto"],
+  "3835b3c7433ed636": [
+    ["variable"],
+    " ist auf dem Server gesetzt und überschreibt diese Auswahl, bis es entfernt wird."
+  ],
+  "639231705b9eebf8": "Die gewählte Anmeldung ist nicht mehr angemeldet, daher wird das Standardkonto verwendet.",
+  "cdea84304882e4b6": [
+    "Die Anmeldung, mit der Pull Requests in ",
+    ["repository"],
+    " gelesen und geschrieben werden. Standard folgt dem Besitzer ",
+    ["owner"],
+    " in den Versionskontrolle-Einstellungen."
+  ],
   "b3951900097e0820": [
     "Melde dich mit",
     " ",
@@ -18784,6 +18805,20 @@
     "-Konto"
   ],
   "9e8b725de0072098": "Angemeldet als",
+  "a53fb5c2c4ea1862": "Standardkonto",
+  "ecb9684abcb07322": [
+    "Aktives ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-Konto (",
+    {
+      "t": "RedactedLogin",
+      "i": 2
+    },
+    ")"
+  ],
   "a39c8877c3a33fbc": [
     "Die gewählte Anmeldung ist nicht mehr angemeldet, daher wird die aktive ",
     {
@@ -18802,6 +18837,8 @@
       "v": "v"
     }
   ],
+  "db7510b9fd01d062": "Überschreibungen",
+  "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "745025392ac984d3": [
     {
       "i": 1,
@@ -18809,6 +18846,7 @@
     },
     " ist auf dem Server gesetzt und überschreibt daher das hier gewählte Konto, bis es entfernt wird."
   ],
+  "4e1b110c75783939": "Überschreibung entfernen",
   "da8d7ae9e8a04333": ["Gespeicherte Einstellungen für ", ["host"], " entfernen"],
   "7811ca07c9c61a1d": [
     "Klicke erneut, um die gespeicherten Einstellungen und Zugangsdaten für ",
@@ -19154,6 +19192,26 @@
     " zu ändern."
   ],
   "44b60fcd0e8fdf12": "Dieser Verbindung fehlt die Berechtigung, Einstellungen in der ausgewählten Umgebung zu ändern.",
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
+  "affaa9baf4210546": "Standard",
+  "9074ac3bf0bf490a": [
+    "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " das Standardkonto."
+  ],
+  "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
+  "d474542c17ada902": "Überschreibung hinzufügen",
+  "8c55d525001ecbb6": "Repository-Besitzer",
   "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
   "87fb0a5eaba4f3c3": ["Aktiv: ", ["url"]],
   "e5de18ea241cee1e": "Laufend: Deaktiviert",
@@ -19701,7 +19759,6 @@
   "3b240ec4e6df5717": "Aus",
   "a520461deea14bce": "Minimal",
   "9c53bd6985434b6b": "Build",
-  "6ed51e90d2c55baf": "Plan",
   "9e38d44d094d1f21": ["Option ", ["position"], " braucht eine ID."],
   "83a7ec0c25191300": ["Option ", ["position"], ": ID „", ["id"], "“ wird doppelt verwendet."],
   "be47f6895a3c32ec": ["Option ", ["position"], " braucht eine Bezeichnung."],
@@ -19790,8 +19847,7 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "Info",
   "aba29d437ae25c42": "Präferenzen",
-  "3b58bb3ee11da63c": "Projekte & Code",
-  "a552075ceda419bc": "App & Updates",
+  "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Verbindungen",
   "b9ffed6cd6a28aed": [["label"], "-Konten und -Token"],
   "867dca6444e71536": [["label"], "-Anmeldedaten"],
@@ -19826,6 +19882,7 @@
   "1e665270ce85b8a5": "Vom Remote starten",
   "862a25e719995005": "neue worktrees neuester passender remote branch lokal",
   "06fc34ffaa476b64": "benachrichtigung ton hinweis abschluss eingabe genehmigung desktop",
+  "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "e53926e46882fb86": "benachrichtigung toast popup abschluss eingabe genehmigung fehler",
   "91e5a5c66217e7d0": "ausgabe token absatz gepuffert warten turn runde legacy",
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
@@ -20127,10 +20184,13 @@
   "c153f5c952ec25fd": [["count"], " Rechner brauchen Aufmerksamkeit"],
   "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
   "a7bebb258ce00a08": [["count"], " Rechnern geht der Speicherplatz aus"],
+  "5941295d99a5750d": ["Wartezeiten bei Datenträgerzugriffen auf ", ["count"], " Rechnern"],
   "363c45212a7c270b": [["count"], " Rechner sind überlastet"],
   "a5f1381358ff85c4": "Wenig Arbeitsspeicher",
   "17cd422cc04c96ad": [["name"], " hat wenig Arbeitsspeicher"],
   "ac73cf5a2fe2e009": [["name"], ": Speicherplatz fast voll"],
+  "761dcc4ab9495a43": "Wartezeiten bei Datenträgerzugriffen",
+  "7a223883fd320bba": ["Wartezeiten bei Datenträgerzugriffen auf ", ["name"]],
   "d931ea4a823c5243": "Rechner überlastet",
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
@@ -20140,6 +20200,8 @@
     ["free"],
     " frei, wo Supaterm seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
+  "a2ef71d438eccb33": "Einige Aufgaben warten auf eine freie CPU.",
+  "17fa2f20e4ca5c3f": "Einige Aufgaben warten auf Lese- oder Schreibvorgänge.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -20191,7 +20253,6 @@
   ],
   "c6359c3c0c9926f9": "Optionen der Thread-Liste, Offline-Umgebungen ausgeblendet",
   "f1f93588e6aae8ba": "Optionen der Thread-Liste",
-  "37028d8d79cc5843": "Alle",
   "30839878c6d4d317": "Gruppierung",
   "065cf8a8574e9095": "Offline-Umgebungen ausblenden",
   "1e873c0ae926ec7a": [
@@ -20316,7 +20377,6 @@
   "5d4ce58a69bafd3b": "Wird heruntergeladen",
   "2aed9f73e41e16ca": ["Wird heruntergeladen ", ["percent"], " %"],
   "fe1fbe68bd6d5208": "Neustart nach den Servern",
-  "04dd1fa45204195c": [["seconds"], " s"],
   "d6a3ce01f1a7330f": "Diese App",
   "013b586a2034d312": "Neu starten zum Aktualisieren",
   "bf51e139bf7b5f36": "Update konnte nicht heruntergeladen werden",
@@ -21410,7 +21470,10 @@
   "ce5ca2a15e248983": "Letzte Threads: Vorheriger",
   "ce10c93218c1a0df": "Eine Thread-Gruppe und ihre Threads in der Farbe des Gruppensymbols einfärben.",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
+  "45b09710cf223ed7": "Erkannte E-Mail-Adressen, IP-Adressen und API-Schlüssel auf dem Bildschirm ausblenden. Einige Details können sichtbar bleiben. Gesendeter und kopierter Text bleibt unverändert.",
   "0fe6e693462795bc": "beta thread gruppe tönung farbe hintergrund hervorhebung seitenleiste tint colour background",
+  "a81738c75c1f0847": "Übertragungsmodus",
+  "2b918a120ee107fa": "Streaming Bildschirmfreigabe Datenschutz Geheimnisse",
   "6a1b4100eb1d93cb": "Erreicht jedes Repository, auf das dein Atlassian-Konto zugreifen kann.",
   "f747f15315fb3022": "API-Token erstellen",
   "43ce31475247915b": "Anbieter-CLIs automatisch aktualisieren",
@@ -21433,5 +21496,30 @@
   "8e13d7c081a05ceb": "Gruppe bearbeiten",
   "4ee6b4e9f9d6e111": "Ändere Name, Symbol und Farbe der Gruppe.",
   "6e2bc642c17e5d14": "Symbol entfernen",
-  "69d1141bccec3edb": "Gruppe bearbeiten"
+  "69d1141bccec3edb": "Gruppe bearbeiten",
+  "b81f5fc9003057ee": "Thread: Vorherige Runde",
+  "173fd40dfa216f55": "Thread: Nächste Runde",
+  "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
+  "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "435de8cfdaf4f8f6": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["live"], " von ", ["total"], " Agent arbeitet"],
+        "other": [["live"], " von ", ["total"], " Agenten arbeiten"]
+      }
+    ]
+  ],
+  "fdef871fce25764a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent fertig"],
+        "other": [["count"], " Agenten fertig"]
+      }
+    ]
+  ]
 }

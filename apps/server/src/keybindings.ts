@@ -130,6 +130,16 @@ interface SavedDefaultMove {
 
 const SAVED_DEFAULT_MOVES: ReadonlyArray<SavedDefaultMove> = [
   {
+    marker: "sidebar-tab-order-v1",
+    from: { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
+    to: { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
+  },
+  {
+    marker: "sidebar-tab-order-v1",
+    from: { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
+    to: { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+  },
+  {
     marker: "mark-done-shortcut-v1",
     from: { key: "mod+shift+s", command: "thread.mark-done", when: "!terminalFocus" },
     to: { key: "mod+shift+d", command: "thread.mark-done", when: "!terminalFocus" },
@@ -173,7 +183,12 @@ function renameSavedCommand(entry: unknown): unknown {
 }
 
 function moveSavedDefault(saved: MovedSavedDefaults, move: SavedDefaultMove): MovedSavedDefaults {
-  const commandRules = saved.rules.filter((rule) => rule.command === move.from.command);
+  const commandRules = saved.rules.filter(
+    (rule) =>
+      rule.command === move.from.command &&
+      (move.to.command === move.from.command ||
+        (rule.key === move.from.key && rule.when === move.from.when)),
+  );
   const [previous] = commandRules;
   if (
     commandRules.length !== 1 ||
@@ -431,8 +446,8 @@ const make = Effect.gen(function* () {
     );
 
     return rawConfig.map((entry) => {
-      const rule = decodeSavedRule(renameSavedCommand(entry));
-      return { value: rule ?? entry, rule };
+      const value = renameSavedCommand(entry);
+      return { value, rule: decodeSavedRule(value) };
     });
   });
 
@@ -440,11 +455,12 @@ const make = Effect.gen(function* () {
     {
       readonly keybindings: readonly KeybindingRule[];
       readonly issues: readonly ServerConfigIssue[];
+      readonly entries: ReadonlyArray<unknown>;
     },
     KeybindingsConfigError
   > {
     if (!(yield* readConfigExists)) {
-      return { keybindings: [], issues: [] };
+      return { keybindings: [], issues: [], entries: [] };
     }
 
     const rawConfig = yield* readRawConfig;
@@ -454,6 +470,7 @@ const make = Effect.gen(function* () {
       return {
         keybindings: [],
         issues: [malformedConfigIssue(detail)],
+        entries: [],
       };
     }
 
@@ -488,7 +505,7 @@ const make = Effect.gen(function* () {
       keybindings.push(decodedRule.value);
     }
 
-    return { keybindings, issues };
+    return { keybindings, issues, entries: decodedEntries.value };
   });
 
   const writeConfigAtomically = (entries: ReadonlyArray<unknown>) => {
@@ -659,7 +676,10 @@ const make = Effect.gen(function* () {
           ...movedAdditions,
           ...entries.map((entry, index) => {
             const rule = entryRules[index];
-            return rule ? (movedRules.get(rule) ?? rule) : entry;
+            const moved = rule && movedRules.get(rule);
+            return moved && moved !== rule && Predicate.isObject(entry)
+              ? { ...entry, ...moved }
+              : entry;
           }),
         ]);
       }

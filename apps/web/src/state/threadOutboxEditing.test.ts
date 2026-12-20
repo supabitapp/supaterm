@@ -20,7 +20,7 @@ import {
   responseContextRecord,
   withReplyReference,
 } from "../lib/composerContextRecords";
-import { formatInlineContextReference } from "../lib/composerContextReferences";
+import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import type { PendingThreadTurn } from "./threadOutbox";
 import {
   buildEditedThreadOutboxTurn,
@@ -89,7 +89,6 @@ function entry(): PendingThreadTurn {
         },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "original-model" },
         runtimeMode: "full-access",
-        interactionMode: "default",
         dispatchMode: "queue",
       },
       localAttachments: [

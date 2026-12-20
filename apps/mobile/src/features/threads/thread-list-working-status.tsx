@@ -13,7 +13,7 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 // DM Sans has no tabular figures, so a ticking timer in it reflows the row every second.
 const TABULAR_DURATION_STYLE = {
   fontFamily: Platform.OS === "ios" ? "System" : "sans-serif",
-  fontWeight: "700",
+  fontWeight: "600",
   fontVariant: ["tabular-nums"],
 } as const;
 
@@ -34,17 +34,19 @@ export const ThreadListWorkingStatus = memo(function ThreadListWorkingStatus(pro
   readonly label: string;
   readonly startedAt: string | null;
   readonly className: string;
+  readonly durationOnly?: boolean;
 }) {
   const startedMs = props.startedAt === null ? Number.NaN : Date.parse(props.startedAt);
   return (
-    <AppText className={props.className}>
-      {props.label}
+    <AppText className={props.className} numberOfLines={2}>
       {Number.isFinite(startedMs) ? (
         <>
-          {" "}
+          {props.durationOnly ? null : `${props.label} `}
           <WorkingDuration environmentId={props.environmentId} startedMs={startedMs} />
         </>
-      ) : null}
+      ) : (
+        props.label
+      )}
     </AppText>
   );
 });

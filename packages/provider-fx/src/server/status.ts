@@ -25,7 +25,7 @@ import {
   type FxModelChoice,
   fxEffortOptionDescriptor,
   fxModelSlug,
-} from "./acpSupport.ts";
+} from "./constants.ts";
 import {
   AUTH_PROBE_TIMEOUT_MS,
   buildServerProvider,
@@ -43,7 +43,6 @@ import {
 
 const fxPresentation = (fullAccess: boolean) => ({
   displayName: "fx",
-  showInteractionModeToggle: false,
   supportedRuntimeModes: fullAccess
     ? [...FX_SUPPORTED_RUNTIME_MODES, "full-access" as const]
     : FX_SUPPORTED_RUNTIME_MODES,
@@ -153,7 +152,7 @@ export const buildInitialFxProviderSnapshot = (
 ): Effect.Effect<ServerProviderDraft> =>
   Effect.map(DateTime.now, (now) =>
     snapshot(settings, DateTime.formatIso(now), {
-      installed: settings.enabled,
+      installed: false,
       version: null,
       status: "warning",
       auth: { status: "unknown" },

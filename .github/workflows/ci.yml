@@ -111,6 +111,9 @@ jobs:
       - name: Check generated Linear GraphQL operations
         run: vp run --filter @supaterm/issue-tracker-linear generate --check
 
+      - name: Check generated HTML preview assets
+        run: vp run html-render:generate --check
+
       - name: Check i18n catalogs
         run: vp run i18n:check
 
@@ -189,6 +192,19 @@ jobs:
 
       - name: Check the web app's startup chunk budget
         run: node apps/web/scripts/verify-eager-chunks.ts
+
+      # The marketing deploy recaptures this hero; failing here keeps UI changes from breaking it.
+      - name: Capture the marketing hero
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node scripts/marketing-hero.ts --skip-build --out "$RUNNER_TEMP/marketing-hero.webp"
+      - name: Upload marketing hero
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: marketing-hero
+          path: ${{ runner.temp }}/supaterm-marketing-hero*.png
+          if-no-files-found: ignore
 
       # The release launch check, run unpackaged against the same old-state fixture. Packaging and
       # signing stay release-only.

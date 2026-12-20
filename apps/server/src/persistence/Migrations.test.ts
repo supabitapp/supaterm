@@ -138,7 +138,7 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("indexes native usage lookup without changing recorded migrations", () =>
+  it.effect("indexes native usage lookup on a fresh database", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations();
@@ -158,36 +158,34 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect(
-    "indexes shell resume and stop-request lookups without changing recorded migrations",
-    () =>
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* runMigrations();
-        const changes = yield* sql<{ readonly detail: string }>`
+  it.effect("indexes shell resume and stop-request lookups on a fresh database", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations();
+      const changes = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN SELECT aggregate_kind, stream_id, MAX(sequence)
         FROM orchestration_events INDEXED BY idx_orchestration_events_sequence_aggregate
         WHERE sequence > 1 AND sequence <= 9
         GROUP BY aggregate_kind, stream_id
       `;
-        assert.isTrue(
-          changes.some((row) =>
-            row.detail.includes("USING COVERING INDEX idx_orchestration_events_sequence_aggregate"),
-          ),
-        );
-        const interrupt = yield* sql<{ readonly detail: string }>`
+      assert.isTrue(
+        changes.some((row) =>
+          row.detail.includes("USING COVERING INDEX idx_orchestration_events_sequence_aggregate"),
+        ),
+      );
+      const interrupt = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN SELECT 1 FROM orchestration_v2_projection_turn_items request
         WHERE request.thread_id = 'thread' AND request.run_id = 'run'
           AND request.type = 'run_interrupt_request'
       `;
-        assert.isTrue(
-          interrupt.some((row) =>
-            row.detail.includes("orchestration_v2_projection_turn_items_run_interrupt_idx"),
-          ),
-        );
-        assert.deepStrictEqual(yield* runMigrations(), []);
-        assert.deepStrictEqual(yield* history, migrationManifest);
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+      assert.isTrue(
+        interrupt.some((row) =>
+          row.detail.includes("orchestration_v2_projection_turn_items_run_interrupt_idx"),
+        ),
+      );
+      assert.deepStrictEqual(yield* runMigrations(), []);
+      assert.deepStrictEqual(yield* history, migrationManifest);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("upgrades a database that built upstream 137 to 146 outside the ledger", () =>
@@ -280,6 +278,37 @@ describe("runMigrations", () => {
       assert.include(failure.message, `${nextId + 1}_FromANewerBuild`);
       assert.deepStrictEqual(yield* history, [...migrationManifest, ...newer]);
       assert.lengthOf(yield* failedErrorIndex, 1);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("seeks the provider thread that owns a native id, past malformed payloads", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 163 });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_provider_threads
+          (provider_thread_id, thread_id, provider, status, updated_at, payload_json, driver, provider_instance_id)
+        VALUES
+          ('owned', 'thread-a', 'codex', 'idle', '2026-01-01', '{"nativeThreadRef":{"nativeId":"n1"}}', 'codex', 'codex'),
+          ('broken', 'thread-b', 'codex', 'idle', '2026-01-01', 'not json', 'codex', 'codex')
+      `;
+      yield* runMigrations();
+      const rows = yield* sql<{ readonly detail: string }>`
+        EXPLAIN QUERY PLAN
+        SELECT 1 FROM orchestration_v2_projection_provider_threads
+        WHERE driver = 'codex'
+          AND provider_instance_id = 'codex'
+          AND thread_id IS NOT 'thread-c'
+          AND (
+            CASE
+              WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId')
+            END
+          ) = 'n1'
+        LIMIT 1
+      `;
+      const details = rows.map((row) => row.detail).join("\n");
+      assert.include(details, "orchestration_v2_projection_provider_threads_native_id_idx");
+      assert.include(details, "<expr>=?");
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

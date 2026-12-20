@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import { whenLaunchSettled } from "../../lib/launchSettled";
 import { translatableMessage } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react-native";
 
@@ -316,7 +318,10 @@ export const localVoiceTranscriberAtom = makePermissionStatusAtom<
 >({
   label: "mobile:voice-input:transcriber",
   initial: "checking",
-  read: () => getLocalVoiceTranscriber().catch(() => null),
+  read: async () => {
+    if (Platform.OS === "android") await whenLaunchSettled();
+    return getLocalVoiceTranscriber().catch(() => null);
+  },
 }).pipe(Atom.keepAlive);
 
 export function currentVoiceDestination(): VoiceTranscriptionDestination | null {

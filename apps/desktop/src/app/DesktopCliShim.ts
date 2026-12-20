@@ -178,12 +178,18 @@ export const install = Effect.gen(function* () {
   const content = renderCliShim({ target, shimPath, supatermHome: environment.baseDir });
 
   return yield* Effect.gen(function* () {
-    const existing = yield* fs.readFileString(shimPath).pipe(Effect.option);
-    if (Option.isSome(existing) && !existing.value.includes(MARKER)) {
+    const info = yield* fs.lstat(shimPath).pipe(
+      Effect.catchIf(
+        (error) => error.reason._tag === "NotFound",
+        () => Effect.succeed(null),
+      ),
+    );
+    const existing = info?.type === "File" ? yield* fs.readFileString(shimPath) : null;
+    if (info && !existing?.includes(MARKER)) {
       yield* logWarning("leaving a supaterm launcher the app did not write", { shimPath });
       return Option.none<string>();
     }
-    if (Option.getOrUndefined(existing) !== content) {
+    if (existing !== content) {
       yield* fs.makeDirectory(path.dirname(shimPath), { recursive: true });
 
       const stagingDirectory = yield* fs.makeTempDirectoryScoped({

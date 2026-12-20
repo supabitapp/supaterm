@@ -37,7 +37,7 @@ export function WelcomePhone({
   projectsOpen,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly config: ServerConfig;
+  readonly config: Pick<ServerConfig, "settings" | "managedPolicy" | "directEndpoints">;
   readonly projectsOpen: boolean;
 }) {
   const gt = useGT();
@@ -113,7 +113,7 @@ function PhonePairing({
   scopes,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly config: ServerConfig;
+  readonly config: Pick<ServerConfig, "settings" | "managedPolicy" | "directEndpoints">;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
 }) {
   const enabled = isPublicRelayActive(config.settings, config.managedPolicy);
@@ -130,8 +130,8 @@ function PhonePairing({
       {mode === "direct" || status?.state === "superseded" || status?.state === "invalid-url" ? (
         <T>
           For direct pairing, add a device in{" "}
-          <Link className="underline" to="/settings/connections" hash="add-device">
-            Connections
+          <Link className="underline" to="/settings/access" hash="add-device">
+            Sharing & access
           </Link>
           .
         </T>

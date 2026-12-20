@@ -3,9 +3,11 @@ import { AVAILABLE_CONNECTION_STATE } from "@supaterm/client-runtime/connection"
 import {
   ServerUpdateTerminalError,
   nudgeReconnectDuringUpdateRestart,
+  serverUpdateResumeTimeout,
   serverUpdateStateAtom,
 } from "@supaterm/client-runtime/state/server";
 import { EnvironmentId, type ServerConfig } from "@supaterm/contracts";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -205,8 +207,6 @@ export function postponeUpdateRestart(): void {
 
 const SAVED_RESULT_KEY = "supaterm:update-everything-result:v1";
 const SAVED_RESULT_MAX_AGE_MS = 10 * 60 * 1000;
-// Covers a background service's 30-minute trial start, like the server update itself.
-const HANDOFF_TIMEOUT_MS = 32 * 60 * 1000;
 
 const HandedOffServer = Schema.Struct({
   environmentId: EnvironmentId,
@@ -311,7 +311,7 @@ function followHandedOffServers(
   setUpdateEverythingRun(() => ({
     ...(trackSwitch ? { trackSwitch: true } : {}),
     localVersion: null,
-    phase: "servers",
+    phase: "updating",
     restartAt: null,
     machines: servers.map((server) => ({
       environmentId: server.environmentId,
@@ -348,10 +348,7 @@ function followHandedOffServers(
       settled = true;
       clearTimeout(timer);
       stopReconnectNudge();
-      queueMicrotask(() => {
-        unsubscribe();
-        unsubscribeOutcome();
-      });
+      queueMicrotask(() => unsubscribe());
       appAtomRegistry.set(stateAtom, { status: "idle" });
       releaseState();
       settleUpdateRunMachine(server.environmentId, failure);
@@ -371,9 +368,10 @@ function followHandedOffServers(
         );
       }
     };
+    const timeoutMs = Duration.toMillis(serverUpdateResumeTimeout(server.updateId));
     const timer = setTimeout(
-      () => settle(m(msg`Not back after ${{ minutes: HANDOFF_TIMEOUT_MS / 60_000 }} minutes`)),
-      server.startedAt + HANDOFF_TIMEOUT_MS - Date.now(),
+      () => settle(m(msg`Not back after ${{ minutes: timeoutMs / 60_000 }} minutes`)),
+      server.startedAt + timeoutMs - Date.now(),
     );
     const stopReconnectNudge = Effect.runCallback(
       nudgeReconnectDuringUpdateRestart({
@@ -388,37 +386,32 @@ function followHandedOffServers(
           .pipe(Effect.ignoreCause),
       }),
     );
+    const configAtom = serverEnvironment.configValueAtom(server.environmentId);
+    const outcomeAtom =
+      server.updateId === undefined
+        ? null
+        : serverEnvironment.updateOutcome({ environmentId: server.environmentId, input: {} });
+    const resultAtom = Atom.make((get) => {
+      if (outcomeAtom !== null) {
+        const outcome = AsyncResult.getOrElse(get(outcomeAtom), () => null);
+        if (outcome === null || outcome.id !== server.updateId) return undefined;
+        if (outcome.status !== "committed" || outcome.targetVersion !== server.targetVersion) {
+          return new ServerUpdateTerminalError({
+            targetVersion: server.targetVersion,
+            status: outcome.status === "committed" ? "failed" : outcome.status,
+            ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
+          }).message;
+        }
+      }
+      return runsVersion(get(configAtom), server.targetVersion) ? null : undefined;
+    });
     const unsubscribe = appAtomRegistry.subscribe(
-      serverEnvironment.configValueAtom(server.environmentId),
-      (config) => {
-        if (runsVersion(config, server.targetVersion)) settle(null);
+      resultAtom,
+      (failure) => {
+        if (failure !== undefined) settle(failure);
       },
       { immediate: true },
     );
-    // A rollback restarts the old version, which the version check above never accepts.
-    const unsubscribeOutcome =
-      server.updateId === undefined
-        ? () => {}
-        : appAtomRegistry.subscribe(
-            serverEnvironment.updateOutcome({ environmentId: server.environmentId, input: {} }),
-            (result) => {
-              const outcome = AsyncResult.getOrElse(result, () => null);
-              if (
-                outcome === null ||
-                outcome.id !== server.updateId ||
-                outcome.status === "committed"
-              ) {
-                return;
-              }
-              const error = new ServerUpdateTerminalError({
-                targetVersion: server.targetVersion,
-                status: outcome.status,
-                ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
-              });
-              settle(error.message);
-            },
-            { immediate: true },
-          );
   }
 }
 

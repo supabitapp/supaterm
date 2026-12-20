@@ -14,16 +14,17 @@ import {
   terminalPromptNavigationData,
   writeTerminalOutputUpdate,
 } from "../../components/ThreadTerminalDrawer";
-import { GHOSTTY_CELL_WIDE, GhosttyTerminalCore } from "./core";
-import { loadGhosttyRuntime } from "./runtime";
+import { GHOSTTY_CELL_WIDE, GhosttyTerminalCore } from "@supaterm/terminal-ghostty/core";
+import { loadGhosttyRuntime } from "@supaterm/terminal-ghostty/browserRuntime";
 import { terminalNavigationShortcutData } from "../../keybindings";
-import { trackKeyboardLayout } from "../../keyboardLayout";
+import { trackKeyboardLayout } from "@supaterm/shared/keyboardLayout";
 
-vi.mock("@supaterm/terminal-vt/ghostty-vt.wasm?url", async () => ({
-  default: (await import("@supaterm/terminal-vt/ghostty-vt.wasm?inline")).default,
+vi.mock("@supaterm/terminal-ghostty/vendor/ghostty-vt.wasm?url", async () => ({
+  default: (await import("@supaterm/terminal-ghostty/vendor/ghostty-vt.wasm?inline")).default,
 }));
-vi.mock("@supaterm/terminal-vt/ghostty-write-pty.wasm?url&no-inline", async () => ({
-  default: (await import("@supaterm/terminal-vt/ghostty-write-pty.wasm?inline")).default,
+vi.mock("@supaterm/terminal-ghostty/vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
+  default: (await import("@supaterm/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline"))
+    .default,
 }));
 
 describe("GhosttyTerminalCore snapshots", () => {
@@ -146,6 +147,7 @@ describe("GhosttyTerminalCore snapshots", () => {
     { code: "CapsLock", key: "Escape", expected: "\x1b" },
     { code: "Escape", key: "CapsLock", expected: "" },
     { code: "", key: "a", expected: "a" },
+    { code: "KeyA", key: "𐐀", expected: "𐐀" },
     { code: "", key: "Unidentified", expected: "" },
   ])(
     "encodes key $key with physical code '$code'",
@@ -186,6 +188,55 @@ describe("GhosttyTerminalCore snapshots", () => {
 
     expect(core.encodeKey(option)).toBe("@");
     expect(core.encodeKey({ ...option, code: "KeyA", key: "Å", shiftKey: true })).toBe("Å");
+  });
+
+  it("formats wrapped Unicode selections without a sizing pass", async () => {
+    const core = await createCore();
+    core.write("abcdefghijkl日本\r\nlast");
+    core.selectAll();
+    const runtime = await loadGhosttyRuntime();
+    using call = vi.spyOn(runtime, "call");
+    expect(core.selectionText()).toBe("abcdefghijkl日本\nlast");
+    expect(core.selectionText({ unwrap: false })).toBe("abcdefghijkl\n日本\nlast");
+    expect(
+      call.mock.calls.filter(([name]) => name.startsWith("ghostty_formatter_format")),
+    ).toHaveLength(2);
+    core.clearSelection();
+    expect(core.selectionText()).toBe("");
+  });
+
+  it("formats scrollback across buffer growth and release", async () => {
+    const core = await createCore();
+    const log = "日本 👋\r\n".repeat(1_200) + "end";
+    core.write(log);
+    const runtime = await loadGhosttyRuntime();
+    core.selectAll();
+    expect(core.selectionText()).toBe(log.replaceAll("\r\n", "\n"));
+    runtime.memory.grow(1);
+    expect(core.selectionText()).toBe(log.replaceAll("\r\n", "\n"));
+    core.clearSelection();
+    core.setSelection({ x: 0, y: 2 }, { x: 2, y: 2 });
+    expect(core.selectionText()).toBe("end");
+  });
+
+  it("reports the current selection range across repeated queries", async () => {
+    const core = await createCore();
+    core.write("abc\r\ndef");
+    core.setSelection({ x: 0, y: 0 }, { x: 2, y: 0 });
+    expect(core.selectionRange()).toMatchObject({ start: { x: 0, y: 0 }, end: { x: 2, y: 0 } });
+    core.setSelection({ x: 1, y: 1 }, { x: 2, y: 1 });
+    expect(core.selectionRange()).toMatchObject({ start: { x: 1, y: 1 }, end: { x: 2, y: 1 } });
+    core.clearSelection();
+    expect(core.selectionRange()).toBeNull();
+  });
+
+  it("maps points between viewport and screen across repeated conversions", async () => {
+    const core = await createCore();
+    core.write("a\r\nb\r\nc\r\nd\r\ne");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(core.viewportPointToScreen(1, 0)).toEqual({ x: 1, y: 2 });
+      expect(core.screenPointToViewport(3, 4)).toEqual({ x: 3, y: 2 });
+    }
   });
 
   it("encodes Kitty keys with the keyboard layout active at keypress time", async () => {
@@ -243,6 +294,26 @@ describe("GhosttyTerminalCore snapshots", () => {
     expect(core.encodeKey(optionZ)).toBe("\x1b[122;3u");
   });
 
+  it("encodes key releases only while Kitty report-event-types is on", async () => {
+    const core = await createCore();
+    const keyA = {
+      code: "KeyA",
+      key: "a",
+      repeat: false,
+      shiftKey: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      isComposing: false,
+      getModifierState: () => false,
+    } as unknown as KeyboardEvent;
+
+    core.write("\x1b[>1u");
+    expect(core.encodeKey(keyA, "release")).toBe("");
+    core.write("\x1b[=3;1u");
+    expect(core.encodeKey(keyA, "release")).toBe("\x1b[97;1:3u");
+  });
+
   it("preserves styles, wide cells, and selection after shared memory grows", async () => {
     const core = await createCore();
     const runtime = await loadGhosttyRuntime();
@@ -284,6 +355,21 @@ describe("GhosttyTerminalCore snapshots", () => {
       underline: false,
       selected: false,
     });
+  });
+
+  it("rebuilds the grid to the new shape when the terminal grows and shrinks", async () => {
+    const core = await createCore();
+    core.write("ab\r\ncd");
+    const shape = () => {
+      const { rowData } = core.snapshot();
+      return { rows: rowData.length, cols: [...new Set(rowData.map((row) => row.cells.length))] };
+    };
+    expect(shape()).toEqual({ rows: 3, cols: [12] });
+    core.resize(20, 6, 8, 16);
+    expect(shape()).toEqual({ rows: 6, cols: [20] });
+    core.resize(5, 2, 8, 16);
+    expect(shape()).toEqual({ rows: 2, cols: [5] });
+    expect(core.snapshot().rowData.map((row) => row.text)).toEqual(["ab", "cd"]);
   });
 
   it("reads SGR 58 underline colors from RGB and palette indexes", async () => {
@@ -417,6 +503,24 @@ describe("GhosttyTerminalCore snapshots", () => {
     expect(core.snapshot()).toEqual(reference.snapshot());
   });
 
+  it("batches drawing inside a synchronized frame without extending its deadline across a reopen", async () => {
+    const core = await createCore();
+    const reference = await createCore();
+    const open = "\x1b[?2026h";
+    const draw = "\x1b[1;1H\x1b[2K\x1b[32mhello\x1b[0m";
+    const ended = vi.fn();
+    core.write(open);
+    const mode = vi.spyOn(core, "isSynchronizedOutput");
+    core.write(draw.repeat(10) + "\x1b[?202", ended);
+    expect(mode.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(ended).not.toHaveBeenCalled();
+    core.write("6l" + draw + open, ended);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(core.isSynchronizedOutput()).toBe(true);
+    reference.write(open + draw.repeat(10) + "\x1b[?2026l" + draw + open);
+    expect(core.snapshot()).toEqual(reference.snapshot());
+  });
+
   it("answers an OSC 11 background query with the theme background", async () => {
     const replies: string[] = [];
     const core = await createCore((data) => replies.push(data));
@@ -459,6 +563,17 @@ describe("GhosttyTerminalCore snapshots", () => {
     synchronizeTerminalOutput(core, state, cursor);
     expect(core.isBracketedPasteMode()).toBe(true);
     expect(core.encodePaste("a\nb")).toBe("\x1b[200~a\nb\x1b[201~");
+  });
+
+  it("pastes Windows CRLF clipboard text as one Enter per line", async () => {
+    const core = await createCore();
+    expect(core.encodePaste("echo one \\\r\n  two\r\n")).toBe("echo one \\\r  two\r");
+  });
+
+  it("bracket-pastes Windows CRLF clipboard text with one line break per line", async () => {
+    const core = await createCore();
+    core.write("\x1b[?2004h");
+    expect(core.encodePaste("echo one \\\r\n  two")).toBe("\x1b[200~echo one \\\n  two\x1b[201~");
   });
 
   it("recovers a lagging renderer once from bounded output and resumes appending", async () => {
@@ -578,9 +693,82 @@ describe("GhosttyTerminalCore scrollback", () => {
       core.dispose();
     }
   });
+
+  it("scrolls by each delta and back to the bottom with one reused request", async () => {
+    const core = await GhosttyTerminalCore.create(
+      80,
+      10,
+      8,
+      16,
+      {
+        foreground: { r: 255, g: 255, b: 255 },
+        background: { r: 0, g: 0, b: 0 },
+        cursor: { r: 255, g: 255, b: 255 },
+      },
+      () => {},
+    );
+    try {
+      core.write(Array.from({ length: 100 }, (_, index) => `${index}\r\n`).join(""));
+      const bottom = core.scrollbarState()!.offset;
+      core.scroll(-5);
+      expect(core.scrollbarState()!.offset).toBe(bottom - 5);
+      core.scroll(-3);
+      expect(core.scrollbarState()!.offset).toBe(bottom - 8);
+      core.scrollToBottom();
+      expect(core.scrollbarState()!.offset).toBe(bottom);
+      core.scroll(-2);
+      expect(core.scrollbarState()!.offset).toBe(bottom - 2);
+    } finally {
+      core.dispose();
+    }
+  });
 });
 
 describe("GhosttyTerminalCore mouse encoding", () => {
+  it("clamps clicks past a narrower shared grid on a non-integer cell width", async () => {
+    const cols = 10;
+    const cellWidth = 8.4;
+    const screenWidth = 520.5;
+    const core = await GhosttyTerminalCore.create(
+      cols,
+      4,
+      cellWidth,
+      18,
+      {
+        foreground: { r: 255, g: 255, b: 255 },
+        background: { r: 0, g: 0, b: 0 },
+        cursor: { r: 255, g: 255, b: 255 },
+      },
+      () => {},
+    );
+    const press = (x: number) =>
+      core.encodeMouse({
+        action: "press",
+        button: 1,
+        mods: 0,
+        x,
+        y: 10,
+        screenWidth,
+        screenHeight: 80,
+        cellWidth,
+        cellHeight: 18,
+        cols,
+        rows: 4,
+        paddingLeft: 4,
+        paddingRight: 4,
+        paddingTop: 4,
+        paddingBottom: 4,
+        anyButtonPressed: true,
+      }).data;
+    try {
+      core.write("\x1b[?1000h\x1b[?1006h");
+      expect(press(4 + (cols - 0.5) * cellWidth)).toBe(`\x1b[<0;${cols};1M`);
+      expect(press(screenWidth - 1)).toBe(`\x1b[<0;${cols};1M`);
+    } finally {
+      core.dispose();
+    }
+  });
+
   it("reports the cell drawn under the pointer on a fractional grid", async () => {
     // The default 13px font measures a fractional 7.82666015625px cell; rows are 18px.
     const cellWidth = 7.82666015625;
@@ -597,6 +785,7 @@ describe("GhosttyTerminalCore mouse encoding", () => {
       },
       () => {},
     );
+    let cols = 54;
     const report = (
       x: number,
       y: number,
@@ -614,6 +803,8 @@ describe("GhosttyTerminalCore mouse encoding", () => {
         screenHeight: 279,
         cellWidth,
         cellHeight,
+        cols,
+        rows: 15,
         paddingLeft: 4,
         paddingRight: 4,
         paddingTop,
@@ -630,7 +821,8 @@ describe("GhosttyTerminalCore mouse encoding", () => {
       expect(mouse(500, 140, 4, 305, "release")).toBe("\x1b[<0;37;8m");
       core.write("\x1b[?1016h");
       expect(mouse(218.5, 22, 4.5)).toBe("\x1b[<0;215;17M");
-      core.resize(160, 15, cellWidth, cellHeight);
+      cols = 160;
+      core.resize(cols, 15, cellWidth, cellHeight);
       core.write("\x1b[?1002;1006;1016l\x1b[?1000h");
       expect(report(4 + 99.5 * cellWidth, 140, 4, 1261)).toEqual({
         data: "\x1b[M \x84(",

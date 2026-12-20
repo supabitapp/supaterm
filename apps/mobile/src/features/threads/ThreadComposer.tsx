@@ -1,3 +1,8 @@
+import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  FORK_UNAVAILABLE,
+  type ForkLatest,
+} from "@supaterm/client-runtime/state/composer-dispatch";
 import { rememberComposerDraftSelection } from "../../state/use-composer-drafts";
 import { perfProbe } from "../development/perf-probe-hooks";
 import { Button } from "../../components/ui/Button";
@@ -79,6 +84,7 @@ import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
+  ComposerImageStack,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ComposerSurface, useCompactComposerMetrics } from "../../components/ComposerSurface";
@@ -87,6 +93,7 @@ import { fileRoutePathSegments } from "../files/filePath";
 import { ComposerActionButton, ComposerToolbarRow } from "../../components/ComposerToolbar";
 import {
   composerStripAttachments,
+  isComposerImageAttachment,
   type DraftComposerFileAttachment,
   type ComposerMediaSource,
 } from "../../lib/composerImages";
@@ -114,6 +121,12 @@ import {
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
+import {
+  ATTACHMENT_GAP,
+  ATTACHMENT_SIZE,
+  EDITOR_MIN_HEIGHT,
+  composerLayout,
+} from "./composerLayout";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -158,7 +171,9 @@ function collapsedEditorInset(text: ScaledTextRole): number {
   return Math.max(0, Math.round(COLLAPSED_EDITOR_DEFAULT_INSET - shift));
 }
 
-export const COMPOSER_EXPANDED_CHROME = 156;
+const EXPANDED_VERTICAL_PADDING = 40;
+export const COMPOSER_EXPANDED_CHROME =
+  EDITOR_MIN_HEIGHT + composerDictationToolbarHeight(false) + EXPANDED_VERTICAL_PADDING;
 
 export interface ThreadComposerProps {
   readonly canOperateThread: boolean;
@@ -167,6 +182,7 @@ export interface ThreadComposerProps {
   readonly suggestedPrompt?: string | null;
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
+  readonly commandMenuRoom: number;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -176,7 +192,8 @@ export interface ThreadComposerProps {
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   /** Forks the thread; absent where `/fork` is unavailable. */
-  readonly onForkThread?: () => void;
+  readonly onForkLatest?: ForkLatest;
+  readonly handlesFork?: boolean;
   readonly serverConfig: SupatermServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
@@ -444,6 +461,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     queuedEdit === null &&
     selectedProviderStatus !== null &&
     hasProviderUsageLimits(selectedProviderStatus.driver, props.serverConfig?.providers ?? []);
+  const handlesFork = queuedEdit === null && props.handlesFork === true;
   const draftRunsLocally = composerRunsDraftLocally({
     text: draftMessage,
     holdsOnlyText: draftAttachments.length === 0,
@@ -452,7 +470,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     usageLimits: usageLimitsOffered,
     codexFeedback: selectedProviderStatus?.driver === "codex",
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
-    fork: props.onForkThread !== undefined && draftContext === undefined,
+    fork: handlesFork && draftContext === undefined,
   });
   const sendPresentation = resolveComposerSendPresentation(
     {
@@ -492,7 +510,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
-    threadShells: useVisibleThreadShells(),
+    threadShells: useVisibleThreadShells(draftMessage.includes("@")),
     environments: supportsPeerLinks(props.serverConfig) ? mentionableEnvironments : NO_MACHINES,
     linkedEnvironments: useLinkedEnvironments(props.environmentId),
     currentThreadId: props.selectedThread.id,
@@ -512,7 +530,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
-    ...(props.onForkThread === undefined ? {} : { onForkThread: props.onForkThread }),
+    ...(props.onForkLatest === undefined ? {} : { onForkLatest: props.onForkLatest }),
   });
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
@@ -617,6 +635,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
+  const { attachments: attachmentLayout, editorMaxHeight } = composerLayout({
+    expanded: isExpanded,
+    commandMenuRoom: isCommandMenuOpen ? props.commandMenuRoom : null,
+    hasAttachments: stripAttachments.length > 0 || pendingNativeImageCount > 0,
+    canStackImages:
+      pendingNativeImageCount === 0 &&
+      attachmentBlockReason === null &&
+      stripAttachments.every(isComposerImageAttachment),
+  });
   const dictationError =
     voiceInput.state.phase === "error" &&
     (!isCommandMenuOpen || voiceInput.state.errorCode !== "no-speech") ? (
@@ -715,14 +742,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     await inputRef.current?.flushPendingInput();
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
     if (
-      props.onForkThread !== undefined &&
+      handlesFork &&
       isForkComposerCommand(draftAtSend.text) &&
       draftAtSend.attachments.length === 0 &&
       draftAtSend.context === undefined
     ) {
       inFlightThreadIdsRef.current.delete(threadKey);
-      props.onForkThread();
-      clearComposerDraftContent(composerDraftKey);
+      if (!props.onForkLatest) {
+        Dialog.alert(messages(FORK_UNAVAILABLE));
+        return;
+      }
+      await props.onForkLatest(() => {
+        const draft = getComposerDraftSnapshot(composerDraftKey);
+        if (
+          nativePasteSubmit.isPending() ||
+          appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey] ||
+          draft.text !== draftAtSend.text ||
+          draft.attachments.length > 0 ||
+          draft.context !== undefined
+        )
+          return false;
+        clearComposerDraftContent(composerDraftKey);
+        return true;
+      });
       return;
     }
     const stillSendable = () => {
@@ -874,7 +916,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         className={
           Platform.OS === "android"
             ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+            : isCommandMenuOpen
+              ? "absolute inset-0 bg-screen"
+              : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
         }
         pointerEvents="none"
       />
@@ -965,7 +1009,55 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </Text>
             </View>
           ) : null}
-          <View collapsable={false} className={isExpanded ? undefined : "flex-row items-center"}>
+          {isExpanded && queuedEdit !== null && queuedEditAttachments.length > 0 ? (
+            <Animated.View
+              className="px-[14px] pb-2.5"
+              entering={COMPOSER_ATTACHMENT_ENTERING}
+              exiting={FadeOut.duration(120)}
+            >
+              <ComposerQueuedEditAttachments
+                environmentId={props.environmentId}
+                attachments={queuedEditAttachments}
+                disabled={isSubmissionLocked}
+                onRemove={queuedEdit.onRemoveExistingAttachment}
+              />
+            </Animated.View>
+          ) : null}
+          {attachmentLayout === "strip" ? (
+            <Animated.View
+              className="px-[14px]"
+              style={{ paddingBottom: ATTACHMENT_GAP }}
+              entering={COMPOSER_ATTACHMENT_ENTERING}
+              exiting={FadeOut.duration(120)}
+            >
+              <ComposerAttachmentStrip
+                imageSize={ATTACHMENT_SIZE}
+                environmentId={props.environmentId}
+                attachments={stripAttachments}
+                pendingImageCount={pendingNativeImageCount}
+                onRemove={isSubmissionLocked ? () => undefined : props.onRemoveDraftImage}
+                onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
+                onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
+                onPressDocument={
+                  isSubmissionLocked
+                    ? undefined
+                    : (attachment) =>
+                        openDraftDocument({
+                          attachmentId: attachment.id,
+                          name: attachment.name,
+                          mimeType: attachment.mimeType,
+                          sizeBytes: attachment.sizeBytes,
+                        })
+                }
+              />
+            </Animated.View>
+          ) : null}
+          <View
+            collapsable={false}
+            className={
+              isExpanded ? "mb-1 flex-row items-center px-[14px]" : "flex-row items-center"
+            }
+          >
             {!isExpanded ? (
               <ComposerAttachmentButton
                 size={rowControlSize}
@@ -977,49 +1069,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 onPickFiles={props.onPickDraftFiles}
               />
             ) : null}
-            {isExpanded && queuedEdit !== null && queuedEditAttachments.length > 0 ? (
-              <Animated.View
-                className="px-[14px] pb-2.5"
-                entering={COMPOSER_ATTACHMENT_ENTERING}
-                exiting={FadeOut.duration(120)}
-              >
-                <ComposerQueuedEditAttachments
-                  environmentId={props.environmentId}
-                  attachments={queuedEditAttachments}
-                  disabled={isSubmissionLocked}
-                  onRemove={queuedEdit.onRemoveExistingAttachment}
-                />
-              </Animated.View>
-            ) : null}
-            {isExpanded && (stripAttachments.length > 0 || pendingNativeImageCount > 0) ? (
-              <Animated.View
-                className="px-[14px] pb-2.5"
-                entering={COMPOSER_ATTACHMENT_ENTERING}
-                exiting={FadeOut.duration(120)}
-              >
-                <ComposerAttachmentStrip
-                  environmentId={props.environmentId}
-                  attachments={stripAttachments}
-                  pendingImageCount={pendingNativeImageCount}
-                  onRemove={isSubmissionLocked ? () => undefined : props.onRemoveDraftImage}
-                  onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
-                  onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
-                  onPressDocument={
-                    isSubmissionLocked
-                      ? undefined
-                      : (attachment) =>
-                          openDraftDocument({
-                            attachmentId: attachment.id,
-                            name: attachment.name,
-                            mimeType: attachment.mimeType,
-                            sizeBytes: attachment.sizeBytes,
-                          })
-                  }
-                />
-              </Animated.View>
-            ) : null}
             <Animated.View
-              className={isExpanded ? "px-[14px]" : "min-w-0 flex-1 px-[4px]"}
+              className={isExpanded ? "min-w-0 flex-1" : "min-w-0 flex-1 px-[4px]"}
               layout={COMPOSER_LAYOUT_TRANSITION}
             >
               <ComposerEditor
@@ -1156,8 +1207,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 style={
                   isExpanded
                     ? {
-                        minHeight: 72,
-                        maxHeight: 160,
+                        minHeight: EDITOR_MIN_HEIGHT,
+                        maxHeight: editorMaxHeight,
                         paddingVertical: 4,
                       }
                     : {
@@ -1175,7 +1226,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }}
               />
             </Animated.View>
-            {!isExpanded && stripAttachments.length > 0 ? (
+            {attachmentLayout === "stack" ? (
+              <ComposerImageStack
+                environmentId={props.environmentId}
+                attachments={stripAttachments}
+                onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
+              />
+            ) : attachmentLayout === "inline" && stripAttachments.length > 0 ? (
               <View className="flex-row gap-1 pl-1">
                 {stripAttachments.slice(0, 3).map((attachment) => (
                   <ComposerAttachmentThumbnail
@@ -1199,7 +1256,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </View>
             ) : null}
             {!isExpanded ? draftAction : null}
-            {isExpanded ? <View className="h-1" /> : null}
           </View>
           <Animated.View
             accessibilityElementsHidden={!isExpanded}

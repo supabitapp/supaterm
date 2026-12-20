@@ -7,8 +7,9 @@ Report vulnerabilities through a
 The rest of this file is for agents and maintainers auditing Supaterm or triaging
 reports. It defines who is trusted with what, which boundaries a real finding
 crosses, and what is intended. The reasoning behind each boundary lives in
-[environment auth](docs/internals/environment-auth.md) and
-[remote environments](docs/internals/remote.md); read those before reporting
+[environment auth](docs/internals/04_environment-auth.md),
+[Encrypted Relay](docs/internals/06_encrypted-relay.md), and
+[remote environments](docs/internals/05_remote.md); read those before reporting
 in their area.
 
 ## The model in one paragraph

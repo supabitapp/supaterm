@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
-import { AppState, Pressable, type PressableProps } from "react-native";
+import { AppState, Pressable, View, type PressableProps } from "react-native";
 import { userInputCountdown } from "@supaterm/client-runtime/user-input-countdown";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
@@ -48,18 +48,41 @@ export function QuestionAutoDismissToggle({
       }
       {...props}
     >
-      {children(
-        countdown ? (
-          <Text
-            className={cn(
-              "shrink font-sans text-xs tabular-nums text-foreground-secondary",
-              countdown.state !== "counting" && "text-warning-foreground",
-            )}
-          >
-            {countdown.text}
-          </Text>
-        ) : null,
-      )}
+      {children(countdown ? <CountdownText countdown={countdown} /> : null)}
     </Pressable>
+  );
+}
+
+function CountdownText({
+  countdown,
+  compact,
+}: {
+  countdown: NonNullable<ReturnType<typeof userInputCountdown>>;
+  compact?: boolean;
+}) {
+  return (
+    <Text
+      accessibilityLabel={countdown.label}
+      className={cn(
+        "font-sans text-xs tabular-nums text-foreground-secondary",
+        compact ? "shrink-0" : "shrink",
+        countdown.state !== "counting" && "text-warning-foreground",
+      )}
+    >
+      {compact ? countdown.shortText : countdown.text}
+    </Text>
+  );
+}
+
+export function QuestionAutoDismissCountdown({ deadline }: { deadline: string }) {
+  const countdown = useUserInputCountdown(deadline);
+  const [compact, setCompact] = useState(true);
+  return (
+    <View
+      className="min-w-10 flex-1"
+      onLayout={(event) => setCompact(event.nativeEvent.layout.width < 112)}
+    >
+      {countdown ? <CountdownText countdown={countdown} compact={compact} /> : null}
+    </View>
   );
 }

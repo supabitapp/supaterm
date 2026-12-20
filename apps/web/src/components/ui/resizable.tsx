@@ -21,8 +21,8 @@ import {
 
 import {
   getLocalStorageItem,
-  removeLocalStorageItem,
-  setLocalStorageItem,
+  writeLocalStorageValue,
+  subscribeLocalStorageKey,
 } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 
@@ -138,14 +138,11 @@ function readStoredWidth(storageKey: string | null, defaultWidth: number, minWid
   }
 }
 
+const StoredWidth = Schema.NullOr(Schema.Finite);
+
 function writeStoredWidth(storageKey: string | null, width: number | null) {
-  if (storageKey === null) return;
-  try {
-    if (width === null) removeLocalStorageItem(storageKey);
-    else setLocalStorageItem(storageKey, width, Schema.Finite);
-  } catch (error) {
-    console.error("Could not persist panel width.", error);
-  }
+  if (storageKey !== null)
+    writeLocalStorageValue(storageKey, width, null, StoredWidth, { keepRejected: true });
 }
 
 /**
@@ -158,15 +155,14 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
   // A callback ref re-runs the sync effect whenever the panel remounts.
   const [panel, setPanel] = usePanelCallbackRef();
   const elementRef = React.useRef<HTMLDivElement | null>(null);
-  const [stored, setStored] = React.useState(() => ({
-    storageKey,
-    width: readStoredWidth(storageKey, defaultWidth, minWidth),
-  }));
-  // Panels stay mounted across threads; restore the destination width before paint.
-  if (stored.storageKey !== storageKey) {
-    setStored({ storageKey, width: readStoredWidth(storageKey, defaultWidth, minWidth) });
-  }
-  const width = stored.width;
+  const [localWidth, setLocalWidth] = React.useState(defaultWidth);
+  const readWidth = () =>
+    storageKey === null ? localWidth : readStoredWidth(storageKey, defaultWidth, minWidth);
+  const width = React.useSyncExternalStore(
+    (notify) => (storageKey === null ? () => {} : subscribeLocalStorageKey(storageKey, notify)),
+    readWidth,
+    readWidth,
+  );
   // Changing defaultSize re-registers the panel, so it is fixed at mount.
   const [defaultSize] = React.useState(defaultWidth);
 
@@ -246,7 +242,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
         const nextWidth = Math.round((panel.getSize().asPercentage / 100) * group.offsetWidth);
         if (nextWidth === current.width) return;
         applied.current = { open: true, width: nextWidth };
-        setStored({ storageKey: current.storageKey, width: nextWidth });
+        if (current.storageKey === null) setLocalWidth(nextWidth);
         writeStoredWidth(current.storageKey, nextWidth);
       }),
     [panel, subscribe],
@@ -269,7 +265,7 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
     const current = latest.current;
     writeStoredWidth(current.storageKey, null);
     applied.current = { open: current.open, width: current.defaultWidth };
-    setStored({ storageKey: current.storageKey, width: current.defaultWidth });
+    if (current.storageKey === null) setLocalWidth(current.defaultWidth);
     if (current.open) panel?.resize(current.defaultWidth);
   };
 

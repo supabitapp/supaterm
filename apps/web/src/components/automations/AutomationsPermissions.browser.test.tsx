@@ -64,7 +64,8 @@ vi.mock(import("../../state/session"), async (original) => ({
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => state.projects) as never,
-  useQuietThreadShell: () => null,
+  useQuietThreadShellSelector: ((_ref: unknown, select: (shell: null) => unknown) =>
+    select(null)) as never,
   useDestinationThreadShells: (() => [
     {
       id: ThreadId.make("another-thread"),
@@ -231,7 +232,6 @@ const task = (projectId: ProjectId): ScheduledTask =>
     workspaceStrategy: { type: "root" },
     modelSelection: { instanceId, model: "gpt-5-codex" },
     runtimeMode: "full-access",
-    interactionMode: "default",
     createdBy: "user",
     creationSource: "web",
     lastRunStatus: "never",

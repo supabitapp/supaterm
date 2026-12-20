@@ -30,6 +30,19 @@ export const PinnedGitHubCredential = Context.Reference<{
   defaultValue: () => null,
 });
 
+/**
+ * Which repository the requests inside are about, set by `withRepositoryAccount`, and the
+ * credential chosen for it there; GraphQL batches split by its fingerprint so one batch never
+ * mixes two credentials' lookups.
+ */
+export const GitHubCredentialRepository = Context.Reference<{
+  readonly host: string;
+  readonly repository: string;
+  readonly held: GitHubHeldCredential | undefined;
+} | null>("@supaterm/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository", {
+  defaultValue: () => null,
+});
+
 export class GitHubApiRequestError extends Schema.TaggedError<GitHubApiRequestError>()(
   "GitHubApiRequestError",
   { host: Schema.String, operation: Schema.String, cause: Schema.Defect() },
@@ -248,7 +261,19 @@ export class GitHubRequestPolicy extends Context.Service<
         held: GitHubCredentialOrigin,
       ) => Effect.Effect<GitHubAnswer<A>, E, R>,
     ) => Effect.Effect<A, E | GitHubApiError, R>;
-    readonly credential: (host: string) => Effect.Effect<GitHubHeldCredential, GitHubApiError>;
+    readonly credential: (
+      host: string,
+      options?: { readonly repository?: string | null },
+    ) => Effect.Effect<GitHubHeldCredential, GitHubApiError>;
+    readonly withRepositoryAccount: <A, E, R>(
+      input: { readonly host: string; readonly repository: string | null },
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
+    /**
+     * The fingerprint of the credential `repository` is read with on `host`, after any chosen
+     * login `gh` no longer holds gave way; empty when there is none, which the read then reports.
+     */
+    readonly credentialScope: (host: string, repository: string) => Effect.Effect<string>;
   }
 >()("@supaterm/source-control-github/server/GitHubRequestPolicy") {}
 
@@ -279,7 +304,7 @@ export const make = Effect.gen(function* () {
 
   const credential: GitHubRequestPolicy["Service"]["credential"] = Effect.fn(
     "GitHubRest.credential",
-  )(function* (host) {
+  )(function* (host, options) {
     const normalized = normalizeHost(host);
     const pinned = yield* PinnedGitHubCredential;
     if (pinned !== null) {
@@ -295,11 +320,42 @@ export const make = Effect.gen(function* () {
         ...originOf(pinned),
       };
     }
-    const held = yield* credentials.get(normalized);
+    const selected = yield* GitHubCredentialRepository;
+    const scoped = selected?.host === normalized ? selected : null;
+    if (options?.repository === undefined && scoped?.held !== undefined) return scoped.held;
+    const held = yield* credentials.get(normalized, options?.repository ?? scoped?.repository);
     return { token: held.token, fingerprint: held.fingerprint, ...originOf(held) };
   });
 
   // The REST/GraphQL transport span owns request and quota metadata.
+  const credentialScope: GitHubRequestPolicy["Service"]["credentialScope"] = (host, repository) =>
+    credential(host, { repository }).pipe(
+      Effect.map((held) => held.fingerprint),
+      Effect.orElseSucceed(() => ""),
+    );
+
+  // Runs around every repository read, so it adds no span of its own.
+  const withRepositoryAccount: GitHubRequestPolicy["Service"]["withRepositoryAccount"] =
+    Effect.fnUntraced(function* <A, E, R>(
+      input: { readonly host: string; readonly repository: string | null },
+      effect: Effect.Effect<A, E, R>,
+    ) {
+      const host = normalizeHost(input.host);
+      if (input.repository === null || (yield* GitHubCredentialRepository)?.host === host) {
+        return yield* effect;
+      }
+      const held = yield* credential(host, { repository: input.repository }).pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
+      return yield* effect.pipe(
+        Effect.provideService(GitHubCredentialRepository, {
+          host,
+          repository: input.repository,
+          held,
+        }),
+      );
+    });
+
   const request: GitHubRequestPolicy["Service"]["request"] = Effect.fnUntraced(function* <A, E, R>(
     input: GitHubRequest,
     send: (
@@ -397,7 +453,7 @@ export const make = Effect.gen(function* () {
       );
   });
 
-  return GitHubRequestPolicy.of({ request, credential });
+  return GitHubRequestPolicy.of({ request, credential, withRepositoryAccount, credentialScope });
 });
 
 export const layer = Layer.effect(GitHubRequestPolicy, make);

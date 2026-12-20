@@ -1,10 +1,14 @@
 import {
+  AuthAccessReadScope,
+  type AuthSessionState,
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
   type OrchestrationV2ThreadShell,
   type PeerLinkSummary,
   type PeerLinkThreadInput,
+  type ScopedThreadRef,
+  type ServerConfig,
   WS_METHODS,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -15,16 +19,24 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
+  lazyScopedThreadKeySet,
+  parseScopedThreadKey,
+  scopeThreadRef,
+} from "../environment/scoped.ts";
+import {
   followLinkedThread,
   keepLinkedThreadView,
   type LinkedThreadView,
 } from "../linkedThread.ts";
 import { request, subscribe } from "../rpc/client.ts";
+import { type EnvironmentCatalogState, environmentTurnedOff } from "./connections.ts";
+import { type EnvironmentThreadShell, threadRuntimeIsUnsettled } from "./models.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
+import { sessionDeniesScope } from "./session.ts";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -93,9 +105,10 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
           environmentId,
           Stream.suspend(() =>
             followLinkedThread({
-              items: ({ acceptTextDeltas }) =>
+              items: ({ acceptTextDeltas, ifSnapshotMatches }) =>
                 subscribe(WS_METHODS.peerLinksSubscribeThread, {
                   ...input,
+                  ifSnapshotMatches,
                   acceptCompactTurnItems: true,
                   acceptDedupedBodies: true,
                   ...(acceptTextDeltas ? { acceptTextDeltas: true } : {}),
@@ -247,8 +260,79 @@ export const threadAwaitsAdoption = (thread: {
 }): boolean =>
   isMovedThreadId(thread.id) && thread.linkOrigin != null && linkOriginIsFenced(thread.linkOrigin);
 
+/**
+ * Takes unsent drafts along when their thread moves to another machine. The thread continues
+ * under a new key there and the copy left behind redirects to it, so a draft that stayed could
+ * not be reached. A machine the user switched off is not followed, so its draft stays too.
+ */
+export function subscribeMovedThreadDrafts(input: {
+  readonly registry: AtomRegistry.AtomRegistry;
+  /** Keys of drafts holding something the user wrote. */
+  readonly draftKeysAtom: Atom.Atom<ReadonlyArray<string>>;
+  readonly threadRefsAtom: Atom.Atom<ReadonlyArray<ScopedThreadRef>>;
+  readonly threadShellAtom: (
+    ref: ScopedThreadRef,
+  ) => Atom.Atom<Pick<EnvironmentThreadShell, "handoff"> | null>;
+  readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
+  /** Leaves both drafts alone when `to` already has one of its own. */
+  readonly move: (from: ScopedThreadRef, to: ScopedThreadRef) => void;
+}): () => void {
+  const threadKeysAtom = Atom.map(input.threadRefsAtom, lazyScopedThreadKeySet);
+  const movesAtom = Atom.make((get) => {
+    const threadKeys = get(threadKeysAtom);
+    const moves: Array<readonly [ScopedThreadRef, ScopedThreadRef]> = [];
+    for (const key of get(input.draftKeysAtom)) {
+      const ref = parseScopedThreadKey(key);
+      if (!ref || !threadKeys.has(key)) continue;
+      const handoff = get(input.threadShellAtom(ref))?.handoff;
+      if (
+        handoff?.state !== "departed" ||
+        environmentTurnedOff(get(input.catalogValueAtom), handoff.environmentId)
+      ) {
+        continue;
+      }
+      moves.push([ref, scopeThreadRef(handoff.environmentId, handoff.threadId)]);
+    }
+    return moves;
+  });
+  return input.registry.subscribe(
+    movesAtom,
+    (moves) => {
+      for (const [from, to] of moves) input.move(from, to);
+    },
+    { immediate: true },
+  );
+}
+
+/** A thread can start a move unless one is waiting, under way or done. */
 export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
   handoff == null || handoff.state === "failed";
+
+export const threadCanChangeProject = (
+  thread: Pick<EnvironmentThreadShell, "lineage" | "handoff">,
+): boolean =>
+  thread.lineage.sideChat !== true &&
+  thread.lineage.relationshipToParent !== "subagent" &&
+  threadCanStartHandoff(thread.handoff);
+
+/** Whether the host's thread shells say when a move is blocked, so `threadCanMoveNow` can be trusted. */
+export const hostReportsMoveBlockers = (
+  config: Pick<ServerConfig, "environment"> | null | undefined,
+): boolean => config?.environment.capabilities.threadHandoffBlocked === true;
+
+/** Whether ThreadHandoff.start would accept a move the user starts now; mirror its refusals. */
+export const threadCanMoveNow = (
+  thread: Pick<
+    EnvironmentThreadShell,
+    "handoff" | "runtime" | "source" | "archivedAt" | "pendingBackgroundTasks"
+  >,
+): boolean =>
+  thread.archivedAt === null &&
+  (thread.source.linkOrigin === undefined || !linkOriginIsFenced(thread.source.linkOrigin)) &&
+  threadCanStartHandoff(thread.handoff) &&
+  !threadRuntimeIsUnsettled(thread.runtime) &&
+  thread.source.handoffBlocked !== true &&
+  !thread.pendingBackgroundTasks.some((task) => task.kind === "subagent");
 
 export const defaultHandoffTarget = <
   Option extends {
@@ -273,6 +357,19 @@ export const threadHandoffClosesComposer = (
   handoff: ThreadHandoff | null | undefined,
 ): handoff is Extract<ThreadHandoff, { state: "departing" | "departed" }> =>
   handoff?.state === "departing" || handoff?.state === "departed";
+
+export function peerLinkListState(
+  session: AsyncResult.AsyncResult<AuthSessionState, unknown>,
+  result:
+    | AsyncResult.AsyncResult<{ readonly links: ReadonlyArray<PeerLinkSummary> }, unknown>
+    | undefined,
+) {
+  if (sessionDeniesScope(session, AuthAccessReadScope)) return { state: "unknown" } as const;
+  const list = session._tag === "Failure" ? session : result;
+  if (list?._tag === "Success") return { state: "loaded", links: list.value.links } as const;
+  if (list?._tag === "Failure") return { state: "error", cause: list.cause } as const;
+  return { state: "loading" } as const;
+}
 
 const EXPIRY_WARNING_DAYS = 5;
 
@@ -317,27 +414,6 @@ export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mSource)
             msg`${plural({ days: health.expiresInDays }, { one: part`Expires in ${{ days: health.expiresInDays }} day. Link it again to renew.`, other: part`Expires in ${{ days: health.expiresInDays }} days. Link it again to renew.` })}`,
           );
   }
-}
-
-/**
- * For each environment, the names of the given sources whose unexpired links reach it,
- * so a machine can show which others may work on it.
- */
-export function incomingLinkNames(input: {
-  readonly sources: ReadonlyArray<{
-    readonly label: string;
-    readonly links: ReadonlyArray<PeerLinkSummary>;
-  }>;
-  readonly now: DateTime.Utc;
-}): ReadonlyMap<EnvironmentId, ReadonlyArray<string>> {
-  const incoming = new Map<EnvironmentId, ReadonlyArray<string>>();
-  for (const source of input.sources) {
-    for (const link of source.links) {
-      if (peerLinkHealth(link, input.now).kind === "expired") continue;
-      incoming.set(link.environmentId, [...(incoming.get(link.environmentId) ?? []), source.label]);
-    }
-  }
-  return incoming;
 }
 
 /** A connected environment that links to a machine at full access, so it can get a pairing code there. */

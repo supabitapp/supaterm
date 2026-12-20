@@ -6,6 +6,7 @@ import type {
   ConnectionHop,
   SupervisorConnectionState,
 } from "./model.ts";
+import { presentConnectionState } from "./presentation.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -19,6 +20,7 @@ export interface ConnectionDiagnosisHop {
 
 export interface ConnectionDiagnosis {
   readonly headline: string;
+  readonly retryAttempt: number | null;
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
@@ -108,7 +110,7 @@ function steps(
   failure: ConnectionAttemptError | null,
   resolve: M,
 ): string[] {
-  const checkHost = resolve(msg`On ${{ host }}, check Settings → Connections.`);
+  const checkHost = resolve(msg`On ${{ host }}, check Settings → Sharing & access.`);
   switch (located.cause) {
     case "offline":
       return [resolve(msg("Connect this device to the internet. Supaterm reconnects on its own."))];
@@ -236,6 +238,8 @@ export function presentConnectionDiagnosis(
   add("Trace ID", failure?.traceId);
   return {
     headline: headline(host, located, failure, resolve),
+    retryAttempt:
+      presentConnectionState(input.state).phase === "reconnecting" ? input.state.attempt : null,
     hops,
     steps: steps(host, located, failure, resolve),
     facts,

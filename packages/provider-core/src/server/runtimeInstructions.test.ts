@@ -7,7 +7,7 @@ import {
 
 describe("buildRuntimeInstructions", () => {
   it("lists a multi-folder thread's folders and leaves single-folder text unchanged", () => {
-    const base = { runtimeMode: "full-access", interactionMode: "default" } as const;
+    const base = { runtimeMode: "full-access" } as const;
     const single = buildRuntimeInstructions({ harness: "Codex" });
     assert.equal(
       single,

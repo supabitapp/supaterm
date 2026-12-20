@@ -15,7 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -47,7 +47,6 @@ const request = {
   title: "Flaky login test",
   modelSelection,
   runtimeMode: "full-access" as const,
-  interactionMode: "default" as const,
   linkOrigin: {
     sessionId: "session-laptop",
     label: "Supaterm · Laptop",

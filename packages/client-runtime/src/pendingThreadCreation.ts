@@ -5,7 +5,6 @@ import type {
   OrchestrationMessageContext,
   OrchestrationV2CreationSource,
   ProjectId,
-  ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
 } from "@supaterm/contracts";
@@ -104,7 +103,6 @@ export function buildPendingThreadShell(input: {
   readonly title: string;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly createdAt: string;
@@ -118,7 +116,6 @@ export function buildPendingThreadShell(input: {
     providerInstanceId: input.modelSelection.instanceId,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,
-    interactionMode: input.interactionMode,
     branch: input.branch,
     worktreePath: input.worktreePath,
     pullRequests: [],
@@ -135,7 +132,6 @@ export function buildPendingThreadShell(input: {
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: timestamp,
-    hasActionableProposedPlan: false,
     itemCount: 0,
     visibleItemCount: 0,
     createdAt: timestamp,

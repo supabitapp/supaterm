@@ -17,6 +17,7 @@ it("allows manual copy of the complete relay invitation when clipboard access is
       finalFocus={createRef()}
     />,
   );
+  using _fallback = vi.spyOn(document, "execCommand").mockReturnValue(false);
   using _write = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));

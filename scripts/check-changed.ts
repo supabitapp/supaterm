@@ -149,18 +149,29 @@ const inputKey = () => {
   const hash = NodeCrypto.createHash("sha256");
   // CI changes test behavior (vite.config.ts rejects .only under CI).
   hash.update(`${process.version}\0${base}\0${process.env.CI ?? ""}\0`);
-  hash.update(
-    NodeChildProcess.execFileSync(
-      "git",
-      ["diff", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", base, "--"],
-      { cwd: root, maxBuffer: 1024 * 1024 * 1024 },
-    ),
-  );
+  const flags = ["--no-renames", "--no-ext-diff", "--no-textconv", base, "--"];
+  const diff = (...args: string[]) =>
+    NodeChildProcess.execFileSync("git", ["diff", ...args, ...flags], {
+      cwd: root,
+      maxBuffer: 1024 * 1024 * 1024,
+    });
+  const raw = diff("--raw", "-z", "--no-abbrev");
+  const records = raw.toString().split("\0");
+  const trailing = records.pop();
+  const regular = /^:(?:100644|100755|000000) (?:100644|100755|000000) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
+  const needsPatch =
+    trailing !== "" ||
+    records.length % 2 !== 0 ||
+    records.some((value, i) => (i % 2 ? value.includes("\uFFFD") : !regular.test(value)));
+  hash.update(needsPatch ? diff("--binary") : raw);
+  const tracked = needsPatch
+    ? gitPaths("diff", "--name-only", "--no-renames", base, "--")
+    : records.filter((_, index) => index % 2 === 1);
   const ignored = ignoredCheckInputs();
   for (const file of [
     // Raw bytes of changed files too: .gitattributes normalizes line endings in
     // the diff, but the formatter reads the file as it is on disk.
-    ...gitPaths("diff", "--name-only", "--no-renames", base, "--"),
+    ...tracked,
     ...gitPaths("ls-files", "--others", "--exclude-standard"),
     ...ignored,
     "node_modules/.modules.yaml",
@@ -170,7 +181,8 @@ const inputKey = () => {
     const path = NodePath.join(root, file);
     // Untracked nested repositories are listed as directories.
     if (NodeFS.statSync(path, { throwIfNoEntry: false })?.isFile()) {
-      hash.update(NodeFS.readFileSync(path));
+      const bytes = NodeFS.readFileSync(path);
+      hash.update(`${bytes.length}\0`).update(bytes);
     }
   }
   return hash.digest("hex");
@@ -225,10 +237,21 @@ if (code.some((file) => file.startsWith("packages/client-runtime/testkit/") && !
     NodeFS.readFileSync(NodePath.join(root, file), "utf8").includes("/testkit/"),
   );
 }
-for (const file of code) {
+const listings = new Map<string, ReadonlyArray<string>>();
+const presentCode = new Set(code);
+const deletedSources = files.filter(
+  (file) => CODE.test(file) && !TEST.test(file) && !presentCode.has(file),
+);
+for (const file of [...code, ...deletedSources]) {
   const dir = NodePath.dirname(file);
+  if (!presentCode.has(file) && !listings.has(dir)) {
+    if (!NodeFS.statSync(NodePath.join(root, dir), { throwIfNoEntry: false })?.isDirectory())
+      continue;
+  }
   const prefix = `${NodePath.basename(file).replace(CODE, "")}.`;
-  for (const entry of NodeFS.readdirSync(NodePath.join(root, dir))) {
+  const entries = listings.get(dir) ?? NodeFS.readdirSync(NodePath.join(root, dir));
+  listings.set(dir, entries);
+  for (const entry of entries) {
     if (entry.startsWith(prefix) && TEST.test(entry)) {
       tests.add(NodePath.join(dir, entry).replaceAll("\\", "/"));
     }
@@ -292,6 +315,14 @@ const nodeTests = [...tests].filter((file) =>
 );
 const vitestTests = [...tests].filter((file) => !nodeTests.includes(file));
 
+const { browser = [], other = [] } = Object.groupBy(vitestTests, (file) =>
+  NodePath.matchesGlob(file, "apps/web/src/**/*.browser.test.{ts,tsx}") ? "browser" : "other",
+);
+const otherTests = other.length > 0 && {
+  name: `test (${other.length} files)`,
+  args: ["test", "run", "--passWithNoTests", ...other],
+};
+
 // knip:check cannot be scoped to a package. Any code change can leave a file,
 // export, or dependency unused (removing the last import of a helper does), so
 // it runs whenever code or a manifest changes.
@@ -318,6 +349,10 @@ type StepResult = { readonly outcome: Outcome; readonly output: Buffer };
 // Its own process group, so a timeout kills every process the step started.
 const spawnStep = (command: string, args: ReadonlyArray<string>, cwd: string, deadline: number) =>
   new Promise<StepResult>((resolve) => {
+    if (performance.now() >= deadline) {
+      resolve({ outcome: "TIMEOUT", output: Buffer.alloc(0) });
+      return;
+    }
     const output: Array<Buffer> = [];
     const child = NodeChildProcess.spawn(command, args, { cwd, env, detached: true });
     const timer = setTimeout(
@@ -454,17 +489,23 @@ const steps = [
     name: `graphql (${dir})`,
     args: ["run", "--filter", `./${dir}`, "generate", "--check"],
   })),
+  (affected.includes("@supaterm/shared") || files.includes("scripts/generate-html-render.ts")) && {
+    name: "HTML preview assets",
+    args: ["run", "html-render:generate", "--check"],
+  },
   iconInputs && { name: "icon inputs", args: ["run", "icons:check-inputs"] },
   runI18n && { name: "i18n", args: ["run", "i18n:check"] },
   affected.includes("@supaterm/marketing") && {
     name: "astro check",
     args: ["run", "--filter", "@supaterm/marketing", "typecheck"],
   },
-  // From the repo root, the root vite.config.ts hands each file to its package's config.
-  vitestTests.length > 0 && {
-    name: `test (${vitestTests.length} files)`,
-    args: ["test", "run", "--passWithNoTests", ...vitestTests],
-  },
+  browser.length > 0
+    ? {
+        name: `browser tests (${browser.length})`,
+        args: ["test", "run", "--passWithNoTests", ...browser],
+        next: otherTests,
+      }
+    : otherTests,
   nodeTests.length > 0 && {
     name: `test (${nodeTests.length} node:test files)`,
     command: "node",
@@ -473,9 +514,8 @@ const steps = [
   compilerCoverage,
 ].filter((step) => step !== false);
 
-const runStep = async (step: (typeof steps)[number]) => {
+const runStep = async (step: (typeof steps)[number], deadline: number) => {
   const started = performance.now();
-  const deadline = started + timeoutSeconds * 1000;
   const { outcome, output } =
     "run" in step
       ? await step.run(deadline)
@@ -488,7 +528,7 @@ const runStep = async (step: (typeof steps)[number]) => {
         );
   const time =
     outcome === "TIMEOUT"
-      ? `killed after ${timeoutSeconds}s`
+      ? `reached ${timeoutSeconds}s limit`
       : `${((performance.now() - started) / 1000).toFixed(1)}s`;
   console.log(`\n> vp ${step.name}  ${outcome}  ${time}`);
   if (output.length > 0) process.stdout.write(output);
@@ -512,7 +552,12 @@ const runWithinBudget = (step: (typeof steps)[number]) => {
     waiting.push({ slots, start });
     admit();
   })
-    .then(() => runStep(step))
+    .then(async () => {
+      const deadline = performance.now() + timeoutSeconds * 1000;
+      const first = await runStep(step, deadline);
+      if (!("next" in step) || !step.next || first.outcome === "TIMEOUT") return [first];
+      return [first, await runStep(step.next, deadline)];
+    })
     .finally(() => {
       freeSlots += slots;
       admit();
@@ -522,7 +567,7 @@ const runWithinBudget = (step: (typeof steps)[number]) => {
 // Vitest runs started together race to rebuild node_modules/.vitest-cache after
 // an install (ENOTEMPTY), so they run one after another.
 let previousVitest: Promise<unknown> = Promise.resolve();
-const results = await Promise.all(
+const groups = await Promise.all(
   steps.map((step) => {
     if (!("args" in step) || step.args[0] !== "test") return runWithinBudget(step);
     const result = previousVitest.then(() => runWithinBudget(step));
@@ -531,14 +576,14 @@ const results = await Promise.all(
   }),
 );
 
+const results = groups.flat();
 const summary = ["check:changed summary"];
 for (const result of results) {
   summary.push(`  ${result.outcome}  ${result.name}  ${result.time}`);
 }
 if (results.some((result) => result.outcome === "TIMEOUT")) {
   summary.push(
-    `  TIMEOUT: ran past ${timeoutSeconds}s and was killed; this is not a check failure. ` +
-      "Raise --timeout or lower --concurrency.",
+    `  TIMEOUT: reached the ${timeoutSeconds}s limit. Raise --timeout or lower --concurrency.`,
   );
 }
 const ciOnly = [

@@ -92,11 +92,18 @@ const make = Effect.gen(function* () {
     // Only the Done mark it was queued for: a later one of the thread stays queued.
     clear: Effect.fn("PendingDoneScripts.clear")(function* (threadId, doneAt) {
       const iso = DateTime.formatIso(doneAt);
-      if (queued.get(threadId) === iso) queued.delete(threadId);
       yield* sql`
         DELETE FROM pending_done_scripts
         WHERE thread_id = ${threadId} AND done_at = ${iso}
-      `.pipe(Effect.ignore({ log: true }));
+      `.pipe(
+        // Keep protecting the worktree if the durable dequeue fails.
+        Effect.tap(() =>
+          Effect.sync(() => {
+            if (queued.get(threadId) === iso) queued.delete(threadId);
+          }),
+        ),
+        Effect.ignore({ log: true }),
+      );
     }),
     isPersisted: Effect.fn("PendingDoneScripts.isPersisted")(function* (threadId) {
       const rows = yield* sql`SELECT 1 FROM pending_done_scripts WHERE thread_id = ${threadId}`;

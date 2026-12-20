@@ -29,7 +29,6 @@ import { resolveServerEnvironmentLabel } from "../environment/ServerEnvironmentL
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
-import * as ServerSettings from "../serverSettings.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { expandHomePath } from "../os-jank.ts";
@@ -65,18 +64,7 @@ const runWithPeerLinks = Effect.fn("environment.runWithPeerLinks")(function* <A,
             ManagedPolicy.layer,
           ),
         ),
-        Layer.provide(ServerEnvironment.layer.pipe(Layer.provide(ServerSecretStore.layer))),
-        Layer.provide(
-          ServerSettings.layer.pipe(
-            Layer.provide(
-              Layer.mergeAll(
-                ServerSecretStore.layer,
-                SqlitePersistence.layerCliConfig,
-                ManagedPolicy.layer,
-              ),
-            ),
-          ),
-        ),
+        Layer.provide(ServerEnvironment.layerCli.pipe(Layer.provide(ManagedPolicy.layer))),
         Layer.provide(ServerConfig.layer(config)),
         Layer.provide(
           Layer.succeed(References.MinimumLogLevel, options?.quietLogs ? "Error" : config.logLevel),
@@ -249,7 +237,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
 }).pipe(
   Command.withDescription(
-    "Link another Supaterm environment, so agents here can work there. It shows up there under Authorized clients in Settings → Connections, where it can be revoked.",
+    "Link another Supaterm environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {

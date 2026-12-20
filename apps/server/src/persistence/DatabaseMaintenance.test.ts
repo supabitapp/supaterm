@@ -18,7 +18,7 @@ import * as Statement from "effect/sql/Statement";
 
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
-import { BUILD_MIGRATION_HEAD } from "./Migrations.ts";
+import { BUILD_MIGRATION_HEAD, checkMigrations, runMigrations } from "./Migrations.ts";
 import * as Sqlite from "./Sqlite.ts";
 
 it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
@@ -226,11 +226,11 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         const maintenance = yield* DatabaseMaintenance.DatabaseMaintenance;
         const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-compact-" });
         const dbPath = path.join(baseDir, "userdata", "statev2.sqlite");
-        // A migrated database created before incremental auto_vacuum, with free pages.
-        // Opening the database migrates it.
-        yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(dbPath)));
+        yield* fs.makeDirectory(path.dirname(dbPath), { recursive: true });
         yield* Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
+          yield* sql`PRAGMA journal_mode = WAL`;
+          yield* runMigrations({ toMigrationInclusive: 158 });
           yield* sql`PRAGMA auto_vacuum = NONE`;
           yield* sql`VACUUM`;
           yield* sql`CREATE TABLE retained_data (value TEXT)`;
@@ -326,6 +326,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         const verify = Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           assert.deepEqual(yield* sql`PRAGMA auto_vacuum`, [{ auto_vacuum: 2 }]);
+          assert.deepEqual(yield* sql`PRAGMA freelist_count`, [{ freelist_count: 0 }]);
           assert.deepEqual(yield* sql`SELECT value FROM retained_data`, [{ value: "keep" }]);
           assert.deepEqual(
             yield* sql`
@@ -337,8 +338,9 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             `,
             [{ messageId: "message-1" }],
           );
+          return (yield* checkMigrations()).latest;
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
-        yield* verify;
+        assert.equal(yield* verify, 158);
         const clearSearch = Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           yield* sql`INSERT INTO orchestration_v2_message_search (orchestration_v2_message_search) VALUES ('delete-all')`;
@@ -352,8 +354,9 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           )
           .pipe(Effect.forkChild);
         yield* Fiber.await(repair);
-        yield* verify;
+        assert.equal(yield* verify, 158);
 
+        yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(dbPath)));
         yield* clearSearch;
         yield* Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
@@ -397,7 +400,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           Effect.forkChild,
         );
         assert.isTrue(Exit.hasInterrupts(yield* Fiber.await(retry)));
-        yield* verify;
+        assert.equal(yield* verify, BUILD_MIGRATION_HEAD);
         assert.notInclude(statements, "VACUUM");
         assert.isFalse(yield* fs.exists(failure));
 

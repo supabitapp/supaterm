@@ -214,7 +214,7 @@ export function ProviderAuthenticationSection({
               disabled={disabled}
               onValueChange={(value) => setMethodId(value ?? "")}
             >
-              <SelectTrigger size="sm" aria-label={gt`Sign-in method`} className="w-44">
+              <SelectTrigger size="sm" aria-label={gt`Sign-in method`} className="w-auto min-w-44!">
                 <SelectValue>
                   {auth?.methods?.find((method) => method.id === methodId)?.name ??
                     gt`Provider default`}
@@ -368,7 +368,7 @@ export function ProviderAuthenticationSection({
             <p className="py-2 text-sm text-muted-foreground">
               <T>
                 Enter code{" "}
-                <code className="select-all font-mono text-foreground">
+                <code data-broadcast-private className="select-all font-mono text-foreground">
                   <Var>{interaction.userCode}</Var>
                 </code>{" "}
                 in your browser.
@@ -464,6 +464,7 @@ export function ProviderAuthenticationSection({
                 )}
                 <Input
                   size="sm"
+                  data-broadcast-field
                   id={`provider-callback-${instanceId}`}
                   type={provider.driver === "claudeAgent" ? "password" : "url"}
                   autoComplete="off"

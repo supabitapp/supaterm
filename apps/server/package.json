@@ -1,6 +1,6 @@
 {
   "name": "supaterm",
-  "version": "26.10.24",
+  "version": "26.12.1",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -77,6 +77,7 @@
     "saxes": "6.0.0",
     "stream-chain": "^4.2.5",
     "stream-json": "3.7.0",
+    "tar": "7.5.22",
     "transcribe-cpp": "0.6.0",
     "undici": "catalog:",
     "ws": "8.21.3",
@@ -87,7 +88,7 @@
   "devDependencies": {
     "@effect/graphql-generator": "catalog:",
     "@effect/vitest": "catalog:",
-    "@handy-computer/models": "0.2.3",
+    "@handy-computer/models": "0.5.0",
     "@muse-code/sdk": "1.4.6",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/icons": "workspace:*",
@@ -96,7 +97,7 @@
     "@supaterm/source-control-testing": "workspace:*",
     "@supaterm/ssh": "workspace:*",
     "@supaterm/tailscale": "workspace:*",
-    "@supaterm/terminal-vt": "workspace:*",
+    "@supaterm/terminal-ghostty": "workspace:*",
     "@supaterm/web": "workspace:*",
     "@types/node": "catalog:",
     "@types/proper-lockfile": "^4.1.4",

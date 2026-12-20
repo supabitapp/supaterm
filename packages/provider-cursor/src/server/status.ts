@@ -29,7 +29,6 @@ import packageJson from "../../package.json" with { type: "json" };
 const CURSOR_PRESENTATION = {
   displayName: "Cursor",
   supportsConversationRollback: true,
-  showInteractionModeToggle: true,
 } as const;
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({
   optionDescriptors: [],

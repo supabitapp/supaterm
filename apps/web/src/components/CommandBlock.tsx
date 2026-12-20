@@ -10,10 +10,12 @@ export function CommandBlock({
   command,
   className,
   prominent = false,
+  wrap = false,
 }: {
   readonly command: string;
   readonly className?: string;
   readonly prominent?: boolean;
+  readonly wrap?: boolean;
 }) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
@@ -33,14 +35,14 @@ export function CommandBlock({
         className,
       )}
     >
-      <span className="min-w-0 truncate">
+      <span className={cn("min-w-0", wrap ? "wrap-anywhere" : "truncate")}>
         <span className="mr-2 text-muted-foreground">$</span>
         {command}
       </span>
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label={gt`Copy command`}
+        aria-label={isCopied ? gt`Copied` : gt`Copy command`}
         onClick={() => copyToClipboard(command, undefined)}
       >
         <Icon className="size-3.5" />
