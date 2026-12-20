@@ -947,11 +947,19 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       ? serverEnvironment.settingsValueAtom(props.environmentId)
       : NO_SETTINGS,
   );
+  const noticeProjectId = useAtomValue(
+    noticeSettings === null || signInNotice.type !== "system_notice"
+      ? NO_TARGET
+      : environmentThreadShells.quietThreadShellAtom(
+          scopeThreadRef(props.environmentId, signInNotice.threadId),
+        ),
+    (thread) => thread?.projectId ?? null,
+  );
   const mcpTurnedOff =
     noticeSettings !== null &&
     signInNotice.type === "system_notice" &&
     signInNotice.mcpSignIn !== undefined &&
-    isAgentMcpServerOff(noticeSettings, signInNotice.mcpSignIn.server);
+    isAgentMcpServerOff(noticeSettings, signInNotice.mcpSignIn.server, noticeProjectId);
   const mcpSignedIn = useAtomValue(
     signInNotice.type === "system_notice" && signInNotice.mcpSignIn !== undefined
       ? threadEnvironment.mcpSignedInAtom(props.environmentId, {

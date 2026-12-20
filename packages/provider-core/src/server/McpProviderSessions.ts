@@ -312,6 +312,15 @@ const make = Effect.gen(function* () {
           : new Map(current.approvalRequests).set(threadId, rest);
       return [taken, { ...current, approvalRequests }];
     });
+  const clearStartupFailures = Effect.fn("McpProviderSessions.clearStartupFailures")(function (
+    matches: (entry: StartupFailure) => boolean,
+  ) {
+    return SubscriptionRef.updateSome(failures, (current) =>
+      current.some(matches)
+        ? Option.some(current.filter((entry) => !matches(entry)))
+        : Option.none(),
+    );
+  });
   return McpProviderSessions.of({
     startupFailures: SubscriptionRef.get(failures),
     startupFailureChanges: SubscriptionRef.changes(failures),
@@ -340,19 +349,14 @@ const make = Effect.gen(function* () {
           if (index < 0) return Option.some([...current, failure]);
           const previous = current[index]!;
           return previous.canDisable === failure.canDisable &&
+            previous.signIn?.threadId === failure.signIn?.threadId &&
             previous.signIn?.providerThreadId === failure.signIn?.providerThreadId
             ? Option.none()
             : Option.some(current.with(index, failure));
         });
       },
     ),
-    clearStartupFailures: Effect.fn("McpProviderSessions.clearStartupFailures")(function (matches) {
-      return SubscriptionRef.updateSome(failures, (current) =>
-        current.some(matches)
-          ? Option.some(current.filter((entry) => !matches(entry)))
-          : Option.none(),
-      );
-    }),
+    clearStartupFailures,
     set: Effect.fn("McpProviderSessions.set")(function (config) {
       return Ref.update(store, (current) => {
         const replaced =
@@ -372,13 +376,14 @@ const make = Effect.gen(function* () {
     read: Effect.fn("McpProviderSessions.read")(function (threadId) {
       return Ref.get(store).pipe(Effect.map((current) => current.sessions.get(threadId)));
     }),
-    clear: Effect.fn("McpProviderSessions.clear")(function (threadId) {
-      return Ref.update(store, (current) => ({
+    clear: Effect.fn("McpProviderSessions.clear")(function* (threadId) {
+      yield* Ref.update(store, (current) => ({
         sessions: withoutThread(current.sessions, threadId),
         htmlRenders: withoutThread(current.htmlRenders, threadId),
         toolResultState: clearThreadToolResults(current.toolResultState, threadId),
         approvalRequests: withoutThread(current.approvalRequests, threadId),
       }));
+      yield* clearStartupFailures((entry) => entry.signIn?.threadId === threadId);
     }),
     recordHtmlRender: Effect.fn("McpProviderSessions.recordHtmlRender")(
       function (threadId, input, reference) {

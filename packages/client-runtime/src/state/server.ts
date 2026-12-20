@@ -1161,6 +1161,17 @@ export function createServerEnvironmentAtoms<R, E>(
       );
     }).pipe(Atom.withLabel(`environment-data:server:thread-groups-enabled:${environmentId}`)),
   );
+  const canDisableAgentMcpServersAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const config = get(configValueAtom(environmentId));
+      return (
+        config?.environment.capabilities.agentMcpServerUpdates === true &&
+        !isManagedSettingPath(config.managedPolicy, "disabledAgentMcpServers")
+      );
+    }).pipe(
+      Atom.withLabel(`environment-data:server:can-disable-agent-mcp-servers:${environmentId}`),
+    ),
+  );
   /** Servers this environment won't ask to sign in to, or null when the user can't add one. */
   const mcpSignInDismissalsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
@@ -1512,6 +1523,7 @@ export function createServerEnvironmentAtoms<R, E>(
     settingsValueAtom,
     hiddenThreadTagsAtom,
     threadGroupsEnabledAtom,
+    canDisableAgentMcpServersAtom,
     mcpSignInDismissalsAtom,
     usageModelFilterAtom,
     providersValueAtom,

@@ -10,8 +10,7 @@ import {
 } from "@supaterm/contracts";
 import { fileDisplayName } from "@supaterm/shared/path";
 
-const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
-export type McpServerGroup = (typeof MCP_SERVER_GROUPS)[number];
+export type McpServerGroup = "signed-in" | "needs-sign-in" | "other";
 
 export type McpServerNoteKind =
   | "signed-in-turned-off"
@@ -52,10 +51,6 @@ export function projectMcpServerConfigs(
   );
 }
 
-/**
- * The Labs gateway being off is stated once for the section, so rows still group by whether Supaterm
- * holds a sign-in or can sign in once the gateway is on.
- */
 export function classifyMcpServerGroup(server: McpGatewayServer): McpServerGroup {
   if (server.signIn === "signed-in") return "signed-in";
   const unavailable = server.unavailable === "labs-off" ? undefined : server.unavailable;
@@ -80,8 +75,6 @@ export function mcpServerNote(
     }
   }
 
-  if (classifyMcpServerGroup(server) === "needs-sign-in") return null;
-
   switch (server.unavailable) {
     case "turned-off":
       return { kind: "turned-off", tone: "muted" };
@@ -104,29 +97,27 @@ export function mcpServerNote(
 }
 
 function serverSortRank(server: McpGatewayServer): number {
-  if (server.signIn === "signed-in") {
+  const group = classifyMcpServerGroup(server);
+  if (group === "signed-in") {
     return server.unavailable === undefined || server.unavailable === "labs-off" ? 0 : 1;
   }
+  if (group === "needs-sign-in") return 2;
   switch (server.unavailable) {
     case "turned-off":
-      return 3;
+      return 6;
     case "insecure-address":
-      return 2;
+      return 5;
     case "runs-locally":
-      return 1;
-    case "labs-off":
+      return 4;
     default:
-      return server.signIn === "unreachable" ? 0 : 1;
+      return server.signIn === "unreachable" ? 3 : 4;
   }
 }
 
 export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
   return servers.toSorted(
     (left, right) =>
-      MCP_SERVER_GROUPS.indexOf(classifyMcpServerGroup(left)) -
-        MCP_SERVER_GROUPS.indexOf(classifyMcpServerGroup(right)) ||
-      serverSortRank(left) - serverSortRank(right) ||
-      left.name.localeCompare(right.name),
+      serverSortRank(left) - serverSortRank(right) || left.name.localeCompare(right.name),
   );
 }
 

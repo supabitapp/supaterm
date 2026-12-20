@@ -99,6 +99,7 @@ describe("listAgentTools", () => {
 describe("resolveAgentTools", () => {
   it("turns off only the agents' own servers, never one Supaterm gives them", () => {
     const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
+    expect(isAgentMcpServerOff(off, "tracker", ProjectId.make("project-b"))).toBe(true);
     const tools = resolveAgentTools(off, projectId);
     expect(tools.disabledAgentMcpServers).toEqual(["figma"]);
     expect(tools.servers.map((server) => server.name)).toEqual(["docs", "tracker"]);
@@ -107,8 +108,8 @@ describe("resolveAgentTools", () => {
       "figma",
       "tracker",
     ]);
-    expect(["figma", "docs", "tracker"].filter((name) => isAgentMcpServerOff(off, name))).toEqual([
-      "figma",
-    ]);
+    expect(
+      ["figma", "docs", "tracker"].filter((name) => isAgentMcpServerOff(off, name, projectId)),
+    ).toEqual(["figma"]);
   });
 });

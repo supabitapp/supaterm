@@ -68,7 +68,7 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
-  useHasMcpGatewayEnvironment,
+  useHasAgentMcpServerUpdates,
   useHasSecretProvidersEnvironment,
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
@@ -158,7 +158,7 @@ export function SettingsSidebarNav({
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
   const searchableItems = useAvailableSettingsSearchItems();
-  const hasTools = useHasMcpGatewayEnvironment();
+  const hasTools = useHasAgentMcpServerUpdates();
   const navSections = useHasSecretProvidersEnvironment()
     ? SETTINGS_NAV_SECTIONS
     : SETTINGS_NAV_SECTIONS_WITHOUT_SECRETS;

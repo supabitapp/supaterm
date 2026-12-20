@@ -649,7 +649,6 @@ export const layerWithOptions = (
                 // provider: every one still known to be off stays off.
                 const lastTools = (yield* mcpSessions.read(threadId))?.tools;
                 const lastKnown = lastTools?.disabledSkills ?? [];
-                // The agent's own servers turned off don't depend on the project or thread.
                 const serversOff =
                   settingsRead === undefined
                     ? lastTools?.disabledAgentMcpServers

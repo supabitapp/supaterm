@@ -48,7 +48,11 @@ export const mcpFailuresByEnvironmentAtom = Atom.make((get) => {
         !provider.enabled
           ? []
           : (provider.mcpStartupFailures ?? [])
-              .filter(({ name }) => !isAgentMcpServerOff(settings, name))
+              .filter(
+                ({ name, projectId, signIn }) =>
+                  !isAgentMcpServerOff(settings, name, projectId) &&
+                  !(signIn && settings.dismissedMcpSignIns.includes(name)),
+              )
               .map((failure) => ({
                 ...failure,
                 instanceId: provider.instanceId,

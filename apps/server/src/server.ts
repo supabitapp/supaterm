@@ -781,7 +781,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
           const before = previous;
           previous = current;
           return sessions.clearStartupFailures(({ name, definedBy, projectId }) => {
-            if (definedBy === "agent") return isAgentMcpServerOff(current, name);
+            if (definedBy === "agent") return isAgentMcpServerOff(current, name, projectId);
             if (before === undefined) return false;
             const config = (value: typeof current) =>
               projectId === null

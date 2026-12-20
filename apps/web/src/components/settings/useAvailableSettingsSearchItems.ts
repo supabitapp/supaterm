@@ -24,7 +24,7 @@ export function useHasSecretProvidersEnvironment() {
 }
 
 /** Keep Tools reachable after removal so the user can turn an agent's server back on. */
-export function useHasMcpGatewayEnvironment() {
+export function useHasAgentMcpServerUpdates() {
   const { environments } = useEnvironments();
   return environments.some(
     ({ serverConfig }) => serverConfig?.environment.capabilities.agentMcpServerUpdates === true,
@@ -52,7 +52,7 @@ export function useAvailableSettingsSearchItems() {
     ) === true;
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
-  const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
+  const hasAgentMcpServerUpdates = useHasAgentMcpServerUpdates();
   const hasThreadAutoMarkDone =
     getThreadAutoMarkDoneSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -80,6 +80,6 @@ export function useAvailableSettingsSearchItems() {
     ),
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
-    hasMcpGatewayEnvironment,
+    hasAgentMcpServerUpdates,
   });
 }

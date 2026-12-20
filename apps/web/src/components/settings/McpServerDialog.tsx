@@ -112,7 +112,6 @@ function McpServerForm({
   const formId = useId();
   const clientFields = useRef<HTMLDivElement>(null);
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const [draft, setDraft] = useState(() => initialDraft(mode));
   const [otherVariables, setOtherVariables] = useState<ReadonlyArray<McpVariableDraft>>([]);
   const [attempted, setAttempted] = useState(false);
@@ -149,32 +148,10 @@ function McpServerForm({
     );
     setSaving(true);
     setFailure(null);
-    const previous = mode.kind === "edit" ? mode.config.transport : undefined;
-    const next = config.transport;
-    const sameClient =
-      previous?.type === "http" &&
-      next.type === "http" &&
-      previous.oauth?.clientId === next.oauth?.clientId &&
-      previous.oauth?.issuer === next.oauth?.issuer &&
-      previous.oauth?.tokenEndpoint === next.oauth?.tokenEndpoint;
-    const moved = previous?.type === "http" && (!sameClient || next.url !== previous.url);
-    const signedOut = moved
-      ? await signOut({
-          environmentId,
-          input: {
-            server: name,
-            removingFrom: null,
-            ...(sameClient ? { replacementUrl: next.url } : {}),
-          },
-        })
-      : undefined;
-    const result =
-      signedOut?._tag === "Failure"
-        ? signedOut
-        : await save({
-            environmentId,
-            input: { patch: { mcpServers: { [name]: config } } },
-          });
+    const result = await save({
+      environmentId,
+      input: { patch: { mcpServers: { [name]: config } } },
+    });
     setSaving(false);
     if (result._tag === "Failure") {
       setFailure(formatEnvironmentQueryError(result.cause, m));

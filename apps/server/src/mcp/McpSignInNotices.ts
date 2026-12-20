@@ -34,8 +34,12 @@ const make = Effect.gen(function* () {
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const announce = Effect.fn("McpSignInNotices.announce")(
     function* (threadId: ThreadId, server: string, requested?: boolean) {
-      if (!requested && (yield* ServerSettings.mcpSignInNoticeDismissed(settings, server))) return;
       const records = yield* projections.getThreadRecords(threadId, ["runs"]);
+      if (
+        !requested &&
+        (yield* ServerSettings.mcpSignInNoticeDismissed(settings, server, records.thread.projectId))
+      )
+        return;
       const run = records.runs.findLast(
         (candidate) =>
           (candidate.status === "running" || candidate.status === "waiting") &&

@@ -1,7 +1,7 @@
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthSettingsWriteScope,
-  isManagedSettingPath,
   type EnvironmentId,
   type ProviderThreadId,
   type ThreadId,
@@ -25,12 +25,13 @@ import { Sheet } from "../../components/ui/Sheet";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
-import { threadEnvironment } from "../../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 export interface McpSignInTarget {
   readonly threadId: ThreadId;
   readonly providerThreadId: ProviderThreadId;
+  readonly canDisable?: boolean;
   readonly server: string;
 }
 
@@ -47,7 +48,8 @@ export function McpSignInSheet(props: {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
-  const { server } = props.target;
+  const { canDisable, ...input } = props.target;
+  const { server } = input;
   const start = useAtomCommand(threadEnvironment.mcpSignInStart, {
     label: "start MCP sign-in",
     reportFailure: false,
@@ -63,19 +65,20 @@ export function McpSignInSheet(props: {
   const dismissedServers = useAtomValue(
     serverEnvironment.mcpSignInDismissalsAtom(props.environmentId),
   );
-  // A server Supaterm gives agents is switched in Settings; the agent's own one is turned off.
-  // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
   const canTurnOff = useAtomValue(
-    serverEnvironment.configValueAtom(props.environmentId),
-    (config) =>
-      config?.environment.capabilities.agentMcpServerUpdates === true &&
-      !isManagedSettingPath(config.managedPolicy, "disabledAgentMcpServers"),
+    serverEnvironment.canDisableAgentMcpServersAtom(props.environmentId),
+  );
+  const projectId = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(
+      scopeThreadRef(props.environmentId, props.target.threadId),
+    ),
+    (thread) => thread?.projectId ?? null,
   );
   const ownServer =
     canTurnOff &&
     settings != null &&
-    !isSupatermMcpServer(settings, server) &&
-    !server.includes(".");
+    !isSupatermMcpServer(settings, server, projectId) &&
+    (canDisable ?? !server.includes("."));
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,
@@ -109,7 +112,7 @@ export function McpSignInSheet(props: {
     setError(null);
     let page = url;
     if (page === null) {
-      const result = await start({ environmentId: props.environmentId, input: props.target });
+      const result = await start({ environmentId: props.environmentId, input });
       if (closed.current) return;
       if (result._tag === "Failure") {
         setBusy(false);
@@ -136,7 +139,7 @@ export function McpSignInSheet(props: {
     setError(null);
     const result = await complete({
       environmentId: props.environmentId,
-      input: { ...props.target, callbackUrl: pasted },
+      input: { ...input, callbackUrl: pasted },
     });
     if (closed.current) return;
     setBusy(false);
@@ -258,19 +261,18 @@ export function McpStartupSignIn({
   const allowed = useAtomValue(threadEnvironment.mcpSignInStart.permissionAtom(environmentId));
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const dismissed = useAtomValue(serverEnvironment.mcpSignInDismissalsAtom(environmentId));
   const [target, setTarget] = useState<McpSignInTarget | null>(null);
   if (!allowed || !settings) return null;
   const servers = new Map<string, McpSignInTarget>();
   for (const provider of providers ?? []) {
     if (!provider.enabled) continue;
-    for (const { name, signIn } of provider.mcpStartupFailures ?? []) {
+    for (const { name, signIn, projectId, canDisable } of provider.mcpStartupFailures ?? []) {
       if (
         signIn?.threadId === threadId &&
-        !dismissed?.includes(name) &&
-        !isAgentMcpServerOff(settings, name)
+        !settings.dismissedMcpSignIns.includes(name) &&
+        !isAgentMcpServerOff(settings, name, projectId)
       ) {
-        servers.set(name, { ...signIn, server: name });
+        servers.set(name, { ...signIn, server: name, canDisable });
       }
     }
   }

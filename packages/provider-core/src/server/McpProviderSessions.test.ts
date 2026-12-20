@@ -1,5 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  ProviderThreadId,
+  ThreadId,
+} from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 
 import * as McpProviderSessions from "./McpProviderSessions.ts";
@@ -35,6 +41,14 @@ it.effect("a healthy server cannot clear a different project’s same-named MCP 
       [["project", ProjectId.make("project-a")]],
     );
     yield* sessions.reportStartup(a, instance, name, null);
+    assert.deepEqual(yield* sessions.startupFailures, []);
+    yield* sessions.reportStartup(a, instance, name, {
+      canDisable: true,
+      signIn: { threadId: a, providerThreadId: ProviderThreadId.make("active") },
+    });
+    yield* sessions.clear(b);
+    assert.strictEqual((yield* sessions.startupFailures).length, 1);
+    yield* sessions.clear(a);
     assert.deepEqual(yield* sessions.startupFailures, []);
   }).pipe(Effect.provide(McpProviderSessions.layer)),
 );

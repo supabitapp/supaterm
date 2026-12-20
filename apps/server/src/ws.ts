@@ -2571,13 +2571,16 @@ export const layerServerConfigWsRpc = (connection: {
               currentSession.scopes,
               nextPatch,
             );
-            const settings = yield* providerInstanceMutation === undefined
-              ? serverSettings.updateSettings(nextPatch, authorize)
-              : serverSettings.updateProviderInstance(
+            const change = McpSignIn.singleServerChange(nextPatch);
+            const settings = yield* providerInstanceMutation !== undefined
+              ? serverSettings.updateProviderInstance(
                   providerInstanceMutation,
                   nextPatch,
                   authorize,
-                );
+                )
+              : change
+                ? (yield* McpSignIn.McpSignIn).saveServer(change)
+                : serverSettings.updateSettings(nextPatch, authorize);
             const redacted = ServerSettings.redactServerSettingsForClient(settings, client);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST

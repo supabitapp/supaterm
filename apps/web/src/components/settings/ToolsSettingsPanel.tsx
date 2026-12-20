@@ -18,7 +18,7 @@ import {
 } from "@supaterm/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { isSupatermMcpServer } from "@supaterm/shared/agentTools";
+import { isSupatermMcpServer, isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -117,25 +117,18 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     serverEnvironment.mcpGatewaySignInStart.permissionAtom(environmentId),
   );
   const projectScoped = scope.kind === "project" || scope.kind === "checkout";
+  // The selected project on this environment: one entry, or one per checkout it has here.
+  const projects = projectScoped
+    ? scope.members.filter((member) => member.environmentId === environmentId)
+    : [];
+  const inScope = (projectId: ProjectId | null) =>
+    !projectScoped || projectId === null || projects.some((project) => project.id === projectId);
   const failures =
     useAtomValue(mcpFailuresByEnvironmentAtom)
       .find((entry) => entry.environmentId === environmentId)
-      ?.failures.filter(
-        ({ projectId }) =>
-          !projectScoped ||
-          projectId === null ||
-          scope.members.some(
-            (member) => member.environmentId === environmentId && member.id === projectId,
-          ),
-      ) ?? [];
+      ?.failures.filter(({ projectId }) => inScope(projectId)) ?? [];
   const rememberedApprovals =
-    settings?.codexMcpToolApprovals.filter(
-      ({ projectId }) =>
-        !projectScoped ||
-        scope.members.some(
-          (member) => member.environmentId === environmentId && member.id === projectId,
-        ),
-    ) ?? [];
+    settings?.codexMcpToolApprovals.filter(({ projectId }) => inScope(projectId)) ?? [];
   const checkouts = new Map<ProjectId, { label: string; workspaceRoot: string }>();
   if (failures.length || rememberedApprovals.length) {
     for (const group of groups) {
@@ -161,10 +154,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   });
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  // The selected project on this environment: one entry, or one per checkout it has here.
-  const projects = projectScoped
-    ? scope.members.filter((member) => member.environmentId === environmentId)
-    : [];
   const canChange = canManage && canWriteSettings && settings !== null;
   // The environment's servers are environment-wide, like the other settings a project can't change.
   const canEdit = canManage && settings !== null && !projectScoped;
@@ -177,7 +166,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       ? gt`These servers apply to the whole environment. Select All projects to change them.`
       : undefined;
   const policy = useManagedPolicy(environmentId);
-  // A locked server keeps its sign-in too: removing it would sign out, then fail to save.
   const managed = policy && gt`Managed by ${{ organization: policy.organization }}.`;
   const lockedReason = (name: string) =>
     isManagedSettingPath(policy, `mcpServers.${name}`) ? managed : undefined;
@@ -202,7 +190,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                       projectLabel: checkout?.workspaceRoot ?? projectId,
                       transport: projectTransport,
                     }
-                  : definedBy === "agent" && canDisable && !isSupatermMcpServer(settings, name)
+                  : definedBy === "agent" &&
+                      canDisable &&
+                      !isSupatermMcpServer(settings, name, projectId)
                     ? ("agent" as const)
                     : null;
               const path = definedBy === "agent" ? "disabledAgentMcpServers" : `mcpServers.${name}`;
@@ -252,7 +242,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                         <EditControl
                           lockedReason={locked}
                           disabledReason={
-                            definedBy === "settings" ? editDisabledReason : writeDisabledReason
+                            definedBy === "project"
+                              ? writeDisabledReason
+                              : (editDisabledReason ?? writeDisabledReason)
                           }
                         >
                           <McpServerActions
@@ -329,7 +321,13 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         <AgentMcpServerRows
           environmentId={environmentId}
           configs={configs}
-          serversOff={settings?.disabledAgentMcpServers ?? []}
+          serversOff={
+            settings?.disabledAgentMcpServers.filter((name) =>
+              projects.length === 0
+                ? isAgentMcpServerOff(settings, name, null)
+                : projects.every(({ id }) => isAgentMcpServerOff(settings, name, id)),
+            ) ?? []
+          }
           canSwitch={
             canWriteSettings &&
             settings !== null &&
@@ -605,7 +603,6 @@ function McpServerActions({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const [removing, setRemoving] = useState<"confirm" | "busy" | null>(null);
   const removeServer = async () => {
@@ -614,13 +611,6 @@ function McpServerActions({
         environmentId,
         input: { patch: { setAgentMcpServerOff: { name, off: true } } },
       });
-    }
-    if (source.transport.type === "http") {
-      const result = await signOut({
-        environmentId,
-        input: { server: name, removingFrom: source.projectId ?? null },
-      });
-      if (result._tag === "Failure") return result;
     }
     const patch = source.projectId
       ? { removeProjectMcpServer: { projectId: source.projectId, name } }
@@ -1097,7 +1087,6 @@ function AgentMcpServerRows({
 }: {
   readonly environmentId: EnvironmentId;
   readonly configs: Readonly<Record<string, McpServerConfig>>;
-  /** The agents' own servers Supaterm's agent sessions skip, by name. */
   readonly serversOff: ReadonlyArray<string>;
   readonly canSwitch: boolean;
   readonly canAdd: boolean;
@@ -1112,7 +1101,7 @@ function AgentMcpServerRows({
   );
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  const isOff = (name: string) => serversOff.includes(name) && !Object.hasOwn(configs, name);
+  const isOff = (name: string) => serversOff.includes(name);
   // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
   const turnedOff = (name: string) => (
     <EditControl lockedReason={undefined} disabledReason={editDisabledReason}>
@@ -1192,8 +1181,7 @@ function AgentMcpServerRows({
   );
   // A disabled server may come from a file Supaterm doesn't read, such as a plugin's.
   const found = new Set(query.data.servers.map((server) => server.name));
-  const unlisted =
-    shown === "all" ? serversOff.filter((name) => isOff(name) && !found.has(name)) : [];
+  const unlisted = shown === "all" ? serversOff.filter((name) => !found.has(name)) : [];
   if (servers.length === 0 && unlisted.length === 0) {
     return section(
       <SettingsRow

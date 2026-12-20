@@ -213,7 +213,6 @@ import {
   ProviderMcpSignInStartInput,
   ProviderMcpSignInStartResult,
   McpGatewayServerInput,
-  McpGatewaySignOutInput,
   McpGatewayServers,
   McpGatewayServersInput,
   McpServerIcons,
@@ -1256,7 +1255,7 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
     settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
   }),
   success: ServerSettingsUpdateResult,
-  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError, ProviderMcpSignInError]),
 });
 
 const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourceControl, {
@@ -2067,7 +2066,7 @@ const WsMcpGatewaySignInCompleteRpc = Rpc.make(WS_METHODS.mcpGatewaySignInComple
 });
 
 const WsMcpGatewaySignOutRpc = Rpc.make(WS_METHODS.mcpGatewaySignOut, {
-  payload: McpGatewaySignOutInput,
+  payload: McpGatewayServerInput,
   success: Schema.Void,
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });

@@ -927,13 +927,22 @@ it.effect("removing a project server signs out only its unshared address", () =>
     },
     ({ service, calls }) =>
       Effect.gen(function* () {
-        yield* service.gatewaySignOut({ server: "old", removingFrom: project });
-        yield* service.gatewaySignOut({ server: "old", removingFrom: null });
+        yield* service.saveServer({
+          threadId: undefined,
+          name: "old",
+          projectId: project,
+          config: null,
+        });
         assert.strictEqual(
           (yield* service.gatewayServers({})).servers.find((s) => s.name === "old")?.signIn,
           "signed-in",
         );
-        yield* service.gatewaySignOut({ server: "private", removingFrom: project });
+        yield* service.saveServer({
+          threadId: undefined,
+          name: "private",
+          projectId: project,
+          config: null,
+        });
         assert.deepStrictEqual(calls.signedOut, [{ name: "private", transport: shared.transport }]);
       }),
   );
@@ -1008,11 +1017,6 @@ it.effect("keeps the sign-in when a server's address is saved as the variable na
       const name = McpServerName.make("named");
       yield* service.gatewaySignInStart({ server: name });
       yield* service.gatewaySignInComplete({ server: name, callbackUrl });
-      yield* service.gatewaySignOut({
-        server: name,
-        removingFrom: null,
-        replacementUrl: "${SUPATERM_TEST_NAMED_URL}",
-      });
       yield* service.saveServer({
         threadId: undefined,
         name,

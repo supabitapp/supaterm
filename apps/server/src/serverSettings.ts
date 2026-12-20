@@ -1573,13 +1573,15 @@ export const layer = Layer.effect(ServerSettingsService, make);
 export const mcpSignInNoticeDismissed = (
   settings: Option.Option<ServerSettingsService["Service"]>,
   server: string,
+  projectId: ProjectId | null,
 ) =>
   Option.isNone(settings)
     ? Effect.succeed(false)
     : settings.value.getSettings.pipe(
         Effect.map(
           (current) =>
-            current.dismissedMcpSignIns.includes(server) || isAgentMcpServerOff(current, server),
+            current.dismissedMcpSignIns.includes(server) ||
+            isAgentMcpServerOff(current, server, projectId),
         ),
         Effect.orElseSucceed(() => false),
       );

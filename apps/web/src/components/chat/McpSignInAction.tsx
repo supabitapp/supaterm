@@ -1,6 +1,6 @@
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   AuthSettingsWriteScope,
-  isManagedSettingPath,
   type EnvironmentId,
   type McpStartupFailure,
   type ProviderThreadId,
@@ -11,6 +11,7 @@ import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agent
 import { getMessages, T, useGT } from "gt-react";
 import { type KeyboardEvent } from "react";
 
+import { useThreadShell } from "../../state/entities";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -48,20 +49,14 @@ export function McpSignInAction({
   const canDismiss = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const dismissedServers = useAtomValue(serverEnvironment.mcpSignInDismissalsAtom(environmentId));
-  // A server Supaterm gives agents is switched in Settings → Tools; the agent's own one is turned off.
-  // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
-  const canTurnOff = useAtomValue(
-    serverEnvironment.configValueAtom(environmentId),
-    (config) =>
-      config?.environment.capabilities.agentMcpServerUpdates === true &&
-      !isManagedSettingPath(config.managedPolicy, "disabledAgentMcpServers"),
-  );
+  const canTurnOff = useAtomValue(serverEnvironment.canDisableAgentMcpServersAtom(environmentId));
+  const projectId = useThreadShell(scopeThreadRef(environmentId, threadId))?.projectId ?? null;
   const ownServer =
     canTurnOff &&
     settings != null &&
-    !isSupatermMcpServer(settings, server) &&
+    !isSupatermMcpServer(settings, server, projectId) &&
     !server.includes(".");
-  const turnedOff = settings != null && isAgentMcpServerOff(settings, server);
+  const turnedOff = settings != null && isAgentMcpServerOff(settings, server, projectId);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   if (!allowed) return null;
 

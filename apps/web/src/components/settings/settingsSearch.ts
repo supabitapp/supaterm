@@ -76,7 +76,7 @@ export interface SettingsSearchItem {
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
-  readonly mcpGatewayOnly?: boolean;
+  readonly requiresAgentMcpServerUpdates?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly keybindingCommand?: KeybindingCommand;
@@ -95,7 +95,7 @@ export interface SettingsSearchAvailability {
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
-  readonly hasMcpGatewayEnvironment?: boolean;
+  readonly hasAgentMcpServerUpdates?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -629,7 +629,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-gateway-beta",
-    mcpGatewayOnly: true,
+    requiresAgentMcpServerUpdates: true,
     title: msg("MCP gateway"),
     to: "/settings/labs",
     scope: "environment",
@@ -1219,7 +1219,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    mcpGatewayOnly: true,
+    requiresAgentMcpServerUpdates: true,
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
       msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
@@ -1801,7 +1801,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
-      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
+      (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }

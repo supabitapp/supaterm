@@ -556,7 +556,6 @@ function ThreadTimelineFeed(
   if (props.feed !== undefined)
     return (
       <McpServerIconsProvider environmentId={feedProps.environmentId}>
-        <McpStartupSignIn environmentId={feedProps.environmentId} threadId={feedProps.threadId} />
         <ThreadFeed {...feedProps} feed={props.feed} />
       </McpServerIconsProvider>
     );
@@ -593,7 +592,6 @@ function ThreadTimelineFeed(
   );
   return (
     <McpServerIconsProvider environmentId={feedProps.environmentId}>
-      <McpStartupSignIn environmentId={feedProps.environmentId} threadId={feedProps.threadId} />
       <ThreadFeed {...feedProps} feed={feed} />
     </McpServerIconsProvider>
   );
@@ -1993,12 +1991,18 @@ function ThreadDetailBody(
                   pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   footer={
-                    props.missingWorkspace ? (
-                      <MissingWorkspaceCard
-                        thread={props.selectedThread}
-                        workspace={props.missingWorkspace}
+                    <>
+                      <McpStartupSignIn
+                        environmentId={props.environmentId}
+                        threadId={props.selectedThread.id}
                       />
-                    ) : null
+                      {props.missingWorkspace ? (
+                        <MissingWorkspaceCard
+                          thread={props.selectedThread}
+                          workspace={props.missingWorkspace}
+                        />
+                      ) : null}
+                    </>
                   }
                   worktreeSetup={props.worktreeSetup}
                   preparingWorktree={preparingWorktreeInFeed}

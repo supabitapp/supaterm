@@ -142,14 +142,6 @@ export const McpGatewayServerInput = Schema.Struct({
 });
 export type McpGatewayServerInput = typeof McpGatewayServerInput.Type;
 
-export const McpGatewaySignOutInput = Schema.Struct({
-  ...McpGatewayServerInput.fields,
-  /** When removing a config, keep grants shared with other configs. Null means the environment. */
-  removingFrom: Schema.optionalKey(Schema.NullOr(ProjectId)),
-  replacementUrl: Schema.optionalKey(Schema.String),
-});
-export type McpGatewaySignOutInput = typeof McpGatewaySignOutInput.Type;
-
 export const McpGatewaySignInStartResult = Schema.Struct({ authorizationUrl: SignInUrl });
 export type McpGatewaySignInStartResult = typeof McpGatewaySignInStartResult.Type;
 
