@@ -395,9 +395,9 @@ export function splitMarkdownLinkSearchAndHash(value: string): {
 
 /**
  * The decoded path a markdown destination names on the host, before any workspace resolution, or
- * null for a `file:` URL that does not parse.
+ * null for a `file:` URL that does not parse. Clients and the guest media route both read it here.
  */
-function markdownDestinationHostPath(source: string): string | null {
+export function markdownDestinationHostPath(source: string): string | null {
   if (/^file:/i.test(source)) {
     const target = parseFileUrlHref(source);
     return target === null

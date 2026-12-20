@@ -762,6 +762,7 @@ export function HomeScreen(props: HomeScreenProps) {
         fullSwipeWidth={fullSwipeWidth}
         canOperateThread={rowPermissions.canOperateThread}
         triageOnly={rowPermissions.triageOnly}
+        canShareWithGuest={rowPermissions.canShareWithGuest}
         canMoveThreads={rowPermissions.canMoveThreads}
         onNewThreadOnBranch={props.onNewThreadOnBranch}
         thread={thread}

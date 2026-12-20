@@ -1227,7 +1227,7 @@ describe("HTML renders in the timeline", () => {
 });
 
 describe("incremental v2 timeline entries", () => {
-  it("retains history and attachments through decoded streaming updates", () => {
+  it("retains history and attachment previews through decoded streaming updates", () => {
     const fixture = makeStreamingTimelineFixture("Partial");
     const attachment = {
       type: "image" as const,
@@ -1241,7 +1241,10 @@ describe("incremental v2 timeline entries", () => {
         ? { ...row, item: { ...row.item, attachments: [attachment] } }
         : row,
     );
-    const input = { visibleTurnItems };
+    const input = {
+      visibleTurnItems,
+      attachmentUrlById: new Map([[attachment.id, "https://server.test/image"]]),
+    };
     const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
     Object.freeze(previous.entries);
     for (const entry of previous.entries) Object.freeze(entry);
@@ -1260,6 +1263,7 @@ describe("incremental v2 timeline entries", () => {
     const nextInput = {
       ...input,
       visibleTurnItems: [...visibleTurnItems.slice(0, -1), nextItem],
+      attachmentUrlById: new Map(input.attachmentUrlById),
     };
     const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
     expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
@@ -1275,6 +1279,25 @@ describe("incremental v2 timeline entries", () => {
     expect(nextMessage.projectedItem).toBe(nextItem);
     expect(nextMessage.message.text).toBe("Next token");
     expect(beforeMessage.message.text).toBe("Partial");
+
+    const renewedInput = {
+      ...nextInput,
+      attachmentUrlById: new Map([[attachment.id, "https://renewed.test/image"]]),
+    };
+    const renewed = deriveTimelineEntriesFromVisibleTurnItemsWithState(renewedInput, next);
+    expect(renewed.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(renewedInput));
+    expect(renewed.entries.at(-1)).toMatchObject({
+      message: { attachments: [{ previewUrl: "https://renewed.test/image" }] },
+    });
+    expect(nextMessage.message.attachments?.[0]).toMatchObject({
+      previewUrl: "https://server.test/image",
+    });
+    const restoredInput = { ...renewedInput, attachmentUrlById: new Map<string, string>() };
+    const restored = deriveTimelineEntriesFromVisibleTurnItemsWithState(restoredInput, renewed);
+    expect(restored.entries.at(-1)).toMatchObject({ message: { attachments: [attachment] } });
+    const restoredMessage = restored.entries.at(-1)!;
+    if (restoredMessage.kind !== "message") throw new Error("Expected assistant entry");
+    expect(restoredMessage.message.attachments?.[0]).not.toHaveProperty("previewUrl");
   });
 
   it.each([

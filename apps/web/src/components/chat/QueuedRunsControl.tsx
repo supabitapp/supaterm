@@ -60,6 +60,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
+import { GuestMessageName } from "./guestMessageStyle";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -164,7 +165,10 @@ export function QueuedRunsControl({
     }),
   );
   const items = queued.map(
-    ({ run, text, attachments, message, startsOwnTurn, stopBlocksPromotion }, serverIndex) => ({
+    (
+      { run, text, attachments, context, message, startsOwnTurn, stopBlocksPromotion },
+      serverIndex,
+    ) => ({
       serverIndex,
       message,
       runId: run.id,
@@ -172,6 +176,8 @@ export function QueuedRunsControl({
       startsOwnTurn,
       stopBlocksPromotion,
       text,
+      // A guest's message keeps the guest's words; the owner can cancel it, not rewrite it.
+      editable: context?.guest === undefined,
       attachments,
       thumbnails: attachments.filter(isImageAttachment).map<ChatImageAttachment>((attachment) => {
         const previewUrl = queuedImageUrlById.get(attachment.id);
@@ -243,7 +249,7 @@ export function QueuedRunsControl({
     },
     editLatest(repeat) {
       const latest = actionable.at(-1);
-      if (!latest || props.editBlockedReason !== null) return false;
+      if (!latest || !latest.editable || props.editBlockedReason !== null) return false;
       if (!repeat && busyRunId === null) {
         setShowAll(true);
         props.onEditQueuedRun({
@@ -459,7 +465,9 @@ export function QueuedRunsControl({
                           size="icon-xs"
                           variant="ghost-muted"
                           aria-label={gt`Edit queued message`}
-                          disabled={busyRunId !== null || props.editBlockedReason !== null}
+                          disabled={
+                            !item.editable || busyRunId !== null || props.editBlockedReason !== null
+                          }
                           onClick={() =>
                             props.onEditQueuedRun({
                               runId: item.runId,
@@ -609,13 +617,18 @@ function QueuedMessage(props: {
           <T>Sent by Supaterm</T>
         </p>
       ) : null}
+      {presentation?.guestName === undefined ? null : (
+        <GuestMessageName name={presentation.guestName} />
+      )}
       {/* Dashed and unfilled: a turn that has not been sent yet. */}
       <div
         className={cn(
           "flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-dashed text-sm transition-colors duration-150 ease-out motion-reduce:transition-none",
           props.isEditing
             ? "border-primary/60 text-foreground"
-            : "border-muted-foreground/40 text-muted-foreground",
+            : attribution === "guest"
+              ? "border-guest/50 text-muted-foreground"
+              : "border-muted-foreground/40 text-muted-foreground",
           fold === null && "px-3 py-2",
           fold !== null && expanded && "w-full",
         )}

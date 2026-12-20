@@ -9,9 +9,12 @@ import {
 } from "@supaterm/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { canShareWithGuest } from "@supaterm/client-runtime/state/guest-share";
+
 export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
+  readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
   readonly canGroupThreads: boolean;
 }
@@ -19,6 +22,7 @@ export interface ThreadRowPermissions {
 export const DEFAULT_THREAD_ROW_PERMISSIONS: ThreadRowPermissions = {
   canOperateThread: false,
   triageOnly: true,
+  canShareWithGuest: false,
   canMoveThreads: false,
   canGroupThreads: false,
 };
@@ -27,6 +31,7 @@ function samePermissions(left: ThreadRowPermissions, right: ThreadRowPermissions
   return (
     left.canOperateThread === right.canOperateThread &&
     left.triageOnly === right.triageOnly &&
+    left.canShareWithGuest === right.canShareWithGuest &&
     left.canMoveThreads === right.canMoveThreads &&
     left.canGroupThreads === right.canGroupThreads
   );
@@ -47,6 +52,7 @@ export function createThreadRowPermissionsAtom(input: {
   readonly sessionStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<AuthSessionState, unknown>>;
+  readonly guestSharePermissionAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
   readonly moveThreadPermissionAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
 }): Atom.Atom<ReadonlyMap<EnvironmentId, ThreadRowPermissions>> {
   let previous = new Map<EnvironmentId, ThreadRowPermissions>();
@@ -64,6 +70,10 @@ export function createThreadRowPermissionsAtom(input: {
       const computed: ThreadRowPermissions = {
         canOperateThread,
         triageOnly,
+        canShareWithGuest: canShareWithGuest(
+          get(input.guestSharePermissionAtom(environmentId)),
+          config,
+        ),
         canMoveThreads:
           get(input.moveThreadPermissionAtom(environmentId)) && supportsPeerLinks(config),
         canGroupThreads:

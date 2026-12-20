@@ -172,6 +172,10 @@
       "value": false,
       "locked": true
     },
+    "guestSharingEnabled": {
+      "value": false,
+      "locked": true
+    },
     "hiddenThreadTags": {
       "value": [],
       "locked": true

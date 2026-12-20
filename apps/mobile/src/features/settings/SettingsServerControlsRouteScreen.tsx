@@ -1,4 +1,8 @@
-import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  managedCapabilityDenial,
+} from "@supaterm/client-runtime/contract-labels";
+import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
 import { OrchestrationSkillsSection } from "./components/OrchestrationSkillsSection";
 import { ThreadBehaviorSettingsRows } from "./ThreadSettingsSections";
 import { AUTO_MARK_DONE_KEYS } from "./autoMarkDoneSettingsSync";
@@ -263,10 +267,17 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const disabled = !canWriteSettings || pendingWrites > 0 || !hasConnectedSelection;
   const managed = (...keys: string[]) => managedSettingReason(targets, keys, m);
   // A locked row keeps its explanation and says who manages it.
-  const managedSubtitle = (key: string, subtitle: string) => {
-    const reason = managed(key);
-    return reason === undefined ? subtitle : gt`${{ subtitle }} ${{ reason }}`;
-  };
+  const managedSubtitle = (key: string, subtitle: string, reason = managed(key)) =>
+    reason === undefined ? subtitle : gt`${{ subtitle }} ${{ reason }}`;
+  // Guests are remote, so a policy that disallows remote clients turns guest links off too.
+  // Turning them off still works under that policy.
+  const guestLinksDenial =
+    uniform("guestSharingEnabled") === true
+      ? undefined
+      : firstManagedDenial(
+          targets.map((target) => target.environment.serverConfig.managedPolicy),
+          (policy) => managedCapabilityDenial(policy, "remoteClients", m),
+        );
   const runtimeModeChoices = withManagedRuntimeModeLimits(
     RUNTIME_MODE_CHOICES,
     targets.map((target) => target.environment.serverConfig.managedPolicy),
@@ -425,25 +436,42 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
-                {!projectSelected &&
-                  displayTargets.every(
-                    (target) =>
-                      target.environment.serverConfig.environment.capabilities
-                        .backgroundCompaction === true,
-                  ) && (
-                    <SettingsSection title={gt`Labs`}>
-                      <SettingsSwitchRow
-                        label={gt`Background compaction`}
-                        subtitle={managedSubtitle(
-                          "backgroundCompactionEnabled",
-                          m(backgroundCompactionDescription),
-                        )}
-                        value={uniform("backgroundCompactionEnabled")}
-                        disabled={disabledFor("backgroundCompactionEnabled")}
-                        onValueChange={(value) => write({ backgroundCompactionEnabled: value })}
-                      />
-                    </SettingsSection>
-                  )}
+                {!projectSelected && (
+                  <SettingsSection title={gt`Labs`}>
+                    {displayTargets.every(
+                      (target) =>
+                        target.environment.serverConfig.environment.capabilities
+                          .backgroundCompaction === true,
+                    ) && (
+                      <>
+                        <SettingsSwitchRow
+                          label={gt`Background compaction`}
+                          subtitle={managedSubtitle(
+                            "backgroundCompactionEnabled",
+                            m(backgroundCompactionDescription),
+                          )}
+                          value={uniform("backgroundCompactionEnabled")}
+                          disabled={disabledFor("backgroundCompactionEnabled")}
+                          onValueChange={(value) => write({ backgroundCompactionEnabled: value })}
+                        />
+                        <ListRowSeparator />
+                      </>
+                    )}
+                    <SettingsSwitchRow
+                      label={gt`Guest links`}
+                      subtitle={managedSubtitle(
+                        "guestSharingEnabled",
+                        gt`Share a thread with a guest who watches it live in a browser. Their messages wait for you or go straight to the agent, as you choose. Needs Tailscale HTTPS on the host. Turning it off pauses every guest link.`,
+                        managed("guestSharingEnabled") ?? guestLinksDenial,
+                      )}
+                      value={uniform("guestSharingEnabled")}
+                      disabled={
+                        disabledFor("guestSharingEnabled") || guestLinksDenial !== undefined
+                      }
+                      onValueChange={(value) => write({ guestSharingEnabled: value })}
+                    />
+                  </SettingsSection>
+                )}
                 {!projectSelected && (
                   <SettingsSection
                     title={gt`Compact idle Claude threads`}

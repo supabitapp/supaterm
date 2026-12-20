@@ -27,6 +27,8 @@ export function resolveThreadQueueRowControls(input: {
   /** Something else holds the composer, such as an open question. */
   readonly editBlocked?: boolean;
   readonly isEditing?: boolean;
+  /** A guest's message keeps the guest's words; the owner can cancel it, not rewrite it. */
+  readonly isGuestMessage?: boolean;
   readonly text: string;
 }): ThreadQueueRowControls {
   const mutationEnabled = input.canOperate && !input.busy;
@@ -34,8 +36,9 @@ export function resolveThreadQueueRowControls(input: {
 
   return {
     canDismiss: mutationEnabled,
-    canEdit: mutationEnabled && !isEditing && input.editBlocked !== true,
-    canOpen: mutationEnabled,
+    canEdit:
+      mutationEnabled && !isEditing && input.isGuestMessage !== true && input.editBlocked !== true,
+    canOpen: mutationEnabled && input.isGuestMessage !== true,
     canSend: mutationEnabled && (input.canPromoteToSteer || input.canSendNow) && !isEditing,
     dismissAccessibilityLabel: REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
     displayText: isAttachmentOnlyBootstrapPrompt(input.text)

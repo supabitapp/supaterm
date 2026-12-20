@@ -23,6 +23,10 @@ const STATUS_LABEL_BY_STATUS: Partial<
     })`Needs you`,
     className: "text-adaptive-indigo-600-300",
   },
+  request: {
+    label: msg({ context: "thread status, a guest request is waiting" })`Request`,
+    className: "text-adaptive-fuchsia-600-300",
+  },
   working: {
     label: msg({ context: "thread status" })`Working`,
     className: "text-adaptive-sky-600-400",

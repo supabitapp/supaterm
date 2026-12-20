@@ -95,6 +95,7 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   WorkflowIcon,
+  UserPlusIcon,
   XIcon,
 } from "@supaterm/icons";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -305,6 +306,8 @@ import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
+import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
+import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { CommandShortcut } from "./ui/command";
 import {
@@ -658,6 +661,9 @@ function OpenCommandPaletteDialog(props: {
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
+  );
+  const canShareActiveThreadWithGuest = useAtomValue(
+    canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );
   const sideChatBlockedReason = useSideChatBlockedReason({
     environmentId: activeThread?.environmentId ?? null,
@@ -1101,6 +1107,7 @@ function OpenCommandPaletteDialog(props: {
   const { threadActions } = useThreadActionMenu({
     threadRef: activeThreadRef,
     onStartRename: requestThreadRename,
+    canShareWithGuest: false,
   });
   const currentProjectCwdForBrowse =
     workspaceFolder === null &&
@@ -2093,6 +2100,20 @@ function OpenCommandPaletteDialog(props: {
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "subagents");
+      },
+    });
+  }
+
+  if (activeThread !== null && canShareActiveThreadWithGuest) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:share-thread-with-guest",
+      searchTerms: ["share", "guest", "invite", "link", "teammate"],
+      title: gt`Share with guest`,
+      icon: <UserPlusIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openGuestShareDialog(threadRef);
       },
     });
   }

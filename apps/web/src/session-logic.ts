@@ -562,6 +562,7 @@ function projectedWorkEntry(
 export interface TimelineEntriesInput {
   readonly visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
   readonly anchoredMessages?: ReadonlyArray<ChatMessage>;
+  readonly attachmentUrlById?: ReadonlyMap<string, string>;
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly resolve?: MessageResolver;
@@ -582,6 +583,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     (input.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),
   );
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
+  const attachmentUrlById = input.attachmentUrlById?.size ? input.attachmentUrlById : undefined;
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -652,7 +654,17 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         role: item.type === "user_message" ? "user" : "assistant",
         text: item.text,
         ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
-        ...(item.attachments?.length ? { attachments: item.attachments } : {}),
+        ...(item.attachments?.length
+          ? {
+              attachments:
+                attachmentUrlById === undefined
+                  ? item.attachments
+                  : item.attachments.map((attachment) => {
+                      const previewUrl = attachmentUrlById.get(attachment.id);
+                      return previewUrl ? { ...attachment, previewUrl } : attachment;
+                    }),
+            }
+          : {}),
         ...(item.type === "assistant_message" && item.mediaSizes
           ? { mediaSizes: item.mediaSizes }
           : {}),
@@ -920,6 +932,7 @@ function reuseTimelineEntries(
   if (
     input.visibleTurnItems.length < before.visibleTurnItems.length ||
     !shallow(input.anchoredMessages, before.anchoredMessages) ||
+    !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
     !shallow(input.nodes, before.nodes) ||
     input.resolve !== before.resolve ||
@@ -1023,7 +1036,9 @@ export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
   const reused = previous === null ? null : reuseTimelineEntries(input, previous);
   if (reused !== null) return { input, entries: reused };
   const entries = deriveTimelineEntriesFromVisibleTurnItems(input);
-  if (previous === null) return { input, entries };
+  if (previous === null || !shallow(input.attachmentUrlById, previous.input.attachmentUrlById)) {
+    return { input, entries };
+  }
   const previousMessages = new Map(
     previous.entries.flatMap((entry) =>
       entry.kind === "message" ? [[entry.id, entry] as const] : [],
@@ -1051,6 +1066,7 @@ function sameTimelineEntriesInput(left: TimelineEntriesInput, right: TimelineEnt
   return (
     left.visibleTurnItems === right.visibleTurnItems &&
     sameOptionalArray(left.anchoredMessages, right.anchoredMessages) &&
+    left.attachmentUrlById === right.attachmentUrlById &&
     left.attempts === right.attempts &&
     left.nodes === right.nodes &&
     left.resolve === right.resolve &&
@@ -1079,7 +1095,11 @@ export function createTimelineEntriesProjector() {
     if (current?.threadKey !== threadKey) {
       if (current && remembered !== undefined) {
         const { input: before, entries } = current.projection;
-        if (entries.length > 0 && (before.anchoredMessages?.length ?? 0) === 0) {
+        if (
+          entries.length > 0 &&
+          (before.anchoredMessages?.length ?? 0) === 0 &&
+          (before.attachmentUrlById?.size ?? 0) === 0
+        ) {
           byRows.set(before.visibleTurnItems, new WeakMap([[entries, current]]));
         }
       }

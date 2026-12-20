@@ -25,6 +25,7 @@ function sessionState(scopes: ReadonlyArray<string>): AuthSessionState {
 }
 
 function serverConfig(options: {
+  readonly guestSharingEnabled?: boolean;
   readonly linkedEnvironmentsEnabled?: boolean;
   readonly threadGroupsEnabled?: boolean;
   readonly supportsGroups?: boolean;
@@ -37,6 +38,7 @@ function serverConfig(options: {
       },
     },
     settings: {
+      guestSharingEnabled: options.guestSharingEnabled ?? false,
       linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled ?? false,
       threadGroupsEnabled: options.threadGroupsEnabled ?? false,
     },
@@ -44,7 +46,7 @@ function serverConfig(options: {
 }
 
 describe("createThreadRowPermissionsAtom", () => {
-  it("derives operate, triage, move and group permissions with structural stability", () => {
+  it("derives operate, triage, guest-share, move and group permissions with structural stability", () => {
     const registry = AtomRegistry.make();
     const environmentIds = Atom.make<ReadonlyArray<EnvironmentId>>([ENV_A, ENV_B]);
     const configs = Atom.make<ReadonlyMap<EnvironmentId, ServerConfig>>(new Map());
@@ -54,6 +56,8 @@ describe("createThreadRowPermissionsAtom", () => {
     const sessionB = Atom.make<AsyncResult.AsyncResult<AuthSessionState, unknown>>(
       AsyncResult.initial(),
     );
+    const guestShareA = Atom.make(false);
+    const guestShareB = Atom.make(false);
     const moveA = Atom.make(false);
     const moveB = Atom.make(false);
 
@@ -61,6 +65,7 @@ describe("createThreadRowPermissionsAtom", () => {
       environmentIdsAtom: environmentIds,
       configsAtom: configs,
       sessionStateAtom: (id) => (id === ENV_A ? sessionA : sessionB),
+      guestSharePermissionAtom: (id) => (id === ENV_A ? guestShareA : guestShareB),
       moveThreadPermissionAtom: (id) => (id === ENV_A ? moveA : moveB),
     });
 
@@ -72,10 +77,16 @@ describe("createThreadRowPermissionsAtom", () => {
     registry.set(configs, new Map([[ENV_A, serverConfig({})]]));
     expect(registry.get(permissionsAtom)).toBe(initial);
 
-    // Granting operate on ENV_A updates ENV_A while preserving ENV_B's entry reference.
+    // Granting operate + guest share on ENV_A updates ENV_A while preserving ENV_B's entry reference.
     const previousB = initial.get(ENV_B);
     registry.set(sessionA, AsyncResult.success(sessionState([AuthOrchestrationOperateScope])));
-    registry.set(configs, new Map([[ENV_A, serverConfig({ linkedEnvironmentsEnabled: true })]]));
+    registry.set(guestShareA, true);
+    registry.set(
+      configs,
+      new Map([
+        [ENV_A, serverConfig({ guestSharingEnabled: true, linkedEnvironmentsEnabled: true })],
+      ]),
+    );
     registry.set(moveA, true);
 
     const granted = registry.get(permissionsAtom);
@@ -83,6 +94,7 @@ describe("createThreadRowPermissionsAtom", () => {
     expect(granted.get(ENV_A)).toEqual({
       canOperateThread: true,
       triageOnly: false,
+      canShareWithGuest: true,
       canMoveThreads: true,
       canGroupThreads: false,
     });
@@ -94,6 +106,7 @@ describe("createThreadRowPermissionsAtom", () => {
     expect(deniedB.get(ENV_B)).toEqual({
       canOperateThread: false,
       triageOnly: false,
+      canShareWithGuest: false,
       canMoveThreads: false,
       canGroupThreads: false,
     });
