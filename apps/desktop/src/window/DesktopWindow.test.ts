@@ -45,7 +45,11 @@ import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { MENU_ACTION_CHANNEL } from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
-import { PRIMARY_PASTE_DISABLED_ARGUMENT } from "../preview/GuestProtocol.ts";
+import * as PreviewPasskeys from "../preview/Passkeys.ts";
+import {
+  PASSKEY_BRIDGE_ARGUMENT,
+  PRIMARY_PASTE_DISABLED_ARGUMENT,
+} from "../preview/GuestProtocol.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 
 const environmentInput = {
@@ -251,6 +255,7 @@ function layerTest(input: {
     readonly titleBarOverlay: boolean;
   }>;
   readonly primaryPasteEnabled?: boolean;
+  readonly bridgeEnabled?: boolean;
 }) {
   let desktopSettings = input.desktopSettings ?? DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS;
   const layerDesktopAppSettings = Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
@@ -351,6 +356,12 @@ function layerTest(input: {
         layerElectronWindow,
         Layer.succeed(DesktopPrimaryPaste.DesktopPrimaryPaste, {
           enabled: input.primaryPasteEnabled ?? true,
+        }),
+        Layer.succeed(PreviewPasskeys.PreviewPasskeys, {
+          bridgeEnabled: input.bridgeEnabled ?? false,
+          configure: Effect.void,
+          installSessionHandlers: () => {},
+          attachGuest: () => () => {},
         }),
         Layer.mock(PreviewManager.PreviewManager)({
           getBrowserSession: () => Effect.succeed({} as Electron.Session),
@@ -787,11 +798,17 @@ describe("DesktopWindow", () => {
   it.effect.each([
     {
       primaryPasteEnabled: false,
+      bridgeEnabled: true,
+      expected: [PASSKEY_BRIDGE_ARGUMENT, PRIMARY_PASTE_DISABLED_ARGUMENT],
+    },
+    {
+      primaryPasteEnabled: false,
+      bridgeEnabled: false,
       expected: [PRIMARY_PASTE_DISABLED_ARGUMENT],
     },
   ])(
     "isolates preview guests and passes them the primary-paste setting (enabled: $primaryPasteEnabled)",
-    ({ primaryPasteEnabled, expected }) =>
+    ({ primaryPasteEnabled, bridgeEnabled, expected }) =>
       Effect.gen(function* () {
         const fakeWindow = makeFakeBrowserWindow();
         const layer = layerTest({
@@ -799,6 +816,7 @@ describe("DesktopWindow", () => {
           createCount: yield* Ref.make(0),
           mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
           primaryPasteEnabled,
+          bridgeEnabled,
         });
 
         yield* Effect.gen(function* () {

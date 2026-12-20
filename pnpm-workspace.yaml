@@ -27,6 +27,7 @@ allowBuilds:
   # Ships N-API prebuilds; the install script would only fall back to node-gyp.
   node-hid: false
   node-pty: true
+  objc-js: false
   onnxruntime-node: false
   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-supacode.23.tgz": true
   sharp: true
@@ -39,6 +40,7 @@ catalog:
   "@effect/platform-node": 4.2.0
   "@effect/platform-node-shared": 4.2.0
   "@effect/vitest": 4.2.0
+  "@electron-webauthn/macos": 1.3.1
   "@legendapp/list": 3.9.0
   "@noble/hashes": 1.8.0
   "@pierre/diffs": 1.7.0-beta.4
@@ -54,12 +56,15 @@ catalog:
   "@types/ws": 8.18.2
   culori: ^4.0.2
   effect: 4.2.0
+  electron-webauthn: 1.3.1
   jsonc-parser: 3.3.1
   jszip: 3.10.1
   lightningcss: 1.33.0
+  objc-js: 1.5.0
   react: 19.3.0
   react-dom: 19.3.0
   tailwindcss: 4.3.3
+  tldts: 7.4.2
   undici: 8.12.4
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
@@ -156,6 +161,8 @@ minimumReleaseAgeExclude:
   - "@anaarsonist/ruido@0.1.0"
 
 overrides:
+  "electron-webauthn>@electron-webauthn/macos": "catalog:"
+  "@electron-webauthn/macos>objc-js": "catalog:"
   "@e2e-dev/mobile@0.12.6>agent-device": 0.22.0
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.

@@ -1,5 +1,7 @@
-import { app, BrowserWindow, dialog, webContents } from "electron";
-import type { Session } from "electron";
+// oxlint-disable effecttsgo/global-timers -- Ceremonies settle inside IPC handlers, outside an Effect runtime.
+import type { IpcMainInvokeEvent, Session, WebContents, WebFrameMain } from "electron";
+import { app, BrowserWindow, dialog, webContents as electronWebContents } from "electron";
+import { msg } from "gt-i18n";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,33 +9,63 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
+import { PASSKEY_CREATE_CHANNEL, PASSKEY_GET_CHANNEL } from "./GuestProtocol.ts";
+import type { PasskeyBackend, PasskeyCeremonyContext } from "./PasskeyBackend.ts";
+import { macPasskeyBackend } from "./PasskeyBackendMac.ts";
+import type { PasskeyCeremonyResult } from "./PasskeyBridge.ts";
 
-const PackageMetadata = Schema.Struct({
-  supatermWebAuthn: Schema.optional(Schema.Struct({ touchIdKeychainAccessGroup: Schema.String })),
+const PasskeyPackageMetadata = Schema.Struct({
+  supatermWebAuthn: Schema.optional(
+    Schema.Struct({
+      touchIdKeychainAccessGroup: Schema.optional(Schema.String),
+      browserPasskeys: Schema.optional(Schema.Boolean),
+    }),
+  ),
 });
-const decodeMetadata = Schema.decodeEffect(Schema.fromJsonString(PackageMetadata));
+const decodePasskeyPackageMetadata = Schema.decodeEffect(
+  Schema.fromJsonString(PasskeyPackageMetadata),
+);
+
+class PreviewPasskeysConfigureError extends Schema.TaggedError<PreviewPasskeysConfigureError>()(
+  "PreviewPasskeysConfigureError",
+  {
+    keychainAccessGroup: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return `Failed to enable Touch ID passkeys for the in-app browser (keychain group ${this.keychainAccessGroup}).`;
+  }
+}
 
 export class PreviewPasskeys extends Context.Service<
   PreviewPasskeys,
   {
+    readonly bridgeEnabled: boolean;
     readonly configure: Effect.Effect<void>;
     readonly installSessionHandlers: (session: Session) => void;
+    readonly attachGuest: (guest: WebContents) => () => void;
   }
 >()("@supaterm/desktop/preview/Passkeys/PreviewPasskeys") {}
+
+const notAllowed: PasskeyCeremonyResult = { success: false, error: "NotAllowedError" };
 
 const accountLabel = (account: Electron.WebAuthnAccount) =>
   account.displayName && account.name && account.displayName !== account.name
     ? `${account.displayName} (${account.name})`
     : (account.name ?? account.displayName ?? m(msg("Unnamed passkey")));
 
-const chooseAccount = async (details: Electron.SelectWebauthnAccountDetails) => {
-  if (details.accounts.length === 1) return details.accounts[0]?.credentialId;
-  if (details.accounts.length === 0) return undefined;
-  const contents = details.frame ? webContents.fromFrame(details.frame) : undefined;
+const ownerWindow = (frame: WebFrameMain | null) => {
+  const contents = frame ? electronWebContents.fromFrame(frame) : undefined;
   const owner = contents?.hostWebContents ?? contents;
-  const parent = owner ? BrowserWindow.fromWebContents(owner) : null;
+  return owner ? BrowserWindow.fromWebContents(owner) : null;
+};
+
+const chooseAccount = async (details: Electron.SelectWebauthnAccountDetails) => {
+  if (details.accounts.length === 0) return undefined;
+  const [onlyAccount] = details.accounts;
+  if (details.accounts.length === 1) return onlyAccount?.credentialId;
   const options: Electron.MessageBoxOptions = {
     type: "none",
     message: m(msg("Choose a passkey")),
@@ -43,50 +75,73 @@ const chooseAccount = async (details: Electron.SelectWebauthnAccountDetails) => 
     defaultId: 0,
     noLink: true,
   };
+  const parent = ownerWindow(details.frame);
   const { response } = parent
     ? await dialog.showMessageBox(parent, options)
     : await dialog.showMessageBox(options);
   return details.accounts[response]?.credentialId;
 };
 
-class PasskeyConfigurationError extends Schema.TaggedError<PasskeyConfigurationError>()(
-  "PasskeyConfigurationError",
-  { cause: Schema.Defect() },
-) {
-  override get message(): string {
-    return "Could not configure Touch ID passkeys.";
-  }
-}
+const NATIVE_DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+const NATIVE_MAX_TIMEOUT_MS = 60 * 60 * 1000;
 
-/** @public */
+const ceremonyDeadline = (timeout: unknown) =>
+  (typeof timeout === "number" && timeout > 0
+    ? Math.min(timeout, NATIVE_MAX_TIMEOUT_MS)
+    : NATIVE_DEFAULT_TIMEOUT_MS) + 5_000;
+
+const withDeadline = (ceremony: Promise<PasskeyCeremonyResult>, milliseconds: number) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<PasskeyCeremonyResult>((resolve) => {
+    timer = setTimeout(() => resolve(notAllowed), milliseconds);
+  });
+  return Promise.race([ceremony, deadline]).finally(() => clearTimeout(timer));
+};
+
+const isTrustworthyOrigin = (origin: string) => {
+  if (!URL.canParse(origin)) return false;
+  const { protocol, hostname } = new URL(origin);
+  return (
+    protocol === "https:" ||
+    (protocol === "http:" &&
+      (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"))
+  );
+};
+
+const backendFor = (platform: NodeJS.Platform): PasskeyBackend | undefined =>
+  platform === "darwin" ? macPasskeyBackend : undefined;
+
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  const fs = yield* FileSystem.FileSystem;
-  const keychainAccessGroup =
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  const metadata =
     environment.platform === "darwin" && environment.isPackaged
-      ? yield* fs.readFileString(environment.path.join(environment.appRoot, "package.json")).pipe(
-          Effect.flatMap(decodeMetadata),
-          Effect.map((metadata) => metadata.supatermWebAuthn?.touchIdKeychainAccessGroup),
-          Effect.orElseSucceed(() => undefined),
-        )
+      ? yield* fileSystem
+          .readFileString(environment.path.join(environment.appRoot, "package.json"))
+          .pipe(
+            Effect.flatMap(decodePasskeyPackageMetadata),
+            Effect.map((parsed) => parsed.supatermWebAuthn),
+            Effect.orElseSucceed(() => undefined),
+          )
       : undefined;
-  const sessions = new WeakSet<Session>();
+  const keychainAccessGroup = metadata?.touchIdKeychainAccessGroup;
+  const backend = metadata?.browserPasskeys === true ? backendFor(environment.platform) : undefined;
+  const bridgeEnabled = backend !== undefined;
+  const sessionsWithHandlers = new WeakSet<Session>();
+
   return PreviewPasskeys.of({
-    configure:
-      keychainAccessGroup === undefined
-        ? Effect.void
-        : Effect.try({
-            try: () => app.configureWebAuthn({ touchID: { keychainAccessGroup } }),
-            catch: (cause) => new PasskeyConfigurationError({ cause }),
-          }).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Could not configure Touch ID passkeys", { cause: error }),
-            ),
-            Effect.withSpan("desktop.previewPasskeys.configure"),
-          ),
+    bridgeEnabled,
+    configure: Effect.gen(function* () {
+      if (keychainAccessGroup === undefined) return;
+      yield* Effect.try({
+        try: () => app.configureWebAuthn({ touchID: { keychainAccessGroup } }),
+        catch: (cause) => new PreviewPasskeysConfigureError({ keychainAccessGroup, cause }),
+      }).pipe(Effect.catch((error) => Effect.logWarning(error.message, { cause: error.cause })));
+    }).pipe(Effect.withSpan("desktop.previewPasskeys.configure")),
     installSessionHandlers: (session) => {
-      if (keychainAccessGroup === undefined || sessions.has(session)) return;
-      sessions.add(session);
+      if (keychainAccessGroup === undefined || sessionsWithHandlers.has(session)) return;
+      sessionsWithHandlers.add(session);
       session.on("select-webauthn-account", (_event, details, callback) => {
         void chooseAccount(details).then(
           (credentialId) => callback(credentialId),
@@ -94,7 +149,59 @@ export const make = Effect.gen(function* () {
         );
       });
     },
+    attachGuest: (guest) => {
+      if (backend === undefined) return () => {};
+      let ceremonyPending = false;
+      const serve = async (
+        event: IpcMainInvokeEvent,
+        publicKey: { readonly timeout?: unknown } | undefined,
+        ceremony: (context: PasskeyCeremonyContext) => Promise<PasskeyCeremonyResult>,
+      ): Promise<PasskeyCeremonyResult> => {
+        const frame = event.senderFrame;
+        if (!frame || frame !== guest.mainFrame) return notAllowed;
+        const origin = frame.origin;
+        if (!isTrustworthyOrigin(origin) || ceremonyPending || !guest.isFocused()) {
+          return notAllowed;
+        }
+        if (typeof publicKey !== "object" || publicKey === null) {
+          return { success: false, error: "TypeError" };
+        }
+        const host = guest.hostWebContents
+          ? BrowserWindow.fromWebContents(guest.hostWebContents)
+          : null;
+        if (!host || host.isDestroyed()) return notAllowed;
+
+        ceremonyPending = true;
+        try {
+          const result = await withDeadline(
+            ceremony({ origin, nativeWindowHandle: host.getNativeWindowHandle() }),
+            ceremonyDeadline(publicKey.timeout),
+          );
+          const sameDocument =
+            !frame.isDestroyed() && frame === guest.mainFrame && frame.origin === origin;
+          return sameDocument ? result : notAllowed;
+        } catch {
+          return notAllowed;
+        } finally {
+          ceremonyPending = false;
+        }
+      };
+      const detach = () => {
+        guest.ipc.removeHandler(PASSKEY_CREATE_CHANNEL);
+        guest.ipc.removeHandler(PASSKEY_GET_CHANNEL);
+      };
+      detach();
+      guest.ipc.handle(
+        PASSKEY_CREATE_CHANNEL,
+        (event, publicKey: PublicKeyCredentialCreationOptions) =>
+          serve(event, publicKey, (context) => backend.create(publicKey, context)),
+      );
+      guest.ipc.handle(PASSKEY_GET_CHANNEL, (event, publicKey: PublicKeyCredentialRequestOptions) =>
+        serve(event, publicKey, (context) => backend.get(publicKey, context)),
+      );
+      return detach;
+    },
   });
-});
+}).pipe(Effect.withSpan("PreviewPasskeys.make"));
 
 export const layer = Layer.effect(PreviewPasskeys, make);

@@ -194,6 +194,8 @@ const managerLayer = (
       Layer.succeed(PreviewPasskeys.PreviewPasskeys, {
         configure: Effect.void,
         installSessionHandlers: () => {},
+        bridgeEnabled: false,
+        attachGuest: () => () => {},
       }),
     ),
     Layer.provideMerge(DesktopBrowserHost.layer),

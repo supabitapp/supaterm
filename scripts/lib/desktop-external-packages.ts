@@ -7,6 +7,7 @@
 const DESKTOP_RUNTIME_EXTERNAL_PREFIXES = [
   // Native addons and the wrappers that dlopen them by real path.
   "@napi-rs/keyring",
+  "electron-webauthn",
   "ffi-rs",
   "koffi",
   "@koromix/",
