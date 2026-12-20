@@ -257,7 +257,7 @@ const colors = {
 <style>
   /* ── Hero ─────────────────────────────────────────────────── */
   .hero {
-    --mark-size: clamp(144px, 15vw, 216px);
+    --dot-size: clamp(2px, 0.23vw, 3px);
     padding: clamp(24px, 3vw, 48px) 0 60px;
     background: radial-gradient(ellipse min(90vw, 640px) 360px at 50% 330px, var(--accent-surface), transparent);
     position: relative;
@@ -273,7 +273,9 @@ const colors = {
   :global(html[data-intro] [data-rise]) { animation-play-state: paused; }
 
   .hero-mark {
-    width: var(--mark-size);
+    display: grid;
+    place-content: center;
+    height: clamp(144px, 15vw, 216px);
     margin: 0 auto 16px;
   }
 

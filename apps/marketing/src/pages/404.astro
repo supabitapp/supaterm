@@ -33,7 +33,7 @@ import Layout from "../layouts/Layout.astro";
 
 <style>
   .not-found {
-    --mark-size: clamp(200px, 22vw, 280px);
+    --dot-size: clamp(2.5px, 0.25vw, 3.5px);
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -49,7 +49,9 @@ import Layout from "../layouts/Layout.astro";
   }
 
   .not-found-mark {
-    width: var(--mark-size);
+    display: grid;
+    place-content: center;
+    height: clamp(200px, 22vw, 280px);
     margin: 0 auto 32px;
   }
 
