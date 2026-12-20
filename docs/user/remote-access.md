@@ -77,7 +77,9 @@ On web and desktop with two or more machines switched on, enable **Settings → 
 
 ### Machines that are often offline
 
-Each server learns when it stays online. If it runs for less than 22 hours in two of the last three days, Auto balance prefers another machine with spare capacity. You can still choose the machine yourself. New servers need at least two days of history.
+Each machine tracks how long its Supaterm server runs, even when no client is connected. If the server runs for less than 22 hours in two of the last three days, Supaterm treats the machine as often offline. New servers need at least two full days of history before that can happen.
+
+**Auto balance** checks available capacity first. When two machines both have spare capacity, it favors the one that stays online even if you set the other to **Prefer**. It never picks a machine set to **Manual only**. You can always pick a connected machine yourself.
 
 When a laptop sleeps, mobile can finish loading and the Issues page can show results from other available machines. The laptop reconnects automatically when it wakes.
 

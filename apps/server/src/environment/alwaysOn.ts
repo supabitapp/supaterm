@@ -1,3 +1,4 @@
+import { routineSpan } from "@supaterm/shared/observability";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -73,7 +74,7 @@ export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
   const availability = yield* SubscriptionRef.make<boolean | null>(null);
   let history: UptimeHistory | null | undefined;
   const pending = yield* Queue.sliding<UptimeHistory>(1);
-  const persist = Effect.fn("alwaysOn.saveUptime")(
+  const persist = Effect.fn("alwaysOn.saveUptime", { attributes: routineSpan })(
     function* () {
       const history = yield* Queue.take(pending);
       yield* secrets.set(UPTIME_HISTORY_SECRET, new TextEncoder().encode(encodeHistory(history)));
@@ -81,7 +82,7 @@ export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
     Effect.ignoreCause({ log: true }),
   );
   yield* forkParked(persist().pipe(Effect.forever));
-  const refresh = Effect.fn("alwaysOn.refresh")(
+  const refresh = Effect.fn("alwaysOn.refresh", { attributes: routineSpan })(
     function* (record: boolean) {
       if (history === undefined) {
         history = Option.getOrNull(yield* readHistory(secrets).pipe(Effect.timeout("1 second")));
