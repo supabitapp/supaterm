@@ -638,6 +638,8 @@ import { WrenchIcon as WrenchSource } from "@phosphor-icons/react/dist/csr/Wrenc
 export const WrenchIcon = /* @__PURE__ */ withIconDefaults(WrenchSource);
 import { XIcon as XSource } from "@phosphor-icons/react/dist/csr/X";
 export const XIcon = /* @__PURE__ */ withIconDefaults(XSource);
+import { XLogoIcon as XLogoSource } from "@phosphor-icons/react/dist/csr/XLogo";
+export const XLogoIcon = /* @__PURE__ */ withIconDefaults(XLogoSource);
 import { LightningIcon as ZapSource } from "@phosphor-icons/react/dist/csr/Lightning";
 export const ZapIcon = /* @__PURE__ */ withIconDefaults(ZapSource);
 import { LightningIcon as ZapFilledSource } from "@phosphor-icons/react/dist/csr/Lightning";

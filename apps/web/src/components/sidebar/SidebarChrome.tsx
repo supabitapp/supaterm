@@ -11,6 +11,7 @@ import {
   MessageSquareTextIcon,
   SearchIcon,
   SettingsIcon,
+  XLogoIcon,
 } from "@supaterm/icons";
 import type { ComponentProps, ReactNode } from "react";
 import { memo } from "react";
@@ -18,7 +19,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { parseKeybindingShortcut } from "@supaterm/shared/keybindings";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
-import { SOURCE_CODE_URL, WEBSITE_URL } from "../../branding";
+import { SOURCE_CODE_URL, WEBSITE_URL, X_FOLLOW_URL } from "../../branding";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { isElectron } from "../../env";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -291,6 +292,10 @@ function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => voi
           <MenuItem onClick={() => openExternalLink(SOURCE_CODE_URL)}>
             <GitHubIcon />
             <T>View source on GitHub</T>
+          </MenuItem>
+          <MenuItem onClick={() => openExternalLink(X_FOLLOW_URL)}>
+            <XLogoIcon />
+            <T>Follow me on X</T>
           </MenuItem>
         </MenuPopup>
       </Menu>
