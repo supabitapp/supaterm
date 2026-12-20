@@ -26,7 +26,7 @@ export interface PaneCell {
   readonly columnSpan: number;
   readonly row: number;
   readonly rowSpan: number;
-  readonly parentKey?: string;
+  readonly parent?: ThreadRouteTarget;
 }
 
 /**
@@ -123,14 +123,39 @@ export function focusAdjacentPane(layout: PaneLayout, offset: 1 | -1): PaneLayou
   return next ? focusPane(layout, next.id) : layout;
 }
 
-export function withPaneParent(cell: PaneCell, parentKey: string | undefined): PaneCell {
-  if (cell.parentKey === parentKey) return cell;
-  const { parentKey: _parentKey, ...rest } = cell;
-  return parentKey === undefined ? rest : { ...rest, parentKey };
+export function withPaneParent(cell: PaneCell, parent: ThreadRouteTarget | undefined): PaneCell {
+  if (cell.parent === parent) return cell;
+  const { parent: _parent, ...rest } = cell;
+  return parent ? { ...rest, parent } : rest;
 }
 
-export function sideChatPanes(layout: PaneLayout, parentKey: string): ReadonlyArray<PaneCell> {
-  return orderedPanes(layout).filter((cell) => cell.parentKey === parentKey);
+function validPaneParents(layout: PaneLayout) {
+  return layout.cells.every(
+    ({ parent, target }) =>
+      !parent ||
+      (paneTargetKey(parent) !== paneTargetKey(target) &&
+        !findPaneByTarget(layout, parent)?.parent),
+  );
+}
+
+export function setPaneParent(
+  layout: PaneLayout,
+  paneId: string,
+  parent: ThreadRouteTarget | undefined,
+) {
+  const pane = findPane(layout, paneId);
+  if (!pane || pane.parent === parent) return layout;
+  const cells = layout.cells.map((cell) => (cell === pane ? withPaneParent(cell, parent) : cell));
+  const updated = { ...layout, cells };
+  return validPaneParents(updated) ? updated : layout;
+}
+
+export function sideChatPanes(
+  layout: PaneLayout,
+  parent: ThreadRouteTarget,
+): ReadonlyArray<PaneCell> {
+  const key = paneTargetKey(parent);
+  return orderedPanes(layout).filter((cell) => cell.parent && paneTargetKey(cell.parent) === key);
 }
 
 export function replacePaneTarget(
@@ -362,7 +387,9 @@ export function closePane(layout: PaneLayout, paneId: string): ClosePaneResult |
       return [withCellPosition(other, axis, start, cellSpan(other, axis) + cellSpan(cell, axis))];
     });
     const neighbour =
-      neighbours.find((other) => paneTargetKey(other.target) === cell.parentKey) ?? neighbours[0]!;
+      neighbours.find(
+        (other) => cell.parent && paneTargetKey(other.target) === paneTargetKey(cell.parent),
+      ) ?? neighbours[0]!;
     const survivorId = layout.focusedPaneId === paneId ? neighbour.id : layout.focusedPaneId;
     return {
       layout: normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId }),
@@ -401,7 +428,7 @@ export function movePane(
   return {
     ...moved,
     cells: moved.cells.map((cell) =>
-      cell.id === paneId ? withPaneParent(cell, moving.parentKey) : cell,
+      cell.id === paneId ? withPaneParent(cell, moving.parent) : cell,
     ),
   };
 }
@@ -539,11 +566,7 @@ export function isValidPaneLayout(layout: PaneLayout): boolean {
   if (new Set(cells.map((cell) => cell.id)).size !== cells.length) return false;
   if (new Set(cells.map((cell) => paneTargetKey(cell.target))).size !== cells.length) return false;
   if (!cells.some((cell) => cell.id === layout.focusedPaneId)) return false;
-  const parents = new Map(cells.map((cell) => [paneTargetKey(cell.target), cell.parentKey]));
-  const tiedToParent = (cell: PaneCell) =>
-    cell.parentKey === undefined ||
-    (cell.parentKey !== paneTargetKey(cell.target) && parents.get(cell.parentKey) === undefined);
-  if (!cells.every(tiedToParent)) return false;
+  if (!validPaneParents(layout)) return false;
   const occupied = new Set<string>();
   for (const cell of cells) {
     if (

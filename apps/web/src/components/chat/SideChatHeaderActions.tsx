@@ -13,7 +13,7 @@ import { AtSignIcon, MaximizeIcon, TrashIcon } from "@supaterm/icons";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { useState } from "react";
 
-import { closePaneShowingThread, useChatPaneStore } from "../../chatPanes/store";
+import { useChatPaneStore } from "../../chatPanes/store";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useClientSettings } from "../../hooks/useSettings";
 import { releaseComposerDraftUploads } from "../../lib/composerDraftUploads";
@@ -118,7 +118,7 @@ export function SideChatHeaderActions(props: {
     });
     setBusy(false);
     if (result._tag === "Success") {
-      closePaneShowingThread(threadRef, { remember: false });
+      useChatPaneStore.getState().forgetThread({ kind: "server", threadRef });
       releaseComposerDraftUploads(threadRef);
       useComposerDraftStore.getState().clearDraftThread(threadRef);
     } else if (!isAtomCommandInterrupted(result)) {

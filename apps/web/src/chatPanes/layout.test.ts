@@ -14,7 +14,6 @@ import {
   paneGridlines,
   type PaneEdge,
   type PaneLayout,
-  paneTargetKey,
   withPaneParent,
   replacePaneTarget,
   setTrackSizes,
@@ -245,27 +244,26 @@ describe("side chat ties", () => {
     const createId = ids();
     let layout = createPaneLayout(thread("a"), createId);
     const a = layout.cells[0]!.id;
-    const key = paneTargetKey(thread("a"));
+    const parent = thread("a");
     layout = splitPane(layout, a, "right", thread("x"), "x", createId)!;
     layout = splitPane(layout, a, "right", thread("s"), "s", createId)!;
     layout = {
       ...layout,
-      cells: layout.cells.map((cell) => (cell.id === "s" ? withPaneParent(cell, key) : cell)),
+      cells: layout.cells.map((cell) => (cell.id === "s" ? withPaneParent(cell, parent) : cell)),
     };
-    const tie = (next: PaneLayout, id = "s") =>
-      next.cells.find((cell) => cell.id === id)?.parentKey;
+    const tie = (next: PaneLayout, id = "s") => next.cells.find((cell) => cell.id === id)?.parent;
     expect(isValidPaneLayout(layout)).toBe(true);
-    expect(tie(movePane(layout, "s", "x", "bottom", createId)!)).toBe(key);
-    expect(tie(movePane(layout, a, "x", "bottom", createId)!)).toBe(key);
-    expect(tie(swapPanes(layout, a, "x"))).toBe(key);
+    expect(tie(movePane(layout, "s", "x", "bottom", createId)!)).toBe(parent);
+    expect(tie(movePane(layout, a, "x", "bottom", createId)!)).toBe(parent);
+    expect(tie(swapPanes(layout, a, "x"))).toBe(parent);
     expect(tie(splitPane(layout, "s", "bottom", thread("n"), "n", createId)!, "n")).toBeUndefined();
     const detached = closePane(layout, a)!.layout;
-    expect(tie(detached)).toBe(key);
+    expect(tie(detached)).toBe(parent);
     expect(isValidPaneLayout(detached)).toBe(true);
     expect(tie(replacePaneTarget(layout, "s", thread("b")))).toBeUndefined();
-    for (const parent of ["x", "s"]) {
+    for (const invalid of ["x", "s"]) {
       const cells = layout.cells.map((cell) =>
-        cell.id === "x" ? withPaneParent(cell, paneTargetKey(thread(parent))) : cell,
+        cell.id === "x" ? withPaneParent(cell, thread(invalid)) : cell,
       );
       expect(isValidPaneLayout({ ...layout, cells })).toBe(false);
     }

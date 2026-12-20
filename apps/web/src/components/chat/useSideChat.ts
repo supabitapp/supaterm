@@ -157,12 +157,6 @@ export function useSideChat(input: {
     const modelSelection = settings.modelSelection ?? parent.modelSelection;
     const draftId = newDraftId();
     const threadId = newThreadId();
-    const store = useComposerDraftStore.getState();
-    store.createSideChatDraft({
-      draftId,
-      threadId,
-      parent: { ...parent, runtimeMode, modelSelection },
-    });
     const target = { kind: "draft", draftId } as const;
     const parentRef = scopeThreadRef(parent.environmentId, parent.id);
     const opened = openSideChatBeside({
@@ -171,10 +165,15 @@ export function useSideChat(input: {
       sideChat: target,
     });
     if (opened === "blocked") {
-      store.clearDraftThread(draftId);
       void showSideChatNoRoom();
       return null;
     }
+    const store = useComposerDraftStore.getState();
+    store.createSideChatDraft({
+      draftId,
+      threadId,
+      parent: { ...parent, runtimeMode, modelSelection },
+    });
     if (from !== undefined) store.moveComposerContent(from, draftId);
     if (prompt !== "" || from !== undefined) store.setPrompt(draftId, prompt);
     if (opened === "main") void openPaneThread(target);

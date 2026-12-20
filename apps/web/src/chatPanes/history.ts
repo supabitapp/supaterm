@@ -1,6 +1,8 @@
 import * as Equal from "effect/Equal";
+import type { ThreadRouteTarget } from "../threadRoutes";
 import {
   closeOtherPanes,
+  closePane,
   findPane,
   findPaneByTarget,
   focusPane,
@@ -9,13 +11,15 @@ import {
   type PaneLayoutSize,
   paneLayoutFits,
   paneTargetKey,
-  sideChatPanes,
+  withPaneParent,
 } from "./layout";
 import {
   closePaneWithSideChats,
   normalizeArrangement,
   type PaneArrangement,
-  placePane,
+  familySlot,
+  openBeside,
+  type ParkedSideChats,
 } from "./sideChats";
 import type { ClosedPaneRecord } from "./store";
 
@@ -70,24 +74,135 @@ export function reopenPane(
     });
   }
   if (record.kind === "layout") return null;
-  const parentKey = before
-    ? findPaneByTarget(before, record.target)?.parentKey
-    : record.sideChatOf && paneTargetKey(record.sideChatOf);
-  const parent = parentKey && layout.cells.find((cell) => paneTargetKey(cell.target) === parentKey);
-  const firstChild = sideChatPanes(layout, paneTargetKey(record.target))[0];
-  const sibling = parentKey && (sideChatPanes(layout, parentKey).at(-1) ?? parent);
-  const anchor = firstChild || sibling || findPane(layout, record.besidePaneId);
-  const opened = placePane(
-    state,
-    {
-      kind: "edge",
-      target: record.target,
-      paneId: anchor?.id ?? layout.focusedPaneId,
-      edge: firstChild ? "left" : sibling ? "right" : record.edge,
-      ...(parentKey ? { parentKey } : {}),
+  const parent = before ? findPaneByTarget(before, record.target)?.parent : record.sideChatOf;
+  const slot = familySlot(layout, record.target, parent) ?? {
+    paneId: findPane(layout, record.besidePaneId)?.id ?? layout.focusedPaneId,
+    edge: record.edge,
+  };
+  return openBeside(state, slot, record.target, { workspace, createId }, parent);
+}
+
+export function closeOtherPanesWithHistory(state: PaneArrangement, paneId: string) {
+  const { layout, parkedSideChats } = state;
+  const families = new Set(layout.cells.map((cell) => paneTargetKey(cell.parent ?? cell.target)));
+  const affected = (entry: ParkedSideChats) => families.has(paneTargetKey(entry.parent));
+  return {
+    layout: closeOtherPanes(layout, paneId),
+    parkedSideChats: parkedSideChats.filter((entry) => !affected(entry)),
+    record: {
+      kind: "layout" as const,
+      layout: focusPane(layout, paneId),
+      parkedSideChats: parkedSideChats.filter(affected),
+      closedAt: Date.now(),
     },
-    workspace,
-    createId,
-  );
-  return opened === "blocked" ? null : opened;
+  };
+}
+
+interface PaneHistory {
+  readonly layout: PaneLayout | null;
+  readonly parkedSideChats: ReadonlyArray<ParkedSideChats>;
+  readonly closed: ReadonlyArray<ClosedPaneRecord>;
+}
+
+export function mapClosedPanes(
+  closed: PaneHistory["closed"],
+  edit: {
+    layout: (layout: PaneLayout) => PaneLayout | null;
+    parked?: (parked: PaneHistory["parkedSideChats"]) => PaneHistory["parkedSideChats"];
+    target?: (target: ThreadRouteTarget) => ThreadRouteTarget | null;
+    keepParent?: (child: ThreadRouteTarget, parent: ThreadRouteTarget) => boolean;
+  },
+) {
+  return closed.flatMap((record): ClosedPaneRecord[] => {
+    if (record.kind === "layout") {
+      const layout = edit.layout(record.layout);
+      if (!layout || layout.cells.length < 2) return [];
+      return [
+        {
+          ...record,
+          layout,
+          ...(record.parkedSideChats && edit.parked
+            ? { parkedSideChats: edit.parked(record.parkedSideChats) }
+            : {}),
+        },
+      ];
+    }
+    const { previous, sideChatOf, ...rest } = record;
+    const target = edit.target ? edit.target(record.target) : record.target;
+    if (!target) return [];
+    const snapshot = previous && edit.layout(previous);
+    if (previous && !snapshot) return [];
+    return [
+      {
+        ...rest,
+        target,
+        ...(sideChatOf && (!edit.keepParent || edit.keepParent(target, sideChatOf))
+          ? { sideChatOf }
+          : {}),
+        ...(snapshot ? { previous: snapshot } : {}),
+      },
+    ];
+  });
+}
+
+export function removeSideChatTies(
+  state: PaneHistory,
+  target: ThreadRouteTarget,
+  reason: "deleted" | "promoted",
+): PaneHistory {
+  const key = paneTargetKey(target);
+  const matches = (value: ThreadRouteTarget) => paneTargetKey(value) === key;
+  const deleted = reason === "deleted";
+  const keepParent = (child: ThreadRouteTarget, parent: ThreadRouteTarget) =>
+    !matches(child) && (!deleted || !matches(parent));
+  const clean = (layout: PaneLayout) => {
+    const pane = deleted && findPaneByTarget(layout, target);
+    const remaining = (pane && closePane(layout, pane.id)?.layout) || layout;
+    return {
+      ...remaining,
+      cells: remaining.cells.map((cell) =>
+        cell.parent && !keepParent(cell.target, cell.parent)
+          ? withPaneParent(cell, undefined)
+          : cell,
+      ),
+    };
+  };
+  const parked = (entries: PaneHistory["parkedSideChats"]) =>
+    entries.flatMap((entry) => {
+      if (deleted && matches(entry.parent)) return [];
+      const sideChats = entry.sideChats.filter((chat) => !matches(chat));
+      return sideChats.length ? [{ ...entry, sideChats }] : [];
+    });
+  return {
+    layout: state.layout && clean(state.layout),
+    parkedSideChats: parked(state.parkedSideChats),
+    closed: mapClosedPanes(state.closed, {
+      layout: clean,
+      parked,
+      target: (chat) => (deleted && matches(chat) ? null : chat),
+      keepParent,
+    }),
+  };
+}
+
+export function promoteParkedDraft(
+  state: PaneHistory,
+  draft: ThreadRouteTarget,
+  thread: ThreadRouteTarget,
+) {
+  const key = paneTargetKey(draft);
+  const promote = (value: ThreadRouteTarget) => (paneTargetKey(value) === key ? thread : value);
+  const parked = (entries: PaneHistory["parkedSideChats"]) =>
+    entries.map(({ parent, sideChats }) => ({ parent, sideChats: sideChats.map(promote) }));
+  const snapshot = (layout: PaneLayout) => ({
+    ...layout,
+    cells: layout.cells.map((cell) => ({ ...cell, target: promote(cell.target) })),
+  });
+  const parkedSideChats = parked(state.parkedSideChats);
+  return {
+    ...(state.layout
+      ? normalizeArrangement({ layout: state.layout, parkedSideChats })
+      : { parkedSideChats }),
+    closed: mapClosedPanes(state.closed, { layout: snapshot, parked, target: promote }),
+  };
 }

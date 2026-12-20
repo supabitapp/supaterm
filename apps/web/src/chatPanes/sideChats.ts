@@ -18,7 +18,7 @@ import {
   replacePaneTarget,
   sideChatPanes,
   splitPane,
-  withPaneParent,
+  setPaneParent,
 } from "./layout";
 
 const MAX_PARKED_SIDE_CHATS = 20;
@@ -41,34 +41,15 @@ export interface SideChatRequest {
   readonly open: "child" | "parent" | "citation";
 }
 
-type PaneRequest =
-  | {
-      readonly kind: "edge";
-      readonly target: ThreadRouteTarget;
-      readonly paneId: string;
-      readonly edge: PaneEdge;
-      readonly parentKey?: string;
-    }
-  | { readonly kind: "replace"; readonly target: ThreadRouteTarget; readonly paneId: string }
-  | { readonly kind: "route"; readonly target: ThreadRouteTarget; readonly main: boolean }
-  | ({ readonly kind: "side" } & SideChatRequest);
+interface Placement {
+  readonly workspace: PaneLayoutSize | null;
+  readonly createId: () => string;
+  readonly draftThread?: DraftThread;
+}
 
-export function setPaneParent(layout: PaneLayout, paneId: string, parentKey: string | undefined) {
-  const pane = findPane(layout, paneId);
-  if (!pane || pane.parentKey === parentKey) return layout;
-  if (parentKey !== undefined) {
-    const key = paneTargetKey(pane.target);
-    if (
-      key === parentKey ||
-      layout.cells.some(
-        (other) =>
-          other.parentKey === key || (other.parentKey && paneTargetKey(other.target) === parentKey),
-      )
-    )
-      return layout;
-  }
-  const next = withPaneParent(pane, parentKey);
-  return { ...layout, cells: layout.cells.map((cell) => (cell === pane ? next : cell)) };
+interface PaneSlot {
+  readonly paneId: string;
+  readonly edge: PaneEdge;
 }
 
 export function normalizeArrangement(state: PaneArrangement): PaneArrangement {
@@ -84,9 +65,9 @@ export function normalizeArrangement(state: PaneArrangement): PaneArrangement {
       seen.add(key);
       const visible = findPaneByTarget(layout, target);
       if (!visible) return true;
-      if (visible.parentKey === undefined) {
+      if (!visible.parent) {
         const parent = findPaneByTarget(layout, entry.parent);
-        layout = setPaneParent(layout, visible.id, parent?.parentKey ?? parentKey);
+        layout = setPaneParent(layout, visible.id, parent?.parent ?? entry.parent);
       }
       return false;
     });
@@ -114,16 +95,19 @@ function parkUnder(
 function parkChildren(
   state: PaneArrangement,
   pane: PaneCell,
-  draftThread: DraftThread,
+  draftThread?: DraftThread,
+  keepPaneId?: string,
 ): PaneArrangement {
-  const children = sideChatPanes(state.layout, paneTargetKey(pane.target));
+  const children = sideChatPanes(state.layout, pane.target).filter(
+    (child) => child.id !== keepPaneId,
+  );
   if (!children.length) return state;
   const layout = children.reduce(
     (current, cell) => closePane(current, cell.id)?.layout ?? current,
     state.layout,
   );
   const targets = children.map(({ target }) => {
-    const threadRef = target.kind === "draft" ? draftThread(target.draftId) : null;
+    const threadRef = target.kind === "draft" ? draftThread?.(target.draftId) : null;
     return threadRef ? { kind: "server" as const, threadRef } : target;
   });
   return { layout, parkedSideChats: parkUnder(state.parkedSideChats, pane.target, targets) };
@@ -148,138 +132,205 @@ function focusOpenedPane(layout: PaneLayout, cell: PaneCell, target: ThreadRoute
   };
 }
 
-export function placePane(
-  state: PaneArrangement,
-  request: PaneRequest,
-  workspace: PaneLayoutSize | null,
-  createId: () => string,
-  draftThread: DraftThread = () => null,
-): PaneArrangement | "blocked" | null {
-  const split = (layout: PaneLayout, paneId: string, edge: PaneEdge, next: ThreadRouteTarget) => {
-    if (!workspace) return null;
-    const result = splitPane(layout, paneId, edge, next, createId(), createId);
-    return result && paneLayoutFits(result, workspace) ? result : null;
-  };
+export function familySlot(
+  layout: PaneLayout,
+  target: ThreadRouteTarget,
+  parent?: ThreadRouteTarget,
+): PaneSlot | null {
+  const firstChild = sideChatPanes(layout, target)[0];
+  if (firstChild) return { paneId: firstChild.id, edge: "left" };
+  if (!parent) return null;
+  const anchor = sideChatPanes(layout, parent).at(-1) ?? findPaneByTarget(layout, parent);
+  return anchor ? { paneId: anchor.id, edge: "right" } : null;
+}
 
-  const restoreChildren = (
-    from: PaneArrangement,
-    requested?: ThreadRouteTarget,
-  ): PaneArrangement => {
-    const pane = focusedPane(from.layout);
-    const key = paneTargetKey(pane.target);
-    const entry = from.parkedSideChats.find((group) => paneTargetKey(group.parent) === key);
-    let layout = from.layout;
-    for (const child of entry?.sideChats ?? []) {
-      if (findPaneByTarget(layout, child)) continue;
-      const anchor = sideChatPanes(layout, key).at(-1) ?? pane;
-      const next = split(layout, anchor.id, "right", child);
-      if (!next) break;
-      layout = setPaneParent(next, next.focusedPaneId, key);
-    }
-    if (requested && layout !== from.layout && !findPaneByTarget(layout, requested)) {
-      layout = replacePaneTarget(layout, layout.focusedPaneId, requested);
-      layout = setPaneParent(layout, layout.focusedPaneId, key);
-    }
-    return normalizeArrangement({ ...from, layout: focusPane(layout, pane.id) });
-  };
+function split(
+  layout: PaneLayout,
+  { paneId, edge }: PaneSlot,
+  target: ThreadRouteTarget,
+  { workspace, createId }: Placement,
+) {
+  if (!workspace) return null;
+  const id = createId();
+  const next = splitPane(layout, paneId, edge, target, id, createId);
+  return next && paneLayoutFits(next, workspace) ? { layout: next, id } : null;
+}
 
-  const replace = (pane: PaneCell, next: ThreadRouteTarget, requested?: ThreadRouteTarget) => {
-    const parked = parkChildren(state, pane, draftThread);
-    const layout = focusPane(replacePaneTarget(parked.layout, pane.id, next), pane.id);
-    return restoreChildren({ ...parked, layout }, requested);
-  };
-
-  const placeChild = (
-    parent: ThreadRouteTarget,
-    target: ThreadRouteTarget,
-    keepParent: boolean,
-  ) => {
-    const parentPane = findPaneByTarget(state.layout, parent);
-    if (keepParent && !parentPane) return null;
-    const key = parentPane?.parentKey ?? paneTargetKey(parent);
-    const siblings = sideChatPanes(state.layout, key);
-    const anchor = siblings.at(-1) ?? parentPane ?? focusedPane(state.layout);
-    const shown = findPaneByTarget(state.layout, target);
-    let layout = shown
-      ? focusPane(state.layout, shown.id)
-      : split(state.layout, anchor.id, "right", target);
-    let { parkedSideChats } = state;
-    if (!layout) {
-      const last = siblings.findLast(
-        (cell) => cell.id !== parentPane?.id && cell.target.kind !== "draft",
-      );
-      if (!last) return siblings.some((cell) => cell.target.kind === "draft") ? "blocked" : null;
-      layout = focusPane(replacePaneTarget(state.layout, last.id, target), last.id);
-      const root = state.layout.cells.find((cell) => paneTargetKey(cell.target) === key);
-      parkedSideChats = parkUnder(parkedSideChats, root?.target ?? parent, [last.target]);
-    }
-    layout = setPaneParent(layout, layout.focusedPaneId, key);
-    if (keepParent && parentPane) layout = focusPane(layout, parentPane.id);
-    return normalizeArrangement({ layout, parkedSideChats });
-  };
-
-  let { layout } = state;
-  if (request.kind === "side") {
-    const { parent, sideChat, open } = request;
-    if (open !== "parent") return placeChild(parent, sideChat, open === "citation");
-    const childPane = findPaneByTarget(layout, sideChat);
-    const existing = findPaneByTarget(layout, parent);
-    const key = existing?.parentKey ?? paneTargetKey(parent);
-    if (childPane) layout = setPaneParent(layout, childPane.id, key);
-    if (existing) return normalizeArrangement({ ...state, layout: focusPane(layout, existing.id) });
-    const anchor = sideChatPanes(layout, key)[0];
-    const next = split(layout, anchor?.id ?? layout.focusedPaneId, "left", parent);
-    return next && restoreChildren({ ...state, layout: next });
+function restoreChildren(
+  from: PaneArrangement,
+  paneId: string,
+  options: Placement,
+  requested?: ThreadRouteTarget,
+): PaneArrangement {
+  const pane = findPane(from.layout, paneId);
+  if (!pane) return from;
+  const key = paneTargetKey(pane.target);
+  const entry = from.parkedSideChats.find((group) => paneTargetKey(group.parent) === key);
+  let layout = from.layout;
+  let lastOpened: string | undefined;
+  for (const child of entry?.sideChats ?? []) {
+    if (findPaneByTarget(layout, child)) continue;
+    const slot = familySlot(layout, child, pane.target);
+    const next = slot && split(layout, slot, child, options);
+    if (!next) break;
+    layout = setPaneParent(next.layout, next.id, pane.target);
+    lastOpened = next.id;
   }
+  if (requested && lastOpened && !findPaneByTarget(layout, requested)) {
+    layout = setPaneParent(
+      replacePaneTarget(layout, lastOpened, requested),
+      lastOpened,
+      pane.target,
+    );
+  }
+  return normalizeArrangement({ ...from, layout: focusPane(layout, pane.id) });
+}
 
-  const { target } = request;
+export function openBeside(
+  state: PaneArrangement,
+  slot: PaneSlot,
+  target: ThreadRouteTarget,
+  options: Placement,
+  parent?: ThreadRouteTarget,
+): PaneArrangement | null {
+  const existing = findPaneByTarget(state.layout, target);
+  if (existing) return { ...state, layout: focusOpenedPane(state.layout, existing, target) };
+  const next = split(state.layout, slot, target, options);
+  if (!next) return null;
+  const layout = setPaneParent(next.layout, next.id, parent);
+  return restoreChildren({ ...state, layout }, next.id, options);
+}
+
+export function showInPane(
+  state: PaneArrangement,
+  pane: PaneCell,
+  target: ThreadRouteTarget,
+  options: Placement & {
+    readonly background?: boolean;
+    readonly promotion?: boolean;
+    readonly requested?: ThreadRouteTarget;
+  },
+): PaneArrangement {
+  const existing = findPaneByTarget(state.layout, target);
+  if (existing) {
+    return options.background
+      ? state
+      : { ...state, layout: focusOpenedPane(state.layout, existing, target) };
+  }
+  const keep = options.background ? state.layout.focusedPaneId : undefined;
+  const parked = parkChildren(state, pane, options.draftThread, keep);
+  let layout = replacePaneTarget(parked.layout, pane.id, target);
+  let { parkedSideChats } = parked;
+  if (options.promotion) layout = setPaneParent(layout, pane.id, pane.parent);
+  else if (pane.parent) parkedSideChats = parkUnder(parkedSideChats, pane.parent, [pane.target]);
+  if (keep || !options.workspace) {
+    return normalizeArrangement({ layout: focusPane(layout, keep ?? pane.id), parkedSideChats });
+  }
+  return restoreChildren({ layout, parkedSideChats }, pane.id, options, options.requested);
+}
+
+function placeChild(
+  state: PaneArrangement,
+  { parent, sideChat, open }: SideChatRequest,
+  options: Placement,
+): PaneArrangement | "blocked" | null {
+  const parentPane = findPaneByTarget(state.layout, parent);
+  if (open === "citation" && !parentPane) return null;
+  const root = parentPane?.parent ?? parent;
+  const slot = familySlot(state.layout, sideChat, root) ?? {
+    paneId: state.layout.focusedPaneId,
+    edge: "right",
+  };
+  const shown = findPaneByTarget(state.layout, sideChat);
+  const next = shown
+    ? { layout: state.layout, id: shown.id }
+    : split(state.layout, slot, sideChat, options);
+  let { parkedSideChats } = state;
+  let layout: PaneLayout;
+  let id: string;
+  if (next) {
+    ({ layout, id } = next);
+  } else {
+    const siblings = sideChatPanes(state.layout, root);
+    const last = siblings.findLast(
+      (cell) => cell.id !== parentPane?.id && cell.target.kind !== "draft",
+    );
+    if (!last) return siblings.some((cell) => cell.target.kind === "draft") ? "blocked" : null;
+    layout = replacePaneTarget(state.layout, last.id, sideChat);
+    id = last.id;
+    parkedSideChats = parkUnder(parkedSideChats, root, [last.target]);
+  }
+  layout = setPaneParent(layout, id, root);
+  return normalizeArrangement({
+    layout: focusPane(layout, open === "citation" && parentPane ? parentPane.id : id),
+    parkedSideChats,
+  });
+}
+
+export function openSideChat(
+  state: PaneArrangement,
+  request: SideChatRequest,
+  options: Placement,
+): PaneArrangement | "blocked" | null {
+  if (request.open !== "parent") return placeChild(state, request, options);
+  const { parent, sideChat } = request;
+  const childPane = findPaneByTarget(state.layout, sideChat);
+  const existing = findPaneByTarget(state.layout, parent);
+  const layout = childPane
+    ? setPaneParent(state.layout, childPane.id, existing?.parent ?? parent)
+    : state.layout;
+  if (existing) return normalizeArrangement({ ...state, layout: focusPane(layout, existing.id) });
+  const slot = familySlot(layout, parent) ?? { paneId: layout.focusedPaneId, edge: "left" };
+  return openBeside({ ...state, layout }, slot, parent, options);
+}
+
+export function routeToPane(
+  state: PaneArrangement,
+  target: ThreadRouteTarget,
+  main: boolean,
+  options: Placement,
+): PaneArrangement | "blocked" {
+  const { layout } = state;
   const existing = findPaneByTarget(layout, target);
   if (existing) return { ...state, layout: focusOpenedPane(layout, existing, target) };
-
-  if (request.kind === "edge") {
-    const next = split(layout, request.paneId, request.edge, target);
-    if (!next) return null;
-    return restoreChildren({
-      ...state,
-      layout: setPaneParent(next, next.focusedPaneId, request.parentKey),
-    });
-  }
-  if (request.kind === "replace") {
-    const pane = findPane(layout, request.paneId);
-    return pane ? replace(pane, target) : null;
-  }
-
   const focused = focusedPane(layout);
-  const anchor =
-    layout.cells.find((cell) => paneTargetKey(cell.target) === focused.parentKey) ?? focused;
+  const anchor = (focused.parent && findPaneByTarget(layout, focused.parent)) ?? focused;
+  if (main) return showInPane(state, anchor, target, { ...options, workspace: null });
   const key = paneTargetKey(target);
-  const parked =
-    !request.main &&
-    state.parkedSideChats.find((entry) =>
-      entry.sideChats.some((child) => paneTargetKey(child) === key),
-    );
+  if (focused.parent && paneTargetKey(focused.parent) === key) {
+    const slot = familySlot(layout, target);
+    const restored = slot && openBeside(state, slot, target, options);
+    if (restored) return restored;
+  }
+  const parked = state.parkedSideChats.find((entry) =>
+    entry.sideChats.some((child) => paneTargetKey(child) === key),
+  );
   if (parked) {
     const parent = findPaneByTarget(layout, parked.parent);
     if (parent) {
-      const placed = placeChild(parked.parent, target, false);
+      const placed = placeChild(
+        state,
+        { parent: parked.parent, sideChat: target, open: "child" },
+        options,
+      );
       if (placed) return placed;
     } else {
-      const restored = replace(anchor, parked.parent, target);
+      const restored = showInPane(state, anchor, parked.parent, { ...options, requested: target });
       const pane = findPaneByTarget(restored.layout, target);
       if (pane) return { ...restored, layout: focusPane(restored.layout, pane.id) };
     }
   }
-  return replace(anchor, target);
+  return showInPane(state, anchor, target, options);
 }
 
 export function closePaneWithSideChats(
   state: PaneArrangement,
   paneId: string,
-  threadGone: boolean,
+  keepChildren = false,
 ): { readonly arrangement: PaneArrangement; readonly closed: ClosePaneResult } | null {
   const pane = findPane(state.layout, paneId);
   if (!pane) return null;
-  const parked = threadGone ? state : parkChildren(state, pane, () => null);
+  const parked = keepChildren ? state : parkChildren(state, pane);
   const from = parked.layout.cells.length < 2 ? state : parked;
   const closed = closePane(from.layout, paneId);
   return closed

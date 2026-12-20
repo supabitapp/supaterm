@@ -5,7 +5,7 @@ import { DraftId } from "../draftId";
 import type { ThreadRouteTarget } from "../threadRoutes";
 import { findPaneByTarget, orderedPanes } from "./layout";
 import { isPaneInputOwner } from "./paneScope";
-import { closePaneShowingThread, useChatPaneStore } from "./store";
+import { closeBackgroundPane, useChatPaneStore } from "./store";
 
 const thread = (id: string) => ({
   kind: "server" as const,
@@ -93,7 +93,7 @@ describe("closing and reopening", () => {
   it("does not offer to reopen a thread that disappeared", () => {
     store().reconcileRoute(thread("a"), roomy);
     store().split(layout().focusedPaneId, "right", thread("b"), roomy);
-    expect(closePaneShowingThread(thread("b").threadRef, { remember: false })).toBe(true);
+    expect(store().forgetThread(thread("b"))).toBe(true);
     expect(store().closed).toHaveLength(0);
   });
 
@@ -101,10 +101,8 @@ describe("closing and reopening", () => {
     store().reconcileRoute(thread("a"), roomy);
     store().split(layout().focusedPaneId, "right", thread("b"), roomy);
     const focused = thread("b").threadRef;
-    expect(closePaneShowingThread(focused, { remember: true, onlyInBackground: true })).toBe(false);
-    expect(
-      closePaneShowingThread(thread("a").threadRef, { remember: true, onlyInBackground: true }),
-    ).toBe(true);
+    expect(closeBackgroundPane(focused)).toBe(false);
+    expect(closeBackgroundPane(thread("a").threadRef)).toBe(true);
   });
 });
 
@@ -114,12 +112,30 @@ describe("side chats", () => {
   const openSideChat = (parent: string, sideChat: ThreadRouteTarget, workspace = roomy) =>
     store().openSideChat({ parent: thread(parent), sideChat, open: "child" }, workspace);
 
+  it("recovers an unsent side chat after a background fork and a tag filter hide its parent", () => {
+    const draft = { kind: "draft" as const, draftId: DraftId.make("draft-s") };
+    store().reconcileRoute(thread("b"), roomy);
+    store().split(paneOf("b"), "right", thread("a"), roomy);
+    openSideChat("a", draft);
+    store().focus(paneOf("b"));
+    store().retarget(paneOf("a"), thread("fork"));
+    expect(targets()).toEqual([thread("b"), thread("fork")]);
+    expect(layout().focusedPaneId).toBe(paneOf("b"));
+
+    store().reconcileRoute(thread("a"), two);
+    expect(targets()).toEqual([thread("a"), thread("fork")]);
+    store().close(paneOf("a"), { remember: false });
+    expect(store().closed).toEqual([]);
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a"), draft]);
+  });
+
   it("reattaches the parent before both siblings from a saved v1 split", () => {
     store().reconcileRoute(thread("a"), roomy);
     openSideChat("a", thread("s"));
     openSideChat("a", thread("t"));
-    const cells = layout().cells.map(({ parentKey, ...cell }) =>
-      parentKey ? { ...cell, sideChatOf: paneOf("a") } : cell,
+    const cells = layout().cells.map(({ parent, ...cell }) =>
+      parent ? { ...cell, sideChatOf: paneOf("a") } : cell,
     );
     const saved = {
       layout: { ...layout(), cells },
@@ -356,7 +372,7 @@ describe("side chats", () => {
     store().reconcileRoute(thread("b"), roomy);
     store().split(paneOf("b"), "right", thread("a"), roomy);
     openSideChat("a", thread("s"));
-    store().close(paneOf("a"), { remember: false });
+    store().forgetThread(thread("a"));
     expect(targets()).toEqual([thread("b"), thread("s")]);
     expect(store().parkedSideChats).toEqual([]);
   });

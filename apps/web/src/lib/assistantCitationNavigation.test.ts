@@ -17,7 +17,7 @@ import {
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 
-import { findPaneByTarget, paneTargetKey, type PaneLayoutSize } from "../chatPanes/layout";
+import { findPaneByTarget, type PaneLayoutSize } from "../chatPanes/layout";
 import { useChatPaneStore } from "../chatPanes/store";
 import {
   assistantCitationFromLocation,
@@ -107,8 +107,8 @@ describe("assistant citation navigation", () => {
     const layout = useChatPaneStore.getState().layout!;
     const parentPane = findPaneByTarget(layout, threadTarget(parentThreadId))!;
     expect(layout.focusedPaneId).toBe(parentPane.id);
-    expect(findPaneByTarget(layout, threadTarget(sideChatCitation.threadId))?.parentKey).toBe(
-      paneTargetKey(parentPane.target),
+    expect(findPaneByTarget(layout, threadTarget(sideChatCitation.threadId))?.parent).toEqual(
+      parentPane.target,
     );
   });
 
