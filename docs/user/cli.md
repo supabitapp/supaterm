@@ -29,12 +29,13 @@ Run `supaterm mcp url` on the host to print the running server's MCP URL. The co
 | `supaterm install`          | Install this version as the `supaterm` command. Run `supaterm service install` separately to install the background service.                        |
 | `supaterm uninstall`        | Remove the launcher, background service, and downloaded versions. Keeps `~/.supaterm/userdata`.                                                     |
 
-## Threads and projects
+## Threads, projects, and workflows
 
-| Command            | Description                                                                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supaterm thread`  | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Outside agents](./outside-agents.md). |
-| `supaterm project` | Manage projects on the host (`add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                                          |
+| Command             | Description                                                                                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Outside agents](./outside-agents.md). |
+| `supaterm project`  | Manage projects on the host (`add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                                          |
+| `supaterm workflow` | Run and manage [workflows](./workflows.md) on the host (`start`, `list`, `show`, `questions`, `signal`, `withdraw`, `resume`, `cancel`, `hooks`, `store`).                                            |
 
 ## Environments, auth, settings, themes, and policy
 

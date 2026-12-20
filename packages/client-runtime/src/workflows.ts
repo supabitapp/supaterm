@@ -3,7 +3,6 @@ import type { M } from "gt-i18n";
 import {
   type IssueRef,
   type PullRequestRef,
-  type ServerConfig,
   WorkflowIssueAddress,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
@@ -24,7 +23,9 @@ import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { graphemeCutIndex } from "@supaterm/shared/String";
 import { parseUrl } from "@supaterm/shared/url";
 
-export function workflowAvailability(config: ServerConfig | null | undefined) {
+import type { EnvironmentServerConfig } from "./connection/presentation.ts";
+
+export function workflowAvailability(config: EnvironmentServerConfig | null | undefined) {
   if (config == null) return "unknown";
   if (config.environment.capabilities.workflows !== true) return "unsupported";
   return config.settings.workflowsEnabled ? "enabled" : "disabled";

@@ -9,13 +9,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { useBlocker } from "@tanstack/react-router";
 import { getMessages, T, useGT, Var } from "gt-react";
-import {
-  ChevronRightIcon,
-  CircleAlertIcon,
-  FileCodeIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@supaterm/icons";
+import { ChevronRightIcon, FileCodeIcon, PlusIcon, TrashIcon } from "@supaterm/icons";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 

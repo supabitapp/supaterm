@@ -14,7 +14,7 @@ import { Textarea } from "../ui/textarea";
 export function WorkflowAnswerFields({
   view,
   shortcuts = false,
-  hint,
+  renderHint,
   reasonRef,
   reason,
   locked,
@@ -26,7 +26,7 @@ export function WorkflowAnswerFields({
 }: {
   readonly view: WorkflowQuestionView;
   readonly shortcuts?: boolean;
-  readonly hint?: (choice: WorkflowQuestionChoice | null, needsReason: boolean) => ReactNode;
+  readonly renderHint?: (choice: WorkflowQuestionChoice | null, needsReason: boolean) => ReactNode;
   readonly reasonRef: Ref<HTMLTextAreaElement>;
   readonly reason: string;
   readonly locked: boolean;
@@ -105,13 +105,13 @@ export function WorkflowAnswerFields({
           );
         })}
       </div>
-      {hint ? (
+      {renderHint ? (
         <div
           id={reasonId + "-hint"}
           className="mt-3 flex flex-wrap items-center gap-2 text-xs empty:hidden"
           aria-live="polite"
         >
-          {hint(choice, needsReason)}
+          {renderHint(choice, needsReason)}
         </div>
       ) : needsReason ? (
         <p

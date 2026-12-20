@@ -469,7 +469,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
         <EmptyState
           variant="plain"
           title={gt`Workflows are off`}
-          detail={gt`Settings → Labs → Workflows`}
+          detail={gt`On web or desktop, go to Settings → Labs → Workflows.`}
         />
       ) : snapshot === null ? (
         <EmptyState

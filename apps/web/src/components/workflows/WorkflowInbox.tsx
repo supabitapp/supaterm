@@ -1851,7 +1851,7 @@ function InboxPreview({
                 onReason={onReason}
                 onReasonFocus={setReasonFocused}
                 onSubmit={onSubmit}
-                hint={(armedChoice, needsReason) =>
+                renderHint={(armedChoice, needsReason) =>
                   pending !== null ? (
                     <span className="text-muted-foreground">
                       <T>
