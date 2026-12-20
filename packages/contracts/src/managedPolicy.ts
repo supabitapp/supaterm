@@ -78,10 +78,10 @@ export const ManagedPolicyLimits = Schema.Struct({
   clients: Schema.optionalKey(Schema.NonEmptyArray(ManagedPolicyClient)),
   /** `false` turns the Encrypted Relay off: no device pairs or connects through a relay. */
   relay: Schema.optionalKey(Schema.Boolean),
+  webhookTasks: Schema.optionalKey(Schema.Boolean),
   /** `false` stops the desktop app importing cookies from other browsers on this machine. */
   browserCookieImport: Schema.optionalKey(Schema.Boolean),
   /** `false` turns the preview tunnel off: no client reaches this machine's loopback ports. */
-  webhookTasks: Schema.optionalKey(Schema.Boolean),
   previewTunnel: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   /** `false` turns links to other environments off, existing ones included; they can still be unlinked. */
@@ -97,8 +97,8 @@ export const ManagedPolicySummaryLimits = Schema.Struct({
   clients: Schema.optionalKey(Schema.NonEmptyArray(ManagedPolicyClient)),
   /** `false` also when `clients` leaves out `remote`, since the relay is remote access. */
   relay: Schema.optionalKey(Schema.Boolean),
-  browserCookieImport: Schema.optionalKey(Schema.Boolean),
   webhookTasks: Schema.optionalKey(Schema.Boolean),
+  browserCookieImport: Schema.optionalKey(Schema.Boolean),
   previewTunnel: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   linkedEnvironments: Schema.optionalKey(Schema.Boolean),
@@ -214,8 +214,8 @@ export function clampManagedRuntimeMode(
 const CAPABILITY_LABELS = {
   remoteClients: "connecting from other devices",
   relay: "the Encrypted Relay",
-  browserCookieImport: "importing browser cookies",
   webhookTasks: "webhook tasks",
+  browserCookieImport: "importing browser cookies",
   previewTunnel: "opening this machine's local servers on other devices",
   worktreeLayoutCommands: "project worktree layout commands",
   linkedEnvironments: "linked environments",

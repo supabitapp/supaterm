@@ -270,7 +270,7 @@ export function ThreadAutomationsPanel(props: {
                   </>
                 }
               />
-            ) : null}{" "}
+            ) : null}
             <Switch
               checked={task.enabled}
               disabled={

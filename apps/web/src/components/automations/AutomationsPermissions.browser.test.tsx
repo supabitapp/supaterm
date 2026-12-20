@@ -38,7 +38,6 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
-  useEnvironmentHttpBaseUrl: () => "https://example.test/",
   useEnvironments: (() => ({ environments: state.environments })) as never,
   usePrimaryEnvironmentId: (() => state.environments[0]?.environmentId ?? null) as never,
   useEnvironment: ((environmentId: string) =>
@@ -47,6 +46,10 @@ vi.mock(import("../../state/environments"), async (original) => ({
 }));
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
+  usePreparedConnection: (() => ({
+    _tag: "Some",
+    value: { httpBaseUrl: "https://example.test/", connectionMethod: "direct" },
+  })) as never,
   useEnvironmentScope: ((environmentId: string | null, scope: string) =>
     scope === AuthOrchestrationOperateScope &&
     environmentId !== null &&
@@ -365,6 +368,7 @@ describe("automation permissions", () => {
     expect(state.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         input: expect.objectContaining({
+          requireWebhookSignature: true,
           schedule: { type: "webhook", signature: undefined, maxDeliveryAgeMinutes: null },
         }),
       }),

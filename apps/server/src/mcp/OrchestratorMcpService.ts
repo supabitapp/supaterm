@@ -344,6 +344,10 @@ function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask
         ? "running"
         : task.lastRunStatus,
     ...(task.lastRunQueued ? { lastRunQueued: true } : {}),
+    ...(task.webhook === undefined
+      ? {}
+      : { webhookSignature: task.webhook.hasSecret ? "set" : "none" }),
+    ...(task.blockedByPolicy === undefined ? {} : { blockedByPolicy: task.blockedByPolicy }),
   };
 }
 

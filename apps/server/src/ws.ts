@@ -105,6 +105,7 @@ import {
   type CompactServerConfig,
   type ResolvedKeybindingsConfig,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
+  type ScheduledTaskListResult,
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
@@ -3246,6 +3247,13 @@ export const layerWsRpc = (
         const triage = yield* TriageService.TriageService;
         const hostResources = yield* HostResources.HostResources;
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
+        const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
+          currentSession.scopes.includes(AuthOrchestrationOperateScope)
+            ? result
+            : {
+                ...result,
+                tasks: result.tasks.map(({ webhook: _webhook, ...task }) => task),
+              };
         const projectCommands = projectCommandsForScopes(currentSession.scopes);
         const authorizeEffect = <A, E, R>(
           requiredScope: AuthEnvironmentScope,
@@ -3681,16 +3689,7 @@ export const layerWsRpc = (
               ),
             ),
           [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
-            scheduledTasks.subscribeList().pipe(
-              Stream.map((result) =>
-                currentSession.scopes.includes(AuthOrchestrationOperateScope)
-                  ? result
-                  : {
-                      ...result,
-                      tasks: result.tasks.map(({ webhook: _webhook, ...task }) => task),
-                    },
-              ),
-            ),
+            scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
           [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
           [WS_METHODS.scheduledTasksSetEnabled]: (input) =>
             Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(

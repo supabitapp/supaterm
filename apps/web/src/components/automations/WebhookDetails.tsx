@@ -12,7 +12,7 @@ import {
   isAtomCommandInterrupted,
 } from "@supaterm/client-runtime/state/runtime";
 import { webhookAddress } from "@supaterm/client-runtime/webhook-address";
-import { useEnvironmentHttpBaseUrl } from "../../state/environments";
+import { usePreparedConnection } from "../../state/session";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { textDirection } from "~/textDirection";
@@ -259,7 +259,7 @@ export function WebhookEndpointField({
   const canRotate = useAtomValue(
     serverEnvironment.rotateScheduledTaskWebhookToken.permissionAtom(environmentId),
   );
-  const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
+  const prepared = usePreparedConnection(environmentId);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "webhook URL",
@@ -279,7 +279,11 @@ export function WebhookEndpointField({
       </p>
     );
   }
-  const { address: url, copyable, note } = webhookAddress(endpoint, httpBaseUrl, messages);
+  const {
+    address: url,
+    copyable,
+    note,
+  } = webhookAddress(endpoint, prepared._tag === "Some" ? prepared.value : null, messages);
   const rotateUrl = async () => {
     const confirmed =
       (await requestConfirmDialog(

@@ -89,7 +89,9 @@ import {
   releaseWebhookReplay,
   decodePendingTask,
   encodePendingTask,
-  encodePendingPrompt,
+  clearImmediateWebhook,
+  recoverImmediateWebhooks,
+  decodePendingPrompt,
   decodePendingRequest,
   dedupeError,
 } from "./webhookDedupe.ts";
@@ -1654,8 +1656,7 @@ export const layer = Layer.effect(
         const lastRunQueued = runSucceeded && result.value.queued;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         // One transaction, so an edit cannot land between reading the schedule and
-        // writing the next run computed from it. The origin is read first: it reads
-        // files, and the transaction holds SQLite's writer lock.
+        // writing the next run computed from it.
         const origin = yield* readWebhookOrigin;
         const record = Effect.gen(function* () {
           // Completion replaces the running marker needed to recover a missing first binding.
@@ -2173,6 +2174,11 @@ export const layer = Layer.effect(
       const existingTask = yield* findTask(id, origin);
       if (input.requireExisting === true && existingTask === null) {
         return yield* taskError("Schedule task not found.", { taskId: id });
+      }
+      if (input.requireWebhookSignature && !existingTask?.webhook?.hasSecret) {
+        return yield* taskError("Webhook signing changed. Reopen the task before saving.", {
+          taskId: id,
+        });
       }
       // Preserve a concurrent toggle or departure disable on an unrelated edit.
       const enabled =
@@ -2765,11 +2771,6 @@ export const layer = Layer.effect(
       });
     });
 
-    const clearImmediate = (deliveryId: string) =>
-      sql`DELETE FROM scheduled_task_webhook_pending WHERE delivery_id = ${deliveryId} AND coalesce_key = ''`.pipe(
-        Effect.mapError(dedupeError),
-      );
-
     const releaseFailedDelivery = Effect.fn("ScheduledTaskService.releaseFailedDelivery")(
       function* (deliveryId: string) {
         yield* releaseReplay(deliveryId);
@@ -2781,14 +2782,12 @@ export const layer = Layer.effect(
           yield* sql`DELETE FROM scheduled_task_webhook_relay_deliveries WHERE relay_delivery_id = ${deliveryId.slice("delivery:relay:".length)}`.pipe(
             Effect.mapError(dedupeError),
           );
-        yield* clearImmediate(deliveryId);
+        yield* clearImmediateWebhook(sql, deliveryId);
       },
       (effect) => sql.withTransaction(effect).pipe(Effect.mapError(dedupeError)),
     );
 
-    yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'dispatching' WHERE state = 'immediate'`.pipe(
-      Effect.orDie,
-    );
+    yield* recoverImmediateWebhooks(sql).pipe(Effect.orDie);
 
     const runWebhookDelivery = Effect.fn("ScheduledTaskService.runWebhookDelivery")(function* (
       task: ScheduledTask,
@@ -2808,7 +2807,7 @@ export const layer = Layer.effect(
                 Effect.andThen(markDeliveryFailed(deliveryId, "The run failed to start.")),
                 Effect.andThen(releaseFailedDelivery(deliveryId)),
               )
-            : runOutcome("started").pipe(Effect.andThen(clearImmediate(deliveryId))),
+            : runOutcome("started").pipe(Effect.andThen(clearImmediateWebhook(sql, deliveryId))),
         ),
         Effect.catchTags({
           WebhookDeliverySkipped: (skipped) =>
@@ -3198,6 +3197,7 @@ export const layer = Layer.effect(
               const outcome = yield* acceptImmediateWebhookDedupe(
                 task,
                 request,
+                rendered,
                 deliveryId,
                 DateTime.toEpochMillis(now),
                 reserveImmediate,
@@ -3206,10 +3206,6 @@ export const layer = Layer.effect(
                 if (yield* takeDedupeLogSlot(task.id, DateTime.toEpochMillis(now)))
                   yield* log("duplicate", { signatureVerified: signature !== null });
               } else {
-                yield* sql`INSERT INTO scheduled_task_webhook_pending
-                  (delivery_id, task_id, coalesce_key, due_at, state, task_json, request_json, delivery_ids_json)
-                  VALUES (${deliveryId}, ${task.id}, '', ${DateTime.toEpochMillis(now)}, 'immediate',
-                    ${yield* encodePendingTask(task)}, ${yield* encodePendingPrompt(rendered)}, json_array(${deliveryId}))`;
                 yield* log("accepted", {
                   signatureVerified: signature !== null,
                   missing: rendered.missing,
@@ -3286,9 +3282,10 @@ export const layer = Layer.effect(
                 delivery_id: string;
                 task_json: string;
                 request_json: string;
+                immediate: number;
                 state: string;
               }>`
-              SELECT delivery_id, task_json, request_json, state FROM scheduled_task_webhook_pending
+              SELECT delivery_id, task_json, request_json, coalesce_key = '' AS immediate, state FROM scheduled_task_webhook_pending
               WHERE task_id = ${taskId} AND state IN ('dispatching', 'running', 'completed', 'failed') ORDER BY due_at, rowid LIMIT 1
             `.pipe(NodeSqliteClient.readOnly);
               if (entry === undefined) return;
@@ -3347,9 +3344,13 @@ export const layer = Layer.effect(
                 // A running row was already sent, so recovery keeps the prompt it was sent with.
                 const current = entry.state === "dispatching" ? yield* findTask(taskId) : null;
                 const snapshot = yield* decodePendingTask(entry.task_json);
+                if (entry.immediate)
+                  return {
+                    task: snapshot,
+                    taskJson: null,
+                    rendered: yield* decodePendingPrompt(entry.request_json),
+                  };
                 const request = yield* decodePendingRequest(entry.request_json);
-                if ("prompt" in request)
-                  return { task: snapshot, taskJson: null, rendered: request };
                 // The snapshot keeps the identity runTask checks; the prompt is the one saved now.
                 const task =
                   current?.createdAt === snapshot.createdAt && current.prompt !== snapshot.prompt

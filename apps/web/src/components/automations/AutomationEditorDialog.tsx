@@ -827,6 +827,9 @@ export function AutomationEditorDialog({
     });
     const input: ScheduledTaskUpsertInput = {
       ...(draft.editingId ? { id: draft.editingId as ScheduledTaskId, requireExisting: true } : {}),
+      ...(schedule.type === "webhook" && draft.signatureEnabled && schedule.signature === undefined
+        ? { requireWebhookSignature: true }
+        : {}),
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       enabled: draft.enabled,

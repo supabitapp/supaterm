@@ -9,6 +9,7 @@ import {
   type ScheduledTaskSchedule,
   ThreadId,
 } from "@supaterm/contracts";
+import { webhookAddress } from "@supaterm/client-runtime/webhook-address";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type {
@@ -566,6 +567,21 @@ it("shows schedule times in the Time format setting", () => {
 });
 
 describe("webhook scheduled tasks", () => {
+  it("does not offer a temporary tunnel port as the environment's webhook URL", () => {
+    const endpoint = { path: "/api/hooks/task/token", url: null, hasSecret: false };
+    const httpBaseUrl = "http://127.0.0.1:4500/";
+    for (const connectionMethod of ["relay", "ssh", "direct-tunnel"] as const) {
+      expect(webhookAddress(endpoint, { httpBaseUrl, connectionMethod })).toMatchObject({
+        address: endpoint.path,
+        copyable: false,
+      });
+    }
+    expect(webhookAddress(endpoint, { httpBaseUrl, connectionMethod: "direct" })).toMatchObject({
+      address: "http://127.0.0.1:4500/api/hooks/task/token",
+      copyable: true,
+    });
+  });
+
   const signature = { header: "x-signature", encoding: "base64", prefix: "" } as const;
   const webhookTask: ScheduledTask = {
     ...legacyTask,

@@ -4,7 +4,11 @@ import { ScheduledTask, ScheduledTaskError } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import { renderWebhookPrompt, type WebhookRequest } from "./webhookTemplate.ts";
+import {
+  renderWebhookPrompt,
+  type RenderedWebhookPrompt,
+  type WebhookRequest,
+} from "./webhookTemplate.ts";
 
 function key(template: string | undefined, request: WebhookRequest): string {
   if (template === undefined) return "";
@@ -96,6 +100,7 @@ export const acceptImmediateWebhookDedupe = Effect.fn(
 )(function* (
   task: ScheduledTask,
   request: WebhookRequest,
+  rendered: RenderedWebhookPrompt,
   deliveryId: string,
   now: number,
   reserve: Effect.Effect<void, "first_rejected" | "rejected" | "queue_full" | ScheduledTaskError>,
@@ -107,8 +112,21 @@ export const acceptImmediateWebhookDedupe = Effect.fn(
   if (yield* hasReplayKey(task.id, replayKey, now)) return "duplicate" as const;
   yield* reserve;
   yield* claimReplayKey(task.id, replayKey, deliveryId, now);
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`INSERT INTO scheduled_task_webhook_pending
+    (delivery_id, task_id, coalesce_key, due_at, state, task_json, request_json, delivery_ids_json)
+    VALUES (${deliveryId}, ${task.id}, '', ${now}, 'immediate',
+      ${yield* encodePendingTask(task)}, ${yield* encodePendingPrompt(rendered)}, json_array(${deliveryId}))`;
   return "run" as const;
 });
+
+export const recoverImmediateWebhooks = (sql: SqlClient.SqlClient) =>
+  sql`UPDATE scheduled_task_webhook_pending SET state = 'dispatching' WHERE state = 'immediate'`;
+
+export const clearImmediateWebhook = (sql: SqlClient.SqlClient, deliveryId: string) =>
+  sql`DELETE FROM scheduled_task_webhook_pending WHERE delivery_id = ${deliveryId} AND coalesce_key = ''`.pipe(
+    Effect.mapError(dedupeError),
+  );
 
 const PendingTaskJson = Schema.fromJsonString(ScheduledTask);
 export const encodePendingTask = Schema.encodeEffect(PendingTaskJson);
@@ -126,9 +144,8 @@ const encodePendingRequest = Schema.encodeEffect(PendingRequestJson);
 const PendingPromptJson = Schema.fromJsonString(
   Schema.Struct({ prompt: Schema.String, missing: Schema.Array(Schema.String) }),
 );
-export const encodePendingPrompt = Schema.encodeEffect(PendingPromptJson);
-export const decodePendingRequest = Schema.decodeUnknownEffect(
-  Schema.Union([PendingRequestJson, PendingPromptJson]),
-);
+const encodePendingPrompt = Schema.encodeEffect(PendingPromptJson);
+export const decodePendingPrompt = Schema.decodeUnknownEffect(PendingPromptJson);
+export const decodePendingRequest = Schema.decodeUnknownEffect(PendingRequestJson);
 export const dedupeError = (cause: unknown) =>
   new ScheduledTaskError({ message: "Could not persist webhook dedupe state.", cause });

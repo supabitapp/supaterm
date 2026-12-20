@@ -316,7 +316,7 @@ function WebhookFilterRows(props: {
     <>
       {props.filters.map((filter, index) => (
         <View key={filter.id}>
-          <View className="flex-row items-center gap-3 border-t border-border-subtle px-4 pt-3">
+          <View className="flex-row items-center gap-3 border-t border-border-subtle pl-4 pr-0.5">
             <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
               <T>
                 Filter <Var>{index + 1}</Var>
@@ -326,11 +326,10 @@ function WebhookFilterRows(props: {
               accessibilityRole="button"
               accessibilityLabel={gt`Remove filter ${{ number: index + 1 }}`}
               disabled={props.disabled}
-              hitSlop={8}
               onPress={() =>
                 props.onChange((filters) => removeWebhookFilterDraft(filters, filter.id))
               }
-              className="active:opacity-70"
+              className="size-[44px] items-center justify-center active:opacity-70 android:size-[48px]"
             >
               <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
             </Pressable>
@@ -880,6 +879,9 @@ function TaskForm({
     }
     const input: ScheduledTaskUpsertInput = {
       ...(draft.task ? { id: draft.task.id, requireExisting: true } : {}),
+      ...(schedule.type === "webhook" && draft.schedule.signature !== null
+        ? { requireWebhookSignature: true }
+        : {}),
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       projectId: draft.projectId,
@@ -1539,10 +1541,9 @@ function WebhookScheduleDetails({
     reportFailure: false,
   });
   const preparedConnection = usePreparedConnection(environmentId);
-  const httpBaseUrl =
-    preparedConnection._tag === "Some" ? preparedConnection.value.httpBaseUrl : null;
+  const connection = preparedConnection._tag === "Some" ? preparedConnection.value : null;
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
-  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
+  const resolved = webhook ? webhookAddress(webhook, connection, m) : null;
   return (
     <View className="gap-2 border-t border-border-subtle px-4 py-3">
       <Text className="text-sm text-foreground-muted">

@@ -300,6 +300,32 @@ it.effect("rotating the token retires the old URL and saving keeps it", () =>
   ),
 );
 
+it.effect("a stale edit cannot restore a signed webhook as an unsigned endpoint", () =>
+  withService(({ service }) =>
+    Effect.gen(function* () {
+      const signed = yield* service.upsert(
+        yield* webhookTaskInput({
+          schedule: {
+            type: "webhook",
+            signature: { header: "signature", encoding: "hex", prefix: "", secret: "secret" },
+          },
+        }),
+      );
+      const edit = yield* webhookTaskInput({
+        requireExisting: true,
+        requireWebhookSignature: true,
+      });
+      assert.isTrue((yield* service.upsert(edit)).task.webhook?.hasSecret);
+      yield* service.upsert(
+        yield* webhookTaskInput({ schedule: { type: "interval", everyMs: 60_000 } }),
+      );
+      const failure = yield* service.upsert(edit).pipe(Effect.flip);
+      assert.include(failure.message, "signing");
+      assert.equal((yield* service.triggerWebhook(requestFor(signed.task)))._tag, "not_found");
+    }),
+  ),
+);
+
 it.effect("checks the configured signature and keeps the secret write-only", () =>
   withService(({ service }) =>
     Effect.gen(function* () {
