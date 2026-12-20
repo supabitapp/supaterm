@@ -895,6 +895,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       Effect.andThen(Ref.get(settings)),
     ),
     updateSettings,
+    updateProjectSettingsOverrides: () => Effect.die("Unexpected project settings mutation"),
     updateProviderInstance: () => Effect.die("Unexpected provider mutation"),
     updateProjectMcpServer: () => Effect.die("Unexpected MCP server mutation"),
     withSettingsSnapshot: (use) => Ref.get(settings).pipe(Effect.flatMap(use)),

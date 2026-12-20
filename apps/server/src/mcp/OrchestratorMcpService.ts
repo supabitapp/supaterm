@@ -1893,12 +1893,16 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         );
 
-  const scanWorkspace = (instanceId: ServerProvider["instanceId"], cwd: string, fresh = false) =>
+  const scanWorkspace = (
+    instanceId: ServerProvider["instanceId"],
+    cwd: string,
+    options?: { readonly fresh?: boolean; readonly modelsOnly?: boolean },
+  ) =>
     projects
       .workspaceScanDirectory(cwd)
       .pipe(
         Effect.flatMap((scanCwd) =>
-          providerRegistry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd, fresh }),
+          providerRegistry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd, ...options }),
         ),
       );
 
@@ -3198,13 +3202,28 @@ const make = Effect.gen(function* () {
                   !provider.workspaceSnapshots?.some((snapshot) => snapshot.cwd === cwd)),
             );
       if (cwd !== undefined && toScan.length > 0) {
-        const fresh = input.refresh === true ? toScan[0] : undefined;
-        if (fresh !== undefined) yield* scanWorkspace(fresh.instanceId, cwd, true);
-        yield* Effect.forEach(
-          fresh === undefined ? toScan : toScan.slice(1),
-          (provider) => scanWorkspace(provider.instanceId, cwd),
-          { concurrency: "unbounded", discard: true },
-        );
+        if (input.refresh === true) {
+          // `fresh: true` drops sibling snapshots for `cwd`; run it once first so concurrent scans don't drop each other.
+          const [first, ...rest] = toScan;
+          if (first !== undefined) {
+            yield* scanWorkspace(first.instanceId, cwd, { fresh: true });
+          }
+          if (rest.length > 0) {
+            yield* Effect.forEach(rest, (provider) => scanWorkspace(provider.instanceId, cwd), {
+              concurrency: "unbounded",
+              discard: true,
+            });
+          }
+        } else {
+          yield* Effect.forEach(
+            toScan,
+            (provider) => scanWorkspace(provider.instanceId, cwd, { modelsOnly: true }),
+            {
+              concurrency: "unbounded",
+              discard: true,
+            },
+          );
+        }
       }
       const providers = withWorkspaceModels(
         toScan.length > 0 ? yield* loadProviders : machineProviders,

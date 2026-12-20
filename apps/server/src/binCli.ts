@@ -3,7 +3,10 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
+import * as Cause from "effect/Cause";
+import * as Runtime from "effect/Runtime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import { Argument, CliError, Command } from "effect/cli";
@@ -41,6 +44,7 @@ import { statusDescription, upDescription } from "./cli/upHelp.ts";
 import type { upCommand, statusCommand } from "./cli/up.ts";
 import type { updateCommand } from "./cli/update.ts";
 import type { workflowCommand } from "./cli/workflow.ts";
+import { isServerRunning } from "./cli/serverStop.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 
 export const layerCliRuntime = Layer.mergeAll(
@@ -390,6 +394,13 @@ export function runCli() {
             ),
       );
 
+  // runMain treats SIGTERM like Ctrl-C and exits 130; a supervisor stopping the server is a clean exit.
+  let terminated = false;
+  const onSigterm = () => {
+    terminated = true;
+  };
+  process.on("SIGTERM", onSigterm);
+
   maybeOfferInstall.pipe(
     // The offer handles its own errors; even an unexpected defect must not stop the command.
     Effect.catchDefect(() => Effect.succeed(true)),
@@ -407,6 +418,20 @@ export function runCli() {
     Effect.tapCause((cause) =>
       reportCliFailure(cause).pipe(Effect.provideService(References.LogToStderr, true)),
     ),
-    NodeRuntime.runMain({ disableErrorReporting: true }),
+    NodeRuntime.runMain({
+      disableErrorReporting: true,
+      teardown: (exit, onExit) => {
+        process.removeListener("SIGTERM", onSigterm);
+        if (
+          terminated &&
+          isServerRunning() &&
+          Exit.isFailure(exit) &&
+          Cause.hasInterruptsOnly(exit.cause)
+        ) {
+          return onExit(0);
+        }
+        return Runtime.defaultTeardown(exit, onExit);
+      },
+    }),
   );
 }

@@ -16,6 +16,7 @@ Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and 
 - **Cursor**: Reads account usage from Cursor's API for the account you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
 - **Host identity**: The server saves its usage identity in `<Supaterm home>/usage-host-id`, so a recreated container keeps it when Supaterm home is persisted. Set `SUPATERM_HOST_ID` to choose it explicitly.
 - **Exclusions**: Text generation (thread titles, branch names, commit messages, pull request text, and review guides) is not counted for Codex or Claude Code 2.0.63 and newer, because those runs save no session history.
+- **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 
 ## Read usage from the CLI
 

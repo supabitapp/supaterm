@@ -27,6 +27,9 @@ export function resolveProviderInstanceDisplayName(
   return trimmedSnapshotName || kindLabel;
 }
 
+// Stripping punctuation from "#️⃣ Work" leaves marks that cannot supply an initial.
+const hasVisibleGlyph = (text: string) => /[^\p{M}\u200d]/u.test(text);
+
 /** Whole user-perceived characters: a flag, a joined or skin-toned emoji, or a letter with its marks. */
 function providerInstanceGlyphs(text: string): string[] {
   const characters = Array.from(text);
@@ -49,7 +52,7 @@ function providerInstanceWords(label: string): string[] {
     text
       .split(/\s+/u)
       .map((word) => word.replace(/^['’]+|['’]+$/gu, ""))
-      .filter(Boolean);
+      .filter(hasVisibleGlyph);
   let words = toWords(label.normalize("NFC").replace(/[^\P{P}'’]+/gu, " "));
   if (words.length === 1) words = toWords(words[0]!.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"));
   return words;

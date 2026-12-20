@@ -1144,6 +1144,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     confirmAndUnpinThread,
     requestThreadGroupUnpinConfirmation,
     setThreadAutoMarkDone,
+    requestThreadsUnpinConfirmation,
     turnThreadIntoProject,
     reorderPinnedThread,
     reorderActiveThread,
@@ -3023,8 +3024,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return;
       }
       if (clicked.value === "unpin") {
+        const confirmation =
+          pinnedSelectedThreads.length > 1
+            ? requestThreadsUnpinConfirmation(pinnedSelectedThreads.length)
+            : undefined;
         for (const thread of pinnedSelectedThreads) {
-          attemptUnpin(scopeThreadRef(thread.environmentId, thread.id));
+          attemptUnpin(scopeThreadRef(thread.environmentId, thread.id), confirmation);
         }
         clearSelection();
         return;
@@ -3651,16 +3656,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <T>Add project</T>
                   </button>
                 </>
-              ) : scopeLabel !== null ? (
+              ) : scopeLabel !== null || excludedIds.length > 0 ? (
                 <>
                   <span>
-                    {doneCount > 0
-                      ? scopedProjectGroups.length > 1
-                        ? gt`No active threads in these projects`
-                        : gt`No active threads in ${{ scope: scopeLabel }}`
-                      : scopedProjectGroups.length > 1
-                        ? gt`No threads in these projects yet`
-                        : gt`No threads in ${{ scope: scopeLabel }} yet`}
+                    {scopedProjectGroups.length === 0 && excludedIds.length > 0 ? (
+                      <T>No threads in the selected environments</T>
+                    ) : doneCount > 0 ? (
+                      scopedProjectGroups.length > 1 ? (
+                        gt`No active threads in these projects`
+                      ) : (
+                        gt`No active threads in ${{ scope: scopeLabel }}`
+                      )
+                    ) : scopedProjectGroups.length > 1 ? (
+                      gt`No threads in these projects yet`
+                    ) : (
+                      gt`No threads in ${{ scope: scopeLabel }} yet`
+                    )}
                   </span>
                   <button
                     type="button"

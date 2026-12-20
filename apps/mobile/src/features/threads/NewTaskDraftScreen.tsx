@@ -276,37 +276,40 @@ export function NewTaskDraftScreen(props: {
   const loadedBranchesProjectKeyRef = useRef<string | null>(null);
   const [isReturningToProjectPicker, setIsReturningToProjectPicker] = useState(false);
   const incomingShare = props.incomingShareId ? getShare(props.incomingShareId) : null;
-  const requestedInitialProjectAvailable = Boolean(
-    props.initialProjectRef?.environmentId &&
-    props.initialProjectRef.projectId &&
-    projects.some(
-      (project) =>
-        project.environmentId === props.initialProjectRef?.environmentId &&
-        project.id === props.initialProjectRef?.projectId,
-    ),
-  );
+  const hasExplicitProject =
+    selectedProject !== null &&
+    selectedProjectKey === scopedProjectKey(selectedProject.environmentId, selectedProject.id);
+  const hasProject =
+    hasExplicitProject ||
+    Boolean(
+      props.initialProjectRef?.environmentId &&
+      props.initialProjectRef.projectId &&
+      projects.some(
+        (project) =>
+          project.environmentId === props.initialProjectRef?.environmentId &&
+          project.id === props.initialProjectRef?.projectId,
+      ),
+    );
   const shouldReturnToProjectPicker = Boolean(
     !props.pendingTaskId &&
     !props.draftId &&
     props.initialProjectRef?.environmentId &&
     props.initialProjectRef.projectId &&
-    !requestedInitialProjectAvailable &&
+    !hasProject &&
     projects.length > 0,
   );
   if (shouldReturnToProjectPicker && !isReturningToProjectPicker) {
     setIsReturningToProjectPicker(true);
-  } else if (isReturningToProjectPicker && requestedInitialProjectAvailable) {
+  } else if (isReturningToProjectPicker && hasProject) {
     setIsReturningToProjectPicker(false);
   }
   // A route naming a draft that is gone, or whose project is gone, also
   // returns to the picker; a draft that survives goes along with it.
-  const pickerDraftId =
-    flow.unopenableRouteDraft?.kind === "pickProject"
-      ? flow.unopenableRouteDraft.draftId
-      : undefined;
+  const unopenable =
+    flow.unopenableRouteDraft?.flowKey === flowKey ? flow.unopenableRouteDraft : null;
+  const pickerDraftId = unopenable?.kind === "pickProject" ? unopenable.draftId : undefined;
   const isProjectPickerReturnActive =
-    (isReturningToProjectPicker && !requestedInitialProjectAvailable) ||
-    flow.unopenableRouteDraft !== null;
+    (isReturningToProjectPicker && !hasProject) || unopenable !== null;
   const isIncomingShareAwaitingServerConfig = Boolean(
     incomingShare?.attachments.some((attachment) => attachment.type === "file") &&
     selectedEnvironmentServerConfig === null,
@@ -415,7 +418,7 @@ export function NewTaskDraftScreen(props: {
   const appliedInitialProjectKeyRef = useRef<string | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
   useEffect(() => {
-    if (!isProjectPickerReturnActive) {
+    if (!isProjectPickerReturnActive || !focused || flow.submitting) {
       return;
     }
     // Wait for usePreventRemove to disable before replacing, or the transfer guard swallows the fallback.
@@ -428,13 +431,20 @@ export function NewTaskDraftScreen(props: {
       );
     });
     return () => cancelAnimationFrame(frame);
-  }, [isProjectPickerReturnActive, navigation, pickerDraftId, props.incomingShareId]);
+  }, [
+    flow.submitting,
+    focused,
+    isProjectPickerReturnActive,
+    navigation,
+    pickerDraftId,
+    props.incomingShareId,
+  ]);
   const lastInitialProjectRefRef = useRef(props.initialProjectRef);
   const initialPickerRef = useRef<"open" | "dismissed" | null>(null);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- applies the route or catalog project to the draft once projects load, or opens the picker in the navigator
   useEffect(() => {
-    if (props.pendingTaskId || props.draftId) {
+    if (props.pendingTaskId || props.draftId || (flow.draftKey !== null && !selectedProject)) {
       return;
     }
     if (lastInitialProjectRefRef.current !== props.initialProjectRef) {

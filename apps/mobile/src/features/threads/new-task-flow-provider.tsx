@@ -237,6 +237,7 @@ type NewTaskFlowContextValue = {
   readonly getSelectedProjectKey: () => string | null;
   /** The route's draft cannot open: it is gone (`missing`) or only its project is (`pickProject`). */
   readonly unopenableRouteDraft: {
+    readonly flowKey: string;
     readonly draftId: string;
     readonly kind: "missing" | "pickProject";
   } | null;
@@ -372,10 +373,10 @@ function useNewTaskFlowValue(
   const createsDraft = instance.owner && instance.active;
   const storedFlowState = useAtomValue(newTaskFlowStateAtom(flowKey));
   const draftsLoaded = useAtomValue(composerDraftsLoadedAtom);
-  // A draft route opened from a list row, a deep link, or restored state binds
-  // its draft here until the flow's first write stores the binding; after that
-  // its stamp still tells whether the draft's project is gone.
-  const routeDraft = useComposerDraft(routeDraftId ?? null);
+  // New drafts get their id when the user picks a project. Only reopened drafts
+  // have it on the route. Both must keep checking their stamped project.
+  const draftId = storedFlowState.draftKey ?? routeDraftId;
+  const routeDraft = useComposerDraft(draftId ?? null);
   // Readiness of the environment the route's draft is stamped to; another
   // environment's projects loading first says nothing about it.
   const stampedEnvironmentId = routeDraft.project?.environmentId ?? null;
@@ -399,7 +400,7 @@ function useNewTaskFlowValue(
   ): RouteDraftResolution =>
     resolveRouteDraft({
       flow,
-      routeDraftId,
+      routeDraftId: draftId,
       draftsLoaded: loaded,
       stamp,
       projects,
@@ -419,10 +420,11 @@ function useNewTaskFlowValue(
   // Continuations read the flow at use time, with the route's draft applied.
   const readFlow = (): NewTaskFlowState => {
     const stored = readNewTaskFlowState(flowKey);
+    if (stored.draftKey !== null || routeDraftId === undefined) return stored;
     const resolution = resolveRoute(
       stored,
       appAtomRegistry.get(composerDraftsLoadedAtom),
-      routeDraftId === undefined ? undefined : getComposerDraftSnapshot(routeDraftId).project,
+      getComposerDraftSnapshot(routeDraftId).project,
     );
     return resolution.kind === "open" ? resolution.flow : stored;
   };
@@ -433,7 +435,7 @@ function useNewTaskFlowValue(
   const readEditingPendingTask = () => readFlow().editingPendingTask?.message ?? null;
   // A draft's project stamp is the selection: picking a project writes it, and uploads and
   // the send read it, so the screen cannot show one project while the draft holds another.
-  const draftStamp = useComposerDraft(activeDraftKey).project;
+  const draftStamp = routeDraft.project;
   const stampedProject =
     draftStamp === undefined
       ? undefined
@@ -809,7 +811,7 @@ function useNewTaskFlowValue(
   const switchEnvironment = async (environmentId: EnvironmentId): Promise<boolean> => {
     if (readFlow().submitting) return false;
     if (!canMoveEditedPendingTask(readEditingPendingTask(), environmentId, messages)) return false;
-    if (environmentId === selectedEnvironmentId) {
+    if (routeDraftAwaitsProject || environmentId === selectedEnvironmentId) {
       cancelEnvironmentSwitch();
       return true;
     }
@@ -1326,9 +1328,9 @@ function useNewTaskFlowValue(
     setProject,
     getSelectedProjectKey: () => readFlow().projectKey,
     unopenableRouteDraft:
-      routeDraftId !== undefined &&
+      draftId !== undefined &&
       (routeDraftResolution.kind === "missing" || routeDraftResolution.kind === "pickProject")
-        ? { draftId: routeDraftId, kind: routeDraftResolution.kind }
+        ? { flowKey, draftId, kind: routeDraftResolution.kind }
         : null,
     switchEnvironment,
     switchingToEnvironmentId,

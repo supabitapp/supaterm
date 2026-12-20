@@ -95,8 +95,7 @@ export function supatermAcpPromptWithInstructions(input: {
   readonly state: SupatermAcpInstructionState;
   readonly previousState?: SupatermAcpInstructionState;
 }): string {
-  // Native slash commands must remain at the start of the prompt.
-  if (input.prompt.trimStart().startsWith("/") || !input.state.hasSupatermMcp) return input.prompt;
+  if (!input.state.hasSupatermMcp) return input.prompt;
   if (
     input.previousState?.hasSupatermMcp === true &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
@@ -117,32 +116,57 @@ export function supatermAcpPromptWithInstructions(input: {
   return `<supaterm_instructions>\n${instructions.join("\n\n")}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
+const SUPATERM_PROMPT_START = /^<supaterm(?:_orchestration)?_instructions>/;
 const SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE =
   /^<supaterm(?:_orchestration)?_instructions>[\s\S]*?<\/supaterm(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
-// buildRuntimeInstructions' block always opens with this and is always the prompt's last block.
-const SUPATERM_RUNTIME_INSTRUCTIONS =
-  /^\s*<runtime_info>In case you're asked: you are running in Supaterm/;
+const SUPATERM_RUNTIME_START = "<runtime_info>In case you're asked: you are running in Supaterm";
+
+/** Skips an optional `open...close` section; indexOf keeps the scan linear. */
+const skipSection = (text: string, open: string, close: string): string | null => {
+  if (!text.startsWith(open)) return text;
+  const end = text.indexOf(close, open.length);
+  return end === -1 ? null : text.slice(end + close.length).trimStart();
+};
+
+/** Whether `text` is exactly a buildRuntimeInstructions block; a quoted one with more text after is not. */
+function isSupatermRuntimeBlock(text: string): boolean {
+  const infoEnd = text.indexOf("</runtime_info>");
+  if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
+  const rest = skipSection(
+    text.slice(infoEnd + "</runtime_info>".length).trimStart(),
+    "<pull_request_linking>",
+    "</pull_request_linking>",
+  );
+  if (rest === null) return false;
+  return skipSection(rest, "<workspace_folders>", "</workspace_folders>") === "";
+}
 
 /** Whether text opens like Supaterm's prompt envelope, before its end has been seen. */
 export function startsWithSupatermPromptInstructions(text: string): boolean {
-  return /^<supaterm(?:_orchestration)?_instructions>/.test(text);
+  return SUPATERM_PROMPT_START.test(text);
+}
+
+/** The display cut can split the envelope or a trailing runtime block. */
+export function mayContainSupatermPromptInstructions(text: string): boolean {
+  return SUPATERM_PROMPT_START.test(text) || text.includes(SUPATERM_RUNTIME_START);
+}
+
+/** Where the user's text ends before a trailing runtime block, or -1 when the text ends otherwise. */
+export function supatermRuntimeSuffixStart(text: string): number {
+  const start = text.lastIndexOf(SUPATERM_RUNTIME_START);
+  if (start === -1 || !isSupatermRuntimeBlock(text.slice(start))) return -1;
+  return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;
 }
 
 /** Unwraps Supaterm's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
 export function stripSupatermPromptInstructions(text: string): string {
-  if (SUPATERM_RUNTIME_INSTRUCTIONS.test(text)) return "";
-  const match = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
-  if (match !== null) return match[1] ?? match[2] ?? "";
-  const tail = text.lastIndexOf("\n<runtime_info>");
-  if (
-    tail !== -1 &&
-    SUPATERM_RUNTIME_INSTRUCTIONS.test(text.slice(tail + 1)) &&
-    (text.endsWith("</runtime_info>") ||
-      text.endsWith("</pull_request_linking>") ||
-      text.endsWith("</workspace_folders>"))
-  )
-    return text.slice(0, tail).replace(/\r$/, "");
-  return text;
+  if (SUPATERM_PROMPT_START.test(text)) {
+    const match = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
+    return match?.[1] ?? match?.[2] ?? text;
+  }
+  // ACP can append changed runtime instructions to a plain follow-up without a separator.
+  const end = supatermRuntimeSuffixStart(text);
+  return end === -1 ? text : text.slice(0, end);
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

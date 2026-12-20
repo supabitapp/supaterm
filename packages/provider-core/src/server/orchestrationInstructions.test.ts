@@ -165,6 +165,24 @@ describe("Supaterm device instructions", () => {
     assert.equal(stripSupatermPromptInstructions(`Plain prompt\n${runtimeBlock}`), "Plain prompt");
     const quoted = `Explain this\n${runtimeBlock}\nand suggest changes.`;
     assert.equal(stripSupatermPromptInstructions(quoted), quoted);
+    const fullRuntimeBlock = buildRuntimeInstructions({
+      harness: "acpRegistry",
+      runtimePolicy: {
+        cwd: "/repo/a",
+        workspace: {
+          folders: [{ name: "a", path: "/repo/a", isGitRepository: true }],
+          extraRoots: [],
+        },
+      },
+    });
+    assert.equal(stripSupatermPromptInstructions(`Continue.${fullRuntimeBlock}`), "Continue.");
+    assert.equal(stripSupatermPromptInstructions(`Continue.\n${fullRuntimeBlock}`), "Continue.");
+    const quotedRuntimeBlock = `${fullRuntimeBlock}\nWhy is this in my prompt?`;
+    assert.equal(stripSupatermPromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
+    const quotedWithFeedback = `Please explain this output: ${buildRuntimeInstructions({
+      harness: "acpRegistry",
+    })} Why does it say that?`;
+    assert.equal(stripSupatermPromptInstructions(quotedWithFeedback), quotedWithFeedback);
     const proseExample = `Explain ${wrappedAcp}`;
     assert.equal(stripSupatermPromptInstructions(proseExample), proseExample);
 

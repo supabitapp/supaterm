@@ -658,6 +658,7 @@ export function IssuesPage() {
 
   const listBody: ReactNode = !issuesSupported ? (
     <PullRequestsUnavailableState
+      icon={<IssueGlyph.issue />}
       title={gt`Issues unavailable`}
       error={gt`Update this environment's Supaterm server to browse issues.`}
     />
@@ -665,7 +666,8 @@ export function IssuesPage() {
     <PullRequestListGhost ariaLabel={gt`Loading issues`} />
   ) : groups.length === 0 && list.error ? (
     <PullRequestsUnavailableState
-      title={gt`Issues unavailable`}
+      icon={<IssueGlyph.issue />}
+      title={gt`Could not load issues`}
       error={list.error}
       onRetry={list.retry}
       refreshing={list.isPending}

@@ -478,7 +478,7 @@ function EmptySourceControlDiscovery({
 export function SourceControlSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const { scope, environment, connectedEnvironments } = useSettingsScope();
+  const { scope, environment, connectedEnvironments, configPending } = useSettingsScope();
 
   const environmentId =
     environment?.connection.phase === "connected" ? environment.environmentId : null;
@@ -502,7 +502,7 @@ export function SourceControlSettingsPanel() {
   const versionControlSystems = result.versionControlSystems.filter((item) => item.implemented);
   const hasVersionControlSystems = versionControlSystems.length > 0;
   const hasDiscoveryItems = hasVersionControlSystems || result.sourceControlProviders.length > 0;
-  const isInitialScanPending = discovery.isPending && discovery.data === null;
+  const isInitialScanPending = configPending || (discovery.isPending && discovery.data === null);
   const handleScan = () => {
     discovery.refresh();
   };
@@ -582,7 +582,7 @@ export function SourceControlSettingsPanel() {
     <SettingsPageContainer>
       <ProjectDefaultsSettings category="source-control" />
       <SourceControlWritingSettingsSection />
-      {environmentId === null ? (
+      {environmentId === null && !configPending ? (
         <SettingsSection id={searchableSetting("source-control").id} title={gt`Server environment`}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
             <T>
@@ -593,6 +593,7 @@ export function SourceControlSettingsPanel() {
       ) : isInitialScanPending ? (
         <>
           <SettingsSection
+            id={searchableSetting("source-control").id}
             title={
               <>
                 {gt`Version Control`}

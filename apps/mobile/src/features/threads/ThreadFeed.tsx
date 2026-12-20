@@ -1,3 +1,4 @@
+import { useStableCallback } from "../../lib/useStableCallback";
 import { hasThreadLinks } from "@supaterm/shared/threadLinks";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -2205,9 +2206,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   return (
     <Animated.View
       className={cn(
-        showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
-          ? "mb-5 px-1"
-          : "mb-1 px-1",
+        showAssistantMeta && !props.failedRun ? "mb-5 px-1" : "mb-1 px-1",
         hasWideBlock && "w-full",
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
@@ -2280,7 +2279,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
 });
 
 function renderFeedEntry(
-  info: { item: ThreadFeedRow; index: number },
+  info: { item: GroupedThreadFeedRow; index: number },
   props: Pick<
     ThreadFeedProps,
     | "detailRef"
@@ -2307,12 +2306,11 @@ function renderFeedEntry(
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
-    readonly terminalAssistantMessageIds: ReadonlySet<string>;
     readonly inProgressTurnId: RunId | null;
     readonly compactionIdleAgesByEntryId: ReadonlyMap<string, string>;
     readonly resolve: MessageResolver;
     readonly locale: string;
-    readonly failedRunIds: ReadonlySet<RunId>;
+    readonly failedRun: boolean;
     readonly onCancelPendingWorkRowCopy: () => void;
     readonly onCopyWorkRow: (request: WorkRowCopyRequest) => void;
     readonly onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
@@ -2341,7 +2339,6 @@ function renderFeedEntry(
     readonly threadTitle: string;
     readonly workflowOpening: WorkflowOpening | null;
     readonly pins: ThreadFeedPins | undefined;
-    readonly userMessageGrouping: GroupedThreadFeedRow["userMessageGrouping"];
   },
 ) {
   const entry = info.item;
@@ -2677,7 +2674,7 @@ function renderFeedEntry(
       message.runId === props.inProgressTurnId;
     const showAssistantMeta =
       message.role === "assistant" &&
-      props.terminalAssistantMessageIds.has(message.id) &&
+      entry.terminalAssistant &&
       !assistantTurnStillInProgress &&
       !message.streaming;
 
@@ -2791,7 +2788,7 @@ function renderFeedEntry(
       return (
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
-          className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
+          className={cn("items-end", entry.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
           {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
         >
           {presentation.attribution === "supaterm" ? (
@@ -3612,7 +3609,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     setPreview((current) => (current === null ? null : { ...current, video: null }));
   const [toast, setToast] = useState<{ message: string; until: number } | null>(null);
   const toastExpired = useDeadlinePassed(toast?.until ?? null);
-  const showToast = (message: string) => setToast({ message, until: Date.now() + 2_000 });
+  const showToast = useStableCallback((message: string) =>
+    setToast({ message, until: Date.now() + 2_000 }),
+  );
   const copyThought = async (text: string) => {
     if (await tryCopyTextWithHaptic(text)) showToast(gt`Copied`);
     else Dialog.alert(gt`Could not copy`, gt`Try again.`);
@@ -3828,7 +3827,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     };
     return lookup().catch(() => relativePath);
   };
-  const onMarkdownLinkPress = (
+  const openMarkdownLink = (
     href: string,
     imageEmbed = false,
     reply?: MarkdownLinkReply,
@@ -3960,6 +3959,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       void openPullRequest(presentation.href);
     }
   };
+  const onMarkdownLinkPress = useStableCallback(openMarkdownLink);
   const windowsDrivePaths = useAtomValue(
     serverEnvironment.configValueAtom(props.environmentId),
     (config) => config?.environment.capabilities.windowsDrivePaths,
@@ -4320,12 +4320,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     expandedWorkGroups,
     revealedMessageId,
   );
-  const setupAnchorIndex = resolveWorktreeSetupAnchorIndex(
-    presentedFeed,
-    props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
-      ? props.worktreeSetup.snapshot
-      : null,
-  );
+  const setupAnchorIndex =
+    props.worktreeSetup || props.preparingWorktree
+      ? resolveWorktreeSetupAnchorIndex(
+          presentedFeed,
+          props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
+            ? props.worktreeSetup.snapshot
+            : null,
+        )
+      : -1;
   // As on web, setup still running after the agent took the turn rides on the live Working row.
   const setupFoldRowId =
     props.worktreeSetup &&
@@ -4351,25 +4354,51 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const setupAnchorContent =
     worktreeSetupCard ?? (props.preparingWorktree ? <WorktreePreparingHeader /> : null);
   const [appendPendingTurn] = useState(createPendingTurnAppender);
-  const listFeed = appendGuestPendingMessages(
-    appendPendingTurn(
+  const listFeed = useMemo(
+    () =>
+      appendGuestPendingMessages(
+        appendPendingTurn(
+          presentedFeed,
+          {
+            zen: props.toolCallVisibility === "zen",
+            dispatchingMessageId: props.dispatchingMessageId,
+          },
+          messages,
+        ),
+        guestShare,
+        messages,
+      ),
+    [
+      appendPendingTurn,
       presentedFeed,
-      {
-        zen: props.toolCallVisibility === "zen",
-        dispatchingMessageId: props.dispatchingMessageId,
-      },
+      props.toolCallVisibility,
+      props.dispatchingMessageId,
       messages,
-    ),
-    guestShare,
-    messages,
+      guestShare,
+    ],
   );
   const pendingFoldMessageId =
     listFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
   const [groupFeed] = useState(createThreadFeedGrouping);
-  const groupedFeed = groupFeed(listFeed, {
-    workflowOpeningMessageId: workflowOpening?.messageId,
-    setupAnchorIndex: worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
-  });
+  const groupedFeed = useMemo(
+    () =>
+      groupFeed(listFeed, {
+        unfoldedFeed: props.feed,
+        failedRunIds,
+        workflowOpeningMessageId: workflowOpening?.messageId,
+        setupAnchorIndex: worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
+      }),
+    [
+      groupFeed,
+      listFeed,
+      props.feed,
+      failedRunIds,
+      workflowOpening?.messageId,
+      worktreeSetup,
+      props.preparingWorktree,
+      setupAnchorIndex,
+    ],
+  );
   // Opening at the last user message is decided once, from the first rows the feed shows.
   const [openAnchorScroll, setOpenAnchorScroll] = useState<
     { readonly index: number; readonly viewOffset: number } | null | undefined
@@ -4447,18 +4476,28 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
   }, [feedLoading, feedOpacity, reduceMotion]);
   const feedRevealStyle = useAnimatedStyle(() => ({ opacity: feedOpacity.value }));
-  const gapSeamsByRow = historyGapSeamsByRow(
-    props.historyControls?.gaps,
-    groupedFeed,
-    (row) =>
-      row.type === "guest-pending" || row.type === "pending-fold"
-        ? undefined
-        : feedEntryHistoryEndOrdinal(row),
-    (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
+  const gapSeamsByRow = useMemo(
+    () =>
+      historyGapSeamsByRow(
+        props.historyControls?.gaps,
+        groupedFeed,
+        (row) =>
+          row.type === "guest-pending" || row.type === "pending-fold"
+            ? undefined
+            : feedEntryHistoryEndOrdinal(row),
+        (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
+      ),
+    [props.historyControls?.gaps, groupedFeed],
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
-  const listExtraData = { appearance: listAppearanceData, gapRowsKey };
+  const listExtraData = {
+    appearance: listAppearanceData,
+    gapRowsKey,
+    setupAnchorId: listFeed[setupAnchorIndex]?.id,
+    pendingFoldMessageId,
+    setupFoldRowId,
+  };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
     onLoadGap
@@ -4671,15 +4710,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLoading,
   ]);
   const compactionIdleAgesByEntryId = threadFeedCompactionIdleAges(props.feed);
-  const terminalAssistantMessageIds = (() => {
-    const terminalIdsByTurn = new Map<RunId, string>();
-    for (const entry of props.feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
-        terminalIdsByTurn.set(entry.message.runId, entry.message.id);
-      }
-    }
-    return new Set(terminalIdsByTurn.values());
-  })();
   // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);
   if (previousLatestRun !== props.latestRun) {
@@ -4744,25 +4774,23 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     disclosureSettleFrameRef.current = requestAnimationFrame(waitForMotion);
   };
 
-  const preserveDisclosurePosition = (
-    anchorKey: string,
-    pauseLiveFollow = false,
-    motionStartedAt?: number,
-  ) => {
-    const list = listRef.current;
-    const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
-    if (list && (pauseLiveFollow || !(working && list.getState().isFollowingEnd))) {
-      list.cancelScroll();
-      list.anchorVisibleContent({ key: anchorKey });
-    }
-    disclosureAnchorKeyRef.current = anchorKey;
-    disclosureMotionUntilRef.current =
-      motionStartedAt !== undefined && !reduceMotion && !isKeyboardMotionSuppressed()
-        ? motionStartedAt + MOTION_ENTER_DURATION_MS
-        : 0;
-    setDisclosureToggleSettling(true);
-    settleDisclosureAfterLayout();
-  };
+  const preserveDisclosurePosition = useStableCallback(
+    (anchorKey: string, pauseLiveFollow = false, motionStartedAt?: number) => {
+      const list = listRef.current;
+      const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
+      if (list && (pauseLiveFollow || !(working && list.getState().isFollowingEnd))) {
+        list.cancelScroll();
+        list.anchorVisibleContent({ key: anchorKey });
+      }
+      disclosureAnchorKeyRef.current = anchorKey;
+      disclosureMotionUntilRef.current =
+        motionStartedAt !== undefined && !reduceMotion && !isKeyboardMotionSuppressed()
+          ? motionStartedAt + MOTION_ENTER_DURATION_MS
+          : 0;
+      setDisclosureToggleSettling(true);
+      settleDisclosureAfterLayout();
+    },
+  );
 
   const handleItemSizeChanged = (info: { readonly itemKey: string; readonly size: number }) => {
     if (disclosureAnchorKeyRef.current !== null) {
@@ -4856,7 +4884,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     toggleWorkRow(rowId, groupId);
   };
 
-  const onToggleUserMessage = (rowId: string, anchorKey: string) => {
+  const onToggleUserMessage = useStableCallback((rowId: string, anchorKey: string) => {
     const list = listRef.current;
     if (expandedWorkRows[rowId] && list) {
       const anchor = list.anchorVisibleContent({ key: anchorKey, hold: false });
@@ -4868,7 +4896,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       }
     }
     onToggleWorkRow(rowId, anchorKey);
-  };
+  });
 
   const onToggleTurnFold = (runId: RunId) => {
     preserveDisclosurePosition(`run-fold:${runId}`);
@@ -4944,10 +4972,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reduceMotion,
   ]);
 
-  const onPressPreview = (source: FilePreviewSource) => {
+  const onPressPreview = useStableCallback((source: FilePreviewSource) => {
     markdownLinkRequest.current?.abort();
     openPreview(markdownLinkScope, { file: source });
-  };
+  });
 
   // Without this, every row above the viewport is assumed to be
   // estimatedItemSize tall, and scrolling up through unmeasured content
@@ -5122,7 +5150,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           {renderFeedEntry(info, {
             listRef,
             detailRef: props.detailRef,
-            userMessageGrouping: info.item.userMessageGrouping,
             formatMessageTime,
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
@@ -5142,12 +5169,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             expandedWorkRows,
             workRowSizing,
             workGroupScrollPositions,
-            terminalAssistantMessageIds,
             inProgressTurnId,
             compactionIdleAgesByEntryId,
             resolve: messages,
             locale: formattingLocale,
-            failedRunIds,
+            failedRun: info.item.failedRun,
             onCancelPendingWorkRowCopy: cancelPendingWorkRowCopy,
             onCopyWorkRow,
             onToggleWorkGroup,
@@ -5256,10 +5282,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               if (entry.type === "pending-fold") return "run-fold";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
-              if (
-                entry.message.role === "assistant" &&
-                !terminalAssistantMessageIds.has(entry.message.id)
-              ) {
+              if (entry.message.role === "assistant" && !entry.terminalAssistant) {
                 return "message:assistant-progress";
               }
               if (entry.message.role === "assistant" && !entry.message.streaming) {
@@ -5285,7 +5308,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               ? { estimatedListSize: { height: viewportHeight, width: viewportWidth } }
               : {})}
             scrollToOverflowEnabled
-            estimatedItemSize={180}
+            estimatedItemSize={240}
             alignItemsAtEnd
             {...(initialScroll
               ? {

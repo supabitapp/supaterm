@@ -1532,6 +1532,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerReviewComments.length +
       composerReferenceContexts.length,
   });
+  const onDismissComposerMenuStable = useStableCallback(() => {
+    dismissComposerTrigger(composerTrigger);
+  });
   const composerTriggerKind = composerTrigger?.kind ?? null;
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
@@ -4314,6 +4317,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pendingDraftWork.end(targetKey);
   };
 
+  const downloadSpeechModel = useStableCallback(() => void speechInput.setup.download());
+  const cancelSpeechModelDownload = useStableCallback(
+    () => void speechInput.setup.cancelDownload(),
+  );
+  const startSetupRecording = useStableCallback(() => void speechInput.setup.startRecording());
   useThreadContextDrop(composerFormRef, environmentId, attachmentTargetKey, (refs, isActive) => {
     const records = refs.flatMap((ref) => {
       // The agent reads a linked machine's thread itself, like the `@` picker's; any other
@@ -5192,6 +5200,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 anchor={composerMenuAnchor}
               >
                 <ComposerCommandMenu
+                  composerFormRef={composerFormRef}
+                  onDismiss={onDismissComposerMenuStable}
                   listId={composerSuggestionListId}
                   items={composerMenuItems}
                   resolvedTheme={resolvedTheme}
@@ -5461,9 +5471,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     error={speechInput.setup.error}
                     onOpenChange={speechInput.setup.setOpen}
                     onRetryCatalog={speechInput.setup.retryCatalog}
-                    onDownload={() => void speechInput.setup.download()}
-                    onCancelDownload={() => void speechInput.setup.cancelDownload()}
-                    onStartRecording={() => void speechInput.setup.startRecording()}
+                    onDownload={downloadSpeechModel}
+                    onCancelDownload={cancelSpeechModelDownload}
+                    onStartRecording={startSetupRecording}
                   />
 
                   {voiceInputActive ? null : (
