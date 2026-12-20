@@ -186,7 +186,7 @@ const GRAPHVIZ_FILE_PATTERN = new RegExp(
   "u",
 );
 // BibTeX names a database as given, after the line, e.g. `I was expecting a `,' or a `}'---line 3 of file refs.bib`.
-const OCTAVE_OR_BIBTEX_FILE_PATTERN = new RegExp(
+const BIBTEX_FILE_PATTERN = new RegExp(
   String.raw`(?<=(?:--|^error: parse error near )line \d+ of file )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=\s*$)`,
   "u",
 );
@@ -251,7 +251,7 @@ const ESCAPED_FIRST_SEGMENT_CHAR = String.raw`(?:${BARE_CHAR}|[#,%!^~]|\\[|;&"'(
 const ESCAPED_PATH = String.raw`(?<escaped>(?:~\/|\.{1,2}\/|\/|(?<!${ESCAPED_FIRST_SEGMENT_CHAR})${BARE_CHAR}${ESCAPED_FIRST_SEGMENT_CHAR}*\/)${SHELL_LINK_CHAR}+(?:(?<=\\) ${SHELL_LINK_CHAR}+)+|(?<!${ESCAPED_FIRST_SEGMENT_CHAR}|(?<!\\)\\ )${BARE_CHAR}${ESCAPED_FIRST_SEGMENT_CHAR}*(?:\\ ${ESCAPED_FIRST_SEGMENT_CHAR}*)+\/${SHELL_LINK_CHAR}*(?:(?<=\\) ${SHELL_LINK_CHAR}+)*)`;
 // A bare `name.ext` needs `:line:col`, a GHC `:(line,col)-(line,col)` span, a TS, C# (including CA, IDE and StyleCop SA analyzers), F#, VB, MSVC, D, Free Pascal or Nim location, a Sass ` 3:10  ` after `.scss` or `.sass`, an assembler, Autoconf, Automake, zsh, COBOL, Elixir, Go, Haxe, Java, flex, Lua, M4, gettext, ninja, Python, Ruby, Scala or Texinfo `:12: ` after `.ac`, `.am`, `.asm`, `.s`, `.S`, `.sh`, `.bash`, `.zsh`, `.cob`, `.cbl`, `.ex`, `.exs`, `.go`, `.hx`, `.java`, `.l`, `.ll`, `.lua`, `.m4`, `.ninja`, `.po`, `.pot`, `.py`, `.rb`, `.erb`, `.rake`, `.scala`, `.texi`, `.texinfo` or `.txi`, a Ruby or ERB frame's `:12:in `, a CMake `:12 (` after `CMakeLists.txt` or `.cmake`, a markdownlint `:12 MD` or `:12 error MD` or mdl `:12: MD` after `.md` or `.markdown`, or at line start a Bash `: line N:` or JSHint `: line N,`, Terraform `on ... line N,`, ShellCheck `In ... line N:`, GNU Make `:N: ***`, after `at ` a Perl ` line N.`, after `sed: file ` a sed ` line N:`, or after `awk: `, `gawk: ` or `mawk: ` a gawk `:N: ` or mawk `: line N:`.
 const FILE_PATH_PATTERN = new RegExp(
-  String.raw`${MAKE_LOCATION}|${PERL_LOCATION}|${PRETTIER_FILE}|${GLIBC_ASSERT_LOCATION}|${MACOS_ASSERT_LOCATION}|${ESCAPED_PATH}|(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)(?:(?!\(\d+, \d+\)${D_PASCAL_SEVERITY})${LINK_CHAR})+(?:\(\d+, \d+\)(?=${D_PASCAL_SEVERITY}))?|(?<![\p{L}\p{M}\p{N}._$+@-]|[\p{L}\p{N}]’|${JOINER})(?:${ROUTE_GROUP}${PATH_SEGMENTS}${PATH_LOCATION}|${BARE_CHAR}+(?:${PATH_SEGMENTS}|\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=:\d+:\d|:\(\d+,\d+\)-\(\d|\(\d+(?:,\d+)?\):\s+(?:(?:fatal )?error|warning) (?:TS|CS|FS|BC|CA|IDE|SA|C)\d+:|\(\d+(?:, ?\d+)?\)${D_PASCAL_SEVERITY}|(?<=\.s[ac]ss) \d+:\d+ {2}|(?<=\.(?:ac|am|asm|(?:ba|z)?sh|[cC][bB][lL]|[cC][oO][bB]|exs?|go|hx|java|ll?|lua|m4|ninja|pot?|pyi?|rake|e?rb|scala|t(?:exi(?:nfo)?|xi)|[sS])):\d+: |(?<=\.(?:rake|e?rb)):\d+:in |(?<=CMakeLists\.txt|\.cmake):\d+ \(|(?<=\.(?:md|markdown)):\d+(?: (?:(?:error|warning) )?MD\d+\/|: MD\d{3} )))${PATH_LOCATION}?)|^${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+[:,])|(?<=^[│ ]*on )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+[,:])|(?<=^In )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:)`,
+  String.raw`${MAKE_LOCATION}|${PERL_LOCATION}|${SED_LOCATION}|${AWK_LOCATION}|${PRETTIER_FILE}|${GLIBC_ASSERT_LOCATION}|${MACOS_ASSERT_LOCATION}|${ESCAPED_PATH}|(?:~[\\/]|\.{1,2}[\\/]|\/|[A-Za-z]:[\\/]|\\\\)(?:(?!\(\d+, \d+\)${D_PASCAL_SEVERITY})${LINK_CHAR})+(?:\(\d+, \d+\)(?=${D_PASCAL_SEVERITY}))?|(?<![\p{L}\p{M}\p{N}._$+@-]|[\p{L}\p{N}]’|${JOINER})(?:${ROUTE_GROUP}${PATH_SEGMENTS}${PATH_LOCATION}|${BARE_CHAR}+(?:${PATH_SEGMENTS}|\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=:\d+:\d|:\(\d+,\d+\)-\(\d|\(\d+(?:,\d+)?\):\s+(?:(?:fatal )?error|warning) (?:TS|CS|FS|BC|CA|IDE|SA|C)\d+:|\(\d+(?:, ?\d+)?\)${D_PASCAL_SEVERITY}|(?<=\.s[ac]ss) \d+:\d+ {2}|(?<=\.(?:ac|am|asm|(?:ba|z)?sh|[cC][bB][lL]|[cC][oO][bB]|exs?|go|hx|java|ll?|lua|m4|ninja|pot?|pyi?|rake|e?rb|scala|t(?:exi(?:nfo)?|xi)|[sS])):\d+: |(?<=\.(?:rake|e?rb)):\d+:in |(?<=CMakeLists\.txt|\.cmake):\d+ \(|(?<=\.(?:md|markdown)):\d+(?: (?:(?:error|warning) )?MD\d+\/|: MD\d{3} )))${PATH_LOCATION}?)|^${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+[:,])|(?<=^[│ ]*on )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+[,:])|(?<=^In )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:)`,
   "gu",
 );
 // Between its quotes a path may hold spaces: a root or `dir/` and the rest, or a spaced `name.ext`.
@@ -715,10 +715,8 @@ function collectMatches(
               (!continues && /^\[error\] $/u.test(before)
                 ? PRETTIER_POSITION_AFTER_PATH_PATTERN.exec(afterPath)
                 : null) ??
-              (!continues && before.endsWith(" of file ") && !afterPath.trim()
-                ? LINE_BEFORE_FILE_PATTERN.exec(before)
-                : null) ??
-              (!continues && before.endsWith(" in file ") && !afterPath.trim()
+              (before.endsWith(" of file ") ? LINE_BEFORE_FILE_PATTERN.exec(before) : null) ??
+              (before.endsWith(" in file ")
                 ? GIT_CONFIG_LINE_BEFORE_FILE_PATTERN.exec(before)
                 : null) ??
               (!continues && before === "Error: "
@@ -792,6 +790,8 @@ function endAtMarkdownLabel(path: string, separated: string): string {
 // folder is read from that folder on. Each match starts where a bare path could and runs to the
 // next space, as other paths do.
 function* spacedFolderCandidates(line: string, separatedLine: string, folder: string) {
+  const script = SCRIPT_LOCATION_PATTERN.exec(separatedLine);
+  if (script) yield script;
   // Windows tools may print the folder with either separator, as in `C:/My App` for `C:\My App`.
   const separatorsAsEither = folder
     .replace(/[\\/]+$/u, "")
@@ -805,7 +805,7 @@ function* spacedFolderCandidates(line: string, separatedLine: string, folder: st
     const unlabelled = endAtMarkdownLabel(tail, separatedLine.slice(start, start + tail.length));
     const stop = scriptPunctuationAfterAscii((root + unlabelled).replaceAll(" ", "_"));
     const rest =
-      stop > root.length && !/:\d+(?:-\d+)?$/u.test(unlabelled)
+      stop > root.length && !/:\d+(?:-\d+)?$/u.test(trimClosingDelimiters(unlabelled, "path", ""))
         ? unlabelled.slice(0, stop - root.length)
         : unlabelled;
     const after = line.slice(start + rest.length);
@@ -950,9 +950,8 @@ function extractUnframedLinks(
   const iverilogFile = IVERILOG_LOCATION_PATTERN.exec(separatedLine);
   const graphvizFile = continues ? null : GRAPHVIZ_FILE_PATTERN.exec(separatedLine);
   const swigFile = SWIG_LOCATION_PATTERN.exec(separatedLine);
-  const octaveOrBibtexFile = continues ? null : OCTAVE_OR_BIBTEX_FILE_PATTERN.exec(separatedLine);
+  const bibtexFile = continues ? null : BIBTEX_FILE_PATTERN.exec(separatedLine);
   const groovyFile = continues ? null : GROOVY_FILE_PATTERN.exec(separatedLine);
-  const scriptFile = SCRIPT_LOCATION_PATTERN.exec(separatedLine);
   const gitConfigFile = continues ? null : GIT_CONFIG_FILE_PATTERN.exec(separatedLine);
   const bareMatches = collectMatches(
     line,
@@ -982,9 +981,8 @@ function extractUnframedLinks(
       ...(iverilogFile ? [iverilogFile] : []),
       ...(graphvizFile ? [graphvizFile] : []),
       ...(swigFile ? [swigFile] : []),
-      ...(octaveOrBibtexFile ? [octaveOrBibtexFile] : []),
+      ...(bibtexFile ? [bibtexFile] : []),
       ...(groovyFile ? [groovyFile] : []),
-      ...(scriptFile ? [scriptFile] : []),
       ...(gitConfigFile ? [gitConfigFile] : []),
       ...(folder !== undefined && /\s/u.test(folder)
         ? spacedFolderCandidates(line, separatedLine, folder)
