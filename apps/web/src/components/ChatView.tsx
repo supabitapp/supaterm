@@ -240,7 +240,12 @@ import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { type ChatMessage } from "../types";
 import { useTheme } from "../hooks/useTheme";
 import { copyActiveReference } from "../lib/copyThreadReference";
-import { useIsPaneInputOwner, usePaneInputOwner, usePaneScope } from "../chatPanes/paneScope";
+import {
+  useIsPaneInputOwner,
+  usePaneInputOwner,
+  usePaneScope,
+  useSplitPaneId,
+} from "../chatPanes/paneScope";
 import { useChatPaneStore } from "../chatPanes/store";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
@@ -487,7 +492,8 @@ import {
   focusPaneIndexFromKeyboard,
   openThreadPickerBeside,
 } from "../chatPanes/actions";
-import { ChatPaneActions } from "./chatPanes/ChatPaneActions";
+import { ChatPaneActions, PanelMenuItems } from "./chatPanes/ChatPaneActions";
+import { Separator } from "./ui/separator";
 import { ChatPaneHeaderControls } from "./chatPanes/ChatPaneHeaderControls";
 
 const PANE_NAVIGATION_COMMANDS = {
@@ -628,9 +634,7 @@ export default function ChatView(props: ChatViewProps) {
   const ownerDocument = ownerWindow.document;
   const poppedOut = ownerWindow !== window;
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
-  const paneSplit = useChatPaneStore(
-    (state) => !poppedOut && (state.layout?.cells.length ?? 1) > 1,
-  );
+  const splitPaneId = useSplitPaneId();
   const ownsPaneInput = useIsPaneInputOwner();
   const canQueueMessage = useAtomValue(canQueueComposerMessageAtom(environmentId));
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -3456,7 +3460,7 @@ export default function ChatView(props: ChatViewProps) {
       // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
       composerEmpty: isComposerEmpty(promptRef.current, composerRef.current?.isVoiceInputActive()),
       composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
-      paneClosable: paneSplit && !activeRightPanelSurface,
+      paneClosable: splitPaneId !== null && !activeRightPanelSurface,
       isWeb: !isElectron,
       isDesktop: isElectron,
     };
@@ -3515,12 +3519,12 @@ export default function ChatView(props: ChatViewProps) {
       ...timelineRewindShortcuts,
       ...timelineFollowShortcuts,
       "pane.close": ({ repeat }) => {
-        if (!paneScope || !paneSplit) return false;
-        if (!repeat) useChatPaneStore.getState().close(paneScope.paneId);
+        if (splitPaneId === null) return false;
+        if (!repeat) useChatPaneStore.getState().close(splitPaneId);
       },
       "pane.closeOthers": () => {
-        if (!paneScope || !paneSplit) return false;
-        useChatPaneStore.getState().closeOthers(paneScope.paneId);
+        if (splitPaneId === null) return false;
+        useChatPaneStore.getState().closeOthers(splitPaneId);
       },
       ...(poppedOut ? {} : PANE_NAVIGATION_COMMANDS),
       "chat.citeSelection": ({ event }) =>
@@ -4047,16 +4051,22 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
-  const splitPaneId = paneSplit ? (paneScope?.paneId ?? null) : null;
   // The right panel's tab strip reserves room for the controls it knows, so split waits for it to go.
   const canSplitRight = !poppedOut && !rightPanelPresent && paneScope?.canSplitRight === true;
   const panelToggleControls =
     splitPaneId !== null ? (
-      <ChatPaneActions
-        panels={panelToggleControlProps}
-        paneId={splitPaneId}
-        paneClosable={!activeRightPanelSurface}
-      />
+      <div className="flex h-full items-center gap-1">
+        {rightPanelOpen ? <Separator orientation="vertical" className="h-4" /> : null}
+        <ChatPaneActions
+          paneId={splitPaneId}
+          shortcuts={{ paneClosable: !activeRightPanelSurface }}
+          panelMenu={<PanelMenuItems {...panelToggleControlProps} />}
+          attention={
+            panelToggleControlProps.showThreadPanelControl &&
+            panelToggleControlProps.threadPanelHasAttention
+          }
+        />
+      </div>
     ) : (
       <PanelLayoutControls
         {...panelToggleControlProps}
@@ -4259,7 +4269,9 @@ export default function ChatView(props: ChatViewProps) {
                 ? threadPanelHeaderControl
                 : null}
               <TooltipProvider>
-                <ChatPaneHeaderControls title={activeThread.title} />
+                {splitPaneId ? (
+                  <ChatPaneHeaderControls paneId={splitPaneId} title={activeThread.title} />
+                ) : null}
                 <ChatHeader
                   activeThreadEnvironmentId={activeThread.environmentId}
                   activeThreadId={activeThread.id}

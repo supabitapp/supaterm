@@ -9,6 +9,7 @@ import {
   XIcon,
 } from "@supaterm/icons";
 
+import type { ReactNode } from "react";
 import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
 import { orderedPanes } from "../../chatPanes/layout";
 import { Kbd } from "../ui/kbd";
@@ -19,7 +20,6 @@ import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel"
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
-import { Separator } from "../ui/separator";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T, useGT } from "gt-react";
 
@@ -40,30 +40,30 @@ function PaneFocusHint({ paneId }: { paneId: string }) {
 /** A split pane's header actions: the panel toggles fold into a menu so close stays one click. */
 export function ChatPaneActions({
   paneId,
-  paneClosable = false,
-  panels,
+  shortcuts,
+  panelMenu,
+  attention,
 }: {
   readonly paneId: string;
-  readonly paneClosable?: boolean;
-  readonly panels?: PanelLayoutControlsProps;
+  readonly shortcuts?: { paneClosable: boolean };
+  readonly panelMenu?: ReactNode;
+  readonly attention?: boolean;
 }) {
   const gt = useGT();
   const scope = usePaneScope();
-  const splitRightShortcut = useShortcutLabel(panels ? "pane.splitRight" : null);
-  const splitDownShortcut = useShortcutLabel(panels ? "pane.splitDown" : null);
-  const closeShortcut = useShortcutLabel(panels ? "pane.close" : null, {
-    context: { paneClosable },
+  const splitRightShortcut = useShortcutLabel(shortcuts ? "pane.splitRight" : null);
+  const splitDownShortcut = useShortcutLabel(shortcuts ? "pane.splitDown" : null);
+  const closeShortcut = useShortcutLabel(shortcuts ? "pane.close" : null, {
+    context: { paneClosable: shortcuts?.paneClosable ?? false },
   });
-  const closeOthersShortcut = useShortcutLabel(panels ? "pane.closeOthers" : null);
+  const closeOthersShortcut = useShortcutLabel(shortcuts ? "pane.closeOthers" : null);
   const closePane = () => useChatPaneStore.getState().close(paneId);
-  const attention = panels?.showThreadPanelControl !== false && panels?.threadPanelHasAttention;
   return (
     <div
       className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
       <PaneFocusHint paneId={paneId} />
-      {panels?.rightPanelOpen ? <Separator orientation="vertical" className="h-4 me-0.5" /> : null}
       <Menu>
         <Tooltip>
           <TooltipTrigger
@@ -72,7 +72,7 @@ export function ChatPaneActions({
                 render={
                   <Button
                     aria-label={gt`Pane actions`}
-                    data-right-panel-toggle={panels ? "" : undefined}
+                    data-right-panel-toggle={panelMenu ? "" : undefined}
                     size="icon-sm"
                     variant="ghost"
                   />
@@ -110,7 +110,12 @@ export function ChatPaneActions({
             {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
           </MenuItem>
           <MenuSeparator />
-          {panels ? <PanelMenuItems {...panels} /> : null}
+          {panelMenu ? (
+            <>
+              {panelMenu}
+              <MenuSeparator />
+            </>
+          ) : null}
           <MenuItem onClick={() => useChatPaneStore.getState().closeOthers(paneId)}>
             <SquareIcon />
             <T>Close other panes</T>
@@ -144,7 +149,7 @@ export function ChatPaneActions({
   );
 }
 
-function PanelMenuItems({
+export function PanelMenuItems({
   showThreadPanelControl = true,
   terminalAvailable,
   terminalOpen,
@@ -188,7 +193,6 @@ function PanelMenuItems({
           <MenuShortcut>{rightPanelShortcutLabel}</MenuShortcut>
         ) : null}
       </MenuItem>
-      <MenuSeparator />
     </>
   );
 }

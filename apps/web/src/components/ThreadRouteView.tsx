@@ -24,7 +24,7 @@ import { openMovedThread } from "../lib/sideThreadNavigation";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { ThreadTimelineLoading } from "./chat/ThreadTimelineLoading";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
-import { ChatPaneFallbackHeader } from "./chatPanes/ChatPaneHeaderControls";
+import { ChatPanePageHeader } from "./chatPanes/ChatPanePageHeader";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { isPaneInputOwner } from "../chatPanes/paneScope";
@@ -310,7 +310,7 @@ export function ThreadRouteView({
 
   if (hidden) return null;
   if (visibility === "pending" || (draftRedirect && hidingAnywhere && draftRedirectShell === null))
-    return <ChatPaneFallbackHeader />;
+    return <ChatPanePageHeader splitOnly />;
   if (target.kind === "draft") {
     if (draftSession) {
       return (
@@ -337,7 +337,15 @@ export function ThreadRouteView({
     }
     return null;
   }
-  if (!poppedOut && showServerThread) {
+  if (poppedOut) {
+    return (
+      <>
+        <ChatPanePageHeader splitOnly={!isElectron} />
+        <PoppedOutThreadState threadRef={target.threadRef} />
+      </>
+    );
+  }
+  if (showServerThread) {
     return (
       <ChatView
         key={nextHandoffKey?.key}
@@ -347,23 +355,24 @@ export function ThreadRouteView({
       />
     );
   }
-  let view: React.ReactNode = null;
-  if (poppedOut) {
-    view = <PoppedOutThreadState threadRef={target.threadRef} />;
-  } else if (renderState === "unreachable") {
-    view = <UnreachableEnvironmentState />;
-  } else if (loadFailure !== null) {
-    view = <ThreadLoadFailedState error={loadFailure} />;
-  } else if (renderState === "loading") {
-    view = <ThreadTimelineLoading />;
-  }
-
   return (
     <>
-      <ChatPaneFallbackHeader reserveTitleBar={poppedOut && isElectron} />
-      {view}
+      <ChatPanePageHeader splitOnly />
+      <ThreadLoadState renderState={renderState} loadFailure={loadFailure} />
     </>
   );
+}
+
+function ThreadLoadState({
+  renderState,
+  loadFailure,
+}: {
+  renderState: ThreadRouteRenderState;
+  loadFailure: ThreadSyncError | null;
+}) {
+  if (renderState === "unreachable") return <UnreachableEnvironmentState />;
+  if (loadFailure !== null) return <ThreadLoadFailedState error={loadFailure} />;
+  return renderState === "loading" ? <ThreadTimelineLoading /> : null;
 }
 
 function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {

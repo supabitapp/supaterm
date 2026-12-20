@@ -5,6 +5,7 @@ import type { ComposerHandleRef } from "../composerHandleContext";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import type { ChatComposerHandle } from "../components/chat/ChatComposer";
+import { isSplit } from "./layout";
 import { useChatPaneStore } from "./store";
 import { threadRouteLocation, type ThreadRouteTarget } from "../threadRoutes";
 
@@ -37,6 +38,14 @@ export function PaneScopeProvider(props: {
 
 export function usePaneScope(): PaneScope | null {
   return use(PaneScopeContext);
+}
+
+export function useSplitPaneId() {
+  const scope = usePaneScope();
+  const ownerWindow = use(OwnerWindowContext);
+  return useChatPaneStore(({ layout }) =>
+    ownerWindow === null && isSplit(layout) ? (scope?.paneId ?? null) : null,
+  );
 }
 
 export function usePaneLayoutVersion(): string | null {

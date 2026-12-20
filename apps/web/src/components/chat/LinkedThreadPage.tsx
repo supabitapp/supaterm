@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { useEffect } from "react";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
-import { ChatPaneFallbackHeader } from "../chatPanes/ChatPaneHeaderControls";
+import { ChatPanePageHeader } from "../chatPanes/ChatPanePageHeader";
 import { useGT } from "gt-react";
 
 import { textDirection } from "~/textDirection";
@@ -54,7 +54,7 @@ export function LinkedThreadPage(props: {
       surface={surface}
       visible
       renderHeader={(title) => (
-        <ChatPaneFallbackHeader title={title}>
+        <ChatPanePageHeader title={title}>
           <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate" dir={textDirection(title)}>
@@ -62,7 +62,7 @@ export function LinkedThreadPage(props: {
               </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
-        </ChatPaneFallbackHeader>
+        </ChatPanePageHeader>
       )}
     />
   );

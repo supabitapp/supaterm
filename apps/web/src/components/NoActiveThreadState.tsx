@@ -1,15 +1,15 @@
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
-import { ChatPaneFallbackHeader } from "./chatPanes/ChatPaneHeaderControls";
+import { ChatPanePageHeader } from "./chatPanes/ChatPanePageHeader";
 import { T } from "gt-react";
 
 export function NoActiveThreadState() {
   return (
     <>
-      <ChatPaneFallbackHeader>
+      <ChatPanePageHeader>
         <span className="truncate text-sm font-medium text-muted-foreground">
           <T>No active thread</T>
         </span>
-      </ChatPaneFallbackHeader>
+      </ChatPanePageHeader>
       <Empty className="flex-1">
         <div className="w-full max-w-lg px-8 py-12">
           <EmptyHeader className="max-w-none">
