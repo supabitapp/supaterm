@@ -8,6 +8,7 @@ export interface SplitButtonProps {
   readonly disabled?: boolean;
   readonly loading?: boolean;
   readonly onPress: () => void;
+  readonly onOpenMenu?: () => void;
   readonly menuTitle: string;
   readonly actions: MenuAction[];
   readonly onPressAction: (id: string) => void;

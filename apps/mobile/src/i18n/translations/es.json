@@ -8225,8 +8225,6 @@
   "b0c86e4e8675d6f6": "Escribe tus comentarios sobre esta línea…",
   "66673ba251a6b2e3": "Eliminar borrador",
   "f0bfc2f4382b2a6c": "¿Eliminar este borrador?",
-  "06e55e9e27679d55": "Se conservarán tus demás comentarios de revisión.",
-  "dda0b75fc5854fda": "Eliminar",
   "f286c9e7cc8566bc": "Los comentarios guardados son privados hasta que envíes tu revisión.",
   "6abedddab8d0c2ae": "La rama cambió. Vuelve al diff actual y selecciona la línea de nuevo.",
   "52e32ff8e57a6026": "Vuelve a conectarte para cambiar las etiquetas.",
@@ -8333,29 +8331,7 @@
     " cambió. Actualízala antes de fusionar."
   ],
   "ae986f9761174092": "No se pudo completar la acción de merge",
-  "7ee6245234479da9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["¿Fusionar ", ["count"], " capa de la pila?"],
-        "other": ["¿Fusionar ", ["count"], " capas de la pila?"]
-      }
-    ]
-  ],
-  "4d9d14fdf6313400": [
-    "¿Fusionar la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "?"
-  ],
+  "18bd73747fce5ed3": "Confirmar fusión",
   "bea462493b01cdc4": "¿Activar la fusión automática?",
   "a8edc9a3b31cf829": "¿Quitar de la cola?",
   "9fa1f2b28f48c18f": "¿Desactivar la fusión automática?",
@@ -8692,7 +8668,9 @@
   ],
   "e6b6d7c2d3ae4edf": ["Comprobaciones, ", ["summary"]],
   "c61f219027f06384": "Corregir comprobaciones con fallos",
+  "9598dc497c8111b2": "Confirmar aprobación",
   "abe99a26b344810d": "Aprobar flujos de trabajo",
+  "8753fbb7c8234db2": "Revisa primero los cambios en los flujos de trabajo.",
   "b0476c8482e006fa": [
     [
       "count",
@@ -8702,19 +8680,6 @@
         "other": [["count"], " esperando aprobación"]
       }
     ]
-  ],
-  "8b0e2886155800bd": [
-    "¿Permitir que se ejecuten los flujos de trabajo de esta ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "? Revisa antes los cambios en los flujos de trabajo."
   ],
   "45694dc925ebd69f": "Abrir comprobaciones en el proveedor",
   "d1bc613329880d96": ["Rama, ", ["summary"]],

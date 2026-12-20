@@ -109,7 +109,10 @@ export function SplitButton(props: SplitButtonProps) {
         <SplitButtonLayout.TrailingButton>
           <SplitButtonTrailingButton
             checked={expanded}
-            onCheckedChange={setExpanded}
+            onCheckedChange={(open) => {
+              if (open) props.onOpenMenu?.();
+              setExpanded(open);
+            }}
             enabled={menuEnabled}
             colors={trailingColors}
             modifiers={[

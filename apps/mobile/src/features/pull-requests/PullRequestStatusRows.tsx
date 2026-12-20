@@ -9,6 +9,7 @@ import { PR_ROW_LAYOUT, PR_DISCLOSURE_ENTER, PR_ROW_EXIT } from "./pullRequestAn
 import { T, useGT, useMessages, plural, select, part } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { useInlineConfirm } from "../../lib/useInlineConfirm";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -138,6 +139,13 @@ export function PullRequestChecksRow(props: RowProps) {
   const m = useMessages();
   const checks = pullRequestChecksSummary(props.pr, m);
   const action = usePullRequestAction(props.params, props.pr);
+  const confirm = useInlineConfirm<string>();
+  const approvalKey = JSON.stringify([
+    pullRequestTarget(props.params),
+    props.pr.headSha,
+    props.pr.workflowApprovalsRequired,
+  ]);
+  const approving = confirm.armed === approvalKey;
   const definition = sourceControlClients.get(props.pr.provider);
   return (
     <Animated.View layout={PR_ROW_LAYOUT}>
@@ -162,31 +170,26 @@ export function PullRequestChecksRow(props: RowProps) {
             <PullRequestAgentRow {...props} task="feedback" title={gt`Fix failing checks`} />
           ) : null}
           {action.available("approve-workflows") ? (
-            <PullRequestCardRow
-              title={gt`Approve workflows`}
-              icon="checkmark"
-              detail={gt`${plural(
-                { count: props.pr.workflowApprovalsRequired ?? 0 },
-                {
-                  one: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
-                  other: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
-                },
-              )}`}
-              onPress={() =>
-                action.confirm(
-                  "approve-workflows",
-                  gt`Approve workflows`,
-                  gt`Allow this ${select(
-                    { term: changeRequestTermKind(definition.changeRequest) },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}'s workflows to run? Review the workflow changes first.`,
-                )
-              }
-            />
+            <View {...confirm.touchProps(approvalKey)}>
+              <PullRequestCardRow
+                title={approving ? gt`Confirm approval` : gt`Approve workflows`}
+                icon="checkmark"
+                detail={
+                  approving
+                    ? gt`Review the workflow changes first.`
+                    : gt`${plural(
+                        { count: props.pr.workflowApprovalsRequired ?? 0 },
+                        {
+                          one: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
+                          other: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
+                        },
+                      )}`
+                }
+                onPress={() => {
+                  if (confirm.press(approvalKey)) void action.perform("approve-workflows");
+                }}
+              />
+            </View>
           ) : null}
           {[...props.pr.checks]
             .sort((a, b) => CHECK_PRIORITY[a.status] - CHECK_PRIORITY[b.status])

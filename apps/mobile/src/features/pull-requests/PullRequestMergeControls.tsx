@@ -39,7 +39,8 @@ import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { PullRequestStackState } from "./usePullRequestStack";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
 import * as Haptics from "expo-haptics";
-import { useGT, useMessages, plural, select, part } from "gt-react-native";
+import { useInlineConfirm } from "../../lib/useInlineConfirm";
+import { useGT, useMessages, select, part } from "gt-react-native";
 
 export function PullRequestMergeControls(props: {
   readonly pr: PullRequestDetail;
@@ -181,14 +182,12 @@ export function PullRequestMergeControls(props: {
     pr.capabilities.stackAutoMerge === true;
   const canAutoMerge =
     !busy &&
+    !stateAction.busy &&
     (autoAction === "disable-auto-merge" ||
       (stack.stack ? stackAutoMerge && scope !== null && !scope.reason : canMergeSingle)) &&
     permissions.canWrite &&
     canPerformPullRequestAction(pr, autoAction);
-  const perform = async (
-    action: "merge" | "enable-auto-merge" | "disable-auto-merge",
-    shownHeadSha: string | undefined,
-  ) => {
+  const perform = async (action: "merge" | "enable-auto-merge" | "disable-auto-merge") => {
     if (
       pending.current ||
       (action !== "disable-auto-merge" && !method) ||
@@ -203,9 +202,7 @@ export function PullRequestMergeControls(props: {
         ...target.input,
         action,
         // A merge lands the head on screen and refuses one that moved; a stack pins its other layers.
-        ...(action !== "disable-auto-merge" && shownHeadSha
-          ? { expectedHeadSha: shownHeadSha }
-          : {}),
+        ...(action !== "disable-auto-merge" && pr.headSha ? { expectedHeadSha: pr.headSha } : {}),
         // A cancel needs no pinned heads, so it keeps the stack scope even while the stack refreshes.
         ...(stack.stack &&
         ((action === "enable-auto-merge" && stackAutoMerge) ||
@@ -265,99 +262,115 @@ export function PullRequestMergeControls(props: {
       );
     }
   };
-  const confirm = (action: "merge" | "enable-auto-merge" | "disable-auto-merge") => {
-    // The overview refreshes on focus, so the alert merges the head it was opened on.
-    const shownHeadSha = pr.headSha;
-    const title =
-      action === "merge"
-        ? scope && scope.layers.length > 1
-          ? gt`${plural({ count: scope.layers.length }, { one: part`Merge ${{ count: scope.layers.length }} stack layers?`, other: part`Merge ${{ count: scope.layers.length }} stack layers?` })}`
-          : gt`Merge ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}?`
+  const confirm = useInlineConfirm<string>();
+  const mergeScope = JSON.stringify([
+    target,
+    pr.headSha,
+    pr.baseBranch,
+    method,
+    stack.stack?.number,
+    stack.stack?.base,
+    scope?.heads,
+    Boolean(pr.mergeQueue),
+    canMerge && !status,
+    canAutoMerge,
+  ]);
+  const autoKey = autoAction + mergeScope;
+  const confirmingAuto = canAutoMerge && confirm.armed === autoKey;
+  const action = confirmingAuto ? autoAction : "merge";
+  const actionKey = action + mergeScope;
+  const confirming = confirm.armed === actionKey;
+  const confirmationLabel =
+    action === "merge"
+      ? gt`Confirm merge`
+      : action === "enable-auto-merge"
+        ? gt`Enable auto-merge?`
+        : pr.mergeQueue
+          ? gt`Remove from queue?`
+          : gt`Disable auto-merge?`;
+  const message = !confirming
+    ? null
+    : action === "merge" && scope
+      ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}. Layers above #${{ number: pr.number }} stay open.`
+      : action === "enable-auto-merge" && stackAutoMerge && scope
+        ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} once their requirements are met. This may happen immediately.`
         : action === "enable-auto-merge"
-          ? gt`Enable auto-merge?`
-          : pr.mergeQueue
-            ? gt`Remove from queue?`
-            : gt`Disable auto-merge?`;
-    const message =
-      action === "merge" && scope
-        ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}. Layers above #${{ number: pr.number }} stay open.`
-        : action === "enable-auto-merge" && stackAutoMerge && scope
-          ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} once their requirements are met. This may happen immediately.`
-          : action === "enable-auto-merge"
-            ? gt`Merge #${{ number: pr.number }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} when its requirements are met. This may happen immediately.`
-            : action === "disable-auto-merge"
-              ? gt`Stop the provider from automatically merging this ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}.`
-              : gt`Merge #${{ number: pr.number }} into ${{ branch: pr.baseBranch }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}.`;
-    Dialog.alert(title, message, [
-      {
-        text: gt`Cancel`,
-        style: "cancel",
-      },
-      {
-        text:
-          action === "merge"
-            ? label
-            : action === "enable-auto-merge"
-              ? gt`Enable auto-merge`
-              : cancelLabel,
-        onPress: () => void perform(action, shownHeadSha),
-      },
-    ]);
-  };
+          ? gt`Merge #${{ number: pr.number }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })} when its requirements are met. This may happen immediately.`
+          : action === "disable-auto-merge"
+            ? gt`Stop the provider from automatically merging this ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge request", cr: "change request", other: "pull request" })}.`
+            : gt`Merge #${{ number: pr.number }} into ${{ branch: pr.baseBranch }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}.`;
+  const buttonLabel =
+    busy || stateAction.busy
+      ? gt`Working…`
+      : !permissions.connected
+        ? gt`Reconnect to merge`
+        : confirming
+          ? confirmationLabel
+          : (status?.label ?? label);
   return (
     <View className="gap-2 border-t border-border-subtle p-3">
-      <SplitButton
-        label={
-          busy || stateAction.busy
-            ? gt`Working…`
-            : !permissions.connected
-              ? gt`Reconnect to merge`
-              : (status?.label ?? label)
-        }
-        accessibilityLabel={
-          status
-            ? status.label
-            : scope
-              ? pullRequestStackMergeLabel(label, scope.layers.length, pr.number, m)
-              : label
-        }
-        icon={status?.icon ?? PullRequestGlyph.merged}
-        disabled={status?.action ? stateAction.busy : !canMerge || status !== null}
-        loading={busy || stateAction.busy || (!status?.action && checkingStack)}
-        onPress={() =>
-          status?.action ? void stateAction.perform(status.action) : confirm("merge")
-        }
-        menuTitle={gt`Merge options`}
-        actions={
-          status?.final
-            ? []
-            : [
-                ...(pr.mergeQueue ? [] : methods).map((id) => ({
-                  id,
-                  title: m(MERGE_METHODS[id].title),
-                  state: id === method ? ("on" as const) : ("off" as const),
-                  attributes: { disabled: !canMerge && !canAutoMerge },
-                })),
-                ...(canAutoMerge
-                  ? [
-                      {
-                        id: autoAction,
-                        title: pr.autoMergeEnabled ? cancelLabel : gt`Enable auto-merge`,
-                      },
-                    ]
-                  : []),
-              ]
-        }
-        onPressAction={(id) => {
-          const selected = methods.find((method) => method === id);
-          if (selected) {
-            if (selected !== method) void Haptics.selectionAsync();
-            setSelectedMethod(selected);
-            void savePreferences({ pullRequestMergeMethod: selected });
-          } else if (id === autoAction && canAutoMerge) confirm(autoAction);
-        }}
-      />
-      {permissions.connected && !status && reason ? (
+      <View {...confirm.touchProps(actionKey)}>
+        <SplitButton
+          label={buttonLabel}
+          accessibilityLabel={
+            message
+              ? `${buttonLabel}\n${message}`
+              : scope && !status && !busy && permissions.connected
+                ? pullRequestStackMergeLabel(label, scope.layers.length, pr.number, m)
+                : buttonLabel
+          }
+          icon={confirming ? "checkmark" : (status?.icon ?? PullRequestGlyph.merged)}
+          disabled={
+            !confirmingAuto && (status?.action ? stateAction.busy : !canMerge || status !== null)
+          }
+          loading={
+            busy || stateAction.busy || (!confirmingAuto && !status?.action && checkingStack)
+          }
+          onPress={() => {
+            if (!confirmingAuto && status?.action) void stateAction.perform(status.action);
+            else if (confirm.press(actionKey)) void perform(action);
+          }}
+          onOpenMenu={() => confirm.disarm()}
+          menuTitle={gt`Merge options`}
+          actions={
+            status?.final
+              ? []
+              : [
+                  ...(pr.mergeQueue ? [] : methods).map((id) => ({
+                    id,
+                    title: m(MERGE_METHODS[id].title),
+                    state: id === method ? ("on" as const) : ("off" as const),
+                    attributes: { disabled: !canMerge && !canAutoMerge },
+                  })),
+                  ...(canAutoMerge
+                    ? [
+                        {
+                          id: autoAction,
+                          title: pr.autoMergeEnabled ? cancelLabel : gt`Enable auto-merge`,
+                        },
+                      ]
+                    : []),
+                ]
+          }
+          onPressAction={(id) => {
+            const selected = methods.find((method) => method === id);
+            if (selected) {
+              if (selected !== method) void Haptics.selectionAsync();
+              setSelectedMethod(selected);
+              void savePreferences({ pullRequestMergeMethod: selected });
+            } else if (id === autoAction && canAutoMerge) confirm.arm(autoKey);
+          }}
+        />
+      </View>
+      {message ? (
+        <Text
+          accessible={false}
+          importantForAccessibility="no"
+          className="px-1 text-xs text-foreground-muted"
+        >
+          {message}
+        </Text>
+      ) : permissions.connected && !status && reason ? (
         <Text className="px-1 text-xs text-foreground-muted">{reason}</Text>
       ) : null}
       {stack.error && stack.supportsStackActions ? (

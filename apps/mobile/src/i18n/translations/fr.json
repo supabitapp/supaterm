@@ -8247,8 +8247,6 @@
   "b0c86e4e8675d6f6": "Rédigez un retour sur cette ligne…",
   "66673ba251a6b2e3": "Supprimer le brouillon",
   "f0bfc2f4382b2a6c": "Supprimer ce brouillon ?",
-  "06e55e9e27679d55": "Vos autres commentaires de revue seront conservés.",
-  "dda0b75fc5854fda": "Supprimer",
   "f286c9e7cc8566bc": "Les commentaires enregistrés restent privés jusqu’à l’envoi de votre revue.",
   "6abedddab8d0c2ae": "La branche a changé. Revenez au diff actuel et sélectionnez à nouveau la ligne.",
   "52e32ff8e57a6026": "Reconnectez-vous pour modifier les libellés.",
@@ -8355,29 +8353,7 @@
     " a changé. Actualisez avant de fusionner."
   ],
   "ae986f9761174092": "Impossible de terminer l’action de fusion",
-  "7ee6245234479da9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Fusionner ", ["count"], " couche de la pile ?"],
-        "other": ["Fusionner ", ["count"], " couches de la pile ?"]
-      }
-    ]
-  ],
-  "4d9d14fdf6313400": [
-    "Fusionner la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " ?"
-  ],
+  "18bd73747fce5ed3": "Confirmer la fusion",
   "bea462493b01cdc4": "Activer la fusion automatique ?",
   "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
   "9fa1f2b28f48c18f": "Désactiver la fusion automatique ?",
@@ -8714,7 +8690,9 @@
   ],
   "e6b6d7c2d3ae4edf": ["Vérifications, ", ["summary"]],
   "c61f219027f06384": "Corriger les vérifications en échec",
+  "9598dc497c8111b2": "Confirmer l’approbation",
   "abe99a26b344810d": "Approuver les workflows",
+  "8753fbb7c8234db2": "Vérifiez d’abord les modifications des workflows.",
   "b0476c8482e006fa": [
     [
       "count",
@@ -8724,19 +8702,6 @@
         "other": [["count"], " en attente d’approbation"]
       }
     ]
-  ],
-  "8b0e2886155800bd": [
-    "Autoriser l’exécution des workflows de cette ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " ? Vérifiez d’abord les modifications des workflows."
   ],
   "45694dc925ebd69f": "Ouvrir les vérifications chez le fournisseur",
   "d1bc613329880d96": ["Branche, ", ["summary"]],

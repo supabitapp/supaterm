@@ -8162,8 +8162,6 @@
   "b0c86e4e8675d6f6": "Skriv feedback på den här raden…",
   "66673ba251a6b2e3": "Ta bort utkast",
   "f0bfc2f4382b2a6c": "Ta bort det här utkastet?",
-  "06e55e9e27679d55": "Dina andra granskningskommentarer behålls.",
-  "dda0b75fc5854fda": "Ta bort",
   "f286c9e7cc8566bc": "Sparade kommentarer är privata tills du skickar din granskning.",
   "6abedddab8d0c2ae": "Grenen har ändrats. Gå tillbaka till den aktuella diffen och välj raden igen.",
   "52e32ff8e57a6026": "Återanslut för att ändra etiketter.",
@@ -8269,29 +8267,7 @@
     " har ändrats. Uppdatera innan du mergar."
   ],
   "ae986f9761174092": "Kunde inte slutföra merge-åtgärden",
-  "7ee6245234479da9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Merga ", ["count"], " stacklager?"],
-        "other": ["Merga ", ["count"], " stacklager?"]
-      }
-    ]
-  ],
-  "4d9d14fdf6313400": [
-    "Merga ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    "?"
-  ],
+  "18bd73747fce5ed3": "Bekräfta sammanslagning",
   "bea462493b01cdc4": "Aktivera automatisk merge?",
   "a8edc9a3b31cf829": "Ta bort från kön?",
   "9fa1f2b28f48c18f": "Inaktivera automatisk merge?",
@@ -8630,7 +8606,9 @@
   ],
   "e6b6d7c2d3ae4edf": ["Kontroller, ", ["summary"]],
   "c61f219027f06384": "Åtgärda misslyckade kontroller",
+  "9598dc497c8111b2": "Bekräfta godkännande",
   "abe99a26b344810d": "Godkänn arbetsflöden",
+  "8753fbb7c8234db2": "Granska ändringarna i arbetsflödena först.",
   "b0476c8482e006fa": [
     [
       "count",
@@ -8640,19 +8618,6 @@
         "other": [["count"], " väntar på godkännande"]
       }
     ]
-  ],
-  "8b0e2886155800bd": [
-    "Tillåta att arbetsflödena för den här ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    " körs? Granska ändringarna i arbetsflödena först."
   ],
   "45694dc925ebd69f": "Öppna kontroller hos leverantören",
   "d1bc613329880d96": ["Gren, ", ["summary"]],

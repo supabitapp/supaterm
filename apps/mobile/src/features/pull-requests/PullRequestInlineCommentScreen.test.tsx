@@ -55,7 +55,7 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: mocks.goBack, isFocused: mocks.isFocused }),
   useFocusEffect: () => {},
 }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
+vi.mock("expo-haptics", () => ({}));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   AppTextInput: (props: { onChangeText: (text: string) => void }) => {

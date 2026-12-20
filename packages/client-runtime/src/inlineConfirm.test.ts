@@ -45,6 +45,15 @@ describe("createInlineConfirm", () => {
     expect(confirm.press("remove", 1_300)).toBe(true);
   });
 
+  it("requires a deliberate button press even after picking the same menu action twice", () => {
+    const { confirm, timers } = track();
+    confirm.arm("remove", 0);
+    confirm.arm("remove", 1_000);
+    expect(timers.size).toBe(1);
+    expect(confirm.press("remove", 1_100)).toBe(false);
+    expect(confirm.press("remove", 1_000 + INLINE_CONFIRM_GUARD_MS)).toBe(true);
+  });
+
   it("moves the arming to another key instead of confirming it", () => {
     const { changes, confirm } = track();
     confirm.press("remove", 0);
