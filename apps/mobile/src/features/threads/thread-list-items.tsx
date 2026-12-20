@@ -2344,7 +2344,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
           <Text
             className={cn(
-              "font-mono text-sm tabular-nums",
+              "tabular-nums",
+              pendingSync || showsConnection ? "text-xs" : "font-mono text-sm",
               selected
                 ? selectedThreadRowColors.mutedForegroundClassName
                 : rowAppearance.tertiaryForegroundClassName,
