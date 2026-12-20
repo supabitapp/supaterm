@@ -1,6 +1,5 @@
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
-  HttpQuotaResponse,
   UsageLimitSourceError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
@@ -21,11 +20,9 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import * as HttpClientError from "effect/http/HttpClientError";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient } from "effect/http";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
@@ -33,33 +30,7 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
-
-const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
-const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
-  response: HttpClientResponse.HttpClientResponse,
-) {
-  let bytes = 0;
-  const text = yield* response.stream.pipe(
-    Stream.mapEffect((chunk) => {
-      bytes += chunk.byteLength;
-      return bytes > 1024 * 1024
-        ? Effect.fail(
-            new HttpClientError.DecodeError({
-              request: response.request,
-              response,
-              description: "HTTP quota response exceeds 1 MiB.",
-            }),
-          )
-        : Effect.succeed(chunk);
-    }),
-    Stream.decodeText(),
-    Stream.runFold(
-      () => "",
-      (text, chunk) => text + chunk,
-    ),
-  );
-  return yield* decodeHttpQuotaJson(text);
-});
+import { makeQuotaDiscovery, readHttpQuota } from "./httpQuota.ts";
 
 export class UsageLimitSources extends Context.Service<
   UsageLimitSources,
@@ -174,6 +145,7 @@ export const make = Effect.gen(function* () {
     const resolved = yield* resolveSettingsSecrets(secrets, UsageLimitSourceConfig, config);
     return settingsSecretLiteral(resolved.managementKey);
   });
+  const discovery = yield* makeQuotaDiscovery;
   const stateRef = yield* Ref.make<ReadonlyArray<UsageLimitSourceSnapshot>>([]);
   const changes = yield* Effect.acquireRelease(
     PubSub.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>(),
@@ -213,22 +185,7 @@ export const make = Effect.gen(function* () {
       if (typeof config.managementKey !== "string" && !managementKey) {
         return { ...base, accounts: [], error: "Could not resolve the quota source token." };
       }
-      const request = HttpClientRequest.get(url).pipe(
-        HttpClientRequest.setHeader("Accept", "application/json"),
-      );
-      const result = yield* http
-        .execute(
-          managementKey
-            ? request.pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${managementKey}`))
-            : request,
-        )
-        .pipe(
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap(decodeHttpQuotaResponse),
-          Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-          Effect.timeout("10 seconds"),
-          Effect.result,
-        );
+      const result = yield* readHttpQuota(http, url, managementKey);
       return result._tag === "Success"
         ? { ...base, accounts: [], quotaAccounts: result.success.accounts }
         : { ...base, accounts: [], error: "Could not read the HTTP quota source." };
@@ -262,23 +219,28 @@ export const make = Effect.gen(function* () {
 
   const refreshLock = yield* Semaphore.make(1);
   const refreshSources = Effect.fn("UsageLimitSources.refresh")(
-    function* (automatic: boolean, endpoint?: string) {
+    function* (mode: "manual" | "scheduled" | "discovery", endpoint?: string) {
       const settings = yield* settingsService.getSettings.pipe(
         Effect.orElseSucceed((): ServerSettings | null => null),
       );
       const previous = yield* Ref.get(stateRef);
       const targets = endpoint === undefined ? undefined : endpointHubs(endpoint, previous);
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      if (mode === "discovery") {
+        if (!settings) return;
+        const manual = previous.filter((s) => settings.usageLimitSources[s.id]?.enabled);
+        return yield* publish([...manual, ...(yield* discovery.read(settings, now, true))]);
+      }
       const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
         ([id, config]) =>
           config.enabled &&
           (!targets || (config.kind === "cliproxy" && targets.some((hub) => hub.id === id))),
       );
-      const now = DateTime.toEpochMillis(yield* DateTime.now);
       const snapshots = yield* Effect.forEach(
         entries,
         ([id, config]) => {
           const last =
-            automatic && config.kind === "cliproxy"
+            mode === "scheduled" && config.kind === "cliproxy"
               ? previous.find((source) => source.id === id)
               : undefined;
           return last && now - Date.parse(last.checkedAt) < HUB_AUTOMATIC_READ_INTERVAL_MS
@@ -291,14 +253,14 @@ export const make = Effect.gen(function* () {
         ? previous.map(
             (source) => snapshots.find((snapshot) => snapshot.id === source.id) ?? source,
           )
-        : snapshots;
+        : [...snapshots, ...(settings ? yield* discovery.read(settings, now) : [])];
       yield* publish(keepLastGoodReadings(previous, next));
     },
     refreshLock.withPermits(1),
     Effect.ignoreCause({ log: true }),
   );
-  const refresh = refreshSources(false);
-  const automaticRefresh = refreshSources(true);
+  const refresh = refreshSources("manual");
+  const automaticRefresh = refreshSources("scheduled");
 
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
     input: UsageLimitSourceConsumeResetCreditInput,
@@ -390,13 +352,17 @@ export const make = Effect.gen(function* () {
     ),
   ).pipe(Effect.forkScoped);
 
+  yield* discovery.changes.pipe(
+    Stream.runForEach(() => refreshSources("discovery")),
+    Effect.forkScoped,
+  );
   yield* refresh.pipe(Effect.forkScoped);
 
   return {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
-    refreshHubs: (endpoint) => refreshSources(false, endpoint),
+    refreshHubs: (endpoint) => refreshSources("manual", endpoint),
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {

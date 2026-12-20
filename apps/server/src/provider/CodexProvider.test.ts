@@ -17,6 +17,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   applyPreferredCodexDefaultModel,
   checkCodexProviderStatus,
+  codexQuotaEnvKey,
   codexRoutesSpendNativeQuota,
   codexSupportedRuntimeModes,
   makeCodexSkillsProbe,
@@ -24,6 +25,28 @@ import {
 } from "./CodexProvider.ts";
 
 const defaultCodexSettings = Schema.decodeSync(CodexSettings)({});
+
+it("only discovers a bearer key for a route selected and defined in user config", () => {
+  const config = {
+    model_provider: "pool",
+    model_providers: { pool: { base_url: "https://pool.test/v1", env_key: "POOL_KEY" } },
+  };
+  const user = { name: { type: "user", file: "/home/config.toml" }, version: "1" } as const;
+  const project = {
+    name: { type: "project", dotCodexFolder: "/project/.codex" },
+    version: "1",
+  } as const;
+  const origins = {
+    model_provider: user,
+    "model_providers.pool.base_url": user,
+    "model_providers.pool.env_key": user,
+  };
+  assert.strictEqual(codexQuotaEnvKey({ config, origins }), "POOL_KEY");
+  for (const key of Object.keys(origins)) {
+    assert.isUndefined(codexQuotaEnvKey({ config, origins: { ...origins, [key]: project } }));
+  }
+  assert.isUndefined(codexQuotaEnvKey({ config, origins: {} }));
+});
 
 function makeFakeCodexAppServers() {
   const helpers: Array<{

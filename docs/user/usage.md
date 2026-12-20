@@ -76,7 +76,11 @@ In **Settings → Providers**, select the environment that can reach your hub. U
 
 ## Connect an HTTP quota source
 
-In **Settings → Providers → Usage providers**, select **Add HTTP source**. Enter a URL and, if required, a bearer token. The server sends a GET request to that URL and expects a JSON response like this one.
+If you allow usage access for Codex or Claude Code, Supaterm checks for `/v1/quota` on your custom API server. It uses the same bearer token as the provider and links the returned accounts to that provider's threads. You don't need to add the source or save a second token.
+
+This works with an HTTPS base URL ending in `/` or `/v1`, or HTTP on loopback. For Codex, set the active provider, its `base_url` and its `env_key` in your user configuration. For Claude Code, set `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` together in user settings or the provider environment. Revoking usage access stops automatic checks. A manually configured source at the same URL takes precedence, even when disabled.
+
+For other endpoints, in **Settings → Providers → Usage providers**, select **Add HTTP source**. Enter a URL and, if required, a bearer token. The server sends a GET request to that URL and expects a JSON response like this one.
 
 ```json
 {

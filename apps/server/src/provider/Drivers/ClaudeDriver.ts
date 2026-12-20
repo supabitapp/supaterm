@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
@@ -71,6 +72,7 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { readClaudeUserSettings } from "./ClaudeSkills.ts";
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
@@ -537,6 +539,20 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       enabled,
       snapshot,
+      httpQuotaToken: (endpoint) =>
+        readClaudeUserSettings(effectiveConfig, undefined, processEnv).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+          Effect.map((settings) => {
+            const env = settings?.env;
+            const configured =
+              env && typeof env === "object" && "ANTHROPIC_BASE_URL" in env ? env : processEnv;
+            const base = configured.ANTHROPIC_BASE_URL;
+            const token = "ANTHROPIC_AUTH_TOKEN" in configured && configured.ANTHROPIC_AUTH_TOKEN;
+            if (typeof base !== "string" || typeof token !== "string" || !token) return undefined;
+            return base.replace(/\/+$/, "") === endpoint ? Redacted.make(token) : undefined;
+          }),
+        ),
       invalidateCaches: capabilitiesProbeCache.invalidate,
       workspaceRescans: Stream.fromQueue(workspaceRescans),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.

@@ -27,15 +27,18 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as UsageLimitSources from "./UsageLimitSources.ts";
+import { makeQuotaDiscovery } from "./httpQuota.ts";
 
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
 
@@ -59,6 +62,7 @@ const layerUsageTestEnv = (
 ) =>
   Layer.mergeAll(
     layerBackgroundPolicy,
+    ProviderInstanceRegistry.layerEmpty,
     secretResolver,
     Layer.succeed(HttpClient.HttpClient, httpClient),
     NodeCrypto.layer,
@@ -136,6 +140,110 @@ it.effect("keeps malformed source URLs encodable for config subscribers", () =>
       ),
     ),
   ),
+);
+
+it.effect(
+  "discovers only allowed custom endpoints, binds their accounts and backs off unsupported routes",
+  () => {
+    const instanceId = ProviderInstanceId.make("team");
+    const driver = ProviderDriverKind.make("codex");
+    let endpoint = "https://team.test/v1";
+    const requests: string[] = [];
+    const client = HttpClient.make((request) => {
+      requests.push(request.url);
+      expect(request.headers.authorization).toBe("Bearer fixture");
+      const response = request.url.includes("unsupported")
+        ? new Response(null, { status: 404 })
+        : Response.json({
+            version: 1,
+            accounts: [
+              {
+                id: "a",
+                label: "Pool",
+                providerInstanceId: "other",
+                windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 42 }],
+              },
+            ],
+          });
+      return Effect.succeed(HttpClientResponse.fromWeb(request, response));
+    });
+    return Effect.gen(function* () {
+      const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+      const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings;
+      const provider = Effect.sync((): ServerProvider => ({
+        instanceId,
+        driver,
+        enabled: true,
+        installed: true,
+        version: "1",
+        status: "ready",
+        checkedAt: "2026-01-01T00:00:00Z",
+        auth: { status: "authenticated", endpoint },
+        models: [],
+        slashCommands: [],
+        skills: [],
+      }));
+      const discovery = yield* makeQuotaDiscovery.pipe(
+        Effect.provideService(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+          ...registry,
+          listInstances: Effect.succeed([
+            {
+              instanceId,
+              enabled: true,
+              driverKind: driver,
+              displayName: undefined,
+              continuationIdentity: { driverKind: driver, continuationKey: instanceId },
+              httpQuotaToken: () => Effect.succeed(Redacted.make("fixture")),
+              snapshot: {
+                getSnapshot: provider,
+                refresh: provider,
+                streamChanges: Stream.empty,
+                resolveMaintenance: () => Effect.die("unexpected maintenance"),
+                applyUsageLimits: () => Effect.void,
+              },
+              get textGeneration(): never {
+                throw new Error("unexpected text generation");
+              },
+              get orchestrationAdapter(): never {
+                throw new Error("unexpected session");
+              },
+            },
+          ]),
+        }),
+      );
+      const allowed = {
+        ...settings,
+        providerInstances: { [instanceId]: { driver, usageAccess: "allowed" as const } },
+      };
+      expect(yield* discovery.read(settings, 0)).toEqual([]);
+      expect(
+        yield* discovery.read(
+          {
+            ...allowed,
+            usageLimitSources: {
+              [UsageLimitSourceId.make("manual")]: {
+                kind: "http",
+                enabled: false,
+                url: endpoint + "/quota",
+                managementKey: "",
+              },
+            },
+          },
+          0,
+        ),
+      ).toEqual([]);
+      expect(requests).toEqual([]);
+      const sources = yield* discovery.read(allowed, 0);
+      expect(sources[0]?.quotaAccounts?.[0]?.providerInstanceId).toBe(instanceId);
+      expect(yield* discovery.read(allowed, 1, true)).toEqual(sources);
+      endpoint = "http://remote.test";
+      expect(yield* discovery.read(allowed, 2)).toEqual([]);
+      endpoint = "https://unsupported.test";
+      expect(yield* discovery.read(allowed, 3)).toEqual([]);
+      expect(yield* discovery.read(allowed, 90_000)).toEqual([]);
+      expect(requests).toEqual(["https://team.test/v1/quota", "https://unsupported.test/v1/quota"]);
+    }).pipe(Effect.provide(layerUsageTestEnv({}, client)));
+  },
 );
 
 it.effect("publishes validated HTTP quotas as display-only accounts", () => {

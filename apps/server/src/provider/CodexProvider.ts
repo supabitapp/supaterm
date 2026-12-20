@@ -83,7 +83,11 @@ const CodexRoutingConfig = Schema.Struct({
   model_providers: Schema.optionalKey(
     Schema.Record(
       Schema.String,
-      Schema.Struct({ base_url: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
+      Schema.Struct({
+        base_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
+        env_key: Schema.optionalKey(Schema.NullOr(Schema.String)),
+        requires_openai_auth: Schema.optionalKey(Schema.Boolean),
+      }),
     ),
   ),
 });
@@ -109,6 +113,30 @@ function codexRouteBaseUrl(config: unknown): string | null | undefined {
   if (providerId === "openai") return routing.openai_base_url || null;
   const provider = routing.model_providers?.[providerId];
   return provider ? (provider.base_url ?? null) : undefined;
+}
+
+export function codexQuotaEnvKey({ config, origins }: CodexSchema.V2ConfigReadResponse) {
+  const id = config.model_provider;
+  if (!id || id === "openai") return undefined;
+  const routing = decodeCodexRoutingConfig(config);
+  if (Option.isNone(routing)) return undefined;
+  const route = routing.value.model_providers?.[id];
+  const url = URL.parse(route?.base_url ?? "");
+  if (!url || url.username || url.password || url.search || url.hash || route?.requires_openai_auth)
+    return undefined;
+  const prefix = `model_providers.${id}`;
+  const selected = origins.model_provider?.name;
+  const origin = origins[`${prefix}.base_url`]?.name;
+  const keyOrigin = origins[`${prefix}.env_key`]?.name;
+  if (
+    origin?.type !== "user" ||
+    keyOrigin?.type !== "user" ||
+    origin.file !== keyOrigin.file ||
+    selected?.type !== "user" ||
+    selected.file !== origin.file
+  )
+    return undefined;
+  return route?.env_key ?? undefined;
 }
 
 function routesToNativeOpenai(config: unknown): boolean {
@@ -161,6 +189,7 @@ const CODEX_PRESENTATION = {
 export interface CodexAppServerProviderSnapshot {
   readonly account: CodexSchema.V2GetAccountResponse;
   readonly endpoint?: string | undefined;
+  readonly quotaEnvKey?: string | undefined;
   readonly nativeUsage?: boolean;
   readonly rateLimits?: CodexRateLimitsProbe;
   readonly version: string | undefined;
@@ -839,6 +868,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
           return readUsage.pipe(
             Effect.map((rateLimits) => ({
               config: config?.config,
+              quotaEnvKey: config && codexQuotaEnvKey(config),
               nativeUsage,
               rateLimits,
             })),
@@ -857,12 +887,14 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
     ],
     { concurrency: "unbounded" },
   );
-  const [skillsResponse, models, { config, nativeUsage, rateLimits }, requirements] = discovery;
+  const [skillsResponse, models, { config, quotaEnvKey, nativeUsage, rateLimits }, requirements] =
+    discovery;
 
   const cyberAccess = Option.getOrUndefined(decodeCodexCyberAccessConfig(config));
   return {
     account: accountResponse,
     endpoint: config ? codexCustomEndpoint(config) : undefined,
+    quotaEnvKey,
     nativeUsage,
     ...(rateLimits ? { rateLimits } : {}),
     version,
@@ -877,6 +909,8 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
     supportedRuntimeModes: codexSupportedRuntimeModes(requirements),
   } satisfies CodexAppServerProviderSnapshot;
 });
+
+export { probeCodexAppServerProvider };
 
 // Old CLIs can exit before initialize reports the version needed for compatibility advice.
 export const probeCodexCliVersion = Effect.fn("probeCodexCliVersion")(
