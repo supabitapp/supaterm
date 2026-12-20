@@ -165,6 +165,7 @@ import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as Observability from "./observability/Observability.ts";
 import * as HeapSnapshot from "./observability/HeapSnapshot.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
+import { trackUptime } from "./environment/alwaysOn.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as RelayAccess from "./relay/RelayAccess.ts";
@@ -574,17 +575,25 @@ const layerServerEnvironment = Layer.effect(
   Effect.gen(function* () {
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const relay = yield* RelayAccess.RelayAccess;
+    const alwaysOn = yield* trackUptime();
     return ServerEnvironment.ServerEnvironment.of({
       ...environment,
-      getDescriptor: Effect.zipWith(
-        environment.getDescriptor,
-        relay.advertisement,
-        (descriptor, advertised) => ({ ...descriptor, ...advertised }),
-      ),
+      getDescriptor: Effect.gen(function* () {
+        const [descriptor, advertised, availability] = yield* Effect.all(
+          [environment.getDescriptor, relay.advertisement, alwaysOn],
+          { concurrency: "unbounded" },
+        );
+        return {
+          ...descriptor,
+          ...advertised,
+          ...(availability === undefined ? {} : { alwaysOn: availability }),
+        };
+      }),
     });
   }),
 ).pipe(
   Layer.provideMerge(ServerEnvironment.layer.pipe(Layer.provide(layerServerSettings))),
+  Layer.provide(ServerSecretStore.layer),
   Layer.provideMerge(layerRelayAccess),
 );
 

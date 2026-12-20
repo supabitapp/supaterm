@@ -77,8 +77,32 @@ const READY = {
 const reconnecting = environment("reconnecting");
 const failing = environment("reconnecting", "Could not reach the environment.");
 
+const laptop = {
+  ...reconnecting,
+  environmentId: EnvironmentId.make("laptop"),
+  isExpectedOffline: true,
+};
+
 describe("mobile workspace projection", () => {
   it.each([
+    {
+      name: "settles without a sleeping laptop while another machine is connected",
+      input: { ...READY, environments: [laptop, environment("connected")] },
+      phase: { type: "connected", shell: "none" },
+      connectionState: "connected",
+      catalogPending: false,
+      awaitingProjects: false,
+      shellsSettled: true,
+    },
+    {
+      name: "keeps waiting for the laptop if the only other machine is blocked",
+      input: { ...READY, environments: [laptop, environment("unsupported", "Update the app.")] },
+      phase: { type: "connecting", environments: [laptop], shell: "none" },
+      connectionState: "reconnecting",
+      catalogPending: true,
+      awaitingProjects: false,
+      shellsSettled: false,
+    },
     {
       name: "waits for the saved environments before reading anything else",
       input: { ...READY, isReady: false, environments: [] },

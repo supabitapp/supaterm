@@ -8,6 +8,7 @@ import { isEnvironmentConnected } from "../connection/presentation.ts";
 import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
+  leftOutEnvironmentIds,
   OFFLINE_ENVIRONMENT_GRACE_MS,
   withoutOfflineEnvironmentThreads,
 } from "./presentation.ts";
@@ -70,6 +71,33 @@ function harness(registryOptions?: Parameters<typeof AtomRegistry.make>[0]) {
 }
 
 describe("environment summary subscriptions", () => {
+  it("stops waiting for a sleeping peer as soon as its cached configuration arrives", () => {
+    const h = harness();
+    const leftOut = () => leftOutEnvironmentIds(h.registry.get(h.environmentsAtom));
+    try {
+      h.registry.set(
+        h.state,
+        AsyncResult.success({ ...AVAILABLE_CONNECTION_STATE, phase: "connecting" }),
+      );
+      expect(leftOut()).toEqual(new Set());
+      const laptop = { ...config(), environment: { ...config().environment, alwaysOn: false } };
+      h.registry.set(h.configs(FIRST), laptop);
+      expect(leftOut()).toEqual(new Set([FIRST]));
+      expect(leftOutEnvironmentIds(h.registry.get(h.environmentsAtom), new Set([SECOND]))).toEqual(
+        new Set(),
+      );
+      h.registry.set(h.configs(SECOND), laptop);
+      expect(leftOut()).toEqual(new Set());
+      h.registry.set(
+        h.state,
+        AsyncResult.success({ ...AVAILABLE_CONNECTION_STATE, phase: "connected" }),
+      );
+      expect(leftOut()).toEqual(new Set());
+    } finally {
+      h.registry.dispose();
+    }
+  });
+
   it("updates thread connection selectors only when their own environment connects or disconnects", () => {
     const h = harness();
     const states = Atom.family((_id: EnvironmentId) =>

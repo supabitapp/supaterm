@@ -1,4 +1,14 @@
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+
+import { forkParked } from "../serverActivation.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+
+const UPTIME_HISTORY_SECRET = "environment-uptime";
 
 const SLOT_MILLIS = 5 * 60_000;
 const SLOTS_PER_DAY = 288;
@@ -46,3 +56,43 @@ export function classifyAlwaysOn(history: UptimeHistory, nowMillis: number): boo
   }
   return on >= 2 ? true : off >= 2 ? false : undefined;
 }
+
+const HistoryJson = Schema.fromJsonString(UptimeHistory);
+const decodeHistory = Schema.decodeUnknownOption(HistoryJson);
+const encodeHistory = Schema.encodeSync(HistoryJson);
+
+const readHistory = (secrets: ServerSecretStore.ServerSecretStore["Service"]) =>
+  secrets
+    .get(UPTIME_HISTORY_SECRET)
+    .pipe(Effect.map(Option.flatMap((bytes) => decodeHistory(new TextDecoder().decode(bytes)))));
+
+export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
+  const secrets = yield* ServerSecretStore.ServerSecretStore;
+  const initial = yield* readHistory(secrets).pipe(
+    Effect.orElseSucceed(Option.none),
+    Effect.forkScoped,
+  );
+  let latest: UptimeHistory | undefined;
+  const sample = Effect.fn("alwaysOn.saveUptime")(
+    function* () {
+      const history = Option.getOrNull(yield* readHistory(secrets));
+      const next = recordUptime(history, yield* Clock.currentTimeMillis);
+      latest = next;
+      if (next === history) return;
+      yield* secrets.set(UPTIME_HISTORY_SECRET, new TextEncoder().encode(encodeHistory(next)));
+    },
+    Effect.ignoreCause({ log: true }),
+  );
+  yield* forkParked(sample().pipe(Effect.repeat(Schedule.spaced(SLOT_MILLIS))));
+  return Effect.gen(function* () {
+    const history =
+      latest ??
+      (yield* Fiber.join(initial).pipe(
+        Effect.timeoutOption("1 second"),
+        Effect.map(Option.flatten),
+        Effect.map(Option.getOrUndefined),
+      ));
+    if (history === undefined) return undefined;
+    return classifyAlwaysOn(history, yield* Clock.currentTimeMillis);
+  });
+});

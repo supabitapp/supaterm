@@ -145,6 +145,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Supaterm's own sidebar list model. It has no client-runtime `threadList`, `threadListV2`, `threadOrder` or `workspace` state modules.
 - revisit: never
 
+### machine-availability
+
+- reason: Port uptime classification and selection fixes to the local server sampler. Supaterm supports direct and SSH connections independent of the relay. Keep busy machines and machines with missing readings as fallbacks (#278), and prefer uptime within each capacity tier.
+- revisit: Supaterm adds a reachability check that covers every connection mode.
+
 ### markdown-pipeline
 
 - reason: Supaterm renders Markdown with remark and rehype. Upstream's Words renderer (`wordsHast`, `ChunkedMarkdown`) fixes have no target unless the bug reproduces on the fork pipeline. Find text for rendered Markdown lives in `FileMarkdownPreview.logic.ts`.

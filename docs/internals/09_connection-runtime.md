@@ -78,6 +78,12 @@ without extending the credential's lifetime.
   authoritative snapshot is younger than six hours
   ([`shell.ts`](../../packages/client-runtime/src/state/shell.ts)).
 
+## Machines that are often offline
+
+The server measures uptime locally because relay availability says little about direct or SSH access. Clients read the optional `alwaysOn` flag from cached server configuration, so it remains available while a machine sleeps. Only an explicit `false` lowers priority. Keep busy machines and those with missing resource readings as fallbacks.
+
+A workspace may stop waiting for a sleeping machine only when another eligible machine is connected or trying to connect. Keep retries, cached rows, explicitly opened threads and blocked connection errors independent of that decision.
+
 ## Subscriptions, caching, and mutations
 
 - [Thread detail](../../packages/client-runtime/src/state/threads.ts) separates subscription

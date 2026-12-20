@@ -34,6 +34,26 @@ describe("load balancing shared project machines", () => {
     expect(chooseLoadBalancedEnvironment(candidates.slice(0, 2), now)).toBe("idle");
   });
 
+  it("prefers machines that stay online within each capacity tier", () => {
+    const laptop = { environmentId: "laptop", resources, weight: 100, alwaysOn: false };
+    const server = { environmentId: "server", resources, weight: 1 };
+    const busy = { ...resources, cpuUtilization: 1 };
+    for (const snapshot of [resources, busy, null]) {
+      const portable = { ...laptop, resources: snapshot };
+      const other = { ...server, resources: snapshot };
+      expect(chooseLoadBalancedEnvironment([portable, other], now)).toBe("server");
+      expect(chooseLoadBalancedEnvironment([{ ...other, alwaysOn: true }, portable], now)).toBe(
+        "server",
+      );
+      expect(chooseLoadBalancedEnvironment([portable, { ...other, weight: 0 }], now)).toBe(
+        "laptop",
+      );
+    }
+    expect(chooseLoadBalancedEnvironment([laptop, { ...server, resources: busy }], now)).toBe(
+      "laptop",
+    );
+  });
+
   it("rejects excluded machines and invalid preferences", () => {
     expect(
       chooseLoadBalancedEnvironment(
