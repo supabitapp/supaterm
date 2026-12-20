@@ -31,11 +31,6 @@ export interface McpServerNote {
   readonly tone: McpServerNoteTone;
 }
 
-export interface GroupedMcpServers {
-  readonly group: McpServerGroup;
-  readonly servers: ReadonlyArray<McpGatewayServer>;
-}
-
 /** Own entries only: a name such as `constructor` would otherwise read `Object.prototype`. */
 export function configOf(
   configs: Readonly<Record<string, McpServerConfig>>,
@@ -67,10 +62,6 @@ export function classifyMcpServerGroup(server: McpGatewayServer): McpServerGroup
   return server.signIn === "signed-out" && unavailable === undefined ? "needs-sign-in" : "other";
 }
 
-/**
- * Short row status when the group heading alone doesn't explain the server's state.
- * Active signed-in and needs-sign-in rows return null so the address can use the full width.
- */
 export function mcpServerNote(
   server: McpGatewayServer,
   config: McpServerConfig | undefined,
@@ -129,34 +120,14 @@ function serverSortRank(server: McpGatewayServer): number {
   }
 }
 
-export function groupMcpServers(servers: ReadonlyArray<McpGatewayServer>): {
-  readonly groups: ReadonlyArray<GroupedMcpServers>;
-  readonly showGroupHeaders: boolean;
-} {
-  const buckets = new Map<McpServerGroup, Array<McpGatewayServer>>();
-  for (const server of servers) {
-    const group = classifyMcpServerGroup(server);
-    const list = buckets.get(group);
-    if (list) list.push(server);
-    else buckets.set(group, [server]);
-  }
-
-  const groups: Array<GroupedMcpServers> = [];
-  for (const group of MCP_SERVER_GROUPS) {
-    const list = buckets.get(group);
-    if (!list || list.length === 0) continue;
-    groups.push({
-      group,
-      servers: list.toSorted(
-        (left, right) =>
-          serverSortRank(left) - serverSortRank(right) || left.name.localeCompare(right.name),
-      ),
-    });
-  }
-
-  const showGroupHeaders =
-    groups.length > 1 || (groups.length === 1 && groups[0]!.group !== "other");
-  return { groups, showGroupHeaders };
+export function sortMcpServers(servers: ReadonlyArray<McpGatewayServer>) {
+  return servers.toSorted(
+    (left, right) =>
+      MCP_SERVER_GROUPS.indexOf(classifyMcpServerGroup(left)) -
+        MCP_SERVER_GROUPS.indexOf(classifyMcpServerGroup(right)) ||
+      serverSortRank(left) - serverSortRank(right) ||
+      left.name.localeCompare(right.name),
+  );
 }
 
 /** Which OAuth-backed servers are affected while the Labs MCP gateway switch is off. */

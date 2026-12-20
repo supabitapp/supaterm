@@ -69,7 +69,7 @@ import {
   formatAgentSourcesCompact,
   formatAgentSourcesDetail,
   gatewayOffImpact,
-  groupMcpServers,
+  sortMcpServers,
   isAgentMcpServerInSupaterm,
   mcpServerNote,
   projectMcpServerConfigs,
@@ -511,7 +511,7 @@ function McpServerRows({
   }
 
   const offImpact = gatewayOffImpact(query.data.enabled, query.data.servers);
-  const { groups } = groupMcpServers(query.data.servers);
+  const servers = sortMcpServers(query.data.servers);
   return section(
     <>
       {offImpact !== null ? (
@@ -519,26 +519,24 @@ function McpServerRows({
       ) : null}
       {notice}
       <div className="@container/servers divide-y divide-border/50">
-        {groups.flatMap(({ servers }) =>
-          servers.map((server) => (
-            <McpGatewayServerRow
-              key={`server:${server.name}`}
-              environmentId={environmentId}
-              project={project}
-              server={server}
-              config={configOf(configs, server.name)}
-              canManage={canManage}
-              canEdit={canEdit}
-              isRefreshing={query.isPending}
-              lockedReason={lockedReason(server.name)}
-              editDisabledReason={editDisabledReason}
-              onEdit={onEdit}
-              signInNext={signInNext === server.name}
-              onSignInNextHandled={onSignInNextHandled}
-              onRecheck={() => query.refresh()}
-            />
-          )),
-        )}
+        {servers.map((server) => (
+          <McpGatewayServerRow
+            key={`server:${server.name}`}
+            environmentId={environmentId}
+            project={project}
+            server={server}
+            config={configOf(configs, server.name)}
+            canManage={canManage}
+            canEdit={canEdit}
+            isRefreshing={query.isPending}
+            lockedReason={lockedReason(server.name)}
+            editDisabledReason={editDisabledReason}
+            onEdit={onEdit}
+            signInNext={signInNext === server.name}
+            onSignInNextHandled={onSignInNextHandled}
+            onRecheck={() => query.refresh()}
+          />
+        ))}
       </div>
     </>,
   );
