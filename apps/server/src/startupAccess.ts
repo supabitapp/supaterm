@@ -1,8 +1,16 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The private-network gate guards the node:http server.
+import type * as NodeHttp from "node:http";
+import * as NodeNet from "node:net";
+import { TunnelSocket } from "@supaterm/shared/relay/tunnelNode";
+import { tunnelPeerOfSocket } from "./relay/tunnelPeer.ts";
+import * as Clock from "effect/Clock";
 import * as NodeOS from "node:os";
 
 import {
   formatHostForUrl,
   isBenchmarkingAddressHost,
+  isPrivateNetworkHost,
+  isSharedAddressSpaceHost,
   isWildcardHost,
 } from "@supaterm/shared/hostClassification";
 import { QrCode } from "@supaterm/shared/qrCode";
@@ -41,6 +49,55 @@ export const isLoopbackHost = (host: string | undefined): boolean => {
   );
 };
 
+const isPrivateNetworkAddress = (address: string): boolean => {
+  const ipv4 = address.replace(/^::ffff:/i, "");
+  return NodeNet.isIPv4(ipv4) && !ipv4.startsWith("169.254.") && isPrivateNetworkHost(ipv4);
+};
+
+export const acceptsPrivateNetworkConnection = (socket: {
+  readonly localAddress?: string | undefined;
+  readonly remoteAddress?: string | undefined;
+}): boolean =>
+  [socket.localAddress, socket.remoteAddress].every(
+    (address) => address !== undefined && isPrivateNetworkAddress(address),
+  );
+
+const CLOSED_CONNECTION_LOG_INTERVAL_NANOS = 60_000_000_000n;
+
+export const closeNonPrivateNetworkConnections = Effect.fnUntraced(function* (
+  server: NodeHttp.Server,
+) {
+  const runSync = Effect.runSyncWith(yield* Effect.context<never>());
+  let nextLogAt: bigint | undefined;
+  let closedSinceLastLog = 0;
+  server.on("connection", (socket) => {
+    if (
+      socket instanceof TunnelSocket ||
+      tunnelPeerOfSocket(socket) !== undefined ||
+      acceptsPrivateNetworkConnection(socket)
+    )
+      return;
+
+    const addresses = { localAddress: socket.localAddress, remoteAddress: socket.remoteAddress };
+    socket.destroy();
+    runSync(
+      Effect.gen(function* () {
+        const now = yield* Clock.monotonicTimeNanos;
+        if (nextLogAt !== undefined && now < nextLogAt) {
+          closedSinceLastLog += 1;
+          return;
+        }
+        nextLogAt = now + CLOSED_CONNECTION_LOG_INTERVAL_NANOS;
+        yield* Effect.logWarning("closed a connection outside the private network", {
+          ...addresses,
+          ...(closedSinceLastLog > 0 ? { closedSinceLastLog } : {}),
+        });
+        closedSinceLastLog = 0;
+      }),
+    );
+  });
+});
+
 export const loopbackUrlHostForAddress = (address: NetAddress.InetAddress): string =>
   NetAddress.isUnspecified(address.address)
     ? "127.0.0.1"
@@ -64,7 +121,9 @@ export const resolveLocalOrigin = (host: string | undefined, port: number): stri
 
 const resolveHeadlessConnectionHost = (
   host: string | undefined,
-  interfaces: NetworkInterfacesMap = NodeOS.networkInterfaces(),
+  interfaces: NetworkInterfacesMap,
+  privateNetworkOnly: boolean,
+  platform: NodeJS.Platform,
 ): string => {
   if (!host) {
     return loopbackAddressFor(host);
@@ -74,17 +133,38 @@ const resolveHeadlessConnectionHost = (
     return normalizeHost(host);
   }
 
-  const interfaceEntries = Object.values(interfaces).flatMap((entries) => entries ?? []);
+  const isLastResort = (name: string) => privateNetworkOnly && name.startsWith("br-");
+  const interfaceEntries = Object.entries(interfaces)
+    .toSorted(([a], [b]) => Number(isLastResort(a)) - Number(isLastResort(b)))
+    .flatMap(([name, entries]) =>
+      privateNetworkOnly && DirectEndpoints.isVirtualInterface(name, platform)
+        ? []
+        : (entries ?? []),
+    );
   const eligibleIpv4Entries = interfaceEntries.filter(
-    (entry) => !entry.internal && isIpv4Family(entry.family),
+    (entry) =>
+      !entry.internal &&
+      isIpv4Family(entry.family) &&
+      (!privateNetworkOnly ||
+        (isPrivateNetworkAddress(entry.address) &&
+          !(platform === "win32" && DirectEndpoints.WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)))),
   );
-  // Proxy TUN adapters use 198.18.0.0/15 for fake-IP routing; use one only when nothing else is
-  // external, since falling back to loopback would point the scanning device at itself.
-  const externalIpv4 =
-    eligibleIpv4Entries.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
-    eligibleIpv4Entries[0];
+
+  const routableIpv4Entries = eligibleIpv4Entries.filter(
+    (entry) => !isBenchmarkingAddressHost(entry.address),
+  );
+  const externalIpv4Entries =
+    routableIpv4Entries.length > 0 ? routableIpv4Entries : eligibleIpv4Entries;
+
+  const externalIpv4 = privateNetworkOnly
+    ? (externalIpv4Entries.find((entry) => !isSharedAddressSpaceHost(entry.address)) ??
+      externalIpv4Entries[0])
+    : externalIpv4Entries[0];
   if (externalIpv4) {
     return externalIpv4.address;
+  }
+  if (privateNetworkOnly) {
+    return loopbackAddressFor(host);
   }
 
   const externalIpv6 = interfaceEntries.find(
@@ -96,9 +176,18 @@ const resolveHeadlessConnectionHost = (
 export const resolveHeadlessConnectionString = (
   host: string | undefined,
   port: number,
-  interfaces: NetworkInterfacesMap = NodeOS.networkInterfaces(),
+  options: {
+    readonly interfaces?: NetworkInterfacesMap;
+    readonly privateNetworkOnly?: boolean | undefined;
+    readonly platform: NodeJS.Platform;
+  },
 ): string => {
-  const connectionHost = resolveHeadlessConnectionHost(host, interfaces);
+  const connectionHost = resolveHeadlessConnectionHost(
+    host,
+    options.interfaces ?? NodeOS.networkInterfaces(),
+    options.privateNetworkOnly === true,
+    options.platform,
+  );
   return `http://${formatHostForUrl(connectionHost)}:${port}`;
 };
 
@@ -161,6 +250,7 @@ const resolveServeConnectionString = Effect.gen(function* () {
   return resolveHeadlessConnectionString(
     serverConfig.host,
     resolveListeningPort(httpServer.address, serverConfig.port),
+    { privateNetworkOnly: serverConfig.privateNetworkOnly, platform: yield* HostProcess.Platform },
   );
 });
 

@@ -223,7 +223,7 @@ import * as ShellSyncGeneration from "./orchestration-v2/ShellSyncGeneration.ts"
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import { removeRetiredState } from "./retiredState.ts";
 import { makePersistedServerRuntimeState } from "./serverRuntimeState.ts";
-import { loopbackUrlHostForAddress } from "./startupAccess.ts";
+import { closeNonPrivateNetworkConnections, loopbackUrlHostForAddress } from "./startupAccess.ts";
 import * as OrchestrationHttp from "./orchestration-v2/http.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as SpeechCleanupTagger from "./speech/cleanup/CleanupTagger.ts";
@@ -356,6 +356,7 @@ const layerHttpServer = Layer.unwrap(
     const server = exemptLongUploadsFromRequestTimeout(
       keepIdleConnections(guardHttpResponseWriteErrors(NodeHttp.createServer())),
     );
+    if (config.privateNetworkOnly) yield* closeNonPrivateNetworkConnections(server);
     const layerListen = NodeHttpServer.layer(
       () => rejectRequestsUntilServing(server, () => Ref.getUnsafe(migrationProgress.current)),
       {

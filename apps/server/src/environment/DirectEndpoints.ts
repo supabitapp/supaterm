@@ -62,7 +62,7 @@ const isAdvertisableAddress = (address: string): boolean =>
  * bridges such as `br0`, `br-lan` or Proxmox's `vmbr0` carry the LAN address.
  */
 const VIRTUAL_INTERFACE =
-  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge1\d\d)/;
+  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge[1-9]\d\d)/;
 
 /**
  * systemd-nspawn's `ve-*`/`vz-*` and NixOS containers' `vb-*` name host-side
@@ -71,7 +71,7 @@ const VIRTUAL_INTERFACE =
  */
 const LINUX_CONTAINER_INTERFACE = /^(ve-|vb-|vz-)/;
 
-const isVirtualInterface = (name: string, platform: NodeJS.Platform): boolean =>
+export const isVirtualInterface = (name: string, platform: NodeJS.Platform): boolean =>
   VIRTUAL_INTERFACE.test(name) || (platform === "linux" && LINUX_CONTAINER_INTERFACE.test(name));
 
 const isTailscaleInterface = (
@@ -97,7 +97,7 @@ export function advertisedTailscaleIps(
 }
 
 // Windows adapter names are mutable; Linux bridges can inherit these MACs.
-const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
+export const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
 
 export function resolveBoundEndpoints(input: {
   readonly platform: NodeJS.Platform;

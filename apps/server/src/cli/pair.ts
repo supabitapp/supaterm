@@ -173,9 +173,6 @@ export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupied
   }
 }
 
-const resolveDirectPairingBaseUrl = (state: PersistedServerRuntimeState): string =>
-  state.devUrl ?? resolveHeadlessConnectionString(state.host, state.port);
-
 export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotProxiableError>()(
   "DevServerNotProxiableError",
   { devUrl: Schema.String },
@@ -717,11 +714,18 @@ export const pairCommand = Command.make("pair", {
         pairingBaseUrl = resolved.baseUrl;
         notes.push(...resolved.notes);
       } else {
-        pairingBaseUrl = resolveDirectPairingBaseUrl(target.state);
+        pairingBaseUrl =
+          target.state.devUrl ??
+          resolveHeadlessConnectionString(target.state.host, target.state.port, {
+            privateNetworkOnly: target.state.privateNetworkOnly,
+            platform: yield* HostProcess.Platform,
+          });
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
             "This URL is only reachable from this machine. Re-run with --tailscale, or restart the server with a reachable --host.",
           );
+        } else if (target.state.privateNetworkOnly && !target.state.devUrl) {
+          notes.push("This link uses plain HTTP. Use it only on a trusted private network.");
         }
         if (target.variant === "dev" && target.state.devUrl === undefined) {
           notes.push(
