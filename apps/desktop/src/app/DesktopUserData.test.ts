@@ -4,7 +4,43 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { clearStaleGpuCaches } from "./DesktopUserData.ts";
+import * as DesktopPreReadyFileSystem from "./DesktopPreReadyFileSystem.ts";
+import { clearStaleGpuCaches, migrateWindowsProfileKey } from "./DesktopUserData.ts";
+
+it.effect("preserves the Windows key for an existing catalog without overwriting a profile", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-profile-" });
+    const baseDir = path.join(root, "work");
+    const stateDir = path.join(baseDir, "userdata");
+    const shared = path.join(root, "supaterm-v2");
+    yield* fs.makeDirectory(shared);
+    const key = '{"os_crypt":{"encrypted_key":"original"}}';
+    yield* fs.writeFileString(
+      path.join(shared, "Local State"),
+      '{"os_crypt":{"encrypted_key":"original"},"other":true}',
+    );
+    const userDataPath = path.join(baseDir, "electron");
+    const connectionCatalogPath = path.join(stateDir, "connection-catalog.json");
+    const migrate = migrateWindowsProfileKey({
+      source: path.join(shared, "Local State"),
+      userDataPath,
+      connectionCatalogPath,
+    }).pipe(Effect.provideService(FileSystem.FileSystem, DesktopPreReadyFileSystem.make));
+
+    const localState = path.join(userDataPath, "Local State");
+    yield* migrate;
+    assert.isFalse(yield* fs.exists(localState));
+    yield* fs.makeDirectory(stateDir, { recursive: true });
+    yield* fs.writeFileString(connectionCatalogPath, "existing catalog");
+    yield* migrate;
+    assert.equal(yield* fs.readFileString(localState), key);
+    yield* fs.writeFileString(localState, "own key");
+    yield* migrate;
+    assert.equal(yield* fs.readFileString(localState), "own key");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
 
 const gpuCacheDirectories = [
   "GPUCache",

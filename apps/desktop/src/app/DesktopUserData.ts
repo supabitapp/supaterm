@@ -1,16 +1,39 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 
-export const userDataPath = (input: {
-  readonly appDataDirectory: string;
-  readonly isDevelopment: boolean;
-  readonly userDataDirectoryOverride?: string | undefined;
-  readonly path: Path.Path;
-}) =>
-  input.isDevelopment && input.userDataDirectoryOverride !== undefined
-    ? input.path.resolve(input.userDataDirectoryOverride)
-    : input.path.join(input.appDataDirectory, input.isDevelopment ? "supaterm-dev" : "supaterm-v2");
+const WindowsProfileKey = Schema.fromJsonString(
+  Schema.Struct({ os_crypt: Schema.Struct({ encrypted_key: Schema.NonEmptyString }) }),
+);
+const decodeWindowsProfileKey = Schema.decodeUnknownOption(WindowsProfileKey);
+const encodeWindowsProfileKey = Schema.encodeEffect(WindowsProfileKey);
+
+export const migrateWindowsProfileKey = Effect.fn("desktop.userData.migrateWindowsProfileKey")(
+  function* (input: {
+    readonly source: string;
+    readonly userDataPath: string;
+    readonly connectionCatalogPath: string;
+  }) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const destination = path.join(input.userDataPath, "Local State");
+    if (yield* fs.exists(destination)) return;
+    if (!(yield* fs.exists(input.connectionCatalogPath))) return;
+    if (!(yield* fs.exists(input.source))) return;
+    const key = decodeWindowsProfileKey(yield* fs.readFileString(input.source));
+    if (Option.isNone(key)) return;
+    yield* fs.makeDirectory(input.userDataPath, { recursive: true });
+    const state = yield* encodeWindowsProfileKey(key.value);
+    yield* fs.writeFileString(destination, state, { flag: "wx" }).pipe(
+      Effect.catchIf(
+        (error) => error.reason._tag === "AlreadyExists",
+        () => Effect.void,
+      ),
+    );
+  },
+);
 
 const GPU_CACHE_DIRECTORIES = [
   "GPUCache",

@@ -275,6 +275,7 @@ const layerDesktopApplication = Layer.mergeAll(
 );
 
 const desktopDeepLinksLayer = DesktopDeepLinks.layer.pipe(
+  Layer.provide(ElectronDialog.layer),
   Layer.provideMerge(ElectronShell.layer),
   Layer.provideMerge(layerDesktopEnvironment),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

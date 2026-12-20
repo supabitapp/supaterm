@@ -102,6 +102,24 @@ describe("DesktopEnvironment", () => {
 
       assert.equal(development.stateDir, "/Users/alice/.supaterm/dev");
       assert.equal(production.stateDir, "/Users/alice/.supaterm/userdata");
+      assert.equal(
+        development.userDataPath,
+        "/Users/alice/Library/Application Support/supaterm-dev",
+      );
+      assert.equal(production.userDataPath, "/Users/alice/Library/Application Support/supaterm-v2");
     }),
+  );
+
+  it.effect(
+    "isolates the Electron lock for each custom home while keeping the default profile",
+    () =>
+      Effect.gen(function* () {
+        const profile = (home: string) =>
+          makeEnvironment({}, { SUPATERM_HOME: home }).pipe(Effect.map((env) => env.userDataPath));
+        const original = yield* makeEnvironment();
+        assert.equal(yield* profile("/Users/alice/.supaterm/"), original.userDataPath);
+        assert.equal(yield* profile("/tmp/a/supaterm"), "/tmp/a/supaterm/electron");
+        assert.equal(yield* profile("/tmp/b/supaterm"), "/tmp/b/supaterm/electron");
+      }),
   );
 });

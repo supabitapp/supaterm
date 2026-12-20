@@ -4,6 +4,7 @@ import type {
   DesktopRuntimeArch,
   DesktopRuntimeInfo,
 } from "@supaterm/contracts";
+import { resolveDefaultSupatermHome } from "@supaterm/shared/supatermHome";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -45,7 +46,9 @@ export class DesktopEnvironment extends Context.Service<
     readonly resourcesPath: string;
     readonly homeDirectory: string;
     readonly appDataDirectory: string;
-    readonly userDataDirectoryOverride: string | undefined;
+    readonly userDataPath: string;
+    readonly windowsLocalStateSource: string | undefined;
+    readonly connectionCatalogPath: string;
     readonly baseDir: string;
     readonly configuredSupatermHome: Option.Option<string>;
     readonly stateDir: string;
@@ -164,6 +167,17 @@ const make = Effect.fn("desktop.environment.make")(function* (
     joinPath: path.join,
     supatermHome: config.supatermHome,
   });
+  const defaultProfile = path.join(appDataDirectory, "supaterm-v2");
+  const defaultHome = resolveDefaultSupatermHome(homeDirectory, path.join);
+  const customProfile = !isDevelopment && path.relative(defaultHome, baseDir) !== "";
+  const userDataPath = isDevelopment
+    ? Option.match(config.userDataDirectoryOverride, {
+        onNone: () => path.join(appDataDirectory, "supaterm-dev"),
+        onSome: (directory) => path.resolve(directory),
+      })
+    : customProfile
+      ? path.resolve(baseDir, "electron")
+      : defaultProfile;
   const rootDir = path.resolve(input.dirname, "../../..");
   const appRoot = input.isPackaged ? input.appPath : rootDir;
   const serverRoot =
@@ -199,9 +213,12 @@ const make = Effect.fn("desktop.environment.make")(function* (
     resourcesPath,
     homeDirectory,
     appDataDirectory,
-    userDataDirectoryOverride: isDevelopment
-      ? Option.getOrUndefined(config.userDataDirectoryOverride)
-      : undefined,
+    userDataPath,
+    windowsLocalStateSource:
+      input.platform === "win32" && customProfile
+        ? path.join(defaultProfile, "Local State")
+        : undefined,
+    connectionCatalogPath: path.join(stateDir, "connection-catalog.json"),
     baseDir,
     configuredSupatermHome: config.supatermHome,
     stateDir,
