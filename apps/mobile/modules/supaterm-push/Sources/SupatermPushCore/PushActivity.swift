@@ -13,27 +13,53 @@ struct PushActivity: ActivityAttributes {
   struct ContentState: Codable, Hashable {
     let updates: [ActivityUpdate]?
     let more: Bool?
+    static let starting = Self(updates: [], more: false)
 
     var isCurrentFormat: Bool { updates != nil }
     var isStarting: Bool { updates?.isEmpty == true }
   }
   let channel: String
+  var previewUntil: Date?
+}
+
+struct ActivitySnapshot: Codable, Equatable {
+  let working: Int
+  let completed: Int
+  let failed: Int
+  let waiting: Int
+  let at: Int?
+  let rows: [PushRow]
+
+  init(_ alert: PushAlert) {
+    rows = alert.rows ?? []
+    at = alert.at
+    working = alert.working ?? 0
+    waiting = alert.waiting ?? 0
+    completed = alert.completed ?? rows.filter { $0.status == "completed" }.count
+    failed = alert.failed ?? rows.filter { $0.status == "failed" }.count
+  }
 }
 
 struct ActivityRecord: Codable {
-  let recipient: PushRecipient
+  var recipient: PushRecipient
   let channel: String
+  var preview: ActivitySnapshot?
+  let previewOnly: Bool
 
   private struct Legacy: Codable { let channel: String }
-  private enum Keys: String, CodingKey { case recipient, channel, snapshot }
+  private enum Keys: String, CodingKey { case recipient, channel, snapshot, preview, previewOnly }
 
-  init(recipient: PushRecipient, channel: String) {
+  init(recipient: PushRecipient, channel: String, preview: ActivitySnapshot? = nil, previewOnly: Bool = false) {
+    self.previewOnly = previewOnly
+    self.preview = preview
     self.recipient = recipient
     self.channel = channel
   }
 
   init(from decoder: Decoder) throws {
     let fields = try decoder.container(keyedBy: Keys.self)
+    preview = try fields.decodeIfPresent(ActivitySnapshot.self, forKey: .preview)
+    previewOnly = try fields.decodeIfPresent(Bool.self, forKey: .previewOnly) ?? false
     recipient = try fields.decode(PushRecipient.self, forKey: .recipient)
     channel = try fields.decodeIfPresent(String.self, forKey: .channel)
       ?? fields.decode(Legacy.self, forKey: .snapshot).channel
@@ -41,6 +67,8 @@ struct ActivityRecord: Codable {
 
   func encode(to encoder: Encoder) throws {
     var fields = encoder.container(keyedBy: Keys.self)
+    if previewOnly { try fields.encode(true, forKey: .previewOnly) }
+    try fields.encodeIfPresent(preview, forKey: .preview)
     try fields.encode(recipient, forKey: .recipient)
     try fields.encode(channel, forKey: .channel)
   }

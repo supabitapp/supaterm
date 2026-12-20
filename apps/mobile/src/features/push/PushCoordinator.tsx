@@ -18,7 +18,7 @@ import {
   pushPreferences,
 } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
-import { activityRows, isActivityResult } from "@supaterm/shared/mobileActivity";
+import { liveActivityPreview } from "../../widgets/agentActivitySnapshot";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { environmentShell } from "../../state/shell";
@@ -106,18 +106,12 @@ export const eligiblePushHosts = Atom.make((get) =>
   ),
 );
 
-const hasWork = Atom.family((id: EnvironmentId) =>
+const activityPreview = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
-    if (Platform.OS !== "ios") return true;
+    if (Platform.OS !== "ios") return null;
     const shell = get(environmentShell.stateValueAtom(id));
-    if (shell.status !== "live" || Option.isNone(shell.snapshot)) return false;
-    const { threads, projects } = shell.snapshot.value;
-    const byId = new Map(threads.map((thread) => [thread.id, thread]));
-    return activityRows(threads, (threadId) => byId.get(threadId), Date.now()).some(
-      (row) =>
-        !isActivityResult(row.status) &&
-        projects.some((project) => project.id === row.thread.projectId && !project.archivedAt),
-    );
+    if (shell.status !== "live") return null;
+    return liveActivityPreview(Option.getOrNull(shell.snapshot), Date.now());
   }),
 );
 
@@ -125,8 +119,23 @@ const armedMs = 90_000;
 const isGatewayRefusal = Schema.is(GatewayRefused);
 const retryMs = 15_000;
 
-function LiveActivity({ id }: { id: EnvironmentId }) {
-  const working = useAtomValue(hasWork(id));
+function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
+  const working = useAtomValue(
+    activityPreview(id),
+    (preview) => Platform.OS !== "ios" || preview !== null,
+  );
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keep the native preview scoped to this connected environment
+  useEffect(() => {
+    if (!native?.setActivityPreview) return;
+    const publish = (preview: string | null) => {
+      void native?.setActivityPreview?.(keyId, preview).catch(() => logDiagnostic("push.activity"));
+    };
+    const stop = appAtomRegistry.subscribe(activityPreview(id), publish, { immediate: true });
+    return () => {
+      stop();
+      publish(null);
+    };
+  }, [id, keyId]);
   const sent = useAtomValue(lastSend(id));
   const [lapsed, setLapsed] = useState(0);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a Send keeps the card wanted for a fixed window of wall time
@@ -210,7 +219,7 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
     };
   }, [preferences, id, locale]);
   return preferences?.enabled && preferences.live && supported && keyId ? (
-    <LiveActivity key={keyId} id={id} />
+    <LiveActivity key={keyId} id={id} keyId={keyId} />
   ) : null;
 }
 

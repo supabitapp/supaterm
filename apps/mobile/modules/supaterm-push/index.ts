@@ -6,6 +6,7 @@ type PushEvents = {
 };
 interface MobilePush extends NativeModule<PushEvents> {
   addListener<K extends keyof PushEvents>(event: K, listener: PushEvents[K]): { remove(): void };
+  setActivityPreview?(id: string, preview: string | null): Promise<void>;
   startActivity(
     id: string,
     channel: string,

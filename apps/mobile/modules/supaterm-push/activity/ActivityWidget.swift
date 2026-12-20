@@ -2,6 +2,34 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
+private struct StatusStyle {
+  let status: String
+  var icon: String {
+    switch status {
+    case "stale": return "clock"
+    case "approval": return "exclamationmark.circle.fill"
+    case "user_input": return "questionmark.circle.fill"
+    case "completed": return "checkmark.circle.fill"
+    case "failed": return "xmark.octagon.fill"
+    case "starting": return "circle.dotted"
+    default: return "circle.dashed"
+    }
+  }
+  var tint: Color {
+    if status == "stale" { return .secondary }
+    return Color(uiColor: UIColor { traits in
+      let dark = traits.userInterfaceStyle == .dark
+      switch status {
+      case "approval": return dark ? UIColor(red: 0.99, green: 0.83, blue: 0.30, alpha: 1) : .systemOrange
+      case "user_input": return dark ? UIColor(red: 0.65, green: 0.71, blue: 0.99, alpha: 1) : .systemIndigo
+      case "completed": return dark ? UIColor(red: 0.43, green: 0.91, blue: 0.72, alpha: 1) : .systemGreen
+      case "failed": return dark ? UIColor(red: 0.99, green: 0.65, blue: 0.65, alpha: 1) : .systemRed
+      default: return dark ? UIColor(red: 0.49, green: 0.83, blue: 0.99, alpha: 1) : .systemBlue
+      }
+    })
+  }
+}
+
 private struct Item: Identifiable, Equatable {
   let row: PushRow
   let metadata: [String: String]
@@ -26,75 +54,119 @@ private struct Item: Identifiable, Equatable {
     guard let scheme = metadata["scheme"], let environment = metadata["environmentId"] else { return nil }
     return URL(string: "\(scheme)://threads")?.appending(path: environment).appending(path: row.threadId)
   }
-  var icon: String {
-    switch row.status {
-    case "approval": return "exclamationmark.circle.fill"
-    case "user_input": return "questionmark.circle.fill"
-    case "completed": return "checkmark.circle.fill"
-    case "failed": return "xmark.octagon.fill"
-    case "starting": return "circle.dotted"
-    default: return "circle.dashed"
-    }
-  }
-  var tint: Color {
-    Color(uiColor: UIColor { traits in
-      let dark = traits.userInterfaceStyle == .dark
-      switch row.status {
-      case "approval": return dark ? UIColor(red: 0.99, green: 0.83, blue: 0.30, alpha: 1) : .systemOrange
-      case "user_input": return dark ? UIColor(red: 0.65, green: 0.71, blue: 0.99, alpha: 1) : .systemIndigo
-      case "completed": return dark ? UIColor(red: 0.43, green: 0.91, blue: 0.72, alpha: 1) : .systemGreen
-      case "failed": return dark ? UIColor(red: 0.99, green: 0.65, blue: 0.65, alpha: 1) : .systemRed
-      default: return dark ? UIColor(red: 0.49, green: 0.83, blue: 0.99, alpha: 1) : .systemBlue
-      }
-    })
-  }
+  var style: StatusStyle { StatusStyle(status: outdated ? "stale" : row.status) }
   @ViewBuilder var glyph: some View {
-    if outdated {
-      Image(systemName: "clock").foregroundStyle(Color.secondary)
-    } else if row.status == "working" {
-      Circle().fill(tint).frame(width: 6, height: 6)
+    if !outdated && row.status == "working" {
+      Circle().fill(style.tint).frame(width: 6, height: 6)
     } else {
-      Image(systemName: icon).foregroundStyle(tint)
+      Image(systemName: style.icon).foregroundStyle(style.tint)
     }
   }
 }
 
 private struct Summary: Equatable {
   let items: [Item]
+  let counts: [Count]
   let active: Int
   let waiting: Int
   let starting: Bool
   let more: Bool
   let labels: [String: String]
 
-  init(_ pushes: [PushEnvelope], starting: Bool = false, more: Bool = false, stale: Bool = false,
-       labels: [String: String] = [:], now: Date = Date()) {
-    items = pushes.flatMap { push -> [Item] in
-      let at = push.alert.at ?? 0
-      let sealed: Date? = push.alert.at == nil ? nil : Date(timeIntervalSince1970: TimeInterval(at))
-      let old: Bool = sealed.map { now.timeIntervalSince($0) > 600 } ?? stale
-      let asOf: Date? = old ? (sealed ?? now) : nil
-      return (push.alert.rows ?? []).map { row in
-        Item(row: row, metadata: push.metadata, at: at - (row.age ?? 0), asOf: asOf)
+  struct Count: Identifiable, Equatable {
+    let status: String
+    let value: Int
+    var id: String { status }
+  }
+
+  private struct Source {
+    let snapshot: ActivitySnapshot
+    let metadata: [String: String]
+    let asOf: Date?
+  }
+
+  private static func sources(_ context: ActivityViewContext<PushActivity>, now: Date) -> [Source] {
+    let attributes = context.attributes
+    let updates = context.state.updates ?? []
+    let pushed = updates.compactMap { update -> Source? in
+      guard let push = ActivityRecord.open(update, channel: attributes.channel) else { return nil }
+      let sealed = push.alert.at.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+      let old = sealed.map { now.timeIntervalSince($0) > 600 } ?? context.isStale
+      return Source(snapshot: ActivitySnapshot(push.alert), metadata: push.metadata, asOf: old ? (sealed ?? now) : nil)
+    }
+    guard !context.isStale, let until = attributes.previewUntil, now < until,
+          let records = try? ActivityRecord.all(channel: attributes.channel) else { return pushed }
+    let received = Set(updates.compactMap(\.keyId))
+    return pushed + records.compactMap { id, record in
+      guard !received.contains(id), let preview = record.preview else { return nil }
+      return Source(snapshot: preview, metadata: record.recipient.metadata, asOf: nil)
+    }
+  }
+
+  init(_ context: ActivityViewContext<PushActivity>, now: Date = Date()) {
+    let sources = Self.sources(context, now: now)
+    var rows: [Item] = []
+    var waiting = 0, working = 0, stale = 0, completed = 0, failed = 0
+    for source in sources {
+      let snapshot = source.snapshot
+      waiting += snapshot.waiting
+      working += snapshot.working
+      if source.asOf != nil { stale += snapshot.working }
+      completed += snapshot.completed
+      failed += snapshot.failed
+      for row in snapshot.rows {
+        rows.append(Item(row: row, metadata: source.metadata, at: (snapshot.at ?? 0) - (row.age ?? 0), asOf: source.asOf))
       }
-    }.sorted { $0.priority == $1.priority ? $0.at > $1.at : $0.priority < $1.priority }
-    waiting = pushes.reduce(0) { $0 + ($1.alert.waiting ?? 0) }
-    active = waiting + pushes.reduce(0) { $0 + ($1.alert.working ?? 0) }
-    self.starting = starting
-    self.more = more
-    self.labels = pushes.first?.metadata ?? labels
+    }
+    items = rows.sorted { $0.priority == $1.priority ? $0.at > $1.at : $0.priority < $1.priority }
+    self.waiting = waiting
+    active = waiting + working
+    starting = !context.isStale && context.state.isStarting && rows.isEmpty
+    more = context.state.more == true
+    labels = sources.first?.metadata ?? (try? ActivityRecord.all(channel: context.attributes.channel).first?.record.recipient.metadata) ?? [:]
+    counts = [
+      Count(status: "approval", value: waiting),
+      Count(status: "failed", value: failed),
+      Count(status: "working", value: working - stale),
+      Count(status: "stale", value: stale),
+      Count(status: "completed", value: completed),
+    ].filter { $0.value > 0 }
   }
 
-  init(_ context: ActivityViewContext<PushActivity>) {
-    let channel = context.attributes.channel
-    let pushes = (context.state.updates ?? []).compactMap { ActivityRecord.open($0, channel: channel) }
-    let labels = pushes.isEmpty ? try? ActivityRecord.all(channel: channel).first?.record.recipient.metadata : nil
-    self.init(pushes, starting: !context.isStale && context.state.isStarting, more: context.state.more == true,
-              stale: context.isStale, labels: labels ?? [:])
+  private func badges(_ counts: ArraySlice<Count>) -> some View {
+    HStack(spacing: 5) {
+      ForEach(counts) { count in
+        let style = StatusStyle(status: count.status)
+        let number = String(count.value) + (more ? "+" : "")
+        let label = count.status == "approval" ? "waiting" : "short_" + count.status
+        HStack(spacing: 2) {
+          Image(systemName: style.icon)
+          Text(number).monospacedDigit()
+        }
+        .foregroundStyle(style.tint)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(labels[label] ?? labels[count.status] ?? "Supaterm")
+        .accessibilityValue(number)
+      }
+    }
   }
 
-  var icon: String { items.first?.icon ?? (starting ? "ellipsis" : "clock") }
-  var tint: Color { items.first?.tint ?? .secondary }
+  @ViewBuilder func indicators(limit: Int) -> some View {
+    let values = counts.prefix(limit)
+    if values.isEmpty {
+      Image(systemName: starting ? "ellipsis" : "clock").foregroundStyle(tint).accessibilityLabel(status)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        badges(values).fixedSize()
+        if values.count > 2 { badges(values.prefix(2)).fixedSize() }
+        badges(values.prefix(1)).minimumScaleFactor(0.7)
+      }
+      .font(.system(size: 12, weight: .semibold))
+      .lineLimit(1).privacySensitive()
+    }
+  }
+
+  var tint: Color { items.first?.style.tint ?? .secondary }
   var status: String {
     if starting { return labels["starting"] ?? "Connecting" }
     return items.first?.label ?? labels["stale"] ?? "Agent status out of date"
@@ -202,11 +274,14 @@ private struct ActivityWidget: Widget {
       let summary = Summary(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          HStack(spacing: 5) {
-            summary.mark
-            Text(summary.active > 0 ? String(summary.active) + (summary.more ? "+" : "") : summary.status)
-              .font(.system(size: 13, weight: .bold)).foregroundStyle(summary.tint)
-          }.padding(4).privacySensitive()
+          summary.mark.padding(4)
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          if summary.counts.isEmpty {
+            Text(summary.status).font(.caption).foregroundStyle(summary.tint).padding(4)
+          } else {
+            summary.indicators(limit: 5).padding(4)
+          }
         }
         DynamicIslandExpandedRegion(.bottom) {
           summary.rows(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
@@ -214,14 +289,9 @@ private struct ActivityWidget: Widget {
       } compactLeading: {
         summary.mark
       } compactTrailing: {
-        if let first = summary.items.first, first.row.status == "working" || first.row.status == "starting" {
-          Image(systemName: summary.icon).foregroundStyle(summary.tint).accessibilityLabel(summary.title)
-        } else {
-          Text(summary.status).font(.caption2.weight(.semibold)).foregroundStyle(summary.tint)
-            .lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
-        }
+        summary.indicators(limit: 2)
       } minimal: {
-        Image(systemName: summary.icon).foregroundStyle(summary.tint)
+        summary.indicators(limit: 2)
       }.widgetURL(summary.items.first?.url)
     }
     .supplementalActivityFamilies([.small, .medium])
