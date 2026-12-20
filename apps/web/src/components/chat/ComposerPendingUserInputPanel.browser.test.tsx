@@ -57,17 +57,23 @@ it("skips a live question without selecting an option", async () => {
 });
 
 it("cancels automatic submission when the user skips a single-choice answer", async () => {
+  const toggle = vi.fn(() => true);
   const onDismiss = vi.fn();
   const onAdvance = vi.fn();
   const input = {
     ...prompt,
     questions: prompt.questions.map((q) => ({ ...q, multiSelect: false })),
   };
-  await using screen = await render(panel(() => true, { input, onDismiss, onAdvance }));
+  await using screen = await render(panel(toggle, { input, onDismiss, onAdvance }));
   using _timers = fakeTimers();
-  await userEvent.click(screen.getByRole("button", { name: /Incremental/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Skip" }));
-  await act(() => vi.advanceTimersByTime(200));
+  const option = screen.getByRole("button", { name: /Incremental/ }).element() as HTMLButtonElement;
+  const skip = screen.getByRole("button", { name: "Skip" }).element() as HTMLButtonElement;
+  await act(() => {
+    option.click();
+    skip.click();
+  });
+  await act(() => vi.runOnlyPendingTimers());
+  expect(toggle).toHaveBeenCalledExactlyOnceWith("question", "Incremental");
   expect(onDismiss).toHaveBeenCalledExactlyOnceWith(prompt.requestId);
   expect(onAdvance).not.toHaveBeenCalled();
 });
