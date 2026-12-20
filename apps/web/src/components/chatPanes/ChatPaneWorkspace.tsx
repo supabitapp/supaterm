@@ -346,8 +346,9 @@ function ChatPaneFrame(props: {
     element: split ? frame : undefined,
   };
 
-  const claimFocus = () => {
-    if (!focused) focus(cell.id);
+  const claimFocus = ({ target }: { target: EventTarget }) => {
+    if (focused || (target instanceof Element && target.closest("[data-defer-pane-focus]"))) return;
+    focus(cell.id);
   };
   return (
     <div

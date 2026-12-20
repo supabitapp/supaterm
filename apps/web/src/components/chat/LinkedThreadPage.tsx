@@ -1,19 +1,15 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { useEffect } from "react";
-import { usePaneThreadNavigation, usePaneScope } from "../../chatPanes/paneScope";
-import { useChatPaneStore } from "../../chatPanes/store";
-import { ChatPaneCloseButton } from "../chatPanes/ChatPaneActions";
-import { ChatPaneHeaderControls } from "../chatPanes/ChatPaneHeaderControls";
+import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
+import { ChatPanePageHeader } from "../chatPanes/ChatPanePageHeader";
 import { useGT } from "gt-react";
 
-import { isElectron } from "~/env";
 import { textDirection } from "~/textDirection";
 import { linkedThreadSurface } from "../../linkedThreadSurface";
 import { useEnvironment } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
-import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { LinkedThread } from "./LinkedThreadPane";
 
 /**
@@ -33,8 +29,6 @@ export function LinkedThreadPage(props: {
   const own = useEnvironment(environmentId);
   const connected = own?.connection.phase === "connected";
   const linkedLabel = useLinkedEnvironments(connected ? null : viaEnvironmentId).get(environmentId);
-  const pane = usePaneScope();
-  const split = useChatPaneStore((state) => (state.layout?.cells.length ?? 0) > 1);
   const open = usePaneThreadNavigation();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- replaces this pane's linked read when its environment connects directly
   useEffect(() => {
@@ -60,8 +54,7 @@ export function LinkedThreadPage(props: {
       surface={surface}
       visible
       renderHeader={(title) => (
-        <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-          <ChatPaneHeaderControls title={title} />
+        <ChatPanePageHeader title={title}>
           <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate" dir={textDirection(title)}>
@@ -69,12 +62,7 @@ export function LinkedThreadPage(props: {
               </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
-          {split && pane ? (
-            <div className="ml-auto flex">
-              <ChatPaneCloseButton paneId={pane.paneId} shortcut={null} />
-            </div>
-          ) : null}
-        </WorkspacePageHeader>
+        </ChatPanePageHeader>
       )}
     />
   );

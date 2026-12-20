@@ -8,18 +8,16 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { startPaneDrag } from "./paneHeaderDrag";
 import { T, useGT, useMessages } from "gt-react";
 
-export function ChatPaneHeaderControls({ title }: { title: string }) {
+export function ChatPaneHeaderControls({ paneId, title }: { paneId: string; title: string }) {
   const gt = useGT();
   const m = useMessages();
   const scope = usePaneScope();
-  const paneId = scope?.paneId ?? null;
   const panes = useChatPaneStore((state) => state.layout?.cells.length ?? 1);
   const position = useChatPaneStore((state) =>
-    state.layout && paneId
+    scope?.collapsed && state.layout
       ? orderedPanes(state.layout).findIndex((pane) => pane.id === paneId)
       : -1,
   );
-  if (paneId === null || panes < 2) return null;
   const store = useChatPaneStore.getState;
   return (
     <div className="flex shrink-0 items-center [-webkit-app-region:no-drag]">
