@@ -113,6 +113,7 @@ import { T, useGT, useMessages, plural, part } from "gt-react-native";
 
 const SHIMMER_WIDTH = 72;
 const SHIMMER_ICON_AND_GAP_WIDTH = 30;
+const THINKING_ICON = "ellipsis";
 type WorkContentIcon =
   | AppSymbolName
   | "browser"
@@ -1124,7 +1125,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     !isSystemNotice && !isUsageLimit && (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
   const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon ?? serverIcon;
-  const icon = reasoning ? "brain" : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
+  const icon = reasoning ? THINKING_ICON : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
 
   return (
     <Animated.View
@@ -1405,7 +1406,7 @@ export function ThreadWorkGroupToggle(props: {
           className="flex-row items-start gap-1.5 rounded-md px-0.5 active:bg-subtle"
         >
           <WorkLogIconSlot>
-            <WorkLogIcon icon="brain" color={props.iconSubtleColor} />
+            <WorkLogIcon icon={THINKING_ICON} color={props.iconSubtleColor} />
           </WorkLogIconSlot>
           <Text
             selectable={false}
@@ -1516,7 +1517,7 @@ export function ThreadThinkingRow(props: {
       style={{ minHeight: props.rowSizing.estimatedRowHeight }}
     >
       <ShimmeringWorkContent
-        icon={props.waitingOnSubagents ? "robot" : "brain"}
+        icon={props.waitingOnSubagents ? "robot" : THINKING_ICON}
         iconNode={
           driver === undefined ? undefined : (
             <ProviderIcon provider={driver} size={14} color={props.iconSubtleColor} />
@@ -1667,7 +1668,7 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
     case "other":
       return { ios: "wrench", android: "build" };
     case "reasoning":
-      return "brain";
+      return THINKING_ICON;
     case "agent-tool":
       return "robot";
     case "tone-tool":
