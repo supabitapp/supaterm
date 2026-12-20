@@ -710,7 +710,8 @@ function ThreadTerminal(props: {
     });
   };
 
-  const writeModifiedInput = (data: string, user: boolean | undefined) => {
+  const handleInput = (data: string, user: boolean | undefined) => {
+    if (data.length === 0) return;
     // A reply to a terminal query keeps a pending Ctrl or Meta for the next key the user presses.
     if (pendingModifier === null || user === false) {
       void pasteSession.write(data, (chunk, plainWrite) =>
@@ -729,11 +730,9 @@ function ThreadTerminal(props: {
       void pasteText(Clipboard.getStringAsync);
       return;
     }
-    void pasteSession.write(resolved.data, writeInput);
-  };
-
-  const handleInput = (data: string, user: boolean | undefined) => {
-    if (data.length > 0) writeModifiedInput(data, user);
+    void pasteSession.write(resolved.data, (chunk, plainWrite) =>
+      writeInput(chunk, plainWrite, user === true),
+    );
   };
 
   const handleResize = (size: { readonly cols: number; readonly rows: number }) => {
@@ -853,7 +852,7 @@ function ThreadTerminal(props: {
       return;
     }
 
-    writeModifiedInput(action.data, true);
+    handleInput(action.data, true);
   };
 
   const handlePaste = (readText: () => Promise<string>) => {

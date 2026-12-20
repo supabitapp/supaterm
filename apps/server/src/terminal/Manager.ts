@@ -262,16 +262,17 @@ export class TerminalManager extends Context.Service<
     ) => Effect.Effect<boolean, TerminalError>;
 
     /**
-     * Writes for the thread's agent. Control is checked after any wait, right before the PTY
-     * write, so a person who typed first keeps the terminal.
+     * Writes for the thread's agent. `canWrite` and control are checked after any wait, right
+     * before the PTY write, so a person who typed first keeps the terminal.
      */
     readonly writeAsAgent: (
       input: Pick<TerminalWriteInput, "threadId" | "terminalId" | "data">,
+      canWrite: Effect.Effect<boolean>,
     ) => Effect.Effect<"written" | "user_control" | "denied" | "not_running", TerminalError>;
 
     readonly changeAgentAccess: (
       input: TerminalSessionInput,
-      event: AgentAccessEvent,
+      change: AgentAccessChange,
     ) => Effect.Effect<void, TerminalError>;
 
     /** Closes a terminal unless its user has taken control of it. */
@@ -413,10 +414,11 @@ interface TerminalSessionState {
 /** `handed-off` is read access while the agent waits for the user, such as at a password prompt. */
 type AgentAccess = "private" | "read" | "handed-off" | "control";
 
-export type AgentAccessEvent =
-  | { readonly type: "userInput" }
+export type AgentAccessChange =
   | { readonly type: "setAgentControl"; readonly agentControl: boolean }
   | { readonly type: "handOff" };
+
+type AgentAccessEvent = { readonly type: "userInput" } | AgentAccessChange;
 
 /** The one place a terminal moves between its user and the thread's agent. */
 function nextAgentAccess(
@@ -4974,14 +4976,17 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
   const writeAsAgent = Effect.fn("terminal.writeAsAgent")(function* (
     input: Pick<TerminalWriteInput, "threadId" | "terminalId" | "data">,
+    canWrite: Effect.Effect<boolean>,
   ) {
     const session = yield* requireSession(input.threadId, input.terminalId);
     const process = session.process;
     if (process === null || session.status !== "running") return "not_running" as const;
+    // Refused before the write queue, so an agent's Ctrl+C can't cancel a user's held line.
+    if (session.agentAccess !== "control") return "user_control" as const;
     const written = yield* performWrite(
       { ...input, expectedPid: process.pid },
       undefined,
-      Effect.sync(() => session.agentAccess === "control"),
+      Effect.map(canWrite, (allowed) => allowed && session.agentAccess === "control"),
     ).pipe(
       Effect.catchTags({
         TerminalProcessChangedError: () => Effect.succeed("not_running" as const),
@@ -5006,9 +5011,9 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
   const changeAgentAccess = Effect.fn("terminal.changeAgentAccess")(function* (
     input: TerminalSessionInput,
-    event: AgentAccessEvent,
+    change: AgentAccessChange,
   ) {
-    applyAgentAccess(yield* requireSession(input.threadId, input.terminalId), event);
+    applyAgentAccess(yield* requireSession(input.threadId, input.terminalId), change);
   });
 
   const isShellForeground = Effect.fn("terminal.isShellForeground")(function* (

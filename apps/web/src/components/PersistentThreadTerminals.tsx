@@ -27,7 +27,7 @@ import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/te
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { type TerminalSplitLayout } from "../types";
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
-import { newAgentTerminalId, terminalAgentState } from "./terminal/TerminalAgentControl";
+import { terminalAgentState } from "./terminal/TerminalAgentControl";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 
 const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
@@ -430,6 +430,9 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
   );
 });
 
+// The first listing of a thread's agent terminals is the baseline; only later ones reveal the drawer.
+const seenAgentTerminalIds = new Map<string, Set<string>>();
+
 /** Opens the drawer on a terminal the agent opens in the thread in front, without taking focus. */
 export function AgentTerminalRevealer({ threadRef }: { threadRef: ScopedThreadRef }) {
   const metadata = useTerminalDrawerSessions(threadRef.environmentId, threadRef.threadId);
@@ -437,12 +440,17 @@ export function AgentTerminalRevealer({ threadRef }: { threadRef: ScopedThreadRe
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves a terminal the agent just opened from the server's list into the drawer's open state
   useEffect(() => {
     if (metadata?.snapshotId === undefined) return;
-    const terminalId = newAgentTerminalId(
-      scopedThreadKey(threadRef),
-      metadata.sessions.flatMap((session) =>
-        session.state.summary?.openedByAgent === true ? [session.target.terminalId] : [],
-      ),
-    );
+    const threadKey = scopedThreadKey(threadRef);
+    const baseline = !seenAgentTerminalIds.has(threadKey);
+    const seen = seenAgentTerminalIds.get(threadKey) ?? new Set<string>();
+    seenAgentTerminalIds.set(threadKey, seen);
+    let terminalId: string | undefined;
+    for (const session of metadata.sessions) {
+      const id = session.target.terminalId;
+      if (session.state.summary?.openedByAgent !== true || seen.has(id)) continue;
+      seen.add(id);
+      if (!baseline) terminalId = id;
+    }
     if (terminalId === undefined) return;
     useTerminalUiStateStore.getState().ensureTerminal(threadRef, terminalId, {
       open: true,

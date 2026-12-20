@@ -62,7 +62,9 @@ const handlers = {
   terminal_wait: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const threadId = yield* callingThread;
-      return yield* (yield* AgentTerminals.AgentTerminals).wait(threadId, input);
+      const result = yield* (yield* AgentTerminals.AgentTerminals).wait(threadId, input);
+      yield* fullAccess;
+      return result;
     }),
   ),
   terminal_close: McpToolAccess.actsAsCaller((input) =>

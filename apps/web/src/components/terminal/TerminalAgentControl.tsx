@@ -24,27 +24,6 @@ export function terminalAgentState(
   return PRIVATE_TERMINAL;
 }
 
-const seenAgentTerminalIds = new Map<string, Set<string>>();
-
-/**
- * The newest agent terminal this client has not listed for the thread yet. The first listing
- * is the baseline, so only terminals opened afterwards reveal the drawer, each once.
- */
-export function newAgentTerminalId(threadKey: string, agentTerminalIds: ReadonlyArray<string>) {
-  const seen = seenAgentTerminalIds.get(threadKey);
-  if (seen === undefined) {
-    seenAgentTerminalIds.set(threadKey, new Set(agentTerminalIds));
-    return undefined;
-  }
-  let added: string | undefined;
-  for (const terminalId of agentTerminalIds) {
-    if (seen.has(terminalId)) continue;
-    seen.add(terminalId);
-    added = terminalId;
-  }
-  return added;
-}
-
 export function useSetTerminalAgentControl(environmentId: EnvironmentId) {
   const setAgentControl = useAtomCommand(
     terminalEnvironment.setAgentControl,

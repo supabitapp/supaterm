@@ -1034,7 +1034,7 @@ it.layer(
         return [of(agent.terminalId), of(user.terminalId)];
       });
       const agentWrite = (target: typeof agent, data: string) =>
-        manager.writeAsAgent({ ...target, data });
+        manager.writeAsAgent({ ...target, data }, Effect.succeed(true));
 
       expect(yield* access).toEqual(["control", "private"]);
       expect(yield* agentWrite(agent, "npm test\r")).toBe("written");
@@ -1060,7 +1060,14 @@ it.layer(
       yield* manager.write({ ...user, data: "secret\r", userInput: true });
       expect(yield* access).toEqual(["control", "private"]);
 
-      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q"]);
+      const typedDuringAuthorization = manager
+        .write({ ...agent, data: "y", userInput: true })
+        .pipe(Effect.as(true), Effect.orDie);
+      expect(
+        yield* manager.writeAsAgent({ ...agent, data: "late\r" }, typedDuringAuthorization),
+      ).toBe("user_control");
+
+      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q", "y"]);
       expect(userProcess!.writes).toEqual(["ls\r", "x", "secret\r"]);
     }),
   );

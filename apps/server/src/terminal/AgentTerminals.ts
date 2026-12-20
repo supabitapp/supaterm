@@ -384,11 +384,18 @@ const make = Effect.gen(function* () {
     data: string,
     authorize: Effect.Effect<void, E>,
   ) {
-    yield* authorize;
     const result = yield* terminals
-      .writeAsAgent({ threadId, terminalId, data })
+      .writeAsAgent(
+        { threadId, terminalId, data },
+        authorize.pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        ),
+      )
       .pipe(failAs("not_found"));
     if (result === "user_control") return yield* fail("user_has_control");
+    // A refused write reports why the thread lost access, if that was the reason.
+    if (result === "denied") yield* authorize;
     if (result !== "written") return yield* fail("not_running");
   });
 
@@ -527,6 +534,7 @@ const make = Effect.gen(function* () {
     authorize: Effect.Effect<void, E>,
   ) {
     const { summary, screen } = yield* readable(threadId, input.terminalId);
+    if (summary.status !== "running") return yield* fail("not_running");
     yield* sendInput(screen, input, authorize);
     if (input.handoff === true) {
       yield* terminals
