@@ -446,7 +446,7 @@ describe("WebRTC device streams", () => {
       onScreen: vi.fn(),
       onUnauthorized: vi.fn(),
       onMjpegFallback: vi.fn(),
-      onCanvasVideo: vi.fn(),
+      onWebRtcVideo: vi.fn(),
       onInputConnected: vi.fn(),
     };
     const present = vi.fn(() => true);

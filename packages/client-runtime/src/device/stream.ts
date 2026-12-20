@@ -108,15 +108,11 @@ export interface DeviceStreamEvents {
   readonly onUnauthorized: () => void;
   /**
    * H.264 cannot be decoded here (no WebCodecs, or the simulator's profile is
-   * unsupported); the owner should show an `<img>` instead of the canvas
+   * unsupported); the owner should show an `<img>` instead of the stream display
    * and attach it with `setMjpegImage` so the client can observe real frames.
    */
   readonly onMjpegFallback: (url: string) => void;
-  /**
-   * The stream moved from MJPEG back to painting the canvas, because the
-   * device serves WebRTC only; the owner should show the canvas again.
-   */
-  readonly onCanvasVideo?: () => void;
+  readonly onWebRtcVideo?: () => void;
   readonly onInputConnected: (connected: boolean, detail?: string) => void;
 }
 
@@ -932,6 +928,7 @@ export function createDeviceStreamClient(
     const current = peer;
     if (!current) return;
     peer = null;
+    sink.setVideo?.(null);
     current.connection.close();
     current.video.srcObject = null;
     current.video.remove();
@@ -960,15 +957,16 @@ export function createDeviceStreamClient(
         : {}),
       iceTransportPolicy: settings.iceTransportPolicy ?? "all",
     });
-    // Frames only reach requestVideoFrameCallback from a video that is in the
-    // document; it stays invisible because the sink paints them.
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.setAttribute("aria-hidden", "true");
-    video.style.cssText =
-      "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0";
-    document.body.append(video);
+    if (sink.setVideo) sink.setVideo(video);
+    else {
+      video.style.cssText =
+        "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0";
+      document.body.append(video);
+    }
     const current = { connection, sessionId: webRtcSessionId(), video };
     peer = current;
     const isCurrent = () =>
@@ -1117,13 +1115,13 @@ export function createDeviceStreamClient(
     // The probe used part of the first-frame window; the WebRTC attempt gets its own.
     clearFrameTimer();
     connecting();
-    // A restart can follow an MJPEG fallback that left the canvas hidden.
+    // A restart can follow an MJPEG fallback that left the display hidden.
     if (mjpeg) {
       mjpeg = false;
       releaseImage?.();
       releaseImage = null;
     }
-    events.onCanvasVideo?.();
+    events.onWebRtcVideo?.();
     void readWebRtc(settings);
   };
 
@@ -1141,10 +1139,10 @@ export function createDeviceStreamClient(
       mjpeg = false;
       releaseImage?.();
       releaseImage = null;
-      events.onCanvasVideo?.();
+      events.onWebRtcVideo?.();
     }
     // MJPEG may have shown frames already: say the stream is connecting again
-    // rather than leave a blank canvas until the first WebRTC frame.
+    // rather than leave a blank display until the first WebRTC frame.
     connecting(resolve(msg("Switching to WebRTC.")));
     void readWebRtc(settings);
   };

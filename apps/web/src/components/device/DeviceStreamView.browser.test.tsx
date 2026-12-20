@@ -100,7 +100,7 @@ function view() {
 const options = { router: false } as const;
 
 function flatPointer(container: HTMLElement) {
-  const surface = container.querySelector("canvas")!.parentElement!.parentElement!;
+  const surface = container.querySelector<HTMLElement>('[role="application"] > div')!;
   // Synthetic IDs exercise concurrent touches independently of the browser's capture state.
   surface.setPointerCapture = () => {};
   const rect = new DOMRect(0, 0, 400, 800);
