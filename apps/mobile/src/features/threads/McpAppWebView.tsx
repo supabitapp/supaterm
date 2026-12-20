@@ -346,8 +346,10 @@ export function ThreadMcpApp(props: {
       hostContext,
       ...requests,
       openLink: async (url) => {
-        const { m } = latest.current;
+        const { m, previewTunnelOff } = latest.current;
+        const loopback = previewTunnelOff ? null : loopbackUrlForDevice(url);
         if (
+          (loopback === null || !userActive.current) &&
           !(await confirm(
             m(msg`Open a link from ${{ server: app.server }}?`),
             url,
@@ -370,7 +372,6 @@ export function ThreadMcpApp(props: {
           });
           return;
         }
-        const loopback = latest.current.previewTunnelOff ? null : loopbackUrlForDevice(url);
         if (loopback !== null) {
           latest.current.openLocalPreview(
             { environmentId: String(environmentId), threadId: String(conversationThreadId) },
