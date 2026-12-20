@@ -96,6 +96,10 @@ static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
     return self.working || self.waiting;
 }
 
+- (BOOL)hasBothStatuses {
+    return self.working && self.waiting;
+}
+
 - (CGFloat)gridPitch {
     return MIN(NSWidth(self.bounds) / 145, NSHeight(self.bounds) / 110);
 }
@@ -105,7 +109,8 @@ static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
     if (!self.hasActivity) {
         return NSMakePoint(NSMidX(self.bounds), NSMidY(self.bounds) + 11 * pitch);
     }
-    return NSMakePoint(NSMidX(self.bounds) - 44 * pitch, NSMidY(self.bounds));
+    CGFloat offset = self.hasBothStatuses ? 44 : 34;
+    return NSMakePoint(NSMidX(self.bounds) - offset * pitch, NSMidY(self.bounds));
 }
 
 - (CGFloat)artworkScale {
@@ -161,12 +166,17 @@ static void drawGridText(NSString *text, NSFont *font, NSColor *color, NSRect bo
     CGContextRelease(mask);
 }
 
-static void drawRow(int count, NSString *label, NSColor *color, CGFloat y) {
-    if (!count) color = [NSColor colorWithWhite:0.49 alpha:1];
+typedef NS_ENUM(NSInteger, StatusPosition) { StatusOnly, StatusTop, StatusBottom };
+
+static void drawStatus(int count, NSString *label, NSColor *color, StatusPosition position) {
+    BOOL stacked = position == StatusOnly;
+    CGFloat y = position == StatusTop ? 17.5 : -17.5;
+    NSRect numberBox = stacked ? NSMakeRect(-12, -5, 62, 27) : NSMakeRect(-24, y - 10, 30, 20);
+    NSRect labelBox = stacked ? NSMakeRect(-16, -22, 70, 9) : NSMakeRect(10, y - 4, 53, 8);
     drawGridText(@(count).stringValue, [NSFont monospacedDigitSystemFontOfSize:64 weight:NSFontWeightBold],
-                 color, NSMakeRect(-24, y - 10, 30, 20), NSTextAlignmentCenter);
+                 color, numberBox, NSTextAlignmentCenter);
     drawGridText(label.uppercaseString, [NSFont monospacedSystemFontOfSize:64 weight:NSFontWeightSemibold],
-                 color, NSMakeRect(10, y - 4, 53, 8), NSTextAlignmentLeft);
+                 color, labelBox, stacked ? NSTextAlignmentCenter : NSTextAlignmentLeft);
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -183,14 +193,17 @@ static void drawRow(int count, NSString *label, NSColor *color, CGFloat y) {
     CGContextTranslateCTM(ctx, NSMidX(self.bounds), NSMidY(self.bounds));
     CGContextScaleCTM(ctx, pitch, pitch);
     if (self.hasActivity) {
-        [[NSColor colorWithWhite:0.28 alpha:1] setFill];
-        for (NSInteger x = -20; x < 60; x += 2) NSRectFill(NSMakeRect(x - 0.32, -0.32, 0.64, 0.64));
+        BOOL both = self.hasBothStatuses;
+        if (both) {
+            [[NSColor colorWithWhite:0.28 alpha:1] setFill];
+            for (NSInteger x = -20; x < 60; x += 2) NSRectFill(NSMakeRect(x - 0.32, -0.32, 0.64, 0.64));
+        }
         NSColor *working = [NSColor colorWithSRGBRed:0.49 green:0.83 blue:0.99 alpha:1];
         NSColor *waiting = self.hasApproval
             ? [NSColor colorWithSRGBRed:0.99 green:0.83 blue:0.30 alpha:1]
             : [NSColor colorWithSRGBRed:0.65 green:0.71 blue:0.99 alpha:1];
-        drawRow(self.working, self.workingLabel, working, 17.5);
-        drawRow(self.waiting, self.waitingLabel, waiting, -17.5);
+        if (self.working) drawStatus(self.working, self.workingLabel, working, both ? StatusTop : StatusOnly);
+        if (self.waiting) drawStatus(self.waiting, self.waitingLabel, waiting, both ? StatusBottom : StatusOnly);
     } else {
         drawGridText(self.workingLabel.uppercaseString,
             [NSFont monospacedSystemFontOfSize:64 weight:NSFontWeightSemibold],
@@ -304,6 +317,7 @@ void SupatermSetMissionControlActivity(int windowNumber, const MissionControlAct
     panel.workingLabel = @(activity->workingLabel);
     panel.waitingLabel = @(activity->waitingLabel);
     [panel syncPulse];
+    panel.needsLayout = YES;
     panel.needsDisplay = YES;
     if (attaching) beginTracking(NO);
 }
