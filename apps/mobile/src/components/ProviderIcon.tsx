@@ -18,8 +18,10 @@ import {
   openAIIcon,
 } from "@supaterm/client-runtime/provider-clients";
 
-type ProviderIconProps = {
-  readonly provider: string | null | undefined;
+type ProviderIconProps = (
+  | { readonly provider: string | null | undefined; readonly icon?: never }
+  | { readonly icon: typeof openAIIcon; readonly provider?: never }
+) & {
   readonly iconUrl?: string | null | undefined;
   readonly size?: number;
   readonly color?: ColorValue;
@@ -95,7 +97,8 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
 
   const packageIcon =
-    props.provider === "claudeAgent" ? claudeIcon : getProviderClient(props.provider)?.icon;
+    props.icon ??
+    (props.provider === "claudeAgent" ? claudeIcon : getProviderClient(props.provider)?.icon);
   if (packageIcon) {
     const tint = props.color;
     const paths =

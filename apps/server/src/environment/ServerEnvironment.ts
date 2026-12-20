@@ -259,6 +259,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       queuedRunModelEdit: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
+      openRouterSignIn: true,
       voicePcm16: true,
       npmReleaseLookup: true,
       secretSourceCheck: true,

@@ -16,18 +16,18 @@ import {
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "@supaterm/client-runtime/voice-input";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
-import { openRouterIcon } from "@supaterm/client-runtime/provider-clients";
+import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
 import {
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   CLOUD_SPEECH_LABELS,
+  isManagedSettingPath,
   CloudSpeechProvider,
   DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
   type EnvironmentId,
   type EnvironmentSpeechModel,
   type EnvironmentSpeechStatus,
   type ProjectId,
-  ProviderDriverKind,
   type SpeechAcceleration,
   type SpeechBenchmarkTier,
   type SpeechCustomWords,
@@ -103,7 +103,6 @@ import {
 } from "../../speech/useEnvironmentSpeechInput";
 import { ComposerSpeechRecordingPill } from "../chat/ComposerSpeechButton";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceInputSetup } from "../chat/VoiceInputSetup";
@@ -172,13 +171,11 @@ const OFF = "off";
 const UNSET = "unset";
 const DEVICE = "device";
 function CloudSpeechLogo({ provider }: { provider: CloudSpeechProvider }) {
-  if (provider === "openrouter")
-    return <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4 shrink-0" />;
   return (
-    <ProviderInstanceIcon
-      driverKind={ProviderDriverKind.make(provider === "openai" ? "codex" : "grok")}
-      displayName={CLOUD_SPEECH_LABELS[provider]}
-      iconClassName="size-4"
+    <ProviderPackageIcon
+      icon={CLOUD_SPEECH_ICONS[provider]}
+      aria-hidden
+      className="size-4 shrink-0"
     />
   );
 }
@@ -1432,7 +1429,7 @@ export function VoiceSettingsPanel() {
   const appleSpeechLabel = appleSpeechAvailable
     ? APPLE_SPEECH_LABEL
     : gt`Apple Speech (unavailable)`;
-  const canManageKey = useEnvironmentScope(destination.environmentId, AuthSettingsWriteScope);
+  const canWriteSettings = useEnvironmentScope(destination.environmentId, AuthSettingsWriteScope);
   const [pendingCloud, setPendingCloud] = useState<{
     provider: CloudSpeechProvider;
     environmentId: EnvironmentId;
@@ -1509,6 +1506,9 @@ export function VoiceSettingsPanel() {
   const chosenEnvironment = environments.find(
     (environment) => environment.environmentId === destination.environmentId,
   );
+  const canManageKey =
+    canWriteSettings &&
+    !isManagedSettingPath(chosenEnvironment?.serverConfig?.managedPolicy, "cloudSpeechCredentials");
   const chosenUnsupported =
     !destination.cloudProvider &&
     chosenEnvironment?.serverConfig != null &&
@@ -1522,7 +1522,8 @@ export function VoiceSettingsPanel() {
         (model.languages?.length ?? 0) > 1 ||
         settings.speechLanguage !== "auto")),
   );
-  const silenceFilteringAvailable = !destination.device && destination.cloudProvider !== "openai";
+  const silenceFilteringAvailable =
+    !destination.device && (!destination.cloudProvider || destination.cloudProvider === "xai");
   const fillerRemovalAvailable = !destination.device;
   const [confirmingCleanup, setConfirmingCleanup] = useState(false);
 

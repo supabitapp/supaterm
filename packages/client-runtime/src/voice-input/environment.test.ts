@@ -12,6 +12,8 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import { BearerConnectionTarget, type PreparedConnection } from "../connection/model.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import {
+  finishOpenRouterSignIn,
+  startOpenRouterSignIn,
   getCloudSpeechKeys,
   requireCloudSpeechKey,
   installEnvironmentSpeechModel,
@@ -121,6 +123,64 @@ describe("transcribeEnvironmentPcm", () => {
           DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
         ),
       );
+    }),
+  );
+});
+
+it.effect.each([
+  { method: "direct", origin: "https://remote.example.test", paste: false },
+  { method: "direct", origin: "http://localhost:1234", paste: false },
+  { method: "direct", origin: "http://192.0.2.1", paste: true },
+  { method: "relay", origin: "https://example.relay.supaterm.alt", paste: true },
+  {
+    method: "unknown",
+    origin: `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt`,
+    paste: true,
+  },
+  { method: "direct-tunnel", origin: "https://example.com", paste: true },
+  { method: "ssh", origin: "http://localhost:1234", paste: true },
+] as const)(
+  "chooses the OpenRouter return route for $method on $origin",
+  ({ method, origin, paste }) =>
+    Effect.gen(function* () {
+      const signIn = yield* startOpenRouterSignIn({
+        ...PREPARED,
+        httpBaseUrl: origin,
+        connectionMethod: method,
+      }).pipe(
+        Effect.provide(
+          RpcHttp.layerRemoteHttpClient(async (input, init) => {
+            const body = await new Request(input, init).json();
+            expect(body).toEqual({
+              callbackUrl: paste ? null : origin + "/api/voice/cloud/openrouter/callback",
+            });
+            return Response.json({ authorizationUrl: "https://openrouter.ai/auth", state: "test" });
+          }),
+        ),
+      );
+      expect(signIn.pasteCode).toBe(paste);
+    }),
+);
+
+describe("finishOpenRouterSignIn", () => {
+  it.effect("fails with the environment's sign-in error instead of a fetch failure", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        finishOpenRouterSignIn(PREPARED, "state", "code").pipe(
+          Effect.provide(
+            RpcHttp.layerRemoteHttpClient(() =>
+              Promise.resolve(
+                Response.json(
+                  { _tag: "OpenRouterSignInError", reason: "rejected" },
+                  { status: 422 },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(error._tag).toBe("OpenRouterSignInError");
+      expect(error.message).toBe("OpenRouter didn’t accept this sign-in. Sign in again.");
     }),
   );
 });

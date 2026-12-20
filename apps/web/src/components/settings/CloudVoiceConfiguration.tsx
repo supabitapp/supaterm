@@ -15,9 +15,11 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   CloudSpeechApiKey,
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   CloudSpeechModelId,
   CLOUD_SPEECH_LABELS,
   CLOUD_SPEECH_PROVIDER_NAMES,
+  isManagedSettingPath,
   isSecretReference,
   type CloudSpeechModel,
   type CloudSpeechProvider,
@@ -64,6 +66,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { useOpenRouterSignIn } from "./OpenRouterSignIn";
 import { SecretInput } from "./SecretInput";
 import { SecretSourceSelect } from "./SecretSourceInput";
 
@@ -176,7 +179,9 @@ export function CloudVoiceConfiguration({
   const formId = useId();
   const prepared = Option.getOrNull(usePreparedConnection(id));
   const canUse = useEnvironmentScope(id, AuthOrchestrationOperateScope);
-  const canManage = useEnvironmentScope(id, AuthSettingsWriteScope);
+  const canManage =
+    useEnvironmentScope(id, AuthSettingsWriteScope) &&
+    !isManagedSettingPath(environment.serverConfig?.managedPolicy, "cloudSpeechCredentials");
   const canUseReferences = useEnvironmentScope(id, AuthProvidersManageScope);
   const [presence, refresh] = useCloudRead(canUse ? prepared : null, getCloudSpeechKeys);
   const [models, refreshModels] = useCloudRead(
@@ -192,7 +197,7 @@ export function CloudVoiceConfiguration({
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [model, setModel] = useState(currentModel ?? "");
+  const [model, setModel] = useState(currentModel ?? DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL);
   const saved = AsyncResult.isSuccess(presence) ? presence.value?.[provider] : undefined;
   const existing = environment.serverConfig?.settings?.cloudSpeechCredentials?.[provider];
   const sources =
@@ -227,15 +232,30 @@ export function CloudVoiceConfiguration({
   const listedModels = AsyncResult.isSuccess(models) ? (models.value?.models ?? null) : null;
   const modelChosen = isModelId(model) && (listedModels?.some((m) => m.id === model) ?? false);
   const keyReady = draft.trim() ? credential !== undefined : Boolean(saved);
-  const modelChanged = model !== (currentModel ?? "");
+  const modelChanged = routed && model !== (currentModel ?? "");
   const destination = (): CloudDestination =>
-    routed && isModelId(model)
+    provider === "openrouter"
       ? { kind: "cloud", provider: "openrouter", environmentId: id, model }
-      : { kind: "cloud", provider: provider as "openai" | "xai", environmentId: id };
+      : { kind: "cloud", provider, environmentId: id };
   const enable = () => chooseAudioDestination(destination());
   const canSubmit = routed
     ? modelChosen && keyReady && (!active || modelChanged || keyChanged)
     : credential !== undefined;
+
+  const canSignIn =
+    routed && canManage && environment.serverConfig?.environment.capabilities.openRouterSignIn;
+  const signIn = useOpenRouterSignIn({
+    prepared: canSignIn && connected && !remove ? prepared : null,
+    disabled: busy || !modelChosen,
+    onStart: () => {
+      const commit = !active || modelChanged ? pendingCloudAudioChoice(destination()) : null;
+      return () => {
+        refresh();
+        commit?.();
+        close();
+      };
+    },
+  });
 
   const saveKey = async (value: SettingsSecretValue | null, thenEnable: boolean) => {
     if (!connected || !canManage || busy) return;
@@ -361,13 +381,10 @@ export function CloudVoiceConfiguration({
               <Button size="sm" variant="outline" onClick={refresh}>
                 <T>Retry loading API key</T>
               </Button>
-            ) : routed &&
-              AsyncResult.isSuccess(presence) &&
-              presence.value &&
-              saved === undefined ? (
+            ) : AsyncResult.isSuccess(presence) && presence.value && saved === undefined ? (
               <p>
                 <T>
-                  Update <Var>{environment.label}</Var> to use OpenRouter dictation.
+                  Update <Var>{environment.label}</Var> to use <Var>{name}</Var> dictation.
                 </T>
               </p>
             ) : saved === undefined ? (
@@ -375,14 +392,7 @@ export function CloudVoiceConfiguration({
                 <T>Checking for an API key…</T>
               </p>
             ) : routed ? (
-              <form
-                id={formId}
-                className="grid gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  submit();
-                }}
-              >
+              <div className="grid gap-3">
                 <div className="grid gap-2">
                   <Label htmlFor="voice-cloud-model">
                     <T>Model</T>
@@ -391,7 +401,10 @@ export function CloudVoiceConfiguration({
                     <ModelPicker
                       models={listedModels}
                       value={model}
-                      onChange={setModel}
+                      onChange={(next) => {
+                        if (next !== model) signIn.reset();
+                        setModel(next);
+                      }}
                       disabled={busy}
                       current={currentModel}
                     />
@@ -405,23 +418,33 @@ export function CloudVoiceConfiguration({
                     </p>
                   )}
                 </div>
-                {editingKey ? (
-                  <div className="grid gap-2">{keyField}</div>
-                ) : !saved ? (
-                  <p>
-                    <T>
-                      Ask an administrator on <Var>{environment.label}</Var> to add an API key.
-                    </T>
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    <T>
-                      Uses the API key saved on <Var>{environment.label}</Var>. This choice applies
-                      only to this device.
-                    </T>
-                  </p>
-                )}
-              </form>
+                {editingKey && canSignIn && signIn.control}
+                <form
+                  id={formId}
+                  className="grid gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    submit();
+                  }}
+                >
+                  {editingKey ? (
+                    <div className="grid gap-2">{keyField}</div>
+                  ) : !saved ? (
+                    <p>
+                      <T>
+                        Ask an administrator on <Var>{environment.label}</Var> to add an API key.
+                      </T>
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      <T>
+                        Uses the API key saved on <Var>{environment.label}</Var>. This choice
+                        applies only to this device.
+                      </T>
+                    </p>
+                  )}
+                </form>
+              </div>
             ) : editingKey ? (
               <form
                 id={formId}
@@ -459,7 +482,10 @@ export function CloudVoiceConfiguration({
                 size="sm"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => setRemove(true)}
+                onClick={() => {
+                  signIn.reset();
+                  setRemove(true);
+                }}
               >
                 <T>Remove key…</T>
               </Button>

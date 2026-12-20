@@ -5645,6 +5645,11 @@
   "b4737cae9bac4058": "Dieser Link verweist auf einen Pull Request, den Supaterm nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "bdad3d4ca351eaec": "Dieser Link verweist auf ein Repository, das Supaterm nicht lesen kann.",
+  "0aa07e600292f0a5": [
+    "Nach dem Stoppen sendet ",
+    ["environment"],
+    " deine Aufnahme und Vokabularhinweise wie Projektnamen an ElevenLabs. Für diese Hinweise berechnet ElevenLabs einen Aufpreis."
+  ],
   "b59c266b518939ca": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -9555,6 +9560,18 @@
   "ebecc712208e02ad": [["address"], " · automatisch gefunden"],
   "369d06ab8037283f": "Gilt für die als „In Verwendung“ markierte Route. Andere Routen können andere Berechtigungen haben und wurden nicht geprüft.",
   "37da5c6fe57b4344": "Direkt",
+  "09b131a81b2a523b": "Die Anmeldung bei OpenRouter konnte nicht gestartet werden. Versuche es erneut.",
+  "02157f2744ed96c4": "OpenRouter hat diese Anmeldung nicht akzeptiert. Melde dich erneut an.",
+  "293d38ac52586556": "OpenRouter ist nicht erreichbar. Versuche es erneut.",
+  "e395a22746810e5d": "Diese OpenRouter-Anmeldung ist abgelaufen. Melde dich erneut an.",
+  "f4abbd30baa9742f": "OpenRouter hat diesen Code nicht akzeptiert. Melde dich erneut an.",
+  "90cc6b28091703b6": "Die Anmeldung ersetzt einen eventuell gespeicherten Schlüssel. Alle mit Diktierzugriff auf diese Umgebung können Kosten auf deinem OpenRouter-Konto verursachen.",
+  "3b93e2367d454a12": "Code von OpenRouter",
+  "f7fb3d2fbe739eec": "Abschließen",
+  "efe494823426a7f9": "Erneut anmelden",
+  "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
+  "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
+  "394673f8222519ae": "oder füge einen API-Schlüssel ein",
   "27466aeeff56956a": [["environment"], " aktualisieren?"],
   "c3e3275eb18a9258": [
     ["product"],

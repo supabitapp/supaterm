@@ -5521,6 +5521,11 @@
   "b4737cae9bac4058": "This link names a pull request Supaterm cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "bdad3d4ca351eaec": "This link names a repository Supaterm cannot read.",
+  "0aa07e600292f0a5": [
+    "After you stop, ",
+    ["environment"],
+    " sends your recording and vocabulary hints, including project names, to ElevenLabs. ElevenLabs charges extra for hints."
+  ],
   "b59c266b518939ca": [
     "After you stop, ",
     ["environment"],
@@ -9454,6 +9459,18 @@
   "ebecc712208e02ad": [["address"], " · found automatically"],
   "369d06ab8037283f": "Applies to the route marked In use. Other routes may have different permissions and have not been checked.",
   "37da5c6fe57b4344": "Direct",
+  "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
+  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
+  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
+  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
+  "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
+  "90cc6b28091703b6": "Signing in replaces any saved key. Anyone with dictation access to this environment can bill your OpenRouter account.",
+  "3b93e2367d454a12": "Code from OpenRouter",
+  "f7fb3d2fbe739eec": "Finish",
+  "efe494823426a7f9": "Sign in again",
+  "fa06965dfd9ea0d0": "Sign in with OpenRouter",
+  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
+  "394673f8222519ae": "or paste an API key",
   "27466aeeff56956a": ["Update ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Install ",
