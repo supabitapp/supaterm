@@ -7716,6 +7716,7 @@
   "94cfaf9b5d917194": "Tilldelad…",
   "17aa68259c0c3649": ["Tilldelad: ", ["name"], "…"],
   "bc35c6ff2b81f3f4": "Sortering",
+  "5e187b57c02408b8": "Ärenden tilldelade till mig",
   "6fe4f3dc8564a2e4": "Läser in fler ärenden",
   "916ef61df1b2381a": "Försök läsa in fler ärenden igen",
   "d39f4427827563b3": "Läs in fler",
@@ -8729,6 +8730,7 @@
   ],
   "29f0824614831f53": "Översikt",
   "62c3b9089374dccf": "Mer aktivitet finns hos leverantören.",
+  "536afa69113b3cdc": "PR:er som väntar på min granskning",
   "627487be0e11d5fd": "Miljö",
   "a33449919483e344": "Läser in fler pull requests",
   "a589406d363b1dd7": "Försök läsa in fler pull requests igen",
@@ -12047,6 +12049,64 @@
   "ab3942bf93ba68fc": "Transkriberar",
   "546329714158f273": "Sparar",
   "e680f3baa388d993": "Sök ärenden",
+  "51e4c77f8ed218f0": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Kunde inte tillämpa ärendevyn",
+        "pullRequest": "Kunde inte tillämpa PR-vyn"
+      }
+    ]
+  ],
+  "5e04eca857412078": "Enheten kunde inte spara dina filter. Försök igen.",
+  "faa750474945192c": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Kunde inte spara ärendevyer",
+        "pullRequest": "Kunde inte spara PR-vyer"
+      }
+    ]
+  ],
+  "627b14be9aa10437": "Enheten kunde inte spara dina vyer. Försök igen.",
+  "9970a739c4907e43": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Byt namn på ärendevy",
+        "pullRequest": "Byt namn på PR-vy"
+      }
+    ]
+  ],
+  "3ddb2a7139c59fb9": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Spara ärendevy",
+        "pullRequest": "Spara PR-vy"
+      }
+    ]
+  ],
+  "23597fffacbcda41": "Kunde inte spara vyn",
+  "615a9ee126070fb6": "Spara aktuell vy…",
+  "42fe44dc8844d5bd": "Uppdatera sparad vy",
+  "ed59284b7fcf8dbc": "Byt namn på vy…",
+  "3961708dd5257576": "Ta bort vy",
+  "d56ee365797fccd0": "Vyer",
+  "cf0a17d6b4b901cd": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Sparade vyer för ärenden",
+        "pullRequest": "Sparade vyer för pull requests"
+      }
+    ]
+  ],
   "2e6d340986340a5d": [["list"], ", byt lista"],
   "fa6d4078ba835d1f": "Ärenden",
   "fcf56895a6b63b02": "Fokusera sökning",

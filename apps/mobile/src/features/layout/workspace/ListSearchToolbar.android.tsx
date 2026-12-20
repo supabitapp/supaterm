@@ -77,6 +77,7 @@ export function ListSearchToolbar(props: {
         },
         placeholder: section === "issues" ? gt`Search issues` : gt`Search pull requests`,
         active: searching,
+        autoFocus: tab.searchMode === "active",
         onOpen: openSearch,
         onClose: closeSearch,
       }}

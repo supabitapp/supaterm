@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import { SavedViewIdentity } from "@supaterm/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@supaterm/client-runtime/search-query-history";
 import {
   HostPressureDismissal,
@@ -12,6 +13,10 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import {
   EnvironmentId,
+  IssueInvolvement,
+  IssueListSort,
+  IssueListState,
+  ProjectId,
   SidebarThreadGrouping,
   PullRequestInvolvement,
   PullRequestListFilters,
@@ -47,6 +52,31 @@ export const PullRequestListControls = Schema.Struct({
   sort: Schema.Literals(["updated", "created", "oldest"]),
 });
 export type PullRequestListControls = typeof PullRequestListControls.Type;
+
+export const PullRequestSavedView = Schema.Struct({
+  ...SavedViewIdentity.fields,
+  environmentId: Schema.NullOr(Schema.String),
+  controls: PullRequestListControls,
+  query: Schema.String,
+});
+export type PullRequestSavedView = typeof PullRequestSavedView.Type;
+const isPullRequestSavedView = Schema.is(PullRequestSavedView);
+
+export const IssueSavedView = Schema.Struct({
+  ...SavedViewIdentity.fields,
+  query: Schema.String,
+  state: IssueListState,
+  involvement: IssueInvolvement,
+  sort: IssueListSort,
+  labels: Schema.Array(Schema.String),
+  assignee: Schema.NullOr(
+    Schema.Struct({ login: Schema.String, name: Schema.NullOr(Schema.String) }),
+  ),
+  projectId: Schema.optional(ProjectId),
+  projectEnvironmentId: Schema.optional(EnvironmentId),
+});
+export type IssueSavedView = typeof IssueSavedView.Type;
+const isIssueSavedView = Schema.is(IssueSavedView);
 
 const isIssueProjectFilter = Schema.is(Schema.NullOr(ScopedProjectRef));
 const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
@@ -179,6 +209,8 @@ export interface Preferences {
   readonly threadListFilters?: ThreadListFilters;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
+  readonly pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
+  readonly issueSavedViews?: ReadonlyArray<IssueSavedView>;
   readonly workspaceSelections?: WorkspaceSelections;
   readonly issueProjectFilter?: ScopedProjectRef | null;
 }
@@ -297,6 +329,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
+    pullRequestSavedViews?: ReadonlyArray<PullRequestSavedView>;
+    issueSavedViews?: ReadonlyArray<IssueSavedView>;
     workspaceSelections?: WorkspaceSelections;
     issueProjectFilter?: ScopedProjectRef | null;
   } = {};
@@ -508,6 +542,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (isWorkspaceSelections(parsed.workspaceSelections)) {
     preferences.workspaceSelections = parsed.workspaceSelections;
   }
+  if (Array.isArray(parsed.pullRequestSavedViews)) {
+    preferences.pullRequestSavedViews = parsed.pullRequestSavedViews.filter(isPullRequestSavedView);
+  }
+  if (Array.isArray(parsed.issueSavedViews)) {
+    preferences.issueSavedViews = parsed.issueSavedViews.filter(isIssueSavedView);
+  }
   if (isIssueProjectFilter(parsed.issueProjectFilter)) {
     preferences.issueProjectFilter = parsed.issueProjectFilter;
   }
@@ -519,6 +559,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   const secureStorage = yield* MobileSecureStorage.MobileSecureStorage;
   const lock = yield* Semaphore.make(1);
   const lastUpdatedAt = yield* Ref.make(0);
+  const databaseRevision = yield* Ref.make<number | null>(null);
 
   const parseJson = (key: string, raw: string | null): unknown => {
     if (!raw?.trim()) return null;
@@ -582,12 +623,13 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       );
       return false;
     }
+    yield* Ref.set(databaseRevision, updatedAt);
     yield* clearFallback;
     return true;
   });
 
   const loadUnlocked = Effect.fn("MobilePreferencesStore.loadUnlocked")(function* (
-    mode: "read" | "update",
+    mode: "read" | "patch" | "update",
   ) {
     const databaseResult = yield* Effect.result(database.loadPreferencesJson);
     const databaseAvailable = databaseResult._tag === "Success";
@@ -602,7 +644,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     let fallbackJson: string | null = null;
     if (fallbackResult._tag === "Success") {
       fallbackJson = fallbackResult.success;
-    } else if (mode === "update" || !stored) {
+    } else if (mode !== "read" || !stored) {
       return yield* fallbackResult.failure;
     } else {
       yield* Effect.logWarning("Could not inspect the mobile preferences fallback.").pipe(
@@ -610,10 +652,26 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       );
     }
 
-    const fallback = parseFallback(fallbackJson);
     const updatedAt = stored?.updatedAt ?? 0;
+    if (databaseAvailable) yield* Ref.set(databaseRevision, updatedAt);
+    const knownRevision = yield* Ref.get(databaseRevision);
+    const candidate = parseFallback(fallbackJson);
+    const fallback =
+      !databaseAvailable &&
+      knownRevision !== null &&
+      candidate &&
+      candidate.updatedAt <= knownRevision
+        ? null
+        : candidate;
     yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, updatedAt, fallback?.updatedAt ?? 0));
-    if (!databaseAvailable) {
+    if (databaseResult._tag === "Failure") {
+      const snapshot = fallback && fallback.patchKeys === undefined;
+      if (
+        (mode === "update" && !snapshot) ||
+        (mode !== "read" && snapshot && knownRevision === null)
+      ) {
+        return yield* databaseResult.failure;
+      }
       return {
         preferences: sanitizePreferences(fallback?.preferences ?? {}),
         databaseAvailable,
@@ -647,11 +705,13 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       Effect.mapError((cause) => new MobilePreferencesLoadError({ cause })),
     );
 
-  const update = Effect.fn("MobilePreferencesStore.update")(
-    function* (transform: (current: Preferences) => Partial<Preferences>) {
-      const { preferences, databaseAvailable, patchKeys } = yield* loadUnlocked("update");
+  const write = Effect.fn("MobilePreferencesStore.write")(
+    function* (change: Partial<Preferences> | ((current: Preferences) => Partial<Preferences>)) {
+      const { preferences, databaseAvailable, patchKeys } = yield* loadUnlocked(
+        typeof change === "function" ? "update" : "patch",
+      );
       const patch = yield* Effect.try({
-        try: () => transform(preferences),
+        try: () => (typeof change === "function" ? change(preferences) : change),
         catch: (cause) => new MobilePreferencesSaveError({ cause }),
       });
       const next: Preferences = { ...preferences, ...patch };
@@ -674,8 +734,8 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
 
   return MobilePreferencesStore.of({
     load,
-    update,
-    savePatch: Effect.fn("MobilePreferencesStore.savePatch")((patch) => update(() => patch)),
+    update: write,
+    savePatch: write,
   });
 });
 

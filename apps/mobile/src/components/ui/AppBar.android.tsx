@@ -115,7 +115,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
         onChangeText={search.onChangeText}
         onSubmit={search.onSubmit}
         onClear={search.onClear}
-        autoFocus={!inline}
+        autoFocus={search.autoFocus ?? !inline}
       />
     ) : null;
 

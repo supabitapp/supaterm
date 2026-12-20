@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { createContext, use, useMemo, useState, type Dispatch, type ReactNode } from "react";
+import { createContext, use, useMemo, useState, type ReactNode } from "react";
 
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../state/preferences";
 import { useAtomCommand } from "../../../state/use-atom-command";
@@ -28,7 +28,7 @@ export interface WorkspaceScrollAnchor {
 // and a value that changed per switch re-rendered all of them, hidden ones included.
 export const WorkspaceTabsContext = createContext<{
   readonly stateAtom: Atom.Atom<WorkspaceTabsState>;
-  readonly dispatch: Dispatch<WorkspaceTabsAction>;
+  readonly dispatch: (action: WorkspaceTabsAction) => boolean;
   readonly isTabActive: (tab: WorkspaceTab) => boolean;
   readonly bottomClearance: number;
   readonly settingsOpen: boolean;
@@ -101,6 +101,10 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
       resolveWorkspaceTabsSelection(get(stored), get(mobilePreferencesAtom)),
     ),
     getScrollOffset: (tab: WorkspaceSearchTab) => scrollOffsets[tab],
+    resetScroll: (tab: WorkspaceTab) => {
+      scrollOffsets[tab] = 0;
+      delete scrollAnchors[tab];
+    },
     recordScrollOffset: (tab: WorkspaceSearchTab, offset: number) => {
       scrollOffsets[tab] = offset;
     },
@@ -122,9 +126,13 @@ export function WorkspaceTabsProvider(props: {
   useAtomMount(model.resolved);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const dispatch = (action: WorkspaceTabsAction) => {
-    registry.set(model.stored, workspaceTabsReducer(registry.get(model.resolved), action));
+    const current = registry.get(model.resolved);
+    const next = workspaceTabsReducer(current, action);
+    if (action.type === "applyView" && current !== next) model.resetScroll(action.tab);
+    registry.set(model.stored, next);
     if (action.type === "select" && isSharedSlotTab(action.tab))
       void savePreferences({ sharedSlotTab: action.tab });
+    return current !== next;
   };
   const context = {
     stateAtom: model.resolved,

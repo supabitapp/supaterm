@@ -72,6 +72,7 @@ export interface AppBarSearch {
   readonly clearAccessibilityLabel?: string;
   /** Controlled open state. The owner then also handles back and the keyboard shortcut. */
   readonly active?: boolean;
+  readonly autoFocus?: boolean;
   readonly onOpen?: () => void;
   readonly onClose?: () => void;
 }

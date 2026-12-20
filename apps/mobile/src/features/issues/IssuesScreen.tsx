@@ -55,12 +55,13 @@ import {
 import { isSelectedIssueRow, issueParamsKey } from "./issueParams";
 import { IssueListRow } from "./IssueListRow";
 import type { WorkspaceFilterMenu } from "../layout/workspace/workspace-filter-menu";
+import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
+import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { WorkspaceHeaderActions } from "../layout/workspace/WorkspaceHeaderActions";
-import { issueListFiltersAtom, issueSearchQuery } from "./issueListFilters";
+import { DEFAULT_ISSUE_CONTROLS, issueListFiltersAtom, issueSearchQuery } from "./issueListFilters";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 
-const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
   open: msg({ context: "issue state" })`Open`,
   closed: msg({ context: "issue state" })`Closed`,
@@ -132,17 +133,16 @@ export function IssuesScreen(
   });
   const debouncedQuery = useDebouncedValue(issueSearchQuery(tab.query), 300);
   const query = tab.searchMode === "resting" ? "" : debouncedQuery;
-  const [state, setState] = useState<IssueListState>("open");
-  const [involvement, setInvolvement] = useState<IssueInvolvement>("all");
+  const [filters, setFilters] = useAtom(issueListFiltersAtom);
+  const { state, involvement, sort, labels, assignee } = filters;
   const project = useAtomValue(mobilePreferencesAtom, (preferences) =>
     AsyncResult.isSuccess(preferences) ? (preferences.value.issueProjectFilter ?? null) : null,
   );
   const savePreferences = useAtomCommand(saveMobilePreferences);
+  const saveViewProject = useAtomCommand(saveMobilePreferences, { reportFailure: false });
   const navigation = useNavigation();
-  const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);
-  const [sort, setSort] = useState<IssueListSort>("updated");
   const listInput: IssueListInput = {
-    ...DEFAULT_ISSUE_LIST_INPUT,
+    limit: 50,
     state,
     involvement,
     ...(project === null ? {} : { projectId: project.projectId }),
@@ -357,17 +357,15 @@ export function IssuesScreen(
             : null,
         });
       }
-      if (field === "state") setState(value as IssueListState);
-      if (field === "involvement") setInvolvement(value as IssueInvolvement);
-      if (field === "sort") setSort(value as IssueListSort);
+      if (field === "state") setFilters({ ...filters, state: value as IssueListState });
+      if (field === "involvement")
+        setFilters({ ...filters, involvement: value as IssueInvolvement });
+      if (field === "sort") setFilters({ ...filters, sort: value as IssueListSort });
       if (field === "labels" || field === "assignee")
         navigation.navigate("IssueFilterSearch", { kind: field, scopes: filterScopes });
       if (field === "reset") {
         if (project !== null) void savePreferences({ issueProjectFilter: null });
-        setState("open");
-        setInvolvement("all");
-        setSort("updated");
-        setFilters({ labels: [], assignee: null });
+        setFilters(DEFAULT_ISSUE_CONTROLS);
       }
       if (field !== "labels" && field !== "assignee") scrollToTop();
     },
@@ -381,7 +379,7 @@ export function IssuesScreen(
         data={entries}
         extraData={selectedKey}
         keyExtractor={rowKey}
-        estimatedItemSize={84}
+        estimatedItemSize={92}
         drawDistance={1_000}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.5}
@@ -421,8 +419,57 @@ export function IssuesScreen(
             sidebar={sidebar}
           />
         )}
+        ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            <SavedViewsMenu<IssueSavedViewScope>
+              read={(preferences) => preferences.issueSavedViews}
+              write={(issueSavedViews) => ({ issueSavedViews })}
+              list="issue"
+              suggestedName={involvement === "assigned" ? gt`Issues Assigned to Me` : ""}
+              matches={issueViewMatches}
+              scope={{
+                query: tab.searchMode === "resting" ? "" : tab.query,
+                ...filters,
+                projectId: project?.projectId,
+                projectEnvironmentId: project?.environmentId,
+              }}
+              unavailable={(view) => {
+                if (view.projectId === undefined && view.projectEnvironmentId === undefined) return;
+                if (!environments.some((item) => item.environmentId === view.projectEnvironmentId))
+                  return gt`Environment unavailable`;
+                if (
+                  !projects.some(
+                    (item) =>
+                      item.id === view.projectId &&
+                      item.environmentId === view.projectEnvironmentId,
+                  )
+                )
+                  return gt`Project unavailable`;
+              }}
+              onApply={async (view) => {
+                const { state, involvement, sort, labels, assignee } = view;
+                const next = { state, involvement, sort, labels, assignee };
+                setFilters(next);
+                const result = await saveViewProject({
+                  issueProjectFilter:
+                    view.projectId !== undefined && view.projectEnvironmentId !== undefined
+                      ? { environmentId: view.projectEnvironmentId, projectId: view.projectId }
+                      : null,
+                });
+                if (result._tag === "Failure") {
+                  setFilters((current) => (current === next ? filters : current));
+                  throw squashAtomCommandFailure(result);
+                }
+                const applied = workspace.dispatch({
+                  type: "applyView",
+                  tab: "issues",
+                  query: view.query,
+                  previous: tab,
+                });
+                if (applied) scrollToTop();
+              }}
+            />
             {notices.map((notice) => (
               <Text key={notice} selectable className="px-4 py-1.5 text-sm text-foreground-muted">
                 {notice}

@@ -7809,6 +7809,7 @@
   "94cfaf9b5d917194": "Zugewiesene Person…",
   "17aa68259c0c3649": ["Zugewiesen: ", ["name"], "…"],
   "bc35c6ff2b81f3f4": "Sortierung",
+  "5e187b57c02408b8": "Mir zugewiesene Issues",
   "6fe4f3dc8564a2e4": "Weitere Issues werden geladen",
   "916ef61df1b2381a": "Laden weiterer Issues wiederholen",
   "d39f4427827563b3": "Mehr laden",
@@ -8802,6 +8803,7 @@
   ],
   "29f0824614831f53": "Übersicht",
   "62c3b9089374dccf": "Weitere Aktivität ist beim Anbieter verfügbar.",
+  "536afa69113b3cdc": "PRs mit Review-Anfrage an mich",
   "627487be0e11d5fd": "Umgebung",
   "a33449919483e344": "Weitere Pull Requests werden geladen",
   "a589406d363b1dd7": "Laden weiterer Pull Requests wiederholen",
@@ -12150,6 +12152,64 @@
   "ab3942bf93ba68fc": "Wird transkribiert",
   "546329714158f273": "Wird gespeichert",
   "e680f3baa388d993": "Issues durchsuchen",
+  "51e4c77f8ed218f0": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Issue-Ansicht konnte nicht angewendet werden",
+        "pullRequest": "PR-Ansicht konnte nicht angewendet werden"
+      }
+    ]
+  ],
+  "5e04eca857412078": "Das Gerät konnte deine Filter nicht speichern. Versuche es erneut.",
+  "faa750474945192c": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Issue-Ansichten konnten nicht gespeichert werden",
+        "pullRequest": "PR-Ansichten konnten nicht gespeichert werden"
+      }
+    ]
+  ],
+  "627b14be9aa10437": "Das Gerät konnte deine Ansichten nicht speichern. Versuche es erneut.",
+  "9970a739c4907e43": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Issue-Ansicht umbenennen",
+        "pullRequest": "PR-Ansicht umbenennen"
+      }
+    ]
+  ],
+  "3ddb2a7139c59fb9": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Issue-Ansicht speichern",
+        "pullRequest": "PR-Ansicht speichern"
+      }
+    ]
+  ],
+  "23597fffacbcda41": "Ansicht konnte nicht gespeichert werden",
+  "615a9ee126070fb6": "Aktuelle Ansicht speichern…",
+  "42fe44dc8844d5bd": "Gespeicherte Ansicht aktualisieren",
+  "ed59284b7fcf8dbc": "Ansicht umbenennen…",
+  "3961708dd5257576": "Ansicht löschen",
+  "d56ee365797fccd0": "Ansichten",
+  "cf0a17d6b4b901cd": [
+    [
+      "list",
+      "select",
+      {
+        "other": "Gespeicherte Issue-Ansichten",
+        "pullRequest": "Gespeicherte Pull-Request-Ansichten"
+      }
+    ]
+  ],
   "2e6d340986340a5d": [["list"], ", Liste wechseln"],
   "fa6d4078ba835d1f": "Issues",
   "fcf56895a6b63b02": "Suche fokussieren",

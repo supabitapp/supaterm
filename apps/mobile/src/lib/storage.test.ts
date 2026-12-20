@@ -107,7 +107,10 @@ vi.mock("react-native", () => ({
   },
 }));
 
+import * as Effect from "effect/Effect";
 import { loadPreferences, savePreferencesPatch } from "../persistence/imperative";
+import { MobilePreferencesStore } from "../persistence/mobile-preferences";
+import { runtime } from "./runtime";
 
 describe("mobile storage", () => {
   beforeEach(() => {
@@ -134,6 +137,105 @@ describe("mobile storage", () => {
       resizeImageAttachments: false,
       dictationEnabled: false,
     });
+  });
+
+  it("discards malformed saved PR and issue views without discarding other preferences", async () => {
+    const validView = {
+      id: "reviewing",
+      name: "Review queue",
+      environmentId: null,
+      query: "bug",
+      controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
+    } as const;
+    const validIssueView = {
+      id: "assigned",
+      name: "Assigned",
+      query: "",
+      state: "open",
+      involvement: "assigned",
+      sort: "updated",
+      labels: ["bug"],
+      assignee: { login: "octocat", name: null },
+    } as const;
+    const projectIssueView = {
+      ...validIssueView,
+      id: "project-assigned",
+      name: "Project assigned",
+      projectId: "proj-1",
+      projectEnvironmentId: "env-1",
+    } as const;
+    mocks.setPreferencesJson(
+      JSON.stringify({
+        baseFontSize: 17,
+        pullRequestSavedViews: [
+          validView,
+          {
+            ...validView,
+            id: "invalid",
+            name: "Broken",
+            controls: { ...validView.controls, sort: "unknown" },
+          },
+        ],
+        issueSavedViews: [
+          validIssueView,
+          projectIssueView,
+          { ...validIssueView, id: "invalid", involvement: "x" },
+          { ...validIssueView, id: "invalid-project", projectId: "" },
+        ],
+      }),
+      10,
+    );
+    expect(await loadPreferences()).toEqual({
+      baseFontSize: 17,
+      pullRequestSavedViews: [validView],
+      issueSavedViews: [validIssueView, projectIssueView],
+    });
+  });
+
+  it("never replaces saved views from a partial fallback when SQLite cannot be read", async () => {
+    const original = {
+      id: "review",
+      name: "Review",
+      environmentId: null,
+      query: "bug",
+      controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
+    } as const;
+    await savePreferencesPatch({ pullRequestSavedViews: [original] });
+    mocks.setDatabaseFailures(true, false);
+    await savePreferencesPatch({ language: "de" });
+    const append = () =>
+      runtime.runPromise(
+        MobilePreferencesStore.pipe(
+          Effect.flatMap((store) =>
+            store.update((current) => ({
+              pullRequestSavedViews: [
+                ...(current.pullRequestSavedViews ?? []),
+                { ...original, id: "new", name: "New" },
+              ],
+            })),
+          ),
+        ),
+      );
+    await expect(append()).rejects.toMatchObject({ _tag: "MobilePreferencesSaveError" });
+    mocks.setDatabaseFailures(false, false);
+    await append();
+    expect(await loadPreferences()).toEqual({
+      language: "de",
+      pullRequestSavedViews: [original, { ...original, id: "new", name: "New" }],
+    });
+  });
+
+  it("does not revive a stale snapshot after failed fallback cleanup and a failed read", async () => {
+    mocks.setDatabaseFailures(false, true);
+    await savePreferencesPatch({ baseFontSize: 17 });
+    mocks.setDatabaseFailures(false, false);
+    mocks.deleteItemAsync.mockRejectedValueOnce(new Error("locked"));
+    await savePreferencesPatch({ baseFontSize: 19 });
+    expect(mocks.getStoredValue("supaterm.preferences.fallback")).not.toBeNull();
+    mocks.setDatabaseFailures(true, false);
+    await savePreferencesPatch({ language: "de" });
+    mocks.setDatabaseFailures(false, false);
+    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 19, language: "de" });
   });
 
   it("ignores invalid tab-order entries without dropping other saved preferences", async () => {
