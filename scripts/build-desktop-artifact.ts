@@ -112,9 +112,25 @@ const StageWorkspaceConfig = Schema.Struct({
   allowBuilds: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
   patchedDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   overrides: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  packageExtensions: Schema.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        peerDependenciesMeta: Schema.Record(
+          Schema.String,
+          Schema.Struct({ optional: Schema.Boolean }),
+        ),
+      }),
+    ),
+  ),
   nodeLinker: Schema.optional(Schema.Literals(["hoisted"])),
 });
 type StageWorkspaceConfig = typeof StageWorkspaceConfig.Type;
+
+const STAGE_PACKAGE_EXTENSIONS = {
+  "electron-webauthn": { peerDependenciesMeta: { typescript: { optional: true } } },
+  "@electron-webauthn/macos": { peerDependenciesMeta: { typescript: { optional: true } } },
+} as const;
 
 const RepoRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("..", import.meta.url))),
@@ -947,7 +963,10 @@ interface StagePackageJson {
   readonly version: string;
   readonly buildVersion: string;
   readonly supatermCommitHash: string;
-  readonly supatermWebAuthn?: { readonly touchIdKeychainAccessGroup: string };
+  readonly supatermWebAuthn?: {
+    readonly touchIdKeychainAccessGroup?: string;
+    readonly browserPasskeys: boolean;
+  };
   readonly supatermFeatures?: { readonly codexMicro: false };
   readonly private: true;
   readonly packageManager: string;
@@ -1380,6 +1399,7 @@ export function createStageWorkspaceConfig(input: {
   return {
     // Staging mutates installed packages in place; never link into a shared global virtual store.
     enableGlobalVirtualStore: false,
+    packageExtensions: STAGE_PACKAGE_EXTENSIONS,
     supportedArchitectures,
     ...(allowBuilds && Object.keys(allowBuilds).length > 0 ? { allowBuilds } : {}),
     ...(patchedDependencies && Object.keys(patchedDependencies).length > 0
@@ -3808,7 +3828,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     stageAppDir,
     appId: DESKTOP_APP_ID,
   });
-  const touchIdKeychainAccessGroup = macTouchIdSigning?.touchIdKeychainAccessGroup;
 
   const stageDependencies =
     options.platform === "win"
@@ -3833,7 +3852,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     version: appVersion,
     buildVersion: appVersion,
     supatermCommitHash: commitHash,
-    ...(touchIdKeychainAccessGroup ? { supatermWebAuthn: { touchIdKeychainAccessGroup } } : {}),
+    ...(macTouchIdSigning ? { supatermWebAuthn: macTouchIdSigning.webAuthn } : {}),
     ...(options.withoutCodexMicro ? { supatermFeatures: { codexMicro: false } as const } : {}),
     private: true,
     packageManager: rootPackageJson.packageManager,

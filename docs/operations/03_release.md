@@ -65,7 +65,9 @@ Configure `supaterm` on npm with GitHub Actions Trusted Publishing for `.github/
 ### Apple signing and notarization (macOS)
 
 - **1Password fields** in the item for the selected team: `CSC_LINK` (base64 Developer ID Application `.p12`), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (raw `.p8`), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
-- **Secrets:** optional `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile) and `MACOS_PREVIEW_PROVISIONING_PROFILE` for PR previews. The in-app browser's Touch ID passkeys work only when the profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in `keychain-access-groups`. Local packaging reads a profile path from `SUPATERM_MACOS_PROVISIONING_PROFILE`. Check an installed build with `codesign -d --entitlements :- <app-path>`.
+- **Secrets:** optional `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile) and `MACOS_PREVIEW_PROVISIONING_PROFILE` for PR previews. Local packaging reads a profile path from `SUPATERM_MACOS_PROVISIONING_PROFILE`. Check an installed build with `codesign -d --entitlements :- <app-path>`.
+  - The browser enables device-bound Touch ID when the profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in `keychain-access-groups`.
+  - The system passkey chooser for websites separately requires `com.apple.developer.web-browser.public-key-credential`. Have the Apple Developer organization’s Account Holder [request browser passkeys](https://developer.apple.com/contact/request/macos-browsers-passkeys/). After approval, regenerate the Developer ID profile for the app and update the corresponding release secret. Verify registration, sign-in and cancellation in the signed app.
 
 ### Azure Trusted Signing (Windows)
 
