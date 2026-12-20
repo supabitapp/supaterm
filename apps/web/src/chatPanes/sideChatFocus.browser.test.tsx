@@ -91,7 +91,14 @@ it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
     await userEvent.click(editors()[0]!);
     await userEvent.keyboard("continue here");
     await expect.element(editors()[0]!).toHaveTextContent("continue here");
+    await page.viewport(1080, 900);
     await userEvent.click(page.getByRole("button", { name: "Close pane", exact: true }).nth(1));
+    await expect
+      .element(page.getByRole("button", { name: "Toggle right panel" }))
+      .toHaveAttribute("aria-pressed", "false");
+    await userEvent.keyboard(" after closing");
+    await expect.element(editors()[0]!).toHaveTextContent("continue here after closing");
+    await page.viewport(1600, 900);
     await expect.element(diff).toBeVisible();
     expect(editors()[0]!.contains(document.activeElement)).toBe(true);
   },

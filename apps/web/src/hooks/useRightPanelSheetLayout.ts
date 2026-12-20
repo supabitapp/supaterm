@@ -35,19 +35,27 @@ export function useRightPanelSheetLayout(): boolean {
 
 export function useRightPanelVisibility(
   { isOpen, maximized }: ThreadRightPanelState,
-  sheetKey: string | null,
+  narrowThreadKey: string | null,
+  split: boolean,
   ownsPaneInput: boolean,
 ) {
   const revision = useRightPanelStore((state) =>
-    sheetKey ? (state.openRevisionByThreadKey[sheetKey] ?? 0) : 0,
+    narrowThreadKey ? (state.openRevisionByThreadKey[narrowThreadKey] ?? 0) : 0,
   );
-  const [sheet, setSheet] = useState({ key: sheetKey, revision, visible: false });
+  const [sheet, setSheet] = useState({
+    key: split ? narrowThreadKey : null,
+    revision,
+    visible: false,
+  });
+  const sameSheet = sheet.key !== null && sheet.key === narrowThreadKey;
+  const requested = sheet.visible || revision !== sheet.revision;
+  const suspended = isOpen && sameSheet && !requested;
+  const sheetKey = split || suspended ? narrowThreadKey : null;
   const visible =
     isOpen &&
     ownsPaneInput &&
     sheetKey !== null &&
-    (maximized === true ||
-      (sheet.key === sheetKey && (sheet.visible || revision !== sheet.revision)));
+    (maximized === true || (sameSheet && requested));
   if (
     sheet.key !== sheetKey ||
     sheet.visible !== visible ||

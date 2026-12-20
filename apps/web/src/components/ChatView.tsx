@@ -1418,7 +1418,8 @@ export default function ChatView(props: ChatViewProps) {
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const rightPanelOpen = useRightPanelVisibility(
     rightPanelState,
-    splitPaneId !== null && prefersPlanSidebarSheet ? activeThreadKey : null,
+    prefersPlanSidebarSheet ? activeThreadKey : null,
+    splitPaneId !== null,
     ownsPaneInput,
   );
   const activeRightPanelSurface = rightPanelOpen
