@@ -1,3 +1,4 @@
 /app /download 302
 /95 / 301
 /95/ / 301
+/_astro/social-card.* /og.jpg 302

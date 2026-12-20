@@ -8,7 +8,9 @@ import Hardware from "../components/Hardware.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
-import { GITHUB_REPOSITORY_URL, TELEMETRY_DOCS_URL } from "../lib/site";
+import { GITHUB_REPOSITORY_URL, TAGLINE, TELEMETRY_DOCS_URL } from "../lib/site";
+
+const description = "An open-source agentic development environment for desktop, web, and mobile. No signup. No telemetry.";
 
 const colors = {
   "--bg": theme.canvas,
@@ -27,7 +29,7 @@ const colors = {
 };
 ---
 
-<Layout colors={colors}>
+<Layout colors={colors} description={description}>
   <!-- ── Hero ──────────────────────────────────────────────────── -->
   <section class="hero">
     <script is:inline>
@@ -47,24 +49,21 @@ const colors = {
     <div class="container hero-inner">
       <div class="hero-mark"><FloatingB state="thinking" intro dock /></div>
       <h1 class="hero-title display">
-        <span data-rise>Your Lumon</span>{" "}
-        <span class="hero-product" data-rise style="--d:90ms">Terminal Pro<sup class="hero-title-mark" aria-hidden="true">*</sup></span><br />
-        <span data-rise style="--d:180ms">for coding agents.</span>
+        {TAGLINE.map((line, index) => (
+          <span data-rise style={{ "--d": `${index * 90}ms` }}>{index > 0 && " "}{line}</span>
+        ))}
       </h1>
 
       <div class="hero-sub" data-rise style="--d:300ms">
-        <p>
-          Orchestrate Claude Code, Codex, Antigravity, OpenCode, Cursor, Grok, and Muse Code from any device.
-          Bring your own subscription.
-        </p>
-        <div class="hero-providers" aria-hidden="true">
-          <img src="/harnesses/claude-ai-icon.svg" alt="" />
-          <img src="/harnesses/openai_dark.svg" alt="" />
-          <img src="/harnesses/antigravity.svg" alt="" />
-          <img src="/harnesses/opencode-dark.svg" alt="" />
-          <img src="/harnesses/cursor_light.svg" alt="" />
-          <img src="/harnesses/grok-dark.svg" alt="" />
-          <img src="/harnesses/meta.svg" alt="" />
+        <p>{description}</p>
+        <div class="hero-providers" role="group" aria-label="Supported coding agents">
+          <img src="/harnesses/claude-ai-icon.svg" alt="Claude Code" />
+          <img src="/harnesses/openai_dark.svg" alt="Codex" />
+          <img src="/harnesses/antigravity.svg" alt="Antigravity" />
+          <img src="/harnesses/opencode-dark.svg" alt="OpenCode" />
+          <img src="/harnesses/cursor_light.svg" alt="Cursor" />
+          <img src="/harnesses/grok-dark.svg" alt="Grok" />
+          <img src="/harnesses/meta.svg" alt="Muse Code" />
         </div>
       </div>
 
@@ -123,10 +122,6 @@ const colors = {
           </picture>
         </figure>
       </div>
-
-      <p class="hero-note">
-        *Lumon Terminal Pro is the fictional computer from Severance. Supaterm is not affiliated with or endorsed by Apple.
-      </p>
     </div>
   </section>
 
@@ -282,26 +277,17 @@ const colors = {
   }
 
   .hero-title {
-    font-size: min(10.5vw, clamp(56px, 6.2vw, 88px));
+    font-size: min(9.5vw, clamp(52px, 5.6vw, 80px));
     font-weight: 600;
     letter-spacing: -0.03em;
     padding-inline: 0.3em;
     margin-bottom: 22px;
   }
-  /* Inline boxes ignore transforms, so each rising line needs its own block. */
-  .hero-title span { display: inline-block; }
-
-  .hero-product { color: var(--accent); }
-
-  .hero-title-mark {
-    position: absolute;
-    font-size: 0.45em;
-    line-height: 1;
-    margin-left: 0.06em;
-    color: var(--warn);
-  }
+  .hero-title span { display: block; }
+  .hero-title span:last-child { color: var(--accent); }
 
   .hero-sub {
+    text-wrap: balance;
     display: grid;
     gap: 22px;
     color: var(--fg-muted);
@@ -446,15 +432,6 @@ const colors = {
   .hero-screenshot-frame img {
     width: 100%;
     height: auto;
-  }
-
-  .hero-note {
-    max-width: 640px;
-    margin: 40px auto 0;
-    color: var(--fg-muted);
-    font-size: 12px;
-    line-height: 1.6;
-    text-wrap: balance;
   }
 
   /* ── Relay ────────────────────────────────────────────── */
