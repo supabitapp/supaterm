@@ -1247,7 +1247,7 @@ function acpMcpProcessEnvironment(
   };
 }
 
-function acpMcpContext(
+export function acpMcpContext(
   session: McpProviderSession.McpProviderSessionConfig | undefined,
   self: SelfInvocation,
   mcpOverHttp: boolean | undefined,
@@ -1282,9 +1282,9 @@ function acpMcpContext(
             : [{ name: "SUPATERM_ACP_MCP_TOOL_EXPOSURE", value: bridgeToolExposure }]),
         ],
       },
-      ...userServers,
+      ...bridgedUserServers,
     ],
-    acpServers: [{ type: "acp", name: "supaterm", serverId: "supaterm" }, ...userServers],
+    acpServers: [{ type: "acp", name: "supaterm", serverId: "supaterm" }, ...bridgedUserServers],
     httpServers:
       mcpOverHttp === true
         ? [
