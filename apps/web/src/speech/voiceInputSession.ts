@@ -28,6 +28,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { toastManager } from "../components/ui/toast";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
+import { setCapturePreload } from "./browserPcmCapture";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {
   createAppleSpeechVoiceInputPlatform,
@@ -482,6 +483,7 @@ function findSession(key: SessionKey): VoiceInputSession | null {
 /** Every holder of a destination shares one session; the last release disposes it. */
 function retainVoiceInputSession(key: SessionKey): () => void {
   const session = findSession(key) ?? new VoiceInputSession(key);
+  if (sessions.size === 0) setCapturePreload(true);
   sessions.set(session, (sessions.get(session) ?? 0) + 1);
   for (const listener of registryListeners) listener();
   let released = false;
@@ -494,6 +496,7 @@ function retainVoiceInputSession(key: SessionKey): () => void {
       return;
     }
     sessions.delete(session);
+    if (sessions.size === 0) setCapturePreload(false);
     session.dispose();
     for (const listener of registryListeners) listener();
   };

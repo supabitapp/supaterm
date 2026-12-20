@@ -22,6 +22,36 @@ type PreparedBrowserTranscription = PreparedVoiceTranscription & {
   readonly streaming?: VoiceStreamingSession & { readonly feed: (pcm: Float32Array) => void };
 };
 
+let preloadEnabled = false;
+let nextContext: Promise<AudioContext | undefined> | undefined;
+
+async function createCaptureContext(preload: boolean) {
+  const options = { sampleRate: 16_000, sinkId: { type: "none" } } as const;
+  const context = new AudioContext(preload ? options : undefined);
+  try {
+    if (preload) await context.suspend();
+    await context.audioWorklet.addModule(workletUrl);
+    return context;
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+
+function preloadCaptureContext() {
+  if (preloadEnabled) nextContext ??= createCaptureContext(true).catch(() => undefined);
+}
+
+export function setCapturePreload(enabled: boolean) {
+  preloadEnabled =
+    enabled && typeof AudioContext !== "undefined" && "sinkId" in AudioContext.prototype;
+  if (preloadEnabled) preloadCaptureContext();
+  else {
+    void nextContext?.then((context) => context?.close());
+    nextContext = undefined;
+  }
+}
+
 export function createBrowserPcmCapture(
   input: {
     readonly getMicrophoneId: () => string | Promise<string>;
@@ -57,8 +87,11 @@ export function createBrowserPcmCapture(
     trackListeners = undefined;
     microphone?.release();
     microphone = undefined;
-    void audioContext?.close();
-    audioContext = undefined;
+    if (audioContext) {
+      void audioContext.close();
+      audioContext = undefined;
+      preloadCaptureContext();
+    }
     stopped?.resolve();
     stopped = undefined;
     chunks = [];
@@ -106,9 +139,10 @@ export function createBrowserPcmCapture(
       microphone = lease;
       const captured = lease.stream;
       try {
-        const context = new AudioContext();
+        const prepared = nextContext;
+        nextContext = undefined;
+        const context = (await prepared) ?? (await createCaptureContext(false));
         audioContext = context;
-        await context.audioWorklet.addModule(workletUrl);
         captureSignal.throwIfAborted();
         const node = new AudioWorkletNode(context, "supaterm-pcm-capture", { channelCount: 1 });
         worklet = node;
