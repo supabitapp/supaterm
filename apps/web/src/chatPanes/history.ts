@@ -6,11 +6,15 @@ import {
   findPane,
   findPaneByTarget,
   focusPane,
+  focusedPane,
   orderedPanes,
+  type PaneCell,
   type PaneLayout,
   type PaneLayoutSize,
   paneLayoutFits,
   paneTargetKey,
+  replacePaneTarget,
+  setPaneParent,
   withPaneParent,
 } from "./layout";
 import {
@@ -31,11 +35,11 @@ function comparableLayout(layout: PaneLayout) {
   };
 }
 
-function matchesAfterClose(state: PaneArrangement, before: PaneLayout, bulk: boolean) {
-  const expected = bulk
-    ? { layout: closeOtherPanes(before, before.focusedPaneId), parkedSideChats: [] }
-    : closePaneWithSideChats({ layout: before, parkedSideChats: [] }, before.focusedPaneId, false)
-        ?.arrangement;
+function matchesAfterClose(state: PaneArrangement, before: PaneLayout) {
+  const expected = closePaneWithSideChats(
+    { layout: before, parkedSideChats: [] },
+    before.focusedPaneId,
+  )?.arrangement;
   if (
     !expected ||
     !Equal.equals(comparableLayout(expected.layout), comparableLayout(state.layout))
@@ -50,30 +54,51 @@ function matchesAfterClose(state: PaneArrangement, before: PaneLayout, bulk: boo
   });
 }
 
+function restoreWithSurvivor(layout: PaneLayout, kept: PaneCell) {
+  const previous = findPaneByTarget(layout, kept.target);
+  if (previous && previous.id !== kept.id) {
+    return {
+      ...layout,
+      cells: layout.cells.map((cell) => {
+        if (cell.id === previous.id) return { ...cell, id: kept.id };
+        if (cell.id === kept.id) return { ...cell, id: previous.id };
+        return cell;
+      }),
+    };
+  }
+  return setPaneParent(replacePaneTarget(layout, kept.id, kept.target), kept.id, kept.parent);
+}
+
 export function reopenPane(
   state: PaneArrangement,
   record: ClosedPaneRecord,
-  workspace: PaneLayoutSize | null,
+  measured: PaneLayoutSize | null,
   createId: () => string,
 ): PaneArrangement | null {
   const { layout } = state;
-  if (record.kind === "pane") {
-    const existing = findPaneByTarget(layout, record.target);
-    if (existing) return { ...state, layout: focusPane(layout, existing.id) };
-  }
-  if (!workspace) return null;
-  const before = record.kind === "layout" ? record.layout : record.previous;
-  if (before && matchesAfterClose(state, before, record.kind === "layout")) {
-    if (!paneLayoutFits(before, workspace)) return null;
+  const workspace = measured ?? { width: Infinity, height: Infinity };
+  if (record.kind === "layout") {
+    const kept = focusedPane(layout);
+    if (
+      layout.cells.length !== 1 ||
+      kept.id !== record.layout.focusedPaneId ||
+      !paneLayoutFits(record.layout, workspace)
+    ) {
+      return null;
+    }
     return normalizeArrangement({
-      layout: before,
-      parkedSideChats:
-        record.kind === "layout" && record.parkedSideChats
-          ? [...record.parkedSideChats, ...state.parkedSideChats]
-          : state.parkedSideChats,
+      layout: restoreWithSurvivor(record.layout, kept),
+      parkedSideChats: [...(record.parkedSideChats ?? []), ...state.parkedSideChats],
     });
   }
-  if (record.kind === "layout") return null;
+  const existing = findPaneByTarget(layout, record.target);
+  if (existing) return { ...state, layout: focusPane(layout, existing.id) };
+  const before = record.previous;
+  if (before && matchesAfterClose(state, before)) {
+    return paneLayoutFits(before, workspace)
+      ? normalizeArrangement({ ...state, layout: before })
+      : null;
+  }
   const parent = before ? findPaneByTarget(before, record.target)?.parent : record.sideChatOf;
   const slot = familySlot(layout, record.target, parent) ?? {
     paneId: findPane(layout, record.besidePaneId)?.id ?? layout.focusedPaneId,

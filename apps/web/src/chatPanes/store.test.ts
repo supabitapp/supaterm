@@ -80,15 +80,25 @@ describe("closing and reopening", () => {
     },
   );
 
-  it("restores the arrangement that close-others discarded", () => {
-    store().reconcileRoute(thread("a"), roomy);
-    store().split(layout().focusedPaneId, "right", thread("b"), roomy);
-    store().split(paneOf("a"), "bottom", thread("c"), roomy);
-    store().closeOthers(paneOf("a"));
-    expect(layout().cells).toHaveLength(1);
-    store().reopenClosed(roomy);
-    expect(layout().cells).toHaveLength(3);
-  });
+  it.each([
+    { target: "x", expected: ["x", "b", "c"] },
+    { target: "b", expected: ["a", "b", "c"] },
+  ])(
+    "undoes close others after the surviving pane navigates to $target",
+    ({ target, expected }) => {
+      store().reconcileRoute(thread("a"), roomy);
+      store().split(layout().focusedPaneId, "right", thread("b"), roomy);
+      store().split(paneOf("a"), "bottom", thread("c"), roomy);
+      const kept = paneOf("a");
+      store().closeOthers(kept);
+      expect(layout().cells).toHaveLength(1);
+      store().reconcileRoute(thread(target), roomy);
+      expect(store().reopenClosed(null)).toBe(true);
+      expect(orderedPanes(layout()).map((pane) => pane.target)).toEqual(expected.map(thread));
+      expect(paneOf(target)).toBe(kept);
+      expect(layout().focusedPaneId).toBe(kept);
+    },
+  );
 
   it("does not offer to reopen a thread that disappeared", () => {
     store().reconcileRoute(thread("a"), roomy);
