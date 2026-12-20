@@ -251,11 +251,21 @@ platform :ios do
       next
     end
     editable = app.get_edit_app_store_version(platform: "IOS", includes: "appStoreReviewDetail")
-    if editable
-      unless editable.version_string == version
-        UI.user_error!("iOS has a different editable version (#{editable.version_string}). Resolve it in App Store Connect before submitting #{version}.")
+    withdrawn = ENV["REPLACE_WITHDRAWN_IOS"].to_s
+    if !withdrawn.empty? && !editable
+      UI.user_error!("No editable iOS draft was found to replace")
+    end
+    review_detail_for_qr(editable, qr_path) if editable&.app_store_review_detail
+    if editable && editable.version_string != version
+      old_build = editable.get_build
+      unless editable.app_version_state == "DEVELOPER_REJECTED" &&
+          old_build && withdrawn == "#{editable.version_string} (#{old_build.version})" &&
+          Gem::Version.new(editable.version_string) < Gem::Version.new(version)
+        UI.user_error!("iOS has a different editable version (#{editable.version_string}). Only an explicitly selected withdrawn draft can be replaced.")
       end
-      review_detail_for_qr(editable, qr_path) if editable.app_store_review_detail
+      updated = editable.update(attributes: {"versionString" => version})
+      UI.user_error!("Apple did not confirm the draft version change") unless updated.version_string == version
+      UI.success("Updated the withdrawn iOS draft #{withdrawn} to #{version}")
     end
 
     submission_options = {
@@ -263,6 +273,7 @@ platform :ios do
       app_identifier: identifier,
       app_version: version,
       build_number: build_number,
+      skip_app_version_update: !editable.nil?,
       skip_binary_upload: true,
       screenshots_path: required_store_env("MOBILE_STORE_ASSETS"),
       metadata_path: File.expand_path("metadata", __dir__),
