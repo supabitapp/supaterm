@@ -151,7 +151,7 @@ function routesToNativeOpenai(config: unknown): boolean {
   );
 }
 
-function codexCustomEndpoint(config: unknown): string | undefined {
+export function codexCustomEndpoint(config: unknown): string | undefined {
   const baseUrl = codexRouteBaseUrl(config);
   const url = baseUrl ? URL.parse(baseUrl) : null;
   return url && /^https?:$/.test(url.protocol) && !routesToNativeOpenai(config)

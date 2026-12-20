@@ -1498,7 +1498,12 @@ export function ProviderInstanceCard({
             description={<UsageAccessReads driver={instance.driver} />}
             control={
               <SettingsSwitch
-                checked={isProviderUsageAllowed(instance)}
+                checked={
+                  liveProvider?.auth.endpoint &&
+                  (instance.driver === "codex" || instance.driver === "claudeAgent")
+                    ? instance.usageAccess === "allowed"
+                    : isProviderUsageAllowed(instance)
+                }
                 disabled={readOnly}
                 onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
                 aria-label={gt`Usage access for ${{ provider: displayName }}`}

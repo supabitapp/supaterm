@@ -1,14 +1,13 @@
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
-  applyUsageLimitSourceCheckStamps,
   expandSnapshotUnchangedConfig,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   serverConfigSnapshotDigest,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerProvider,
-  type UsageLimitSourceSnapshot,
+  type UsageLimitSourceId,
   WsSubscribeServerConfigRpc,
   WS_METHODS,
 } from "@supaterm/contracts";
@@ -781,7 +780,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
           Effect.sync(() => {
             let wireProviders: ReadonlyArray<ServerProvider> = [];
             let wireSettings: ServerConfig["settings"] | undefined;
-            let wireUsageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot> | undefined;
+            let knownSources: ReadonlySet<UsageLimitSourceId> | undefined;
             let needsFullFallback = false;
             const resolved = protocolClient[WS_METHODS.subscribeServerConfig](
               withWireSubscriptionDefaults(requestInput),
@@ -822,7 +821,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                   return expanded;
                 }
                 if (expanded.type === "usageLimitSourcesUpdated") {
-                  wireUsageLimitSources = expanded.payload.sources;
+                  knownSources = new Set(expanded.payload.sources.map((source) => source.id));
                   return expanded;
                 }
                 if (expanded.type === "providerStatusDeltas") {
@@ -857,25 +856,12 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     wireProviders = applyServerProviderCheckStamps(wireProviders, providerStamps);
                   }
                   const sourceStamps = expanded.payload.usageLimitSources;
-                  if (sourceStamps !== undefined && sourceStamps.length > 0) {
-                    const knownSources =
-                      wireUsageLimitSources === undefined
-                        ? null
-                        : new Set(wireUsageLimitSources.map((source) => source.id));
-                    if (
-                      canFallbackToFull &&
-                      (knownSources === null ||
-                        sourceStamps.some((stamp) => !knownSources.has(stamp.id)))
-                    ) {
-                      needsFullFallback = true;
-                      return null;
-                    }
-                    if (wireUsageLimitSources !== undefined) {
-                      wireUsageLimitSources = applyUsageLimitSourceCheckStamps(
-                        wireUsageLimitSources,
-                        sourceStamps,
-                      );
-                    }
+                  if (
+                    canFallbackToFull &&
+                    sourceStamps?.some((stamp) => !knownSources?.has(stamp.id))
+                  ) {
+                    needsFullFallback = true;
+                    return null;
                   }
                   return expanded;
                 }

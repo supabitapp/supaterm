@@ -127,7 +127,7 @@ export const makeQuotaDiscovery = Effect.gen(function* () {
   const read = Effect.fn("QuotaDiscovery.read")(function* (
     settings: ServerSettings,
     now: number,
-    reuse = false,
+    mode: "scheduled" | "discovery" | "fresh" = "scheduled",
   ) {
     const configured = Object.values(settings.usageLimitSources);
     const candidates = yield* instances.listInstances;
@@ -165,8 +165,8 @@ export const makeQuotaDiscovery = Effect.gen(function* () {
         }
         const last = cache.get(instance);
         if (last?.endpoint === endpoint) {
-          if (last.retryAt > now) return [];
-          if (reuse && last.snapshot)
+          if (mode !== "fresh" && last.retryAt > now) return [];
+          if (mode === "discovery" && last.snapshot)
             return [{ ...last.snapshot, label: provider.displayName ?? url.host }];
         }
         const token = yield* httpQuotaToken(endpoint);

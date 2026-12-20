@@ -550,7 +550,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
             const base = configured.ANTHROPIC_BASE_URL;
             const token = "ANTHROPIC_AUTH_TOKEN" in configured && configured.ANTHROPIC_AUTH_TOKEN;
             if (typeof base !== "string" || typeof token !== "string" || !token) return undefined;
-            return base.replace(/\/+$/, "") === endpoint ? Redacted.make(token) : undefined;
+            const url = URL.parse(base);
+            if (!url || url.username || url.password || url.search || url.hash) return undefined;
+            return url.origin + url.pathname.replace(/\/+$/, "") === endpoint
+              ? Redacted.make(token)
+              : undefined;
           }),
         ),
       invalidateCaches: capabilitiesProbeCache.invalidate,

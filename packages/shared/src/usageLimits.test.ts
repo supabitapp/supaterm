@@ -1169,6 +1169,28 @@ describe("/usage-limits", () => {
     },
   ];
 
+  it("keeps an explicit proxy on its own route and merges repeated hub identities", () => {
+    const proxy = {
+      ...selected,
+      usageLimits: undefined,
+      auth: { ...selected.auth, endpoint: "https://other.test/v1" },
+    };
+    expect(hasProviderUsageLimits(proxy.driver, [proxy], sources, proxy.instanceId)).toBe(false);
+    expect(collectProviderUsageLimits(proxy.instanceId, [proxy], sources, now)).toBeNull();
+    const second = {
+      ...sources[0]!,
+      id: UsageLimitSourceId.make("second"),
+      accounts: [sources[0]!.accounts[0]!],
+    };
+    const report = collectProviderUsageLimits(
+      selected.instanceId,
+      [{ ...selected, usageLimits: undefined }],
+      [...sources, second],
+      now,
+    );
+    expect(report?.accounts.map((account) => account.id)).toEqual(["hub:duplicate", "hub:oss"]);
+  });
+
   it("uses hub credit balances and redemption targets in the composer, including native duplicates", () => {
     const hubs = sources.map((source) => ({
       ...source,

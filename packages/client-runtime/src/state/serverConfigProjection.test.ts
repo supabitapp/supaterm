@@ -499,7 +499,7 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
           {
             id: "hub" as NonNullable<ServerConfig["usageLimitSources"]>[number]["id"],
             checkedAt: "2026-10-25T00:05:00.000Z",
-            accounts: [{ index: 0, id: "acc-1", checkedAt: "2026-10-25T00:05:00.000Z" }],
+            accounts: [{ id: "acc-1", checkedAt: "2026-10-25T00:05:00.000Z" }],
           },
         ],
       },

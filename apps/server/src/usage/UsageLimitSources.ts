@@ -11,7 +11,12 @@ import {
   type UsageLimitSourceSnapshot,
 } from "@supaterm/contracts";
 import { resolveServerBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
-import { endpointHubs, hubRoutes, windowLimitsModel } from "@supaterm/shared/usageLimits";
+import {
+  endpointHubs,
+  hubRoutes,
+  windowLimitsModel,
+  blockingUsageWindows,
+} from "@supaterm/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -20,7 +25,7 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
-import * as Semaphore from "effect/Semaphore";
+import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 
@@ -38,6 +43,7 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    readonly refreshFresh: Effect.Effect<void>;
     readonly refreshHubs: (endpoint: string) => Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
@@ -56,32 +62,27 @@ function sourceLabel(id: string, config: UsageLimitSourceConfig): string {
 }
 
 function keepLastGoodReadings(
-  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
-  next: ReadonlyArray<UsageLimitSourceSnapshot>,
-): ReadonlyArray<UsageLimitSourceSnapshot> {
-  return next.map((source) => {
-    const before = previous.find(
-      (candidate) => candidate.id === source.id && candidate.endpoint === source.endpoint,
-    );
-    if (!before) return source;
-    return {
-      ...source,
-      accounts: source.accounts.map((account) => {
-        if (account.usageLimits.unavailable?.reason !== "probeFailed") return account;
-        if (account.email === undefined && account.workspaceId === undefined) return account;
-        const last = before.accounts.find(
-          (candidate) =>
-            candidate.id === account.id &&
-            candidate.driver === account.driver &&
-            candidate.usageLimits.credentialFingerprint === undefined &&
-            candidate.email === account.email &&
-            candidate.workspaceId === account.workspaceId,
-        );
-        if (!last || last.usageLimits.unavailable) return account;
-        return { ...last, models: account.models };
-      }),
-    };
-  });
+  before: UsageLimitSourceSnapshot | undefined,
+  source: UsageLimitSourceSnapshot,
+): UsageLimitSourceSnapshot {
+  if (!before || before.endpoint !== source.endpoint) return source;
+  return {
+    ...source,
+    accounts: source.accounts.map((account) => {
+      if (account.usageLimits.unavailable?.reason !== "probeFailed") return account;
+      if (account.email === undefined && account.workspaceId === undefined) return account;
+      const last = before.accounts.find(
+        (candidate) =>
+          candidate.id === account.id &&
+          candidate.driver === account.driver &&
+          candidate.usageLimits.credentialFingerprint === undefined &&
+          candidate.email === account.email &&
+          candidate.workspaceId === account.workspaceId,
+      );
+      if (!last || last.usageLimits.unavailable) return account;
+      return { ...last, models: account.models };
+    }),
+  };
 }
 
 function samePlainValue(left: unknown, right: unknown): boolean {
@@ -208,87 +209,124 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const publish = Effect.fn("UsageLimitSources.publish")(function* (
-    next: ReadonlyArray<UsageLimitSourceSnapshot>,
+  type Reading = { config: UsageLimitSourceConfig; snapshot?: UsageLimitSourceSnapshot };
+  let manual = new Map<UsageLimitSourceId, Reading>();
+  let discovered: readonly UsageLimitSourceSnapshot[] = [];
+  const publication = Symbol();
+  const preparation = Symbol();
+  const autoDiscovery = Symbol();
+  const locks = yield* KeyedLock.make<UsageLimitSourceId | symbol>();
+  const publish = locks.withLock(
+    publication,
+    Effect.gen(function* () {
+      const next = [
+        ...Array.from(manual.values()).flatMap(({ snapshot }) => (snapshot ? [snapshot] : [])),
+        ...discovered.filter((source) => !manual.has(source.id)),
+      ];
+      const changed = yield* Ref.modify(stateRef, (previous) =>
+        samePlainValue(previous, next) ? [false, previous] : [true, next],
+      );
+      if (changed) yield* PubSub.publish(changes, next);
+    }),
+  );
+
+  const updateReading = Effect.fn("UsageLimitSources.updateReading")(function* (
+    id: UsageLimitSourceId,
+    reading: Reading,
   ) {
-    const changed = yield* Ref.modify(stateRef, (previous) =>
-      samePlainValue(previous, next) ? [false, previous] : [true, next],
-    );
-    if (changed) yield* PubSub.publish(changes, next);
+    if (manual.get(id) !== reading) return;
+    const snapshot = yield* readSource(id, reading.config);
+    if (manual.get(id) !== reading) return;
+    reading.snapshot = keepLastGoodReadings(reading.snapshot, snapshot);
+    yield* publish;
   });
 
-  const refreshLock = yield* Semaphore.make(1);
   const refreshSources = Effect.fn("UsageLimitSources.refresh")(
-    function* (mode: "manual" | "scheduled" | "discovery", endpoint?: string) {
-      const settings = yield* settingsService.getSettings.pipe(
-        Effect.orElseSucceed((): ServerSettings | null => null),
-      );
-      const previous = yield* Ref.get(stateRef);
-      const targets = endpoint === undefined ? undefined : endpointHubs(endpoint, previous);
+    function* (mode: "manual" | "scheduled" | "discovery" | "fresh", endpoint?: string) {
+      const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+      if (!settings) return [];
       const now = DateTime.toEpochMillis(yield* DateTime.now);
-      if (mode === "discovery") {
-        if (!settings) return;
-        const manual = previous.filter((s) => settings.usageLimitSources[s.id]?.enabled);
-        return yield* publish([...manual, ...(yield* discovery.read(settings, now, true))]);
+      const tasks: Effect.Effect<void>[] = [];
+      if (endpoint === undefined) {
+        if (mode !== "discovery") {
+          const next = new Map<UsageLimitSourceId, Reading>();
+          for (const [key, config] of Object.entries(settings.usageLimitSources)) {
+            if (!config.enabled) continue;
+            const id = key as UsageLimitSourceId;
+            const last = manual.get(id);
+            next.set(id, last && samePlainValue(last.config, config) ? last : { config });
+          }
+          manual = next;
+          yield* publish;
+        }
+        tasks.push(
+          locks.withLock(
+            autoDiscovery,
+            Effect.gen(function* () {
+              discovered = yield* discovery.read(
+                settings,
+                now,
+                mode === "manual" ? "scheduled" : mode,
+              );
+              yield* publish;
+            }),
+          ),
+        );
       }
-      const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
-        ([id, config]) =>
-          config.enabled &&
-          (!targets || (config.kind === "cliproxy" && targets.some((hub) => hub.id === id))),
-      );
-      const snapshots = yield* Effect.forEach(
-        entries,
-        ([id, config]) => {
-          const last =
-            mode === "scheduled" && config.kind === "cliproxy"
-              ? previous.find((source) => source.id === id)
-              : undefined;
-          return last && now - Date.parse(last.checkedAt) < HUB_AUTOMATIC_READ_INTERVAL_MS
-            ? Effect.succeed(last)
-            : readSource(id as UsageLimitSourceId, config);
-        },
-        { concurrency: "unbounded" },
-      );
-      const next = targets
-        ? previous.map(
-            (source) => snapshots.find((snapshot) => snapshot.id === source.id) ?? source,
+      if (mode !== "discovery") {
+        const targets =
+          endpoint === undefined ? undefined : endpointHubs(endpoint, yield* Ref.get(stateRef));
+        for (const [id, reading] of manual) {
+          if (targets && !targets.some((target) => target.id === id)) continue;
+          if (
+            mode === "scheduled" &&
+            reading.config.kind === "cliproxy" &&
+            reading.snapshot &&
+            now - Date.parse(reading.snapshot.checkedAt) < HUB_AUTOMATIC_READ_INTERVAL_MS
           )
-        : [...snapshots, ...(settings ? yield* discovery.read(settings, now) : [])];
-      yield* publish(keepLastGoodReadings(previous, next));
+            continue;
+          tasks.push(locks.withLock(id, updateReading(id, reading)));
+        }
+      }
+      return tasks;
     },
-    refreshLock.withPermits(1),
+    (effect) => locks.withLock(preparation, effect),
+    Effect.flatMap((tasks) => Effect.all(tasks, { concurrency: "unbounded", discard: true })),
     Effect.ignoreCause({ log: true }),
   );
   const refresh = refreshSources("manual");
   const automaticRefresh = refreshSources("scheduled");
 
-  const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
-    input: UsageLimitSourceConsumeResetCreditInput,
-  ) {
-    const settings = yield* settingsService.getSettings.pipe(
-      // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error with no cause field; clients show only this detail
-      Effect.mapError(() => new UsageLimitSourceError({ detail: "Could not read hub settings." })),
-    );
-    const config = settings.usageLimitSources[input.sourceId];
-    if (!config?.enabled || config.kind !== "cliproxy") {
-      return yield* new UsageLimitSourceError({
-        detail: "The usage limit source is missing or disabled.",
-      });
-    }
-    const managementKey = yield* readManagementKey(config);
-    if (managementKey.length === 0) {
-      return yield* new UsageLimitSourceError({ detail: missingManagementKey(config) });
-    }
-    const result = yield* api.consume(
-      { url: config.url, managementKey },
-      input.accountId,
-      input.creditId,
-    );
-    const snapshot = yield* readSource(input.sourceId, config);
-    const previous = yield* Ref.get(stateRef);
-    yield* publish(previous.map((source) => (source.id === input.sourceId ? snapshot : source)));
-    return result;
-  }, refreshLock.withPermits(1));
+  const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(
+    function* (input: UsageLimitSourceConsumeResetCreditInput) {
+      const settings = yield* settingsService.getSettings.pipe(
+        Effect.mapError(
+          // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error with no cause field; clients show only this detail
+          () => new UsageLimitSourceError({ detail: "Could not read hub settings." }),
+        ),
+      );
+      const config = settings.usageLimitSources[input.sourceId];
+      if (!config?.enabled || config.kind !== "cliproxy") {
+        return yield* new UsageLimitSourceError({
+          detail: "The usage limit source is missing or disabled.",
+        });
+      }
+      const managementKey = yield* readManagementKey(config);
+      if (managementKey.length === 0) {
+        return yield* new UsageLimitSourceError({ detail: missingManagementKey(config) });
+      }
+      const result = yield* api.consume(
+        { url: config.url, managementKey },
+        input.accountId,
+        input.creditId,
+      );
+      const reading = manual.get(input.sourceId);
+      if (reading && samePlainValue(reading.config, config))
+        yield* updateReading(input.sourceId, reading);
+      return result;
+    },
+    (effect, input) => locks.withLock(input.sourceId, effect),
+  );
 
   const emptyWatchedSettings = {
     usageLimitSources: {} as ServerSettings["usageLimitSources"],
@@ -362,6 +400,7 @@ export const make = Effect.gen(function* () {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
+    refreshFresh: refreshSources("fresh"),
     refreshHubs: (endpoint) => refreshSources("manual", endpoint),
     get streamChanges() {
       return Stream.unwrap(
@@ -391,7 +430,7 @@ export function hubPoolResetAt(
   const routes = hubRoutes(sources, driver, model);
   for (const account of sources.flatMap((source) => source.accounts).filter(routes)) {
     if (account.usageLimits.unavailable) return null;
-    const spent = account.usageLimits.windows.filter(
+    const spent = blockingUsageWindows(account.driver, account.usageLimits.windows).filter(
       (window) => window.usedPercent >= 100 && windowLimitsModel(window, model),
     );
     if (spent.length === 0) return null;
@@ -423,8 +462,16 @@ export const layerResetFallback = Layer.effect(
         const atEndpoint = Effect.map(sources.current, (current) =>
           endpointHubs(endpoint, current),
         );
-        if ((yield* atEndpoint).length === 0) return null;
-        yield* sources.refreshHubs(endpoint).pipe(Effect.timeout("5 seconds"), Effect.ignore);
+        const cached = yield* atEndpoint;
+        if (cached.length === 0) return null;
+        const reset = hubPoolResetAt(
+          cached,
+          driver,
+          model,
+          DateTime.toEpochMillis(yield* DateTime.now),
+        );
+        if (reset) return reset;
+        yield* sources.refreshHubs(endpoint).pipe(Effect.timeout("750 millis"), Effect.ignore);
         return hubPoolResetAt(
           yield* atEndpoint,
           driver,

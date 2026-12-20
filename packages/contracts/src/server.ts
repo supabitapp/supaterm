@@ -591,7 +591,6 @@ export const ServerProviderCheckStamp = Schema.Struct({
 export type ServerProviderCheckStamp = typeof ServerProviderCheckStamp.Type;
 
 export const UsageLimitSourceAccountCheckStamp = Schema.Struct({
-  index: NonNegativeInt,
   id: TrimmedNonEmptyString,
   checkedAt: IsoDateTime,
 });
@@ -699,7 +698,6 @@ export function usageLimitSourceCheckStamps(
         prevAccount.usageLimits.checkedAt !== nextAccount.usageLimits.checkedAt
       ) {
         accounts.push({
-          index: accountIndex,
           id: nextAccount.id,
           checkedAt: nextAccount.usageLimits.checkedAt,
         });

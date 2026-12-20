@@ -51,19 +51,24 @@ export function windowLimitsModel(
   return model !== null && scopeToken(model).includes(window.id.slice(SCOPED_WINDOW_PREFIX.length));
 }
 
+export function blockingUsageWindows(
+  driver: ServerProvider["driver"] | undefined,
+  windows: readonly ServerProviderUsageWindow[],
+) {
+  const plan = planUsageWindows(driver, windows);
+  return driver === "claudeAgent" && plan.some(({ id }) => id === "five_hour" || id === "seven_day")
+    ? plan.filter(({ id }) => id !== "monthly_spend")
+    : plan;
+}
+
 export function exhaustedUsageWindow(
   provider: ServerProvider | undefined,
   now: number,
   model?: string | null,
 ) {
-  const windows = planUsageWindows(provider?.driver, provider?.usageLimits?.windows ?? []);
-  // Claude's monthly spend cap covers extra usage when the account has plan windows.
-  const hasClaudePlanWindows =
-    provider?.driver === "claudeAgent" &&
-    windows.some((window) => window.id === "five_hour" || window.id === "seven_day");
+  const windows = blockingUsageWindows(provider?.driver, provider?.usageLimits?.windows ?? []);
   const exhausted = windows.filter(
     (window) =>
-      !(hasClaudePlanWindows && window.id === "monthly_spend") &&
       (window.usedPercent ?? 0) >= 100 &&
       (model == null || window.modelIds === undefined || window.modelIds.includes(model)) &&
       (model == null ||
@@ -81,13 +86,8 @@ export function exhaustedUsageWindow(
       .filter((window) => !window.modelIds && !window.providerIds)
       .sort((a, b) => (Date.parse(b.resetsAt ?? "") || 0) - (Date.parse(a.resetsAt ?? "") || 0));
     switch (provider?.driver) {
-      case "claudeAgent": {
-        // Extra spend is a fallback when the subscription includes rolling allowances.
-        const rolling = windows.some(({ id }) => id === "five_hour" || id === "seven_day");
-        return limits.find(
-          ({ id }) => !id.startsWith("seven_day_") && !(rolling && id === "monthly_spend"),
-        );
-      }
+      case "claudeAgent":
+        return limits.find(({ id }) => !id.startsWith("seven_day_"));
       case "cursor":
         if (
           !windows.some(({ id }) => id === "apiPercentUsed") ||
@@ -1101,10 +1101,13 @@ export function hasProviderUsageLimits(
     instanceId === undefined
       ? undefined
       : providers.find((provider) => provider.instanceId === instanceId);
-  if (selected?.auth.endpoint && model) {
+  if (selected?.auth.endpoint) {
     const hubs = instanceHubs(selected, sources);
-    const routes = hubRoutes(hubs, driver, model);
-    if (hubs.some((hub) => hub.accounts.some(routes))) return true;
+    const routes = hubRoutes(hubs, driver, model ?? null);
+    return (
+      hasUsageLimits(selected) ||
+      hubs.some((hub) => unreadableHub(hub) || hub.accounts.some(routes))
+    );
   }
   return (
     providersWithLimits(providers).some((provider) => provider.driver === driver) ||
@@ -1123,9 +1126,11 @@ export function sameUsageLimitCommandCoverage(
     new Set(
       sources.flatMap((source) =>
         unreadableHub(source)
-          ? ["*"]
+          ? [JSON.stringify(["*", source.endpoint ?? source.origin])]
           : [
-              ...source.accounts.map((account) => String(account.driver)),
+              ...source.accounts.map((account) =>
+                JSON.stringify([account.driver, source.endpoint ?? source.origin]),
+              ),
               ...(source.accounts.some((account) => account.models?.length)
                 ? [JSON.stringify([source.origin, source.endpoint])]
                 : []),
@@ -1149,11 +1154,16 @@ export function withUsageLimitsCommands(
   const unreadableSource = sources.some(unreadableHub);
   return providers.map((provider) => {
     if (
-      !unreadableSource &&
-      !supportedDrivers.has(provider.driver) &&
-      !instanceHubs(provider, sources).some((hub) =>
-        hub.accounts.some((account) => account.models?.length),
-      )
+      provider.auth.endpoint
+        ? !hasUsageLimits(provider) &&
+          !instanceHubs(provider, sources).some(
+            (hub) =>
+              unreadableHub(hub) ||
+              hub.accounts.some(
+                (account) => account.driver === provider.driver || account.models?.length,
+              ),
+          )
+        : !unreadableSource && !supportedDrivers.has(provider.driver)
     )
       return provider;
     const commands = (items: readonly ServerProviderSlashCommand[]) => [
@@ -1240,7 +1250,8 @@ export function collectProviderUsageLimits(
     hubs.length > 0
       ? hubRoutes(hubs, selected.driver, model)
       : (account: UsageLimitSourceAccount) => account.driver === selected.driver;
-  const shownHubs = hubs.length > 0 ? hubs : sources;
+  const shownHubs = selected.auth.endpoint ? hubs : sources;
+  if (selected.auth.endpoint && !hubs.length && !hasUsageLimits(selected)) return null;
   const drivers = new Set(
     shownHubs.flatMap((source) => source.accounts.filter(routes).map((account) => account.driver)),
   );
@@ -1263,6 +1274,7 @@ export function collectProviderUsageLimits(
   >();
   for (const provider of providersWithLimits(providers)) {
     if (!drivers.has(provider.driver) || !provider.usageLimits) continue;
+    if (selected.auth.endpoint && !hubs.length && provider !== selected) continue;
     const accountKey = resolveKey(nativeReport(provider));
     if (routedKeys && (accountKey === null || !routedKeys.has(accountKey))) continue;
     const snapshot = { provider, limits: provider.usageLimits };
@@ -1294,6 +1306,27 @@ export function collectProviderUsageLimits(
       return key && limits.windows.length && !limits.unavailable ? [key] : [];
     }),
   );
+  const byAccount = new Map<
+    string,
+    { source: UsageLimitSourceSnapshots[number]; account: UsageLimitSourceAccount }[]
+  >();
+  for (const source of shownHubs) {
+    for (const account of source.accounts) {
+      if (!routes(account)) continue;
+      const key = resolveKey(account) ?? JSON.stringify([source.id, account.id]);
+      const readings = byAccount.get(key) ?? [];
+      readings.push({ source, account });
+      byAccount.set(key, readings);
+    }
+  }
+  for (const readings of byAccount.values()) {
+    readings.sort(
+      (a, b) =>
+        Number(Boolean(limitsNotice(a.account.usageLimits))) -
+          Number(Boolean(limitsNotice(b.account.usageLimits))) ||
+        Date.parse(b.account.usageLimits.checkedAt) - Date.parse(a.account.usageLimits.checkedAt),
+    );
+  }
   const accounts: Array<UsageLimitsReport["accounts"][number]> = [];
   const notices: string[] = [];
   for (const {
@@ -1301,19 +1334,10 @@ export function collectProviderUsageLimits(
     credits,
   } of native) {
     const key = resolveKey(nativeReport(provider));
-    const matches = shownHubs
-      .flatMap((source) => source.accounts.map((account) => ({ source, account })))
-      .filter(
-        ({ account }) =>
-          key !== null &&
-          routes(account) &&
-          resolveKey(account) === key &&
-          !limitsNotice(account.usageLimits),
-      )
-      .sort(
-        (a, b) =>
-          Date.parse(b.account.usageLimits.checkedAt) - Date.parse(a.account.usageLimits.checkedAt),
-      );
+    const matches =
+      key === null
+        ? []
+        : (byAccount.get(key) ?? []).filter(({ account }) => !limitsNotice(account.usageLimits));
     const hubCredits = matches.find(({ account }) => account.usageLimits.resetCredits);
     const showHubCredits =
       hubCredits &&
@@ -1358,34 +1382,42 @@ export function collectProviderUsageLimits(
       limits: shownCredits ? { ...orderedLimits, resetCredits: shownCredits } : orderedLimits,
     });
   }
+  for (const [key, readings] of byAccount) {
+    if (nativeAccountKeys.has(key)) continue;
+    const { source, account } = readings[0]!;
+    const credits = readings.find(
+      (reading) =>
+        reading.account.usageLimits.resetCredits !== undefined &&
+        !limitsNotice(reading.account.usageLimits),
+    );
+    const resetCredits = credits?.account.usageLimits.resetCredits;
+    accounts.push({
+      id: `${source.id}:${account.id}`,
+      driver: account.driver,
+      label: `${source.label} · ${hubAccountName(account)}`,
+      sourceLabel: "CLI Proxy",
+      ...(credits && resetCredits?.nextCreditId
+        ? {
+            resetCreditInput: {
+              sourceId: credits.source.id,
+              accountId: credits.account.id,
+              creditId: resetCredits.nextCreditId,
+            },
+          }
+        : {}),
+      ...(account.plan ? { plan: account.plan } : {}),
+      ...(account.email ? { email: account.email } : {}),
+      limits: withOrderedWindows(
+        account.driver,
+        resetCredits ? { ...account.usageLimits, resetCredits } : account.usageLimits,
+      ),
+    });
+  }
   for (const source of shownHubs) {
-    const matching = source.accounts.filter(routes);
-    for (const account of matching) {
-      const key = resolveKey(account);
-      if (key && nativeAccountKeys.has(key)) continue;
-      accounts.push({
-        id: `${source.id}:${account.id}`,
-        driver: account.driver,
-        label: `${source.label} · ${hubAccountName(account)}`,
-        sourceLabel: "CLI Proxy",
-        ...(account.usageLimits.resetCredits?.nextCreditId
-          ? {
-              resetCreditInput: {
-                sourceId: source.id,
-                accountId: account.id,
-                creditId: account.usageLimits.resetCredits.nextCreditId,
-              },
-            }
-          : {}),
-        ...(account.plan ? { plan: account.plan } : {}),
-        ...(account.email ? { email: account.email } : {}),
-        limits: withOrderedWindows(account.driver, account.usageLimits),
-      });
-    }
     if (
       source.kind === "cliproxy" &&
       source.error &&
-      (matching.length > 0 || source.accounts.length === 0)
+      (source.accounts.some(routes) || source.accounts.length === 0)
     ) {
       notices.push(`${source.label}: ${source.error}`);
     }

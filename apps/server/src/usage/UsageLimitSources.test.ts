@@ -235,7 +235,7 @@ it.effect(
       expect(requests).toEqual([]);
       const sources = yield* discovery.read(allowed, 0);
       expect(sources[0]?.quotaAccounts?.[0]?.providerInstanceId).toBe(instanceId);
-      expect(yield* discovery.read(allowed, 1, true)).toEqual(sources);
+      expect(yield* discovery.read(allowed, 1, "discovery")).toEqual(sources);
       endpoint = "http://remote.test";
       expect(yield* discovery.read(allowed, 2)).toEqual([]);
       endpoint = "https://unsupported.test";
@@ -428,7 +428,7 @@ it.effect("reads a management key from its secret provider", () => {
   return Effect.gen(function* () {
     const sources = yield* UsageLimitSources.make;
     const snapshots = yield* sources.streamChanges.pipe(
-      Stream.filter((next) => next.length > 0),
+      Stream.filter((next) => next.length === 2),
       Stream.runHead,
       Effect.flatMap(Effect.fromOption),
     );
@@ -528,6 +528,19 @@ it.each([
     expected: at(2),
   },
   {
+    name: "extra spend does not block the subscription refill",
+    accounts: [
+      {
+        windows: [
+          spent("five_hour", 2),
+          { id: "monthly_spend", kind: "monthly" as const, label: "Extra", usedPercent: 100 },
+        ],
+      },
+    ],
+    model: null,
+    expected: at(2),
+  },
+  {
     name: "unknown while an account still has room",
     accounts: [{ windows: [spent("five_hour", 1)] }, { windows: [] }],
     model: "claude-haiku-5-5",
@@ -575,6 +588,38 @@ it.each([
       NOW,
     ),
   ).toBe(expected);
+});
+
+it.effect("publishes a healthy source while another is still loading", () => {
+  const client = HttpClient.make((request, url) =>
+    url.host === "slow.test"
+      ? Effect.never
+      : Effect.succeed(
+          HttpClientResponse.fromWeb(request, Response.json({ version: 1, accounts: [] })),
+        ),
+  );
+  const config = { kind: "http" as const, enabled: true, managementKey: "" };
+  return Effect.gen(function* () {
+    const sources = yield* UsageLimitSources.make;
+    const reading = yield* sources.streamChanges.pipe(
+      Stream.filter((rows) => rows.length > 0),
+      Stream.runHead,
+      Effect.flatMap(Effect.fromOption),
+    );
+    expect(reading.map((source) => source.id)).toEqual(["ready"]);
+  }).pipe(
+    Effect.provide(
+      layerUsageTestEnv(
+        {
+          usageLimitSources: {
+            [UsageLimitSourceId.make("slow")]: { ...config, url: "https://slow.test" },
+            [UsageLimitSourceId.make("ready")]: { ...config, url: "https://ready.test" },
+          },
+        },
+        client,
+      ),
+    ),
+  );
 });
 
 it.effect("reset recovery refreshes only the matching hub and bounds a stalled read", () => {

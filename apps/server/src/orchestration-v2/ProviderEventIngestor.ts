@@ -833,10 +833,12 @@ export const layer: Layer.Layer<
                 : input.event.failure;
               const endpoint =
                 reported.class === "usage_limit" && reported.resetAt == null
-                  ? (yield* Effect.flatMap(
-                      instances.getInstance(input.providerInstanceId),
-                      (instance) => instance?.snapshot.getSnapshot ?? Effect.undefined,
-                    ))?.auth.endpoint
+                  ? input.event.usageEndpoint !== undefined
+                    ? (input.event.usageEndpoint ?? undefined)
+                    : (yield* Effect.flatMap(
+                        instances.getInstance(input.providerInstanceId),
+                        (instance) => instance?.snapshot.getSnapshot ?? Effect.undefined,
+                      ))?.auth.endpoint
                   : undefined;
               const hubResetAt =
                 endpoint === undefined

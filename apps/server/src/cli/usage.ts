@@ -22,6 +22,7 @@ import { collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -68,6 +69,13 @@ const reportWindow = (window: ServerProviderUsageWindow) => ({
   remainingPercent: remainingPercent(window),
 });
 
+function pendingSources(snapshot: ServerConfigSnapshot) {
+  return Object.entries(snapshot.settings.usageLimitSources).filter(
+    ([id, source]) =>
+      source.enabled && !snapshot.usageLimitSources?.some((reading) => reading.id === id),
+  );
+}
+
 function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
   const presentations = new Map([
     [
@@ -110,7 +118,12 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
         windows: account.windows.map(reportWindow),
       })),
     })),
-    notices: collectLimitNotices(presentations),
+    notices: [
+      ...collectLimitNotices(presentations),
+      ...pendingSources(snapshot).map(
+        ([id, source]) => (source.label ?? id) + ": Waiting for the first quota reading.",
+      ),
+    ],
   };
 }
 
@@ -205,6 +218,7 @@ const runUsage = Effect.fn("cli.usage")(
             return yield* Effect.gen(function* () {
               const client = yield* RpcClient.make(WsRpcGroup);
               if (name === "limits") {
+                const receivedConfig = yield* Deferred.make<void>();
                 const result = yield* client[WS_METHODS.subscribeServerConfig]({
                   usageLimitSources: true,
                 }).pipe(
@@ -222,18 +236,18 @@ const runUsage = Effect.fn("cli.usage")(
                       return snapshot;
                     },
                   ),
-                  Stream.filter(
+                  Stream.filter((snapshot) => snapshot !== undefined),
+                  Stream.tap(() => Deferred.succeed(receivedConfig, undefined)),
+                  Stream.takeUntil(
                     (snapshot) =>
-                      snapshot !== undefined &&
-                      (!snapshot.environment.capabilities.usageLimitSources ||
-                        (snapshot.usageLimitSources !== undefined &&
-                          Object.entries(snapshot.settings.usageLimitSources).every(
-                            ([id, source]) =>
-                              !source.enabled ||
-                              snapshot.usageLimitSources?.some((value) => value.id === id),
-                          ))),
+                      !snapshot.environment.capabilities.usageLimitSources ||
+                      (snapshot.usageLimitSources !== undefined &&
+                        pendingSources(snapshot).length === 0),
                   ),
-                  Stream.runHead,
+                  Stream.interruptWhen(
+                    Deferred.await(receivedConfig).pipe(Effect.andThen(Effect.sleep("1 second"))),
+                  ),
+                  Stream.runLast,
                 );
                 const snapshot = Option.getOrUndefined(result);
                 if (!snapshot)
