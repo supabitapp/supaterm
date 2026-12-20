@@ -22,7 +22,7 @@ import {
   PASSKEY_CREATE_CHANNEL,
   PASSKEY_GET_CHANNEL,
 } from "./GuestProtocol.ts";
-import type { PasskeyBackend, PasskeyCeremonyContext } from "./PasskeyBackend.ts";
+import type { PasskeyCeremonyContext } from "./PasskeyBackend.ts";
 import { macPasskeyBackend } from "./PasskeyBackendMac.ts";
 import type { PasskeyCeremonyResult } from "./PasskeyBridge.ts";
 
@@ -111,9 +111,6 @@ const isTrustworthyOrigin = (origin: string) => {
   return protocol === "https:" || (protocol === "http:" && hostname === "localhost");
 };
 
-const backendFor = (platform: NodeJS.Platform): PasskeyBackend | undefined =>
-  platform === "darwin" ? macPasskeyBackend : undefined;
-
 export const make = Effect.fn("PreviewPasskeys.make")(function* (
   systemVersion: () => string = () => process.getSystemVersion(),
 ) {
@@ -133,15 +130,14 @@ export const make = Effect.fn("PreviewPasskeys.make")(function* (
   const keychainAccessGroup = metadata?.touchIdKeychainAccessGroup;
   const backend =
     metadata?.browserPasskeys === true && Number.parseInt(systemVersion(), 10) >= 14
-      ? backendFor(environment.platform)
+      ? macPasskeyBackend
       : undefined;
-  const bridgeEnabled = backend !== undefined;
   const useTouchId = new WeakSet<WebContents>();
   const guests = new WeakMap<WebContents, () => void>();
   const sessionsWithHandlers = new WeakSet<Session>();
 
   return PreviewPasskeys.of({
-    bridgeEnabled,
+    bridgeEnabled: backend !== undefined,
     configure: Effect.gen(function* () {
       if (keychainAccessGroup === undefined) return;
       yield* Effect.try({
@@ -160,7 +156,7 @@ export const make = Effect.fn("PreviewPasskeys.make")(function* (
       });
     },
     touchIdMenuItem: (guest) => {
-      if (!bridgeEnabled || !keychainAccessGroup || !guests.has(guest)) return undefined;
+      if (!keychainAccessGroup || !guests.has(guest)) return undefined;
       return {
         type: "checkbox",
         label: m(msg("Use Device-Bound Touch ID Passkeys")),
