@@ -96,10 +96,13 @@ A workspace may stop waiting for a sleeping machine only when another eligible m
   subscriber as a viewer and keeps that thread's provider session loaded for it, so a background
   load fetches the bounded snapshot over HTTP
   ([`saveLatestPage`](../../packages/client-runtime/src/state/environmentThreads.ts)).
-- A background load writes the saved copy and nothing else. It never installs its page in memory
-  and skips a thread that has a reader or a resume snapshot: that state, not the saved copy, seeds
-  the next open, and a reader saves it without a sequence check when it leaves, so a page the
-  store refused could be written over a newer copy. The store replaces only an absent or older
-  copy, checked at the write, because another tab can save in between.
+- Shell completion can precede both socket readiness and the last detail update. Queue the
+  download until the socket connects. If a reader already exists, let it finish committing
+  the projection and replay cursor before releasing it. Observing the final message alone can
+  still interrupt that commit.
+- A recently closed thread can have a resume snapshot that takes precedence over disk.
+  Invalidate it only after a newer page is saved and only if the same reader still owns that
+  idle snapshot. The store checks the sequence at write time because another tab can save in
+  between.
 - Durable subscriptions follow replacement sessions automatically. Reconnection never auto-replays
   mutations: retry and idempotency belong to each operation.

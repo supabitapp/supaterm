@@ -9,12 +9,12 @@ interface RetainedScope {
 }
 
 const retainedScopes = new Map<string, RetainedScope>();
-const listeners = new Set<() => void>();
+const listeners = new Set<(environmentId: EnvironmentId) => void>();
 
-function notify(): void {
+function notify(environmentId: EnvironmentId): void {
   for (const listener of listeners) {
     try {
-      listener();
+      listener(environmentId);
     } catch {}
   }
 }
@@ -69,7 +69,7 @@ export function observeMobileBackgroundActivitySubscription(
       current.refCount += 1;
     } else {
       retainedScopes.set(key, { environmentId, scope, refCount: 1 });
-      notify();
+      notify(environmentId);
     }
     return Effect.sync(() => {
       const retained = retainedScopes.get(key);
@@ -77,13 +77,15 @@ export function observeMobileBackgroundActivitySubscription(
       retained.refCount -= 1;
       if (retained.refCount <= 0) {
         retainedScopes.delete(key);
-        notify();
+        notify(environmentId);
       }
     });
   });
 }
 
-export function onRetainedMobileBackgroundScopesChange(listener: () => void): () => void {
+export function onRetainedMobileBackgroundScopesChange(
+  listener: (environmentId: EnvironmentId) => void,
+): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

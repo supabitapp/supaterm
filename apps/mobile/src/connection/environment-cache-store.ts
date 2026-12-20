@@ -252,7 +252,7 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
         const stored = yield* database
           .loadCache(environmentId, "thread", threadId)
           .pipe(Effect.mapError(mapDatabaseError("save-thread")));
-        // This app is the store's only writer, and `wanted` rules out its own readers.
+        // This app is the store's only writer, and `wanted` rules out live readers.
         if (
           !wanted() ||
           !storedThreadIsOlderThan(Option.getOrUndefined(stored), snapshot.snapshotSequence)

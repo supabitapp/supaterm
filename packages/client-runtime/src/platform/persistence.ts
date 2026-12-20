@@ -128,7 +128,7 @@ export class EnvironmentCacheStore extends Context.Service<
       snapshot: OrchestrationV2ThreadDetailSnapshot,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
     /**
-     * Saves a copy fetched for a thread this client holds no state for. It writes only while
+     * Saves a copy fetched for a thread without a live reader. It writes only while
      * `wanted()` holds and the stored copy is absent or has a lower sequence, both checked at
      * the write, and never removes a copy. Returns whether it wrote.
      */

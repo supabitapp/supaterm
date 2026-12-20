@@ -1,4 +1,3 @@
-import { useAtomMount } from "@effect/atom-react";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -172,7 +171,6 @@ import {
 import { deriveLayout } from "./lib/layout";
 import { useNativeLayoutMetrics } from "./native/native-layout-metrics";
 import { isPresentedRoute } from "./native/workspace-stack-projection";
-import { runningThreadKeepAliveAtom } from "./state/threads";
 import { workspaceDetailRouter } from "./features/layout/workspace/workspace-detail-selection";
 import { T, useGT, msg, useMessages, type Msg } from "gt-react-native";
 
@@ -471,13 +469,6 @@ export function rootPathnameFromState(state: NavigationState): string {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
-// Keep mounted across backgrounding so foreground recovery also catches up
-// threads that stopped while the app was suspended.
-function RunningThreadKeepAlive() {
-  useAtomMount(runningThreadKeepAliveAtom);
-  return null;
-}
-
 function RootStackLayout(props: {
   readonly children: React.ReactNode;
   readonly state: NavigationState;
@@ -500,7 +491,6 @@ function RootStackLayout(props: {
   return (
     <ServedNewTaskRouteProvider route={draftRoute} active={draftRouteOnTop}>
       <HardwareKeyboardCommandProvider pathname={pathname}>
-        <RunningThreadKeepAlive />
         <ShowcaseReadyMarker />
         <SettingsEnvironmentFilterProvider open={settingsOpen}>
           <AndroidWorkspaceTabsProvider state={props.state}>
