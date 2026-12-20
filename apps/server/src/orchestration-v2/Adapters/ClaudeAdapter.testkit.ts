@@ -273,7 +273,8 @@ interface ClaudeQueryRunner {
   readonly subagentLaunchToolUseId: (
     input: ClaudeAdapter.ClaudeAgentSdkSubagentLookupInput,
   ) => string | null;
-  readonly assertComplete: () => void;
+  readonly savedSessions: Set<string>;
+  readonly assertComplete: Effect.Effect<void, ClaudeAdapter.ClaudeAgentSdkQueryRunnerError>;
 }
 
 function stableStringify(value: unknown): string {
@@ -881,7 +882,8 @@ function makeReplayQueryRunner(
         return toolUseId === null || typeof toolUseId === "string";
       }).toolUseId;
     },
-    assertComplete: () => {
+    savedSessions: new Set(),
+    assertComplete: replayEffect(() => {
       if (failure !== null) {
         throw failure;
       }
@@ -893,7 +895,7 @@ function makeReplayQueryRunner(
           remaining: transcript.entries.length - cursor,
         });
       }
-    },
+    }),
   };
 }
 
@@ -938,6 +940,7 @@ function replayQueryRunnerError(
 function replayQueryRunnerService(
   transcript: ClaudeAgentSdkReplayTranscript,
   queryRunner: ClaudeQueryRunner,
+  saveSession: (sessionId: string) => Effect.Effect<void>,
 ): ClaudeAdapter.ClaudeAgentSdkQueryRunner["Service"] {
   const replay = <A>(run: () => A) =>
     Effect.try({
@@ -946,39 +949,22 @@ function replayQueryRunnerService(
     });
   return ClaudeAdapter.ClaudeAgentSdkQueryRunner.of({
     allocateSessionId: Effect.succeed(nativeSessionIdFor(transcript)),
-    open: (input) => replay(() => queryRunner.open(input)),
-    forkSession: (input) => replay(() => queryRunner.forkSession(input)),
+    open: (input) =>
+      replay(() => queryRunner.open(input)).pipe(
+        Effect.tap(() =>
+          input.options.sessionId === undefined
+            ? Effect.void
+            : saveSession(input.options.sessionId),
+        ),
+      ),
+    forkSession: (input) =>
+      replay(() => queryRunner.forkSession(input)).pipe(
+        Effect.tap(({ sessionId }) => saveSession(sessionId)),
+      ),
     subagentLaunchToolUseId: (input) => replay(() => queryRunner.subagentLaunchToolUseId(input)),
     subagentModel: () => Effect.succeed(null),
-    assertComplete: replay(() => queryRunner.assertComplete()),
+    assertComplete: queryRunner.assertComplete,
   });
-}
-
-function layerClaudeAgentSdkReplay(
-  transcript: ClaudeAgentSdkReplayTranscript,
-  options: {
-    readonly replayGate?: ProviderReplayGate;
-    readonly queryRunner?: ClaudeQueryRunner;
-  } = {},
-): Layer.Layer<ClaudeAdapter.ClaudeAgentSdkQueryRunner> {
-  if (options.queryRunner !== undefined) {
-    return Layer.succeed(
-      ClaudeAdapter.ClaudeAgentSdkQueryRunner,
-      replayQueryRunnerService(transcript, options.queryRunner),
-    );
-  }
-  const queryRunner = makeReplayQueryRunner(transcript, options);
-  return Layer.effect(
-    ClaudeAdapter.ClaudeAgentSdkQueryRunner,
-    Effect.gen(function* () {
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          queryRunner.assertComplete();
-        }),
-      );
-      return replayQueryRunnerService(transcript, queryRunner);
-    }),
-  );
 }
 
 /** Replays write recorded Bash output to task_started files under a scenario-owned CLAUDE_CODE_TMPDIR. */
@@ -1027,36 +1013,26 @@ const writeReplayTaskOutputFiles = Effect.fn("ClaudeReplay.writeTaskOutputFiles"
   return tmpRoot;
 });
 
-/** A Claude home holding a saved conversation for each session the replay resumes, as the CLI leaves it. */
-const writeReplayResumedSessions = Effect.fn("ClaudeReplay.writeResumedSessions")(function* (
-  transcript: ClaudeAgentSdkReplayTranscript,
+const makeReplayHome = Effect.fn("ClaudeReplay.makeHome")(function* (
+  tmpRoot: string,
+  savedSessions: Set<string>,
 ) {
-  const resumedIds = new Set<string>();
-  for (const entry of transcript.entries) {
-    if (
-      entry.type !== "expect_outbound" ||
-      typeof entry.frame !== "object" ||
-      entry.frame === null
-    ) {
-      continue;
-    }
-    if (Reflect.get(entry.frame, "type") !== "query.open") continue;
-    const resume = (entry.frame as ClaudeQueryOpenFrame).options.resume;
-    if (typeof resume === "string") resumedIds.add(resume);
-  }
-  if (resumedIds.size === 0) return undefined;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const configDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "claude-replay-home-" });
+  const configDir = path.join(tmpRoot, "claude-config");
   const projectDir = path.join(configDir, "projects", "replay-project");
   yield* fileSystem.makeDirectory(projectDir, { recursive: true });
-  for (const sessionId of resumedIds) {
-    yield* fileSystem.writeFileString(
-      path.join(projectDir, `${sessionId}.jsonl`),
-      `{"type":"user","message":{"role":"user","content":"replay"},"sessionId":"${sessionId}"}\n`,
-    );
-  }
-  return configDir;
+  const saveSession = Effect.fn("ClaudeReplay.saveSession")(function* (sessionId: string) {
+    yield* fileSystem
+      .writeFileString(
+        path.join(projectDir, `${sessionId}.jsonl`),
+        `{"type":"user","message":{"role":"user","content":"replay"},"sessionId":"${sessionId}"}\n`,
+      )
+      .pipe(Effect.orDie);
+    savedSessions.add(sessionId);
+  });
+  for (const sessionId of savedSessions) yield* saveSession(sessionId);
+  return { configDir, saveSession };
 });
 
 function layerClaudeProviderAdapterRegistryReplay(
@@ -1071,40 +1047,38 @@ function layerClaudeProviderAdapterRegistryReplay(
     makeReplayServerConfig(transcript.scenario).pipe(Effect.orDie),
   ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
   return Layer.unwrap(
-    Effect.all([
-      writeReplayTaskOutputFiles(transcript),
-      writeReplayResumedSessions(transcript),
-    ]).pipe(
-      Effect.orDie,
-      Effect.map(([tmpRoot, configDir]) =>
-        ProviderAdapterRegistry.layerFromAdaptersEffect(
-          ClaudeAdapter.createClaudeAdapter(
-            {
-              instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
-              displayName: undefined,
-              environment: [
-                { name: "CLAUDE_CODE_TMPDIR", value: tmpRoot, sensitive: false },
-                ...(configDir === undefined
-                  ? []
-                  : [{ name: "CLAUDE_CONFIG_DIR", value: configDir, sensitive: false }]),
-              ],
-              enabled: true,
-              config: DEFAULT_CLAUDE_SETTINGS,
-            },
-            {},
-          ).pipe(Effect.map((adapter) => [adapter])),
+    Effect.gen(function* () {
+      const tmpRoot = yield* writeReplayTaskOutputFiles(transcript);
+      const queryRunner = options.queryRunner ?? makeReplayQueryRunner(transcript, options);
+      if (!options.queryRunner) {
+        yield* Effect.addFinalizer(() => Effect.orDie(queryRunner.assertComplete));
+      }
+      const { configDir, saveSession } = yield* makeReplayHome(tmpRoot, queryRunner.savedSessions);
+      const runner = replayQueryRunnerService(transcript, queryRunner, saveSession);
+      return ProviderAdapterRegistry.layerFromAdaptersEffect(
+        ClaudeAdapter.createClaudeAdapter(
+          {
+            instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
+            displayName: undefined,
+            environment: [
+              { name: "CLAUDE_CODE_TMPDIR", value: tmpRoot, sensitive: false },
+              { name: "CLAUDE_CONFIG_DIR", value: configDir, sensitive: false },
+            ],
+            enabled: true,
+            config: DEFAULT_CLAUDE_SETTINGS,
+          },
+          {},
+        ).pipe(
+          Effect.provideService(ClaudeAdapter.ClaudeAgentSdkQueryRunner, runner),
+          Effect.map((adapter) => [adapter]),
         ),
-      ),
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
+      );
+    }).pipe(Effect.orDie, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   ).pipe(
     Layer.provide(
-      Layer.mergeAll(
-        layerClaudeAgentSdkReplay(transcript, options),
-        IdAllocator.layer,
-        ProviderInstallationGate.layer,
-        layerServerConfig,
-      ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      Layer.mergeAll(IdAllocator.layer, ProviderInstallationGate.layer, layerServerConfig).pipe(
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
     ),
   );
 }
@@ -2892,6 +2866,6 @@ export function makeClaudeRestartReplayHarness(transcript: ClaudeAgentSdkReplayT
       makeProviderAdapterRegistryLayer: (replayed) =>
         layerClaudeProviderAdapterRegistryReplay(replayed, { queryRunner }),
     } satisfies typeof ClaudeOrchestratorReplayHarness,
-    assertComplete: replayQueryRunnerService(transcript, queryRunner).assertComplete,
+    assertComplete: queryRunner.assertComplete,
   };
 }
