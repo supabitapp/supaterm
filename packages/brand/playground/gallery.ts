@@ -35,7 +35,7 @@ type Item = keyof typeof labels;
 
 const overview = byId("overview");
 const detail = byId("detail");
-const large = byId<HTMLCanvasElement>("large");
+const large = byId("large");
 const editor = byId<HTMLAnchorElement>("editor");
 const play = byId<HTMLButtonElement>("play");
 const replay = byId<HTMLButtonElement>("replay");
@@ -48,7 +48,7 @@ const rainbow = new Image();
 rainbow.src = rainbowUrl;
 const dock = document.createElement("canvas");
 dock.width = dock.height = DOCK_SIZE;
-const tiles = new Map<Item, HTMLCanvasElement>();
+const tiles = new Map<Item, HTMLElement>();
 const items: Item[] = ["rainbow", "dock", ...MOTIONS];
 const seconds = (item: Item) =>
   item === "rainbow" ? 2.4 : item === "dock" ? BOLT_STATES.thinking.seconds : secondsFor(item);
@@ -58,16 +58,15 @@ let palette = ICON;
 let art: ChannelArt;
 const restingTime = BOLT_STATES.error.seconds * 0.35;
 let elapsed = restingTime;
-let playing = false;
-let last = 0;
-let frame = 0;
-let remaining = 0;
+let playing = !reduced.matches;
+let loops: Animation[] = [];
+let timeline: number | undefined;
+let revision = 0;
 
-function paint(canvas: HTMLCanvasElement, item: Item) {
+function paint(canvas: HTMLCanvasElement, item: Item, t: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const size = canvas.width;
-  const t = (elapsed / seconds(item)) % 1;
   ctx.clearRect(0, 0, size, size);
   if (item === "rainbow") {
     const side = rainbow.naturalWidth / 6;
@@ -84,7 +83,7 @@ function paint(canvas: HTMLCanvasElement, item: Item) {
       size,
     );
   } else if (item === "dock") {
-    const bitmap = art.dock.render(elapsed, 0);
+    const bitmap = art.dock.render(t * seconds(item), 0);
     dock.getContext("2d")?.putImageData(unpremultiplied(bitmap, DOCK_SIZE), 0, 0);
     ctx.drawImage(dock, 0, 0, size, size);
   } else {
@@ -93,45 +92,102 @@ function paint(canvas: HTMLCanvasElement, item: Item) {
   }
 }
 
-function draw() {
-  if (selected === undefined) {
-    for (const [item, canvas] of tiles) paint(canvas, item);
-    return;
-  }
-  paint(large, selected);
+function position() {
+  return Number(loops[0]?.currentTime ?? elapsed * 1000) / 1000;
+}
+
+function updateTimeline() {
+  if (!selected) return;
   const duration = seconds(selected);
-  const position = elapsed % duration;
-  scrub.value = String(position / duration);
-  time.textContent = `${position.toFixed(2)} / ${duration.toFixed(2)} s`;
+  const current = position() % duration;
+  scrub.value = String(current / duration);
+  time.textContent = `${current.toFixed(2)} / ${duration.toFixed(2)} s`;
 }
 
-function tick(now: number) {
-  if (now - last >= 1000 / 30 - 1) {
-    const delta = Math.min((now - last) / 1000, 0.1) * Number(speed.value);
-    elapsed += delta;
-    last = now;
-    remaining -= delta;
-    if (remaining <= 0) {
-      elapsed = restingTime;
-      setPlaying(false);
-      return;
+function visibleTiles(): Map<Item, HTMLElement> {
+  return selected ? new Map([[selected, large]]) : tiles;
+}
+
+function poster(item: Item, viewport: HTMLElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = viewport === large ? 800 : 240;
+  paint(canvas, item, (elapsed / seconds(item)) % 1);
+  viewport.replaceChildren(canvas);
+}
+
+async function prepare(id: number) {
+  const frame = document.createElement("canvas");
+  let start = performance.now();
+  for (const [item, viewport] of visibleTiles()) {
+    if (item === "still") continue;
+    const duration = seconds(item);
+    const count = item === "rainbow" ? 36 : Math.round(duration * 24);
+    const columns = Math.ceil(Math.sqrt(count));
+    const rows = Math.ceil(count / columns);
+    const size = viewport === large ? 512 : 160;
+    frame.width = frame.height = size;
+    const sheet = document.createElement("canvas");
+    sheet.width = columns * size;
+    sheet.height = rows * size;
+    sheet.style.width = `${columns * 100}%`;
+    const ctx = sheet.getContext("2d");
+    if (!ctx) return;
+    const keyframes: Keyframe[] = [];
+    for (let i = 0; i < count; i++) {
+      const x = i % columns;
+      const y = Math.floor(i / columns);
+      paint(frame, item, i / count);
+      ctx.drawImage(frame, x * size, y * size);
+      keyframes.push({
+        offset: i / count,
+        transform: `translate(${(-100 * x) / columns}%, ${(-100 * y) / rows}%)`,
+        easing: "steps(1, end)",
+      });
+      if (performance.now() - start > 8) {
+        await new Promise(requestAnimationFrame);
+        if (revision !== id) return;
+        start = performance.now();
+      }
     }
-    draw();
+    keyframes.push({ offset: 1, transform: "translate(0%, 0%)" });
+    const loop = sheet.animate(keyframes, { duration: duration * 1000, iterations: Infinity });
+    loop.currentTime = position() * 1000;
+    loop.playbackRate = Number(speed.value);
+    if (!playing || document.hidden) loop.pause();
+    loops.push(loop);
+    viewport.replaceChildren(sheet);
   }
-  frame = requestAnimationFrame(tick);
 }
 
-function setPlaying(active: boolean) {
-  cancelAnimationFrame(frame);
-  playing = active;
-  play.textContent = active ? "Pause" : "Play";
-  if (document.hidden) return;
-  draw();
-  if (active) {
-    remaining = selected ? seconds(selected) * 3 : 3 * Math.max(...items.map(seconds));
-    last = performance.now();
-    frame = requestAnimationFrame(tick);
+function reset() {
+  revision++;
+  for (const loop of loops) loop.cancel();
+  loops = [];
+  for (const [item, viewport] of visibleTiles()) poster(item, viewport);
+  if (playing && !document.hidden && selected !== "still") void prepare(revision);
+  syncPlayback();
+}
+
+function syncPlayback() {
+  const active = playing && !document.hidden && selected !== "still";
+  play.textContent = playing && selected !== "still" ? "Pause" : "Play";
+  for (const loop of loops) {
+    if (active) loop.play();
+    else loop.pause();
   }
+  window.clearInterval(timeline);
+  updateTimeline();
+  if (active && selected) timeline = window.setInterval(updateTimeline, 50);
+}
+
+function setPlaying(active: boolean, seekTo?: number) {
+  playing = active;
+  if (seekTo !== undefined) {
+    elapsed = seekTo;
+    for (const loop of loops) loop.currentTime = elapsed * 1000;
+  }
+  if (loops.length === 0) reset();
+  else syncPlayback();
 }
 
 function syncEditor() {
@@ -154,9 +210,10 @@ function select(item: Item | undefined) {
   }
   const still = item === "still";
   for (const control of [play, replay, speed, scrub]) control.disabled = still;
-  const animate = !still && (playing || (previous === "still" && !reduced.matches));
-  elapsed = animate ? 0 : restingTime;
-  setPlaying(animate);
+  if (previous) large.replaceChildren();
+  else for (const viewport of tiles.values()) viewport.replaceChildren();
+  elapsed = playing && !still ? 0 : restingTime;
+  reset();
 }
 
 function step(direction: number) {
@@ -169,17 +226,17 @@ function step(direction: number) {
 for (const item of items) {
   const [title, subtitle] = labels[item];
   const button = document.createElement("button");
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 240;
+  const viewport = document.createElement("span");
+  viewport.className = "viewport";
   const label = document.createElement("span");
   const caption = document.createElement("small");
   caption.textContent = subtitle;
   label.append(title, caption);
-  button.append(canvas, label);
+  button.append(viewport, label);
   button.addEventListener("click", () => select(item));
   const reference = item === "rainbow" || item === "dock" || item === "still";
   byId(reference ? "references" : "motions").append(button);
-  tiles.set(item, canvas);
+  tiles.set(item, viewport);
 }
 
 const channels = byId("channels");
@@ -191,16 +248,16 @@ for (const value of CHANNELS) {
   button.setAttribute("aria-pressed", String(value === channel));
   button.addEventListener("click", async () => {
     channel = value;
-    palette = inChannel(ICON, channel);
-    document.documentElement.style.setProperty("--ink", palette.ink);
+    document.documentElement.style.setProperty("--ink", inChannel(ICON, channel).ink);
     for (const sibling of channels.children)
       sibling.setAttribute("aria-pressed", String(button === sibling));
     syncEditor();
-    draw();
     const loaded = await channelArtFor(value);
     if (channel === value) {
       art = loaded;
-      draw();
+      palette = inChannel(ICON, channel);
+      elapsed = position();
+      reset();
     }
   });
   channels.append(button);
@@ -224,16 +281,15 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "ArrowLeft") step(-1);
 });
 play.addEventListener("click", () => setPlaying(!playing));
-replay.addEventListener("click", () => {
-  elapsed = 0;
-  setPlaying(true);
-});
+replay.addEventListener("click", () => setPlaying(true, 0));
 scrub.addEventListener("input", () => {
   if (!selected) return;
-  elapsed = Math.min(scrub.valueAsNumber, 1 - Number.EPSILON) * seconds(selected);
-  setPlaying(false);
+  setPlaying(false, Math.min(scrub.valueAsNumber, 1 - Number.EPSILON) * seconds(selected));
+});
+speed.addEventListener("change", () => {
+  for (const loop of loops) loop.playbackRate = Number(speed.value);
 });
 document.addEventListener("visibilitychange", () => setPlaying(playing));
 reduced.addEventListener("change", () => setPlaying(false));
 
-setPlaying(!reduced.matches);
+reset();

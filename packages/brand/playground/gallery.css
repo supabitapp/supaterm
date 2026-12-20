@@ -135,15 +135,20 @@ small {
   font-weight: 400;
   margin-top: 2px;
 }
-canvas {
+.viewport {
   display: block;
   width: clamp(84px, min(12vw, 12dvh), 120px);
-  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
 }
-#references canvas {
+.viewport canvas {
+  display: block;
+  width: 100%;
+}
+#references .viewport {
   width: min(9vw, 88px);
 }
-#references button:last-child canvas {
+#references button:last-child .viewport {
   width: min(7vw, 68px);
 }
 #detail {
@@ -201,10 +206,10 @@ button:enabled:active {
     padding-block: 10px;
     gap: 6px;
   }
-  #references canvas {
+  #references .viewport {
     width: 70px;
   }
-  #references button:last-child canvas {
+  #references button:last-child .viewport {
     width: 54px;
   }
 }
@@ -216,14 +221,14 @@ button:enabled:active {
     flex-direction: column;
     text-align: center;
   }
-  #references canvas {
+  #references .viewport {
     width: 76px;
   }
-  #references button:last-child canvas {
-    padding: 8px;
+  #references button:last-child .viewport {
+    margin: 8px;
     width: 60px;
   }
-  canvas {
+  .viewport {
     width: 90px;
   }
   #channels button {
@@ -251,10 +256,10 @@ button:enabled:active {
   #references small {
     font-size: 11px;
   }
-  #references canvas {
+  #references .viewport {
     width: 64px;
   }
-  #references button:last-child canvas {
+  #references button:last-child .viewport {
     width: 48px;
   }
   #channels button {
