@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { hasMcpFailuresAtom } from "../../state/presentation";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,

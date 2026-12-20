@@ -479,7 +479,7 @@ describe("settings mutation authorization", () => {
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { removeProjectMcpServer: { projectId: ProjectId.make("project"), name: "docs" } },
         }).pipe(Effect.flip),
-      ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
+      ).toMatchObject({ requiredScope: AuthSettingsWriteScope });
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { defaultRuntimeMode: "full-access" },
@@ -703,6 +703,11 @@ describe("settings mutation authorization", () => {
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: {},
           providerInstanceMutation,
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredScope: AuthProvidersManageScope });
+      expect(
+        yield* client[WS_METHODS.serverUpdateSettings]({
+          patch: { removeProjectMcpServer: { projectId: ProjectId.make("project"), name: "docs" } },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredScope: AuthProvidersManageScope });
       expect(

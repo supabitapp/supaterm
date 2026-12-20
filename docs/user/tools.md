@@ -1,11 +1,17 @@
 # MCP servers and skills
 
-Supaterm can add MCP servers to the agent sessions on an environment and hide skills from its
-agents. Ask an agent to add a server. It asks for any key
-in a private card, and Supaterm keeps the key in its secret store, never in settings.json. You can also edit
-the environment's `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json` by default)
-yourself. Supaterm reads the file as soon as it's saved. Agent sessions get the change when they
-next start.
+Open **Settings → Tools** to add, edit, disable or remove an MCP server on the selected
+environment. You can also ask an agent to set one up and enter any key in a private card.
+Supaterm keeps values marked **Secret** in its secret store. New agent sessions pick up changes.
+
+**Found in your agents** lists servers from the agent configuration files on that environment.
+**Add to Supaterm** copies a server so other agents can use it. Variable references like
+`${NAME}` carry over. Enter literal credentials again in the form and sign in again for OAuth.
+Supaterm leaves the original files untouched. You can turn off an agent's own server for
+Supaterm sessions and turn it back on in Tools.
+
+You can also edit `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json`
+by default). Supaterm reads the file as soon as it's saved.
 
 If the file isn't valid JSON or holds a value Supaterm can't read, Supaterm runs on default settings
 until the file is fixed. The server log says what it couldn't read.
@@ -40,11 +46,14 @@ ask an agent to set its keys again. If a key does end up in the file, Supaterm m
 secrets, and values named like a credential (such as `Authorization` or `API_KEY`) that aren't variable
 references, to the secret store when the file loads. Don't rely on that.
 
-Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
-a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
-them yourself. In Settings → Tools, edit the server and fill in **OAuth client**, or give that
-client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
-agent like any other key:
+Turn on **Settings → Labs → MCP gateway** to let Supaterm handle OAuth for HTTP servers.
+The gateway starts off. After enabling it, sign in under **Settings → Tools** even if you
+already signed in through an agent. Restart existing agent sessions to switch them over.
+You can still sign out in Tools after turning the gateway off.
+
+If a server needs a client you registered yourself, edit it in Tools and choose **Manual**
+under **Client registration**. You can also supply the client ID and secret under `oauth`
+in the file. Use a `${NAME}` variable for the secret.
 
 ```json
 {
@@ -60,7 +69,7 @@ agent like any other key:
 }
 ```
 
-Only Claude and Codex use `oauth`; other agents connect to the server without it.
+With the gateway off, only Claude and Codex use `oauth`. Other agents connect without it.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `supaterm` and
 `supaterm-direct` are taken by Supaterm's own servers.

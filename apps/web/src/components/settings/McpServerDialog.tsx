@@ -1,6 +1,6 @@
 import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "@supaterm/icons";
 import { useId, useRef, useState } from "react";
 
 import { formatEnvironmentQueryError } from "../../state/query";
@@ -150,7 +150,16 @@ function McpServerForm({
     const moved =
       previous?.type === "http" &&
       (config.transport.type !== "http" || config.transport.url !== previous.url);
-    const signedOut = moved ? await signOut({ environmentId, input: { server: name } }) : undefined;
+    const signedOut = moved
+      ? await signOut({
+          environmentId,
+          input: {
+            server: name,
+            removingFrom: null,
+            ...(config.transport.type === "http" ? { replacementUrl: config.transport.url } : {}),
+          },
+        })
+      : undefined;
     const result =
       signedOut?._tag === "Failure"
         ? signedOut

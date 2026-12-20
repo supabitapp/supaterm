@@ -163,6 +163,8 @@ import * as BackgroundTaskOutput from "./orchestration-v2/BackgroundTaskOutput.t
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
+import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
@@ -2158,6 +2160,23 @@ export const layerServerConfigWsRpc = (connection: {
       const directTunnel = yield* DirectTunnel.DirectTunnel;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const hostResources = yield* HostResources.HostResources;
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const canManageProviders = currentSession.scopes.includes(AuthProvidersManageScope);
+      const withMcpFailures = (
+        providers: ReadonlyArray<ServerProvider>,
+        failures: Effect.Success<typeof mcpSessions.startupFailures>,
+      ) =>
+        failures.length === 0
+          ? providers
+          : providers.map((provider) => {
+              const mcpStartupFailures = failures.flatMap(({ instanceId, ...failure }) =>
+                instanceId === provider.instanceId ? [failure] : [],
+              );
+              return mcpStartupFailures.length === 0
+                ? provider
+                : { ...provider, mcpStartupFailures };
+            });
+
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
         readonly workspaceSnapshotsOnDemand: boolean;
@@ -2391,6 +2410,14 @@ export const layerServerConfigWsRpc = (connection: {
                 providerRegistry.streamChanges,
               ).pipe(
                 Stream.map(withUsageLimitsCommands),
+                (updates) =>
+                  canManageProviders
+                    ? Stream.zipLatestWith(
+                        updates,
+                        mcpSessions.startupFailureChanges,
+                        withMcpFailures,
+                      )
+                    : updates,
                 // Stripped before the de-dupe below, so snapshot-only changes send nothing.
                 Stream.mapEffect((commandProviders) =>
                   workspaceSnapshotsOnDemand
@@ -3182,6 +3209,7 @@ export const layerWsRpc = (
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
         const mcpSignIn = yield* McpSignIn.McpSignIn;
+        const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
         const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
         const backgroundTaskOutput = yield* BackgroundTaskOutput.BackgroundTaskOutput;
         const threadViewers = yield* ThreadViewers.ThreadViewers;
@@ -4096,6 +4124,7 @@ export const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(peerLinkRequests.answer(input)),
             ),
+          [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
           [WS_METHODS.toolsList]: agentTools.list,
           [WS_METHODS.serverDiscoverSourceControl]: () => sourceControlDiscovery.discover,
           [WS_METHODS.serverListSecretProviderConfigChoices]: (input) =>

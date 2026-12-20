@@ -33,13 +33,28 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
+import * as McpGateway from "../mcp/McpGateway.ts";
+import * as McpServerIcons from "../mcp/McpServerIcons.ts";
+import {
+  environmentReferenceNames,
+  expandEnvironmentReferences,
+} from "../mcp/mcpEnvironmentReferences.ts";
+import { gatewayCandidate, gatewayStillAllows } from "../mcp/mcpGatewayPolicy.ts";
+import { readLoginShellVariables } from "../os-jank.ts";
+import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
+import * as McpSignInNotices from "../mcp/McpSignInNotices.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { parseCredentialDestination } from "../mcp/mcpUpstreamDestination.ts";
+import { resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as ServerSettings from "../serverSettings.ts";
 
 /**
  * Signs an agent's MCP server in through the session that reported it needs
  * one. Agents keep the credential themselves, so this never starts a session.
+ * With the Labs MCP gateway, Supaterm signs a server it can relay in itself and keeps the token.
  */
 export class McpSignIn extends Context.Service<
   McpSignIn,
@@ -92,20 +107,6 @@ const isSignInError = Schema.is(ProviderMcpSignInError);
 const make = Effect.gen(function* () {
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
-  const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
-
-  /** A sign-in turns the server's notice back on, so a later lapse in it is announced again. */
-  const restoreNotice = (server: string) =>
-    Option.isNone(settings)
-      ? Effect.void
-      : settings.value.getSettings.pipe(
-          Effect.flatMap((current) =>
-            current.dismissedMcpSignIns.includes(server)
-              ? settings.value.updateSettings({ restoreMcpSignIn: server })
-              : Effect.void,
-          ),
-          Effect.ignoreCause({ log: true }),
-        );
 
   const gateway = yield* Effect.serviceOption(McpGateway.McpGateway);
   const oauth = yield* Effect.serviceOption(McpClientOAuth.McpClientOAuth);
@@ -141,6 +142,29 @@ const make = Effect.gen(function* () {
   });
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const notices = yield* McpSignInNotices.McpSignInNotices;
+  const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const signedIn = Effect.fn("McpSignIn.signedIn")(
+    function* (server: string, target: ProviderMcpSignInStartInput | McpGatewayServerInput) {
+      yield* mcpSessions.clearStartupFailures(
+        (entry) =>
+          entry.name === server &&
+          (!("threadId" in target)
+            ? target.projectId === undefined
+              ? entry.definedBy === "settings"
+              : entry.definedBy === "project" && entry.projectId === target.projectId
+            : entry.signIn?.threadId === target.threadId &&
+              entry.signIn.providerThreadId === target.providerThreadId),
+      );
+      if (Option.isNone(settings)) return;
+      const current = yield* settings.value.getSettings;
+      if (current.dismissedMcpSignIns.includes(server)) {
+        yield* settings.value.updateSettings({
+          restoreMcpSignIn: server,
+        });
+      }
+    },
+    Effect.ignoreCause({ log: true }),
+  );
   const gatewayEnabled = Option.isNone(settings)
     ? Effect.succeed(false)
     : settings.value.getSettings.pipe(
@@ -189,10 +213,24 @@ const make = Effect.gen(function* () {
     // same way now. One added since isn't routed yet: signed in, its session reopens with it.
     // Configured differently since, the route gives way to the server as it is now.
     const candidate =
-      routed !== undefined && gatewayStillAllows(current, thread, routed)
+      routed !== undefined &&
+      gatewayStillAllows(current, thread, routed, Option.getOrUndefined(settings)?.managedPolicy)
         ? routed
-        : gatewayCandidate(current, thread, input.server);
-    if (candidate === undefined || !gatewayStillAllows(current, thread, candidate)) {
+        : gatewayCandidate(
+            current,
+            thread,
+            input.server,
+            Option.getOrUndefined(settings)?.managedPolicy,
+          );
+    if (
+      candidate === undefined ||
+      !gatewayStillAllows(
+        current,
+        thread,
+        candidate,
+        Option.getOrUndefined(settings)?.managedPolicy,
+      )
+    ) {
       return undefined;
     }
     const [server] = routed === candidate ? [candidate] : yield* expanded([candidate]);
@@ -364,7 +402,12 @@ const make = Effect.gen(function* () {
         settings.value.getSettings,
         projections.getThreadShell(input.threadId),
       ]);
-      return gatewayStillAllows(current, thread, routed);
+      return gatewayStillAllows(
+        current,
+        thread,
+        routed,
+        Option.getOrUndefined(settings)?.managedPolicy,
+      );
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => false)),
   );
@@ -405,6 +448,7 @@ const make = Effect.gen(function* () {
           .complete(target.server, input.callbackUrl)
           .pipe(Effect.mapError((error) => fail(input.server, error.detail)));
         forget();
+        yield* signedIn(input.server, input);
         yield* connectSignedIn(input);
         return { signedInAt: DateTime.formatIso(yield* DateTime.now) };
       }
@@ -615,6 +659,7 @@ const make = Effect.gen(function* () {
     yield* client
       .complete(server, input.callbackUrl)
       .pipe(Effect.mapError((error) => fail(input.server, error.detail)));
+    yield* signedIn(input.server, input);
     // Live sessions offered the server connect it now, as after a thread's own sign-in. Each is
     // best effort: one that can't still picks the sign-in up when it next opens.
     if (Option.isSome(gateway)) {
@@ -699,7 +744,13 @@ const make = Effect.gen(function* () {
     if (!transport) return yield* fail(name, `${name} isn't configured here.`);
     if (
       removingFrom !== undefined &&
-      (yield* otherConfigUses(current, name, transport, removingFrom))
+      ((yield* otherConfigUses(current, name, transport, removingFrom)) ||
+        (input.replacementUrl !== undefined &&
+          (yield* sameAddress(name, transport, {
+            type: "http",
+            url: input.replacementUrl,
+            headers: [],
+          }))))
     )
       return;
     const [server] = yield* expanded([{ name, transport }]);
@@ -800,7 +851,12 @@ const make = Effect.gen(function* () {
     ]).pipe(Effect.option);
     if (Option.isNone(read)) return;
     const [current, thread] = read.value;
-    const candidate = gatewayCandidate(current, thread, input.name);
+    const candidate = gatewayCandidate(
+      current,
+      thread,
+      input.name,
+      Option.getOrUndefined(settings)?.managedPolicy,
+    );
     if (candidate?.transport.type !== "http" || candidate.transport.url !== after.url) return;
     const [server] = yield* expanded([candidate]);
     if (

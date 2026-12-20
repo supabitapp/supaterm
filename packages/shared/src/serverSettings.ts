@@ -1,5 +1,7 @@
 import type { ModelPreferences } from "@supaterm/contracts/settings";
 import {
+  type McpServerName,
+  type McpServerProjectOverride,
   codexMcpToolApprovalKey,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -428,6 +430,8 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     secretProviders: secretProvidersPatch,
     mcpServers: mcpServersPatch,
+    removeProjectMcpServer,
+    setAgentMcpServerOff,
     rememberCodexMcpToolApproval,
     revokeCodexMcpToolApprovals,
     dismissMcpSignIn,
@@ -542,8 +546,16 @@ export function applyServerSettingsPatch(
       ? { ...patchForMerge, promptSuggestionsEnabled: nextPromptSuggestionsEnabled }
       : patchForMerge,
   );
+  const disabled = next.disabledAgentMcpServers;
   const nextWithReplacementsBase = {
     ...next,
+    disabledAgentMcpServers:
+      !setAgentMcpServerOff ||
+      disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off
+        ? disabled
+        : setAgentMcpServerOff.off
+          ? [...disabled, setAgentMcpServerOff.name]
+          : disabled.filter((name) => name !== setAgentMcpServerOff.name),
     favorites,
     providerModelPreferences: nextModelPreferences,
     ...(worktreeCleanupPatch === undefined
@@ -693,7 +705,7 @@ export function applyServerSettingsPatch(
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(
     nextWithReplacementsBase.backgroundActivity,
   );
-  const nextWithReplacements = {
+  const updated = {
     ...nextWithReplacementsBase,
     ...(updateGitHubHostAccount === undefined
       ? {}

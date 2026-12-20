@@ -1,3 +1,4 @@
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import * as ProviderEventLoggers from "@supaterm/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMaintenance from "./persistence/DatabaseMaintenance.ts";
@@ -105,6 +106,7 @@ import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as RelayCompanion from "./relay/RelayCompanion.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
+import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
 import * as McpGateway from "./mcp/McpGateway.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
@@ -1162,6 +1164,11 @@ const layerMakeServer = Layer.unwrap(
               yield* DatabaseMaintenance.runStartupReclaim(config.dbPath);
           }),
         ).pipe(Layer.provide([DatabaseMaintenance.layer, layerLauncher])),
+      ),
+      Layer.provideMerge(
+        McpGateway.layer.pipe(
+          Layer.provideMerge(McpClientOAuth.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+        ),
       ),
       Layer.provideMerge(AgentMcpServers.layer.pipe(Layer.provide(layerServerSettings))),
       Layer.provideMerge(McpServerIcons.layer),

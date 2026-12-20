@@ -1,3 +1,5 @@
+import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { layerSocketServices, layerUnusedConfigRpcServices } from "./ws.testkit.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
@@ -1390,6 +1392,8 @@ it.effect("shell snapshots omit idle children and older done threads only on req
 
 import { checkpointStoreTestLayer } from "../testkit/CheckpointFixtures.ts";
 const layerConfigSources = Layer.mergeAll(
+  McpProviderSessions.layer,
+  Layer.mock(AgentMcpServers.AgentMcpServers)({}),
   checkpointStoreTestLayer({ prepareProjectCheckpoint: () => Effect.void }),
   Keybindings.layer,
   AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),

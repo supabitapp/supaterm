@@ -1,3 +1,4 @@
+import { McpServerIconsProvider } from "./McpServerIconsContext";
 import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { threadEnvironment } from "../../state/threads";

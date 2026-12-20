@@ -8,6 +8,7 @@ import {
   createEnvironmentSummaryAtoms,
 } from "@supaterm/client-runtime/state/presentation";
 import { EnvironmentId, type HostPressure, type ServerConfig } from "@supaterm/contracts";
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";

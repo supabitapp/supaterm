@@ -1,3 +1,4 @@
+import { useMcpServerIcon } from "./McpServerIconsContext";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   workEntryIconName,
@@ -699,6 +700,7 @@ export function LiveWorkEntryTimelineRow({
   const messages = useMessages();
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
+  const serverIcon = useMcpServerIcon(row.entry.toolSource?.key);
   const threadTarget = useThreadReadTarget(
     row.entry,
     ctx.activeThreadEnvironmentId,

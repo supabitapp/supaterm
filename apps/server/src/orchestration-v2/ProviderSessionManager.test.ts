@@ -44,7 +44,6 @@ import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as McpProviderSession from "@supaterm/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
-import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -646,6 +645,8 @@ function runBrowserAccessScenario(input: {
   readonly enableAgentDeviceAccess?: boolean;
   readonly enableDeviceSupport?: boolean;
   readonly projectExists?: boolean;
+  readonly createThread?: boolean;
+  readonly disabledAgentMcpServers?: ReadonlyArray<string>;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -667,16 +668,17 @@ function runBrowserAccessScenario(input: {
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
-      yield* eventSink.write({
-        events: [
-          yield* makeThreadCreatedEvent({
-            idAllocator,
-            threadId,
-            now,
-            projectId,
-          }),
-        ],
-      });
+      if (input.createThread !== false)
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId,
+              now,
+              projectId,
+            }),
+          ],
+        });
       yield* manager
         .open({ threadId, providerSessionId, modelSelection, runtimePolicy })
         .pipe(Effect.ignore);
@@ -687,6 +689,7 @@ function runBrowserAccessScenario(input: {
           idleTimeoutMs: 1_000,
           mcpConfigs,
           serverSettingsLayer: ServerSettings.layerTest({
+            disabledAgentMcpServers: input.disabledAgentMcpServers ?? [],
             enableAgentBrowserAccess: input.enableAgentBrowserAccess,
             ...(input.enableAgentDeviceAccess === undefined
               ? {}
@@ -1761,16 +1764,7 @@ it.effect(
             state,
             idleTimeoutMs: 1_000,
             mcpConfigs,
-          }).pipe(
-            Layer.provide(
-              Layer.mock(McpGateway.McpGateway)({
-                route: (input) => Effect.succeed(input.tools),
-                forgetThread: () => Effect.void,
-                revokeCredential: (credentialId) =>
-                  Effect.sync(() => void revokedRoutes.push(credentialId)),
-              }),
-            ),
-          ),
+          }),
         ),
       );
     }),
@@ -1843,8 +1837,6 @@ it.effect(
         projectOverride: true,
         createThread: false,
         disabledAgentMcpServers: ["figma"],
-        // A settings reload can fail after the first read; the list it already had must stay.
-        settingsReadsBeforeFailure: 1,
       });
       assert.equal(captured?.browserToolsAvailable, false);
       assert.deepEqual(captured?.tools?.disabledAgentMcpServers, ["figma"]);
@@ -1868,7 +1860,6 @@ it.effect("ProviderSessionManagerV2 terminal detach revokes the thread's MCP cre
     const mcpConfigs = yield* Ref.make<
       ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
     >([]);
-    const revokedRoutes: Array<string> = [];
     const effect = Effect.gen(function* () {
       const eventSink = yield* EventSink.EventSinkV2;
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -3132,73 +3123,6 @@ it.effect(
         assert.equal(yield* archivesOfChild, 1);
         assert.equal(yield* archivesOfChild, 0);
       }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 1000, unloads })), Effect.scoped);
-    }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 ends a reused credential's gateway route when re-attaching fails",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const mcpConfigs = yield* Ref.make<
-        ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
-      >([]);
-      const armed = yield* Ref.make(false);
-      const paused = yield* Deferred.make<void>();
-      const revokedRoutes: Array<string> = [];
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const registry = yield* McpSessionRegistry.McpSessionRegistry;
-        const now = yield* DateTime.now;
-        const threadId = ThreadId.make("thread-provider-session-manager-reattach-fails");
-        const providerSessionId = yield* idAllocator.allocate.providerSession({
-          providerInstanceId: modelSelection.instanceId,
-          threadId,
-        });
-        yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-        });
-        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
-        const original = (yield* Ref.get(mcpConfigs)).at(-1);
-        const originalToken = original?.authorizationHeader.replace(/^Bearer\s+/, "");
-        assert.isDefined(originalToken);
-        yield* manager.detach({ providerSessionId, threadId });
-        revokedRoutes.length = 0;
-
-        // The re-attach reuses the credential and restores its route, then fails to publish.
-        yield* Ref.set(armed, true);
-        const reattach = yield* manager
-          .open({ threadId, providerSessionId, modelSelection, runtimePolicy })
-          .pipe(Effect.forkChild);
-        yield* Deferred.await(paused);
-        yield* Fiber.interrupt(reattach);
-
-        // The route ends; the credential the still-running process holds does not.
-        assert.deepStrictEqual(revokedRoutes, [original?.providerSessionId]);
-        assert.equal((yield* registry.resolve(originalToken!))?.thread.threadId, threadId);
-      });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 1_000,
-            mcpConfigs,
-            pauseAttachWrite: { armed, paused },
-          }).pipe(
-            Layer.provide(
-              Layer.mock(McpGateway.McpGateway)({
-                route: (input) => Effect.succeed(input.tools),
-                forgetThread: () => Effect.void,
-                revokeCredential: (credentialId) =>
-                  Effect.sync(() => void revokedRoutes.push(credentialId)),
-              }),
-            ),
-          ),
-        ),
-      );
     }),
 );
 

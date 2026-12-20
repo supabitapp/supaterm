@@ -48,6 +48,7 @@ import { type DeepPartial, deepMerge } from "@supaterm/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@supaterm/shared/schemaJson";
 import {
   applyServerSettingsPatch,
+  setProjectMcpServer,
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@supaterm/shared/serverSettings";
@@ -284,26 +285,6 @@ export function applyProviderInstanceMutation(
     projectSettingsOverrides[ProjectId.make(projectId)] = { ...entry, providerInstances: others };
   }
   return { ...settings, providerInstances, projectSettingsOverrides };
-}
-
-function setProjectMcpServer(
-  settings: ServerSettings,
-  projectId: ProjectId,
-  name: McpServerName,
-  server: McpServerProjectOverride | null,
-): ServerSettings {
-  const entry = settings.projectSettingsOverrides[projectId];
-  const { [name]: _replaced, ...others } = entry?.mcpServers ?? {};
-  return {
-    ...settings,
-    projectSettingsOverrides: {
-      ...settings.projectSettingsOverrides,
-      [projectId]: {
-        ...entry,
-        mcpServers: server === null ? others : { ...others, [name]: server },
-      },
-    },
-  };
 }
 
 const secretProviderConfigGuards = new Map(

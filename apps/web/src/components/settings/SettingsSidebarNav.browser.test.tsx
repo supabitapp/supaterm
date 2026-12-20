@@ -29,6 +29,7 @@ vi.mock(import("./useAvailableSettingsSearchItems"), async () => {
     useAvailableSettingsSearchItems: () =>
       useSyncExternalStore(subscribe, () => searchItems.current),
     useHasSecretProvidersEnvironment: () => false,
+    useHasMcpGatewayEnvironment: () => false,
   };
 });
 

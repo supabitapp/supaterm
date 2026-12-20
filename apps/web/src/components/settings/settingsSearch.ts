@@ -76,6 +76,7 @@ export interface SettingsSearchItem {
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
+  readonly mcpGatewayOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly keybindingCommand?: KeybindingCommand;
@@ -109,6 +110,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/sidepulse": "SidePulse",
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
+  "/settings/tools": msg("Tools"),
   "/settings/skills": msg("Skills"),
   "/settings/voice": msg("Voice"),
   "/settings/browser": msg("Browser"),
@@ -144,6 +146,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     foldable: true,
     paths: [
       "/settings/providers",
+      "/settings/tools",
       "/settings/skills",
       "/settings/threads",
       "/settings/archived",
@@ -626,6 +629,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-gateway-beta",
+    mcpGatewayOnly: true,
     title: msg("MCP gateway"),
     to: "/settings/labs",
     scope: "environment",
@@ -1649,6 +1653,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,
+  "/settings/tools": null,
   "/settings/skills": null,
   "/settings/voice": null,
   "/settings/browser": null,
@@ -1796,6 +1801,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
+      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }

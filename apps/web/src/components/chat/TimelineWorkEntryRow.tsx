@@ -411,6 +411,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const messages = useMessages();
   const gt = useGT();
   const { workEntry, workspaceRoot, displayLabel, groupAnchorKey } = props;
+  const serverIcon = useMcpServerIcon(workEntry.toolSource?.key);
   const ctx = use(TimelineRowCtx);
   const { threadRef, timestampFormat } = ctx;
   const { retryableWorkspacePreparationRunIds, onRetryWorkspacePreparation } = ctx;
@@ -593,7 +594,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
-      : (workEntry.toolIcon ?? workEntry.toolSource?.icon);
+      : (workEntry.toolIcon ?? workEntry.toolSource?.icon ?? serverIcon);
   const answerPreview = workEntry.questionAnswer
     ? getQuestionAnswerHistory(
         workEntry.questionAnswer,

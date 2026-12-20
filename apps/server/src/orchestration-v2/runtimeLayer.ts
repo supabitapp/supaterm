@@ -384,12 +384,12 @@ const layerMcpSignInProvided = McpSignIn.layer.pipe(
     Layer.mergeAll(
       layerThreadManagementProvided,
       layerProviderSessionManagerProvided,
-      ProjectionStore.layer,
       McpSignInNotices.layer.pipe(
         Layer.provide(Layer.mergeAll(ProjectionStore.layer, layerEventSink, IdAllocator.layer)),
       ),
     ),
   ),
+  Layer.provide(ProjectionStore.layer),
 );
 
 export const layerCore = Layer.mergeAll(

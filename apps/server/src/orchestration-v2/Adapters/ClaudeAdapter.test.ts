@@ -865,6 +865,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
           },
         ],
         disabledSkills: ["grill-me"],
+        disabledAgentMcpServers: ["figma"],
         fingerprint: "a",
       },
     });
@@ -892,7 +893,10 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         },
         ...SUPATERM_MCP_SERVERS,
       },
-      sdkSettings: { skillOverrides: { "grill-me": "off" } },
+      sdkSettings: {
+        skillOverrides: { "grill-me": "off" },
+        deniedMcpServers: [{ serverName: "figma" }],
+      },
     });
     const initialKey = ClaudeAdapter.claudeEffectiveQueryPolicyKey(queryPolicy, overrides);
     const clearedKey = ClaudeAdapter.claudeEffectiveQueryPolicyKey(
@@ -4682,92 +4686,154 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  const signInNotices = (h: AdapterHarness.AdapterHarness) =>
-    h
-      .eventsOf("turn_item.updated")
-      .flatMap((e) =>
-        e.turnItem.type === "system_notice" && e.turnItem.mcpSignIn !== undefined
-          ? [e.turnItem.mcpSignIn.server]
-          : [],
-      );
-
-  it.effect("asks to sign in to a configured MCP server, but not to a claude.ai connector", () =>
-    Effect.gen(function* () {
-      const h = yield* makeClaudeHarness({
-        query: {
-          mcp: {
-            mcpServerStatus: Effect.succeed([
-              { name: "linear", status: "needs-auth" },
-              { name: "claude.ai Gmail", status: "needs-auth", scope: "claudeai" },
-              { name: "docs", status: "connected" },
-            ]),
-          },
-        },
-      });
-      yield* h.startTurn("Plan the sprint");
-      // Remote servers are still connecting at init; whether they need a sign-in settles later.
-      yield* h.claude.emitAndWait(
-        F.init({
-          mcp_servers: [
-            { name: "linear", status: "pending" },
-            { name: "claude.ai Gmail", status: "needs-auth" },
-            { name: "docs", status: "connected" },
-          ],
-        }),
-      );
-      yield* h.finishTurn("Planned");
-      assert.deepEqual(signInNotices(h.harness), ["linear"]);
-    }).pipe(Effect.provide(layerAdapterTest)),
-  );
-
   it.effect(
-    "asks to sign in to an MCP server once per lost sign-in, even after an idle release reopens Claude",
+    "reports configured MCP startup failures, distinguishes gateway sign-in, skips claude.ai, and refreshes across reopen",
     () =>
       Effect.gen(function* () {
-        let linearStatus: "needs-auth" | "connected" = "needs-auth";
-        const counts: Array<number> = [];
-        const h = yield* makeClaudeHarness({
-          environment: yield* savedClaudeHome(NATIVE_SESSION),
-          query: {
-            mcp: {
-              mcpServerStatus: Effect.sync(() => [{ name: "linear", status: linearStatus }]),
-            },
-          },
-        });
-        yield* h.startTurn("One");
-        yield* h.claude.emitAndWait(
-          F.init({ mcp_servers: [{ name: "linear", status: linearStatus }] }),
-        );
-        yield* h.finishTurn();
-        counts.push(signInNotices(h.harness).length);
-        const savedThread = h.lastProviderThread();
+        // Configured server needs-auth vs claude.ai connector
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sessions = yield* McpProviderSessions.McpProviderSessions;
+            const h = yield* makeClaudeHarness({
+              query: {
+                mcp: {
+                  mcpServerStatus: Effect.succeed([
+                    { name: "linear", status: "needs-auth" },
+                    { name: "claude.ai Gmail", status: "needs-auth", scope: "claudeai" },
+                    { name: "docs", status: "connected" },
+                  ]),
+                },
+              },
+            });
+            yield* h.startTurn("Plan the sprint");
+            yield* h.claude.emitAndWait(
+              F.init({
+                mcp_servers: [
+                  { name: "linear", status: "pending" },
+                  { name: "claude.ai Gmail", status: "needs-auth" },
+                  { name: "docs", status: "connected" },
+                ],
+              }),
+            );
+            yield* h.finishTurn("Planned");
+            assert.deepEqual(
+              (yield* sessions.startupFailures).map(({ name, signIn }) => [
+                name,
+                signIn !== undefined,
+              ]),
+              [["linear", true]],
+            );
+          }),
+        ).pipe(Effect.provide(layerAdapterTest));
 
-        const reopened = yield* AdapterHarness.open(h.adapter, {
-          threadId: h.threadId,
-          providerSessionId: ProviderSessionId.make("provider-session-reopened"),
-          modelSelection: CLAUDE_TEST_MODEL_SELECTION,
-          runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
-        });
-        const resumed = yield* reopened.session.resumeThread({ providerThread: savedThread });
-        for (const [ordinal, status] of [
-          [2, "needs-auth"],
-          [3, "connected"],
-          [4, "needs-auth"],
-        ] as const) {
-          linearStatus = status;
-          const input = yield* h.buildTurnInput("Plan", {
-            providerThread: resumed,
-            providerTurnOrdinal: ordinal,
-            nativeThreadHasTurns: true,
-          });
-          yield* reopened.session.startTurn(input);
-          yield* h.claude.emitAndWait(F.init({ mcp_servers: [{ name: "linear", status }] }));
-          yield* h.claude.emitAndWait(F.result({ result: "Planned" }));
-          yield* reopened.awaitMatchingEvent(() => reopened.terminals().length >= ordinal - 1);
-          counts.push(signInNotices(h.harness).length + signInNotices(reopened).length);
-        }
-        assert.deepEqual(counts, [1, 1, 1, 2]);
-      }).pipe(Effect.provide(layerAdapterTest)),
+        // Gateway sign-in vs generic MCP startup failure
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sessions = yield* McpProviderSessions.McpProviderSessions;
+            const h = yield* makeClaudeHarness({
+              query: {
+                mcp: {
+                  mcpServerStatus: Effect.succeed([
+                    { name: "logs", status: "failed" },
+                    { name: "other", status: "failed" },
+                  ]),
+                },
+              },
+            });
+            yield* sessions.set(
+              makeMcpSession(h.threadId, {
+                gatewaySignInRequired: (server) => Effect.succeed(server === "logs"),
+              }),
+            );
+            yield* h.startTurn("Read the logs");
+            yield* h.claude.emitAndWait(
+              F.init({
+                mcp_servers: [
+                  { name: "logs", status: "failed" },
+                  { name: "other", status: "failed" },
+                ],
+              }),
+            );
+            yield* h.finishTurn();
+            assert.deepEqual(
+              (yield* sessions.startupFailures).map(({ name, signIn }) => [
+                name,
+                signIn !== undefined,
+              ]),
+              [
+                ["logs", true],
+                ["other", false],
+              ],
+            );
+          }),
+        ).pipe(Effect.provide(layerAdapterTest));
+
+        // A server left out after a stalled registration is reported by name
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sessions = yield* McpProviderSessions.McpProviderSessions;
+            const h = yield* makeClaudeHarness({
+              query: { mcp: { unavailableMcpServers: ["offline"] } },
+            });
+            yield* h.startTurn("Plan the sprint");
+            yield* h.finishTurn("Planned");
+            assert.deepEqual(
+              (yield* sessions.startupFailures).map(({ name, canDisable }) => [name, canDisable]),
+              [["offline", true]],
+            );
+          }),
+        ).pipe(Effect.provide(layerAdapterTest));
+
+        // Idle release & reopen keeps only current startup failures
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sessions = yield* McpProviderSessions.McpProviderSessions;
+            let linearStatus: "needs-auth" | "connected" = "needs-auth";
+            const counts: Array<number> = [];
+            const h = yield* makeClaudeHarness({
+              environment: yield* savedClaudeHome(NATIVE_SESSION),
+              query: {
+                mcp: {
+                  mcpServerStatus: Effect.sync(() => [{ name: "linear", status: linearStatus }]),
+                },
+              },
+            });
+            yield* h.startTurn("One");
+            yield* h.claude.emitAndWait(
+              F.init({ mcp_servers: [{ name: "linear", status: linearStatus }] }),
+            );
+            yield* h.finishTurn();
+            counts.push((yield* sessions.startupFailures).length);
+            const savedThread = h.lastProviderThread();
+
+            const reopened = yield* AdapterHarness.open(h.adapter, {
+              threadId: h.threadId,
+              providerSessionId: ProviderSessionId.make("provider-session-reopened"),
+              modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+              runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
+            });
+            const resumed = yield* reopened.session.resumeThread({ providerThread: savedThread });
+            for (const [ordinal, status] of [
+              [2, "needs-auth"],
+              [3, "connected"],
+              [4, "needs-auth"],
+            ] as const) {
+              linearStatus = status;
+              const input = yield* h.buildTurnInput("Plan", {
+                providerThread: resumed,
+                providerTurnOrdinal: ordinal,
+                nativeThreadHasTurns: true,
+              });
+              yield* reopened.session.startTurn(input);
+              yield* h.claude.emitAndWait(F.init({ mcp_servers: [{ name: "linear", status }] }));
+              yield* h.claude.emitAndWait(F.result({ result: "Planned" }));
+              yield* reopened.awaitMatchingEvent(() => reopened.terminals().length >= ordinal - 1);
+              counts.push((yield* sessions.startupFailures).length);
+            }
+            assert.deepEqual(counts, [1, 1, 0, 1]);
+          }),
+        ).pipe(Effect.provide(layerAdapterTest));
+      }),
   );
 
   // regression: #38284 #38541 MCP app model context rides on turns/steers once and resends after compaction

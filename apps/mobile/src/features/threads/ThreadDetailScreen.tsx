@@ -1,3 +1,5 @@
+import { McpStartupSignIn } from "./McpSignInSheet";
+import { McpServerIconsProvider } from "./McpServerIconsContext";
 import nativePush from "@supaterm/mobile-push";
 import { threadHandoffClosesComposer } from "@supaterm/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
@@ -551,7 +553,13 @@ function ThreadTimelineFeed(
       : environmentThreadDetails.sequenceAtom(feedProps.detailRef),
   );
   const [feedCache] = useState(createThreadFeedCache);
-  if (props.feed !== undefined) return <ThreadFeed {...feedProps} feed={props.feed} />;
+  if (props.feed !== undefined)
+    return (
+      <McpServerIconsProvider environmentId={feedProps.environmentId}>
+        <McpStartupSignIn environmentId={feedProps.environmentId} threadId={feedProps.threadId} />
+        <ThreadFeed {...feedProps} feed={props.feed} />
+      </McpServerIconsProvider>
+    );
   const projectedMessages = structure?.projection.messages;
   const pendingCreation =
     pendingCreationMessage !== null &&
@@ -583,7 +591,12 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  return (
+    <McpServerIconsProvider environmentId={feedProps.environmentId}>
+      <McpStartupSignIn environmentId={feedProps.environmentId} threadId={feedProps.threadId} />
+      <ThreadFeed {...feedProps} feed={feed} />
+    </McpServerIconsProvider>
+  );
 }
 
 // Anchors, follow state and pending scrolls belong to one thread, so the body

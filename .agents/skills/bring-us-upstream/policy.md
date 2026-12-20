@@ -76,12 +76,6 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: The client lacks upstream's background activity service and automatic recovery after shell stream defects. Bring the corresponding cases in `ShellSync.story.ts` with recovery support.
 - revisit: The matching client behavior is ported.
 
-### mcp-gateway
-
-- reason: MCP gateway, MCP sign-in notices and background sign-in refresh. Port fixes together with the gateway. `dismissedMcpSignIns` ("Don't ask again", upstream a39ddcb5df) is already ported.
-- decided: #993
-- revisit: The gateway is ported.
-
 ### raw-audio-voice
 
 - reason: Raw-audio voice messages conflict with Supaterm's voice composer and need their own design.
@@ -119,6 +113,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - location: `packages/terminal-ghostty/src/links.ts`
 - reason: The working directory may contain spaces, and tools can print a Windows drive or shell escapes. Keep the full diagnostic path ahead of a shorter match inside the working directory. Decode escapes only for the editor target.
 - revisit: Upstream resolves the same files and positions for spaced script paths, Windows diagnostics and escaped shell paths.
+
+### mcp-management
+
+- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The Tools page is available on capable servers before the first import.
+- revisit: Provider configuration sources or settings permissions change.
 
 ### sqlite-history
 

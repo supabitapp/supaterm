@@ -1,3 +1,4 @@
+import type { ProjectId } from "@supaterm/contracts";
 import {
   errorI18nMessage,
   type MarkedText,
@@ -971,31 +972,6 @@ const usageSummaryPersistence: QueryPersistence<UsageSummary> = {
       : baseUsageSummaryPersistence.save(environmentId, key, value),
 };
 
-const agentMcpServersOffWriting = new Map<EnvironmentId, ReadonlyArray<string>>();
-
-/**
- * Settings arrays are replaced whole and the settings stream lags a write, so each turn-off or
- * turn-on builds on this client's previous write until it settles. Another device can still race.
- */
-export async function writeAgentMcpServerOff<A>(
-  environmentId: EnvironmentId,
-  current: ReadonlyArray<string>,
-  change: { readonly server: string; readonly off: boolean },
-  write: (disabledAgentMcpServers: ReadonlyArray<string>) => Promise<A>,
-): Promise<A> {
-  const base = agentMcpServersOffWriting.get(environmentId) ?? current;
-  const others = base.filter((name) => name !== change.server);
-  const next = change.off ? [...others, change.server] : others;
-  agentMcpServersOffWriting.set(environmentId, next);
-  try {
-    return await write(next);
-  } finally {
-    if (agentMcpServersOffWriting.get(environmentId) === next) {
-      agentMcpServersOffWriting.delete(environmentId);
-    }
-  }
-}
-
 export function createServerEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
     | EnvironmentRegistry.EnvironmentRegistry
@@ -1288,6 +1264,42 @@ export function createServerEnvironmentAtoms<R, E>(
       };
     }).pipe(Atom.withEquality(sameData)),
   );
+  const mcpGatewayInputs = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const settings = get(settingsValueAtom(environmentId));
+      return {
+        enabled: settings?.mcpGatewayEnabled ?? false,
+        mcpServers: settings?.mcpServers ?? null,
+        secretProviders: settings?.secretProviders ?? null,
+        revision: get(mcpGatewayRevision(environmentId)),
+      };
+    }).pipe(Atom.withEquality(sameData)),
+  );
+  /** A project's own servers on top: an agent can add or remove one while Settings shows them. */
+  const projectMcpGatewayInputs = Atom.family((key: string) => {
+    const [environmentId, projectId] = JSON.parse(key) as [EnvironmentId, ProjectId];
+    return Atom.make((get) => ({
+      environment: get(mcpGatewayInputs(environmentId)),
+      mcpServers:
+        get(settingsValueAtom(environmentId))?.projectSettingsOverrides[projectId]?.mcpServers ??
+        null,
+    })).pipe(Atom.withEquality(sameData));
+  });
+  // Only which servers sit at which addresses, and sign-ins, change an icon; other settings don't.
+  const mcpServerIconInputs = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const servers = get(settingsValueAtom(environmentId))?.mcpServers ?? {};
+      const addresses = Object.entries(servers)
+        .map(([name, config]) =>
+          config.transport.type === "http" ? `${name} ${config.transport.url}` : name,
+        )
+        .sort()
+        .join("\n");
+      return `${get(mcpGatewayRevision(environmentId))}\n${addresses}`;
+    }),
+  );
+  const bumpMcpGateway = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
+    Effect.sync(() => bumpMcpGatewayRevision(registry, environmentId));
   const lifecycleStateFamily = Atom.family((environmentId: EnvironmentId) =>
     runtime
       .atom(

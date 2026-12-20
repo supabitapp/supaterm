@@ -120,12 +120,6 @@ const MCP_SERVER_REMOVE = tool(
   "mcp-server-remove",
 );
 
-// `server: null` removes the server, so that call reads as a removal.
-const MCP_SERVER_REMOVE = tool(
-  ["Remove", "Removing", "Removed", "an MCP server"],
-  "mcp-server-remove",
-);
-
 const PULL_REQUEST_SEARCH = tool(
   ["Search", "Searching", "Searched", "pull requests"],
   "search-repo-prs",

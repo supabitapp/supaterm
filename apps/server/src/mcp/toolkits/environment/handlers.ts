@@ -368,12 +368,18 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
             server === null
               ? null
               : yield* mcpServerConfig(server, current.mcpServers[name], caller?.id);
-          const patch: { readonly [key in McpServerName]: McpServerConfig | null } = {
-            [name]: config,
-          };
-          const saved = yield* settings
-            .updateSettings({ mcpServers: patch })
-            .pipe(Effect.mapError(unavailable));
+          const saved = yield* (yield* McpSignIn.McpSignIn)
+            .saveServer({ threadId: scope.thread?.threadId, name, config })
+            .pipe(
+              Effect.mapError((error) =>
+                error._tag === "ProviderMcpSignInError"
+                  ? new OrchestratorMcpFailure({
+                      code: "orchestration_error",
+                      message: error.detail,
+                    })
+                  : unavailable(),
+              ),
+            );
           return mcpServersView(saved.mcpServers);
         });
         return yield* scope.thread === undefined

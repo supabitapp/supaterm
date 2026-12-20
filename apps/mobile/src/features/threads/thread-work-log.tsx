@@ -1,3 +1,6 @@
+import { useMcpServerIcon } from "./McpServerIconsContext";
+import { serverEnvironment } from "../../state/server";
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
@@ -836,6 +839,7 @@ function WorkspacePreparationRetryButton(props: {
 }
 
 // Rows that aren't sign-in notices read this, so every row reads an atom.
+const NO_SETTINGS = Atom.make<ServerSettings | null>(null);
 const NOT_SIGNED_IN = Atom.make(false);
 const NO_STREAMING_TEXT = Atom.make<string | null>(null);
 const NO_TARGET = Atom.make(null);
@@ -937,6 +941,17 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   );
   const [mcpSignInOpen, setMcpSignInOpen] = useState(false);
   const signInNotice = row.projectedItem.item;
+  const serverIcon = useMcpServerIcon(row.workEntry.toolSource?.key);
+  const noticeSettings = useAtomValue(
+    signInNotice.type === "system_notice" && signInNotice.mcpSignIn !== undefined
+      ? serverEnvironment.settingsValueAtom(props.environmentId)
+      : NO_SETTINGS,
+  );
+  const mcpTurnedOff =
+    noticeSettings !== null &&
+    signInNotice.type === "system_notice" &&
+    signInNotice.mcpSignIn !== undefined &&
+    isAgentMcpServerOff(noticeSettings, signInNotice.mcpSignIn.server);
   const mcpSignedIn = useAtomValue(
     signInNotice.type === "system_notice" && signInNotice.mcpSignIn !== undefined
       ? threadEnvironment.mcpSignedInAtom(props.environmentId, {
@@ -1343,6 +1358,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly summaryToolIcon?: "browser" | "device" | "supaterm" | "pull-request";
   readonly themeAppearance: "light" | "dark";
   readonly toolSurface?: import("@supaterm/contracts").ToolActivitySurface;
+  readonly toolSourceKey?: string | undefined;
   readonly toolIcon?: ToolActivityIcon;
   readonly hasFailure: boolean;
   readonly shimmer: boolean;
@@ -1356,6 +1372,8 @@ export function ThreadWorkGroupToggle(props: {
       ? environmentThreadDetails.reasoningTextAtom(props.detailRef, props.streamingThoughtItemId)
       : NO_STREAMING_TEXT,
   );
+  const serverIcon = useMcpServerIcon(props.toolSourceKey);
+  const toolIcon = props.toolIcon ?? serverIcon;
   const thought =
     liveReasoningText !== null
       ? formatLiveThoughtPreview(liveReasoningText) || props.thought

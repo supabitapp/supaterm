@@ -279,6 +279,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       threadGroups: true,
       workflows: true,
       mcpSignInDismissal: true,
+      agentMcpServerUpdates: true,
       backgroundCompaction: true,
       simlockDeviceHosts: true,
       mcpModeLimitHeader: true,

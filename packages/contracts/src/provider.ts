@@ -146,6 +146,7 @@ export const McpGatewaySignOutInput = Schema.Struct({
   ...McpGatewayServerInput.fields,
   /** When removing a config, keep grants shared with other configs. Null means the environment. */
   removingFrom: Schema.optionalKey(Schema.NullOr(ProjectId)),
+  replacementUrl: Schema.optionalKey(Schema.String),
 });
 export type McpGatewaySignOutInput = typeof McpGatewaySignOutInput.Type;
 

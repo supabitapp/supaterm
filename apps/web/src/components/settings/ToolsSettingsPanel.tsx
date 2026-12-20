@@ -1,5 +1,6 @@
 import {
   AuthSettingsWriteScope,
+  codexMcpToolApprovalKey,
   isManagedSettingPath,
   mcpServerTransportSummary,
   suggestMcpServerName,
@@ -12,16 +13,18 @@ import {
   type ServerSettings,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import {
+  SUPATERM_TOOLS_TITLE,
+  alwaysAllowedCount,
+} from "@supaterm/client-runtime/state/shared-settings";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { writeAgentMcpServerOff } from "@supaterm/client-runtime/state/server";
 import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "@supaterm/icons";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { resolveThreadOpenRoute } from "../../lib/sideChatPane";
-import { readThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
 import { useManagedPolicy } from "../../state/managedPolicy";
@@ -85,11 +88,13 @@ const SUBGRID_ROW =
 export function ToolsSettingsPanel() {
   const gt = useGT();
   const { environment } = useSettingsScope();
-  if (environment === null) {
+  if (environment?.serverConfig?.environment.capabilities.agentMcpServerUpdates !== true) {
     return (
       <SettingsPageContainer>
         <SettingsSection id="mcp-servers" title={gt`MCP servers`}>
-          {null}
+          {environment?.serverConfig
+            ? gt`This environment does not support this setting. Update Supaterm on it.`
+            : null}
         </SettingsSection>
       </SettingsPageContainer>
     );
@@ -101,6 +106,7 @@ export function ToolsSettingsPanel() {
 
 function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  const m = useMessages();
   const { scope, groups } = useSettingsScope();
   const navigate = useNavigate();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
@@ -120,8 +126,16 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             (member) => member.environmentId === environmentId && member.id === projectId,
           ),
       ) ?? [];
+  const rememberedApprovals =
+    settings?.codexMcpToolApprovals.filter(
+      ({ projectId }) =>
+        !projectScoped ||
+        scope.members.some(
+          (member) => member.environmentId === environmentId && member.id === projectId,
+        ),
+    ) ?? [];
   const checkouts = new Map<ProjectId, { label: string; workspaceRoot: string }>();
-  if (failures.length) {
+  if (failures.length || rememberedApprovals.length) {
     for (const group of groups) {
       const local = group.memberProjects.filter((member) => member.environmentId === environmentId);
       for (const { id, workspaceRoot } of local) {
@@ -144,15 +158,22 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     },
   });
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  // Environment servers can only be edited under All projects.
-  const canEdit = canManage && canWriteSettings && settings !== null && !projectScoped;
-  const editDisabledReason = !canManage
-    ? undefined
-    : !canWriteSettings
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  // The selected project on this environment: one entry, or one per checkout it has here.
+  const projects = projectScoped
+    ? scope.members.filter((member) => member.environmentId === environmentId)
+    : [];
+  const canChange = canManage && canWriteSettings && settings !== null;
+  // The environment's servers are environment-wide, like the other settings a project can't change.
+  const canEdit = canManage && settings !== null && !projectScoped;
+  const writeDisabledReason =
+    canManage && !canWriteSettings
       ? gt`This connection lacks permission to change settings on the selected environment.`
-      : projectScoped
-        ? gt`MCP servers apply to the whole environment. Select All projects to change them.`
-        : undefined;
+      : undefined;
+  const editDisabledReason =
+    canManage && projectScoped
+      ? gt`These servers apply to the whole environment. Select All projects to change them.`
+      : undefined;
   const policy = useManagedPolicy(environmentId);
   // A locked server keeps its sign-in too: removing it would sign out, then fail to save.
   const managed = policy && gt`Managed by ${{ organization: policy.organization }}.`;
@@ -214,9 +235,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                             const ref = scopeThreadRef(environmentId, signIn.threadId);
                             void navigate({
                               to: "/$environmentId/$threadId",
-                              params: buildThreadRouteParams(
-                                resolveThreadOpenRoute(ref, readThreadShell(ref), false),
-                              ),
+                              params: buildThreadRouteParams(ref),
                             });
                           }}
                         >{gt`Open thread`}</InlineButton>
@@ -236,9 +255,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                         <EditControl
                           lockedReason={locked}
                           disabledReason={
-                            definedBy === "project" && canWriteSettings
-                              ? undefined
-                              : editDisabledReason
+                            definedBy === "settings" ? editDisabledReason : writeDisabledReason
                           }
                         >
                           <RemoveMcpServer
@@ -247,7 +264,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                             source={source}
                             disabled={
                               locked !== undefined ||
-                              (definedBy === "project" ? !canWriteSettings : !canEdit)
+                              (definedBy === "project"
+                                ? !canWriteSettings
+                                : !canEdit || (definedBy === "agent" && !canWriteSettings))
                             }
                           />
                         </EditControl>
@@ -272,7 +291,14 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             canManage={canManage}
             canEdit={canChange}
             editDisabledReason={writeDisabledReason}
-            lockedReason={lockedReason}
+            lockedReason={(name) =>
+              isManagedSettingPath(
+                policy,
+                `projectSettingsOverrides.${project.id}.mcpServers.${name}`,
+              )
+                ? managed
+                : undefined
+            }
             sectionId={`project-mcp-servers-${project.id}`}
             title={gt`This project's servers`}
             description={
@@ -315,12 +341,70 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           configs={configs}
           serversOff={settings?.disabledAgentMcpServers ?? []}
           projectOverrides={settings?.projectSettingsOverrides ?? {}}
-          canSwitch={canWriteSettings && settings !== null && !projectScoped}
+          canSwitch={
+            canWriteSettings &&
+            settings !== null &&
+            !projectScoped &&
+            !isManagedSettingPath(policy, "disabledAgentMcpServers")
+          }
           canAdd={canEdit}
           addLockedReason={addLockedReason}
           editDisabledReason={editDisabledReason}
           onImport={servers.importServer}
         />
+      ) : null}
+      {rememberedApprovals.length > 0 ? (
+        <FoldedSettingsSection
+          id="remembered-tool-approvals"
+          title={m(SUPATERM_TOOLS_TITLE)}
+          summary={m(alwaysAllowedCount(rememberedApprovals.length))}
+        >
+          {rememberedApprovals.map((approval) => {
+            const checkout = checkouts.get(approval.projectId)?.label ?? approval.projectId;
+            const provider =
+              settings?.providerInstances[approval.instanceId]?.displayName ??
+              (approval.instanceId === "codex" ? "Codex" : approval.instanceId);
+            const detail = [checkout, provider].join(" · ");
+            return (
+              <SettingsRow
+                key={codexMcpToolApprovalKey(approval)}
+                title={approval.tool}
+                description={detail}
+                control={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canWriteSettings}
+                    aria-label={`${gt`Revoke approval for ${{ tool: approval.tool }}`} · ${detail}`}
+                    onClick={() =>
+                      void updateSettings({
+                        environmentId,
+                        input: { patch: { revokeCodexMcpToolApprovals: [approval] } },
+                      })
+                    }
+                  >
+                    <T>Revoke</T>
+                  </Button>
+                }
+              />
+            );
+          })}
+          <div className="flex justify-end px-3 py-2 sm:px-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!canWriteSettings}
+              onClick={() =>
+                void updateSettings({
+                  environmentId,
+                  input: { patch: { revokeCodexMcpToolApprovals: rememberedApprovals } },
+                })
+              }
+            >
+              <T>Reset all</T>
+            </Button>
+          </div>
+        </FoldedSettingsSection>
       ) : null}
       {servers.dialog}
     </SettingsPageContainer>
@@ -801,20 +885,32 @@ function McpGatewayServerRow({
         <span aria-hidden className="inline-block size-8 shrink-0 sm:size-7" />
       ) : (
         <EditControl lockedReason={lockedReason} disabledReason={editDisabledReason}>
-          {onEdit && config.enabled === false && (
+          {onEdit && (
             <Button
               size="sm"
               variant="outline"
               disabled={!canEdit}
-              aria-label={gt`Turn ${{ server: server.name }} back on for agents in Supaterm`}
+              aria-label={
+                config.enabled
+                  ? gt`Turn off ${{ server: server.name }} for agents in Supaterm`
+                  : gt`Turn ${{ server: server.name }} back on for agents in Supaterm`
+              }
               onClick={() =>
                 void save({
                   environmentId,
-                  input: { patch: { mcpServers: { [server.name]: { ...config, enabled: true } } } },
+                  input: {
+                    patch: {
+                      mcpServers: { [server.name]: { ...config, enabled: !config.enabled } },
+                    },
+                  },
                 })
               }
             >
-              <T context="lets agents load an MCP server again">Turn on</T>
+              {config.enabled ? (
+                <T context="stops agents loading an MCP server">Turn off</T>
+              ) : (
+                <T context="lets agents load an MCP server again">Turn on</T>
+              )}
             </Button>
           )}
           {onEdit && (
@@ -1082,10 +1178,6 @@ function AgentMcpServerRows({
   );
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  const perServerUpdates = useAtomValue(
-    serverEnvironment.configValueAtom(environmentId),
-    (config) => config?.environment.capabilities.agentMcpServerUpdates === true,
-  );
   const isOff = (name: string) =>
     isAgentMcpServerOff(
       {
@@ -1104,20 +1196,10 @@ function AgentMcpServerRows({
         aria-label={gt`Turn ${{ server: name }} back on for agents in Supaterm`}
         disabled={!canSwitch}
         onClick={() => {
-          if (perServerUpdates) {
-            void updateSettings({
-              environmentId,
-              input: { patch: { setAgentMcpServerOff: { name, off: false } } },
-            });
-            return;
-          }
-          void writeAgentMcpServerOff(
+          void updateSettings({
             environmentId,
-            serversOff,
-            { server: name, off: false },
-            (disabledAgentMcpServers) =>
-              updateSettings({ environmentId, input: { patch: { disabledAgentMcpServers } } }),
-          );
+            input: { patch: { setAgentMcpServerOff: { name, off: false } } },
+          });
         }}
       >
         <T context="lets agents load an MCP server again">Turn on</T>
@@ -1191,7 +1273,7 @@ function AgentMcpServerRows({
       <SettingsRow
         title={<T>No MCP servers found</T>}
         description={
-          <T>None of Claude, Codex, Grok Build, Kiro, Antigravity or fx names one in its config.</T>
+          <T>None of Claude, Codex, Cursor, Kiro, Antigravity or fx names one in its config.</T>
         }
       />,
     );

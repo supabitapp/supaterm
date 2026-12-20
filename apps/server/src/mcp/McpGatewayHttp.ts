@@ -105,6 +105,7 @@ const makeHandler = Effect.gen(function* () {
         yield* settings.getSettings,
         yield* projections.getThreadShell(threadId),
         upstream,
+        settings.managedPolicy,
       );
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => false)),

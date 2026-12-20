@@ -34,7 +34,12 @@ export function LabsSettingsPanel() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const supported = (
-    feature: "workflows" | "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts",
+    feature:
+      | "workflows"
+      | "threadGroups"
+      | "backgroundCompaction"
+      | "simlockDeviceHosts"
+      | "agentMcpServerUpdates",
   ) =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
@@ -42,7 +47,8 @@ export function LabsSettingsPanel() {
     );
   const showThreadGroups = supported("threadGroups");
   const showBackgroundCompaction = supported("backgroundCompaction");
-  const showAlpha = supported("simlockDeviceHosts");
+  const showSimlock = supported("simlockDeviceHosts");
+  const showGateway = supported("agentMcpServerUpdates");
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
@@ -133,9 +139,10 @@ export function LabsSettingsPanel() {
           />
         ) : null}
       </SettingsSection>
-      {showAlpha ? (
+      {showGateway || showSimlock ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
-          <SimlockHostsRow />
+          {showGateway ? <McpGatewayRow /> : null}
+          {showSimlock ? <SimlockHostsRow /> : null}
         </SettingsSection>
       ) : null}
     </SettingsPageContainer>
