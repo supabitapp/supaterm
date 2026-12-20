@@ -1,4 +1,4 @@
-import { scriptPunctuationAfterAscii } from "@supaterm/shared/markdownLinks";
+import { SCRIPT_PUNCTUATION, scriptPunctuationAfterAscii } from "@supaterm/shared/markdownLinks";
 import { parseFileUrlHref, resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
 import { isMacPlatform } from "@supaterm/shared/keybindings";
 import { unescapeShellPath } from "@supaterm/shared/path";
@@ -73,7 +73,6 @@ const SED_LOCATION = String.raw`(?<=^sed: file )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\
 // gawk and mawk name a `-f` program as given, e.g. `gawk: prog.awk:3:` and `awk: prog.awk: line 3:`.
 // The path runs to the line, spaces included.
 const AWK_LOCATION = String.raw`(?<=^[gm]?awk: )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?::\d+(?=: )|(?=: line \d+:))`;
-const SCRIPT_LOCATION_PATTERN = new RegExp(`${SED_LOCATION}|${AWK_LOCATION}`, "u");
 // Prettier names a file as given, e.g. `[error] bad.js: SyntaxError: Unexpected token (2:11)`.
 const PRETTIER_FILE = String.raw`(?<=^\[error\] )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: SyntaxError: )`;
 // glibc names a failed `assert`'s source as compiled, after the program, e.g. `app: main.c:12: main: Assertion `x' failed.`.
@@ -185,7 +184,7 @@ const GRAPHVIZ_FILE_PATTERN = new RegExp(
   String.raw`(?<=^Error: )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: syntax error in line \d+)`,
   "u",
 );
-// BibTeX names a database as given, after the line, e.g. `I was expecting a `,' or a `}'---line 3 of file refs.bib`.
+// Octave and BibTeX name the file after the line, e.g. `I was expecting a `,' or a `}'---line 3 of file refs.bib`.
 const BIBTEX_FILE_PATTERN = new RegExp(
   String.raw`(?<=(?:--|^error: parse error near )line \d+ of file )${DIAGNOSTIC_PATH}\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=\s*$)`,
   "u",
@@ -199,6 +198,10 @@ const GIT_CONFIG_FILE_PATTERN = new RegExp(
 // The path runs to the comma, spaces included.
 const RUNTIME_ERROR_FILE = String.raw`(?<=[,:] file )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*`;
 const MACOS_ASSERT_LOCATION = String.raw`${RUNTIME_ERROR_FILE}(?=, line \d+\.)`;
+const SPACED_DIAGNOSTIC_PATTERN = new RegExp(
+  `${SED_LOCATION}|${AWK_LOCATION}|${GLIBC_ASSERT_LOCATION}|${MACOS_ASSERT_LOCATION}`,
+  "u",
+);
 // Swift's ends at the line number, which a row cut off by the viewport may not show whole.
 const SWIFT_ERROR_FILE_PATTERN = new RegExp(String.raw`${RUNTIME_ERROR_FILE}(?=, line \d+$)`, "u");
 // Raku ends each frame with its script as run, e.g. `in block <unit> at t.raku line 2`.
@@ -381,6 +384,34 @@ const OPENER_BY_CLOSER = new Map([
   ["}", "{"],
 ]);
 const OPENERS = new Set(OPENER_BY_CLOSER.values());
+
+const POSITION_BEFORE_PUNCTUATION = new RegExp(
+  String.raw`:\d+(?:-\d+)?(?=${SCRIPT_PUNCTUATION.source})`,
+  "u",
+);
+
+function pathPunctuationOffset(text: string, mode: "boundary" | "fallback"): number {
+  if (!SCRIPT_PUNCTUATION.test(text)) return -1;
+  const position = POSITION_BEFORE_PUNCTUATION.exec(text);
+  if (position) return position.index + position[0].length;
+  const offset = scriptPunctuationAfterAscii(text.replaceAll(" ", "_"));
+  if (offset < 0 || mode === "fallback") return offset;
+  return /\p{Sentence_Terminal}/u.test(text.charAt(offset)) &&
+    !/:\d+(?:-\d+)?$/u.test(trimClosingDelimiters(text, "path", ""))
+    ? offset
+    : -1;
+}
+
+function trimPathProse(text: string): string {
+  const offset = pathPunctuationOffset(text, "boundary");
+  return offset < 0 ? text : text.slice(0, offset);
+}
+
+function keepEscapedDelimiter(raw: string, trimmed: string): string {
+  if (!/(?<!\\)\\$/u.test(trimmed)) return trimmed;
+  const escape = raw.slice(trimmed.length - 1, trimmed.length + 1);
+  return unescapeShellPath(escape) === escape ? trimmed : raw.slice(0, trimmed.length + 1);
+}
 
 function trimClosingDelimiters(rawValue: string, kind: TerminalLinkKind, emphasis: string): string {
   const stop = kind === "url" ? scriptPunctuationAfterAscii(rawValue) : -1;
@@ -636,7 +667,7 @@ function collectMatches(
     let emphasisStart = start;
     while (line.charAt(emphasisStart - 1) === "*") emphasisStart -= 1;
     const emphasis = line.slice(emphasisStart, start);
-    let trimmed =
+    const delimited =
       quotedPath === undefined
         ? trimClosingDelimiters(
             raw,
@@ -644,20 +675,14 @@ function collectMatches(
             emphasis || (raw.includes("*") ? openingEmphasisBefore(line, start) : ""),
           )
         : raw;
-    if (
-      rawMatch.groups?.escaped &&
-      /(?<!\\)\\$/u.test(trimmed) &&
-      /[,;!?)}\]]/u.test(raw.charAt(trimmed.length))
-    ) {
-      trimmed = raw.slice(0, trimmed.length + 1);
-    }
+    const trimmed = rawMatch.groups?.escaped ? keepEscapedDelimiter(raw, delimited) : delimited;
     if (trimmed.length === 0) continue;
     if (kind === "path" && isTerminalUrl(trimmed)) continue;
 
     const hasPosition = /:\d+(?:-\d+)?$/u.test(trimmed);
     const scriptCut =
       kind === "path" && quotedPath === undefined && !hasPosition
-        ? scriptPunctuationAfterAscii(trimmed)
+        ? pathPunctuationOffset(trimmed, "fallback")
         : -1;
     const cut =
       kind === "path" && quotedPath === undefined
@@ -786,12 +811,9 @@ function endAtMarkdownLabel(path: string, separated: string): string {
   return path;
 }
 
-// A folder whose name has a space would end at it, so an unquoted path under the terminal's own
-// folder is read from that folder on. Each match starts where a bare path could and runs to the
-// next space, as other paths do.
 function* spacedFolderCandidates(line: string, separatedLine: string, folder: string) {
-  const script = SCRIPT_LOCATION_PATTERN.exec(separatedLine);
-  if (script) yield script;
+  const diagnostic = SPACED_DIAGNOSTIC_PATTERN.exec(separatedLine);
+  if (diagnostic) yield diagnostic;
   // Windows tools may print the folder with either separator, as in `C:/My App` for `C:\My App`.
   const separatorsAsEither = folder
     .replace(/[\\/]+$/u, "")
@@ -803,11 +825,7 @@ function* spacedFolderCandidates(line: string, separatedLine: string, folder: st
     const start = index + root.length;
     const tail = /^(?:[\\/][^\s"'`<>]*)?/u.exec(line.slice(start))?.[0] ?? "";
     const unlabelled = endAtMarkdownLabel(tail, separatedLine.slice(start, start + tail.length));
-    const stop = scriptPunctuationAfterAscii((root + unlabelled).replaceAll(" ", "_"));
-    const rest =
-      stop > root.length && !/:\d+(?:-\d+)?$/u.test(trimClosingDelimiters(unlabelled, "path", ""))
-        ? unlabelled.slice(0, stop - root.length)
-        : unlabelled;
+    const rest = trimPathProse(unlabelled);
     const after = line.slice(start + rest.length);
     // `/my app2` and `/my app.bak` are other folders; `/my app.` ends a sentence.
     if (rest === "" && !/^(?:$|[\s"'`<>)\]}*]|[:,.;](?:$|\s))/u.test(after)) continue;
@@ -871,12 +889,7 @@ function extractUnframedLinks(
     const emphasis = raw.includes("*")
       ? (/(?<!\*)\*+$/u.exec(line.slice(0, start))?.[0] ?? openingEmphasisBefore(line, start))
       : "";
-    const stop = scriptPunctuationAfterAscii(raw);
-    const text = trimClosingDelimiters(
-      stop > 0 && /:\d+$/u.test(raw.slice(0, stop)) ? raw.slice(0, stop) : raw,
-      "path",
-      emphasis,
-    );
+    const text = trimClosingDelimiters(trimPathProse(raw), "path", emphasis);
     const uri = new URL(text);
     const position = /:(\d+)(?::(\d+))?$/u.exec(uri.pathname + uri.search + uri.hash);
     const filename = uri.pathname.slice(0, position?.index).replace(/^\/([a-z])%3a\//iu, "/$1:/");

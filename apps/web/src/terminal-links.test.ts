@@ -135,6 +135,8 @@ describe("extractTerminalLinks", () => {
     ["sed: file ", "new script.sed", " line 2: unknown command", ":2"],
     ["gawk: ", "new script.awk:3", ": syntax error", ""],
     ["mawk: ", "new script.awk", ": line 1: syntax error", ":1"],
+    ["app: ", "new main.c:12", ": main: Assertion `x' failed.", ""],
+    ["Assertion failed: (x), function main, file ", "new main.c", ", line 12.", ":12"],
     ["", "notes（draft）.c:12:7", ": error: expected ;", ""],
   ])("keeps the whole path under a spaced folder in %s%s%s", (prefix, file, suffix, position) => {
     const folder = "/work/My App";

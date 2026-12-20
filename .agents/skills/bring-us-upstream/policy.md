@@ -104,11 +104,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### terminal-path-punctuation
 
+- location: `packages/terminal-ghostty/src/links.ts`
 - reason: Full-width punctuation can be part of a filename. Keep it in paths with a line or column, including under a working directory with spaces. For ambiguous bare paths, let the filesystem distinguish a literal filename from trailing prose.
 - revisit: Upstream preserves names such as `./notes（draft）.md:12:7` and still resolves paths followed by punctuation.
 
 ### terminal-diagnostic-paths
 
+- location: `packages/terminal-ghostty/src/links.ts`
 - reason: The working directory may contain spaces, and tools can print a Windows drive or shell escapes. Keep the full diagnostic path ahead of a shorter match inside the working directory. Decode escapes only for the editor target.
 - revisit: Upstream resolves the same files and positions for spaced script paths, Windows diagnostics and escaped shell paths.
 
