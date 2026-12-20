@@ -10,20 +10,14 @@ import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL, PREVIOUS_ICON_DESIGNER_URL, T
 
 interface Props {
   title?: string;
-  description?: string;
+  description: string;
   pageClass?: string;
   colors?: Record<`--${string}`, string>;
 }
 
+const { title = "Supaterm", description, pageClass, colors } = Astro.props;
+
 const socialImageAlt = `Supaterm. ${TAGLINE.join(" ")}`;
-
-const {
-  title = "Supaterm",
-  description = socialImageAlt,
-  pageClass,
-  colors,
-} = Astro.props;
-
 const socialImageUrl = new URL("/og.jpg", Astro.site);
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---

@@ -10,6 +10,8 @@ import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
 import { GITHUB_REPOSITORY_URL, TAGLINE, TELEMETRY_DOCS_URL } from "../lib/site";
 
+const description = "An open-source agentic development environment for desktop, web, and mobile. No signup. No telemetry.";
+
 const colors = {
   "--bg": theme.canvas,
   "--fg": theme.text,
@@ -27,7 +29,7 @@ const colors = {
 };
 ---
 
-<Layout colors={colors}>
+<Layout colors={colors} description={description}>
   <!-- ── Hero ──────────────────────────────────────────────────── -->
   <section class="hero">
     <script is:inline>
@@ -48,15 +50,12 @@ const colors = {
       <div class="hero-mark"><FloatingB state="thinking" intro dock /></div>
       <h1 class="hero-title display">
         {TAGLINE.map((line, index) => (
-          <span data-rise style={{ "--d": `${index * 90}ms` }}>{line}</span>
+          <span data-rise style={{ "--d": `${index * 90}ms` }}>{index > 0 && " "}{line}</span>
         ))}
       </h1>
 
       <div class="hero-sub" data-rise style="--d:300ms">
-        <p>
-          An open-source agentic development environment for desktop, web, and mobile.
-          No&nbsp;signup. No&nbsp;telemetry.
-        </p>
+        <p>{description}</p>
         <div class="hero-providers" aria-hidden="true">
           <img src="/harnesses/claude-ai-icon.svg" alt="" />
           <img src="/harnesses/openai_dark.svg" alt="" />
