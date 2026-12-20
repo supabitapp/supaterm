@@ -83,6 +83,13 @@ describe("environment summary subscriptions", () => {
       const laptop = { ...config(), environment: { ...config().environment, alwaysOn: false } };
       h.registry.set(h.configs(FIRST), laptop);
       expect(leftOut()).toEqual(new Set([FIRST]));
+      const [sleeping, peer] = h.registry.get(h.environmentsAtom);
+      for (const connectionState of ["error", "unsupported"] as const) {
+        const blocked = { ...peer!, environmentId: THIRD, connectionState };
+        expect(leftOutEnvironmentIds([sleeping!, peer!, blocked], new Set([THIRD]))).toEqual(
+          new Set([FIRST]),
+        );
+      }
       expect(leftOutEnvironmentIds(h.registry.get(h.environmentsAtom), new Set([SECOND]))).toEqual(
         new Set(),
       );

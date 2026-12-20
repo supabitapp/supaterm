@@ -38,6 +38,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
 import { composerPullRequests } from "../../state/pull-requests";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { environmentShell, shellCachesReadAtom } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import {
   createNewTaskDraft,
@@ -71,8 +72,17 @@ type LinkedDraftRequest = {
 
 // A cold launch from a link has no projects or threads yet. Matching then would offer to clone a
 // repository the user already has.
-const shellsSettledAtom = Atom.make((get) => get(workspaceStateAtom).shellsSettled).pipe(
-  Atom.withLabel("mobile:prompt-link-shells-settled"),
+const shellsSettledAtom = Atom.make(
+  (get) => get(shellCachesReadAtom) && get(workspaceStateAtom).shellsSettled,
+).pipe(Atom.withLabel("mobile:prompt-link-shells-settled"));
+
+const pullRequestLinksReadyAtom = Atom.make(
+  (get) =>
+    get(shellsSettledAtom) &&
+    get(workspaceConnections.environmentsAtom).every(
+      ({ isEnabled, environmentId }) =>
+        !isEnabled || !get(environmentShell.stateValueAtom(environmentId)).pullRequestLinksPending,
+    ),
 );
 
 let pendingLink: string | null = null;
@@ -91,6 +101,7 @@ export function takeNewTaskPromptLink(
     route?.params as Readonly<Record<string, unknown>> | undefined,
   );
   if (search === null) return state;
+  dropPendingLink();
   pendingLink = search;
   return updateLinkedRoute(state, NEW_TASK_ROUTES, (linked) => ({
     ...linked,
@@ -101,17 +112,20 @@ export function takeNewTaskPromptLink(
 /** Wired to the navigation container's state changes. */
 export function resolvePendingNewTaskPromptLink(state: NavigationState | undefined): void {
   if (pendingLink === null) return;
+  const readyAtom = new URLSearchParams(pendingLink).has("pr")
+    ? pullRequestLinksReadyAtom
+    : shellsSettledAtom;
   const step = stepPendingPromptLink(pendingLink, {
     // A screen pushed above New task (such as Add project) drops the link, so it never lands
     // over the wrong screen.
     screenOnStack: findStackRoute(state, NEW_TASK_ROUTE)?.focused === true,
-    ready: appAtomRegistry.get(shellsSettledAtom),
+    ready: appAtomRegistry.get(readyAtom),
   });
   if (step.pending === null) dropPendingLink();
   else pendingLink = step.pending;
   if (step.resolve !== null) void resolveLink(step.resolve);
   else if (step.pending !== null) {
-    stopWaitingForShells ??= appAtomRegistry.subscribe(shellsSettledAtom, (settled) => {
+    stopWaitingForShells ??= appAtomRegistry.subscribe(readyAtom, (settled) => {
       if (settled) resolvePendingNewTaskPromptLink(rootNavigationRef.getRootState());
     });
   }

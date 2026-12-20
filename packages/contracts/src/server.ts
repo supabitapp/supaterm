@@ -1447,6 +1447,7 @@ export type ServerConfigStreamHostPressureUpdatedEvent =
   typeof ServerConfigStreamHostPressureUpdatedEvent.Type;
 
 export const ServerConfigDiscoveryUpdatedPayload = Schema.Struct({
+  alwaysOn: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   availableEditors: Schema.optionalKey(ForwardCompatibleArray(EditorId)),
   shellRevealInFileManager: Schema.optionalKey(Schema.Boolean),
   shellRevealInFileManagerKind: Schema.optionalKey(FileManagerRevealKind),

@@ -2,8 +2,11 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -72,21 +75,30 @@ export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
     Effect.orElseSucceed(Option.none),
     Effect.forkScoped,
   );
-  let latest: UptimeHistory | undefined;
-  const sample = Effect.fn("alwaysOn.saveUptime")(
+  const latest = yield* SubscriptionRef.make<UptimeHistory | null>(null);
+  const pending = yield* Queue.sliding<UptimeHistory>(1);
+  const persist = Effect.fn("alwaysOn.saveUptime")(
     function* () {
-      const history = Option.getOrNull(yield* readHistory(secrets));
+      const history = yield* Queue.take(pending);
+      yield* secrets.set(UPTIME_HISTORY_SECRET, new TextEncoder().encode(encodeHistory(history)));
+    },
+    Effect.ignoreCause({ log: true }),
+  );
+  yield* forkParked(persist().pipe(Effect.forever));
+  const sample = Effect.fn("alwaysOn.sample")(
+    function* () {
+      const history =
+        (yield* SubscriptionRef.get(latest)) ?? Option.getOrNull(yield* readHistory(secrets));
       const next = recordUptime(history, yield* Clock.currentTimeMillis);
-      latest = next;
-      if (next === history) return;
-      yield* secrets.set(UPTIME_HISTORY_SECRET, new TextEncoder().encode(encodeHistory(next)));
+      yield* SubscriptionRef.set(latest, next);
+      if (next !== history) yield* Queue.offer(pending, next);
     },
     Effect.ignoreCause({ log: true }),
   );
   yield* forkParked(sample().pipe(Effect.repeat(Schedule.spaced(SLOT_MILLIS))));
-  return Effect.gen(function* () {
+  const current = Effect.gen(function* () {
     const history =
-      latest ??
+      (yield* SubscriptionRef.get(latest)) ??
       (yield* Fiber.join(initial).pipe(
         Effect.timeoutOption("1 second"),
         Effect.map(Option.flatten),
@@ -95,4 +107,12 @@ export const trackUptime = Effect.fn("alwaysOn.trackUptime")(function* () {
     if (history === undefined) return undefined;
     return classifyAlwaysOn(history, yield* Clock.currentTimeMillis);
   });
+  const changes = SubscriptionRef.changes(latest).pipe(
+    Stream.filter((history) => history !== null),
+    Stream.mapEffect((history) =>
+      Effect.map(Clock.currentTimeMillis, (now) => classifyAlwaysOn(history, now) ?? null),
+    ),
+    Stream.changes,
+  );
+  return { current, changes };
 });

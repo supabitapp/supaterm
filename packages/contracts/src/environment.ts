@@ -270,6 +270,15 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;
 
+export function withEnvironmentUptime(
+  environment: ExecutionEnvironmentDescriptor,
+  alwaysOn: boolean | null,
+): ExecutionEnvironmentDescriptor {
+  if ((environment.alwaysOn ?? null) === alwaysOn) return environment;
+  const { alwaysOn: _previous, ...rest } = environment;
+  return alwaysOn === null ? rest : { ...rest, alwaysOn };
+}
+
 export const RepositoryIdentityLocator = Schema.Struct({
   source: Schema.Literal("git-remote"),
   remoteName: GitRefName,

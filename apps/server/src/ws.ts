@@ -113,6 +113,7 @@ import {
   type ServerTunnelEndpoints,
   type RelayConnectionInfo,
   relayAdvertisementFrom,
+  withEnvironmentUptime,
   withRelayAdvertisement,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
@@ -400,6 +401,7 @@ export const withLateConfig = <E, R>(
   options?: {
     readonly discoveryDeltas?: boolean;
     readonly irohEndpoints?: Stream.Stream<ServerIrohEndpoints | null>;
+    readonly alwaysOnChanges?: Stream.Stream<boolean | null> | undefined;
   },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
@@ -448,6 +450,9 @@ export const withLateConfig = <E, R>(
   const lateTunnelEndpoints = tunnelEndpoints.pipe(
     Stream.map((endpoints) => ({ type: "tunnelEndpointsResolved" as const, endpoints })),
   );
+  const uptimeChanges = (options?.alwaysOnChanges ?? Stream.empty).pipe(
+    Stream.map((alwaysOn) => ({ type: "uptimeResolved" as const, alwaysOn })),
+  );
   const lateIrohEndpoints = (options?.irohEndpoints ?? Stream.empty).pipe(
     Stream.map((endpoints) => ({ type: "irohEndpointsResolved" as const, endpoints })),
   );
@@ -475,7 +480,7 @@ export const withLateConfig = <E, R>(
       : Stream.empty;
 
   return Stream.merge(
-    labelledUpdates,
+    Stream.merge(labelledUpdates, uptimeChanges),
     Stream.merge(
       lateEditorConfig,
       Stream.merge(
@@ -573,6 +578,19 @@ export const withLateConfig = <E, R>(
               environment: { ...current.environment, label: event.label },
             };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          case "uptimeResolved": {
+            const environment = withEnvironmentUptime(current.environment, event.alwaysOn);
+            if (environment === current.environment) return [current, []];
+            const next = { ...current, environment };
+            return [
+              next,
+              [
+                discoveryDeltas
+                  ? { version: 1, type: "discoveryUpdated", payload: { alwaysOn: event.alwaysOn } }
+                  : { version: 1, type: "snapshot", config: next },
+              ],
+            ];
           }
           case "relayAdvertisementUpdated":
             return [
@@ -2466,6 +2484,7 @@ export const layerServerConfigWsRpc = (connection: {
                 {
                   discoveryDeltas: input.discoveryDeltas === true,
                   irohEndpoints: relayAccess.irohEndpoints,
+                  alwaysOnChanges: serverEnvironment.alwaysOnChanges,
                 },
               );
               const knownConfigMatched =

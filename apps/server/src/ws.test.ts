@@ -194,6 +194,39 @@ it.effect("sends relay changes without a duplicate initial advertisement", () =>
   }),
 );
 
+it.effect("sends only changed uptime classifications and carries them into late snapshots", () =>
+  Effect.gen(function* () {
+    const changed = yield* Deferred.make<void>();
+    const events = yield* withLateConfig(
+      snapshotConfig({ environment: { ...relayEnvironment, alwaysOn: false } }),
+      Stream.empty,
+      {
+        resolveAvailableEditors: () => Deferred.await(changed).pipe(Effect.as(["file-manager"])),
+        resolveFileManagerRevealKind: () => Effect.undefined,
+      },
+      Stream.empty,
+      { resolveTargets: () => Effect.succeed([]) },
+      { resolve: () => Effect.succeed([]) },
+      Effect.succeed("Test"),
+      Effect.succeedNone,
+      { alwaysOnChanges: Stream.make(false, true, true, null) },
+    ).pipe(
+      Stream.tap((event) =>
+        event.type === "snapshot" && event.config.environment.alwaysOn === undefined
+          ? Deferred.succeed(changed, undefined)
+          : Effect.void,
+      ),
+      Stream.runCollect,
+    );
+    assert.deepEqual(
+      Array.from(events, (event) =>
+        event.type === "snapshot" ? event.config.environment.alwaysOn : event.type,
+      ),
+      [true, undefined, undefined],
+    );
+  }),
+);
+
 it.effect("resends the snapshot only when the tunnel or direct-path endpoints change", () =>
   Effect.gen(function* () {
     const endpoints = {
@@ -1549,6 +1582,7 @@ it.effect.each([
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
+          alwaysOnChanges: Stream.empty,
           getDescriptor: Effect.succeed({
             environmentId: EnvironmentId.make("config-test"),
             label: "Config test",
@@ -1843,6 +1877,7 @@ it.effect(
   "subscribeServerConfig with discoveryDeltas emits compact discoveryUpdated events instead of full snapshots",
   () =>
     Effect.gen(function* () {
+      const finishUptime = yield* Deferred.make<boolean>();
       const finishEditors = yield* Deferred.make<void>();
       const finishRemote = yield* Deferred.make<void>();
       const finishDirect = yield* Deferred.make<void>();
@@ -1881,6 +1916,7 @@ it.effect(
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
+          alwaysOnChanges: Stream.fromEffect(Deferred.await(finishUptime)),
           getDescriptor: Effect.succeed({
             environmentId: EnvironmentId.make("config-delta-test"),
             label: "Config delta test",
@@ -1939,6 +1975,15 @@ it.effect(
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
       const snapshotBytes = JSON.stringify(snapshot).length;
+      yield* acknowledge;
+
+      yield* Deferred.succeed(finishUptime, false);
+      const uptimeEvent = yield* Queue.take(responses);
+      assert.deepEqual(uptimeEvent, {
+        version: 1,
+        type: "discoveryUpdated",
+        payload: { alwaysOn: false },
+      });
       yield* acknowledge;
 
       yield* Deferred.succeed(finishRemote, undefined);
@@ -2205,6 +2250,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
       Layer.mock(ServerEnvironment.ServerEnvironment)({
+        alwaysOnChanges: Stream.empty,
         getDescriptor: Effect.succeed({
           environmentId: EnvironmentId.make("config-test"),
           label: "Config test",
@@ -2628,6 +2674,7 @@ it.effect(
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
+          alwaysOnChanges: Stream.empty,
           getDescriptor: Effect.succeed({
             environmentId: EnvironmentId.make("check-stamp-delta-test"),
             label: "Check stamp delta test",
@@ -4378,6 +4425,7 @@ const layerDigestConfigServices = (providers: ReadonlyArray<ServerProvider>) =>
     }),
     Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
     Layer.mock(ServerEnvironment.ServerEnvironment)({
+      alwaysOnChanges: Stream.empty,
       getDescriptor: Effect.succeed({
         environmentId: EnvironmentId.make("digest-mismatch-test"),
         label: "Digest Mismatch Test",
@@ -4626,6 +4674,7 @@ it.effect(
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
+          alwaysOnChanges: Stream.empty,
           getDescriptor: Effect.succeed({
             environmentId: EnvironmentId.make("compact-config-test"),
             label: "Compact Config Test",

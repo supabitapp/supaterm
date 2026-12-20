@@ -275,7 +275,7 @@ export function leftOutEnvironmentIds(
   const leftOut = new Set<EnvironmentId>();
   let hasAlternative = false;
   for (const { isEnabled, isExpectedOffline, environmentId, connectionState } of environments) {
-    if (!isEnabled) continue;
+    if (!isEnabled || connectionState === "error" || connectionState === "unsupported") continue;
     if (isExpectedOffline || offline.has(environmentId)) {
       leftOut.add(environmentId);
     } else if (

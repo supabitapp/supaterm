@@ -234,10 +234,13 @@ export function IssuesPage() {
   const capableEnvironments = environments.filter(
     (environment) => environment.serverConfig?.environment.capabilities.issues === true,
   );
+  const enabledEnvironments = capableEnvironments.filter(
+    (environment) => environment.entry.enabled,
+  );
   const environmentLabels = new Map(environments.map((e) => [e.environmentId, e.label] as const));
   const filterProjects = issueFilterProjects(
     projects.filter((project) =>
-      capableEnvironments.some((e) => e.environmentId === project.environmentId),
+      enabledEnvironments.some((e) => e.environmentId === project.environmentId),
     ),
     environmentLabels,
   );
@@ -260,7 +263,7 @@ export function IssuesPage() {
   const eligibleTargets = everyProjectHidden
     ? []
     : issueListTargets(
-        capableEnvironments.map((e) => e.environmentId),
+        enabledEnvironments.map((e) => e.environmentId),
         filterProjects,
         search.hideProjects,
         listInput,
@@ -660,8 +663,9 @@ export function IssuesPage() {
     />
   ) : noneAnswered && list.isPending ? (
     <PullRequestListGhost ariaLabel={gt`Loading issues`} />
-  ) : noneAnswered && list.error ? (
+  ) : groups.length === 0 && list.error ? (
     <PullRequestsUnavailableState
+      title={gt`Issues unavailable`}
       error={list.error}
       onRetry={list.retry}
       refreshing={list.isPending}
@@ -759,7 +763,7 @@ export function IssuesPage() {
                     selected={row === panelListEntry}
                     showScope={showScope}
                     showTracker={showTracker}
-                    {...(capableEnvironments.length > 1 && environmentLabels.has(row.environmentId)
+                    {...(enabledEnvironments.length > 1 && environmentLabels.has(row.environmentId)
                       ? { environmentLabel: environmentLabels.get(row.environmentId) }
                       : {})}
                     onSelect={selectEntry}

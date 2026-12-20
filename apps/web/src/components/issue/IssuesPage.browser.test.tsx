@@ -28,7 +28,10 @@ const state = vi.hoisted(() => ({
       (request: { input: IssueListInput }) => Promise<AsyncResult.AsyncResult<IssueListResult>>
     >(),
   registry: null as unknown as AtomRegistry.AtomRegistry,
-  detailReads: [] as Array<string>,
+  detailReads: [] as Array<EnvironmentId>,
+  listTargets: [] as Array<EnvironmentId>,
+  error: null as string | null,
+  retry: vi.fn(),
 }));
 const environmentId = EnvironmentId.make("local");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
@@ -45,6 +48,13 @@ vi.mock(import("~/state/environments"), async (original) => ({
       {
         environmentId: "local",
         label: "Local",
+        entry: { enabled: true },
+        serverConfig: { environment: { capabilities: { issues: true } } },
+      },
+      {
+        environmentId: "disabled",
+        label: "Disabled",
+        entry: { enabled: false },
         serverConfig: { environment: { capabilities: { issues: true } } },
       },
     ],
@@ -62,19 +72,22 @@ vi.mock(import("~/state/issues"), async (original) => {
     issueEnvironment: {
       ...actual.issueEnvironment,
       detail: ((target: Parameters<typeof actual.issueEnvironment.detail>[0]) => {
-        state.detailReads.push(JSON.stringify(target));
+        state.detailReads.push(target.environmentId);
         return actual.issueEnvironment.detail(target);
       }) as never,
     },
-    useIssueList: () => ({
-      answers: useAtomValue(answers),
-      readAnswers: () => state.registry.get(answers),
-      isPending: false,
-      error: null,
-      refresh: () => {},
-      reload: () => {},
-      retry: () => {},
-    }),
+    useIssueList: (targets) => {
+      state.listTargets = targets.map((target) => target.environmentId);
+      return {
+        answers: useAtomValue(answers),
+        readAnswers: () => state.registry.get(answers),
+        isPending: false,
+        error: state.error,
+        refresh: () => {},
+        reload: () => {},
+        retry: state.retry,
+      };
+    },
     useIssueFilterCandidates: () => ({
       labels: [
         { name: "bug", color: "d73a4a", description: null },
@@ -143,6 +156,9 @@ function setup(search: object = selectedIssue) {
   state.search = search;
   state.loadPage.mockReset();
   state.detailReads = [];
+  state.listTargets = [];
+  state.error = null;
+  state.retry.mockClear();
   const registry = AtomRegistry.make();
   state.registry = registry;
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
@@ -242,6 +258,30 @@ function issuePage(key: string, title: string, next: string): IssueListResult {
 }
 
 describe("IssuesPage selection", () => {
+  it("offers retry when one machine fails and the other has no trackers", async () => {
+    using setupState = setup({});
+    state.error = "Sign in to the other machine";
+    setupState.registry.set(answers, [
+      [environmentId, { viewers: {}, trackers: [], entries: [], errors: [], nextCursors: {} }],
+    ]);
+    await using screen = await render(
+      <RegistryContext value={setupState.registry}>
+        <IssuesPage />
+      </RegistryContext>,
+    );
+    await expect.element(screen.getByText(state.error)).toBeInTheDocument();
+    await screen.getByRole("button", { name: "Retry" }).click();
+    expect(state.retry).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an explicit issue open without listing a disabled machine", async () => {
+    using _setup = setup({ ...selectedIssue, selectedEnvironmentId: "disabled" });
+    await using screen = await render(<IssuesPage />, { router: "/issues" });
+    await expect.element(screen.getByText("Issue detail")).toBeInTheDocument();
+    expect(state.listTargets).toEqual(["local"]);
+    expect(state.detailReads).toContain("disabled");
+  });
+
   it("hides the issue panel when Back clears the selection and reopens it on Forward", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Selected issue", "next")]]);

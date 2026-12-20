@@ -65,6 +65,7 @@ export type EnvironmentShellStatus = "empty" | "cached" | "synchronizing" | "liv
 const SHELL_RESUME_MAX_SNAPSHOT_AGE_MS = 6 * 60 * 60 * 1000;
 
 export interface EnvironmentShellState {
+  readonly pullRequestLinksPending?: boolean;
   readonly snapshot: Option.Option<OrchestrationV2ShellSnapshot>;
   readonly status: EnvironmentShellStatus;
   readonly error: Option.Option<ShellSyncError>;
@@ -294,6 +295,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   const state = yield* SubscriptionRef.make<EnvironmentShellState>({
     ...EMPTY_SHELL_STATE,
     snapshot: cachedSnapshot,
+    pullRequestLinksPending: Option.isSome(cached) && cached.value.loadPullRequests !== undefined,
     status: shellStatusForSnapshot(cachedSnapshot),
   });
   const awaitingCompletion = yield* Ref.make(false);
@@ -598,6 +600,9 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         : next.commandHistory;
       next = {
         snapshot: Option.some(nextSnapshot),
+        pullRequestLinksPending: authoritative
+          ? (pendingLinkIds?.size ?? 0) > 0
+          : next.pullRequestLinksPending === true,
         status:
           fromHttp && disconnected ? "cached" : waiting || fromHttp ? "synchronizing" : "live",
         error: Option.none(),
@@ -738,9 +743,12 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
             }
             return { ...thread, pullRequests: links };
           });
-          if (!changed) return [Option.none(), current];
+          const settled = current.pullRequestLinksPending
+            ? { ...current, pullRequestLinksPending: false }
+            : current;
+          if (!changed) return [Option.none(), settled];
           const next = { ...snapshot, threads };
-          return [Option.some(next), { ...current, snapshot: Option.some(next) }];
+          return [Option.some(next), { ...settled, snapshot: Option.some(next) }];
         },
       );
 

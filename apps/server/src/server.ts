@@ -578,9 +578,10 @@ const layerServerEnvironment = Layer.effect(
     const alwaysOn = yield* trackUptime();
     return ServerEnvironment.ServerEnvironment.of({
       ...environment,
+      alwaysOnChanges: alwaysOn.changes,
       getDescriptor: Effect.gen(function* () {
         const [descriptor, advertised, availability] = yield* Effect.all(
-          [environment.getDescriptor, relay.advertisement, alwaysOn],
+          [environment.getDescriptor, relay.advertisement, alwaysOn.current],
           { concurrency: "unbounded" },
         );
         return {
