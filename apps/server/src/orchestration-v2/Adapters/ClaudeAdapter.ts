@@ -6605,9 +6605,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       const host = { platform: hostPlatform, home: hostHome, environment: hostEnvironment };
       if (!(yield* hasClaudeInChromeExtension(host))) return false;
       const configDir = instanceEnv("CLAUDE_CONFIG_DIR")?.trim();
-      const accountConfigPath = configDir
-        ? path.resolve(cwd ?? ".", configDir, ".claude.json")
-        : path.join(hostHome, ".claude.json");
+      const accountHome = instanceEnv(hostPlatform === "win32" ? "USERPROFILE" : "HOME");
+      const accountConfigPath = path.resolve(
+        cwd ?? ".",
+        configDir || accountHome || hostHome,
+        ".claude.json",
+      );
       return (yield* readClaudeInChromeDefaultEnabled(accountConfigPath)) !== false;
     },
     Effect.provideService(FileSystem.FileSystem, fileSystem),

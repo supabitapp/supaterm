@@ -9819,7 +9819,7 @@
   "75571b901ae8d7db": "After Claude or Codex replies, suggest what you might send next. Threads on other providers get no suggestions.",
   "080216bcb7953282": "Preview browser",
   "cc274ca68179cb42": "Agent browser access",
-  "f10b70ce3d236ea6": "Allow agents to use the in-app preview browser.",
+  "9abdf4a0f8768dc0": "Let agents use the preview browser. New Claude sessions can also access signed-in sites via Claude in Chrome.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Background compaction",
   "55c6bf61eb9b363f": "Compact idle Claude threads",

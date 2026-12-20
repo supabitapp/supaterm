@@ -1121,7 +1121,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
               );
               yield* h.startTurn("Open my dashboard.");
               const openedOpts = h.claude.latestOptions();
-              assert.notProperty(openedOpts?.extraArgs ?? {}, "chrome");
               return { env: openedOpts?.env, extraArgs: openedOpts?.extraArgs ?? {} };
             }),
           );
@@ -1134,12 +1133,17 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
           ),
           { recursive: true },
         );
-        assert.deepStrictEqual((yield* opened()).env, {
+        const automatic = yield* opened();
+        assert.notProperty(automatic.extraArgs, "chrome");
+        assert.deepStrictEqual(automatic.env, {
           PATH: "/usr/bin",
           CLAUDE_CODE_ENABLE_CFC: "1",
         });
         assert.deepStrictEqual(sharedEnv, { PATH: "/usr/bin" });
         assert.isUndefined((yield* opened({ browserAccess: false })).env?.CLAUDE_CODE_ENABLE_CFC);
+        const manual = yield* opened({ launchArgs: "--chrome", browserAccess: false });
+        assert.isNull(manual.extraArgs.chrome);
+        assert.isUndefined(manual.env?.CLAUDE_CODE_ENABLE_CFC);
         const optedOut = yield* opened({ launchArgs: "--no-chrome" });
         assert.isUndefined(optedOut.env?.CLAUDE_CODE_ENABLE_CFC);
         assert.isNull(optedOut.extraArgs["no-chrome"]);
@@ -1148,6 +1152,18 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
             ?.CLAUDE_CODE_ENABLE_CFC,
           "0",
         );
+        const account = { environment: { CLAUDE_CONFIG_DIR: "work" } };
+        yield* fileSystem.makeDirectory(path.join(cwd, "work"));
+        const accountFile = path.join(cwd, "work", ".claude.json");
+        yield* fileSystem.writeFileString(accountFile, "{");
+        assert.isUndefined((yield* opened(account)).env?.CLAUDE_CODE_ENABLE_CFC);
+        yield* fileSystem.writeFileString(accountFile, '{"claudeInChromeDefaultEnabled":"false"}');
+        assert.isUndefined((yield* opened(account)).env?.CLAUDE_CODE_ENABLE_CFC);
+        yield* fileSystem.writeFileString(accountFile, '{"claudeInChromeDefaultEnabled":false}');
+        assert.isUndefined((yield* opened(account)).env?.CLAUDE_CODE_ENABLE_CFC);
+        const customHome = { environment: { HOME: path.join(cwd, "work") } };
+        assert.isUndefined((yield* opened(customHome)).env?.CLAUDE_CODE_ENABLE_CFC);
+        assert.strictEqual((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC, "1");
         yield* fileSystem.writeFileString(
           path.join(home, ".claude.json"),
           '{"claudeInChromeDefaultEnabled":false}',

@@ -88,9 +88,10 @@ export const hasClaudeInChromeExtension = Effect.fn("hasClaudeInChromeExtension"
   const installed = yield* Effect.forEach(
     profiles.flat(),
     (profile) =>
-      fileSystem
-        .exists(path.join(profile, "Extensions", CLAUDE_IN_CHROME_EXTENSION_ID))
-        .pipe(Effect.orElseSucceed(() => false)),
+      fileSystem.stat(path.join(profile, "Extensions", CLAUDE_IN_CHROME_EXTENSION_ID)).pipe(
+        Effect.map((entry) => entry.type === "Directory"),
+        Effect.orElseSucceed(() => false),
+      ),
     { concurrency: "unbounded" },
   );
   return installed.includes(true);
@@ -98,7 +99,7 @@ export const hasClaudeInChromeExtension = Effect.fn("hasClaudeInChromeExtension"
 
 const decodeChromeDefault = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
-    Schema.Struct({ claudeInChromeDefaultEnabled: Schema.optional(Schema.Unknown) }),
+    Schema.Struct({ claudeInChromeDefaultEnabled: Schema.optional(Schema.Boolean) }),
   ),
 );
 
@@ -107,11 +108,7 @@ export const readClaudeInChromeDefaultEnabled = Effect.fn("readClaudeInChromeDef
     const fileSystem = yield* FileSystem.FileSystem;
     return yield* fileSystem.readFileString(accountConfigPath).pipe(
       Effect.flatMap(decodeChromeDefault),
-      Effect.map(({ claudeInChromeDefaultEnabled }) =>
-        typeof claudeInChromeDefaultEnabled === "boolean"
-          ? claudeInChromeDefaultEnabled
-          : undefined,
-      ),
+      Effect.map(({ claudeInChromeDefaultEnabled }) => claudeInChromeDefaultEnabled),
       Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
       Effect.orElseSucceed(() => false),
     );

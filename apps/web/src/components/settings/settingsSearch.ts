@@ -1190,7 +1190,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Agent browser access"),
     to: "/settings/browser",
     scope: "project-defaults",
-    searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
+    searchTerms: [
+      msg("allow disable enable open drive preview tools sessions project override"),
+      "Claude in Chrome extension",
+    ],
   },
   {
     id: "device-hosts",
