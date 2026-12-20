@@ -10,6 +10,10 @@ Supaterm keeps values marked **Secret** in its secret store. New agent sessions 
 Supaterm leaves the original files untouched. You can turn off an agent's own server for
 Supaterm sessions and turn it back on in Tools.
 
+When an agent needs you to sign in, look under **Needs attention** in Tools or at the end of the
+conversation on mobile. If the agent session has ended, send a message in that thread to start
+a new session and get a fresh sign-in prompt.
+
 You can also edit `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json`
 by default). Supaterm reads the file as soon as it's saved.
 

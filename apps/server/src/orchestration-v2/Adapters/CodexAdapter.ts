@@ -2429,16 +2429,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   // The elicitation handler shows Supaterm's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
-  const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
-    mcpSessions
-      .read(threadId)
-      .pipe(
-        Effect.flatMap((session) =>
-          session?.gatewaySignInRequired === undefined
-            ? Effect.succeed(false)
-            : session.gatewaySignInRequired(server),
-        ),
-      );
   const readMcpSession = (threadId: ThreadId | null) =>
     threadId === null ? Effect.undefined : mcpSessions.read(threadId);
   const { clientFactory, digest, fileSystem, idAllocator, serverConfig } = adapterOptions;
@@ -2690,7 +2680,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         );
         const activeTurns = yield* Ref.make(new Map<string, ActiveCodexTurnContext>());
         // Codex reports MCP startup on thread start, usually before the turn context exists.
-        const pendingMcpStartup = new Map<string, Map<string, boolean | null>>();
+        type StartupStatus = "ready" | "failed" | "needs-auth";
+        const pendingMcpStartup = new Map<string, Map<string, StartupStatus>>();
         // By server name: the shared app-server signs a server in for every thread at once.
         const mcpSignIns = new Map<string, CodexMcpSignIn>();
         const turnTokenUsageByThread = new Map<string, CodexTurnTokenUsageState>();
@@ -3080,19 +3071,19 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           const threadId = root?.appThreadId ?? appThreadByNativeThread.get(nativeThreadId);
           if (threadId === undefined) return;
           pendingMcpStartup.delete(nativeThreadId);
-          for (const [name, needsAuth] of failures) {
-            if (needsAuth === null) {
+          for (const [name, status] of failures) {
+            if (status === "ready") {
               yield* mcpSessions.reportStartup(threadId, adapterOptions.instanceId, name, null);
               continue;
             }
-            const signIn = needsAuth || (yield* gatewaySignInRequired(threadId, name));
             const providerThreadId =
               root?.id ??
               idAllocator.derive.providerThread({ driver: CODEX_PROVIDER, nativeThreadId });
             yield* mcpSessions.reportStartup(threadId, adapterOptions.instanceId, name, {
               // Codex splits config override keys on every dot.
               canDisable: !name.includes("."),
-              ...(signIn ? { signIn: { threadId, providerThreadId } } : {}),
+              providerThreadId,
+              needsAuth: status === "needs-auth",
             });
           }
         });
@@ -5852,7 +5843,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             yield* reportStartupPhase();
             if (CODEX_SUPATERM_MCP_SERVERS.has(payload.name)) return;
             const pending =
-              pendingMcpStartup.get(payload.threadId) ?? new Map<string, boolean | null>();
+              pendingMcpStartup.get(payload.threadId) ?? new Map<string, StartupStatus>();
             if (payload.status !== "failed" && payload.status !== "ready") {
               pending.delete(payload.name);
               if (!pending.size) pendingMcpStartup.delete(payload.threadId);
@@ -5860,7 +5851,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             }
             pending.set(
               payload.name,
-              payload.status === "failed" ? codexMcpStartupNeedsSignIn(payload) : null,
+              payload.status === "ready"
+                ? "ready"
+                : codexMcpStartupNeedsSignIn(payload)
+                  ? "needs-auth"
+                  : "failed",
             );
             pendingMcpStartup.set(payload.threadId, pending);
             yield* reportMcpStartup(payload.threadId);

@@ -4,6 +4,7 @@ import type {
   McpStartupFailure,
   ProviderApprovalPushHooks,
   ProviderInstanceId,
+  ProviderThreadId,
   ThreadId,
 } from "@supaterm/contracts";
 import type { HtmlRenderReference } from "@supaterm/shared/htmlRender";
@@ -88,7 +89,11 @@ export class McpProviderSessions extends Context.Service<
       threadId: ThreadId,
       instanceId: ProviderInstanceId,
       name: string,
-      failure: Pick<McpStartupFailure, "canDisable" | "signIn"> | null,
+      failure: {
+        readonly canDisable: boolean;
+        readonly providerThreadId?: ProviderThreadId;
+        readonly needsAuth?: boolean;
+      } | null,
     ) => Effect.Effect<void>;
     readonly clearStartupFailures: (
       matches: (failure: StartupFailure) => boolean,
@@ -328,6 +333,17 @@ const make = Effect.gen(function* () {
       function* (threadId, instanceId, name, status) {
         if (status === null && (yield* SubscriptionRef.get(failures)).length === 0) return;
         const session = (yield* Ref.get(store)).sessions.get(threadId);
+        const signIn =
+          status?.providerThreadId !== undefined &&
+          (status.needsAuth ||
+            (session?.gatewaySignInRequired && (yield* session.gatewaySignInRequired(name))))
+            ? { threadId, providerThreadId: status.providerThreadId }
+            : undefined;
+        if (
+          session?.providerSessionId !==
+          (yield* Ref.get(store)).sessions.get(threadId)?.providerSessionId
+        )
+          return;
         const supplied = session?.tools?.servers.some((server) => server.name === name);
         const definedBy = !supplied
           ? "agent"
@@ -345,7 +361,14 @@ const make = Effect.gen(function* () {
           );
           if (status === null)
             return index < 0 ? Option.none() : Option.some(current.toSpliced(index, 1));
-          const failure: StartupFailure = { instanceId, name, definedBy, projectId, ...status };
+          const failure: StartupFailure = {
+            instanceId,
+            name,
+            definedBy,
+            projectId,
+            canDisable: status.canDisable,
+            ...(signIn ? { signIn } : {}),
+          };
           if (index < 0) return Option.some([...current, failure]);
           const previous = current[index]!;
           return previous.canDisable === failure.canDisable &&

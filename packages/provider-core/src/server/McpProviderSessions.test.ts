@@ -27,6 +27,7 @@ it.effect("a healthy server cannot clear a different project’s same-named MCP 
         authorizationHeader: "Bearer token",
         browserToolsAvailable: false,
         mcpProject: { id: ProjectId.make(`project-${threadId}`), servers: new Set([name]) },
+        gatewaySignInRequired: (server) => Effect.succeed(server === name),
         tools: {
           servers: [{ name, transport: { type: "stdio", command: "docs", args: [], env: [] } }],
           disabledSkills: [],
@@ -44,10 +45,13 @@ it.effect("a healthy server cannot clear a different project’s same-named MCP 
     assert.deepEqual(yield* sessions.startupFailures, []);
     yield* sessions.reportStartup(a, instance, name, {
       canDisable: true,
-      signIn: { threadId: a, providerThreadId: ProviderThreadId.make("active") },
+      providerThreadId: ProviderThreadId.make("active"),
     });
     yield* sessions.clear(b);
-    assert.strictEqual((yield* sessions.startupFailures).length, 1);
+    assert.deepEqual(
+      (yield* sessions.startupFailures).map((entry) => entry.signIn?.threadId),
+      [a],
+    );
     yield* sessions.clear(a);
     assert.deepEqual(yield* sessions.startupFailures, []);
   }).pipe(Effect.provide(McpProviderSessions.layer)),
