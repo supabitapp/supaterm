@@ -1,10 +1,9 @@
 ---
 import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
 import FloatingB from "../components/FloatingB.astro";
-import { getImage, Image } from "astro:assets";
+import { Image } from "astro:assets";
 // The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
 import appIcon from "../assets/app-icon.webp";
-import socialCard from "../assets/social-card.webp";
 import alloLatinUrl from "../assets/fonts/allo-latin.woff2?url";
 import "../styles/fonts.css";
 import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL, PREVIOUS_ICON_DESIGNER_URL } from "../lib/site";
@@ -16,24 +15,16 @@ interface Props {
   colors?: Record<`--${string}`, string>;
 }
 
+const socialImageAlt = "Supaterm. Run your coding agents from any device.";
+
 const {
   title = "Supaterm",
-  description = "Supaterm. Your Lumon Terminal Pro for coding agents.",
+  description = socialImageAlt,
   pageClass,
   colors,
 } = Astro.props;
 
-// Link unfurlers require a 1200x630 JPG/PNG at an absolute URL.
-const socialImage = await getImage({
-  src: socialCard,
-  width: 1200,
-  height: 630,
-  format: "jpg",
-  quality: 90,
-});
-const socialImageUrl = new URL(socialImage.src, Astro.site);
-const socialImageAlt =
-  "Supaterm: your Lumon Terminal Pro for coding agents. Lumon Terminal Pro is the fictional computer from Severance; Supaterm is not affiliated with or endorsed by Apple.";
+const socialImageUrl = new URL("/og.jpg", Astro.site);
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 

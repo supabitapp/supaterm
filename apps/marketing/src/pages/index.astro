@@ -47,15 +47,14 @@ const colors = {
     <div class="container hero-inner">
       <div class="hero-mark"><FloatingB state="thinking" intro dock /></div>
       <h1 class="hero-title display">
-        <span data-rise>Your Lumon</span>{" "}
-        <span class="hero-product" data-rise style="--d:90ms">Terminal Pro<sup class="hero-title-mark" aria-hidden="true">*</sup></span><br />
-        <span data-rise style="--d:180ms">for coding agents.</span>
+        <span data-rise>Run your</span>{" "}
+        <span class="hero-agents" data-rise style="--d:90ms">coding agents</span><br />
+        <span data-rise style="--d:180ms">from any device.</span>
       </h1>
 
       <div class="hero-sub" data-rise style="--d:300ms">
         <p>
-          Orchestrate Claude Code, Codex, Antigravity, OpenCode, Cursor, Grok, and Muse Code from any device.
-          Bring your own subscription.
+          Use Claude&nbsp;Code, Codex, Antigravity, OpenCode, Cursor, Grok, and Muse&nbsp;Code with your existing subscriptions.
         </p>
         <div class="hero-providers" aria-hidden="true">
           <img src="/harnesses/claude-ai-icon.svg" alt="" />
@@ -123,10 +122,6 @@ const colors = {
           </picture>
         </figure>
       </div>
-
-      <p class="hero-note">
-        *Lumon Terminal Pro is the fictional computer from Severance. Supaterm is not affiliated with or endorsed by Apple.
-      </p>
     </div>
   </section>
 
@@ -291,17 +286,10 @@ const colors = {
   /* Inline boxes ignore transforms, so each rising line needs its own block. */
   .hero-title span { display: inline-block; }
 
-  .hero-product { color: var(--accent); }
-
-  .hero-title-mark {
-    position: absolute;
-    font-size: 0.45em;
-    line-height: 1;
-    margin-left: 0.06em;
-    color: var(--warn);
-  }
+  .hero-agents { color: var(--accent); }
 
   .hero-sub {
+    text-wrap: balance;
     display: grid;
     gap: 22px;
     color: var(--fg-muted);
@@ -446,15 +434,6 @@ const colors = {
   .hero-screenshot-frame img {
     width: 100%;
     height: auto;
-  }
-
-  .hero-note {
-    max-width: 640px;
-    margin: 40px auto 0;
-    color: var(--fg-muted);
-    font-size: 12px;
-    line-height: 1.6;
-    text-wrap: balance;
   }
 
   /* ── Relay ────────────────────────────────────────────── */

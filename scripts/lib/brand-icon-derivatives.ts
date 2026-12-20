@@ -53,9 +53,7 @@ export const generateBrandIconDerivatives = Effect.fn("generateBrandIconDerivati
       }),
     );
   }
-  // The link preview card: its template with Latest's macOS icon where the tile sits, the icon's
-  // 824px body on the template's 178px tile.
-  const socialCard = "apps/marketing/src/assets/social-card.webp";
+  const socialCard = "apps/marketing/public/og.jpg";
   generated.set(
     socialCard,
     yield* Effect.tryPromise({
@@ -64,13 +62,13 @@ export const generateBrandIconDerivatives = Effect.fn("generateBrandIconDerivati
           .composite([
             {
               input: await sharp(required(BRAND_ASSET_PATHS.productionMacIconPng))
-                .resize(221, 221)
+                .resize(111, 111)
                 .toBuffer(),
-              left: 829,
-              top: 104,
+              left: 427,
+              top: 52,
             },
           ])
-          .webp({ quality: 90 })
+          .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
           .toBuffer(),
       catch: (cause) => new IconDerivativeError({ path: socialCard, cause }),
     }),
