@@ -8,6 +8,18 @@ name: Release desktop build
 # for its platform beside it.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release-desktop.yml
+      - .cargo/config.toml
+      - native/iroh/Cargo.lock
+      - native/iroh/Cargo.toml
+      - native/iroh/src/**
+      - native/resource-monitor/Cargo.lock
+      - native/resource-monitor/Cargo.toml
+      - native/resource-monitor/build.rs
+      - native/resource-monitor/src/**
   workflow_call:
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN:
@@ -102,8 +114,13 @@ permissions:
   actions: read
   contents: read
 
+concurrency:
+  group: desktop-${{ inputs.rust_target && format('{0}-{1}', github.run_id, inputs.rust_target) || 'warm-macos-helpers' }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: inputs.platform
     name: Build ${{ inputs.label }}
     environment: release
     runs-on: ${{ inputs.runner }}
@@ -152,7 +169,7 @@ jobs:
           cache: false
       - &select_xcode
         name: Select Xcode 27.1
-        if: inputs.platform == 'mac'
+        if: env.INPUTS_PLATFORM == 'mac'
         shell: bash
         env:
           DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
@@ -179,10 +196,10 @@ jobs:
       - &cache_resource_monitor
         name: Cache resource monitor
         id: resource_monitor_cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: native/resource-monitor/target/${{ inputs.rust_target }}/release/supaterm-resource-monitor${{ inputs.platform == 'win' && '.exe' || '' }}
-          key: resource-monitor-${{ inputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &resource_monitor_inputs
+          path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
+          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
 
       # The key covers this workflow because it pins the toolchain that builds
       # the helper. A stable release runs this workflow from the default branch
@@ -191,10 +208,10 @@ jobs:
       - &cache_transport_helper
         name: Cache transport helper
         id: transport_helper_cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: native/iroh/target/${{ inputs.rust_target }}/release/supaterm-iroh${{ inputs.platform == 'win' && '.exe' || '' }}
-          key: transport-helper-${{ inputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &transport_helper_inputs
+          path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
+          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
 
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
@@ -218,8 +235,8 @@ jobs:
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: stable
-          targets: ${{ inputs.rust_target }}
-          components: ${{ inputs.platform == 'win' && 'llvm-tools' || '' }}
+          targets: ${{ env.INPUTS_RUST_TARGET }}
+          components: ${{ env.INPUTS_PLATFORM == 'win' && 'llvm-tools' || '' }}
 
       - &align_versions
         name: Align package versions to release version
@@ -255,9 +272,10 @@ jobs:
 
       - &build_resource_monitor
         name: Build resource monitor
+        id: build_monitor
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
         shell: bash
-        run: cargo ${{ inputs.platform == 'win' && 'xwin build' || 'build' }} --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${INPUTS_RUST_TARGET}"
+        run: cargo ${{ env.INPUTS_PLATFORM == 'win' && 'xwin build' || 'build' }} --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${INPUTS_RUST_TARGET}"
 
       # The transport helper is the first Windows helper with C sources, which
       # cargo-xwin compiles with the runner's clang.
@@ -295,6 +313,7 @@ jobs:
 
       - &build_transport_helper
         name: Build transport helper
+        id: build_transport
         if: hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
@@ -307,6 +326,18 @@ jobs:
             fi
           fi
           cargo "${build[@]}" --locked --release --manifest-path native/iroh/Cargo.toml --bin supaterm-iroh --target "${INPUTS_RUST_TARGET}"
+
+      - &save_resource_monitor
+        name: Save resource monitor
+        if: ${{ !inputs.untrusted_bundle && steps.build_monitor.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *resource_monitor_inputs
+
+      - &save_transport_helper
+        name: Save transport helper
+        if: ${{ !inputs.untrusted_bundle && steps.build_transport.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *transport_helper_inputs
 
       # Off Windows, scripts/lib/windows-jsign.ts signs through jsign instead of
       # the TrustedSigning PowerShell module.
@@ -969,3 +1000,28 @@ jobs:
           }
           console.log(`Resource monitor sampled ${sample.scannedProcessCount} processes.`);
           EOF
+
+  warm_macos_helpers:
+    name: Cache macOS preview helpers
+    if: >-
+      github.repository == 'supabitapp/supaterm' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' && !inputs.platform
+    runs-on: depot-macos-27
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      INPUTS_PLATFORM: mac
+      INPUTS_RUST_TARGET: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *select_xcode
+      - *cache_resource_monitor
+      - *cache_transport_helper
+      - *setup_rust
+      - *build_resource_monitor
+      - *build_transport_helper
+      - *save_resource_monitor
+      - *save_transport_helper

@@ -191,6 +191,8 @@ export function affectedChecks(
   const jobs = {
     test: full || tested.length > 0,
     test_packages: full ? "" : tested.join(" "),
+    test_desktop: full || tested.includes("@supaterm/desktop"),
+    test_client_runtime: full || tested.includes("@supaterm/client-runtime"),
     test_server: full || affected.includes("supaterm"),
     test_web: full || affected.includes("@supaterm/web"),
     test_mobile: full || affected.includes("@supaterm/mobile"),
