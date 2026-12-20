@@ -272,19 +272,21 @@ export function leftOutEnvironmentIds(
   environments: ReadonlyArray<EnvironmentConnectionSummary>,
   offline: ReadonlySet<EnvironmentId> = NO_ENVIRONMENT_IDS,
 ): ReadonlySet<EnvironmentId> {
-  const active = environments.filter((environment) => environment.isEnabled);
-  const skip = (environment: EnvironmentConnectionSummary) =>
-    environment.isExpectedOffline || offline.has(environment.environmentId);
-  const hasAlternative = active.some(
-    (environment) =>
-      !skip(environment) &&
-      (environment.connectionState === "connected" ||
-        environment.connectionState === "connecting" ||
-        environment.connectionState === "reconnecting"),
-  );
-  return hasAlternative
-    ? new Set(active.filter(skip).map((environment) => environment.environmentId))
-    : NO_ENVIRONMENT_IDS;
+  const leftOut = new Set<EnvironmentId>();
+  let hasAlternative = false;
+  for (const { isEnabled, isExpectedOffline, environmentId, connectionState } of environments) {
+    if (!isEnabled) continue;
+    if (isExpectedOffline || offline.has(environmentId)) {
+      leftOut.add(environmentId);
+    } else if (
+      connectionState === "connected" ||
+      connectionState === "connecting" ||
+      connectionState === "reconnecting"
+    ) {
+      hasAlternative = true;
+    }
+  }
+  return hasAlternative && leftOut.size > 0 ? leftOut : NO_ENVIRONMENT_IDS;
 }
 
 export function projectEnvironmentConnectionSummary(
