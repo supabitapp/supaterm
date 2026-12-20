@@ -2,17 +2,22 @@
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 
+@interface SupatermMissionControlView : NSView
+@property(nonatomic, strong) CALayer *pulse;
+@end
+
 static NSImage *artwork;
 static NSString *pulsePath;
-static CAKeyframeAnimation *pulseAnimation;
-static NSMapTable<NSWindow *, NSView *> *windows;
+static NSArray *pulseFrames;
+static CFTimeInterval pulseDuration;
+static NSMapTable<NSWindow *, SupatermMissionControlView *> *windows;
 static NSTimer *timer;
 static const NSUInteger samplesPerSecond = 30;
 static const CGFloat minimumScale = 1.04;
 static int connection;
 static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
 
-static CAKeyframeAnimation *loadPulse(NSString *path) {
+static NSArray *loadPulse(NSString *path) {
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (!data) return nil;
     NSDictionary *pulse = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
@@ -41,18 +46,9 @@ static CAKeyframeAnimation *loadPulse(NSString *path) {
         [frames addObject:CFBridgingRelease(CGBitmapContextCreateImage(ctx))];
     }
     CGContextRelease(ctx);
-    if (!frames.count) return nil;
-    CAKeyframeAnimation *animation = [CAKeyframeAnimation animationWithKeyPath:@"contents"];
-    animation.values = frames;
-    animation.calculationMode = kCAAnimationDiscrete;
-    animation.duration = [pulse[@"seconds"] doubleValue];
-    animation.repeatCount = HUGE_VALF;
-    return animation;
+    pulseDuration = [pulse[@"seconds"] doubleValue];
+    return frames.count && pulseDuration > 0 ? frames : nil;
 }
-
-@interface SupatermMissionControlView : NSView
-@property(nonatomic, strong) CALayer *pulse;
-@end
 
 @implementation SupatermMissionControlView
 - (NSView *)hitTest:(NSPoint)point {
@@ -64,12 +60,12 @@ static CAKeyframeAnimation *loadPulse(NSString *path) {
     [self.pulse removeFromSuperlayer];
     self.pulse = nil;
     if (!self.window || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
-    if (!pulseAnimation) pulseAnimation = loadPulse(pulsePath);
-    if (!pulseAnimation) return;
+    if (!pulseFrames) pulseFrames = loadPulse(pulsePath);
+    if (!pulseFrames) return;
     self.pulse = [CALayer layer];
-    self.pulse.contents = pulseAnimation.values.firstObject;
+    self.pulse.actions = @{@"contents": NSNull.null};
+    self.pulse.contents = pulseFrames.firstObject;
     [self.layer addSublayer:self.pulse];
-    [self.pulse addAnimation:pulseAnimation forKey:@"sparkle"];
     self.needsLayout = YES;
 }
 
@@ -124,8 +120,13 @@ static BOOL overviewVisible(void) {
 
 static BOOL updateOverlays(BOOL active) {
     BOOL anyShown = NO;
+    id frame = nil;
+    if (active && pulseFrames.count) {
+        NSUInteger index = (NSUInteger)(CACurrentMediaTime() * pulseFrames.count / pulseDuration);
+        frame = pulseFrames[index % pulseFrames.count];
+    }
     for (NSWindow *window in windows) {
-        NSView *overlay = [windows objectForKey:window];
+        SupatermMissionControlView *overlay = [windows objectForKey:window];
         CGAffineTransform transform;
         BOOL shown = active && window.isVisible && !window.isMiniaturized &&
             windowTransform(connection, (CGWindowID)window.windowNumber, &transform) == kCGErrorSuccess &&
@@ -137,6 +138,8 @@ static BOOL updateOverlays(BOOL active) {
             [window.contentView addSubview:overlay positioned:NSWindowAbove relativeTo:nil];
         } else if (!shown && overlay.superview) {
             [overlay removeFromSuperview];
+        } else if (shown && overlay.pulse && frame && overlay.pulse.contents != frame) {
+            overlay.pulse.contents = frame;
         }
     }
     return anyShown;
@@ -154,7 +157,7 @@ static void spaceChanged(__unused unsigned type, __unused void *data,
             if (!active || idleTicks >= samplesPerSecond) {
                 [tick invalidate];
                 timer = nil;
-                pulseAnimation = nil;
+                pulseFrames = nil;
             }
         }];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
@@ -185,7 +188,7 @@ void SupatermObserveMissionControl(int windowNumber, const char *imagePath) {
         windows = [NSMapTable weakToStrongObjectsMapTable];
     });
     if (!windows) return;
-    NSView *overlay = [[SupatermMissionControlView alloc] init];
+    SupatermMissionControlView *overlay = [[SupatermMissionControlView alloc] init];
     overlay.wantsLayer = YES;
     overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [windows setObject:overlay forKey:window];
