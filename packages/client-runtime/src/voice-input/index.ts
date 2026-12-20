@@ -25,10 +25,6 @@ export {
   getCloudSpeechModels,
   requireCloudSpeechKey,
   setCloudSpeechKey,
-  startOpenRouterSignIn,
-  finishOpenRouterSignIn,
-  waitForOpenRouterSignIn,
-  isOpenRouterSignInError,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
   getEnvironmentSpeechStreamUrl,
@@ -64,3 +60,4 @@ export {
   type VoiceTranscriptionErrorCode,
   type VoiceTranscriptionOptions,
 } from "./transcription.ts";
+export { createOpenRouterSignIn, type OpenRouterSignInPhase } from "./openRouterSignIn.ts";
