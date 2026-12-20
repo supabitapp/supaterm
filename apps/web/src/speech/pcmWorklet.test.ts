@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 
-it("meters microphone-only capture like transcription without emitting PCM", async () => {
+it("delivers the opening audio early while keeping metering independent of PCM delivery", async () => {
   using globals = new DisposableStack();
   const setGlobal = (name: string, value: unknown) => {
     const original = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -39,7 +39,9 @@ it("meters microphone-only capture like transcription without emitting PCM", asy
       .map(([data]) => data)
       .filter((data) => typeof data === "number");
 
-  feed(new Float32Array(2_399).fill(0.1));
+  feed(new Float32Array(768).fill(0.1));
+  expect(transcription.port.postMessage.mock.calls[0]?.[0]).toHaveLength(256);
+  feed(new Float32Array(2_399 - 768).fill(0.1));
   expect(levels(microphone)).toHaveLength(0);
   feed(new Float32Array(1).fill(0.1));
   expect(levels(microphone)).toHaveLength(1);
@@ -53,9 +55,12 @@ it("meters microphone-only capture like transcription without emitting PCM", asy
   expect(measured[0]).toBeLessThan(0.4);
   expect(measured.at(-1)).toBeGreaterThan(0);
   expect(measured.at(-1)).toBeLessThan(measured.at(-2)!);
-  expect(
-    transcription.port.postMessage.mock.calls.some(([data]) => data instanceof Float32Array),
-  ).toBe(true);
+  transcription.port.onmessage?.({ data: "stop" });
+  const chunks = transcription.port.postMessage.mock.calls.flatMap(([data]) =>
+    data instanceof Float32Array ? [data.length] : [],
+  );
+  expect(chunks.slice(0, 3)).toEqual([256, 256, 1_600]);
+  expect(chunks.reduce((total, size) => total + size, 0)).toBeGreaterThanOrEqual(17_600);
   expect(microphone.port.postMessage.mock.calls.every(([data]) => typeof data === "number")).toBe(
     true,
   );

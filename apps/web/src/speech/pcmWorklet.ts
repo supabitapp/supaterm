@@ -9,6 +9,8 @@ declare function registerProcessor(name: string, processor: typeof AudioWorkletP
 class PcmCaptureProcessor extends AudioWorkletProcessor {
   private readonly resampler = new PcmResampler(sampleRate);
   private readonly chunk = new Float32Array(1_600);
+  private chunkSize = 256;
+  private publishedChunks = 0;
   private monoScratch = new Float32Array(128);
   private length = 0;
   private recording = false;
@@ -45,17 +47,18 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     const pcm = this.chunk.slice(0, this.length);
     this.port.postMessage(pcm, [pcm.buffer]);
     this.length = 0;
+    if (++this.publishedChunks === 2) this.chunkSize = this.chunk.length;
   }
 
   private append(pcm: Float32Array, count: number) {
     let offset = 0;
     while (offset < count) {
-      const space = this.chunk.length - this.length;
+      const space = this.chunkSize - this.length;
       const take = Math.min(space, count - offset);
       this.chunk.set(pcm.subarray(offset, offset + take), this.length);
       this.length += take;
       offset += take;
-      if (this.length === this.chunk.length) this.publish();
+      if (this.length === this.chunkSize) this.publish();
     }
   }
 
