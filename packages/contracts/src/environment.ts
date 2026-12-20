@@ -265,6 +265,7 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   relayUrl: Schema.optionalKey(Schema.String),
   /** The relays this host answers the new transport on. Absent when it does not. */
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
+  alwaysOn: Schema.optionalKey(Schema.Boolean),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;

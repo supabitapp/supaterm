@@ -1,7 +1,10 @@
 import type { EnvironmentPresentation, NetworkStatus } from "@supaterm/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@supaterm/client-runtime/state/connections";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { createEnvironmentSummaryAtoms } from "@supaterm/client-runtime/state/presentation";
+import {
+  createEnvironmentSummaryAtoms,
+  leftOutEnvironmentIds,
+} from "@supaterm/client-runtime/state/presentation";
 import { Atom } from "effect/reactivity";
 
 import { projectWorkspaceConnectionState } from "./workspaceModel";
@@ -22,5 +25,8 @@ export function createWorkspaceConnectionAtoms(input: {
       environments: get(environmentsAtom),
     }),
   ).pipe(Atom.withLabel("mobile:workspace-connection-state"));
-  return { environmentsAtom, stateAtom, isReadyAtom };
+  const leftOutEnvironmentIdsAtom = Atom.make((get) =>
+    leftOutEnvironmentIds(get(environmentsAtom)),
+  );
+  return { environmentsAtom, stateAtom, isReadyAtom, leftOutEnvironmentIdsAtom };
 }

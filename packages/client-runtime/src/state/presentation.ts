@@ -263,6 +263,28 @@ export interface EnvironmentConnectionSummary {
   /** `connectionError` as marked text; display sites resolve it with `resolveMarkedText`. */
   readonly i18nConnectionError?: MarkedText;
   readonly connectionErrorTraceId: string | null;
+  readonly isExpectedOffline?: boolean;
+}
+
+const NO_ENVIRONMENT_IDS: ReadonlySet<EnvironmentId> = new Set();
+
+export function leftOutEnvironmentIds(
+  environments: ReadonlyArray<EnvironmentConnectionSummary>,
+  offline: ReadonlySet<EnvironmentId> = NO_ENVIRONMENT_IDS,
+): ReadonlySet<EnvironmentId> {
+  const active = environments.filter((environment) => environment.isEnabled);
+  const skip = (environment: EnvironmentConnectionSummary) =>
+    environment.isExpectedOffline || offline.has(environment.environmentId);
+  const hasAlternative = active.some(
+    (environment) =>
+      !skip(environment) &&
+      (environment.connectionState === "connected" ||
+        environment.connectionState === "connecting" ||
+        environment.connectionState === "reconnecting"),
+  );
+  return hasAlternative
+    ? new Set(active.filter(skip).map((environment) => environment.environmentId))
+    : NO_ENVIRONMENT_IDS;
 }
 
 export function projectEnvironmentConnectionSummary(
@@ -281,13 +303,16 @@ export function projectEnvironmentConnectionSummary(
       ? {}
       : { i18nConnectionError: environment.connection.i18nError }),
     connectionErrorTraceId: environment.connection.traceId,
+    isExpectedOffline:
+      environment.serverConfig?.environment.alwaysOn === false &&
+      (environment.connection.phase === "connecting" ||
+        environment.connection.phase === "reconnecting"),
   };
 }
 
 /** How long a disconnected environment retries before it counts as offline, so restarts and blips keep its threads. */
 export const OFFLINE_ENVIRONMENT_GRACE_MS = 60_000;
 
-const NO_ENVIRONMENT_IDS: ReadonlySet<EnvironmentId> = new Set();
 const NOTHING_SAVED = Atom.make<ReadonlySet<EnvironmentId> | null>(null);
 
 type OfflineEnvironmentTracking =
@@ -385,7 +410,8 @@ export function createEnvironmentSummaryAtoms(input: {
         previous.isPinned === next.isPinned &&
         previous.connectionState === next.connectionState &&
         previous.connectionError === next.connectionError &&
-        previous.connectionErrorTraceId === next.connectionErrorTraceId
+        previous.connectionErrorTraceId === next.connectionErrorTraceId &&
+        previous.isExpectedOffline === next.isExpectedOffline
       )
         return previous;
       return next;
