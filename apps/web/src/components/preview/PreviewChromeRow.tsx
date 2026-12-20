@@ -49,6 +49,7 @@ interface Props {
   pickActive?: boolean | undefined;
   pickDisabled?: boolean | undefined;
   pickDisabledReason?: string | undefined;
+  streamControl?: ReactNode;
   trailingActions?: ReactNode;
   leadingActions?: ReactNode;
 }
@@ -78,6 +79,7 @@ export function PreviewChromeRow({
   pickActive,
   pickDisabled,
   pickDisabledReason,
+  streamControl,
   trailingActions,
   leadingActions,
 }: Props) {
@@ -95,13 +97,16 @@ export function PreviewChromeRow({
   };
 
   return (
-    <div className="relative">
+    <div className="@container/chrome relative shrink-0">
       <form
         onSubmit={submit}
-        className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent"
-        data-surface-subheader
+        className="flex items-center gap-1 border-b border-border/60 bg-background px-2 py-1.5 in-data-[preview-panel-mode=inline]:pt-0 @max-[25rem]/chrome:flex-wrap"
       >
-        <div className="flex items-center gap-0.5" role="group" aria-label={gt`Navigation`}>
+        <div
+          className="flex items-center gap-0.5 @max-[25rem]/chrome:me-auto"
+          role="group"
+          aria-label={gt`Navigation`}
+        >
           <SharedTooltipTrigger
             render={
               <Button
@@ -163,75 +168,77 @@ export function PreviewChromeRow({
           </Tooltip>
         </div>
 
-        {leadingActions}
+        <div className="flex min-w-0 flex-1 items-center gap-1 @max-[25rem]/chrome:order-first @max-[25rem]/chrome:basis-full">
+          {leadingActions}
 
-        <InputGroup variant="ghost" className="group/address h-7 flex-1">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <InputGroupInput
-                  ref={inputRef}
-                  value={inputFocused ? draft : url}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onFocus={() => {
-                    setDraft(url);
-                    setInputFocused(true);
-                    queueMicrotask(() => inputRef.current?.select());
-                  }}
-                  onBlur={() => {
-                    setInputFocused(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing || event.keyCode === 229) {
-                      // A trusted Enter would still submit the form implicitly.
-                      if (event.key === "Enter") event.preventDefault();
-                      return;
-                    }
-                    if (event.key === "Enter") submit(event);
-                    if (event.key === "Escape") {
-                      event.preventDefault();
+          <InputGroup variant="subtle" className="group/address h-7 flex-1">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <InputGroupInput
+                    ref={inputRef}
+                    value={inputFocused ? draft : url}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onFocus={() => {
                       setDraft(url);
-                      inputRef.current?.blur();
+                      setInputFocused(true);
+                      queueMicrotask(() => inputRef.current?.select());
+                    }}
+                    onBlur={() => {
+                      setInputFocused(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                        // A trusted Enter would still submit the form implicitly.
+                        if (event.key === "Enter") event.preventDefault();
+                        return;
+                      }
+                      if (event.key === "Enter") submit(event);
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        setDraft(url);
+                        inputRef.current?.blur();
+                      }
+                    }}
+                    placeholder={gt`Search or enter URL`}
+                    aria-label={gt`Search or enter URL`}
+                    data-workspace-focus-default
+                    spellCheck={false}
+                    disabled={inputDisabled}
+                    data-preview-url-input
+                    size="sm"
+                  />
+                }
+              />
+            </Tooltip>
+            {onOpenInBrowser && !inputFocused ? (
+              <InputGroupAddon align="inline-end">
+                <span className="flex pointer-fine:pointer-events-none pointer-fine:opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/address:pointer-events-auto group-hover/address:opacity-100">
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={onOpenInBrowser}
+                        aria-label={gt`Open in system browser`}
+                        type="button"
+                      />
                     }
-                  }}
-                  placeholder={gt`Search or enter URL`}
-                  aria-label={gt`Search or enter URL`}
-                  data-workspace-focus-default
-                  spellCheck={false}
-                  disabled={inputDisabled}
-                  data-preview-url-input
-                  size="sm"
-                />
-              }
-            />
-          </Tooltip>
-          {onOpenInBrowser && !inputFocused ? (
-            <InputGroupAddon align="inline-end">
-              {}
-              <span className="pointer-events-none flex opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/address:pointer-events-auto group-hover/address:opacity-100">
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={onOpenInBrowser}
-                      aria-label={gt`Open in system browser`}
-                      type="button"
-                    />
-                  }
-                  label={
-                    <>
-                      <T>Open in system browser</T>
-                    </>
-                  }
-                >
-                  <ExternalLinkIcon />
-                </SharedTooltipTrigger>
-              </span>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+                    label={
+                      <>
+                        <T>Open in system browser</T>
+                      </>
+                    }
+                  >
+                    <ExternalLinkIcon />
+                  </SharedTooltipTrigger>
+                </span>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+        </div>
 
+        {streamControl}
         {onPickElement ? (
           <Tooltip>
             <TooltipTrigger
@@ -308,7 +315,6 @@ export function PreviewChromeRow({
         aria-hidden
         data-loading={loading}
         className="preview-loading-progress pointer-events-none absolute bottom-0 left-0 z-10 h-0.5 w-full origin-left rounded-r-full bg-primary"
-        style={{ boxShadow: "0 0 6px 1px var(--color-ring)" }}
       />
     </div>
   );

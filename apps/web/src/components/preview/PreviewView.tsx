@@ -254,6 +254,7 @@ export function PreviewView({
   const isServerTab = snapshot?.runtime === "server" && !nativeServerTab;
   const serverOwnsRendering = snapshot?.runtime === "server";
   const serverSurfaceRef = useRef<ServerBrowserHandle | null>(null);
+  const [streamControlSlot, setStreamControlSlot] = useState<HTMLDivElement | null>(null);
   const serverSurfaceBoxRef = useRef<HTMLDivElement | null>(null);
   const [serverAspectRatio, setServerAspectRatio] = useState<number | null>(null);
   const [serverToolbarWidth, setServerToolbarWidth] = useState(0);
@@ -1063,6 +1064,9 @@ export function PreviewView({
         refreshDisabled={refreshDisabled || serverInputDisabled}
         inputDisabled={serverInputDisabled}
         urlInputRef={urlInputRef}
+        streamControl={
+          isServerTab ? <div className="flex shrink-0" ref={setStreamControlSlot} /> : null
+        }
         onBack={handleBack}
         onForward={handleForward}
         onRefresh={handleRefresh}
@@ -1087,7 +1091,7 @@ export function PreviewView({
         leadingActions={
           activeProfileId !== browserDefaults.profileId ? (
             <SharedTooltipTrigger
-              render={<Badge variant="outline" className="max-w-28 shrink-0" />}
+              render={<Badge variant="outline" className="max-w-[min(7rem,16cqw)] shrink-0" />}
               label={activeProfileName}
             >
               <span className="truncate">{activeProfileName}</span>
@@ -1157,6 +1161,7 @@ export function PreviewView({
               <ServerBrowserSurface
                 key={runtimeTabId}
                 ref={serverSurfaceRef}
+                controlPosition={streamControlSlot}
                 environmentId={threadRef.environmentId}
                 threadId={threadRef.threadId}
                 tabId={snapshot.tabId}
