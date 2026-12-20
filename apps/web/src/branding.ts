@@ -43,3 +43,4 @@ export function resolveWindowTitle(input: {
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
 export const WEBSITE_URL = "https://supaterm.com";
 export const SOURCE_CODE_URL = "https://github.com/supabitapp/supaterm";
+export const X_FOLLOW_URL = "https://x.com/intent/follow?screen_name=khoiracle";
