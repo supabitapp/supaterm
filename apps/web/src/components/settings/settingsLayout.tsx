@@ -280,9 +280,6 @@ export function SettingsSection({
           {description ? (
             <p className="w-full text-xs text-muted-foreground">{description}</p>
           ) : null}
-          {description ? (
-            <p className="w-full text-xs text-muted-foreground">{description}</p>
-          ) : null}
         </div>
       )}
       <SettingsGroup data-settings-scroll-target={hideTitle ? "" : undefined} variant={variant}>
