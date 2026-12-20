@@ -23,10 +23,11 @@ export function ListFilterMenu(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={props.accessibilityLabel}
+        accessibilityLabel={
+          props.active ? `${props.accessibilityLabel}, ${props.label}` : props.accessibilityLabel
+        }
         accessibilityState={{ selected: Boolean(props.active) }}
         className="min-h-12 justify-center"
-        accessibilityValue={{ text: props.label }}
       >
         <Chip
           label={props.label}

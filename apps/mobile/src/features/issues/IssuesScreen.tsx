@@ -143,6 +143,7 @@ export function IssuesScreen(
   const saveViewProject = useAtomCommand(saveMobilePreferences, { reportFailure: false });
   const navigation = useNavigation();
   const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);
+  const filterRevision = useRef(0);
   const [sort, setSort] = useState<IssueListSort>("updated");
   const listInput: IssueListInput = {
     ...DEFAULT_ISSUE_LIST_INPUT,
@@ -345,6 +346,7 @@ export function IssuesScreen(
       { id: "reset", title: gt`Reset filters`, attributes: { disabled: !customized } },
     ],
     onPressAction: ({ nativeEvent }) => {
+      filterRevision.current++;
       const id = nativeEvent.event;
       const colon = id.indexOf(":");
       const field = colon === -1 ? id : id.slice(0, colon);
@@ -444,7 +446,24 @@ export function IssuesScreen(
                   projectId: project?.projectId,
                   projectEnvironmentId: project?.environmentId,
                 }}
+                unavailable={(view) => {
+                  if (view.projectId === undefined && view.projectEnvironmentId === undefined)
+                    return;
+                  if (
+                    !environments.some((item) => item.environmentId === view.projectEnvironmentId)
+                  )
+                    return gt`Environment unavailable`;
+                  if (
+                    !projects.some(
+                      (item) =>
+                        item.id === view.projectId &&
+                        item.environmentId === view.projectEnvironmentId,
+                    )
+                  )
+                    return gt`Project unavailable`;
+                }}
                 onApply={async (view) => {
+                  const revision = filterRevision.current;
                   const result = await saveViewProject({
                     issueProjectFilter:
                       view.projectId !== undefined && view.projectEnvironmentId !== undefined
@@ -452,17 +471,21 @@ export function IssuesScreen(
                         : null,
                   });
                   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+                  if (revision !== filterRevision.current) return;
                   setState(view.state);
                   setInvolvement(view.involvement);
                   setSort(view.sort);
-                  setFilters({ labels: view.labels, assignee: view.assignee });
-                  const viewQuery = view.query.trim();
-                  workspace.dispatch(
-                    viewQuery
-                      ? { type: "search", tab: "issues" }
-                      : { type: "cancel", tab: "issues", scrollToTop: true },
+                  setFilters((current) =>
+                    current.labels === labels && current.assignee === assignee
+                      ? { labels: view.labels, assignee: view.assignee }
+                      : current,
                   );
-                  workspace.dispatch({ type: "query", tab: "issues", query: viewQuery });
+                  workspace.dispatch({
+                    type: "applyView",
+                    tab: "issues",
+                    query: view.query,
+                    previous: tab,
+                  });
                   scrollToTop();
                 }}
               />

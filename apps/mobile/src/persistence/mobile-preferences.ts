@@ -627,7 +627,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   });
 
   const loadUnlocked = Effect.fn("MobilePreferencesStore.loadUnlocked")(function* (
-    mode: "read" | "update",
+    mode: "read" | "patch" | "update",
   ) {
     const databaseResult = yield* Effect.result(database.loadPreferencesJson);
     const databaseAvailable = databaseResult._tag === "Success";
@@ -642,7 +642,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     let fallbackJson: string | null = null;
     if (fallbackResult._tag === "Success") {
       fallbackJson = fallbackResult.success;
-    } else if (mode === "update" || !stored) {
+    } else if (mode !== "read" || !stored) {
       return yield* fallbackResult.failure;
     } else {
       yield* Effect.logWarning("Could not inspect the mobile preferences fallback.").pipe(
@@ -653,7 +653,10 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
     const fallback = parseFallback(fallbackJson);
     const updatedAt = stored?.updatedAt ?? 0;
     yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, updatedAt, fallback?.updatedAt ?? 0));
-    if (!databaseAvailable) {
+    if (databaseResult._tag === "Failure") {
+      if (mode === "update" && (!fallback || fallback.patchKeys !== undefined)) {
+        return yield* databaseResult.failure;
+      }
       return {
         preferences: sanitizePreferences(fallback?.preferences ?? {}),
         databaseAvailable,
@@ -687,11 +690,13 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       Effect.mapError((cause) => new MobilePreferencesLoadError({ cause })),
     );
 
-  const update = Effect.fn("MobilePreferencesStore.update")(
-    function* (transform: (current: Preferences) => Partial<Preferences>) {
-      const { preferences, databaseAvailable, patchKeys } = yield* loadUnlocked("update");
+  const write = Effect.fn("MobilePreferencesStore.write")(
+    function* (change: Partial<Preferences> | ((current: Preferences) => Partial<Preferences>)) {
+      const { preferences, databaseAvailable, patchKeys } = yield* loadUnlocked(
+        typeof change === "function" ? "update" : "patch",
+      );
       const patch = yield* Effect.try({
-        try: () => transform(preferences),
+        try: () => (typeof change === "function" ? change(preferences) : change),
         catch: (cause) => new MobilePreferencesSaveError({ cause }),
       });
       const next: Preferences = { ...preferences, ...patch };
@@ -714,8 +719,8 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
 
   return MobilePreferencesStore.of({
     load,
-    update,
-    savePatch: Effect.fn("MobilePreferencesStore.savePatch")((patch) => update(() => patch)),
+    update: write,
+    savePatch: write,
   });
 });
 

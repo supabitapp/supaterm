@@ -101,6 +101,10 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
       resolveWorkspaceTabsSelection(get(stored), get(mobilePreferencesAtom)),
     ),
     getScrollOffset: (tab: WorkspaceSearchTab) => scrollOffsets[tab],
+    resetScroll: (tab: WorkspaceTab) => {
+      scrollOffsets[tab] = 0;
+      delete scrollAnchors[tab];
+    },
     recordScrollOffset: (tab: WorkspaceSearchTab, offset: number) => {
       scrollOffsets[tab] = offset;
     },
@@ -122,7 +126,10 @@ export function WorkspaceTabsProvider(props: {
   useAtomMount(model.resolved);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const dispatch = (action: WorkspaceTabsAction) => {
-    registry.set(model.stored, workspaceTabsReducer(registry.get(model.resolved), action));
+    const current = registry.get(model.resolved);
+    const next = workspaceTabsReducer(current, action);
+    if (action.type === "applyView" && current !== next) model.resetScroll(action.tab);
+    registry.set(model.stored, next);
     if (action.type === "select" && isSharedSlotTab(action.tab))
       void savePreferences({ sharedSlotTab: action.tab });
   };

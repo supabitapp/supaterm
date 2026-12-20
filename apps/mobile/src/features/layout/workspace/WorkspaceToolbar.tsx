@@ -90,6 +90,15 @@ export function WorkspaceToolbar(props: {
   }, [workspace, selectedTab, props.sidebar, panes.primarySidebarVisible, togglePrimarySidebar]);
   const rememberSearch = useRememberThreadSearch();
   const lastNativeQueryRef = useRef(tab.query);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- an empty saved view closes the native search controller without a native cancel event
+  useEffect(() => {
+    if (
+      (selectedTab === "pullRequests" || selectedTab === "issues") &&
+      tab.searchMode === "resting"
+    ) {
+      searchRef.current?.setActive(false);
+    }
+  }, [selectedTab, tab.searchMode]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes externally selected recent searches into the native UISearchBar
   useEffect(() => {
     if (selectedTab !== "threads" || tab.query === lastNativeQueryRef.current) return;

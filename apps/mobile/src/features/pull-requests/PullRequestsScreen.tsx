@@ -403,17 +403,33 @@ export function PullRequestsScreen(
                   controls,
                   query: typedQuery,
                 }}
+                unavailable={(view) => {
+                  const { projectId, projectEnvironmentId } = view.controls;
+                  const required = view.environmentId ?? projectEnvironmentId;
+                  if (
+                    required !== undefined &&
+                    !environments.some((item) => item.environmentId === required)
+                  )
+                    return gt`Environment unavailable`;
+                  if (projectId === undefined && projectEnvironmentId === undefined) return;
+                  if (
+                    required !== projectEnvironmentId ||
+                    !allProjects.some(
+                      (item) =>
+                        !item.isScratch &&
+                        item.id === projectId &&
+                        item.environmentId === projectEnvironmentId,
+                    )
+                  )
+                    return gt`Project unavailable`;
+                }}
                 onApply={async (view) => {
                   await listControls.applyView(view);
-                  workspace.dispatch(
-                    view.query.trim()
-                      ? { type: "search", tab: "pullRequests" }
-                      : { type: "cancel", tab: "pullRequests", scrollToTop: true },
-                  );
                   workspace.dispatch({
-                    type: "query",
+                    type: "applyView",
                     tab: "pullRequests",
-                    query: view.query.trim(),
+                    query: view.query,
+                    previous: tab,
                   });
                   void listRef.current?.scrollToOffset({
                     offset: -contentTopInset,

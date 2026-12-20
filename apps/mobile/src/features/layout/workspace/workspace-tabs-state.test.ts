@@ -51,13 +51,24 @@ describe("workspace root navigation", () => {
     });
   });
 
-  it("applying an empty-query view resets the position that search cancellation restores", () => {
+  it.each(["", " review "])("applying a view resets search and scroll for %j", (query) => {
     let state = initialWorkspaceTabsState();
     state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 640 });
     state = workspaceTabsReducer(state, { type: "search", tab: "pullRequests" });
     state = workspaceTabsReducer(state, { type: "query", tab: "pullRequests", query: "old query" });
     state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 80 });
-    state = workspaceTabsReducer(state, { type: "cancel", tab: "pullRequests", scrollToTop: true });
+    const previous = state.tabs.pullRequests;
+    const apply = { type: "applyView", tab: "pullRequests", query, previous } as const;
+    const edited = workspaceTabsReducer(state, {
+      type: "query",
+      tab: "pullRequests",
+      query: "newer",
+    });
+    expect(workspaceTabsReducer(edited, apply)).toBe(edited);
+    state = workspaceTabsReducer(state, apply);
+    expect(state.tabs.pullRequests.query).toBe(query.trim());
+    expect(state.tabs.pullRequests.searchMode).toBe(query ? "active" : "resting");
+    state = workspaceTabsReducer(state, { type: "cancel", tab: "pullRequests" });
     expect(state.tabs.pullRequests).toEqual({
       query: "",
       searchMode: "resting",

@@ -74,7 +74,13 @@ export type WorkspaceTabsAction =
   | { readonly type: "search"; readonly tab?: WorkspaceSearchTab }
   | { readonly type: "query"; readonly query: string; readonly tab?: WorkspaceSearchTab }
   | { readonly type: "expand"; readonly tab?: WorkspaceSearchTab }
-  | { readonly type: "cancel"; readonly tab?: WorkspaceSearchTab; readonly scrollToTop?: boolean }
+  | { readonly type: "cancel"; readonly tab?: WorkspaceSearchTab }
+  | {
+      readonly type: "applyView";
+      readonly tab: "pullRequests" | "issues";
+      readonly query: string;
+      readonly previous: WorkspaceTabState;
+    }
   | { readonly type: "scroll"; readonly tab: WorkspaceSearchTab; readonly offset: number };
 
 export function workspaceTabsReducer(
@@ -109,13 +115,22 @@ export function workspaceTabsReducer(
       if (current.searchMode === "resting") return state;
       next = { ...current, searchMode: "expanded" };
       break;
+    case "applyView": {
+      if (
+        current.query !== action.previous.query ||
+        (current.searchMode === "resting") !== (action.previous.searchMode === "resting")
+      )
+        return state;
+      const query = action.query.trim();
+      next = { ...emptyTab(), query, searchMode: query ? "active" : "resting" };
+      break;
+    }
     case "cancel":
       next = {
         ...current,
         query: "",
         searchMode: "resting",
-        scrollOffset: action.scrollToTop ? 0 : current.searchEntryOffset,
-        searchEntryOffset: action.scrollToTop ? 0 : current.searchEntryOffset,
+        scrollOffset: current.searchEntryOffset,
       };
       break;
     case "scroll":

@@ -24,6 +24,7 @@ export function SavedViewsMenu<Scope extends object>({
   suggestedName,
   scope,
   matches,
+  unavailable,
   onApply,
 }: {
   read: (preferences: Preferences) => ReadonlyArray<Scope & SavedViewIdentity> | undefined;
@@ -32,6 +33,7 @@ export function SavedViewsMenu<Scope extends object>({
   suggestedName: string;
   scope: Scope;
   matches: (view: Scope, scope: Scope) => boolean;
+  unavailable: (view: Scope) => string | undefined;
   onApply: (view: Scope & SavedViewIdentity) => Promise<void> | void;
 }) {
   type View = Scope & SavedViewIdentity;
@@ -53,6 +55,12 @@ export function SavedViewsMenu<Scope extends object>({
   const modified = selectedView !== undefined && !matches(selectedView, scope);
 
   async function applyView(view: View) {
+    const reason = unavailable(view);
+    if (reason) {
+      setSelectedId(view.id);
+      Dialog.alert(view.name, reason);
+      return;
+    }
     setBusy(true);
     try {
       await onApply(view);

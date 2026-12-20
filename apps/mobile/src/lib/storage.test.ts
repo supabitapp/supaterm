@@ -107,7 +107,10 @@ vi.mock("react-native", () => ({
   },
 }));
 
+import * as Effect from "effect/Effect";
 import { loadPreferences, savePreferencesPatch } from "../persistence/imperative";
+import { MobilePreferencesStore } from "../persistence/mobile-preferences";
+import { runtime } from "./runtime";
 
 describe("mobile storage", () => {
   beforeEach(() => {
@@ -186,6 +189,39 @@ describe("mobile storage", () => {
       baseFontSize: 17,
       pullRequestSavedViews: [validView],
       issueSavedViews: [validIssueView, projectIssueView],
+    });
+  });
+
+  it("never replaces saved views from a partial fallback when SQLite cannot be read", async () => {
+    const original = {
+      id: "review",
+      name: "Review",
+      environmentId: null,
+      query: "bug",
+      controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
+    } as const;
+    await savePreferencesPatch({ pullRequestSavedViews: [original] });
+    mocks.setDatabaseFailures(true, false);
+    await savePreferencesPatch({ language: "de" });
+    const append = () =>
+      runtime.runPromise(
+        MobilePreferencesStore.pipe(
+          Effect.flatMap((store) =>
+            store.update((current) => ({
+              pullRequestSavedViews: [
+                ...(current.pullRequestSavedViews ?? []),
+                { ...original, id: "new", name: "New" },
+              ],
+            })),
+          ),
+        ),
+      );
+    await expect(append()).rejects.toMatchObject({ _tag: "MobilePreferencesSaveError" });
+    mocks.setDatabaseFailures(false, false);
+    await append();
+    expect(await loadPreferences()).toEqual({
+      language: "de",
+      pullRequestSavedViews: [original, { ...original, id: "new", name: "New" }],
     });
   });
 
