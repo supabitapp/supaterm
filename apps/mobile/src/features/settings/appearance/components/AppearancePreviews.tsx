@@ -1,11 +1,13 @@
 import { T } from "gt-react-native";
-import { ScrollView, type StyleProp, type TextStyle, View } from "react-native";
+import { useMemo } from "react";
+import { Text as RNText, ScrollView, type StyleProp, type TextStyle, View } from "react-native";
 
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
   resolveMarkdownFontSizes,
   resolveMobileCodeSurface,
 } from "../../../../lib/appearancePreferences";
+import { highlightCode, withTokenStarts } from "../../../../lib/highlights";
 import { getMobileTerminalTheme } from "../../../terminal/terminalTheme";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 
@@ -95,90 +97,67 @@ export function TerminalAppearancePreview(props: { readonly fontSize: number }) 
   );
 }
 
-interface CodePreviewToken {
-  readonly text: string;
-  readonly keyword?: boolean;
-}
-
-interface CodePreviewLine {
-  readonly id: string;
-  readonly tokens: ReadonlyArray<CodePreviewToken>;
-}
-
-const CODE_PREVIEW_LINES: ReadonlyArray<CodePreviewLine> = [
-  {
-    id: "signature",
-    // oxlint-disable-next-line supaterm/no-untranslated-copy -- sample code
-    tokens: [{ text: "function", keyword: true }, { text: " formatUser(user) {" }],
-  },
-  {
-    id: "body",
-    tokens: [
-      { text: "  " },
-      { text: "return", keyword: true },
-      // oxlint-disable-next-line supaterm/no-untranslated-copy -- sample code
-      { text: " `${user.name} <${user.email}>` // demonstrates how long lines behave" },
-    ],
-  },
-  { id: "close", tokens: [{ text: "}" }] },
-];
+const CODE_PREVIEW = [
+  "function formatUser(user) {",
+  "  return `${user.name} <${user.email}>` // demonstrates how long lines behave",
+  "}",
+].join("\n");
 
 export function CodeAppearancePreview(props: {
   readonly fontSize: number;
   readonly wordBreak: boolean;
 }) {
   const surface = resolveMobileCodeSurface(props.fontSize);
-  const { monoFontFamily } = useAppearancePreferences();
-
-  const lineNumber = (line: CodePreviewLine, index: number) => (
-    <Text
-      className="text-right text-icon-subtle"
-      key={line.id}
-      style={{
-        fontFamily: monoFontFamily,
-        fontSize: surface.lineNumberFontSize,
-        lineHeight: surface.rowHeight,
-        width: 22,
-      }}
-    >
-      {index + 1}
-    </Text>
+  const { monoFontFamily, themeAppearance } = useAppearancePreferences();
+  const lines = useMemo(
+    () => withTokenStarts(highlightCode(CODE_PREVIEW, "javascript", themeAppearance)),
+    [themeAppearance],
   );
-
-  const codeLine = (line: CodePreviewLine, wrap: boolean) => (
-    <Text
-      className="text-foreground"
-      key={line.id}
-      numberOfLines={wrap ? undefined : 1}
-      style={{
-        fontFamily: monoFontFamily,
-        fontSize: surface.fontSize,
-        lineHeight: surface.rowHeight,
-      }}
-    >
-      {line.tokens.map((token) => (
+  const rows = lines.map((tokens, index) => {
+    const number = index + 1;
+    return {
+      number,
+      gutter: (
         <Text
-          key={token.text}
-          className={token.keyword ? "text-md-link" : undefined}
+          className="text-right text-icon-subtle"
+          key={number}
+          style={{
+            fontFamily: monoFontFamily,
+            fontSize: surface.lineNumberFontSize,
+            lineHeight: surface.rowHeight,
+            width: 22,
+          }}
+        >
+          {number}
+        </Text>
+      ),
+      code: (
+        <Text
+          key={number}
+          numberOfLines={props.wordBreak ? undefined : 1}
           style={{
             fontFamily: monoFontFamily,
             fontSize: surface.fontSize,
             lineHeight: surface.rowHeight,
           }}
         >
-          {token.text}
+          {tokens.map(({ token, start }) => (
+            <RNText key={start} style={token.color ? { color: token.color } : undefined}>
+              {token.content}
+            </RNText>
+          ))}
         </Text>
-      ))}
-    </Text>
-  );
+      ),
+    };
+  });
 
   if (props.wordBreak) {
     return (
       <View className="p-4">
-        {CODE_PREVIEW_LINES.map((line, index) => (
-          <View className="flex-row" key={line.id}>
-            {lineNumber(line, index)}
-            <View className="flex-1 pl-3">{codeLine(line, true)}</View>
+        {rows.map(({ number, gutter, code }) => (
+          <View className="flex-row" key={number}>
+            {gutter}
+            <View className="flex-1 pl-3">{code}</View>
           </View>
         ))}
       </View>
@@ -187,13 +166,13 @@ export function CodeAppearancePreview(props: {
 
   return (
     <View className="flex-row p-4">
-      <View>{CODE_PREVIEW_LINES.map((line, index) => lineNumber(line, index))}</View>
+      <View>{rows.map((row) => row.gutter)}</View>
       <ScrollView
         horizontal
         contentContainerStyle={{ paddingLeft: 12 }}
         showsHorizontalScrollIndicator={false}
       >
-        <View>{CODE_PREVIEW_LINES.map((line) => codeLine(line, false))}</View>
+        <View>{rows.map((row) => row.code)}</View>
       </ScrollView>
     </View>
   );
