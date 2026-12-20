@@ -29,16 +29,10 @@ describe("canShareWithGuest", () => {
 });
 
 describe("guestShareLevels", () => {
-  it("offers Can send only to a user who may run the thread, on an environment that allows it", () => {
+  it("offers Can send only to a user who may run the thread", () => {
     const enabled = { settings: { guestSharingEnabled: true } };
-    const limited = (maxGuestAccess: "none" | "suggest") => ({
-      ...enabled,
-      managedPolicy: { organization: "Example", lockedSettings: [], limits: { maxGuestAccess } },
-    });
     expect(guestShareLevels(true, true, enabled)).toEqual(["suggest", "send"]);
     expect(guestShareLevels(true, false, enabled)).toEqual(["suggest"]);
-    expect(guestShareLevels(true, true, limited("suggest"))).toEqual(["suggest"]);
-    expect(guestShareLevels(true, true, limited("none"))).toEqual([]);
     expect(guestShareLevels(false, true, enabled)).toEqual([]);
   });
 });

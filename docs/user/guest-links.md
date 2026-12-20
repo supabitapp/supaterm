@@ -36,4 +36,4 @@ Turning Tailscale HTTPS off pauses the link. It resumes if the same address retu
 - **Waiting messages**: up to 3 suggestions waiting for you, or 3 sent messages waiting behind running work.
 - **Voice**: when the host has a speech model installed, the guest can dictate. The host turns the recording into text in the guest's draft, and nothing is sent until they send it.
 
-An administrator can limit guest links or turn them off with [`maxGuestAccess`](./managed-policy.md).
+An administrator can turn guest links off by locking the Labs switch (`guestSharingEnabled`) in a [managed policy](./managed-policy.md). A policy without `remote` in `clients` turns them off too, because a guest is a remote client. Either way existing links pause, and you can still stop sharing.

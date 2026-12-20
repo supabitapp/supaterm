@@ -67,9 +67,6 @@ export type ManagedUpdatesPolicy = typeof ManagedUpdatesPolicy.Type;
 export const ManagedPolicyClient = Schema.Literals(["desktop", "local-browser", "remote"]);
 export type ManagedPolicyClient = typeof ManagedPolicyClient.Type;
 
-export const ManagedGuestAccess = Schema.Literals(["none", "suggest"]);
-export type ManagedGuestAccess = typeof ManagedGuestAccess.Type;
-
 /**
  * Restrictions that are not settings: users cannot opt out of them anywhere. For the boolean
  * capabilities, omitted means allowed and only `false` restricts.
@@ -89,8 +86,6 @@ export const ManagedPolicyLimits = Schema.Struct({
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   /** `false` turns links to other environments off, existing ones included; they can still be unlinked. */
   linkedEnvironments: Schema.optionalKey(Schema.Boolean),
-  /** The most a guest link may let its guest do: `none` turns guest links off, `suggest` keeps guests from sending. */
-  maxGuestAccess: Schema.optionalKey(ManagedGuestAccess),
   providers: Schema.optionalKey(ManagedProviderLimits),
   updates: Schema.optionalKey(ManagedUpdatesPolicy),
 });
@@ -107,8 +102,6 @@ export const ManagedPolicySummaryLimits = Schema.Struct({
   previewTunnel: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   linkedEnvironments: Schema.optionalKey(Schema.Boolean),
-  /** `none` also when `clients` leaves out `remote`, since a guest is remote. */
-  maxGuestAccess: Schema.optionalKey(ManagedGuestAccess),
   providers: Schema.optionalKey(
     Schema.Struct({
       /** Absent means every driver is allowed. */
@@ -227,15 +220,6 @@ const CAPABILITY_LABELS = {
   worktreeLayoutCommands: "project worktree layout commands",
   linkedEnvironments: "linked environments",
 } as const;
-
-/** The most a guest link may let its guest do on an environment with `summary`. */
-export function maxGuestAccess(
-  summary: ManagedPolicySummary | undefined,
-): "none" | "suggest" | "send" {
-  const limits = summary?.limits;
-  if (limits?.clients !== undefined && !limits.clients.includes("remote")) return "none";
-  return limits?.maxGuestAccess ?? "send";
-}
 
 /** Why a capability is unavailable on an environment with `summary`, or undefined when allowed. */
 export function managedCapabilityDenial(

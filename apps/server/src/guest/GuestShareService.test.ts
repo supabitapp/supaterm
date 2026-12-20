@@ -1779,21 +1779,17 @@ it.effect("slows a guest who acts faster than a person would, then lets them go 
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
-it.effect("holds guest links to the most an administrator lets a guest do", () =>
+it.effect("refuses guest links where policy allows no remote clients", () =>
   Effect.gen(function* () {
-    const { guestShares } = yield* shareThread;
-    assert.equal(
-      (yield* Effect.flip(guestShares.create({ threadId, access: "send" }))).reason,
-      "policy",
-    );
-    yield* guestShares.create({ threadId });
+    const guestShares = yield* GuestShareService.GuestShareService;
+    assert.equal((yield* Effect.flip(guestShares.create({ threadId }))).reason, "policy");
   }).pipe(
     Effect.scoped,
     Effect.provide(
       makeLayerTest(Effect.succeed("env.supaterm.test"), {
         organization: "Example",
         lockedSettings: [],
-        limits: { maxGuestAccess: "suggest" },
+        limits: { clients: ["desktop", "local-browser"] },
       }),
     ),
   ),

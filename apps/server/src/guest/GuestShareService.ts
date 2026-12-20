@@ -7,7 +7,6 @@ import {
   GuestShareCreateError,
   type GuestShareCreateInput,
   type GuestShareCreateResult,
-  type GuestShareAccess,
   GuestShareId,
   guestShareAccess,
   type GuestHoldRequest,
@@ -16,7 +15,7 @@ import {
   type GuestStopRequest,
   type GuestStreamEvent,
   type GuestSubmitRequest,
-  maxGuestAccess,
+  managedCapabilityDenial,
   MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2CommandOutputFrame,
@@ -363,11 +362,9 @@ const make = Effect.gen(function* () {
     Effect.map((settings) => settings.guestSharingEnabled),
     Effect.orElseSucceed(() => false),
   );
-  // An administrator's limit pauses a link that lets its guest do more, as the beta switch does.
-  const policyAllows = (access: GuestShareAccess) => {
-    const max = maxGuestAccess(serverSettings.managedPolicy);
-    return max === "send" || (max === "suggest" && access === "suggest");
-  };
+  // A guest is remote: a policy without remote clients pauses every link, as the beta switch does.
+  const policyAllows = () =>
+    managedCapabilityDenial(serverSettings.managedPolicy, "remoteClients") === undefined;
 
   const dispatchGuestCommand = (
     command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
@@ -406,7 +403,7 @@ const make = Effect.gen(function* () {
     if (
       !(yield* sharingEnabled) ||
       !share ||
-      !policyAllows(guestShareAccess(share)) ||
+      !policyAllows() ||
       share.id !== claims.value.shareId ||
       thread.archivedAt !== null ||
       thread.deletedAt !== null ||
@@ -424,7 +421,7 @@ const make = Effect.gen(function* () {
     if (!(yield* sharingEnabled)) {
       return yield* new GuestShareCreateError({ reason: "disabled" });
     }
-    if (!policyAllows(input.access ?? "suggest")) {
+    if (!policyAllows()) {
       return yield* new GuestShareCreateError({ reason: "policy" });
     }
     const origin = yield* guestAddress.forNewLink;
