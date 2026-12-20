@@ -135,3 +135,12 @@ export const preparedConnectionsAtom = environmentAtomList(
   "web-prepared-connections",
   environmentSession.preparedConnectionValueAtom,
 );
+
+export function useEnvironmentSessionId(environmentId: EnvironmentId | null): string | null {
+  return useAtomValue(
+    environmentId === null
+      ? EMPTY_SESSION_STATE_ATOM
+      : environmentSession.sessionStateAtom(environmentId),
+    (result) => AsyncResult.getOrElse(result, () => null)?.sessionId ?? null,
+  );
+}

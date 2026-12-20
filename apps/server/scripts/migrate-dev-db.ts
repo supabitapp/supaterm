@@ -267,6 +267,8 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
     .filter(
       (name) =>
         sourceTables.has(name) &&
+        !name.startsWith("workflow_") &&
+        !name.startsWith("cluster_") &&
         !CLEARED_TABLES.includes(name) &&
         !TRIGGER_MAINTAINED_TABLES.has(name),
     );

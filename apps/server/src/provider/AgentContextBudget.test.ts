@@ -91,6 +91,7 @@ import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as VcsProjectConfig from "../vcs/VcsProjectConfig.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
+import * as WorkflowForge from "../workflows/WorkflowForge.ts";
 import * as LayoutCommandApprovals from "../workspace/LayoutCommandApprovals.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
@@ -159,6 +160,7 @@ const layerRoot = Layer.mergeAll(
   McpProviderSessions.layer,
   McpSessionRegistryTestkit.layer,
   NativeTelemetryClient.layerTest(),
+  Layer.succeed(WorkflowForge.WorkflowForge, WorkflowForge.unavailable),
 );
 
 const layerBase = Layer.mergeAll(
@@ -264,10 +266,14 @@ const layerVcsStatusAndTasks = Layer.mergeAll(
   TaskFolders.layer,
 ).pipe(Layer.provideMerge(layerGitWorkflow));
 
-const layerRuntime = RuntimeLayer.layerProduction.pipe(Layer.provideMerge(layerVcsStatusAndTasks));
+const layerRelayCompanion = RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer));
+const layerRuntime = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(layerRelayCompanion),
+  Layer.provideMerge(layerVcsStatusAndTasks),
+);
 
 const layerPeerCore = Layer.mergeAll(
-  PeerLinks.layer.pipe(Layer.provide(RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)))),
+  PeerLinks.layer.pipe(Layer.provide(layerRelayCompanion)),
   HandoffGit.layer,
 ).pipe(Layer.provideMerge(layerRuntime));
 

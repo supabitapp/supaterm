@@ -197,7 +197,7 @@ function WorkspaceRootContent() {
             }
           />
         ) : (
-          <WorkspaceExtraTab />
+          <WorkspaceExtraTab tab={state.selectedTab} />
         )}
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />

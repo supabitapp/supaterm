@@ -917,9 +917,10 @@ const WebhookParams = Schema.Struct({
   hookId: TrimmedNonEmptyString,
   token: TrimmedNonEmptyString,
 });
-const WebhookAccepted = Schema.Struct({ deliveryId: TrimmedNonEmptyString }).pipe(
-  HttpApiSchema.status(202),
-);
+const WebhookAccepted = Schema.Union([
+  Schema.Struct({ deliveryId: TrimmedNonEmptyString }),
+  Schema.Struct({ runId: TrimmedNonEmptyString }),
+]).pipe(HttpApiSchema.status(202));
 const webhookEndpoint = {
   params: WebhookParams,
   success: WebhookAccepted,

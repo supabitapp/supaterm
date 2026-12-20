@@ -72,7 +72,7 @@ export const loadedPolicy = Effect.fn("ManagedPolicy.loadedPolicy")(function* (
  */
 export function deniedBy(
   policy: Pick<ManagedPolicy["Service"], "document">,
-  capability: "previewTunnel" | "worktreeLayoutCommands",
+  capability: "previewTunnel" | "worktreeLayoutCommands" | "webhookTasks",
 ): string | undefined {
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }

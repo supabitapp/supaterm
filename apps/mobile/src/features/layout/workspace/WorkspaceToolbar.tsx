@@ -61,10 +61,10 @@ export function WorkspaceToolbar(props: {
   // The Settings list takes the selected tab's place, so search follows it.
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
   const tab = workspace.state.tabs[selectedTab];
-  const searchLabel = messages(SEARCH_LABELS[selectedTab === "usage" ? "threads" : selectedTab]);
-  // iPhone draws the thread filter from the list's own header actions.
   const showsThreadFilter = deviceType !== "phone" && selectedTab === "threads";
-
+  const searchLabel = messages(
+    SEARCH_LABELS[selectedTab === "usage" || selectedTab === "workflows" ? "threads" : selectedTab],
+  );
   const { isTabActive: isListTabActive } = workspace;
   // A retained tab slot stays mounted while another is shown.
   const isTabActive = (tab: typeof selectedTab) =>

@@ -21555,5 +21555,485 @@
         "other": [["count"], " Agenten fertig"]
       }
     ]
-  ]
+  ],
+  "50bf2c8a1914d74d": "Auf diesem Server nicht mehr registriert",
+  "ff740b9a85183f7a": "Läuft als Teil anderer Workflows",
+  "3a22d6e521b377c5": "Wird von Hand gestartet",
+  "8aa55921887920b0": ["Startet bei ", ["triggers"]],
+  "a39bd5adbd093b60": "Braucht dich",
+  "8f12754030c723ca": "Arbeitet",
+  "295506a7f56f39ef": "Pausiert",
+  "4e534d11043e22f2": "Schläft",
+  "02f1544098540869": "In der Warteschlange",
+  "55023ba0bf45e03e": "Wartet",
+  "ec64197f38b8217c": "Fertig",
+  "f2d69af8bb8ab95f": "Gestoppt",
+  "942cf8575f9f220f": "Übersprungen",
+  "f00677a25c67c859": "Abgebrochen",
+  "ad45a833487361a1": ["Fragt: ", ["question"], " und ", ["more"], " weitere"],
+  "afbd60f79b703561": ["Fragt: ", ["question"]],
+  "794853f6ca41f68e": "Ein Schritt ist fehlgeschlagen",
+  "fad02ca165bc267f": "Führt eigene Schritte aus",
+  "a341e665c0919cf8": [["step"], " arbeitet"],
+  "fa8574804caba656": ["Schläft bei ", ["step"]],
+  "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
+  "9857884318f5d36c": ["Führt ", ["run"], " aus"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ausführung läuft"],
+        "other": [["count"], " Ausführungen laufen"]
+      }
+    ]
+  ],
+  "6826ad7049c1da32": "Wartet",
+  "3f4c4394275ba960": ["Wartet auf ", ["step"]],
+  "96e261ec462ae465": "Abgeschlossen",
+  "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "c4a57796810f295b": "Workflows öffnen",
+  "b43641ed4dc3539a": "Workflows",
+  "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
+  "a8db80235fa5f820": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
+  "b02798098387a77e": "Behaltene übersprungene Läufe",
+  "250a9fc4b7e8bbda": "beta workflow dauerhafte läufe automatisierung schritte zeitplan webhook ordner",
+  "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
+  "ce090394867122c2": "Ohne Speichern verlassen? Deine Änderungen an dieser Datei gehen verloren.",
+  "b2b0196ed100a298": "Ungespeicherte Änderungen",
+  "b02e4541d711fc02": "Die Datei auf der Festplatte lässt sich nicht laden. Die letzte funktionierende Version läuft weiter.",
+  "9bede76932d0f612": "Gespeichert, läuft aber noch nicht.",
+  "a452844ccad82afd": "Nicht gespeichert. Auf dem Server hat sich nichts geändert.",
+  "aa9de22e6979bf06": "Speichern fehlgeschlagen",
+  "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
+  "afa988b92bfd930b": "Ihre Workflows erscheinen wieder, sobald sie sich neu verbindet. Wähle eine andere Umgebung, um deren Läufe zu sehen.",
+  "a35e203303a6dbf6": "Die Workflow-Dateien konnten nicht gelesen werden",
+  "d06916c7f844b313": [
+    ["file"],
+    " löschen? Die darin definierten Workflows können dann nicht mehr gestartet werden."
+  ],
+  "a2ffa16af33852b3": [
+    ["name"],
+    " ist nicht verbunden. Was du hier schreibst, bleibt erhalten und lässt sich speichern, sobald die Verbindung wieder da ist."
+  ],
+  "b84ceb271c31d4d2": "Gelöscht, aber was läuft, ist noch nicht nachgezogen.",
+  "26fbf055c91139cc": "Nicht gelöscht. Auf dem Server hat sich nichts geändert.",
+  "975bae8637348e11": "Diese Dateien passen nicht zusammen. Was bisher lief, läuft weiter.",
+  "f1b07f6969cbae2f": "Dateiname",
+  "3a7cb50c01031bdc": "Definiert keine Workflows",
+  "40fb3e84f3a54aca": [
+    "Zeile ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
+  "d94eb9ab3201b641": "Löschen",
+  "84c900d1ae72adc6": "Speichern",
+  "5912d817be03247a": "Die Datei wurde auf der Festplatte geändert, während du sie bearbeitet hast. Speichern ersetzt diese Änderung.",
+  "0b1e6f5608826387": "Datei laden und meine Änderungen verwerfen",
+  "f47b4c06aeb77c1c": "Workflow-Dateien werden geladen…",
+  "5601350626e8cfe9": "Lässt sich nicht laden",
+  "4ac409f8bf70ce6e": "Sonstige",
+  "7d6347e616f3d1dd": "Workflow-Ausführungen konnten nicht geladen werden",
+  "e9afc8b777d5ad22": "Diesen Lauf gibt es hier nicht",
+  "cfb5a6c51e948b3f": "Dieser Link nennt nicht die Ausführung, aus der das stammt.",
+  "c39d3d15fe08b066": "Diese Ausführung führt es nicht mehr auf.",
+  "fe37795066feca8e": "Noch keine Workflow-Ausführungen",
+  "7f9ba1635ae9dda1": "Workflow-Ausführungen",
+  "7782481f5c90d8ae": "Fragen, die auf dich warten",
+  "6ab17ee6d574224b": "Läufe filtern",
+  "d3f471b112c784d1": "Fragen filtern",
+  "7a14fd27fb7d2023": "Workflow",
+  "1f234f546c8cb9d5": "Alle Workflows",
+  "1678039af0cea7ea": "Art der Frage",
+  "543a3951db444a35": "Alle Arten",
+  "a38e1ea592180dcf": "Reihenfolge",
+  "ac0aa5d12ede894b": "Workflow-Läufe werden geladen",
+  "cbffef669b8d6c8f": "Noch nie gelaufen.",
+  "3c5913885f50099a": "Kein Lauf passt zum Filter.",
+  "faddd2cd3785f761": "Nichts wartet auf dich.",
+  "42db5ac20ca78625": "Keine Frage passt zum Filter.",
+  "9df234c85ea4dd13": "Ausführungen",
+  "cf89c8609f7d9be1": "Fragen",
+  "ddb4eff81475fcdd": "Anderswo geschlossen",
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lauf"],
+        "other": [["count"], " Läufe"]
+      }
+    ]
+  ],
+  "6e273cbecdaed47a": [["count"], " warten auf dich"],
+  "eea200a1bede92b3": [["count"], " wartend"],
+  "417e75621733422e": [["count"], " beantwortet"],
+  "63b544ca065ab8d5": "Übersprungene ausblenden",
+  "8ee0c7ef7b01eb58": [["count"], " übersprungene anzeigen"],
+  "db71c0643c33a4eb": "Der gewählte Lauf",
+  "1a0156884c000be7": "Die gewählte Frage",
+  "e9a2106deb26d981": "Zurück zur Liste",
+  "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
+  "df319c2f329d9589": "Der Lauf",
+  "e9fa2a9e07bc739a": "Auf eigener Seite öffnen",
+  "43940245d18474c4": "Im Web öffnen",
+  "5b2d286c615193ef": "Verknüpftes Element",
+  "3b1102df77761fb7": "Hier wartet nichts auf dich.",
+  "6abe01667275d0ab": "Warteschlange leer.",
+  "98c3e3f0f7430d74": [["count"], " in dieser Sitzung beantwortet. "],
+  "032890dd9de2a6a3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weiterer wartet außerhalb dieses Filters."],
+        "other": [["count"], " weitere warten außerhalb dieses Filters."]
+      }
+    ]
+  ],
+  "ca238566fb4e2e4a": "Tastenkürzel",
+  "cae5c3205c01d062": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Eine Workflow-Datei hat ein Problem."
+    },
+    " ",
+    "Die letzte funktionierende Version läuft weiter."
+  ],
+  "ed8ce6ebc73dc12d": "Datei öffnen",
+  "145e1f7503ba3b2c": [
+    "Diese Umgebung hat keinen Lauf mit diesem Link.",
+    " ",
+    {
+      "t": "button",
+      "i": 1,
+      "c": "Zurück zu den Läufen"
+    }
+  ],
+  "7934a79b6cf5cf3e": "Zurück zur Liste",
+  "4af0894e3bf41cce": "Lauf wird geladen…",
+  "5d8d278ff828102d": "Alle Workflows",
+  "3b0f1659172107e4": "Alle Arten",
+  "33f61ceb98a7f91d": "Älteste zuerst",
+  "fafb84c35e1cd95d": "Neueste zuerst",
+  "5609160185fd6322": [
+    "gefragt",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "c98009be9a273b31": "Ausführung öffnen",
+  "92b3fd4692be3196": "Diese Frage wurde anderswo geschlossen, daher kann sie hier nicht beantwortet werden. Drück J für die nächste.",
+  "4533c2667c3e567d": [
+    "Beantwortet: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Der Lauf geht ohne dich weiter."
+  ],
+  "77073122a060f708": [
+    "Sende ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "…"
+  ],
+  "04d149d37bd64a45": [
+    "Nicht beantwortet: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Nichts wurde geändert; versuch es erneut."
+  ],
+  "0dba2de5d251a13e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " braucht eine Begründung. Schreib sie und drück dann"
+  ],
+  "6e6338dff630da85": [
+    "Mit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " antworten? Drück"
+  ],
+  "5dcc608130058a91": "Du kannst diese Frage lesen, aber hier nicht beantworten.",
+  "a0853e7a9b995cd3": "Zurück zur Entscheidung",
+  "1513a15edb785f58": "Zurück zum Lauf",
+  "a9daa49a2cea608e": "Zurück zur Frage",
+  "b46c8cabe10d10dc": "Was der Lauf getan hat",
+  "6bc7d41e095831d3": "Alle anzeigen",
+  "fab2b840662befd1": "zurück zur Entscheidung",
+  "10adc9b6e0f77f91": "zurück zum Lauf",
+  "63b70a451c08e1aa": "zurück zur Liste",
+  "0bfd940ca0057c26": "scrollen",
+  "4150fabf1c2ab1e0": "seine Bedienelemente",
+  "80c048a9aa342fd6": "bewegen",
+  "ad54b42fb39e5444": "zwischen Elementen wechseln",
+  "88e1a60a5763ae49": "drücken",
+  "6ae2c21c8ce9a9be": "Option wählen",
+  "ed21071d64e5b294": "bestätigen",
+  "de36e8073b449873": "abbrechen",
+  "de83551dc1d3e27f": "verknüpftes Element öffnen",
+  "0f2d3267c005ee86": "begründen",
+  "e5f0a740f34abf81": "Lauf öffnen",
+  "b64bad46b0393fcc": "Lauf lesen",
+  "8779da9f65deb1b4": "filtern",
+  "115c69de3202f664": "Öffnen",
+  "a7cada74ffde72c4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "1. Versuch",
+        "=2": "2. Versuch",
+        "=3": "3. Versuch",
+        "other": [["count"], ". Versuch"]
+      }
+    ]
+  ],
+  "2d6ab186583e49a7": "wartet, als Nächstes dran",
+  "3b6b67cac10b6869": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["wartet, ", ["count"], " davor"],
+        "other": ["wartet, ", ["count"], " davor"]
+      }
+    ]
+  ],
+  "c28f63d5f6bd956f": "Die Ausführung konnte nicht fortgesetzt werden",
+  "9f08e4bc38784043": [
+    ["title"],
+    " abbrechen? Die Agenten stoppen und die Ausführung kann nicht fortgesetzt werden."
+  ],
+  "74f297a7ce3240b7": "Die Ausführung konnte nicht abgebrochen werden",
+  "99703b94c6899d04": "Abgeschlossen",
+  "68bbd009a6d1b2d9": "Gestoppt",
+  "e7306bac986e531e": "Übersprungen",
+  "381cb077d77f652c": "Abgebrochen",
+  "44d2da5f43eb82da": "Zurück zur Liste der Ausführungen",
+  "653d4c0672c71cf7": "Ausführung abbrechen",
+  "d7d74ac6a9f96f6a": "Stoppen",
+  "3ef72248aecef948": ["dauerte ", ["duration"]],
+  "4de86ef104523c56": ["bisher ", ["duration"]],
+  "21e5f768537773a1": "Was die Ausführung berührt hat",
+  "16001dc86b606203": "Was passiert ist",
+  "7ac83c5d3de4625e": [["names"], " und ", ["count"], " weitere"],
+  "2b2b26d531b9208f": [["count"], " parallel"],
+  "fcec2af28d2309e2": [["count"], " laufen"],
+  "d705a8ecb8581a52": "Fragt dich",
+  "59242bf7656eda70": "Pausiert",
+  "8abb35a2b7c99f0a": "Bisherige Schritte",
+  "06e22c4e59d9e3e0": "wartet auf deine Freigabe",
+  "f93922a9de93c2fb": "arbeitet",
+  "27476552e042a3c1": ["wacht in ", ["duration"], " auf"],
+  "02a653303ed085cc": "wacht gleich auf",
+  "5b5e1f0f58bc6344": "läuft",
+  "67a9703a0adc15f2": ["Du hast ", ["choice"], " gesagt"],
+  "a10e5816028d73f9": [["who"], " hat ", ["choice"], " gesagt"],
+  "5d909061745095f6": "niemand hat geantwortet",
+  "db1c267a8ced14b6": ["zurückgezogen von ", ["by"]],
+  "8035e62c81c88803": "Kurze Schritte",
+  "cd29db2808e23bcb": ["Zurückgezogen von ", ["by"], "."],
+  "f6f26af74f5e9ec3": ["Zurückgezogen von ", ["by"], ": ", ["reason"]],
+  "61fd58806359dfce": "zurückgezogen",
+  "942e2a0941c2d777": "hat geschlafen",
+  "3d1a88af11cc773c": "hat gewartet",
+  "fd9f4d3d3f64f954": "gewartet",
+  "eb26df2cde78651e": ["läuft seit ", ["duration"]],
+  "5cf1711f75abaf49": "Live ansehen",
+  "2a1ec0dca9cd50a0": "Transkript",
+  "5c79467a48def53e": "kann erst weitergehen, wenn ihre Workflow-Version wieder registriert ist",
+  "44a664599c204f5c": "wartet darauf, dass du sie fortsetzt",
+  "47618e124a8c9437": ["versucht es in ", ["duration"], " von selbst erneut"],
+  "394a8e237a31f40e": "versucht es gleich von selbst erneut",
+  "00bca85ab38e38e2": "Grund der Pause",
+  "8c4411e98c9b2ba2": ["Pausiert bei ", ["step"]],
+  "cd3a5d96dda4cc72": "Die Frage konnte nicht beantwortet werden",
+  "004c41aff9c97873": "Ausführungen",
+  "2996e0b92cb5a68f": [
+    "Teil von ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "6cab24f51bed3e5d": [
+    "gestartet",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8bffb377e2a6a7de": "ihre Version ist nicht mehr registriert",
+  "f92d9132f7b85d1a": "Schritte werden geladen…",
+  "6ebc59f64c761a49": "Noch nichts.",
+  "e3ae04e712a854da": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat",
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " gesagt."
+  ],
+  "594d9397399d80fc": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat",
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " gesagt: ",
+    {
+      "i": 4,
+      "v": "v"
+    }
+  ],
+  "eeabeaa8b868d168": [
+    "Du hast",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " gesagt."
+  ],
+  "74a3b24efdb1d2f9": [
+    "Du hast",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " gesagt: ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "182751b6ee839a4a": [
+    "beantwortet",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1c8fbdd3d75ac3ae": [
+    "Thread auf ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Fortsetzen",
+  "8cebd63fc4c967d5": "Nur der fehlgeschlagene Schritt läuft erneut; zuvor Abgeschlossenes bleibt erhalten.",
+  "bc1e0a2a0f1e9552": "Braucht dich",
+  "baafd874834e2074": "Zur Entscheidung",
+  "5ff658b6115e1070": [
+    "gefragt",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "· die Ausführung wartet auf dich"
+  ],
+  "19abd94828a3bdbc": "Erst den Agenten fragen",
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " braucht eine Begründung."
+  ],
+  "5b89593fcd070edf": "hängt möglicherweise",
+  "16f1a3f1b6ae2035": "Diesen Thread gibt es nicht mehr.",
+  "4963c6955bddfb92": "Thread wird geladen…",
+  "11dd359b78813cb2": "Workflows-Breadcrumb",
+  "ad43327865c4bb0d": "Umgebung",
+  "1cc2901cea59419c": "Anzeige der Workflows",
+  "5a91caa9e89d9378": "Definitionen",
+  "97c2f81dfd3f97c7": "Workflows sind aus",
+  "6b3d4937bd201f1a": "Keine Umgebung verbunden",
+  "1f4cbbe2dbf718ea": "Verbinde eine Umgebung, um ihre Workflow-Ausführungen zu sehen.",
+  "2d6107cb78382d08": "Workflows",
+  "16f7df687349b399": "Definitionen",
+  "bf25ea7a59cfa33d": "Braucht dich",
+  "ff20ebd6cbe36638": "Alle Läufe",
+  "f0a212aadfe1257b": "Editor wird geladen…",
+  "2400254d362de84d": "Workflow-Ausführungen werden geladen…",
+  "20f194e003885e95": [
+    "Aktiviere sie für diesen Server in den",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Einstellungen → Labs"
+    },
+    "."
+  ],
+  "ac227ebb48ddb3d0": "Aktualisiere den Server, um Workflows zu verwenden.",
+  "42fd5d9659de2bc1": "Führe mehrstufige Aufgaben mit Agenten und Freigaben aus. Wenn du die Funktion ausschaltest, pausieren laufende Workflows.",
+  "821fc951ec1c53b0": "Ersten Lauf auf diesem Server starten",
+  "1152b3af8527c932": "Verwende Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche. Beginne mit einem Buchstaben, einer Ziffer oder einem Unterstrich.",
+  "cbc21a51ab5d1740": "Diese Datei existiert bereits. Wähle einen anderen Namen.",
+  "9761a7e659ae0748": "Neuer Workflow",
+  "8e12824b5a8b229e": "Workflow-Vorlage",
+  "a400c4040bb2a105": "Freigabe",
+  "fa04db605a873228": "Workflow-Dateien",
+  "6e2b7492a40272ee": "Frage zur Freigabe",
+  "9e352c799b527bb7": "Diese Versionshinweise freigeben?",
+  "cb3082f339bebb0f": "Gib eine Frage ein.",
+  "a316acaed55833d1": "Prüfe den Code, bevor du ihn auf diesem Server speicherst.",
+  "3873b046990ef870": "Code prüfen",
+  "fc4671fd69516fcc": "Dieser Server verwendet eine einzelne Workflow-Datei.",
+  "1e3665ea45b017d9": "Änderungen an Dateien in diesem Ordner werden automatisch geladen.",
+  "567d67312d631b36": "Noch keine Workflow-Dateien.",
+  "bdc2f21da8672b9a": "Beginne mit einer Freigabe oder schreibe deinen eigenen Workflow. Jeder abgeschlossene Schritt wird gespeichert.",
+  "34b9beb7c5d1084f": "Deine Workflows sind bereit. Läufe erscheinen hier, sobald sie starten.",
+  "e861546c2df47d46": "Begründung",
+  "7828e75710f16d8d": "Begründung (optional)",
+  "987d69e7d0f8bcf8": "Anleitung lesen"
 }

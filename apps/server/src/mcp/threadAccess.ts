@@ -306,6 +306,22 @@ export const assertFullAccess = (context: Caller, message: string) =>
     ? Effect.void
     : Effect.fail(new OrchestratorMcpFailure({ code: "capability_denied", message }));
 
+/**
+ * For work whose definition picks its own modes: the caller must hold the broadest modes a
+ * thread may run in here, full access or an administrator's ceiling below it.
+ */
+export const assertBroadestAccess = (context: Caller, what: string) => {
+  const broadest = context.scope.runtimeModeCeiling ?? "full-access";
+  return !isRuntimeModeAbove(broadest, context.limits.runtimeMode)
+    ? Effect.void
+    : Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: `Only a caller with ${broadest} access can ${what}, because that work picks its own modes. This caller is limited to ${context.limits.runtimeMode}.`,
+        }),
+      );
+};
+
 export const resolveProjectId = (context: Caller, projectId: ProjectId | undefined) =>
   projectId !== undefined
     ? Effect.succeed(projectId)

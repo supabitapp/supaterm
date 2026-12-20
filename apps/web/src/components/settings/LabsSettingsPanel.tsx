@@ -1,3 +1,9 @@
+import {
+  DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
+  MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
+} from "@supaterm/contracts";
+import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
+import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -6,9 +12,18 @@ import { threadPopoutsSupported } from "~/threadPopoutStore";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingResetButton,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import {
+  useScopedSettingsMixed,
+  useScopedSettings,
+  useUpdateScopedSettings,
+} from "./useScopedSettings";
 
 /** Features still settling in. */
 export function LabsSettingsPanel() {
@@ -18,7 +33,9 @@ export function LabsSettingsPanel() {
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const supported = (feature: "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts") =>
+  const supported = (
+    feature: "workflows" | "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts",
+  ) =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
       (environment) => environment.serverConfig?.environment.capabilities[feature] === true,
@@ -29,6 +46,12 @@ export function LabsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
+        {supported("workflows") ? (
+          <>
+            <WorkflowsRow />
+            <WorkflowSkippedRunsRow />
+          </>
+        ) : null}
         {showThreadGroups ? (
           <SettingsRow
             serverScoped
@@ -157,6 +180,102 @@ function SimlockHostsRow() {
           }
           aria-label={setting.title}
         />
+      }
+    />
+  );
+}
+
+function WorkflowsRow() {
+  const { connectedEnvironments } = useSettingsScope();
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("workflows-beta")}
+      settingKeys={["workflowsEnabled"]}
+      description={
+        <>
+          {gt`Run multi-step tasks with agents and approvals. Turning this off pauses existing runs.`}
+          {settings.workflowsEnabled ? (
+            <>
+              {" "}
+              <Link
+                to="/workflows"
+                search={{
+                  env:
+                    connectedEnvironments.length === 1
+                      ? connectedEnvironments[0]?.environmentId
+                      : undefined,
+                }}
+                className="underline underline-offset-2"
+              >{gt`Open workflows`}</Link>
+            </>
+          ) : null}
+        </>
+      }
+      control={
+        <ScopedSwitch
+          settingKeys={["workflowsEnabled"]}
+          checked={settings.workflowsEnabled}
+          onCheckedChange={(checked) => updateSettings({ workflowsEnabled: Boolean(checked) })}
+          aria-label={gt`Workflows`}
+        />
+      }
+    />
+  );
+}
+
+const NO_GROUPING: Intl.NumberFormatOptions = { useGrouping: false };
+
+function WorkflowSkippedRunsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["workflowSkippedRunsKept"]);
+  const gt = useGT();
+  if (!settings.workflowsEnabled) return null;
+  const kept = settings.workflowSkippedRunsKept;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("workflow-skipped-runs")}
+      settingKeys={["workflowSkippedRunsKept"]}
+      description={gt`How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.`}
+      resetAction={
+        mixed || kept !== DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT ? (
+          <SettingResetButton
+            label={gt`Reset skipped runs kept to default`}
+            onClick={() =>
+              updateSettings({ workflowSkippedRunsKept: DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="w-24">
+          <NumberField
+            value={mixed ? null : kept}
+            min={0}
+            max={MAX_WORKFLOW_SKIPPED_RUNS_KEPT}
+            format={NO_GROUPING}
+            size="sm"
+            onValueCommitted={(value) => {
+              if (value === null || !Number.isInteger(value) || (!mixed && value === kept)) return;
+              updateSettings({ workflowSkippedRunsKept: value });
+            }}
+          >
+            <NumberFieldGroup>
+              <NumberFieldInput
+                aria-label={gt`Skipped runs kept`}
+                placeholder={mixed ? gt`Mixed` : undefined}
+                onKeyDown={commitNumberFieldOnEnter}
+              />
+            </NumberFieldGroup>
+          </NumberField>
+        </div>
       }
     />
   );

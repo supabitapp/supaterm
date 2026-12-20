@@ -77,6 +77,7 @@ const thread = (
     readonly deletedAt?: DateTime.Utc;
     readonly subagentOf?: ThreadId;
     readonly sideChatOf?: ThreadId;
+    readonly workflowStep?: boolean;
     readonly delegatedFrom?: {
       readonly environmentId: EnvironmentId;
       readonly threadId: ThreadId;
@@ -140,6 +141,7 @@ const thread = (
             parentThreadId: null,
             relationshipToParent: null,
             rootThreadId: threadId,
+            ...(overrides.workflowStep === true ? { workflowStep: true } : {}),
           },
     forkedFrom: null,
     createdAt: at(0),

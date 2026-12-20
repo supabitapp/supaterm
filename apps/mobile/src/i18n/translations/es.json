@@ -12783,5 +12783,176 @@
         "other": [["count"], " agentes terminados"]
       }
     ]
-  ]
+  ],
+  "50bf2c8a1914d74d": "Ya no está registrado en este servidor",
+  "ff740b9a85183f7a": "Se ejecuta como parte de otros flujos de trabajo",
+  "3a22d6e521b377c5": "Se inicia a mano",
+  "8aa55921887920b0": ["Se inicia con ", ["triggers"]],
+  "a39bd5adbd093b60": "Te necesitan",
+  "8f12754030c723ca": "Trabajando",
+  "295506a7f56f39ef": "En pausa",
+  "4e534d11043e22f2": "Durmiendo",
+  "02f1544098540869": "En cola",
+  "55023ba0bf45e03e": "Esperando",
+  "ec64197f38b8217c": "Terminada",
+  "f2d69af8bb8ab95f": "Detenida",
+  "942cf8575f9f220f": "Omitida",
+  "f00677a25c67c859": "Cancelada",
+  "ad45a833487361a1": ["Pregunta: ", ["question"], " y ", ["more"], " más"],
+  "afbd60f79b703561": ["Pregunta: ", ["question"]],
+  "794853f6ca41f68e": "Falló un paso",
+  "fad02ca165bc267f": "Ejecuta sus propios pasos",
+  "a341e665c0919cf8": [["step"], " está trabajando"],
+  "fa8574804caba656": ["Durmiendo en ", ["step"]],
+  "2f83677044ff3a39": ["En cola para ", ["pool"]],
+  "9857884318f5d36c": ["Ejecuta ", ["run"]],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución en curso"],
+        "other": [["count"], " ejecuciones en curso"]
+      }
+    ]
+  ],
+  "6826ad7049c1da32": "Esperando",
+  "3f4c4394275ba960": ["Esperando a ", ["step"]],
+  "96e261ec462ae465": "Finalizada",
+  "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "bbf9a49fb1803539": "Ejecución",
+  "d5c3087874b4aaba": "No se pudo enviar la respuesta",
+  "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
+  "b309ef79a47395cb": "El porqué, en una frase. Acompaña a la respuesta que elijas.",
+  "c1b3a8d67bf48697": "Preguntar antes al agente",
+  "c28f63d5f6bd956f": "No se pudo reanudar la ejecución",
+  "bb53c53d1ef3df5f": "¿Cancelar esta ejecución?",
+  "0b82e56a1396f9d4": "Sus agentes se detienen y la ejecución no se podrá reanudar.",
+  "21237eb6b59ebd67": "Mantenerla",
+  "653d4c0672c71cf7": "Cancelar ejecución",
+  "74f297a7ce3240b7": "No se pudo cancelar la ejecución",
+  "bba28cfada090552": "Falló un paso.",
+  "c5b5baa12282ba8b": "No puede continuar hasta que su versión del flujo de trabajo vuelva a registrarse.",
+  "3c1a42111c032ddc": "Espera a que la reanudes.",
+  "a5c7dbc7c3a4452d": "Lo reintenta sola, o reanúdala ahora.",
+  "cc1e7cb932c643db": "Cargando los pasos de la ejecución…",
+  "2f5a7fc2b59e90be": "Cargando la ejecución…",
+  "1560ba9b106abab6": "No se pudo cargar la ejecución",
+  "a8ee96b0bd7d584c": "Un momento.",
+  "0f06b04571a97324": "Esta ejecución no está en la lista",
+  "38913777e08a3d12": "Puede que sea anterior a las ejecuciones que este servidor aún muestra.",
+  "5609160185fd6322": [
+    "preguntó",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " necesita un motivo."
+  ],
+  "9de4e24c9273b496": "Esta conexión puede leer ejecuciones, pero no responderlas.",
+  "de0fac3298075778": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · iniciada",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "7f9ba1635ae9dda1": "Ejecuciones de flujos de trabajo",
+  "b44898ac71701021": "Trabajando",
+  "aaf400e28af2acba": "Falló",
+  "6f9212ed860d178f": "Terminado",
+  "8594db67359d5fac": ["Respondió ", ["choice"]],
+  "65ce18ed9e68a629": ["Respondió ", ["choice"], ": ", ["reason"]],
+  "cd29db2808e23bcb": ["Retirada por ", ["by"], "."],
+  "f6f26af74f5e9ec3": ["Retirada por ", ["by"], ": ", ["reason"]],
+  "5cf1711f75abaf49": "Ver en directo",
+  "f7fe8b092bcd2ed7": "Transcripción",
+  "dbd3febb5f3e109a": "Abrir ejecución",
+  "4706e84535c91ec9": [
+    "por ti,",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "182751b6ee839a4a": [
+    "respondida",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9697d26849df3c8d": [
+    "por ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ",",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "7dfd2f1c373f0024": "Cargando el paso…",
+  "f93922a9de93c2fb": "trabajando",
+  "788d0566160636f0": "en espera",
+  "702991d004304b1c": "esperando",
+  "2d6ab186583e49a7": "en cola, el siguiente",
+  "3b6b67cac10b6869": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["en cola, ", ["count"], " delante"],
+        "other": ["en cola, ", ["count"], " delante"]
+      }
+    ]
+  ],
+  "7683b63e2ea3d965": "en curso",
+  "165a1c9ccc2ccb64": "falló",
+  "85eb2ef19c9f27ee": ["Respondiste ", ["choice"]],
+  "a759bbcb11b10e8c": [["who"], " respondió ", ["choice"]],
+  "5d909061745095f6": "nadie respondió",
+  "db1c267a8ced14b6": ["retirada por ", ["by"]],
+  "7ac83c5d3de4625e": [["names"], " y ", ["count"], " más"],
+  "2b2b26d531b9208f": [["count"], " en paralelo"],
+  "fcec2af28d2309e2": [["count"], " en curso"],
+  "68bbd009a6d1b2d9": "Detenida",
+  "e7306bac986e531e": "Omitida",
+  "381cb077d77f652c": "Cancelada",
+  "5d89f2d97c963ea7": "Te necesitan",
+  "583c6fd9e617f5b5": "En ejecución",
+  "0d1ccc6c6b96a0d4": "Todas",
+  "faddd2cd3785f761": "Nada espera tu respuesta.",
+  "d7f98b25055ea418": "No hay nada en ejecución.",
+  "bda714d03cbf0785": "Aún no hay ejecuciones.",
+  "343254bd9478dcea": "No hay preguntas de este tipo esperándote.",
+  "63b544ca065ab8d5": "Ocultar omitidos",
+  "8ee0c7ef7b01eb58": ["Mostrar ", ["count"], " omitidos"],
+  "6b3d4937bd201f1a": "Ningún entorno conectado",
+  "1f4cbbe2dbf718ea": "Conecta un entorno para ver sus ejecuciones de flujos de trabajo.",
+  "fe37795066feca8e": "Aún no hay ejecuciones de flujos de trabajo",
+  "ae256243ff39801c": "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en tu ordenador, en Flujos de trabajo y luego Definiciones.",
+  "4a5656545d7afcc7": "Todos los tipos",
+  "4ac409f8bf70ce6e": "Otras",
+  "7fff1526d95995cd": "Flujos de trabajo",
+  "ac227ebb48ddb3d0": "Actualiza el servidor para usar los flujos de trabajo.",
+  "97c2f81dfd3f97c7": "Los flujos de trabajo están desactivados",
+  "4abf5775516186e5": "En la web o en la aplicación de escritorio, ve a Ajustes → Labs → Flujos de trabajo."
 }

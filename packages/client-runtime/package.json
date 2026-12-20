@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./workflows": "./src/workflows.ts",
     "./mobile-thread-title": {
       "types": "./src/mobileThreadTitle.ts",
       "default": "./src/mobileThreadTitle.ts"

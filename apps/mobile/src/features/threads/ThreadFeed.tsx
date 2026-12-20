@@ -99,6 +99,7 @@ import { encodeComposerContextFragment } from "@supaterm/shared/composerContextC
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import { useLinkedThreadLinkNames } from "../../state/peerLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@supaterm/shared/promptLinks";
+import { parseWorkflowRunHref } from "@supaterm/shared/workflowRunLinks";
 import {
   parseComposerContextHref,
   collectComposerContextReferences,
@@ -3806,6 +3807,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (parseMessageThreadLink(href)) {
       const target = resolveLinkedThread(href);
       if (target) openThreadLink(target);
+      return;
+    }
+    const workflowRun = parseWorkflowRunHref(href);
+    if (workflowRun) {
+      navigation.navigate("WorkflowRun", workflowRun);
       return;
     }
     const media = resolveMarkdownMediaPreview(href, {
