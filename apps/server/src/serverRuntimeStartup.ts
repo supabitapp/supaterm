@@ -403,7 +403,7 @@ export const openStartupBrowser = Effect.gen(function* () {
 interface StartupOptions {
   readonly activate?: Effect.Effect<void>;
   readonly awaitAuxiliaryParked?: Effect.Effect<void>;
-  readonly awaitPairingEndpoints?: Effect.Effect<void>;
+  readonly awaitPairingEndpoints?: Effect.Effect<boolean>;
   readonly abort?: (error: ServerRuntimeStartupError) => Effect.Effect<void>;
 }
 
@@ -592,10 +592,18 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
 
     yield* forkParked(
       Effect.gen(function* () {
-        yield* (options?.awaitPairingEndpoints ?? Effect.void).pipe(Effect.timeoutOption(10_000));
+        const tailscalePublished = yield* (
+          options?.awaitPairingEndpoints ?? Effect.succeed(false)
+        ).pipe(
+          Effect.timeout(10_000),
+          Effect.orElseSucceed(() => false),
+        );
         if (serverConfig.startupPresentation === "headless") {
           yield* Effect.logDebug("startup phase: headless access info");
-          const output = yield* headlessServeOutput({ serviceManaged: launcher.managed });
+          const output = yield* headlessServeOutput({
+            serviceManaged: launcher.managed,
+            tailscalePublished,
+          });
           yield* runStartupPhase("headless.output", Console.log(output));
         } else {
           yield* Effect.logDebug("startup phase: browser open check");

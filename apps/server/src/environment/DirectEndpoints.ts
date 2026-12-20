@@ -71,7 +71,7 @@ const VIRTUAL_INTERFACE =
  */
 const LINUX_CONTAINER_INTERFACE = /^(ve-|vb-|vz-)/;
 
-export const isVirtualInterface = (name: string, platform: NodeJS.Platform): boolean =>
+const isVirtualInterface = (name: string, platform: NodeJS.Platform): boolean =>
   VIRTUAL_INTERFACE.test(name) || (platform === "linux" && LINUX_CONTAINER_INTERFACE.test(name));
 
 const isTailscaleInterface = (
@@ -97,19 +97,28 @@ export function advertisedTailscaleIps(
 }
 
 // Windows adapter names are mutable; Linux bridges can inherit these MACs.
-export const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
+const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
 
-export function resolveBoundEndpoints(input: {
+interface BoundNetwork {
   readonly platform: NodeJS.Platform;
   readonly host: string | undefined;
   readonly port: number;
   readonly interfaces: NetworkInterfacesMap;
-  readonly isolatedBridges?: ReadonlySet<string>;
-}): ReadonlyArray<ServerDirectEndpoint> {
+  readonly privateNetworkOnly?: boolean | undefined;
+}
+
+export function resolveBoundEndpoints(
+  input: BoundNetwork & {
+    readonly isolatedBridges?: ReadonlySet<string>;
+  },
+): ReadonlyArray<ServerDirectEndpoint> {
   if (isLoopbackHost(input.host)) return [];
   const tailscaleAddresses = tailscaleAddressesOf(input.interfaces);
+  const interfaces = Object.entries(input.interfaces);
+  if (input.privateNetworkOnly)
+    interfaces.sort(([a], [b]) => Number(a.startsWith("br-")) - Number(b.startsWith("br-")));
   const addresses = isWildcardHost(input.host)
-    ? Object.entries(input.interfaces)
+    ? interfaces
         .flatMap(([name, entries]) =>
           isVirtualInterface(name, input.platform) || input.isolatedBridges?.has(name)
             ? []
@@ -175,6 +184,15 @@ const readIsolatedLinuxBridges = Effect.fn("DirectEndpoints.readIsolatedLinuxBri
   return isolated;
 });
 
+export const discoverBoundEndpoints = Effect.fn("DirectEndpoints.discoverBoundEndpoints")(
+  function* (input: BoundNetwork) {
+    if (input.platform !== "linux" || !isWildcardHost(input.host))
+      return resolveBoundEndpoints(input);
+    const isolatedBridges = yield* readIsolatedLinuxBridges(Object.keys(input.interfaces));
+    return resolveBoundEndpoints({ ...input, isolatedBridges });
+  },
+);
+
 /** @public */
 export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -193,20 +211,13 @@ export const make = Effect.gen(function* () {
   } | null = null;
   const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
     const captureSeq = ++boundCaptureSeq;
-    const interfaces = networkInterfaces();
-    const isolatedBridges =
-      platform === "linux" && isWildcardHost(config.host)
-        ? yield* readIsolatedLinuxBridges(Object.keys(interfaces)).pipe(
-            Effect.provideService(FileSystem.FileSystem, fileSystem),
-          )
-        : undefined;
-    const bound = resolveBoundEndpoints({
+    const bound = yield* discoverBoundEndpoints({
       platform,
       host: config.host,
       port: config.port,
-      interfaces,
-      ...(isolatedBridges === undefined ? {} : { isolatedBridges }),
-    });
+      privateNetworkOnly: config.privateNetworkOnly,
+      interfaces: networkInterfaces(),
+    }).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
     const servedUrl = yield* Ref.get(servedEndpoint);
     // Order by interface capture time so a slower bridge check cannot regress a newer sample.
     const endpoints =

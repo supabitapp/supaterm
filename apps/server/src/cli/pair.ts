@@ -19,7 +19,6 @@ import {
   resolveRemotePairingTarget,
 } from "@supaterm/shared/remote";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as NodeOS from "node:os";
 import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
@@ -47,7 +46,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { resolveBoundEndpoints } from "../environment/DirectEndpoints.ts";
+import { discoverBoundEndpoints } from "../environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "../os-jank.ts";
 import {
   type PersistedServerRuntimeState,
@@ -672,7 +671,7 @@ export const pairCommand = Command.make("pair", {
       const notes: Array<string> = [];
       let relayUrl = target.descriptor.relayUrl;
       let irohRelayUrls: IrohRelayUrls | undefined;
-      let pairingBaseUrl: string;
+      let pairingBaseUrl: string | undefined;
       if (useRelay) {
         const mode = flags.words ? "words" : Option.isSome(flags.ttl) ? "link" : "shared";
         const prepared = yield* prepareRelayInvitation(target, config, mode, {
@@ -713,12 +712,21 @@ export const pairCommand = Command.make("pair", {
         });
         pairingBaseUrl = resolved.baseUrl;
         notes.push(...resolved.notes);
-      } else {
+      }
+      const interfaces = (yield* HostProcess.NetworkInterfaces)();
+      const endpoints = yield* discoverBoundEndpoints({
+        platform: yield* HostProcess.Platform,
+        host: target.state.host,
+        port: target.state.port,
+        privateNetworkOnly: target.state.privateNetworkOnly,
+        interfaces,
+      });
+      if (pairingBaseUrl === undefined) {
         pairingBaseUrl =
           target.state.devUrl ??
           resolveHeadlessConnectionString(target.state.host, target.state.port, {
-            privateNetworkOnly: target.state.privateNetworkOnly,
-            platform: yield* HostProcess.Platform,
+            interfaces,
+            privateEndpoints: target.state.privateNetworkOnly ? endpoints : undefined,
           });
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
@@ -744,12 +752,7 @@ export const pairCommand = Command.make("pair", {
         environmentId: target.descriptor.environmentId,
         relayUrl,
         irohRelayUrls,
-        routes: resolveBoundEndpoints({
-          platform: yield* HostProcess.Platform,
-          host: target.state.host,
-          port: target.state.port,
-          interfaces: NodeOS.networkInterfaces(),
-        }).map((endpoint) => endpoint.httpBaseUrl),
+        routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
       });
 
       yield* Console.log(

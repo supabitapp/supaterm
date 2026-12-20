@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The private-network gate guards the node:http server.
 import type * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
+import type { ServerDirectEndpoint } from "@supaterm/contracts";
 import { TunnelSocket } from "@supaterm/shared/relay/tunnelNode";
 import { tunnelPeerOfSocket } from "./relay/tunnelPeer.ts";
 import * as Clock from "effect/Clock";
@@ -119,76 +120,33 @@ const loopbackAddressFor = (host: string | undefined): string =>
 export const resolveLocalOrigin = (host: string | undefined, port: number): string =>
   `http://${formatHostForUrl(host && !isWildcardHost(host) ? normalizeHost(host) : loopbackAddressFor(host))}:${port}`;
 
-const resolveHeadlessConnectionHost = (
-  host: string | undefined,
-  interfaces: NetworkInterfacesMap,
-  privateNetworkOnly: boolean,
-  platform: NodeJS.Platform,
-): string => {
-  if (!host) {
-    return loopbackAddressFor(host);
-  }
-
-  if (!isWildcardHost(host)) {
-    return normalizeHost(host);
-  }
-
-  const isLastResort = (name: string) => privateNetworkOnly && name.startsWith("br-");
-  const interfaceEntries = Object.entries(interfaces)
-    .toSorted(([a], [b]) => Number(isLastResort(a)) - Number(isLastResort(b)))
-    .flatMap(([name, entries]) =>
-      privateNetworkOnly && DirectEndpoints.isVirtualInterface(name, platform)
-        ? []
-        : (entries ?? []),
-    );
-  const eligibleIpv4Entries = interfaceEntries.filter(
-    (entry) =>
-      !entry.internal &&
-      isIpv4Family(entry.family) &&
-      (!privateNetworkOnly ||
-        (isPrivateNetworkAddress(entry.address) &&
-          !(platform === "win32" && DirectEndpoints.WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)))),
-  );
-
-  const routableIpv4Entries = eligibleIpv4Entries.filter(
-    (entry) => !isBenchmarkingAddressHost(entry.address),
-  );
-  const externalIpv4Entries =
-    routableIpv4Entries.length > 0 ? routableIpv4Entries : eligibleIpv4Entries;
-
-  const externalIpv4 = privateNetworkOnly
-    ? (externalIpv4Entries.find((entry) => !isSharedAddressSpaceHost(entry.address)) ??
-      externalIpv4Entries[0])
-    : externalIpv4Entries[0];
-  if (externalIpv4) {
-    return externalIpv4.address;
-  }
-  if (privateNetworkOnly) {
-    return loopbackAddressFor(host);
-  }
-
-  const externalIpv6 = interfaceEntries.find(
-    (entry) => !entry.internal && isIpv6Family(entry.family),
-  );
-  return externalIpv6 ? normalizeHost(externalIpv6.address) : loopbackAddressFor(host);
-};
-
 export const resolveHeadlessConnectionString = (
   host: string | undefined,
   port: number,
   options: {
     readonly interfaces?: NetworkInterfacesMap;
-    readonly privateNetworkOnly?: boolean | undefined;
-    readonly platform: NodeJS.Platform;
+    readonly privateEndpoints?: ReadonlyArray<ServerDirectEndpoint> | undefined;
   },
 ): string => {
-  const connectionHost = resolveHeadlessConnectionHost(
-    host,
-    options.interfaces ?? NodeOS.networkInterfaces(),
-    options.privateNetworkOnly === true,
-    options.platform,
+  if (!host || !isWildcardHost(host)) return resolveLocalOrigin(host, port);
+  if (options.privateEndpoints !== undefined) {
+    const addresses = options.privateEndpoints.flatMap(({ httpBaseUrl }) =>
+      httpBaseUrl.startsWith("http://") ? [new URL(httpBaseUrl).hostname] : [],
+    );
+    const routable = addresses.filter((value) => !isBenchmarkingAddressHost(value));
+    const address =
+      routable.find((value) => !isSharedAddressSpaceHost(value)) ?? routable[0] ?? addresses[0];
+    return resolveLocalOrigin(address ?? host, port);
+  }
+  const entries = Object.values(options.interfaces ?? NodeOS.networkInterfaces()).flatMap(
+    (entry) => entry ?? [],
   );
-  return `http://${formatHostForUrl(connectionHost)}:${port}`;
+  const ipv4 = entries.filter((entry) => !entry.internal && isIpv4Family(entry.family));
+  const external =
+    ipv4.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
+    ipv4[0] ??
+    entries.find((entry) => !entry.internal && isIpv6Family(entry.family));
+  return resolveLocalOrigin(external?.address ?? host, port);
 };
 
 const resolveListeningPort = (address: unknown, fallbackPort: number): number => {
@@ -232,7 +190,8 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
     `Token: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
     `App link: ${buildPairingAppLink(accessInfo.pairingUrl)}`,
-    ...(isLoopbackHost(new URL(accessInfo.connectionString).hostname)
+    ...(accessInfo.connectionString.startsWith("https://") ||
+    isLoopbackHost(new URL(accessInfo.connectionString).hostname)
       ? []
       : [
           "",
@@ -244,21 +203,46 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
     "",
   ].join("\n");
 
-const resolveServeConnectionString = Effect.gen(function* () {
-  const serverConfig = yield* ServerConfig.ServerConfig;
+const resolveServeConnectionString = Effect.fn("resolveServeConnectionString")(function* (
+  endpoints?: ReadonlyArray<ServerDirectEndpoint>,
+) {
+  const config = yield* ServerConfig.ServerConfig;
   const httpServer = yield* HttpServer.HttpServer;
+  const privateEndpoints = config.privateNetworkOnly
+    ? (endpoints ?? (yield* (yield* DirectEndpoints.DirectEndpoints).resolveAvailable()))
+    : undefined;
   return resolveHeadlessConnectionString(
-    serverConfig.host,
-    resolveListeningPort(httpServer.address, serverConfig.port),
-    { privateNetworkOnly: serverConfig.privateNetworkOnly, platform: yield* HostProcess.Platform },
+    config.host,
+    resolveListeningPort(httpServer.address, config.port),
+    { privateEndpoints },
   );
 });
 
-const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(function* () {
+const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(function* (
+  tailscalePublished: boolean,
+) {
   const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
   const environment = yield* ServerEnvironment.ServerEnvironmentIdentity;
-  const endpoints = yield* DirectEndpoints.DirectEndpoints;
-  const connectionString = yield* resolveServeConnectionString;
+  const discovery = yield* DirectEndpoints.DirectEndpoints;
+  const serveEnabled = (yield* ServerConfig.ServerConfig).tailscaleServeEnabled;
+  let endpoints = yield* discovery.resolve();
+  let servedOrigin: string | undefined;
+  if (serveEnabled && tailscalePublished) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) {
+        yield* Effect.sleep("1 second");
+        endpoints = yield* discovery.resolve();
+      }
+      const served = endpoints.find(
+        (endpoint) => endpoint.kind === "tailnet" && endpoint.httpBaseUrl.startsWith("https://"),
+      );
+      if (served) {
+        servedOrigin = new URL(served.httpBaseUrl).origin;
+        break;
+      }
+    }
+  }
+  const connectionString = servedOrigin ?? (yield* resolveServeConnectionString(endpoints));
   const issued = yield* serverAuth.issueStartupPairingCredential();
 
   return {
@@ -266,7 +250,7 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
     token: issued.credential,
     pairingUrl: buildPairingUrl(connectionString, issued.credential, {
       environmentId: yield* environment.getEnvironmentId,
-      routes: (yield* endpoints.resolve()).map((endpoint) => endpoint.httpBaseUrl),
+      routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
     }),
   } satisfies HeadlessServeAccessInfo;
 });
@@ -277,9 +261,12 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
  */
 export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (options: {
   readonly serviceManaged: boolean;
+  readonly tailscalePublished?: boolean;
 }) {
   if (!options.serviceManaged) {
-    return formatHeadlessServeOutput(yield* issueHeadlessServeAccessInfo());
+    return formatHeadlessServeOutput(
+      yield* issueHeadlessServeAccessInfo(options.tailscalePublished ?? false),
+    );
   }
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const pairCommand =
@@ -288,7 +275,7 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
       : `supaterm pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
     "Supaterm server is ready.",
-    `Connection string: ${yield* resolveServeConnectionString}`,
+    `Connection string: ${yield* resolveServeConnectionString()}`,
     `Run \`${pairCommand}\` on this machine to connect a device.`,
     "",
   ].join("\n");

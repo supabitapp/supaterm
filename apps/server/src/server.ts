@@ -24,6 +24,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -955,7 +956,7 @@ const layerMakeServer = Layer.unwrap(
     const layerActivation = Layer.succeed(ServerActivation.ServerActivation, awaitActivation);
     const runtimeStateParked = yield* Deferred.make<void>();
     const tailscaleParked = yield* Deferred.make<void>();
-    const tailscaleSettled = yield* Deferred.make<void>();
+    const tailscaleSettled = yield* Deferred.make<boolean>();
     const routesReady = yield* Deferred.make<void>();
     const layerLauncher = ServiceLauncherClient.layer;
 
@@ -1017,20 +1018,24 @@ const layerMakeServer = Layer.unwrap(
             const server = yield* HttpServer.HttpServer;
             const address = server.address;
             if (typeof address === "string" || !("port" in address)) {
-              return;
+              return false;
             }
-            yield* manageTailscaleServe({
+            return yield* manageTailscaleServe({
               localPort: address.port,
               servePort: config.tailscaleServePort,
               localHost: loopbackUrlHostForAddress(address),
             });
-          }).pipe(Effect.ensuring(Deferred.succeed(tailscaleSettled, undefined))),
+          }).pipe(
+            Effect.onExit((exit) =>
+              Deferred.succeed(tailscaleSettled, Exit.isSuccess(exit) && exit.value),
+            ),
+          ),
         ).pipe(Layer.provide(NetService.layer))
       : Layer.empty;
     const layerRuntimeServices = ServerRuntimeStartup.layerWithOptions({
       awaitPairingEndpoints: config.tailscaleServeEnabled
         ? Deferred.await(tailscaleSettled)
-        : Effect.void,
+        : Effect.succeed(false),
       activate: Deferred.succeed(activation, undefined).pipe(Effect.asVoid),
       abort: (error) => Deferred.die(activation, error).pipe(Effect.asVoid),
       awaitAuxiliaryParked: Effect.all(

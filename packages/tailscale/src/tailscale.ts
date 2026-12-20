@@ -724,7 +724,7 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
   readonly servePort: number;
   readonly localHost?: string;
 }): Effect.fn.Return<
-  void,
+  boolean,
   never,
   ChildProcessSpawner.ChildProcessSpawner | NetService.NetService | Scope.Scope
 > {
@@ -758,14 +758,14 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
             : "Tailscale Serve left off; its current routes could not be read",
           { localPort: route.localPort, servePort: route.servePort },
         );
-        return route;
+        return { ...route, published: false };
       }
       return yield* ensureTailscaleServe({
         localPort: route.localPort,
         servePort: route.servePort,
         localHost: route.urlHost,
       }).pipe(
-        Effect.as(route),
+        Effect.as({ ...route, published: true }),
         Effect.tap(() =>
           Effect.logInfo("Tailscale Serve configured", {
             localPort: route.localPort,
@@ -782,7 +782,7 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
               ? `Tailscale Serve left off; this Tailscale install can only proxy to localhost, not ${route.urlHost}. Bind --host 127.0.0.1 or 0.0.0.0 instead`
               : "Failed to configure Tailscale Serve",
             { cause, localPort: route.localPort, servePort: route.servePort },
-          ).pipe(Effect.as(permanent ? null : route));
+          ).pipe(Effect.as(permanent ? null : { ...route, published: false }));
         }),
       );
     }),
@@ -834,7 +834,7 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
         : Effect.void,
   );
 
-  if (configured === null) return;
+  if (configured === null) return false;
 
   // Startup can fail to publish and the route can go stale later, so whoever finds the port
   // empty or held by a dead port takes it.
@@ -860,6 +860,7 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
     Effect.forever,
     Effect.forkScoped,
   );
+  return configured.published;
 });
 
 export const probeTailscaleHttpsEndpoint = Effect.fn("tailscale.probeTailscaleHttpsEndpoint")(
