@@ -82,7 +82,10 @@ export function makeGuestActions({
       .pipe(Effect.mapError((cause) => refuse("voice_unavailable", cause)));
   });
 
-  /** The session's thread and share, for an action only a link that lets its guest send allows. */
+  /**
+   * The session's thread and share, for an action only a link that lets its guest send allows.
+   * Each such action spends the link's allowance.
+   */
   const authorizeSender = Effect.fn("GuestShareService.authorizeSender")(function* (
     session: string,
     shareId: GuestShareId,
@@ -92,6 +95,7 @@ export function makeGuestActions({
     if (guestShareAccess(share) !== "send") {
       return yield* unavailable;
     }
+    yield* spendAllowance(share.id);
     return { thread, share };
   });
 
@@ -100,7 +104,6 @@ export function makeGuestActions({
     request: GuestStopRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);
-    yield* spendAllowance(share.id);
     // No `holdQueue`: the owner's queue, child threads and watches are not the guest's to stop.
     yield* dispatch({
       type: "run.interrupt",
@@ -153,7 +156,6 @@ export function makeGuestActions({
     request: GuestRespondRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);
-    yield* spendAllowance(share.id);
     const action = yield* pendingRequest(thread.id, request.requestId);
     const answer =
       action === "approval"
@@ -176,7 +178,6 @@ export function makeGuestActions({
     request: GuestHoldRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);
-    yield* spendAllowance(share.id);
     if ((yield* pendingRequest(thread.id, request.requestId)) !== "questions") {
       return yield* unavailable;
     }

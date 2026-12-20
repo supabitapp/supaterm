@@ -25,7 +25,7 @@ export const guestActionPath = (action: GuestAction, shareId: string) =>
  * What came of a POST to a guest route. `unanswered` means no answer arrived, so the host may
  * have acted on it; `refused` means the host answered and did nothing.
  */
-export type GuestPostOutcome =
+type GuestPostOutcome =
   | { readonly status: "done"; readonly response: Response }
   | { readonly status: "refused" | "unanswered"; readonly message: string };
 

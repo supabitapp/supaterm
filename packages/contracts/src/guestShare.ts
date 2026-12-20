@@ -156,7 +156,6 @@ export type GuestStopRequest = typeof GuestStopRequest.Type;
 
 /** The two answers a guest may give an approval: both cover this one action and nothing after it. */
 export const GuestApprovalDecision = Schema.Literals(["accept", "decline"]);
-export type GuestApprovalDecision = typeof GuestApprovalDecision.Type;
 
 /** A guest's answer to one request the agent waits on: a decision, or answers to its questions. */
 export const GuestRespondRequest = Schema.Struct({
