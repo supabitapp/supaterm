@@ -1,7 +1,7 @@
 import {
   DEFAULT_IROH_LOOKUP_URL,
   type IrohRelayUrls,
-  usesSupatermIrohRelays,
+  publishesIrohHomeRelay,
 } from "@supaterm/contracts";
 import type { IrohOffer } from "@supaterm/shared/iroh/helperClient";
 import * as Context from "effect/Context";
@@ -84,7 +84,7 @@ const make = Effect.gen(function* () {
             relayUrls: input.relayUrls,
             ingress: endpoint,
             bindPort: config.port,
-            ...(usesSupatermIrohRelays(input.relayUrls)
+            ...(publishesIrohHomeRelay(input.relayUrls)
               ? { lookupUrl: DEFAULT_IROH_LOOKUP_URL }
               : {}),
           },

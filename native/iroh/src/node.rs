@@ -7,9 +7,13 @@ use std::{
 
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, SecretKey, TransportAddr,
-    address_lookup::{PkarrPublisher, PkarrResolver},
+    address_lookup::{
+        AddrFilter, AddressLookup, AddressLookupBuilder, AddressLookupBuilderError, EndpointInfo,
+        Error as LookupError, Item, PkarrPublisher, PkarrRelayClient,
+    },
     endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
+use n0_future::boxed::BoxStream;
 use thiserror::Error;
 use tokio::sync::Mutex;
 use url::Url;
@@ -32,6 +36,7 @@ pub const CLOSE_MISMATCH: u32 = 4;
 const MAX_STREAMS: u32 = 256;
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(45);
+const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Error)]
 pub enum NodeError {
@@ -86,10 +91,8 @@ pub fn parse_endpoint_id(value: &str) -> Result<EndpointId, NodeError> {
         .ok_or(NodeError::InvalidEndpointId)
 }
 
-pub fn parse_lookup_url(value: Option<&str>) -> Result<Option<Url>, NodeError> {
-    value
-        .map(|value| value.parse().map_err(|_| NodeError::InvalidLookupUrl))
-        .transpose()
+pub fn parse_lookup_url(value: &str) -> Result<Url, NodeError> {
+    value.parse().map_err(|_| NodeError::InvalidLookupUrl)
 }
 
 pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
@@ -102,26 +105,79 @@ fn relay_config(relay: RelayUrl) -> RelayConfig {
     RelayConfig::from(relay).with_auth_token(RELAY_TOKEN)
 }
 
+type Listed = Arc<Mutex<HashSet<RelayUrl>>>;
+type DialedById = Arc<std::sync::Mutex<HashSet<EndpointId>>>;
+
 /// A client endpoint. iroh sends a relay its token only when the relay is in the
 /// endpoint's own list, and a dial can name one that is not, so `addr` lists it
 /// first. Listing a relay makes iroh measure the network again, so it is done once.
 #[derive(Clone)]
 pub struct Dialer {
     pub endpoint: Endpoint,
-    listed: Arc<Mutex<HashSet<RelayUrl>>>,
+    listed: Listed,
+    by_id: DialedById,
+}
+
+/// iroh looks a peer up on every dial that has no path yet. Only hosts dialed by ID
+/// are looked up, a slow answer is abandoned, and a relay this client does not list
+/// is refused, since it would get no token.
+#[derive(Debug)]
+struct HostLookup {
+    url: Url,
+    listed: Listed,
+    by_id: DialedById,
+}
+
+#[derive(Debug)]
+struct HostResolver {
+    client: PkarrRelayClient,
+    listed: Listed,
+    by_id: DialedById,
+}
+
+impl AddressLookupBuilder for HostLookup {
+    fn into_address_lookup(
+        self,
+        endpoint: &Endpoint,
+    ) -> Result<impl AddressLookup, AddressLookupBuilderError> {
+        let dns = endpoint.dns_resolver()?.clone();
+        Ok(HostResolver {
+            client: PkarrRelayClient::new(self.url, endpoint.tls_config().clone(), dns),
+            listed: self.listed,
+            by_id: self.by_id,
+        })
+    }
+}
+
+impl AddressLookup for HostResolver {
+    fn resolve(&self, id: EndpointId) -> Option<BoxStream<Result<Item, LookupError>>> {
+        if !self.by_id.lock().ok()?.contains(&id) {
+            return None;
+        }
+        let client = self.client.clone();
+        let listed = self.listed.clone();
+        let found = async move {
+            let failed = |error: std::io::Error| LookupError::from_err_any("supaterm", error);
+            let packet = tokio::time::timeout(LOOKUP_TIMEOUT, client.resolve(id))
+                .await
+                .map_err(|_| failed(std::io::ErrorKind::TimedOut.into()))?
+                .map_err(|error| failed(std::io::Error::other(error)))?;
+            let info = EndpointInfo::from_pkarr_signed_packet(&packet)
+                .map_err(|error| failed(std::io::Error::other(error)))?;
+            let listed = listed.lock().await;
+            if !info.relay_urls().all(|relay| listed.contains(relay)) {
+                return Err(failed(std::io::Error::other(
+                    "the record names an unlisted relay",
+                )));
+            }
+            Ok(Item::new(info, "supaterm", None))
+        };
+        Some(Box::pin(n0_future::stream::once_future(found)))
+    }
 }
 
 impl Dialer {
-    /// A dial `by_id` names neither relays nor saved addresses: the host's published
-    /// record gives its home relay, so the relays it is not on never see this dial.
-    /// Otherwise a saved address that no longer parses is left out, and a relay still finds the host.
-    pub async fn addr(
-        &self,
-        id: EndpointId,
-        relays: &Relays,
-        direct: &[String],
-        by_id: bool,
-    ) -> EndpointAddr {
+    async fn list(&self, relays: &Relays) {
         let mut listed = self.listed.lock().await;
         for relay in relays.iter() {
             if listed.insert(relay.clone()) {
@@ -130,16 +186,32 @@ impl Dialer {
                     .await;
             }
         }
-        if by_id {
-            return EndpointAddr::new(id);
-        }
-        let relays = relays.iter().cloned().map(TransportAddr::Relay);
-        let direct = direct
-            .iter()
-            .filter_map(|value| value.parse::<SocketAddr>().ok())
-            .map(TransportAddr::Ip);
-        EndpointAddr::from_parts(id, relays.chain(direct))
     }
+
+    /// A saved address that no longer parses is left out. A relay still finds the host.
+    pub async fn addr(&self, id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
+        self.list(relays).await;
+        let relays = relays.iter().cloned().map(TransportAddr::Relay);
+        EndpointAddr::from_parts(id, relays.chain(direct_addrs(direct)))
+    }
+
+    /// Names neither relays nor saved addresses: the host's record gives its home relay.
+    /// Naming other relays sends the dial to each, and a saved address that no longer
+    /// answers holds the relay path back by about a second.
+    pub async fn addr_by_id(&self, id: EndpointId, relays: &Relays) -> EndpointAddr {
+        self.list(relays).await;
+        if let Ok(mut dialed) = self.by_id.lock() {
+            dialed.insert(id);
+        }
+        EndpointAddr::new(id)
+    }
+}
+
+fn direct_addrs(direct: &[String]) -> impl Iterator<Item = TransportAddr> + '_ {
+    direct
+        .iter()
+        .filter_map(|value| value.parse::<SocketAddr>().ok())
+        .map(TransportAddr::Ip)
 }
 
 fn transport() -> QuicTransportConfig {
@@ -165,17 +237,25 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
 }
 
 pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer, NodeError> {
-    let mut client = builder(relays.iter().cloned());
-    if let Some(url) = lookup {
-        client = client.address_lookup(PkarrResolver::builder(url));
-    }
+    let listed: Listed = Arc::new(Mutex::new(relays.iter().cloned().collect()));
+    let by_id = DialedById::default();
+    let client = builder(relays.iter().cloned());
+    let client = match lookup {
+        Some(url) => client.address_lookup(HostLookup {
+            url,
+            listed: listed.clone(),
+            by_id: by_id.clone(),
+        }),
+        None => client,
+    };
     let endpoint = client
         .bind()
         .await
         .map_err(|e| NodeError::Bind(e.to_string()))?;
     Ok(Dialer {
         endpoint,
-        listed: Arc::new(Mutex::new(relays.iter().cloned().collect())),
+        listed,
+        by_id,
     })
 }
 
@@ -201,7 +281,8 @@ pub async fn bind_host(
             .secret_key(secret.clone())
             .alpns(alpns.clone());
         match lookup.clone() {
-            Some(url) => host.address_lookup(PkarrPublisher::builder(url)),
+            Some(url) => host
+                .address_lookup(PkarrPublisher::builder(url).addr_filter(AddrFilter::relay_only())),
             None => host,
         }
     };

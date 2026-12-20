@@ -111,10 +111,12 @@ identity.
   and a relay forwards only to endpoints connected to it. A dial that names several relays sends to
   each and keeps them open as backups, so the others drop its packets for the whole connection.
   A host on Supaterm's relays therefore publishes its home relay to `pkarr.supaterm.com` and a
-  client dials it by ID alone, as iroh's own examples do
-  ([`usesSupatermIrohRelays`](../../packages/contracts/src/relay.ts)). A host on custom relays does
-  not publish, so its clients still name every relay in its list. A host that publishes nothing,
-  such as an older build, fails the dial at once, and the client takes the legacy relay.
+  client dials it by ID alone
+  ([`publishesIrohHomeRelay`](../../packages/contracts/src/relay.ts)). A host on custom relays does
+  not publish, so its clients name every relay in its list and never ask the lookup service.
+  A dial by ID fails when the lookup does, such as for an older host that publishes nothing, and
+  the client takes the legacy relay. Once the legacy relay is gone, the lookup service is on every
+  first dial to a host on Supaterm's relays.
 - **The relay token is public.** Every endpoint sends [`RELAY_TOKEN`](../../native/iroh/src/node.rs)
   to each relay it uses. Supaterm's relays require it to keep unrelated apps off them. Anyone can
   copy it, so it authenticates nobody. A host whose home relay refuses the token stops advertising

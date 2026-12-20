@@ -33,9 +33,10 @@ export const MAX_IROH_RELAY_URLS = 8;
 export const MAX_IROH_RELAY_URL_LENGTH = 80;
 export const DEFAULT_IROH_LOOKUP_URL = "https://pkarr.supaterm.com/pkarr";
 
-/** A host on Supaterm's own relays publishes its home relay there, so clients dial it by ID. */
-export const usesSupatermIrohRelays = (relayUrls: ReadonlyArray<string>): boolean =>
-  relayUrls.every((url) => DEFAULT_IROH_RELAY_URLS.includes(url));
+/** A host whose relays are all Supaterm's publishes its home relay to the lookup service, so clients dial it by ID. */
+export function publishesIrohHomeRelay(relayUrls: IrohRelayUrls): boolean {
+  return relayUrls.every((url) => DEFAULT_IROH_RELAY_URLS.includes(url));
+}
 
 /** The relay joins its paths onto this URL, so a path always ends in a slash. */
 export function normalizeIrohRelayUrl(input: string): string | null {

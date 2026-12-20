@@ -1,4 +1,4 @@
-import { type IrohRoute, usesSupatermIrohRelays } from "@supaterm/contracts";
+import { type IrohRoute, publishesIrohHomeRelay } from "@supaterm/contracts";
 import type { LoopbackRelay } from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
 import type { IrohHelperClient } from "./helperClient.ts";
@@ -23,7 +23,7 @@ export async function dialIrohDoorway(
     {
       endpointId,
       ...route,
-      ...(usesSupatermIrohRelays(route.relayUrls) ? { byId: true } : {}),
+      ...(publishesIrohHomeRelay(route.relayUrls) ? { byId: true } : {}),
       ...(port === undefined ? {} : { port }),
     },
     report,
