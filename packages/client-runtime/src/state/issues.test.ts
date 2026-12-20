@@ -13,6 +13,8 @@ import {
   createIssueCommentPager,
   createMergedIssueListAtoms,
   mergeIssueListPage,
+  observeIssue,
+  observedIssueAtom,
   type IssueListTarget,
 } from "./issues.ts";
 
@@ -37,6 +39,24 @@ function entry(overrides: Partial<IssueListEntry> & { key: string }): IssueListE
     ...overrides,
   };
 }
+
+it("keeps a late issue list from reopening a newer detail and isolates environments", () => {
+  const registry = AtomRegistry.make();
+  const environment = EnvironmentId.make("one");
+  const issue = entry({ key: "1" });
+  const closed = { category: "closed", name: "Completed" } as const;
+  const atom = observedIssueAtom(environment, issue, issue.url);
+  expect(registry.get(atom)).toBeNull();
+  observeIssue(registry, environment, {
+    ...issue,
+    state: closed,
+    updatedAt: "2026-10-02T00:00:00.000Z",
+  });
+  observeIssue(registry, environment, issue);
+  expect(registry.get(atom)?.state).toEqual(closed);
+  expect(registry.get(observedIssueAtom(EnvironmentId.make("two"), issue, issue.url))).toBeNull();
+  registry.dispose();
+});
 
 describe("mergeIssueListPage", () => {
   it("keeps rows from scopes the page did not continue and orders by update", () => {

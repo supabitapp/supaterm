@@ -25,7 +25,11 @@ const { claudeIcon, openAIIcon, providerClients } = await import(
 
 const chipIcons = [
   "bot",
+  "circle",
+  "circle-check",
   "circle-dashed",
+  "circle-dot",
+  "circle-slash",
   "film",
   "git-merge",
   "git-pull-request",

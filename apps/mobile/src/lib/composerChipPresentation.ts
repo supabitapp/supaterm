@@ -3,6 +3,7 @@ import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { mSource, msg } from "gt-react-native";
 
+import type { InlineLinkState } from "../state/pull-request-observations";
 import type { MessageResolver } from "../i18n/messages";
 
 import type { CONTEXT_CHIP_ICON_SOURCES } from "./contextChipIcons.generated";
@@ -126,6 +127,18 @@ const PULL_REQUEST_CHIP_PRESENTATIONS = {
   merged: { accent: "#8a70dd", icon: "git-merge" },
   closed: { accent: "#d55665", icon: "git-pull-request-closed" },
 } as const satisfies Record<string, ContextChipPresentation>;
+
+export function inlineLinkIcon(state: InlineLinkState): ContextChipPresentation {
+  const { open, merged } = PULL_REQUEST_CHIP_PRESENTATIONS;
+  if (state === "unknown-pr") return { icon: open.icon };
+  if (state === "unknown-issue") return { icon: "circle" };
+  if (state === "draft") return { icon: PULL_REQUEST_CHIP_PRESENTATIONS.draft.icon };
+  if (typeof state === "string") return PULL_REQUEST_CHIP_PRESENTATIONS[state];
+  if (state.category === "open") return { icon: "circle-dot", accent: open.accent };
+  if (state.closeReason !== undefined && state.closeReason !== "completed")
+    return { icon: "circle-slash" };
+  return { icon: "circle-check", accent: merged.accent };
+}
 
 export function contextChipPresentation(
   kind: string,

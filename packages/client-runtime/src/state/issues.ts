@@ -1,6 +1,8 @@
 import {
   ISSUE_SUMMARY_BATCH_LIMIT,
   WS_METHODS,
+  threadIssueKeyOf,
+  type ThreadIssueKey,
   type EnvironmentId,
   type IssueAssigneeCandidate,
   type IssueCandidates,
@@ -37,9 +39,52 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { PullRequestRefreshes } from "./pullRequestRefreshes.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { currentSession, request, requestInSession } from "../rpc/client.ts";
+import { parseStandaloneIssueLink } from "../issueLinks.ts";
 import type { RpcSession } from "../rpc/session.ts";
 
 type IssueTarget = { readonly environmentId: EnvironmentId; readonly input: IssueRef };
+
+const issueObservations = Atom.family((key: string) =>
+  Atom.make<Pick<IssueSummary, "state" | "updatedAt"> | null>(null).pipe(
+    Atom.setIdleTTL(5 * 60_000),
+    Atom.withLabel(`issues:observed:${key}`),
+  ),
+);
+
+export function observedIssueAtom(
+  environmentId: EnvironmentId,
+  issue: ThreadIssueKey,
+  url: string,
+) {
+  const workspace =
+    issue.tracker === "linear" || issue.tracker === "jira"
+      ? parseStandaloneIssueLink(url)?.link.workspace.toLowerCase()
+      : undefined;
+  return issueObservations(JSON.stringify([environmentId, workspace, threadIssueKeyOf(issue)]));
+}
+
+export function observeIssue(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  issue: IssueSummary,
+) {
+  const { state, updatedAt } = issue;
+  registry.update(observedIssueAtom(environmentId, issue, issue.url), (previous) =>
+    previous && Date.parse(previous.updatedAt) > Date.parse(updatedAt)
+      ? previous
+      : { state, updatedAt },
+  );
+}
+
+function observeList(
+  { environmentId }: IssueListTarget,
+  result: IssueListResult,
+  registry: AtomRegistry.AtomRegistry,
+) {
+  return Effect.sync(() => {
+    for (const entry of result.entries) observeIssue(registry, environmentId, entry);
+  });
+}
 
 class IssueSummaryRequest extends Request.Class<
   {
@@ -344,6 +389,10 @@ export function createIssueEnvironmentAtoms<R, E>(
   });
   const summary = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:issues:summary",
+    onAnswer: ({ environmentId }: IssueTarget, issue: IssueSummary | null, registry) =>
+      Effect.sync(() => {
+        if (issue) observeIssue(registry, environmentId, issue);
+      }),
     staleTimeMs: 30_000,
     execute: Effect.fnUntraced(function* (ref: IssueRef) {
       const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
@@ -356,6 +405,7 @@ export function createIssueEnvironmentAtoms<R, E>(
     label: "environment-data:issues:detail",
     onAnswer: (target: IssueTarget, issue: IssueDetail, registry) =>
       Effect.sync(() => {
+        observeIssue(registry, target.environmentId, issue);
         if (target.input.tracker !== "gitlab") return;
         const linked = summary({
           environmentId: target.environmentId,
@@ -408,6 +458,7 @@ export function createIssueEnvironmentAtoms<R, E>(
   type ListRequest = ReturnType<typeof request<typeof WS_METHODS.issuesList>>;
   const listQuery = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:issues:list",
+    onAnswer: observeList,
     staleTimeMs: 30_000,
     execute: Effect.fnUntraced(function* (
       input: IssueListInput,
@@ -454,6 +505,7 @@ export function createIssueEnvironmentAtoms<R, E>(
      */
     listPage: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:issues:list-page",
+      onSuccess: (target, registry, result) => observeList(target, result, registry),
       tag: WS_METHODS.issuesList,
       scheduler: commandScheduler,
       concurrency: {

@@ -2,6 +2,7 @@ import {
   IssueTrackerKind,
   issueTrackerBindingScopes,
   type IssueRef,
+  type ThreadIssueKey,
   type IssueTrackerConnectionList,
   type RepositoryIdentity,
 } from "@supaterm/contracts";
@@ -62,7 +63,7 @@ function parseIssueLink(
   return null;
 }
 
-function parseStandaloneIssueLink(url: string) {
+export function parseStandaloneIssueLink(url: string) {
   try {
     const parsed = new URL(url);
     const linear = parseLinearIssueUrl(parsed);
@@ -99,7 +100,7 @@ function resolveStandaloneIssueLink<Project extends LinkProject>(
   projects: ReadonlyArray<Project>,
   trackers: IssueTrackerConnectionList | undefined,
   preferredProjectId: string | undefined,
-): { readonly project: Project; readonly ref: IssueRef } | null {
+): { readonly project: Project; readonly ref: IssueRef & ThreadIssueKey } | null {
   const parsed = trackers === undefined ? null : parseStandaloneIssueLink(url);
   if (parsed === null || trackers === undefined) return null;
   const { tracker, link } = parsed;
@@ -153,7 +154,7 @@ export function resolveIssueLinkTarget<Project extends LinkProject>(input: {
   readonly preferredProjectId?: string | undefined;
   /** The environment's standalone trackers and bindings; without them only git-host links resolve. */
   readonly trackers?: IssueTrackerConnectionList | undefined;
-}): { readonly project: Project; readonly ref: IssueRef } | null {
+}): { readonly project: Project; readonly ref: IssueRef & ThreadIssueKey } | null {
   // A link names its server's port; a binding does only when its remote or web URL did.
   const authority = linkAuthority(input.url);
   const parsed = parseIssueLink(input.url, authority, input.projects);

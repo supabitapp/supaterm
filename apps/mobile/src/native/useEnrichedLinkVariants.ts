@@ -4,13 +4,17 @@ import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markd
 import { changeRequestReferenceLabel } from "@supaterm/client-runtime/change-request-links";
 import type { ComposerContextRecord } from "@supaterm/contracts";
 import type { MessageResolver } from "../i18n/messages";
-import { contextChipAccent, contextChipPresentation } from "../lib/composerChipPresentation";
+import {
+  contextChipAccent,
+  contextChipPresentation,
+  inlineLinkIcon,
+} from "../lib/composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES } from "../lib/contextChipIcons.generated";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
-import { useInlinePullRequestStates } from "../state/pull-request-observations";
+import { useInlineLinkStates } from "../state/pull-request-observations";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
@@ -140,26 +144,28 @@ export function useEnrichedLinkVariants(
     fileHrefs,
     fileEmbedLabel,
   ]);
-  const states = useInlinePullRequestStates(props.threadRef, baseLinks);
+  const states = useInlineLinkStates(props.threadRef, urls, baseLinks);
   const links = useMemo(() => {
     if (states.size === 0) return baseLinks;
     const result = new Map(baseLinks);
     for (const [url, state] of states) {
       const link = baseLinks.get(url);
-      const { icon, accent } = contextChipPresentation("pull-request", {
-        pullRequest: { state },
-      });
-      if (!link || !icon) continue;
+      const { icon, accent } = inlineLinkIcon(state);
+      if (!icon) continue;
       result.set(url, {
         ...link,
+        color: link?.color ?? textStyle.linkColor,
         icon: CONTEXT_CHIP_ICON_SOURCES[icon],
-        ...(link.chip
+        ...(link?.chip
           ? { chip: { accent, tintsIcon: true } }
-          : { iconTintColor: contextChipAccent(accent, theme, textStyle.color) }),
+          : {
+              iconTintColor:
+                contextChipAccent(accent, theme, textStyle.color) ?? textStyle.mutedColor,
+            }),
       });
     }
     return result;
-  }, [baseLinks, states, theme, textStyle.color]);
+  }, [baseLinks, states, theme, textStyle]);
   const chipForegrounds = useMemo(
     () =>
       new Map(

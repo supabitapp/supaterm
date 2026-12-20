@@ -1,12 +1,16 @@
 import { faviconUrlForOrigin } from "@supaterm/shared/favicon";
-import { GlobeIcon } from "@supaterm/icons";
+import { CircleIcon, GlobeIcon } from "@supaterm/icons";
 import { Children, memo, useState, type ReactNode } from "react";
 
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
+import { useAtomValue } from "@effect/atom-react";
+import { observedIssueAtom } from "@supaterm/client-runtime/state/issues";
+import type { EnvironmentId, ThreadIssueKey } from "@supaterm/contracts";
+import { issueStatePresentation } from "../issue/issuePresentation";
 import { useMessages } from "gt-react";
 import { type InlinePullRequestTarget, useInlinePullRequestState } from "../../state/pullRequests";
-import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
+import { PULL_REQUEST_STATE_PRESENTATION, PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
 import { sourceControlIcon } from "../../sourceControlPresentation";
 
@@ -69,42 +73,70 @@ function breakableExternalLinkText(text: string): ReactNode[] {
   );
 }
 
+const statusClass = "me-1 inline-block size-4 align-text-bottom";
+const unknownClass = `${statusClass} text-muted-foreground`;
+type InlineIssueTarget = { environmentId: EnvironmentId; input: ThreadIssueKey };
+
+function MarkdownIssueIcon({
+  target,
+  ambiguous,
+  href,
+}: {
+  target: InlineIssueTarget;
+  ambiguous: boolean;
+  href: string;
+}) {
+  const issue = useAtomValue(observedIssueAtom(target.environmentId, target.input, href));
+  if (!issue) return ambiguous ? null : <CircleIcon aria-hidden className={unknownClass} />;
+  const { Icon, toneClassName, label } = issueStatePresentation(issue.state);
+  return <Icon role="img" aria-label={label} className={cn(statusClass, toneClassName)} />;
+}
+
 function MarkdownPullRequestIcon({
   target,
-  host,
+  fallback,
 }: {
   target: InlinePullRequestTarget;
-  host: string | null;
+  fallback: ReactNode;
 }) {
   const state = useInlinePullRequestState(target);
   const messages = useMessages();
-  if (!state) return host ? <MarkdownLinkFavicon host={host} /> : null;
+  if (!state) return fallback;
   const { Icon, toneClassName, label } = PULL_REQUEST_STATE_PRESENTATION[state];
   return (
-    <Icon
-      role="img"
-      aria-label={messages(label)}
-      className={cn("me-1 inline-block size-4 align-text-bottom", toneClassName)}
-    />
+    <Icon role="img" aria-label={messages(label)} className={cn(statusClass, toneClassName)} />
   );
 }
 
 export function MarkdownExternalLinkContent({
   host,
   pullRequest,
+  issue,
+  href,
   plainText,
   children,
 }: {
   host: string | null;
   pullRequest: InlinePullRequestTarget | null;
+  issue: InlineIssueTarget | null;
+  href: string;
   plainText: string | null;
   children: ReactNode;
 }) {
-  const icon = pullRequest ? (
-    <MarkdownPullRequestIcon target={pullRequest} host={host} />
-  ) : host ? (
+  const fallback = issue ? (
+    <MarkdownIssueIcon target={issue} href={href} ambiguous={host === null} />
+  ) : host === null ? null : pullRequest || sourceControlClients.parseChangeRequestUrl(href) ? (
+    <PullRequestGlyph.pullRequest aria-hidden className={unknownClass} />
+  ) : sourceControlClients.parseIssueUrl(href) ? (
+    <CircleIcon aria-hidden className={unknownClass} />
+  ) : (
     <MarkdownLinkFavicon host={host} />
-  ) : null;
+  );
+  const icon = pullRequest ? (
+    <MarkdownPullRequestIcon target={pullRequest} fallback={fallback} />
+  ) : (
+    fallback
+  );
   if (plainText) {
     const leadingLength = leadingExternalLinkTextLength(plainText);
     return (
