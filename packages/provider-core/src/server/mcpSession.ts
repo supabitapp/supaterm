@@ -1,5 +1,6 @@
 import type {
   EnvironmentId,
+  ProjectId,
   ProviderInstanceId,
   ResolvedMcpServer,
   ThreadId,
@@ -39,6 +40,8 @@ export interface McpProviderSessionTools {
   readonly servers: ReadonlyArray<ResolvedMcpServer>;
   /** Skill names hidden from the agent, sorted. */
   readonly disabledSkills: ReadonlyArray<string>;
+  /** Servers of the agent's own config the session skips, sorted; absent means none. */
+  readonly disabledAgentMcpServers?: ReadonlyArray<string>;
   /**
    * Changes whenever `servers` or `disabledSkills` do, without exposing a
    * secret. Adapters compare it to decide when a live process is stale.
@@ -66,6 +69,14 @@ export interface McpProviderSessionConfig {
   /** True while a delegated task this thread started will wake it with its result. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
   readonly tools?: McpProviderSessionTools;
+  readonly mcpProject?:
+    | { readonly id: ProjectId; readonly servers: ReadonlySet<string> }
+    | undefined;
+  /**
+   * Labs MCP gateway: whether Supaterm must sign this routed server in again before it can serve it.
+   * Only then should Settings offer sign-in for a failed startup.
+   */
+  readonly gatewaySignInRequired?: (server: string) => Effect.Effect<boolean>;
 }
 
 export function withAgentDeviceEnvironment(

@@ -1,3 +1,4 @@
+import { useMcpServerIcon } from "./McpServerIconsContext";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   workEntryIconName,
@@ -699,6 +700,7 @@ export function LiveWorkEntryTimelineRow({
   const messages = useMessages();
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
+  const serverIcon = useMcpServerIcon(row.entry.toolSource?.key);
   const threadTarget = useThreadReadTarget(
     row.entry,
     ctx.activeThreadEnvironmentId,
@@ -810,7 +812,7 @@ export function LiveWorkEntryTimelineRow({
           )
         }
         iconName={workEntryIconName(row.entry)}
-        toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon}
+        toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}
       />
@@ -824,11 +826,12 @@ export function WorkGroupToggleTimelineRow({
   row: Extract<TimelineRow, { kind: "work-toggle" }>;
 }) {
   const ctx = use(TimelineRowCtx);
+  const serverIcon = useMcpServerIcon(row.toolSourceKey);
   return (
     <WorkGroupHeader
       label={row.summary}
       iconName={row.toolSurface ?? toolGroupSummaryIconName(row.summaryKind)}
-      toolIcon={row.toolIcon}
+      toolIcon={row.toolIcon ?? serverIcon}
       failed={row.hasFailure}
       expanded={row.expanded}
       createdAt={row.createdAt}

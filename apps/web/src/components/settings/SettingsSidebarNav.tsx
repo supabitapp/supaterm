@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import {
   useEffect,
   useId,
@@ -8,6 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  CircleAlertIcon,
   ArchiveIcon,
   BotIcon,
   ControlPadIcon,
@@ -25,6 +28,7 @@ import {
   MicIcon,
   PaletteIcon,
   PanelsTopLeftIcon,
+  PlugIcon,
   PuzzleIcon,
   SearchIcon,
   ServerIcon,
@@ -64,12 +68,13 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
+  useHasAgentMcpServerUpdates,
   useHasSecretProvidersEnvironment,
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { isImeComposing } from "~/lib/imeComposition";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, part, plural } from "gt-react";
 
 const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
@@ -84,6 +89,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/codex-micro": ControlPadIcon,
   "/settings/sidepulse": LightbulbIcon,
   "/settings/providers": BotIcon,
+  "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/skills": PuzzleIcon,
   "/settings/voice": MicIcon,
@@ -150,7 +156,9 @@ export function SettingsSidebarNav({
   const [query, setQuery] = useState("");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
+  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
   const searchableItems = useAvailableSettingsSearchItems();
+  const hasTools = useHasAgentMcpServerUpdates();
   const navSections = useHasSecretProvidersEnvironment()
     ? SETTINGS_NAV_SECTIONS
     : SETTINGS_NAV_SECTIONS_WITHOUT_SECRETS;
@@ -407,10 +415,56 @@ export function SettingsSidebarNav({
             onKeyDown={handleSettingsSectionKeyDown}
             className="flex flex-col gap-2"
           >
+            {mcpIssues.map(({ environmentId, label, failures }) => {
+              const count = new Set(
+                failures.map(({ definedBy, projectId, name }) =>
+                  JSON.stringify([definedBy, projectId, name]),
+                ),
+              ).size;
+              const message = gt`${plural(
+                { count },
+                {
+                  one: part`${{ count }} MCP server needs attention`,
+                  other: part`${{ count }} MCP servers need attention`,
+                },
+              )}`;
+              return (
+                <SidebarMenu key={environmentId}>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      size="comfortable"
+                      aria-label={mcpIssues.length > 1 ? `${message} (${label})` : message}
+                      onClick={() => {
+                        onShowPage();
+                        void navigate({
+                          to: "/settings/tools",
+                          search: { machine: environmentId },
+                          replace: true,
+                        });
+                      }}
+                    >
+                      <span className="shrink-0 text-warning">
+                        <CircleAlertIcon className="size-4" />
+                      </span>
+                      <span className={cn("min-w-0 text-xs")}>
+                        <span className="block whitespace-normal leading-tight">{message}</span>
+                        {mcpIssues.length > 1 ? (
+                          <span className="block truncate text-muted-foreground">{label}</span>
+                        ) : null}
+                      </span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              );
+            })}
             {navSections.map((group) => (
               <SettingsNavGroup
                 key={group.heading}
-                group={group}
+                group={
+                  hasTools
+                    ? group
+                    : { ...group, paths: group.paths.filter((path) => path !== "/settings/tools") }
+                }
                 activePath={activePath}
                 narrow={narrow}
                 preloadSection={preloadSection}

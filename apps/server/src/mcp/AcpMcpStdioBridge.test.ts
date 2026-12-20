@@ -258,6 +258,39 @@ describe("AcpMcpStdioBridge", () => {
     }),
   );
 
+  it.effect("starts a fresh session after expiration without replaying the failed call", () =>
+    Effect.gen(function* () {
+      const { input, written, requests, bridge } = makeHarness(() => {
+        const id = requests.length;
+        if (id === 2) return new Response(null, { status: 404 });
+        return Response.json(
+          { jsonrpc: "2.0", id, result: {} },
+          {
+            headers: { "mcp-session-id": id === 1 ? "expired" : "fresh" },
+          },
+        );
+      });
+      const fiber = yield* Effect.forkChild(bridge);
+      for (const [index, method] of [
+        "initialize",
+        "tools/call",
+        "initialize",
+        "tools/list",
+      ].entries()) {
+        input.write(`${JSON.stringify({ jsonrpc: "2.0", id: index + 1, method })}\n`);
+      }
+      input.end();
+      yield* Fiber.join(fiber);
+      expect(requests.map(({ headers }) => headers.get("mcp-session-id"))).toEqual([
+        null,
+        "expired",
+        null,
+        "fresh",
+      ]);
+      expect(written.some((line) => line.includes("404"))).toBe(true);
+    }),
+  );
+
   it.effect(
     "sends a 2026-07-28 client's protocol version and method headers from its first request",
     () =>

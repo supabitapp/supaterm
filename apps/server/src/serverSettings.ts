@@ -42,11 +42,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import { redactConfiguredUrl } from "@supaterm/shared/observability";
 import { resolveSymlinkTarget } from "@supaterm/shared/symlink";
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@supaterm/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@supaterm/shared/schemaJson";
 import {
   applyServerSettingsPatch,
+  setProjectMcpServer,
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@supaterm/shared/serverSettings";
@@ -283,26 +285,6 @@ export function applyProviderInstanceMutation(
     projectSettingsOverrides[ProjectId.make(projectId)] = { ...entry, providerInstances: others };
   }
   return { ...settings, providerInstances, projectSettingsOverrides };
-}
-
-function setProjectMcpServer(
-  settings: ServerSettings,
-  projectId: ProjectId,
-  name: McpServerName,
-  server: McpServerProjectOverride | null,
-): ServerSettings {
-  const entry = settings.projectSettingsOverrides[projectId];
-  const { [name]: _replaced, ...others } = entry?.mcpServers ?? {};
-  return {
-    ...settings,
-    projectSettingsOverrides: {
-      ...settings.projectSettingsOverrides,
-      [projectId]: {
-        ...entry,
-        mcpServers: server === null ? others : { ...others, [name]: server },
-      },
-    },
-  };
 }
 
 const secretProviderConfigGuards = new Map(
@@ -1584,14 +1566,22 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(ServerSettingsService, make);
 
-/** Whether the user turned off `server`'s MCP sign-in notice on this environment. */
+/**
+ * Whether the user turned off `server`'s MCP sign-in notice on this environment, or turned the
+ * agent's own server of that name off.
+ */
 export const mcpSignInNoticeDismissed = (
   settings: Option.Option<ServerSettingsService["Service"]>,
   server: string,
+  projectId: ProjectId | null,
 ) =>
   Option.isNone(settings)
     ? Effect.succeed(false)
     : settings.value.getSettings.pipe(
-        Effect.map((current) => current.dismissedMcpSignIns.includes(server)),
+        Effect.map(
+          (current) =>
+            current.dismissedMcpSignIns.includes(server) ||
+            isAgentMcpServerOff(current, server, projectId),
+        ),
         Effect.orElseSucceed(() => false),
       );

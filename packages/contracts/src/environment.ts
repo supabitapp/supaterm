@@ -171,6 +171,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   workflows: Schema.optionalKey(Schema.Boolean),
   /** Server honors `dismissMcpSignIn`; older servers drop it, so clients hide "Don't ask again". */
   mcpSignInDismissal: Schema.optionalKey(Schema.Boolean),
+  agentMcpServerUpdates: Schema.optionalKey(Schema.Boolean),
   backgroundCompaction: Schema.optionalKey(Schema.Boolean),
   simlockDeviceHosts: Schema.optionalKey(Schema.Boolean),
   /** Server's `/mcp` narrows an OAuth client's modes from `Supaterm-Mode-Limit`, so

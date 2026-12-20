@@ -34,6 +34,7 @@ export type SettingsPath =
   | "/settings/codex-micro"
   | "/settings/sidepulse"
   | "/settings/providers"
+  | "/settings/tools"
   | "/settings/threads"
   | "/settings/skills"
   | "/settings/voice"
@@ -75,6 +76,7 @@ export interface SettingsSearchItem {
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
+  readonly requiresAgentMcpServerUpdates?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly keybindingCommand?: KeybindingCommand;
@@ -93,6 +95,7 @@ export interface SettingsSearchAvailability {
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
+  readonly hasAgentMcpServerUpdates?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -107,6 +110,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/sidepulse": "SidePulse",
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
+  "/settings/tools": msg("Tools"),
   "/settings/skills": msg("Skills"),
   "/settings/voice": msg("Voice"),
   "/settings/browser": msg("Browser"),
@@ -142,6 +146,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     foldable: true,
     paths: [
       "/settings/providers",
+      "/settings/tools",
       "/settings/skills",
       "/settings/threads",
       "/settings/archived",
@@ -621,6 +626,14 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Broadcast mode"),
     to: "/settings/labs",
     searchTerms: [msg("streaming screen sharing privacy secrets")],
+  },
+  {
+    id: "mcp-gateway-beta",
+    requiresAgentMcpServerUpdates: true,
+    title: msg("MCP gateway"),
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
     id: "thread-popout-windows",
@@ -1202,6 +1215,18 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "mcp-servers",
+    title: msg("MCP servers"),
+    to: "/settings/tools",
+    scope: "environment",
+    requiresAgentMcpServerUpdates: true,
+    // One entry: Found in your agents is hidden from connections that can't add servers.
+    searchTerms: [
+      msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
+      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
+    ],
+  },
+  {
     id: "agent-browser-access",
     title: msg("Agent browser access"),
     to: "/settings/browser",
@@ -1628,6 +1653,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,
+  "/settings/tools": null,
   "/settings/skills": null,
   "/settings/voice": null,
   "/settings/browser": null,
@@ -1775,6 +1801,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
+      (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }

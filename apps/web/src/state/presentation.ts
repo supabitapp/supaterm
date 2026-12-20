@@ -8,6 +8,7 @@ import {
   createEnvironmentSummaryAtoms,
 } from "@supaterm/client-runtime/state/presentation";
 import { EnvironmentId, type HostPressure, type ServerConfig } from "@supaterm/contracts";
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
@@ -34,6 +35,37 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   stateAtom: environmentCatalog.stateAtom,
   serverConfigValueAtom: presentationConfigAtom,
 });
+
+export const mcpFailuresByEnvironmentAtom = Atom.make((get) => {
+  const presentations = get(environmentPresentations.presentationsAtom);
+  return [...get(environmentPresentations.providersByEnvironmentAtom)].flatMap(
+    ([environmentId, providers]) => {
+      const environment = presentations.get(environmentId);
+      if (environment?.connection.phase !== "connected") return [];
+      const settings = environment.serverConfig?.settings;
+      if (!settings) return [];
+      const failures = providers.flatMap((provider) =>
+        !provider.enabled
+          ? []
+          : (provider.mcpStartupFailures ?? [])
+              .filter(
+                ({ name, projectId, signIn }) =>
+                  !isAgentMcpServerOff(settings, name, projectId) &&
+                  !(signIn && settings.dismissedMcpSignIns.includes(name)),
+              )
+              .map((failure) => ({
+                ...failure,
+                instanceId: provider.instanceId,
+                provider: provider.displayName ?? provider.driver,
+              })),
+      );
+      if (!failures.length) return [];
+      return [{ environmentId, label: environment.entry.target.label, failures }];
+    },
+  );
+}).pipe(Atom.withLabel("web-mcp-startup-failures"));
+
+export const hasMcpFailuresAtom = Atom.make((get) => get(mcpFailuresByEnvironmentAtom).length > 0);
 
 // Host telemetry replaces the config on every sample. Only pressure widgets read the samples.
 export const environmentHostPressureAtom = Atom.make((get) => {

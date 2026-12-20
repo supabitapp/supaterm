@@ -5,6 +5,7 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@supaterm/contracts";
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 
 import { listAgentTools, resolveAgentTools } from "./resolveAgentTools.ts";
@@ -92,5 +93,23 @@ describe("listAgentTools", () => {
     });
     expect(managed.servers.map((server) => server.name)).toEqual(["tracker"]);
     expect(managed.disabledSkills).toEqual(["grill-me"]);
+  });
+});
+
+describe("resolveAgentTools", () => {
+  it("turns off only the agents' own servers, never one Supaterm gives them", () => {
+    const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
+    expect(isAgentMcpServerOff(off, "tracker", ProjectId.make("project-b"))).toBe(true);
+    const tools = resolveAgentTools(off, projectId);
+    expect(tools.disabledAgentMcpServers).toEqual(["figma"]);
+    expect(tools.servers.map((server) => server.name)).toEqual(["docs", "tracker"]);
+    expect(resolveAgentTools(off, null).disabledAgentMcpServers).toEqual(["figma", "tracker"]);
+    expect(resolveAgentTools(off, ProjectId.make("project-b")).disabledAgentMcpServers).toEqual([
+      "figma",
+      "tracker",
+    ]);
+    expect(
+      ["figma", "docs", "tracker"].filter((name) => isAgentMcpServerOff(off, name, projectId)),
+    ).toEqual(["figma"]);
   });
 });

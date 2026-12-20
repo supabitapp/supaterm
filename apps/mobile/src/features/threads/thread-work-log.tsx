@@ -1,3 +1,6 @@
+import { useMcpServerIcon } from "./McpServerIconsContext";
+import { serverEnvironment } from "../../state/server";
+import { isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
@@ -47,6 +50,7 @@ import {
   type EnvironmentId,
   type RunId,
   type ScopedThreadRef,
+  type ServerSettings,
   type ThreadId,
   type TurnItemId,
   MessageId,
@@ -835,6 +839,7 @@ function WorkspacePreparationRetryButton(props: {
 }
 
 // Rows that aren't sign-in notices read this, so every row reads an atom.
+const NO_SETTINGS = Atom.make<ServerSettings | null>(null);
 const NOT_SIGNED_IN = Atom.make(false);
 const NO_STREAMING_TEXT = Atom.make<string | null>(null);
 const NO_TARGET = Atom.make(null);
@@ -936,6 +941,25 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   );
   const [mcpSignInOpen, setMcpSignInOpen] = useState(false);
   const signInNotice = row.projectedItem.item;
+  const serverIcon = useMcpServerIcon(row.workEntry.toolSource?.key);
+  const noticeSettings = useAtomValue(
+    signInNotice.type === "system_notice" && signInNotice.mcpSignIn !== undefined
+      ? serverEnvironment.settingsValueAtom(props.environmentId)
+      : NO_SETTINGS,
+  );
+  const noticeProjectId = useAtomValue(
+    noticeSettings === null || signInNotice.type !== "system_notice"
+      ? NO_TARGET
+      : environmentThreadShells.quietThreadShellAtom(
+          scopeThreadRef(props.environmentId, signInNotice.threadId),
+        ),
+    (thread) => thread?.projectId ?? null,
+  );
+  const mcpTurnedOff =
+    noticeSettings !== null &&
+    signInNotice.type === "system_notice" &&
+    signInNotice.mcpSignIn !== undefined &&
+    isAgentMcpServerOff(noticeSettings, signInNotice.mcpSignIn.server, noticeProjectId);
   const mcpSignedIn = useAtomValue(
     signInNotice.type === "system_notice" && signInNotice.mcpSignIn !== undefined
       ? threadEnvironment.mcpSignedInAtom(props.environmentId, {
@@ -1064,8 +1088,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           server: notice.mcpSignIn.server,
         }
       : null;
-  // Signed in, the notice is an ordinary row again.
-  const opensMcpSignIn = mcpSignInTarget !== null && !mcpSignedIn;
+  // Signed in or turned off, the notice is an ordinary row again.
+  const opensMcpSignIn = mcpSignInTarget !== null && !mcpSignedIn && !mcpTurnedOff;
   // A sign-in notice opens its sheet instead; a nested button would be out of VoiceOver's reach.
   const canExpand = row.canExpand && notifiedSubagentThreadId === undefined && !opensMcpSignIn;
   const workEntry =
@@ -1099,7 +1123,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const iconIsDestructive =
     !isSystemNotice && !isUsageLimit && (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
-  const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon;
+  const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon ?? serverIcon;
   const icon = reasoning ? "brain" : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
 
   return (
@@ -1141,7 +1165,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             ? gt`${{ preview: accessiblePreview }}, tool call failed`
             : mcpSignInTarget !== null && mcpSignedIn
               ? gt`${{ preview: accessiblePreview }}, signed in`
-              : accessiblePreview
+              : mcpSignInTarget !== null && mcpTurnedOff
+                ? gt`${{ preview: accessiblePreview }}, turned off`
+                : accessiblePreview
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined
@@ -1267,10 +1293,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             <Text
               className={cn(
                 "pr-1 font-supaterm-medium text-sm",
-                mcpSignedIn ? "text-adaptive-emerald-600-400" : "text-primary",
+                mcpSignedIn
+                  ? "text-adaptive-emerald-600-400"
+                  : mcpTurnedOff
+                    ? "text-foreground-muted"
+                    : "text-primary",
               )}
             >
-              {mcpSignedIn ? <T>Signed in</T> : <T>Sign in</T>}
+              {mcpSignedIn ? <T>Signed in</T> : mcpTurnedOff ? <T>Turned off</T> : <T>Sign in</T>}
             </Text>
           ) : null}
           {failed && (toolIcon !== undefined || icon === "supaterm") ? (
@@ -1336,6 +1366,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly summaryToolIcon?: "browser" | "device" | "supaterm" | "pull-request";
   readonly themeAppearance: "light" | "dark";
   readonly toolSurface?: import("@supaterm/contracts").ToolActivitySurface;
+  readonly toolSourceKey?: string | undefined;
   readonly toolIcon?: ToolActivityIcon;
   readonly hasFailure: boolean;
   readonly shimmer: boolean;
@@ -1349,6 +1380,8 @@ export function ThreadWorkGroupToggle(props: {
       ? environmentThreadDetails.reasoningTextAtom(props.detailRef, props.streamingThoughtItemId)
       : NO_STREAMING_TEXT,
   );
+  const serverIcon = useMcpServerIcon(props.toolSourceKey);
+  const toolIcon = props.toolIcon ?? serverIcon;
   const thought =
     liveReasoningText !== null
       ? formatLiveThoughtPreview(liveReasoningText) || props.thought
@@ -1421,14 +1454,14 @@ export function ThreadWorkGroupToggle(props: {
                 label={props.summary}
                 showIcon
                 themeAppearance={props.themeAppearance}
-                toolIcon={props.toolIcon}
+                toolIcon={toolIcon}
               />
             ) : (
               <>
                 <WorkLogIconSlot>
                   <ToolActivityIconView
                     environmentId={props.environmentId}
-                    icon={props.toolIcon}
+                    icon={toolIcon}
                     fallback={icon}
                     fallbackColor={props.iconSubtleColor}
                     themeAppearance={props.themeAppearance}

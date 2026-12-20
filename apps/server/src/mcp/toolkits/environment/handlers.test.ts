@@ -13,12 +13,14 @@ import {
   type OrchestrationV2DomainEvent,
   type ServerSettings,
 } from "@supaterm/contracts";
+import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
+import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
@@ -26,6 +28,7 @@ import * as NativeTelemetryClient from "../../../resourceTelemetry/NativeTelemet
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as McpSignInNotices from "../../McpSignInNotices.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { idleThreadProjection, liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as EnvironmentHandlers from "./handlers.ts";
@@ -131,11 +134,19 @@ const layerEnvironment = (
             }),
           ),
         ).pipe(Layer.provideMerge(layerSupport));
+  const layerSignIn = Layer.merge(
+    layerSecrets,
+    Layer.fresh(McpSignIn.layer).pipe(
+      Layer.provide(McpSignInNotices.layer),
+      Layer.provide(McpProviderSessions.layer),
+      Layer.provide(layerSecrets),
+    ),
+  );
 
   return McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        layerSecrets,
+        layerSignIn,
         Layer.succeed(McpInvocationContext.McpInvocationContext, {
           environmentId,
           requestNamespace: "provider:preferences",

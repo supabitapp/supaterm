@@ -285,6 +285,7 @@ type ThreadFeedEntryContent =
       readonly summary: string;
       readonly summaryKind: ToolGroupSummaryKind;
       readonly toolSurface?: WorkLogPresentationEntry["toolSurface"];
+      readonly toolSourceKey?: string;
       readonly toolIcon?: WorkLogPresentationEntry["toolIcon"];
       readonly summaryToolIcon?: "browser" | "device" | "supaterm" | "pull-request";
       readonly hasFailure: boolean;
@@ -3199,6 +3200,7 @@ function appendToolGroupRows(
       (live ? [latestActivity] : activities).map((activity) => activity.workEntry),
     ),
     ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
+    ...(primarySourceKey ? { toolSourceKey: primarySourceKey } : {}),
     ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
     ...(summaryToolIcon ? { summaryToolIcon } : {}),
     ...(thought ? { thought } : {}),

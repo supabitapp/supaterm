@@ -1,6 +1,6 @@
 import type { McpServerVariable, ResolvedMcpServer } from "@supaterm/contracts";
 
-const REFERENCE = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
+export const REFERENCE = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
 export function namesEnvironmentVariables(value: string) {
   const matches = [...value.matchAll(REFERENCE)];

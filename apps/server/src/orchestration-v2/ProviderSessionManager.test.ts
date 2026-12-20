@@ -645,6 +645,8 @@ function runBrowserAccessScenario(input: {
   readonly enableAgentDeviceAccess?: boolean;
   readonly enableDeviceSupport?: boolean;
   readonly projectExists?: boolean;
+  readonly createThread?: boolean;
+  readonly disabledAgentMcpServers?: ReadonlyArray<string>;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -666,16 +668,17 @@ function runBrowserAccessScenario(input: {
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
-      yield* eventSink.write({
-        events: [
-          yield* makeThreadCreatedEvent({
-            idAllocator,
-            threadId,
-            now,
-            projectId,
-          }),
-        ],
-      });
+      if (input.createThread !== false)
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId,
+              now,
+              projectId,
+            }),
+          ],
+        });
       yield* manager
         .open({ threadId, providerSessionId, modelSelection, runtimePolicy })
         .pipe(Effect.ignore);
@@ -686,6 +689,7 @@ function runBrowserAccessScenario(input: {
           idleTimeoutMs: 1_000,
           mcpConfigs,
           serverSettingsLayer: ServerSettings.layerTest({
+            disabledAgentMcpServers: input.disabledAgentMcpServers ?? [],
             enableAgentBrowserAccess: input.enableAgentBrowserAccess,
             ...(input.enableAgentDeviceAccess === undefined
               ? {}
@@ -1821,6 +1825,21 @@ it.effect(
           }),
         ),
       );
+    }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 keeps the agent's own servers off when the thread can't be read",
+  () =>
+    Effect.gen(function* () {
+      const captured = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: true,
+        projectOverride: true,
+        createThread: false,
+        disabledAgentMcpServers: ["figma"],
+      });
+      assert.equal(captured?.browserToolsAvailable, false);
+      assert.deepEqual(captured?.tools?.disabledAgentMcpServers, ["figma"]);
     }),
 );
 

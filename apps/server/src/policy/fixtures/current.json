@@ -112,6 +112,10 @@
       "value": false,
       "locked": true
     },
+    "disabledAgentMcpServers": {
+      "value": [],
+      "locked": true
+    },
     "disabledSkills": {
       "value": [],
       "locked": true
@@ -189,6 +193,10 @@
       "locked": true
     },
     "linkedEnvironmentsEnabled": {
+      "value": false,
+      "locked": true
+    },
+    "mcpGatewayEnabled": {
       "value": false,
       "locked": true
     },

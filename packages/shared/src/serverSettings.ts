@@ -1,5 +1,7 @@
 import type { ModelPreferences } from "@supaterm/contracts/settings";
 import {
+  type McpServerName,
+  type McpServerProjectOverride,
   codexMcpToolApprovalKey,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -385,6 +387,28 @@ function mergeProjectSettingsOverridesPatch(
   return Object.fromEntries(next);
 }
 
+/** `settings` with one server in a project's overrides set, or removed with `null`; the rest is kept. */
+export function setProjectMcpServer(
+  settings: ServerSettings,
+  projectId: ProjectId,
+  name: McpServerName,
+  server: McpServerProjectOverride | null,
+): ServerSettings {
+  const entry = settings.projectSettingsOverrides[projectId];
+  if (server === null && !Object.hasOwn(entry?.mcpServers ?? {}, name)) return settings;
+  const { [name]: _replaced, ...others } = entry?.mcpServers ?? {};
+  return {
+    ...settings,
+    projectSettingsOverrides: {
+      ...settings.projectSettingsOverrides,
+      [projectId]: {
+        ...entry,
+        mcpServers: server === null ? others : { ...others, [name]: server },
+      },
+    },
+  };
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   patch: ServerSettingsPatch,
@@ -406,6 +430,8 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     secretProviders: secretProvidersPatch,
     mcpServers: mcpServersPatch,
+    removeProjectMcpServer,
+    setAgentMcpServerOff,
     rememberCodexMcpToolApproval,
     revokeCodexMcpToolApprovals,
     dismissMcpSignIn,
@@ -520,8 +546,16 @@ export function applyServerSettingsPatch(
       ? { ...patchForMerge, promptSuggestionsEnabled: nextPromptSuggestionsEnabled }
       : patchForMerge,
   );
+  const disabled = next.disabledAgentMcpServers;
   const nextWithReplacementsBase = {
     ...next,
+    disabledAgentMcpServers:
+      !setAgentMcpServerOff ||
+      disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off
+        ? disabled
+        : setAgentMcpServerOff.off
+          ? [...disabled, setAgentMcpServerOff.name]
+          : disabled.filter((name) => name !== setAgentMcpServerOff.name),
     favorites,
     providerModelPreferences: nextModelPreferences,
     ...(worktreeCleanupPatch === undefined
@@ -671,7 +705,7 @@ export function applyServerSettingsPatch(
   const normalizedBackgroundActivity = normalizeBackgroundActivitySettings(
     nextWithReplacementsBase.backgroundActivity,
   );
-  const nextWithReplacements = {
+  const updated = {
     ...nextWithReplacementsBase,
     ...(updateGitHubHostAccount === undefined
       ? {}
@@ -685,6 +719,14 @@ export function applyServerSettingsPatch(
     dismissedMcpSignIns,
     backgroundActivity: normalizedBackgroundActivity,
   };
+  const nextWithReplacements = removeProjectMcpServer
+    ? setProjectMcpServer(
+        updated,
+        removeProjectMcpServer.projectId,
+        removeProjectMcpServer.name,
+        null,
+      )
+    : updated;
   if (!selectionPatch) {
     return nextWithReplacements;
   }

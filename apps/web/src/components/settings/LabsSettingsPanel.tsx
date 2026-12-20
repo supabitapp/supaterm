@@ -5,6 +5,7 @@ import {
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
+import { ArrowRightIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -34,7 +35,12 @@ export function LabsSettingsPanel() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const supported = (
-    feature: "workflows" | "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts",
+    feature:
+      | "workflows"
+      | "threadGroups"
+      | "backgroundCompaction"
+      | "simlockDeviceHosts"
+      | "agentMcpServerUpdates",
   ) =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
@@ -42,7 +48,8 @@ export function LabsSettingsPanel() {
     );
   const showThreadGroups = supported("threadGroups");
   const showBackgroundCompaction = supported("backgroundCompaction");
-  const showAlpha = supported("simlockDeviceHosts");
+  const showSimlock = supported("simlockDeviceHosts");
+  const showGateway = supported("agentMcpServerUpdates");
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
@@ -133,12 +140,59 @@ export function LabsSettingsPanel() {
           />
         ) : null}
       </SettingsSection>
-      {showAlpha ? (
+      {showGateway || showSimlock ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
-          <SimlockHostsRow />
+          {showGateway ? <McpGatewayRow /> : null}
+          {showSimlock ? <SimlockHostsRow /> : null}
         </SettingsSection>
       ) : null}
     </SettingsPageContainer>
+  );
+}
+
+function McpGatewayRow() {
+  const searchableSetting = useSearchableSetting();
+  const { environment } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("mcp-gateway-beta")}
+      settingKeys={["mcpGatewayEnabled"]}
+      description={
+        <span className="grid max-w-prose gap-2 text-pretty">
+          <span>
+            <T>
+              Share each HTTP server’s sign-in across agents. Supaterm keeps credentials out of
+              agent configs.
+            </T>
+          </span>
+          {settings.mcpGatewayEnabled && (
+            <span>
+              <T>Sign in through Tools, then restart any open agent sessions.</T>
+            </span>
+          )}
+          <Link
+            to="/settings/tools"
+            search={environment ? { machine: environment.environmentId } : {}}
+            className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <T>Manage MCP servers</T>
+            <ArrowRightIcon aria-hidden className="size-3.5" />
+          </Link>
+        </span>
+      }
+      control={
+        <ScopedSwitch
+          settingKeys={["mcpGatewayEnabled"]}
+          checked={settings.mcpGatewayEnabled}
+          onCheckedChange={(checked) => updateSettings({ mcpGatewayEnabled: Boolean(checked) })}
+          aria-label={gt`MCP gateway`}
+        />
+      }
+    />
   );
 }
 

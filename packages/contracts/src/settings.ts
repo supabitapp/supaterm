@@ -1556,6 +1556,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  disabledAgentMcpServers: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
   dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -2105,7 +2109,10 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   nextPromptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
-  /** Per-server changes, applied under the settings write lock so concurrent ones compose. */
+  mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
+  setAgentMcpServerOff: Schema.optionalKey(
+    Schema.Struct({ name: Schema.String, off: Schema.Boolean }),
+  ),
   dismissMcpSignIn: Schema.optionalKey(Schema.String),
   restoreMcpSignIn: Schema.optionalKey(Schema.String),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
@@ -2173,6 +2180,10 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
   ),
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
+  /** Remove just this server under the settings write lock, preserving concurrent project edits. */
+  removeProjectMcpServer: Schema.optionalKey(
+    Schema.Struct({ projectId: ProjectId, name: McpServerName }),
+  ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
@@ -2242,9 +2253,11 @@ export function requiredScopesForServerSettingsPatch(
   saved?: SavedProjectScripts,
 ): ReadonlyArray<AuthEnvironmentScope> {
   // A project's provider switches turn instances on and off like the machine-level ones.
-  let changesProviders = Object.values(patch.projectSettingsOverrides ?? {}).some(
-    (entry) => entry === null || entry?.providerInstances !== undefined,
-  );
+  let changesProviders =
+    patch.removeProjectMcpServer !== undefined ||
+    Object.values(patch.projectSettingsOverrides ?? {}).some(
+      (entry) => entry === null || entry?.providerInstances !== undefined,
+    );
   let changesSettings = false;
   let changesAccess = false;
   for (const [key, value] of Object.entries(patch)) {

@@ -1,3 +1,4 @@
+import * as Stream from "effect/Stream";
 import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
@@ -1777,6 +1778,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
             },
           ],
           disabledSkills: ["grill-me"],
+          disabledAgentMcpServers: ["absent", "dotted.name", "remote"],
           fingerprint: "a",
         },
       });
@@ -1824,6 +1826,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         url: "https://example.com/mcp",
         http_headers: {},
       });
+      assert.equal(config["mcp_servers.remote.enabled"], false);
       assert.deepEqual(config["mcp_servers.linear"], {
         url: "https://mcp.linear.app/mcp",
         http_headers: { Authorization: "Bearer lin" },
@@ -2360,7 +2363,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
   );
 
   it.effect.each(["before", "during"] as const)(
-    "surfaces a user MCP server that fails to start %s the turn, with a sign-in when it needs one",
+    "keeps MCP startup failures %s the turn out of chat and routes sign-in to the session",
     (timing) =>
       Effect.gen(function* () {
         const emitStartup = (
@@ -2379,8 +2382,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
               threadId,
               name: "example_mcp",
               status: "failed",
-              error:
-                "MCP client for `example_mcp` failed to start: MCP startup failed: handshaking with MCP server failed",
+              error: "MCP client for `example_mcp` failed to start",
               failureReason: null,
             });
             yield* ctrl.emitNotification("mcpServer/startupStatus/updated", {
@@ -2401,17 +2403,25 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
               ),
           },
         });
-        if (timing === "before") yield* emitStartup(controller, nativeThreadId());
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        if (timing === "before") {
+          yield* emitStartup(controller, nativeThreadId());
+          yield* sessions.startupFailureChanges.pipe(
+            Stream.filter((failures) => failures.length === 2),
+            Stream.runHead,
+          );
+        }
         yield* thread.turn("use example_mcp");
+        assert.isEmpty(harness.turnItems().filter((item) => item.type === "system_notice"));
+        const failures = yield* sessions.startupFailures;
         assert.deepEqual(
-          harness
-            .turnItems()
-            .flatMap((item) =>
-              item.type === "system_notice" ? [[item.title, item.mcpSignIn?.server ?? null]] : [],
-            ),
+          failures.map(({ name, signIn }) => [name, signIn]),
           [
-            ["MCP server example_mcp failed to start", null],
-            ["MCP server login_mcp failed to start", "login_mcp"],
+            ["example_mcp", undefined],
+            [
+              "login_mcp",
+              { threadId: thread.threadId, providerThreadId: thread.currentProviderThread().id },
+            ],
           ],
         );
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),

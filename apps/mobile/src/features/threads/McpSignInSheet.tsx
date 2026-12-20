@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthSettingsWriteScope,
@@ -5,12 +6,15 @@ import {
   type ProviderThreadId,
   type ThreadId,
 } from "@supaterm/contracts";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,13 +25,13 @@ import { Sheet } from "../../components/ui/Sheet";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
-import { threadEnvironment } from "../../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { T, useGT, useMessages, msg } from "gt-react-native";
 
 export interface McpSignInTarget {
   readonly threadId: ThreadId;
   readonly providerThreadId: ProviderThreadId;
+  readonly canDisable?: boolean;
   readonly server: string;
 }
 
@@ -41,10 +45,11 @@ export function McpSignInSheet(props: {
   readonly target: McpSignInTarget;
   readonly onClose: () => void;
 }) {
-  const m = useMessages();
   const gt = useGT();
+  const m = useMessages();
   const insets = useSafeAreaInsets();
-  const { server } = props.target;
+  const { canDisable, ...input } = props.target;
+  const { server } = input;
   const start = useAtomCommand(threadEnvironment.mcpSignInStart, {
     label: "start MCP sign-in",
     reportFailure: false,
@@ -56,9 +61,24 @@ export function McpSignInSheet(props: {
     reportDefect: false,
   });
   const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const dismissedServers = useAtomValue(
     serverEnvironment.mcpSignInDismissalsAtom(props.environmentId),
   );
+  const canTurnOff = useAtomValue(
+    serverEnvironment.canDisableAgentMcpServersAtom(props.environmentId),
+  );
+  const projectId = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(
+      scopeThreadRef(props.environmentId, props.target.threadId),
+    ),
+    (thread) => thread?.projectId ?? null,
+  );
+  const ownServer =
+    canTurnOff &&
+    settings != null &&
+    !isSupatermMcpServer(settings, server, projectId) &&
+    (canDisable ?? !server.includes("."));
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,
@@ -77,11 +97,9 @@ export function McpSignInSheet(props: {
 
   const failed = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
     if (isAtomCommandInterrupted(result)) return;
-    const failure = squashAtomCommandFailure(result);
     setError(
-      failure instanceof Error && failure.message.length > 0
-        ? failure.message
-        : m(msg("The sign-in couldn't continue. Try again.")),
+      errorDisplayMessage(squashAtomCommandFailure(result), m) ??
+        m(msg("The sign-in couldn't continue. Try again.")),
     );
   };
   // The command marks the server signed in for the thread, which every notice about it shows.
@@ -94,7 +112,7 @@ export function McpSignInSheet(props: {
     setError(null);
     let page = url;
     if (page === null) {
-      const result = await start({ environmentId: props.environmentId, input: props.target });
+      const result = await start({ environmentId: props.environmentId, input });
       if (closed.current) return;
       if (result._tag === "Failure") {
         setBusy(false);
@@ -121,7 +139,7 @@ export function McpSignInSheet(props: {
     setError(null);
     const result = await complete({
       environmentId: props.environmentId,
-      input: { ...props.target, callbackUrl: pasted },
+      input: { ...input, callbackUrl: pasted },
     });
     if (closed.current) return;
     setBusy(false);
@@ -186,7 +204,27 @@ export function McpSignInSheet(props: {
             fullWidth
           />
         ) : null}
-        {canDismiss && dismissedServers !== null && !dismissedServers.includes(server) ? (
+        {canDismiss && settings != null && ownServer ? (
+          <Button
+            label={gt`Turn off`}
+            accessibilityLabel={gt`Turn off ${{ server }} for agents in Supaterm`}
+            tone="secondary"
+            disabled={busy}
+            onPress={async () => {
+              setBusy(true);
+              setError(null);
+              const result = await updateSettings({
+                environmentId: props.environmentId,
+                input: { patch: { setAgentMcpServerOff: { name: server, off: true } } },
+              });
+              if (closed.current) return;
+              setBusy(false);
+              if (result._tag === "Success") close();
+              else failed(result);
+            }}
+            fullWidth
+          />
+        ) : canDismiss && dismissedServers != null && !dismissedServers.includes(server) ? (
           <Button
             label={gt`Don't ask again`}
             tone="secondary"
@@ -209,5 +247,53 @@ export function McpSignInSheet(props: {
         <Button label={gt`Cancel`} tone="secondary" onPress={close} fullWidth />
       </ScrollView>
     </Sheet>
+  );
+}
+
+export function McpStartupSignIn({
+  environmentId,
+  threadId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  const gt = useGT();
+  const allowed = useAtomValue(threadEnvironment.mcpSignInStart.permissionAtom(environmentId));
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const [target, setTarget] = useState<McpSignInTarget | null>(null);
+  if (!allowed || !settings) return null;
+  const servers = new Map<string, McpSignInTarget>();
+  for (const provider of providers ?? []) {
+    if (!provider.enabled) continue;
+    for (const { name, signIn, projectId, canDisable } of provider.mcpStartupFailures ?? []) {
+      if (
+        signIn?.threadId === threadId &&
+        !settings.dismissedMcpSignIns.includes(name) &&
+        !isAgentMcpServerOff(settings, name, projectId)
+      ) {
+        servers.set(name, { ...signIn, server: name, canDisable });
+      }
+    }
+  }
+  if (!servers.size && target === null) return null;
+  return (
+    <>
+      {[...servers].map(([server, entry]) => (
+        <Button
+          key={server}
+          tone="secondary"
+          label={gt`Sign in to ${{ server }}`}
+          onPress={() => setTarget(entry)}
+        />
+      ))}
+      {target !== null ? (
+        <McpSignInSheet
+          environmentId={environmentId}
+          target={target}
+          onClose={() => setTarget(null)}
+        />
+      ) : null}
+    </>
   );
 }

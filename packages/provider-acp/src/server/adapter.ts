@@ -1228,6 +1228,10 @@ function acpUserMcpServers(
   );
 }
 
+function isGatewayRoutedHttpMcpServer(server: ResolvedMcpServer, endpoint: string): boolean {
+  return server.transport.type === "http" && server.transport.url.startsWith(`${endpoint}/up/`);
+}
+
 function acpMcpProcessEnvironment(
   session: McpProviderSession.McpProviderSessionConfig,
   self: SelfInvocation,
@@ -1247,7 +1251,7 @@ function acpMcpProcessEnvironment(
   };
 }
 
-function acpMcpContext(
+export function acpMcpContext(
   session: McpProviderSession.McpProviderSessionConfig | undefined,
   self: SelfInvocation,
   mcpOverHttp: boolean | undefined,
@@ -1263,10 +1267,31 @@ function acpMcpContext(
   // Both lists carry them: an agent that takes Supaterm's server over ACP or HTTP
   // gets only that list, so the user's servers would otherwise be lost.
   const userServers = acpUserMcpServers(session.tools?.servers ?? [], resolveCommand);
-  // Agents that advertise optional http support still routinely fail to wire
-  // injected http servers through to their backend (codex-acp 1.2.0 and pi-acp
-  // both drop them), so HTTP is opt-in per flavor and the rest get the stdio
-  // `supaterm acp-mcp-bridge`, which forwards to Supaterm's authenticated MCP endpoint.
+  // The MCP gateway serves servers Supaterm signed in to at `<endpoint>/up/<name>`, with the session's
+  // own bearer. Agents without HTTP MCP drop those, so they reach them through the stdio bridge.
+  const sourceServers = session.tools?.servers ?? [];
+  const isRouted = (server: ResolvedMcpServer) =>
+    isGatewayRoutedHttpMcpServer(server, session.endpoint);
+  const bridgedUserServers: ReadonlyArray<EffectAcpSchema.McpServer> = [
+    ...acpUserMcpServers(
+      sourceServers.filter((server) => !isRouted(server)),
+      resolveCommand,
+    ),
+    ...sourceServers.filter(isRouted).map((server) => ({
+      name: server.name,
+      command: self.command,
+      args: [...selfInvocationArgs(self, ["acp-mcp-bridge"])],
+      env: [
+        { name: "ELECTRON_RUN_AS_NODE", value: "1" },
+        {
+          name: "SUPATERM_ACP_MCP_ENDPOINT",
+          value: server.transport.type === "http" ? server.transport.url : "",
+        },
+        { name: "SUPATERM_ACP_MCP_AUTHORIZATION", value: session.authorizationHeader },
+      ],
+    })),
+  ];
+  // codex-acp 1.2.0 and pi-acp drop injected HTTP servers, so HTTP is opt-in per flavor.
   return {
     servers: [
       {
@@ -1282,9 +1307,9 @@ function acpMcpContext(
             : [{ name: "SUPATERM_ACP_MCP_TOOL_EXPOSURE", value: bridgeToolExposure }]),
         ],
       },
-      ...userServers,
+      ...bridgedUserServers,
     ],
-    acpServers: [{ type: "acp", name: "supaterm", serverId: "supaterm" }, ...userServers],
+    acpServers: [{ type: "acp", name: "supaterm", serverId: "supaterm" }, ...bridgedUserServers],
     httpServers:
       mcpOverHttp === true
         ? [
@@ -7251,9 +7276,16 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             return;
           }
           const session = yield* mcpSessions.read(context.input.threadId);
-          const names = (session?.tools?.servers ?? [])
-            .filter((server) => server.transport.type === "http")
-            .map((server) => server.name);
+          const names =
+            session === undefined
+              ? []
+              : (session.tools?.servers ?? [])
+                  .filter(
+                    (server) =>
+                      server.transport.type === "http" &&
+                      !isGatewayRoutedHttpMcpServer(server, session.endpoint),
+                  )
+                  .map((server) => server.name);
           const key = names.join("\n");
           if (key === (noticedSkippedMcpServers.get(context.nativeThreadId) ?? "")) return;
           noticedSkippedMcpServers.set(context.nativeThreadId, key);
@@ -7263,7 +7295,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             // The row shows one truncated line, so the names come first.
             title: `MCP servers skipped: ${names.join(", ")}`,
             description:
-              "This agent does not accept MCP servers that connect over HTTP, so Supaterm left them out of this session. Local command servers still work.",
+              "This agent does not accept MCP servers that connect over HTTP, so Supaterm left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
           });
         });
 

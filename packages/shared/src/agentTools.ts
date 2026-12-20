@@ -1,6 +1,7 @@
 import {
   isManagedSettingPath,
   type ManagedPolicySummary,
+  type ProjectId,
   type ServerSettings,
   type ThreadToolOverrides,
 } from "@supaterm/contracts";
@@ -12,6 +13,32 @@ type EffectiveTools = Pick<ServerSettings, "disabledSkills" | "mcpServers">;
 export function isSkillDisabled(disabledSkills: ReadonlyArray<string>, name: string): boolean {
   const lowered = name.toLowerCase();
   return disabledSkills.some((entry) => entry.toLowerCase() === lowered);
+}
+
+export function isSupatermMcpServer(
+  settings: Pick<ServerSettings, "mcpServers" | "projectSettingsOverrides">,
+  name: string,
+  projectId: ProjectId | null,
+): boolean {
+  return (
+    Object.hasOwn(settings.mcpServers, name) ||
+    (projectId !== null &&
+      settings.projectSettingsOverrides[projectId]?.mcpServers?.[name]?.transport !== undefined)
+  );
+}
+
+export function isAgentMcpServerOff(
+  settings: Pick<
+    ServerSettings,
+    "disabledAgentMcpServers" | "mcpServers" | "projectSettingsOverrides"
+  >,
+  name: string,
+  projectId: ProjectId | null,
+): boolean {
+  return (
+    settings.disabledAgentMcpServers.includes(name) &&
+    !isSupatermMcpServer(settings, name, projectId)
+  );
 }
 
 function switchesEqual(
