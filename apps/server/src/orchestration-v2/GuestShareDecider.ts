@@ -341,9 +341,9 @@ export function decideGuestMessageSend(input: {
 }
 
 /**
- * The owner cancelled a queued send, so the agent never got the message. It shows as dismissed,
- * which the guest can see, instead of sent with no reply ever coming. A share that changed since
- * the send is left alone.
+ * The owner cancelled a queued send, so the agent never got the message. It becomes dismissed, so
+ * the guest's page drops it instead of showing it sent with no reply ever coming. A share that
+ * changed since the send is left alone.
  */
 export function guestShareAfterCancelledSend(
   thread: OrchestrationV2AppThread,
