@@ -170,6 +170,7 @@ export interface Square {
   readonly size: number;
   readonly radius: number;
   readonly glow: number;
+  readonly hue?: number | undefined;
 }
 
 const AT_REST: Motion = { name: "still", t: 0, amplitude: 0 };
@@ -215,6 +216,7 @@ export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST
       size,
       radius: (size / 2) * shape.roundness,
       glow: move.glow,
+      hue: move.hue,
     });
 
   for (const { i, j } of LIT_CELLS) {

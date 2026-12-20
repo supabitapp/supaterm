@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
-import { BOLT_GRID } from "@supaterm/brand/bolt";
+import { FLOATING_AMPLITUDE } from "@supaterm/brand/aura";
+import { BOLT_GRID, BOLT_SHAPE, drawBolt } from "@supaterm/brand/bolt";
+import { BOLT_STATES, SPARKLE_CYCLES } from "@supaterm/brand/motions";
 import { recolorCoreHex, recolorHex, type Channel } from "@supaterm/brand/channels";
 import { parseHex } from "@supaterm/brand/colour";
 import { ICON, inChannel } from "@supaterm/brand/palette";
@@ -12,6 +14,55 @@ interface WakeScene {
   readonly centerX: number;
   readonly centerY: number;
   readonly vignette: number;
+  readonly trail?: boolean;
+}
+
+const width = 3840;
+const height = 1646;
+const pitch = 18;
+export const WAKE_HEADER = {
+  width,
+  height,
+  pitch,
+  centerX: width / 2 - pitch,
+  centerY: height / 2 + 8,
+  vignette: 0.72,
+} satisfies WakeScene;
+
+const missionPitch = 6;
+const missionWidth = 353 * missionPitch;
+const missionHeight = 205 * missionPitch;
+export const MISSION_CONTROL = {
+  width: missionWidth,
+  height: missionHeight,
+  pitch: missionPitch,
+  centerX: missionWidth / 2,
+  centerY: missionHeight / 2,
+  vignette: 0.7,
+  trail: false,
+} satisfies WakeScene;
+
+export function missionControlSparkle() {
+  const seconds = BOLT_STATES.thinking.seconds / SPARKLE_CYCLES;
+  const count = Math.round(24 * seconds);
+  const scale = MISSION_CONTROL.pitch / BOLT_GRID.pitch;
+  const width = 32 * MISSION_CONTROL.pitch;
+  const height = 56 * MISSION_CONTROL.pitch;
+  const frames = Array.from({ length: count }, (_, i) =>
+    drawBolt(BOLT_SHAPE, {
+      name: "sparkle",
+      t: i / (SPARKLE_CYCLES * count),
+      amplitude: FLOATING_AMPLITUDE,
+    })
+      .filter(({ glow }) => glow > 0.03)
+      .map(({ x, y, size, glow }) => [
+        Math.round(width / 2 + (x - 500) * scale),
+        Math.round(height / 2 + (y - 500) * scale),
+        Math.round(size * scale),
+        Math.round(255 * Math.min(1, glow * 1.7)),
+      ]),
+  );
+  return { width, height, seconds, frames };
 }
 
 const wakeColours = (channel: Channel) => {
@@ -108,6 +159,7 @@ export const paintWake = (page: Page, scene: WakeScene, channel: Channel) =>
         for (let col = first; col < line.length; col++) {
           if (line[col] === "#") pixels.push({ x: x + (col - first) * pitch, y });
         }
+        if (scene.trail === false) continue;
         const strength = trail();
         const length = (0.3 + 0.7 * trail()) * (82 - Math.abs(offset) * 1.18);
         const streak = [-13, -5, 2, 11, 18].includes(offset);

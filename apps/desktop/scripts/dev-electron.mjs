@@ -51,7 +51,7 @@ NodeChildProcess.execFileSync(
 );
 NodeChildProcess.execFileSync(
   process.execPath,
-  [NodePath.join(desktopDir, "scripts/build-sd-eject-guard.mjs")],
+  [NodePath.join(desktopDir, "scripts/build-mac-helpers.mjs")],
   { stdio: "inherit" },
 );
 NodeChildProcess.execFileSync(

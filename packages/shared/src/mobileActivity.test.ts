@@ -109,6 +109,18 @@ describe("activityRows", () => {
       expected: [["parent", "user_input"]],
     },
     {
+      case: "an archived child cannot put its parent back in the approval queue",
+      threads: [
+        parent,
+        shell("archived", {
+          ...child("archived", "subagent"),
+          ...asks("command", 1),
+          archivedAt: at(2),
+        }),
+      ],
+      expected: [],
+    },
+    {
       case: "a provider-native subagent adds nothing",
       threads: [
         parent,

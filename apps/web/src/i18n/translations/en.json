@@ -11488,6 +11488,17 @@
   "aed00530c8bb0c82": ["Add the backend at ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend added",
   "7a8dae29148e27a5": "The environment is saved and will reconnect on app startup.",
+  "0926a12d90f0a91a": "All idle",
+  "524b8d47e6a3323b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Needs you",
+        "other": "Need you"
+      }
+    ]
+  ],
   "525b4957642458df": "This SSH verification prompt expired. Try connecting again.",
   "f76ea65218a25f9f": "SSH verification required",
   "489c335012a78218": [

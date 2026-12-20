@@ -1,4 +1,4 @@
-import { bySteps, glowBlurs, gradientLine, stepColour } from "./draw.ts";
+import { byFill, bySteps, fillColour, glowBlurs, gradientLine } from "./draw.ts";
 import { BOLT_GRID, BOLT_SHAPE, type BoltShape, type Square } from "./bolt.ts";
 import { ICON_BOLT, KEYCAP_VIEW } from "./icon.ts";
 import type { BoltPalette } from "./palette.ts";
@@ -26,7 +26,7 @@ function fillSquares(
   toFrame(ctx, size, scale);
   steps.forEach((step, index) => {
     if (step.length === 0) return;
-    ctx.fillStyle = index === 0 && base ? base : stepColour(ink, pulse, index);
+    ctx.fillStyle = fillColour(step, index, ink, pulse, base);
     ctx.beginPath();
     for (const square of step) {
       ctx.roundRect(square.x, square.y, square.size, square.size, square.radius);
@@ -52,7 +52,7 @@ export function paintBolt(
   scale = 1,
   shape: BoltShape = BOLT_SHAPE,
 ) {
-  const steps = bySteps(squares);
+  const steps = byFill(squares);
   const { glow } = palette;
   if (glow) {
     const quarter = Math.ceil(size / GLOW_SCALE);

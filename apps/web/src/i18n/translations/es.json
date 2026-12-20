@@ -11630,6 +11630,17 @@
   "aed00530c8bb0c82": ["¿Añadir el backend en ", ["origin"], "?"],
   "f27e279e67a9c931": "Backend añadido",
   "7a8dae29148e27a5": "El entorno está guardado y se volverá a conectar al iniciar la app.",
+  "0926a12d90f0a91a": "Sin actividad",
+  "524b8d47e6a3323b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Te necesita",
+        "other": "Te necesitan"
+      }
+    ]
+  ],
   "525b4957642458df": "Esta solicitud de verificación SSH caducó. Vuelve a intentar conectarte.",
   "f76ea65218a25f9f": "Verificación SSH necesaria",
   "489c335012a78218": [

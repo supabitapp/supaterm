@@ -2,26 +2,20 @@ import * as NodeURL from "node:url";
 
 import { chromium } from "playwright-core";
 
-import { paintWake } from "./lib/wake-art.ts";
+import { MISSION_CONTROL, paintWake, WAKE_HEADER } from "./lib/wake-art.ts";
 
-const output = NodeURL.fileURLToPath(import.meta.resolve("@supaterm/brand/app-store-header.png"));
-const viewport = { width: 3840, height: 1646 };
-const pitch = 18;
 const browser = await chromium.launch({ args: ["--disable-gpu"] });
 try {
-  const page = await browser.newPage({ viewport });
-  await paintWake(
-    page,
-    {
-      ...viewport,
-      pitch,
-      centerX: viewport.width / 2 - pitch,
-      centerY: viewport.height / 2 + 8,
-      vignette: 0.72,
-    },
-    "prod",
-  );
-  await page.screenshot({ path: output });
+  for (const [asset, scene] of [
+    ["@supaterm/brand/app-store-header.png", WAKE_HEADER],
+    ["@supaterm/brand/mission-control.png", MISSION_CONTROL],
+  ] as const) {
+    const { width, height } = scene;
+    const page = await browser.newPage({ viewport: { width, height } });
+    await paintWake(page, scene, "prod");
+    await page.screenshot({ path: NodeURL.fileURLToPath(import.meta.resolve(asset)) });
+    await page.close();
+  }
 } finally {
   await browser.close();
 }

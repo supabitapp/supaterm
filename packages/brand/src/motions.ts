@@ -48,7 +48,9 @@ export const bayer = (i: number, j: number) => BAYER[((j % 8) + 8) % 8]?.[((i % 
 export const MOTIONS = [
   "still",
   "strike",
+  "sparkle",
   "lens",
+  "rainbow",
   "scan",
   "current",
   "twinkle",
@@ -112,13 +114,21 @@ export interface CellMove {
   readonly presence: number;
   readonly glow: number;
   readonly scale: number;
+  readonly hue?: number;
 }
 
 const REST: CellMove = { dx: 0, presence: 1, glow: 0, scale: 1 };
 const band = (cell: Cell) => (cell.x * 0.75 + cell.y * 0.25) / 1300;
 
+export const SPARKLE_CYCLES = 2;
+
+const sparkle = (cell: Cell, t: number) =>
+  0.7 * Math.max(0, Math.sin(TAU * (SPARKLE_CYCLES * t + hash(cell.i, cell.j)))) ** 40;
+
 const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> = {
   still: () => REST,
+  rainbow: (cell, t, a) =>
+    a <= 0 ? REST : { ...REST, hue: 360 * (t - ((cell.i + cell.j) * a) / 26) },
   current: (cell, t, a) => ({ ...REST, glow: bump(cell.stroke - t, 0.2) * a }),
   scan: (cell, t, a) => ({ ...REST, glow: bump(band(cell) - t + 0.1, 0.17) * a }),
   errshake: (cell, t, a) => {
@@ -196,14 +206,14 @@ const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> 
     const wave = Math.sin(TAU * (t * speed + hash(cell.i, cell.j)));
     return { ...REST, glow: a * Math.max(0, wave) ** 5 };
   },
+  sparkle: (cell, t, a) => ({ ...REST, glow: a * sparkle(cell, t) }),
   strike: (cell, t, a) => {
     const front = -0.25 + 1.5 * strikeProgress(t);
     const behind = front - (cell.along + (bayer(cell.i, cell.j) - 0.5) * 0.16);
     const lit = (behind < 0 ? 0 : Math.exp(-behind / 0.1)) * (1 - smooth((t - 0.36) / 0.3));
-    const sparkle = 0.7 * Math.max(0, Math.sin(TAU * (2 * t + hash(cell.i, cell.j)))) ** 40;
     return {
       ...REST,
-      glow: a * Math.max(lit, sparkle),
+      glow: a * Math.max(lit, sparkle(cell, t)),
       scale: 1 + 0.3 * a * lit * lit * smooth(behind / 0.02),
     };
   },
@@ -239,4 +249,4 @@ export const moveCell = (motion: Motion, cell: Cell) =>
 
 /** Whether a passing pulse may switch B's gap cells on: not in motions that set their own presence. */
 export const fillsGaps = (name: MotionName) =>
-  name !== "still" && name !== "resolve" && name !== "errshort";
+  name !== "still" && name !== "rainbow" && name !== "resolve" && name !== "errshort";

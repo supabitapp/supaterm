@@ -154,7 +154,7 @@
     },
     "packages/brand": {
       "includeEntryExports": true,
-      "entry": ["playground/main.ts"],
+      "entry": ["playground/main.ts", "playground/gallery.ts"],
     },
     "packages/client-runtime": {
       "includeEntryExports": true,

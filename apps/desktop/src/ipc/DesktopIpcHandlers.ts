@@ -62,6 +62,7 @@ import {
   performAlignmentHaptic,
   probeRemoteEditors,
   revealWindow,
+  setMissionControlActivity,
   allowThreadPopout,
   revealThreadPopout,
   pickFolder,
@@ -156,6 +157,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(pasteAsText);
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(performAlignmentHaptic);
+  yield* ipc.handle(setMissionControlActivity);
   yield* ipc.handle(allowThreadPopout);
   yield* ipc.handle(revealThreadPopout);
   yield* ipc.handle(syncHtmlFullscreen);

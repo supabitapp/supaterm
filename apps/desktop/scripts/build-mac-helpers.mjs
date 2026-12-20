@@ -4,15 +4,24 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
+import { missionControlSparkle } from "../../../scripts/lib/wake-art.ts";
+
 // oxlint-disable-next-line supaterm/no-global-process-runtime -- Native compilation only runs on the actual macOS host.
 const hostPlatform = process.platform;
 
 const { values } = NodeUtil.parseArgs({ options: { output: { type: "string" } } });
 
-if (hostPlatform === "darwin") {
-  const root = NodeURL.fileURLToPath(new URL("../../../native/sd-eject-guard/", import.meta.url));
-  const source = NodePath.resolve(root, "main.c");
-  const output = values.output ?? NodePath.resolve(root, "build", "supaterm-sd-eject-guard");
+const root = NodeURL.fileURLToPath(new URL("../../../native/", import.meta.url));
+
+function outputPath(name, file) {
+  return values.output
+    ? NodePath.join(values.output, name, file)
+    : NodePath.join(root, name, "build", file);
+}
+
+function compile(name, file, sourceName, flags) {
+  const source = NodePath.join(root, name, sourceName);
+  const output = outputPath(name, file);
   let current = false;
   try {
     current =
@@ -29,7 +38,7 @@ if (hostPlatform === "darwin") {
       NodeChildProcess.execFileSync(
         "clang",
         [
-          "-std=c11",
+          ...flags,
           "-O2",
           "-Wall",
           "-Wextra",
@@ -42,10 +51,6 @@ if (hostPlatform === "darwin") {
           source,
           "-o",
           temporary,
-          "-framework",
-          "DiskArbitration",
-          "-framework",
-          "CoreFoundation",
         ],
         { stdio: "inherit" },
       );
@@ -54,4 +59,32 @@ if (hostPlatform === "darwin") {
       NodeFS.rmSync(temporary, { force: true });
     }
   }
+}
+
+if (hostPlatform === "darwin") {
+  compile("sd-eject-guard", "supaterm-sd-eject-guard", "main.c", [
+    "-std=c11",
+    "-framework",
+    "DiskArbitration",
+    "-framework",
+    "CoreFoundation",
+  ]);
+  compile("mission-control", "MissionControl.dylib", "MissionControl.m", [
+    "-dynamiclib",
+    "-fobjc-arc",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "QuartzCore",
+    "-framework",
+    "CoreText",
+  ]);
+  NodeFS.copyFileSync(
+    NodeURL.fileURLToPath(import.meta.resolve("@supaterm/brand/mission-control.png")),
+    outputPath("mission-control", "Wake.png"),
+  );
+  NodeFS.writeFileSync(
+    outputPath("mission-control", "Wake.json"),
+    JSON.stringify(missionControlSparkle()),
+  );
 }

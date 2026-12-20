@@ -97,6 +97,12 @@ let cachedLocalEnvironmentEnabled: boolean | undefined;
 contextBridge.exposeInMainWorld("desktopBridge", {
   ...(codexMicro ? { codexMicro } : {}),
   ...(sidePulse ? { sidePulse } : {}),
+  ...(clientPlatform === "darwin"
+    ? {
+        setMissionControlActivity: (activity) =>
+          ipcRenderer.invoke(IpcChannels.SET_MISSION_CONTROL_ACTIVITY_CHANNEL, activity),
+      }
+    : {}),
   getDatabaseMigrationProgress: () =>
     ipcRenderer.invoke(IpcChannels.GET_DATABASE_MIGRATION_PROGRESS_CHANNEL),
   getAppBranding: () => {

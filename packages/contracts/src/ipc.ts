@@ -1015,7 +1015,19 @@ export interface DesktopRelayStartOptions {
   readonly upgrading?: boolean;
 }
 
+const agentCount = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2_147_483_647 }));
+const activityLabel = Schema.String.check(Schema.isMaxLength(128));
+export const MissionControlActivitySchema = Schema.Struct({
+  working: agentCount,
+  waiting: agentCount,
+  hasApproval: Schema.Boolean,
+  workingLabel: activityLabel,
+  waitingLabel: activityLabel,
+});
+export type MissionControlActivity = typeof MissionControlActivitySchema.Type;
+
 export interface DesktopBridge {
+  setMissionControlActivity?: (activity: MissionControlActivity | null) => Promise<void>;
   webLinks: {
     setReady: (ready: boolean) => Promise<void>;
     onOpen: (listener: (url: string) => void) => () => void;

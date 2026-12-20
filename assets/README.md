@@ -15,13 +15,13 @@ The export also records a digest in `icon-inputs.sha256` of the three projects a
 
 Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newer. The script selects the newest compatible Icon Composer exporter and pins design generation 26. Set `ICON_COMPOSER_TOOL` to the full path of `Icon Composer.app/Contents/Executables/ictool` to override discovery. Native macOS rendering uses the selected Xcode's `actool` through `xcrun`.
 
-`vp run playground` in `packages/brand` opens a page for trying B's motions, palettes and proportions on the icon, with the Dock's launch frames beside it as macOS gets them.
+`vp run playground` in `packages/brand` opens the bolt motion gallery. Select a motion to scrub through it, then choose **Open icon editor** to adjust the palette and proportions or compare the result with the Dock launch animation.
 
 ## App Store header
 
 [Wake](../packages/brand/art/app-store-header.png) is the 3840 × 1646 PNG for the App Store product page. Import it as `@supaterm/brand/app-store-header.png`. The full bolt and its background share an 18 px grid.
 
-Run `vp run app-store-header:export` from the repository root to regenerate the PNG. The [renderer](../scripts/export-app-store-header.ts) uses the brand package's bolt and icon palette and requires Playwright's Chromium headless shell. The icon export leaves this header alone.
+Run `vp run app-store-header:export` from the repository root to regenerate the header and the [Mission Control background](../packages/brand/art/mission-control.png). The latter leaves room for live agent counts beside the bolt on the grid. The [renderer](../scripts/export-app-store-header.ts) uses the brand package's bolt and icon palette and requires Playwright's Chromium headless shell. The icon export leaves this header alone.
 
 The macOS disk image window paints the same scene, recolored per channel, into `apps/desktop/resources/dmg/dmg-background-{latest,nightly}@2x.png`. Run `vp run dmg-backgrounds:export` after changing the [shared renderer](../scripts/lib/wake-art.ts) or the [window art](../scripts/export-dmg-backgrounds.ts).
 
