@@ -1,4 +1,4 @@
-import { IrohJoinFailure } from "@supaterm/contracts";
+import { DEFAULT_IROH_LOOKUP_URL, IrohJoinFailure } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import {
   IROH_HELPER_PROTOCOL_VERSION,
@@ -247,13 +247,14 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         (pending) => {
           startPending = pending;
         },
-        { type: "start", relayUrls },
+        { type: "start", relayUrls, lookupUrl: DEFAULT_IROH_LOOKUP_URL },
       )),
     dial: (
       target: {
         readonly endpointId: string;
         readonly relayUrls: ReadonlyArray<string>;
         readonly directAddrs?: ReadonlyArray<string>;
+        readonly byId?: boolean;
         readonly port?: number;
       },
       onVia: (via?: IrohVia, peerIp?: string) => void = () => {},
@@ -265,6 +266,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         endpointId: target.endpointId,
         relayUrls: target.relayUrls,
         ...(target.directAddrs?.length ? { directAddrs: target.directAddrs } : {}),
+        ...(target.byId ? { byId: true } : {}),
         ...(target.port === undefined ? {} : { port: target.port }),
       });
     },
@@ -274,6 +276,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         readonly relayUrls: ReadonlyArray<string>;
         readonly ingress: { readonly address: string; readonly secret: string };
         readonly bindPort?: number;
+        readonly lookupUrl?: string;
       },
       handlers: IrohHostHandlers,
     ): Promise<string> => {

@@ -31,10 +31,12 @@ allows no remote clients, turns it off and refuses relay pairing links whatever 
   during connection setup, before any hook the application runs, and has no switch per connection.
   Anyone holding a relay address, which every relay pairing link contains even once spent, can
   learn the host's LAN, tailnet, and public addresses. Direct connections are worth that. Nothing
-  may describe a relay address as hiding where the host is.
+  may describe a relay address as hiding where the host is. A host on Supaterm's relays also
+  publishes its home relay, never an address, so anyone holding its ID can see which relay it uses
+  and when it last published.
 - **No third party is in the path.** Endpoints start from iroh's minimal preset with an explicit
-  relay list ([`node.rs`](../../native/iroh/src/node.rs)). Its default preset adds another
-  operator's relays and address lookup.
+  relay list and Supaterm's own lookup service ([`node.rs`](../../native/iroh/src/node.rs)). Its
+  default preset adds another operator's relays and address lookup.
 
 ## Tunneled requests never look local
 
@@ -106,8 +108,15 @@ identity.
   ([`doorway.ts`](../../packages/shared/src/iroh/doorway.ts)). That reconnect does not count as a
   loss.
 - **A host has several relays and is at home on one.** iroh keeps an endpoint on its fastest relay,
-  and a relay forwards only to endpoints connected to it. A saved route therefore carries the host's
-  whole list and a dial names every relay in it, which needs no lookup service at dial time.
+  and a relay forwards only to endpoints connected to it. A dial that names several relays sends to
+  each and keeps them open as backups, so the others drop its packets for the whole connection.
+  A host on Supaterm's relays therefore publishes its home relay to `pkarr.supaterm.com` and a
+  client dials it by ID alone
+  ([`publishesIrohHomeRelay`](../../packages/contracts/src/relay.ts)). A host on custom relays does
+  not publish, so its clients name every relay in its list and never ask the lookup service.
+  A dial by ID fails when the lookup does, such as for an older host that publishes nothing, and
+  the client takes the legacy relay. Once the legacy relay is gone, the lookup service is on every
+  first dial to a host on Supaterm's relays.
 - **The relay token is public.** Every endpoint sends [`RELAY_TOKEN`](../../native/iroh/src/node.rs)
   to each relay it uses. Supaterm's relays require it to keep unrelated apps off them. Anyone can
   copy it, so it authenticates nobody. A host whose home relay refuses the token stops advertising

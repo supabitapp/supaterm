@@ -7,6 +7,7 @@ import {
   normalizeIrohRelayUrl,
   normalizeIrohRelayUrls,
   relayAdvertisementFrom,
+  publishesIrohHomeRelay,
   withRelayAdvertisement,
 } from "./relay.ts";
 
@@ -69,6 +70,13 @@ it.each([
   },
 ])("$name", ({ settings, expected }) => {
   expect(effectiveIrohRelayUrls(settings)).toEqual(expected);
+});
+
+it.each([
+  [[DEFAULT_IROH_RELAY_URLS[0]], true],
+  [[DEFAULT_IROH_RELAY_URLS[0], "https://iroh.example/"], false],
+] as const)("a host on %j publishes its home relay: %s", (relayUrls, expected) => {
+  expect(publishesIrohHomeRelay(relayUrls)).toBe(expected);
 });
 
 it("carries the new relay in an advertisement only while the host answers on it", () => {

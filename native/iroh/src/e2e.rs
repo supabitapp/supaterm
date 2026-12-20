@@ -1,4 +1,8 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use iroh::{RelayUrl, SecretKey};
 use iroh_relay::server::{Access, AccessControl, ClientRequest};
@@ -60,6 +64,26 @@ struct Ingress {
 
 const INGRESS_SECRET: &str = "ingress-secret";
 
+/// Reads an HTTP head up to its blank line. Returns it with its Content-Length, or
+/// `None` when the peer hangs up first.
+async fn read_head(reader: &mut BufReader<TcpStream>) -> Option<(String, usize)> {
+    let mut head = String::new();
+    let mut length = 0;
+    loop {
+        let mut field = String::new();
+        if reader.read_line(&mut field).await.unwrap() == 0 {
+            return None;
+        }
+        if let Some(value) = field.to_ascii_lowercase().strip_prefix("content-length:") {
+            length = value.trim().parse().unwrap();
+        }
+        head.push_str(&field);
+        if field == "\r\n" {
+            return Some((head, length));
+        }
+    }
+}
+
 /// Stands in for the server's private listener: one preamble line, then HTTP.
 async fn ingress() -> Ingress {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -75,23 +99,9 @@ async fn ingress() -> Ingress {
                 let mut line = String::new();
                 reader.read_line(&mut line).await.unwrap();
                 let _ = preambles.send(serde_json::from_str(&line).unwrap());
-                let mut head = String::new();
-                let mut length = 0usize;
-                loop {
-                    let mut field = String::new();
-                    if reader.read_line(&mut field).await.unwrap() == 0 {
-                        return;
-                    }
-                    if let Some(value) = field.to_ascii_lowercase().strip_prefix("content-length:")
-                    {
-                        length = value.trim().parse().unwrap();
-                    }
-                    let done = field == "\r\n";
-                    head.push_str(&field);
-                    if done {
-                        break;
-                    }
-                }
+                let Some((head, length)) = read_head(&mut reader).await else {
+                    return;
+                };
                 let _ = heads.send(head.clone());
                 if head.to_ascii_lowercase().contains("upgrade:") {
                     reader
@@ -131,6 +141,133 @@ async fn ingress() -> Ingress {
         preambles,
         heads,
     }
+}
+
+struct Lookup {
+    url: String,
+    requests: mpsc::UnboundedReceiver<(String, String, Vec<u8>)>,
+}
+
+impl Lookup {
+    /// Waits for the host with `seed` to publish a record that names `relay`.
+    async fn published(&mut self, seed: [u8; 32], relay: &RelayUrl) {
+        let key = SecretKey::from_bytes(&seed).public().to_z32();
+        let relay = relay.to_string();
+        let names = |record: &[u8]| record.windows(relay.len()).any(|w| w == relay.as_bytes());
+        tokio::time::timeout(WAIT, async {
+            while !matches!(
+                self.requests.recv().await,
+                Some((method, published, record)) if method == "PUT" && published == key && names(&record)
+            ) {}
+        })
+        .await
+        .expect("the host never published its home relay");
+    }
+
+    /// Starts a host on `relay` that publishes its home relay here.
+    async fn host(
+        &mut self,
+        relay: &RelayUrl,
+        seed: [u8; 32],
+        ingress: &Ingress,
+    ) -> (Helper, String) {
+        let mut host = Helper::spawn();
+        host.send(json!({
+            "type": "host.start",
+            "secretKey": hex(&seed),
+            "relayUrls": urls(&[relay]),
+            "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
+            "lookupUrl": self.url,
+        }));
+        let id = host.next("host.ready").await["endpointId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        self.published(seed, relay).await;
+        (host, id)
+    }
+
+    /// Starts a client on `relay` that looks hosts up here, and opens a doorway to `host`.
+    async fn dial(
+        &self,
+        relay: &RelayUrl,
+        host: &str,
+        relays: &[&RelayUrl],
+        by_id: bool,
+    ) -> (Helper, String, String) {
+        let mut client = Helper::spawn();
+        client.send(json!({ "type": "start", "relayUrls": urls(&[relay]), "lookupUrl": self.url }));
+        let id = client.next("ready").await["endpointId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        client.send(json!({
+            "type": "dial.open",
+            "id": "dial",
+            "endpointId": host,
+            "relayUrls": urls(relays),
+            "byId": by_id,
+        }));
+        let origin = client.next("dial.ready").await["origin"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        (client, id, origin)
+    }
+
+    fn asked_for(&mut self, seed: [u8; 32]) -> bool {
+        let key = SecretKey::from_bytes(&seed).public().to_z32();
+        std::iter::from_fn(|| self.requests.try_recv().ok())
+            .any(|(method, asked, _)| method == "GET" && asked == key)
+    }
+}
+
+/// Stands in for pkarr.supaterm.com: keeps the last record PUT for each key and serves it on GET.
+async fn lookup() -> Lookup {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/pkarr", listener.local_addr().unwrap());
+    let records: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+    let (request, requests) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            let records = records.clone();
+            let request = request.clone();
+            tokio::spawn(async move {
+                let mut reader = BufReader::new(socket);
+                let Some((head, length)) = read_head(&mut reader).await else {
+                    return;
+                };
+                let mut parts = head.split_whitespace();
+                let method = parts.next().unwrap_or_default().to_owned();
+                let key = parts
+                    .next()
+                    .and_then(|path| path.strip_prefix("/pkarr/"))
+                    .unwrap_or_default()
+                    .to_owned();
+                let mut body = vec![0u8; length];
+                reader.read_exact(&mut body).await.unwrap();
+                let (status, reply) = if method == "PUT" {
+                    records.lock().unwrap().insert(key.clone(), body.clone());
+                    ("204 No Content", Vec::new())
+                } else {
+                    match records.lock().unwrap().get(&key) {
+                        Some(record) => ("200 OK", record.clone()),
+                        None => ("404 Not Found", Vec::new()),
+                    }
+                };
+                let _ = request.send((method, key, body));
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    reply.len()
+                );
+                let socket = reader.get_mut();
+                socket.write_all(head.as_bytes()).await.unwrap();
+                socket.write_all(&reply).await.unwrap();
+                socket.shutdown().await.unwrap();
+            });
+        }
+    });
+    Lookup { url, requests }
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -341,6 +478,69 @@ async fn a_relay_that_admits_only_supaterm_carries_a_dial_whichever_relay_the_cl
             response.starts_with("HTTP/1.1 200 OK\r\n"),
             "a client started on {started}: {response}"
         );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dial_by_id_finds_the_host_through_lookup_and_leaves_its_other_relays_alone() {
+    #[derive(Debug, Clone, Default)]
+    struct Seen(Arc<Mutex<Vec<String>>>);
+
+    impl AccessControl for Seen {
+        async fn on_connect(&self, request: &ClientRequest) -> Access {
+            self.0
+                .lock()
+                .unwrap()
+                .push(request.endpoint_id().to_string());
+            Access::Allow
+        }
+    }
+
+    let mut lookup = lookup().await;
+    let (_map, home, _first) = iroh::test_utils::run_relay_server().await.unwrap();
+    let seen = Seen::default();
+    let (_map, elsewhere, _second) =
+        iroh::test_utils::run_relay_server_with_access(true, Arc::new(seen.clone()))
+            .await
+            .unwrap();
+    let ingress = ingress().await;
+    let (_host, host_id) = lookup.host(&home, [20; 32], &ingress).await;
+    let (_client, client_id, origin) = lookup
+        .dial(&home, &host_id, &[&home, &elsewhere], true)
+        .await;
+    let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    assert!(
+        !seen.0.lock().unwrap().contains(&client_id),
+        "the client reached a relay the host is not on"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_dial_by_id_asks_the_lookup_service_and_only_a_listed_relay_is_trusted() {
+    let mut lookup = lookup().await;
+    let (_map, home, _first) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (_map, elsewhere, _second) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let seed = [21; 32];
+    let (_host, host_id) = lookup.host(&home, seed, &ingress).await;
+    for (case, relay, by_id, answers) in [
+        ("naming the relay", &home, false, true),
+        (
+            "by ID with a route that omits the home relay",
+            &elsewhere,
+            true,
+            false,
+        ),
+    ] {
+        let (_client, _, origin) = lookup.dial(relay, &host_id, &[relay], by_id).await;
+        let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+        assert_eq!(
+            response.starts_with("HTTP/1.1 200 OK\r\n"),
+            answers,
+            "{case}: {response}"
+        );
+        assert_eq!(lookup.asked_for(seed), by_id, "{case}");
     }
 }
 
