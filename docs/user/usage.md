@@ -27,7 +27,7 @@ supaterm usage tokens
 supaterm usage cost --since 2026-09-01 --until 2026-09-26
 ```
 
-`limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
+`limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
 
 `tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. Check `unpricedRecords` for records with no known price.
 
@@ -67,3 +67,41 @@ On web and desktop, **Usage → Limits** shows all connected environments togeth
 - **Subscription usage**: Shows remaining Codex and Claude quotas on iOS or Android, and opens **Usage → Limits** when tapped. On iOS, **Edit Widget** chooses Session, Weekly, or both per provider.
 - **Spending**: Shows what your agents cost compared with the period before, split by provider. On iOS, **Edit Widget** totals today, 7 days, or 30 days; Android shows today.
 - **Usage heatmap**: Shows daily spending across the last 90 days.
+
+## Connect a CLIProxyAPI hub
+
+In **Settings → Providers**, select the environment that can reach your hub. Under **Usage providers**, select **Add hub** and enter the hub URL and management key. The key stays on that environment's server.
+
+**Usage → Limits** pools Codex, Claude, and Grok accounts. For eligible Codex accounts, **Use reset** lets you spend a reset credit. To see hub limits in a thread, point its provider at the same hub.
+
+## Connect an HTTP quota source
+
+If you allow usage access for Codex or Claude Code, Supaterm checks for `/v1/quota` on your custom API server. It uses the same bearer token as the provider and links the returned accounts to that provider's threads. You don't need to add the source or save a second token.
+
+This works with an HTTPS base URL ending in `/` or `/v1`, or HTTP on loopback. For Codex, set the active provider, its `base_url` and its `env_key` in your user configuration. For Claude Code, set `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` together in user settings or the provider environment. Revoking usage access stops automatic checks. A manually configured source at the same URL takes precedence, even when disabled.
+
+For other endpoints, in **Settings → Providers → Usage providers**, select **Add HTTP source**. Enter a URL and, if required, a bearer token. The server sends a GET request to that URL and expects a JSON response like this one.
+
+```json
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "primary",
+      "label": "My coding plan",
+      "providerInstanceId": "work-codex",
+      "windows": [
+        {
+          "id": "monthly",
+          "kind": "monthly",
+          "label": "Monthly budget",
+          "usedPercent": 35,
+          "resetsAt": "2027-01-01T00:00:00Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+`kind` is `session`, `weekly`, `monthly`, or `other`. Set `providerInstanceId` to show these windows in thread details for that provider instance. HTTP sources are read-only and appear separately from pooled accounts.

@@ -5698,6 +5698,13 @@
   "8d4299c18369f2e4": "Dieses Konto hat keine Abonnementlimits.",
   "b44af9ec1c794684": "Limits konnten nicht gelesen werden.",
   "7f885e0e9626b3d2": "Keine Limits gemeldet.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    ": Keine Codex-, Claude- oder Grok-Konten. Übersprungen: ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], ": Keine Konten gemeldet."],
   "b8b564f4038a8c82": [["days"], " T. ", ["hours"], " Std."],
   "f721d8b0131c9d36": [["label"], " · noch ", ["count"], " · läuft ab in ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · noch ", ["count"]],
@@ -15383,6 +15390,35 @@
   "dc87902396b8ade4": "Buchstaben, Ziffern, '-' oder '_'.",
   "251dfec07b7c3612": "Dieser Treiber erfordert keine Konfiguration. Du kannst die Instanz jetzt hinzufügen.",
   "08fe32f007e788f1": "Manuell konfigurieren",
+  "bc6f486ec0d07be1": "Bearer-Token (optional)",
+  "31effb8eda96d61c": "Verwaltungsschlüssel",
+  "3c5d56cf95f2d856": "Standardmäßig der Hostname des Hubs",
+  "0c026221dcd2820b": "HTTP-Kontingentquelle hinzufügen",
+  "e3548407052e9e12": "CLIProxyAPI-Hub hinzufügen",
+  "cedbce06121a1d2f": [
+    "Kontingente von einem Endpunkt auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " abrufen."
+  ],
+  "f371e2fcc7fad6bc": [
+    "Zeige das Kontingent jedes Codex-, Claude- und Grok-Kontos, das der Hub bündelt, neben den Anbietern auf",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Der Schlüssel bleibt auf diesem Server."
+  ],
+  "2324770ba91371ac": "Endpunkt-URL",
+  "556a695b117565ac": "Hub-URL",
+  "e4e5b75bba51396c": "Bearer-Token (optional)",
+  "e62cedcbcdbafc75": "Verwaltungsschlüssel",
+  "f1b3d0634ec035cb": "Bezeichnung (optional)",
+  "b35256ca61016104": "Quelle hinzufügen",
+  "52814dd6f7d0a15c": "Hub hinzufügen",
   "fa19d6dfe885a810": "Komfortabel",
   "82489df317cb56f7": "Breit",
   "238e97d628be7d44": "Voll",
@@ -19658,6 +19694,11 @@
   "25c5ee52d95f035c": "Falls sich Supaterm nach dem Neustart nicht wieder öffnet, öffne es erneut.",
   "af1ffbe630449b72": ["Zu ", ["label"], " wechseln"],
   "ae7eee58cd5505bf": ["Diese App kann nicht wechseln: ", ["reason"], "."],
+  "72c93eccca3a0af2": "Keine Nutzungsquellen konfiguriert.",
+  "2a942f0bc16dcc63": "HTTP-Kontingentquelle",
+  "d0c48c036ea14b08": [["name"], " · Deaktiviert"],
+  "c792e744936dbe1b": "HTTP-Quelle hinzufügen",
+  "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
   "1241bf9eab3df02d": "Aus",
   "79e145e56c0e7f4e": "90 Sekunden nach dem Diktieren",
   "8bcb3673bd109703": "Immer",
@@ -20147,6 +20188,7 @@
   "d588ba32a73e7116": "latex tex katex gleichungen formeln markdown",
   "11d55d2e33a6a8b3": "lange zeilen codeblöcke diffs dateivorschauen umbruch",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
+  "c7d523a8080278d1": "Nutzungsanbieter",
   "55c6bf61eb9b363f": "Inaktive Claude-Threads komprimieren",
   "ba742ef27be1950e": "Intervall der Zustandsprüfung",
   "17705d2a5c2f4986": "aktualisieren verfügbarkeit versionen anmeldestatus modelle hintergrund prüfungen sekunden aus",

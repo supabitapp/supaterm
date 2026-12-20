@@ -32,6 +32,7 @@ import { classifyCodexManagedError } from "../../provider/CodexManagedErrors.ts"
 import {
   buildCodexInitializeParams,
   codexAppServerEnvironment,
+  codexCustomEndpoint,
   codexDefaultReasoningEffortOverride,
   resolveCodexAppServerArgs,
 } from "../../provider/CodexProvider.ts";
@@ -1535,6 +1536,7 @@ function failureResetAt(
 }
 
 interface ActiveCodexTurnContext extends CodexSteerState {
+  readonly usageEndpoint?: string | null | undefined;
   promptPending?: boolean;
   modelOutputSinceLateInterrupt?: true;
   hookStopReason?: string;
@@ -2716,6 +2718,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             string,
             {
               readonly turnInput: ProviderAdapter.ProviderAdapterTurnInput;
+              readonly usageEndpoint?: string | null | undefined;
               readonly hasPrompt?: boolean;
               readonly startSent?: boolean;
             }
@@ -3126,6 +3129,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         const registerRootTurn = Effect.fn("CodexAdapter.registerRootTurn")(function* (input: {
           readonly turnInput: ProviderAdapter.ProviderAdapterTurnInput;
           readonly hasPrompt?: boolean;
+          readonly usageEndpoint?: string | null | undefined;
           readonly nativeTurnId: string;
           readonly startedAt: DateTime.Utc;
           readonly waitForNativeStart?: boolean;
@@ -3146,6 +3150,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             ...(input.waitForNativeStart ? { nativeStartReady: yield* Deferred.make<void>() } : {}),
             ...(input.hasPrompt ? { promptPending: true } : {}),
             input: input.turnInput,
+            usageEndpoint: input.usageEndpoint,
             projectionAppThread: input.turnInput.appThread,
             projectionThreadId: input.turnInput.threadId,
             projectionRunId: input.turnInput.runId,
@@ -5933,6 +5938,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 providerTurn: goalHold.completedTurn,
               });
               const next = yield* registerRootTurn({
+                usageEndpoint: goalHold.context.usageEndpoint,
                 turnInput: {
                   ...goalHold.context.input,
                   providerTurnOrdinal: goalHold.context.providerTurnOrdinal + 1,
@@ -7518,6 +7524,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               },
             };
           }
+          if (
+            current.status === "failed" &&
+            current.failure.class === "usage_limit" &&
+            context.usageEndpoint !== undefined
+          ) {
+            current = { ...current, usageEndpoint: context.usageEndpoint };
+          }
           yield* emitProviderEvent(current);
           if (current.status === "failed" && current.failure.class === "usage_limit") {
             const item = makeProviderFailureTurnItem({
@@ -8877,7 +8890,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
             });
-            const pendingTurn = { turnInput, hasPrompt: codexInput.length > 0, startSent: false };
+            const pendingTurn = {
+              turnInput,
+              usageEndpoint: codexCustomEndpoint(config) ?? null,
+              hasPrompt: codexInput.length > 0,
+              startSent: false,
+            };
             yield* Ref.update(pendingRootTurns, (current) => {
               const updated = new Map(current);
               updated.set(threadId, pendingTurn);

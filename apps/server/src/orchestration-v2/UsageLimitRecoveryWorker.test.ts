@@ -31,6 +31,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
+import { DelegateLaunches } from "./DelegateLaunches.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -230,11 +231,33 @@ describe("limitRecoveryCommand arming", () => {
           turns,
           onInterrupt: () => Effect.suspend(() => limitInFlight),
         });
+        const instance = {
+          instanceId,
+          driverKind: driver,
+          enabled: true,
+          displayName: undefined,
+          continuationIdentity: { driverKind: driver, continuationKey: instanceId },
+          orchestrationAdapter: adapter,
+          snapshot: {
+            getSnapshot: Effect.die("Unexpected snapshot read"),
+            refresh: Effect.die("Unexpected refresh"),
+            streamChanges: Stream.empty,
+            resolveMaintenance: () => Effect.die("Unexpected maintenance"),
+            applyUsageLimits: () => Effect.void,
+          },
+          get textGeneration(): never {
+            throw new Error("Unexpected text generation");
+          },
+        };
         const sweeps = new Map<string, Effect.Effect<void>>();
         const base = McpToolkitSupport.makeMcpTestBaseLayer({
           prefix: "supaterm-task-cancel-usage-limit-",
           name: "task-cancel-usage-limit",
           adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
+          providerInstances: {
+            listInstances: Effect.succeed([instance]),
+            getInstance: (id) => Effect.succeed(id === instanceId ? instance : undefined),
+          },
           settings: { autoResumeLimitedThreads: true },
           environmentDescriptor: descriptorOf(
             EnvironmentId.make("environment:task-cancel-limit"),
@@ -405,6 +428,8 @@ describe("limitRecoveryCommand arming", () => {
           yield* sweep;
           if (cancel === "after its limit") cancelled = yield* cancelTask;
           if (cancel === "never") {
+            const launches = yield* DelegateLaunches;
+            assert.deepEqual(yield* launches.quotaBlocks, [[instanceId, null]]);
             const sibling = { ...delegation, commandId: CommandId.make("waiting-sibling") };
             yield* orchestrator.dispatch(sibling);
             const siblings = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents;

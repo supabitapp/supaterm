@@ -237,6 +237,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true } : {}),
       threadForceStop: true,
       hostPressure: true,
+      usageLimitSources: true,
       modelCatalogRefresh: true,
       threadWorkspaceMoves: true,
       ...(hostPlatform === "win32" ? {} : { localServerStop: true }),

@@ -192,6 +192,7 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   sparseSettings: true,
   settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
   environmentThemes: true,
+  usageLimitSources: true,
   hostPressure: true,
   workspaceSnapshotsOnDemand: true,
   providerCatalogsOnDemand: true,
@@ -1177,6 +1178,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         event.type === "compactSnapshot";
 
       let sawConfigSnapshot = false;
+      let sawUsageSources = false;
       let latestHeldConfig: ServerConfigType | undefined;
       const coldConfigEvents = yield* collectUntil(configQueue, (event) => {
         if (isCompactSnapshotEvent(event)) {
@@ -1187,7 +1189,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
               ? { ...expanded, keybindings: mergeWithDefaultKeybindings(expanded.keybindings) }
               : expanded;
         }
-        return sawConfigSnapshot;
+        if (event.type === "usageLimitSourcesUpdated") sawUsageSources = true;
+        return sawConfigSnapshot && sawUsageSources;
       });
       assert.isAbove(coldConfigEvents.length, 0);
       if (latestHeldConfig === undefined) {
@@ -2023,6 +2026,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Effect.forkIn(wsConfigReconnect.scope),
       );
       let sawConfigInitial = false;
+      let sawReconnectUsageSources = false;
       let sawConfigUnchanged = false;
       const reconnectConfigEvents = yield* collectUntil(configReconnectQueue, (event) => {
         if (event.type === "snapshotUnchanged") {
@@ -2031,7 +2035,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         } else if (event.type === "snapshot" || event.type === "compactSnapshot") {
           sawConfigInitial = true;
         }
-        return sawConfigInitial;
+        if (event.type === "usageLimitSourcesUpdated") sawReconnectUsageSources = true;
+        return sawConfigInitial && sawReconnectUsageSources;
       });
       assert.isTrue(sawConfigUnchanged);
       assert.isFalse(

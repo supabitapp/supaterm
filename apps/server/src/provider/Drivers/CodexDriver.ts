@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
+import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
@@ -40,6 +41,8 @@ import {
   makeCodexAppServerHelper,
   makePendingCodexProvider,
   makeCodexSkillsProbe,
+  type CodexAppServerProviderSnapshot,
+  probeCodexAppServerProvider,
   probeCodexUsageLimits,
   shouldRefreshCodexProviderOnInterval,
   withCodexAppServerClient,
@@ -329,12 +332,23 @@ export const CodexDriver: ProviderDriver<
     // Kick the TTL-gated manifest refresh in the background and classify with the in-memory
     // manifest, so a slow or hung fetch never delays the provider check.
     const authHomePath = yield* resolveCodexAuthHomePath(homeLayout, processEnv);
+    let quotaRoute: { endpoint: string; key: string } | undefined;
     const checkProvider = modelCatalog.refreshInBackground.pipe(
       Effect.andThen(
         Effect.zipWith(
-          checkCodexProviderStatus(effectiveConfig, undefined, processEnv).pipe(
-            Effect.provideService(Scope.Scope, providerScope),
-          ),
+          checkCodexProviderStatus(
+            effectiveConfig,
+            (input) =>
+              probeCodexAppServerProvider(input).pipe(
+                Effect.tap(({ endpoint, quotaEnvKey }: CodexAppServerProviderSnapshot) =>
+                  Effect.sync(() => {
+                    quotaRoute =
+                      endpoint && quotaEnvKey ? { endpoint, key: quotaEnvKey } : undefined;
+                  }),
+                ),
+              ),
+            processEnv,
+          ).pipe(Effect.provideService(Scope.Scope, providerScope)),
           currentCatalog,
           (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
           { concurrent: true },
@@ -574,6 +588,11 @@ export const CodexDriver: ProviderDriver<
       enabled,
       snapshot,
       snapshotForCwd,
+      httpQuotaToken: (endpoint) =>
+        Effect.sync(() => {
+          const token = quotaRoute?.endpoint === endpoint ? processEnv[quotaRoute.key] : undefined;
+          return token ? Redacted.make(token) : undefined;
+        }),
       consumeResetCredit,
       auth,
       invalidateCaches: codexHelper.invalidateAll,

@@ -2,6 +2,8 @@ import * as NodeWS from "@effect/platform-node/NodeWS";
 import {
   AuthOrchestrationReadScope,
   AuthDiagnosticsReadScope,
+  CLIENT_CAPABILITIES_QUERY_PARAM,
+  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   UsageDay,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -11,11 +13,16 @@ import {
   type ServerProviderUsageWindow,
   type UsageSummary,
 } from "@supaterm/contracts";
-import { collectLimitAccounts, remainingPercent } from "@supaterm/shared/usageLimits";
+import {
+  collectHttpQuotaSources,
+  collectLimitAccounts,
+  remainingPercent,
+} from "@supaterm/shared/usageLimits";
 import { collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -62,6 +69,13 @@ const reportWindow = (window: ServerProviderUsageWindow) => ({
   remainingPercent: remainingPercent(window),
 });
 
+function pendingSources(snapshot: ServerConfigSnapshot) {
+  return Object.entries(snapshot.settings.usageLimitSources).filter(
+    ([id, source]) =>
+      source.enabled && !snapshot.usageLimitSources?.some((reading) => reading.id === id),
+  );
+}
+
 function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
   const presentations = new Map([
     [
@@ -81,6 +95,7 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
       displayName: account.displayName,
       email: account.email,
       plan: account.plan,
+      sourceLabel: account.sourceLabel,
       limits: {
         checkedAt: account.limits.checkedAt,
         windows: account.limits.windows.map(reportWindow),
@@ -94,7 +109,21 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
           : {}),
       },
     })),
-    notices: collectLimitNotices(presentations),
+    quotaSources: collectHttpQuotaSources(presentations).map((source) => ({
+      id: source.id,
+      label: source.label,
+      checkedAt: source.checkedAt,
+      accounts: source.quotaAccounts?.map((account) => ({
+        ...account,
+        windows: account.windows.map(reportWindow),
+      })),
+    })),
+    notices: [
+      ...collectLimitNotices(presentations),
+      ...pendingSources(snapshot).map(
+        ([id, source]) => (source.label ?? id) + ": Waiting for the first quota reading.",
+      ),
+    ],
   };
 }
 
@@ -164,6 +193,7 @@ const runUsage = Effect.fn("cli.usage")(
       ORCHESTRATION_PROTOCOL_QUERY_PARAM,
       String(ORCHESTRATION_PROTOCOL_VERSION),
     );
+    url.searchParams.set(CLIENT_CAPABILITIES_QUERY_PARAM, HTTP_USAGE_LIMIT_SOURCES_CAPABILITY);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
     const report = yield* Effect.gen(function* () {
@@ -188,10 +218,36 @@ const runUsage = Effect.fn("cli.usage")(
             return yield* Effect.gen(function* () {
               const client = yield* RpcClient.make(WsRpcGroup);
               if (name === "limits") {
-                const result = yield* client[WS_METHODS.subscribeServerConfig]({}).pipe(
-                  Stream.filter((event) => event.type === "snapshot"),
-                  Stream.map((event) => event.config),
-                  Stream.runHead,
+                const receivedConfig = yield* Deferred.make<void>();
+                const result = yield* client[WS_METHODS.subscribeServerConfig]({
+                  usageLimitSources: true,
+                }).pipe(
+                  Stream.scan(
+                    () => undefined as ServerConfigSnapshot | undefined,
+                    (snapshot, event) => {
+                      if (event.type === "snapshot") return event.config;
+                      if (!snapshot) return snapshot;
+                      if (event.type === "settingsUpdated")
+                        return { ...snapshot, settings: event.payload.settings };
+                      if (event.type === "providerStatuses")
+                        return { ...snapshot, providers: event.payload.providers };
+                      if (event.type === "usageLimitSourcesUpdated")
+                        return { ...snapshot, usageLimitSources: event.payload.sources };
+                      return snapshot;
+                    },
+                  ),
+                  Stream.filter((snapshot) => snapshot !== undefined),
+                  Stream.tap(() => Deferred.succeed(receivedConfig, undefined)),
+                  Stream.takeUntil(
+                    (snapshot) =>
+                      !snapshot.environment.capabilities.usageLimitSources ||
+                      (snapshot.usageLimitSources !== undefined &&
+                        pendingSources(snapshot).length === 0),
+                  ),
+                  Stream.interruptWhen(
+                    Deferred.await(receivedConfig).pipe(Effect.andThen(Effect.sleep("1 second"))),
+                  ),
+                  Stream.runLast,
                 );
                 const snapshot = Option.getOrUndefined(result);
                 if (!snapshot)

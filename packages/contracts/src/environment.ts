@@ -22,6 +22,7 @@ export const ORCHESTRATION_PROTOCOL_HEADER = "x-supaterm-orchestration-protocol"
 export const CLIENT_CAPABILITIES_QUERY_PARAM = "clientCapabilities";
 /** Secret fields may hold a secret provider reference instead of a string. */
 export const SETTINGS_SECRET_REFERENCES_CAPABILITY = "settingsSecretReferences";
+export const HTTP_USAGE_LIMIT_SOURCES_CAPABILITY = "httpUsageLimitSources";
 /** Ref names keep Unicode whitespace at their edges, which older clients trim off. */
 export const GIT_REF_NAMES_CAPABILITY = "gitRefNames";
 
@@ -123,6 +124,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Serves `orchestration.forceStopThread`; hide Force stop where it is absent. */
   threadForceStop: Schema.optionalKey(Schema.Boolean),
   hostPressure: Schema.optionalKey(Schema.Boolean),
+  usageLimitSources: Schema.optionalKey(Schema.Boolean),
   /** Honors `modelCatalogOnly`; older servers drop the field and probe every provider. */
   modelCatalogRefresh: Schema.optionalKey(Schema.Boolean),
   /** Absent on older servers and on Windows hosts, which cannot stop a discovered server. */

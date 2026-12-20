@@ -83,7 +83,11 @@ const CodexRoutingConfig = Schema.Struct({
   model_providers: Schema.optionalKey(
     Schema.Record(
       Schema.String,
-      Schema.Struct({ base_url: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
+      Schema.Struct({
+        base_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
+        env_key: Schema.optionalKey(Schema.NullOr(Schema.String)),
+        requires_openai_auth: Schema.optionalKey(Schema.Boolean),
+      }),
     ),
   ),
 });
@@ -101,23 +105,58 @@ const CodexCyberAccessConfig = Schema.Struct({
 });
 const decodeCodexCyberAccessConfig = Schema.decodeUnknownOption(CodexCyberAccessConfig);
 
-function routesToNativeOpenai(config: unknown): boolean {
+function codexRouteBaseUrl(config: unknown): string | null | undefined {
   const decoded = decodeCodexRoutingConfig(config);
-  if (Option.isNone(decoded)) return false;
+  if (Option.isNone(decoded)) return undefined;
   const routing = decoded.value;
   const providerId = routing.model_provider ?? "openai";
+  if (providerId === "openai") return routing.openai_base_url || null;
   const provider = routing.model_providers?.[providerId];
-  if (providerId !== "openai" && !provider) return false;
-  const baseUrl =
-    providerId === "openai" ? routing.openai_base_url || undefined : provider?.base_url;
-  // A provider without an override uses Codex's auth-dependent OpenAI default.
-  if (baseUrl == null) return true;
+  return provider ? (provider.base_url ?? null) : undefined;
+}
+
+export function codexQuotaEnvKey({ config, origins }: CodexSchema.V2ConfigReadResponse) {
+  const id = config.model_provider;
+  if (!id || id === "openai") return undefined;
+  const routing = decodeCodexRoutingConfig(config);
+  if (Option.isNone(routing)) return undefined;
+  const route = routing.value.model_providers?.[id];
+  const url = URL.parse(route?.base_url ?? "");
+  if (!url || url.username || url.password || url.search || url.hash || route?.requires_openai_auth)
+    return undefined;
+  const prefix = `model_providers.${id}`;
+  const selected = origins.model_provider?.name;
+  const origin = origins[`${prefix}.base_url`]?.name;
+  const keyOrigin = origins[`${prefix}.env_key`]?.name;
+  if (
+    origin?.type !== "user" ||
+    keyOrigin?.type !== "user" ||
+    origin.file !== keyOrigin.file ||
+    selected?.type !== "user" ||
+    selected.file !== origin.file
+  )
+    return undefined;
+  return route?.env_key ?? undefined;
+}
+
+function routesToNativeOpenai(config: unknown): boolean {
+  const baseUrl = codexRouteBaseUrl(config);
+  if (baseUrl === undefined) return false;
+  if (baseUrl === null) return true;
   if (!URL.canParse(baseUrl)) return false;
   const url = new URL(baseUrl);
   return (
     url.protocol === "https:" &&
     (url.hostname === "api.openai.com" || url.hostname === "chatgpt.com")
   );
+}
+
+export function codexCustomEndpoint(config: unknown): string | undefined {
+  const baseUrl = codexRouteBaseUrl(config);
+  const url = baseUrl ? URL.parse(baseUrl) : null;
+  return url && /^https?:$/.test(url.protocol) && !routesToNativeOpenai(config)
+    ? `${url.origin}${url.pathname.replace(/\/+$/, "")}`
+    : undefined;
 }
 
 // A stored login does not mean this provider's traffic spends that login's quota.
@@ -149,6 +188,8 @@ const CODEX_PRESENTATION = {
 
 export interface CodexAppServerProviderSnapshot {
   readonly account: CodexSchema.V2GetAccountResponse;
+  readonly endpoint?: string | undefined;
+  readonly quotaEnvKey?: string | undefined;
   readonly nativeUsage?: boolean;
   readonly rateLimits?: CodexRateLimitsProbe;
   readonly version: string | undefined;
@@ -222,7 +263,7 @@ function codexAccountAuthLabel(
   return usageLabel ?? codexPlanLabel(account.planType);
 }
 
-function codexPlanLabel(planType: string | null | undefined): string | undefined {
+export function codexPlanLabel(planType: string | null | undefined): string | undefined {
   switch (planType) {
     case "free":
       return "ChatGPT Free Subscription";
@@ -827,6 +868,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
           return readUsage.pipe(
             Effect.map((rateLimits) => ({
               config: config?.config,
+              quotaEnvKey: config && codexQuotaEnvKey(config),
               nativeUsage,
               rateLimits,
             })),
@@ -845,11 +887,14 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
     ],
     { concurrency: "unbounded" },
   );
-  const [skillsResponse, models, { config, nativeUsage, rateLimits }, requirements] = discovery;
+  const [skillsResponse, models, { config, quotaEnvKey, nativeUsage, rateLimits }, requirements] =
+    discovery;
 
   const cyberAccess = Option.getOrUndefined(decodeCodexCyberAccessConfig(config));
   return {
     account: accountResponse,
+    endpoint: config ? codexCustomEndpoint(config) : undefined,
+    quotaEnvKey,
     nativeUsage,
     ...(rateLimits ? { rateLimits } : {}),
     version,
@@ -864,6 +909,8 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
     supportedRuntimeModes: codexSupportedRuntimeModes(requirements),
   } satisfies CodexAppServerProviderSnapshot;
 });
+
+export { probeCodexAppServerProvider };
 
 // Old CLIs can exit before initialize reports the version needed for compatibility advice.
 export const probeCodexCliVersion = Effect.fn("probeCodexCliVersion")(
@@ -1372,7 +1419,9 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       installed: true,
       version: snapshot.version ?? null,
       status: snapshot.models === undefined ? "warning" : accountStatus.status,
-      auth: accountStatus.auth,
+      auth: snapshot.endpoint
+        ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
+        : accountStatus.auth,
       ...(accountStatus.message
         ? { message: accountStatus.message }
         : snapshot.models === undefined

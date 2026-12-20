@@ -31,6 +31,7 @@ import { AgentScope } from "@supaterm/shared/AgentScope";
 import { modelSelectionsEqual } from "@supaterm/shared/model";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
@@ -287,6 +288,7 @@ export const layer: Layer.Layer<
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
     const agentScope = yield* AgentScope;
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const usageLimitResets = yield* UsageLimitResetFallback;
     const scope = yield* Effect.scope;
 
     const makeDomainEvent =
@@ -823,9 +825,42 @@ export const layer: Layer.Layer<
                 return ended;
               }
               const occurredAt = yield* DateTime.now;
-              const failure = (yield* agentScope.oomKilled(input.threadId, input.providerSessionId))
+              const reported = (yield* agentScope.oomKilled(
+                input.threadId,
+                input.providerSessionId,
+              ))
                 ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
                 : input.event.failure;
+              const endpoint =
+                reported.class === "usage_limit" && reported.resetAt == null
+                  ? input.event.usageEndpoint !== undefined
+                    ? (input.event.usageEndpoint ?? undefined)
+                    : (yield* Effect.flatMap(
+                        instances.getInstance(input.providerInstanceId),
+                        (instance) => instance?.snapshot.getSnapshot ?? Effect.undefined,
+                      ))?.auth.endpoint
+                  : undefined;
+              const hubResetAt =
+                endpoint === undefined
+                  ? null
+                  : yield* Effect.gen(function* () {
+                      const { runs } =
+                        input.runId === undefined
+                          ? { runs: [] }
+                          : yield* projections.getThreadRecords(input.threadId, ["runs"], {
+                              runIds: [input.runId],
+                            });
+                      return (
+                        runs[0]?.modelSelection ??
+                        (yield* projections.getThread(input.threadId)).modelSelection
+                      ).model;
+                    }).pipe(
+                      Effect.orElseSucceed(() => null),
+                      Effect.flatMap((model) =>
+                        usageLimitResets.resetAt(input.event.driver, endpoint, model),
+                      ),
+                    );
+              const failure = hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt };
               return [
                 ...ended,
                 yield* makeDomainEvent(input, {

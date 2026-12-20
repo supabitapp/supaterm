@@ -1,3 +1,4 @@
+import { UsageLimitSources } from "./usage/UsageLimitSources.ts";
 import { AuthSessionId, VcsProcessSpawnError } from "@supaterm/contracts";
 import * as SecretProviderConfigChoices from "@supaterm/secret-provider-core/server/SecretProviderConfigChoices";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
@@ -115,6 +116,11 @@ import * as SecretCheck from "./secrets/SecretCheck.ts";
 
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 export const layerUnusedConfigRpcServices = Layer.mergeAll(
+  Layer.mock(UsageLimitSources)({
+    current: Effect.succeed([]),
+    streamChanges: Stream.make([]),
+    refresh: Effect.void,
+  }),
   Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.succeed(ShellSyncGeneration.ShellSyncGeneration, { id: "generation:config-test" }),

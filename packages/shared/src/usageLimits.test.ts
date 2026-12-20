@@ -4,6 +4,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
+  UsageLimitSourceId,
 } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -11,7 +12,11 @@ import { usageLimitLedger } from "./usageLimitLedger.ts";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
+  endpointHubs,
+  hasProviderUsageLimits,
+  sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
+  collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
   elapsedShare,
@@ -20,6 +25,7 @@ import {
   paceRemainingPercent,
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
+  unshownFailedHubAccounts,
 } from "./usageLimits.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
@@ -248,6 +254,12 @@ describe("pools", () => {
     resetsAt: "2026-09-06T12:00:00.000Z",
   } as const;
   const claude = ProviderDriverKind.make("claudeAgent");
+  const source = {
+    id: UsageLimitSourceId.make("hub"),
+    kind: "cliproxy" as const,
+    label: "hub",
+    checkedAt,
+  };
   const laptop = { entry: { target: { label: "Laptop" } } };
 
   it("merges one account reported on two environments into one entry", () => {
@@ -281,6 +293,7 @@ describe("pools", () => {
     expect(accounts).toHaveLength(1);
     expect(accounts[0]).toMatchObject({
       key: "env-a:claude",
+      sourceLabel: null,
       redeem: { environmentId: "env-b", input: { instanceId: "claude" } },
       environments: [
         { environmentId: "env-a", label: "Laptop" },
@@ -541,6 +554,124 @@ describe("pools", () => {
     ]);
   });
 
+  it.each([
+    [
+      "one remote hub under environment-local ids",
+      "http://hub:8317",
+      "laptop-hub",
+      "http://hub:8317",
+      1,
+    ],
+    ["two remote hubs under one id", "http://hub:8317", "hub", "http://hub-8317", 2],
+    [
+      "each machine's own localhost hub",
+      "http://localhost:8317",
+      "hub",
+      "http://localhost:8317",
+      2,
+    ],
+  ] as const)(
+    "keeps email-less hub identity across environments: %s",
+    (_, firstEndpoint, secondId, secondEndpoint, count) => {
+      const seat = {
+        id: "claude-team-seat.json",
+        driver: claude,
+        usageLimits: { checkedAt, windows: [window] },
+      };
+      const hubAt = (id: string, endpoint: string | undefined) => ({
+        ...source,
+        id: UsageLimitSourceId.make(id),
+        ...(endpoint ? { origin: new URL(endpoint).origin, endpoint } : {}),
+        accounts: [seat],
+      });
+      const input = new Map([
+        [
+          EnvironmentId.make("env-a"),
+          {
+            ...laptop,
+            serverConfig: { providers: [], usageLimitSources: [hubAt("hub", firstEndpoint)] },
+          },
+        ],
+        [
+          EnvironmentId.make("env-b"),
+          {
+            entry: { target: { label: "Desktop" } },
+            serverConfig: { providers: [], usageLimitSources: [hubAt(secondId, secondEndpoint)] },
+          },
+        ],
+      ]);
+      const accounts = collectLimitAccounts(input);
+      expect(accounts).toHaveLength(count);
+      expect(accounts[0]?.displayName).toBe("claude-team-seat");
+    },
+  );
+
+  it.each([
+    ["an anonymous remote quota source once", "http://100.64.0.1:8320/quota", ["Gateway"]],
+    [
+      "a loopback quota source per environment",
+      "http://localhost:8320/quota",
+      ["Laptop · Gateway", "Desktop · Gateway"],
+    ],
+  ] as const)("shows %s", (_, endpoint, labels) => {
+    const quota = (at: string) => ({
+      ...source,
+      kind: "http" as const,
+      label: "Gateway",
+      endpoint,
+      checkedAt: at,
+      accounts: [],
+      quotaAccounts: [{ id: "a", label: at, windows: [window] }],
+    });
+    const input = new Map([
+      [
+        EnvironmentId.make("env-a"),
+        { ...laptop, serverConfig: { providers: [], usageLimitSources: [quota(checkedAt)] } },
+      ],
+      [
+        EnvironmentId.make("env-b"),
+        {
+          entry: { target: { label: "Desktop" } },
+          serverConfig: { providers: [], usageLimitSources: [quota("2026-09-03T11:30:00.000Z")] },
+        },
+      ],
+    ]);
+    const sources = collectHttpQuotaSources(input);
+    expect(sources.map((quotaSource) => quotaSource.label)).toEqual(labels);
+    expect(sources.at(-1)?.quotaAccounts?.[0]?.label).toBe("2026-09-03T11:30:00.000Z");
+  });
+
+  it("names a failed account of a hub shared by two environments once", () => {
+    const hub = {
+      ...source,
+      endpoint: "http://100.64.0.1:8317",
+      accounts: [
+        {
+          id: "acct",
+          driver: claude,
+          email: "failed@example.com",
+          usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed" as const } },
+        },
+      ],
+    };
+    const failed = unshownFailedHubAccounts(
+      new Map([
+        [
+          EnvironmentId.make("env-a"),
+          { ...laptop, serverConfig: { providers: [], usageLimitSources: [hub] } },
+        ],
+        [
+          EnvironmentId.make("env-b"),
+          {
+            entry: { target: { label: "Desktop" } },
+            serverConfig: { providers: [], usageLimitSources: [structuredClone(hub)] },
+          },
+        ],
+      ]),
+    );
+    expect([...failed.values()]).toEqual(["failed@example.com"]);
+  });
+
   it("pools Codex windows by kind, whichever slot reported them", () => {
     const codexAccount = (id: string, slots: readonly string[]) =>
       provider({
@@ -594,6 +725,7 @@ describe("pools", () => {
       plan: undefined,
       accentColor: undefined,
       environments: [],
+      sourceLabel: null,
       redeem: {
         environmentId: EnvironmentId.make("env-a"),
         label: "Laptop",
@@ -754,6 +886,7 @@ describe("pools", () => {
           plan: undefined,
           accentColor: undefined,
           environments: [],
+          sourceLabel: null,
           redeem: {
             environmentId: EnvironmentId.make("env-a"),
             label: "Laptop",
@@ -801,6 +934,7 @@ describe("pools", () => {
             plan: undefined,
             accentColor: undefined,
             environments: [],
+            sourceLabel: null,
             redeem: {
               environmentId: EnvironmentId.make("env-a"),
               label: "Laptop",
@@ -829,6 +963,7 @@ describe("pooled account columns", () => {
     key,
     driver: ProviderDriverKind.make("claudeAgent"),
     displayName: key,
+    sourceLabel: null,
     email: undefined,
     plan: undefined,
     accentColor: undefined,
@@ -971,6 +1106,7 @@ describe("pooled account columns", () => {
           plan: undefined,
           accentColor: undefined,
           environments: [{ environmentId: EnvironmentId.make("env-a"), label: "Laptop" }],
+          sourceLabel: null,
           redeem: {
             environmentId: EnvironmentId.make("env-a"),
             label: "Laptop",
@@ -997,7 +1133,7 @@ describe("pooled account columns", () => {
       instanceId: ProviderInstanceId.make("antigravity"),
       usageLimits: { checkedAt: "2026-09-03T11:00:00.000Z", windows: interleaved },
     });
-    const report = collectProviderUsageLimits(agyInstance.instanceId, [agyInstance], now);
+    const report = collectProviderUsageLimits(agyInstance.instanceId, [agyInstance], [], now);
     expect(report?.accounts[0]?.limits.windows.map((row) => row.id)).toEqual([
       `${firstId}-5h`,
       `${firstId}-weekly`,
@@ -1013,6 +1149,146 @@ describe("/usage-limits", () => {
     usageLimits: limits,
     auth: { status: "authenticated", email: "same@example.com" },
   });
+  const sources = [
+    {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy" as const,
+      label: "Accounts",
+      origin: "http://hub:8317",
+      checkedAt: limits.checkedAt,
+      accounts: [
+        {
+          id: "duplicate",
+          driver: selected.driver,
+          email: "SAME@example.com",
+          usageLimits: limits,
+        },
+        { id: "oss", driver: selected.driver, plan: "Codex OSS", usageLimits: limits },
+        { id: "other-provider", driver: ProviderDriverKind.make("claude"), usageLimits: limits },
+      ],
+    },
+  ];
+
+  it("keeps an explicit proxy on its own route and merges repeated hub identities", () => {
+    const proxy = {
+      ...selected,
+      usageLimits: undefined,
+      auth: { ...selected.auth, endpoint: "https://other.test/v1" },
+    };
+    expect(hasProviderUsageLimits(proxy.driver, [proxy], sources, proxy.instanceId)).toBe(false);
+    expect(collectProviderUsageLimits(proxy.instanceId, [proxy], sources, now)).toBeNull();
+    const second = {
+      ...sources[0]!,
+      id: UsageLimitSourceId.make("second"),
+      accounts: [sources[0]!.accounts[0]!],
+    };
+    const report = collectProviderUsageLimits(
+      selected.instanceId,
+      [{ ...selected, usageLimits: undefined }],
+      [...sources, second],
+      now,
+    );
+    expect(report?.accounts.map((account) => account.id)).toEqual(["hub:duplicate", "hub:oss"]);
+  });
+
+  it("uses hub credit balances and redemption targets in the composer, including native duplicates", () => {
+    const hubs = sources.map((source) => ({
+      ...source,
+      accounts: source.accounts.map((account) => ({
+        ...account,
+        usageLimits: {
+          ...account.usageLimits,
+          resetCredits: { availableCount: 2, nextCreditId: `${account.id}-credit` },
+        },
+      })),
+    }));
+    const report = collectProviderUsageLimits(selected.instanceId, [selected], hubs, now);
+    expect(report?.accounts[0]?.limits.resetCredits?.availableCount).toBe(2);
+    expect(report?.accounts[0]?.resetCreditInput).toEqual({
+      sourceId: "hub",
+      accountId: "duplicate",
+      creditId: "duplicate-credit",
+    });
+    expect(report?.accounts.find((account) => account.id === "hub:oss")?.resetCreditInput).toEqual({
+      sourceId: "hub",
+      accountId: "oss",
+      creditId: "oss-credit",
+    });
+  });
+
+  it("keeps each displayed credit with its redemption target and uses the freshest windows", () => {
+    const login = { ...selected, usageLimits: { ...limits, resetCredits: { availableCount: 1 } } };
+    const check = (checkedAt: string) => {
+      const hubs = sources.map((source) => ({
+        ...source,
+        accounts: [
+          {
+            ...source.accounts[0]!,
+            usageLimits: {
+              checkedAt,
+              windows: [{ ...window, usedPercent: 3 }],
+              resetCredits: { availableCount: 2, nextCreditId: "hub-credit" },
+            },
+          },
+        ],
+      }));
+      const report = collectProviderUsageLimits(login.instanceId, [login], hubs, now);
+      const [account] = collectLimitAccounts(
+        new Map([
+          [
+            EnvironmentId.make("local"),
+            {
+              entry: { target: { label: "Local" } },
+              serverConfig: { providers: [login], usageLimitSources: hubs },
+            },
+          ],
+        ]),
+      );
+      expect(report?.accounts).toHaveLength(1);
+      expect(report?.accounts[0]?.limits).toEqual(account?.limits);
+      expect(report?.accounts[0]?.resetCreditInput).toEqual(account?.redeem?.input);
+      return report?.accounts[0];
+    };
+    expect(check("2026-09-03T10:00:00.000Z")).toMatchObject({
+      limits: { resetCredits: { availableCount: 1 }, windows: [window] },
+      resetCreditInput: { instanceId: login.instanceId },
+    });
+    expect(check("2026-09-03T11:30:00.000Z")).toMatchObject({
+      instanceId: login.instanceId,
+      limits: { resetCredits: { availableCount: 2 }, windows: [{ usedPercent: 3 }] },
+      resetCreditInput: { sourceId: "hub", creditId: "hub-credit" },
+    });
+  });
+
+  it("offers routed models across drivers and chooses the most specific hub path", () => {
+    const origin = "https://hub.test";
+    const endpoint = `${origin}/team/v1`;
+    const proxy = provider({
+      driver: ProviderDriverKind.make("claudeAgent"),
+      auth: { status: "authenticated", endpoint },
+    });
+    const hubs = ["", "/tea", "/team", "/other"].map((path) => ({
+      ...sources[0]!,
+      origin,
+      endpoint: origin + path,
+      id: UsageLimitSourceId.make(path || "root"),
+      accounts: [{ ...sources[0]!.accounts[0]!, models: ["gpt-test"] }],
+    }));
+    expect(endpointHubs(endpoint, hubs).map((source) => source.id)).toEqual(["/team"]);
+    expect(endpointHubs(origin + "/teapot", hubs).map((source) => source.id)).toEqual(["root"]);
+    expect(hasProviderUsageLimits(proxy.driver, [proxy], hubs, proxy.instanceId, "gpt-test")).toBe(
+      true,
+    );
+    expect(withUsageLimitsCommands([proxy], hubs)[0]?.slashCommands).toContainEqual(
+      expect.objectContaining({ name: "usage-limits" }),
+    );
+    expect(
+      collectProviderUsageLimits(proxy.instanceId, [proxy], hubs, now, "gpt-test")?.accounts.map(
+        (account) => account.id,
+      ),
+    ).toEqual(["/team:duplicate"]);
+  });
+
   it("keeps unidentified custom instances separate, filtering by driver", () => {
     const report = collectProviderUsageLimits(
       selected.instanceId,
@@ -1021,7 +1297,6 @@ describe("/usage-limits", () => {
         provider({
           instanceId: ProviderInstanceId.make("codex-work"),
           displayName: "Work",
-          accentColor: "#2563eb",
           usageLimits: { ...limits, resetCredits: { availableCount: 2 } },
         }),
         provider({
@@ -1030,29 +1305,49 @@ describe("/usage-limits", () => {
           usageLimits: limits,
         }),
       ],
+      sources,
       now,
     );
     expect(report?.createdAt).toBe("2026-09-03T12:00:00.000Z");
-    expect(report?.accounts.map((account) => account.instanceId)).toEqual(["codex", "codex-work"]);
+    expect(report?.accounts.map((account) => account.id)).toEqual([
+      "codex",
+      "codex-work",
+      "hub:oss",
+    ]);
+    expect(report?.accounts[0]).toMatchObject({
+      instanceId: selected.instanceId,
+      email: selected.auth.email,
+    });
     expect(report?.accounts[1]).toMatchObject({
       displayName: "Work",
-      accentColor: "#2563eb",
       limits: { resetCredits: { availableCount: 2 } },
     });
+    expect(report?.accounts[2]).toMatchObject({
+      label: "Accounts · oss",
+      sourceLabel: "CLI Proxy",
+      plan: "Codex OSS",
+    });
+    expect(report?.notices).toEqual([]);
   });
 
-  it("keeps a failed probe and offers nothing without limits", () => {
+  it("supports a source-only provider and keeps duplicates when the native probe failed", () => {
+    expect(
+      collectProviderUsageLimits(selected.instanceId, [provider({})], sources, now)?.accounts.map(
+        (account) => account.id,
+      ),
+    ).toEqual(["hub:duplicate", "hub:oss"]);
     const failed = provider({ usageLimits: { ...limits, unavailable: { reason: "probeFailed" } } });
     expect(
-      collectProviderUsageLimits(selected.instanceId, [failed], now)?.accounts.map(
-        (account) => account.instanceId,
+      collectProviderUsageLimits(selected.instanceId, [failed], sources, now)?.accounts.map(
+        (account) => account.id,
       ),
-    ).toEqual(["codex"]);
-    expect(collectProviderUsageLimits(selected.instanceId, [provider({})], now)).toBeNull();
+    ).toEqual(["codex", "hub:duplicate", "hub:oss"]);
+    expect(collectProviderUsageLimits(selected.instanceId, [provider({})], [], now)).toBeNull();
     expect(
       collectProviderUsageLimits(
         selected.instanceId,
         [provider({ enabled: false, usageLimits: limits })],
+        [],
         now,
       ),
     ).toBeNull();
@@ -1064,21 +1359,30 @@ describe("/usage-limits", () => {
         { cwd: "/tmp/project", checkedAt: limits.checkedAt, slashCommands: [], skills: [] },
       ],
     });
-    const [supported] = withUsageLimitsCommands([{ ...withWorkspace, usageLimits: limits }]);
+    const [supported] = withUsageLimitsCommands([withWorkspace], sources);
     expect(supported?.slashCommands.map((command) => command.name)).toEqual(["usage-limits"]);
     expect(
       supported?.workspaceSnapshots?.[0]?.slashCommands.map((command) => command.name),
     ).toEqual(["usage-limits"]);
-    expect(withUsageLimitsCommands([withWorkspace])[0]?.slashCommands).toEqual([]);
+    expect(withUsageLimitsCommands([withWorkspace], [])[0]?.slashCommands).toEqual([]);
     const ownCommand = provider({
       slashCommands: [{ name: "usage-limits", description: "Provider's own" }],
     });
-    expect(withUsageLimitsCommands([ownCommand])[0]?.slashCommands).toEqual([
+    expect(withUsageLimitsCommands([ownCommand], [])[0]?.slashCommands).toEqual([
       { name: "usage-limits", description: "Provider's own" },
     ]);
+    const unreadable = { ...sources[0]!, accounts: [], error: "token expired" };
+    expect(
+      withUsageLimitsCommands([withWorkspace], [unreadable])[0]?.slashCommands.map(
+        (command) => command.name,
+      ),
+    ).toEqual(["usage-limits"]);
+    expect(
+      withUsageLimitsCommands([selected], [])[0]?.slashCommands.map((command) => command.name),
+    ).toEqual(["usage-limits"]);
     const unrelated = provider({ driver: ProviderDriverKind.make("claudeAgent") });
     const disabled = provider({ ...unrelated, enabled: false, usageLimits: limits });
-    const mixed = withUsageLimitsCommands([selected, withWorkspace, unrelated, disabled]);
+    const mixed = withUsageLimitsCommands([selected, withWorkspace, unrelated, disabled], []);
     expect(mixed.map((entry) => entry.slashCommands.map((command) => command.name))).toEqual([
       ["usage-limits"],
       ["usage-limits"],
@@ -1087,5 +1391,35 @@ describe("/usage-limits", () => {
     ]);
     expect(mixed[2]).toBe(unrelated);
     expect(mixed[3]).toBe(disabled);
+  });
+});
+
+describe("sameUsageLimitCommandCoverage", () => {
+  const codexAccount = {
+    id: "a",
+    driver: ProviderDriverKind.make("codex"),
+    usageLimits: { checkedAt: "2026-09-03T11:00:00.000Z", windows: [] },
+  };
+  const base = {
+    id: UsageLimitSourceId.make("hub"),
+    kind: "cliproxy" as const,
+    label: "Accounts",
+    checkedAt: "2026-09-03T11:00:00.000Z",
+  };
+  it("ignores quota movement but not the drivers offered the command", () => {
+    const withCodex = [{ ...base, accounts: [codexAccount] }];
+    const withCodexLater = [
+      {
+        ...base,
+        accounts: [
+          {
+            ...codexAccount,
+            usageLimits: { ...codexAccount.usageLimits, checkedAt: "2026-09-03T12:00:00.000Z" },
+          },
+        ],
+      },
+    ];
+    expect(sameUsageLimitCommandCoverage(withCodex, withCodexLater)).toBe(true);
+    expect(sameUsageLimitCommandCoverage(withCodex, [{ ...base, accounts: [] }])).toBe(false);
   });
 });

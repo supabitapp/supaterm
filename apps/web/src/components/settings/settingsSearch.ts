@@ -1183,6 +1183,15 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "usage-providers",
+    title: msg("Usage providers"),
+    to: "/settings/providers",
+    searchTerms: [
+      "HTTP usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
+    ],
+    providerSettingsOnly: true,
+  },
+  {
     id: "claude-idle-compaction",
     title: msg("Compact idle Claude threads"),
     to: "/settings/providers",

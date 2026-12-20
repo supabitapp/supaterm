@@ -6,6 +6,7 @@ import {
   ServerConfigStreamEvent,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
   ServerProvider,
+  UsageLimitSourceId,
   WS_METHODS,
   ORCHESTRATION_PROTOCOL_VERSION,
 } from "@supaterm/contracts";
@@ -212,7 +213,7 @@ describe("RpcSessionFactory", () => {
       };
       const request = yield* awaitSocketRequest(socket);
       socket.sendChunk(request.id, [
-        { version: 1, type: "usageLimitSourcesUpdated", payload: { sources: [] } },
+        { version: 1, type: "futureSourcesUpdated", payload: { sources: [] } },
         { version: 1, type: "workspaceIndexUpdated", payload: { files: 12 } },
         encodeServerConfigStreamEvent(marker),
       ]);
@@ -423,6 +424,7 @@ describe("RpcSessionFactory", () => {
     Effect.gen(function* () {
       const { factory, socketCreated } = yield* makeFactory({
         providerStatusDeltas: true,
+        usageLimitSources: true,
       });
       const session = yield* factory.connect(PREPARED);
       const readyFiber = yield* Effect.forkChild(session.ready);
@@ -441,16 +443,34 @@ describe("RpcSessionFactory", () => {
       });
       yield* completeInitialConfig(socket, initialConfig, {
         providerStatusDeltas: true,
+        usageLimitSources: true,
         workspaceSnapshotsOnDemand: true,
         discoveryDeltas: true,
         checkStampDeltas: true,
       });
       yield* Fiber.join(readyFiber);
 
+      const id = UsageLimitSourceId.make("hub");
+      const sourcesEvent: ServerConfigStreamEventType = {
+        version: 1,
+        type: "usageLimitSourcesUpdated",
+        payload: {
+          sources: [
+            {
+              id,
+              kind: "cliproxy",
+              label: "Hub",
+              accounts: [],
+              checkedAt: "2026-04-10T00:00:00.000Z",
+            },
+          ],
+        },
+      };
       const stampEvent: ServerConfigStreamEventType = {
         version: 1,
         type: "checkStampsUpdated",
         payload: {
+          usageLimitSources: [{ id, checkedAt: "2026-04-10T00:05:00.000Z" }],
           providers: [
             {
               instanceId: PROVIDER.instanceId,
@@ -465,26 +485,33 @@ describe("RpcSessionFactory", () => {
       const liveEvents = yield* session
         .subscribeServerConfig({
           providerStatusDeltas: true,
+          usageLimitSources: true,
         })
         .pipe(
           Stream.tap(() => Deferred.succeed(started, undefined)),
-          Stream.take(2),
+          Stream.take(3),
           Stream.runCollect,
           Effect.forkChild,
         );
       yield* Deferred.await(started);
 
-      yield* publishConfigEvents(socket, [stampEvent]);
+      yield* publishConfigEvents(socket, [sourcesEvent, stampEvent]);
       const collected = Array.from(yield* Fiber.join(liveEvents));
-      expect(collected[1]).toEqual(stampEvent);
+      expect(collected[1]).toEqual(sourcesEvent);
+      expect(collected[2]).toEqual(stampEvent);
 
       const replayed = Array.from(
         yield* session
           .subscribeServerConfig({
             providerStatusDeltas: true,
+            usageLimitSources: true,
           })
-          .pipe(Stream.take(1), Stream.runCollect),
+          .pipe(Stream.take(2), Stream.runCollect),
       );
+      expect(replayed[1]).toMatchObject({
+        type: "usageLimitSourcesUpdated",
+        payload: { sources: [{ id, checkedAt: "2026-04-10T00:05:00.000Z" }] },
+      });
       expect(replayed[0]).toMatchObject({
         type: "snapshot",
         config: {

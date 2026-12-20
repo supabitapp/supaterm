@@ -219,6 +219,7 @@ export function filterLedgerRows(rows: readonly LedgerRow[], query: string, lowO
       account.displayName,
       account.email,
       account.plan,
+      account.sourceLabel,
       ...(account.readings ?? account.environments).map((env) => env.label),
     ].some((word) => word?.toLowerCase().includes(search));
   });

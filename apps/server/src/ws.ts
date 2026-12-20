@@ -75,6 +75,7 @@ import {
   OrchestrationGetTurnDiffError,
   ORCHESTRATION_V2_WS_METHODS,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
+  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
   CLIENT_CAPABILITIES_QUERY_PARAM,
   GIT_REF_NAMES_CAPABILITY,
@@ -126,6 +127,8 @@ import {
   serverConfigSnapshotUnchangedEvent,
   serverProviderCheckStamps,
   serverProviderDeltas,
+  type UsageLimitSourceSnapshot,
+  usageLimitSourceCheckStamps,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
   AssetWorkspaceContextNotFoundError,
@@ -332,9 +335,13 @@ import {
   SOCKET_FRAME_PARTS_QUERY_PARAM,
   splitLargeSocketFrames,
 } from "@supaterm/shared/socketFrameParts";
-import { withUsageLimitsCommands } from "@supaterm/shared/usageLimits";
+import {
+  sameUsageLimitCommandCoverage,
+  withUsageLimitsCommands,
+} from "@supaterm/shared/usageLimits";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
+import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
@@ -748,12 +755,18 @@ const withConfigDeltas = (
   },
 ) =>
   Stream.mapAccum(
-    () => ({ providers: sentProviders }),
+    () => ({
+      providers: sentProviders,
+      usageLimitSources: undefined as ReadonlyArray<UsageLimitSourceSnapshot> | undefined,
+    }),
     (
       state,
       event: ServerConfigStreamEvent,
     ): readonly [
-      { readonly providers: ReadonlyArray<ServerProvider> },
+      {
+        readonly providers: ReadonlyArray<ServerProvider>;
+        readonly usageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot> | undefined;
+      },
       ReadonlyArray<ServerConfigStreamEvent>,
     ] => {
       switch (event.type) {
@@ -789,6 +802,29 @@ const withConfigDeltas = (
             ];
           }
           return [{ ...state, providers }, [event]];
+        }
+        case "usageLimitSourcesUpdated": {
+          const { sources } = event.payload;
+          if (
+            options.checkStampDeltas &&
+            state.usageLimitSources !== undefined &&
+            sameUsageLimitSourcesIgnoringCheckedAt(state.usageLimitSources, sources)
+          ) {
+            const stamps = usageLimitSourceCheckStamps(state.usageLimitSources, sources);
+            return [
+              { ...state, usageLimitSources: sources },
+              stamps.length === 0
+                ? []
+                : [
+                    {
+                      version: 1,
+                      type: "checkStampsUpdated",
+                      payload: { usageLimitSources: stamps },
+                    },
+                  ],
+            ];
+          }
+          return [{ ...state, usageLimitSources: sources }, [event]];
         }
         default:
           return [state, [event]];
@@ -942,7 +978,7 @@ const withCompactServerConfigStream = (options: {
     },
   );
 
-function sameJsonValue(left: unknown, right: unknown): boolean {
+function sameJsonValue(left: unknown, right: unknown, ignoreCheckedAt = false): boolean {
   if (Object.is(left, right)) return true;
   if (typeof left !== "object" || typeof right !== "object" || left === null || right === null) {
     return false;
@@ -952,14 +988,21 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
       return false;
     }
     for (let index = 0; index < left.length; index += 1) {
-      if (!sameJsonValue(left[index], right[index])) return false;
+      if (!sameJsonValue(left[index], right[index], ignoreCheckedAt)) return false;
     }
     return true;
   }
   const before = left as Record<string, unknown>;
   const after = right as Record<string, unknown>;
   for (const key of Object.keys(before)) {
-    if (!sameJsonValue(before[key], Object.hasOwn(after, key) ? after[key] : undefined)) {
+    if (ignoreCheckedAt && key === "checkedAt") continue;
+    if (
+      !sameJsonValue(
+        before[key],
+        Object.hasOwn(after, key) ? after[key] : undefined,
+        ignoreCheckedAt,
+      )
+    ) {
       return false;
     }
   }
@@ -969,6 +1012,13 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
     }
   }
   return true;
+}
+
+function sameUsageLimitSourcesIgnoringCheckedAt(
+  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
+  next: ReadonlyArray<UsageLimitSourceSnapshot>,
+): boolean {
+  return sameJsonValue(previous, next, true);
 }
 
 const PROVIDER_CHECKED_AT_ONLY_KEYS = new Set(["usageLimits", "versionAdvisory"]);
@@ -1391,6 +1441,7 @@ function readClientCapabilities(url: URL) {
   const capabilities = url.searchParams.get(CLIENT_CAPABILITIES_QUERY_PARAM)?.split(",") ?? [];
   return {
     secretReferences: capabilities.includes(SETTINGS_SECRET_REFERENCES_CAPABILITY),
+    httpUsageLimitSources: capabilities.includes(HTTP_USAGE_LIMIT_SOURCES_CAPABILITY),
     gitRefNames: capabilities.includes(GIT_REF_NAMES_CAPABILITY),
   };
 }
@@ -2130,7 +2181,11 @@ export const runGitStackedActionStream = (
 
 export const layerServerConfigWsRpc = (connection: {
   readonly currentSession: EnvironmentAuth.AuthenticatedSession;
-  readonly client: { readonly secretReferences: boolean; readonly gitRefNames: boolean };
+  readonly client: {
+    readonly secretReferences: boolean;
+    readonly gitRefNames: boolean;
+    readonly httpUsageLimitSources?: boolean;
+  };
   /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
   readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
 }) =>
@@ -2153,6 +2208,7 @@ export const layerServerConfigWsRpc = (connection: {
       const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+      const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
       const config = yield* ServerConfig.ServerConfig;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
@@ -2215,7 +2271,7 @@ export const layerServerConfigWsRpc = (connection: {
           { concurrency: "unbounded" },
         );
         const commandProviders = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders)
+          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
           : currentProviders;
         const providers = options.workspaceSnapshotsOnDemand
           ? withoutWorkspaceSnapshots(
@@ -2401,15 +2457,16 @@ export const layerServerConfigWsRpc = (connection: {
                   },
                 })),
               );
-              // The registry stream carries changes only. Seed it with the current
-              // providers, then compare against the snapshot the client already
-              // holds: a refresh that landed between the snapshot and the
-              // subscription still goes out.
-              const providerStatuses = Stream.concat(
-                Stream.fromEffect(providerRegistry.getProviders),
-                providerRegistry.streamChanges,
+              const providerStatuses = Stream.zipLatestWith(
+                Stream.concat(
+                  Stream.fromEffect(providerRegistry.getProviders),
+                  providerRegistry.streamChanges,
+                ),
+                usageLimitSources.streamChanges.pipe(
+                  Stream.changesWith(sameUsageLimitCommandCoverage),
+                ),
+                (providers, sources) => withUsageLimitsCommands(providers, sources),
               ).pipe(
-                Stream.map(withUsageLimitsCommands),
                 (updates) =>
                   canManageProviders
                     ? Stream.zipLatestWith(
@@ -2456,6 +2513,16 @@ export const layerServerConfigWsRpc = (connection: {
                       })),
                     )
                   : Stream.empty;
+              const usageLimitSourceUpdates =
+                input.usageLimitSources === true
+                  ? usageLimitSources.streamChanges.pipe(
+                      Stream.map((sources) => ({
+                        version: 1 as const,
+                        type: "usageLimitSourcesUpdated" as const,
+                        payload: { sources },
+                      })),
+                    )
+                  : Stream.empty;
               const hostPressureUpdates =
                 input.hostPressure === true
                   ? hostResources.pressure.pipe(
@@ -2488,6 +2555,7 @@ export const layerServerConfigWsRpc = (connection: {
                   providerStatuses,
                   settingsUpdates,
                   environmentThemeUpdates,
+                  usageLimitSourceUpdates,
                   hostPressureUpdates,
                   relayAdvertisements,
                 ],
@@ -2605,9 +2673,19 @@ export const layerServerConfigWsRpc = (connection: {
               return { providers: [] };
             }
             if (input.limitsOnly === true) {
-              yield* providerRegistry.refreshUsageLimits(input.instanceId, {
-                fresh: input.fresh === true,
-              });
+              yield* Effect.all(
+                [
+                  input.instanceId !== undefined
+                    ? Effect.void
+                    : input.fresh
+                      ? usageLimitSources.refreshFresh
+                      : usageLimitSources.refresh,
+                  providerRegistry.refreshUsageLimits(input.instanceId, {
+                    fresh: input.fresh === true,
+                  }),
+                ],
+                { concurrency: "unbounded", discard: true },
+              );
               return { providers: [] };
             }
             if (input.refreshModels) {
@@ -2631,6 +2709,9 @@ export const layerServerConfigWsRpc = (connection: {
                 checkpointStore.prepareProjectCheckpoint(input.cwd),
                 connectionScope,
               );
+            }
+            if (input.instanceId === undefined) {
+              yield* usageLimitSources.refresh;
             }
             let providers = yield* input.cwd !== undefined && input.instanceId !== undefined
               ? providerRegistry.refreshWorkspaceSnapshot({
@@ -2676,7 +2757,10 @@ export const layerServerConfigWsRpc = (connection: {
               return { providers: [] };
             }
             if (input.workspaceSnapshotsOnDemand !== true) return { providers };
-            const commandProviders = withUsageLimitsCommands(providers);
+            const commandProviders = withUsageLimitsCommands(
+              providers,
+              yield* usageLimitSources.current,
+            );
             if (instanceId === undefined || cwd === undefined) {
               return { providers: withoutWorkspaceSnapshots(commandProviders) };
             }
@@ -3175,7 +3259,11 @@ export const layerWsRpc = (
   currentSession: EnvironmentAuth.AuthenticatedSession,
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
-  client: { readonly secretReferences: boolean; readonly gitRefNames: boolean },
+  client: {
+    readonly secretReferences: boolean;
+    readonly gitRefNames: boolean;
+    readonly httpUsageLimitSources?: boolean;
+  },
   /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
 ) =>
@@ -3297,6 +3385,7 @@ export const layerWsRpc = (
         const layoutCommandApprovalWrites =
           yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
         const relayAccess = yield* RelayAccess.RelayAccess;
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
         const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
@@ -4025,6 +4114,7 @@ export const layerWsRpc = (
           [WS_METHODS.providerConsumeResetCredit]:
             /* Request instrumentation already owns the span; keep this helper in that context. */
             Effect.fnUntraced(function* (input) {
+              if ("sourceId" in input) return yield* usageLimitSources.consumeResetCredit(input);
               const instance = yield* providerInstances.getInstance(input.instanceId);
               if (instance === undefined || !instance.enabled) {
                 return yield* new ProviderSetupError({
@@ -4760,7 +4850,11 @@ export const WS_RPC_SERVER_OPTIONS = {
 
 export interface WsConnectionContext {
   readonly session: EnvironmentAuth.AuthenticatedSession;
-  readonly client: { readonly secretReferences: boolean; readonly gitRefNames: boolean };
+  readonly client: {
+    readonly secretReferences: boolean;
+    readonly gitRefNames: boolean;
+    readonly httpUsageLimitSources?: boolean;
+  };
   readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
   readonly middleware: Layer.Layer<RpcScopeAuthorization | RpcInstrumentation.RpcInstrumentation>;
 }

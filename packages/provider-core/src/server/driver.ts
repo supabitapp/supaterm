@@ -12,6 +12,7 @@ import type {
   ServerProviderWorkspaceSnapshot,
 } from "@supaterm/contracts";
 import type * as Effect from "effect/Effect";
+import type * as Redacted from "effect/Redacted";
 import type * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
@@ -82,6 +83,9 @@ export interface ProviderInstance {
   readonly auth?: ProviderAuthController;
   /** When the login's allowance is narrower than the session credential binding. */
   readonly usageLimitKey?: string;
+  readonly httpQuotaToken?: (
+    endpoint: string,
+  ) => Effect.Effect<Redacted.Redacted<string> | undefined>;
   readonly acpSessionManagement?: {
     readonly listSessions: (input: {
       readonly cwd: string;

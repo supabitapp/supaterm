@@ -6,13 +6,17 @@ import { EnvironmentId } from "@supaterm/contracts";
 import { providerClients } from "@supaterm/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
 import {
+  collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  remainingPercent,
+  usageLimitDisplayPercent,
   type LimitPool,
 } from "@supaterm/shared/usageLimits";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
+  formatResetsIn,
   ledgerCountdown,
   ledgerDisplay,
   ledgerLines,
@@ -420,6 +424,7 @@ export function UsageLimitsSection({
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
@@ -429,13 +434,39 @@ export function UsageLimitsSection({
       {pools.length === 0 &&
       notices.length === 0 &&
       failedLabels.length === 0 &&
-      externalLinks.length === 0 ? (
-        <Text className="w-full max-w-[320px] self-center py-8 text-center text-base text-foreground-muted">
+      externalLinks.length === 0 &&
+      quotaSources.length === 0 ? (
+        <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
             : gt`No provider on the selected environments reports subscription limits.`}
         </Text>
       ) : null}
+      {quotaSources.map((source) => (
+        <View key={source.key} className="gap-3 rounded-2xl bg-grouped-card p-4">
+          <Text className="text-base font-supaterm-medium text-foreground">{source.label}</Text>
+          {source.quotaAccounts?.map((account) => (
+            <View key={account.id} className="gap-1">
+              <Text className="text-sm font-supaterm-medium text-foreground">{account.label}</Text>
+              {account.windows.map((window) => {
+                const remaining = remainingPercent(window);
+                const reset = formatResetsIn(window, now, m, "refill");
+                return (
+                  <View key={window.id} className="flex-row justify-between gap-3">
+                    <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
+                    <Text className="text-sm text-foreground-muted">
+                      {showUsed
+                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                        : gt`${{ remaining }}% left`}
+                      {reset ? ` · ${reset}` : ""}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      ))}
       {pools.length > 0 && (
         <View className="-mb-1 flex-row flex-wrap items-center justify-between gap-x-4 px-1">
           <Pressable
@@ -680,32 +711,36 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                   ))}
                 </>
               ) : (
-                <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <>
                   <Text className="text-sm font-supaterm-medium text-foreground">
-                    {gt({
-                      context: "heading for environments signed in to the account",
-                    })`Signed in`}
+                    {account.environments.length
+                      ? gt({
+                          context: "heading for environments signed in to the account",
+                        })`Signed in`
+                      : gt({ context: "heading for where account limits come from" })`Source`}
                   </Text>
-                  <View className="gap-1">
-                    {account.environments.map((environment) => (
+                  {account.environments.length ? (
+                    account.environments.map((environment) => (
                       <Text
                         key={environment.environmentId}
                         className="text-sm text-foreground-muted"
                       >
                         {environment.label}
                       </Text>
-                    ))}
-                  </View>
-                </View>
+                    ))
+                  ) : (
+                    <Text className="text-sm text-foreground-muted">{account.sourceLabel}</Text>
+                  )}
+                </>
               )}
             </View>
-            {account.limits.resetCredits ? (
+            {account.redeem && account.limits.resetCredits ? (
               <View className="gap-3 rounded-2xl border-continuous bg-grouped-card p-4">
                 <Text className="text-sm font-supaterm-medium text-foreground">
                   <T>Reset credits</T>
                 </Text>
                 <ResetCredits
-                  key={account.key}
+                  key={JSON.stringify(account.redeem)}
                   environmentId={account.redeem.environmentId}
                   input={account.redeem.input}
                   credits={account.limits.resetCredits}

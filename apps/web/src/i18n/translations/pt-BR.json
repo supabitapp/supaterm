@@ -5645,6 +5645,13 @@
   "8d4299c18369f2e4": "Esta conta não tem limites de assinatura.",
   "b44af9ec1c794684": "Não foi possível ler os limites.",
   "7f885e0e9626b3d2": "Nenhum limite informado.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    ": nenhuma conta do Codex, Claude ou Grok. Ignorados: ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], ": nenhuma conta informada."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restantes · expira em ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restantes"],
@@ -15379,6 +15386,35 @@
   "dc87902396b8ade4": "Letras, dígitos, '-' ou '_'.",
   "251dfec07b7c3612": "Este driver não exige configuração. Você pode adicionar a instância agora.",
   "08fe32f007e788f1": "Configurar manualmente",
+  "bc6f486ec0d07be1": "Token Bearer (opcional)",
+  "31effb8eda96d61c": "Chave de gerenciamento",
+  "3c5d56cf95f2d856": "Usa o nome do host do hub por padrão",
+  "0c026221dcd2820b": "Adicionar uma fonte de cotas HTTP",
+  "e3548407052e9e12": "Adicionar um hub CLIProxyAPI",
+  "cedbce06121a1d2f": [
+    "Consulte as cotas em um endpoint em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "f371e2fcc7fad6bc": [
+    "Mostra a cota de cada conta do Codex, Claude e Grok agrupada pelo hub, ao lado dos provedores em",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". A chave fica nesse servidor."
+  ],
+  "2324770ba91371ac": "URL do endpoint",
+  "556a695b117565ac": "URL do hub",
+  "e4e5b75bba51396c": "Token Bearer (opcional)",
+  "e62cedcbcdbafc75": "Chave de gerenciamento",
+  "f1b3d0634ec035cb": "Rótulo (opcional)",
+  "b35256ca61016104": "Adicionar fonte",
+  "52814dd6f7d0a15c": "Adicionar hub",
   "fa19d6dfe885a810": "Confortável",
   "82489df317cb56f7": "Larga",
   "238e97d628be7d44": "Total",
@@ -19627,6 +19663,11 @@
   "25c5ee52d95f035c": "Se o Supaterm não abrir novamente depois de reiniciar, abra-o de novo.",
   "af1ffbe630449b72": ["Mudar para ", ["label"]],
   "ae7eee58cd5505bf": ["Este app não pode mudar: ", ["reason"], "."],
+  "72c93eccca3a0af2": "Nenhuma fonte de uso configurada.",
+  "2a942f0bc16dcc63": "Fonte de cotas HTTP",
+  "d0c48c036ea14b08": [["name"], " · Desativado"],
+  "c792e744936dbe1b": "Adicionar fonte HTTP",
+  "4032a03ee5301037": "A conexão salva e suas credenciais são removidas deste ambiente.",
   "1241bf9eab3df02d": "Desativado",
   "79e145e56c0e7f4e": "Por 90 segundos após ditar",
   "8bcb3673bd109703": "Sempre",
@@ -20117,6 +20158,7 @@
   "d588ba32a73e7116": "latex tex katex equações fórmulas markdown",
   "11d55d2e33a6a8b3": "linhas longas blocos de código diffs pré-visualizações de arquivos",
   "5201b8c26ff58c79": "atalhos de teclado teclas de atalho comandos bindings json",
+  "c7d523a8080278d1": "Provedores de uso",
   "55c6bf61eb9b363f": "Compactar conversas inativas do Claude",
   "ba742ef27be1950e": "Intervalo de verificação de saúde",
   "17705d2a5c2f4986": "atualizar disponibilidade versões estado de autenticação modelos verificações em segundo plano segundos desativado",

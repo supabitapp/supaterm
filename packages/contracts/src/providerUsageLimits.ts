@@ -7,6 +7,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
+import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 
 /** Stable per-provider ids let sparse updates merge with full probes. */
 export const ServerProviderUsageWindow = Schema.Struct({
@@ -72,11 +73,79 @@ export const ProviderUsageLimitsUpdate = Schema.Struct({
 });
 export type ProviderUsageLimitsUpdate = typeof ProviderUsageLimitsUpdate.Type;
 
-export const ProviderConsumeResetCreditInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  creditId: Schema.optional(TrimmedNonEmptyString),
+export const UsageLimitSourceAccount = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  driver: ProviderDriverKind,
+  email: Schema.optional(TrimmedNonEmptyString),
+  plan: Schema.optional(TrimmedNonEmptyString),
+  workspaceId: Schema.optional(TrimmedNonEmptyString),
+  models: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+  usageLimits: ServerProviderUsageLimits,
 });
+export type UsageLimitSourceAccount = typeof UsageLimitSourceAccount.Type;
+
+export const HttpQuotaAccount = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  label: TrimmedNonEmptyString,
+  providerInstanceId: Schema.optional(ProviderInstanceId),
+  windows: Schema.Array(
+    Schema.Struct({
+      id: ServerProviderUsageWindow.fields.id,
+      kind: ServerProviderUsageWindow.fields.kind,
+      label: ServerProviderUsageWindow.fields.label,
+      usedPercent: ServerProviderUsageWindow.fields.usedPercent,
+      resetsAt: ServerProviderUsageWindow.fields.resetsAt,
+    }),
+  ),
+});
+
+export const HttpQuotaResponse = Schema.Struct({
+  version: Schema.Literal(1),
+  accounts: Schema.Array(HttpQuotaAccount),
+});
+
+export const UsageLimitSourceSnapshot = Schema.Struct({
+  id: UsageLimitSourceId,
+  kind: Schema.Literals(["cliproxy", "http"]),
+  label: TrimmedNonEmptyString,
+  origin: Schema.optional(TrimmedNonEmptyString),
+  endpoint: Schema.optional(TrimmedNonEmptyString),
+  checkedAt: IsoDateTime,
+  accounts: ForwardCompatibleArray(UsageLimitSourceAccount),
+  quotaAccounts: Schema.optional(ForwardCompatibleArray(HttpQuotaAccount)),
+  unreadProviders: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+  error: Schema.optional(TrimmedNonEmptyString),
+});
+export type UsageLimitSourceSnapshot = typeof UsageLimitSourceSnapshot.Type;
+
+export const UsageLimitSourceSnapshots = ForwardCompatibleArray(UsageLimitSourceSnapshot);
+export type UsageLimitSourceSnapshots = typeof UsageLimitSourceSnapshots.Type;
+
+export const UsageLimitSourceConsumeResetCreditInput = Schema.Struct({
+  sourceId: UsageLimitSourceId,
+  accountId: TrimmedNonEmptyString,
+  creditId: TrimmedNonEmptyString,
+});
+export type UsageLimitSourceConsumeResetCreditInput =
+  typeof UsageLimitSourceConsumeResetCreditInput.Type;
+
+export const ProviderConsumeResetCreditInput = Schema.Union([
+  Schema.Struct({
+    instanceId: ProviderInstanceId,
+    creditId: Schema.optional(TrimmedNonEmptyString),
+  }),
+  UsageLimitSourceConsumeResetCreditInput,
+]);
 export type ProviderConsumeResetCreditInput = typeof ProviderConsumeResetCreditInput.Type;
+
+export class UsageLimitSourceError extends Schema.TaggedError<UsageLimitSourceError>()(
+  "UsageLimitSourceError",
+  { detail: Schema.String },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
 
 export const ProviderConsumeResetCreditOutcome = Schema.Literals([
   "reset",
@@ -96,14 +165,19 @@ export const UsageLimitsReport = Schema.Struct({
   createdAt: IsoDateTime,
   accounts: Schema.Array(
     Schema.Struct({
-      instanceId: ProviderInstanceId,
-      resetCreditInput: Schema.optional(ProviderConsumeResetCreditInput),
+      id: TrimmedNonEmptyString,
       driver: ProviderDriverKind,
+      label: TrimmedNonEmptyString,
       plan: Schema.optional(TrimmedNonEmptyString),
+      email: Schema.optional(TrimmedNonEmptyString),
+      sourceLabel: Schema.optional(TrimmedNonEmptyString),
+      instanceId: Schema.optional(ProviderInstanceId),
+      resetCreditInput: Schema.optional(ProviderConsumeResetCreditInput),
       displayName: Schema.optional(Schema.String),
       accentColor: Schema.optional(Schema.String),
       limits: ServerProviderUsageLimits,
     }),
   ),
+  notices: Schema.Array(Schema.String),
 });
 export type UsageLimitsReport = typeof UsageLimitsReport.Type;

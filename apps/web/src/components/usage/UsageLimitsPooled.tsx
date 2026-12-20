@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   CHATGPT_USAGE_URL,
+  collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
 } from "@supaterm/shared/usageLimits";
@@ -14,7 +15,7 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
-import { UsageLimitLedger } from "./UsageLimitLedger";
+import { HttpQuotaLedger, UsageLimitLedger } from "./UsageLimitLedger";
 
 type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 
@@ -56,12 +57,17 @@ export function UsageLimitsSection({
   const m = useMessages();
 
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const quotaSources = collectHttpQuotaSources(presentations);
   const externalLinks = collectExternalUsageLinks(presentations, m);
-  const hasBalances = pools.length > 0;
+  const hasBalances =
+    pools.length > 0 ||
+    quotaSources.some((source) =>
+      source.quotaAccounts?.some((account) => account.windows.length > 0),
+    );
   const prompts = hasBalances ? [] : accessPrompts;
   const notices = collectLimitNotices(presentations, m, prompts);
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       {pools.map((pool) => (
         <UsageLimitLedger
           key={pool.driver}
@@ -69,6 +75,9 @@ export function UsageLimitsSection({
           now={now}
           showMachine={presentations.size > 1}
         />
+      ))}
+      {quotaSources.map((source) => (
+        <HttpQuotaLedger key={source.key} source={source} now={now} />
       ))}
       {externalLinks.map((link) => (
         <section

@@ -446,9 +446,37 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
       instanceId: "claudeAgent",
       driver: "claudeAgent",
     } as unknown as ServerConfig["providers"][number];
+    const hubAccounts = [
+      {
+        id: "acc-1",
+        driver: "codex",
+        models: ["gpt-5"],
+        usageLimits: {
+          checkedAt: "2026-10-25T00:00:00.000Z",
+          windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 35 }],
+        },
+      },
+      {
+        id: "acc-2",
+        driver: "claudeAgent",
+        usageLimits: {
+          checkedAt: "2026-10-25T00:00:00.000Z",
+          windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 50 }],
+        },
+      },
+    ];
     const initial = Option.some({
       config: {
         providers: [codex, claude],
+        usageLimitSources: [
+          {
+            id: "hub",
+            kind: "cliproxy",
+            label: "Hub",
+            checkedAt: "2026-10-25T00:00:00.000Z",
+            accounts: hubAccounts,
+          },
+        ],
         settings: DEFAULT_SERVER_SETTINGS,
       } as unknown as ServerConfig,
       latestEvent: {} as ServerConfigStreamEvent,
@@ -467,6 +495,13 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
             versionAdvisoryCheckedAt: "2026-10-25T00:05:00.000Z",
           },
         ],
+        usageLimitSources: [
+          {
+            id: "hub" as NonNullable<ServerConfig["usageLimitSources"]>[number]["id"],
+            checkedAt: "2026-10-25T00:05:00.000Z",
+            accounts: [{ id: "acc-1", checkedAt: "2026-10-25T00:05:00.000Z" }],
+          },
+        ],
       },
     });
     const config = Option.getOrThrow(updated).config;
@@ -477,6 +512,12 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
     expect(config.providers[0]?.slashCommands).toBe(slashCommands);
     expect(config.providers[0]?.skills).toBe(skills);
     expect(config.providers[1]).toBe(claude);
+    expect(config.usageLimitSources?.[0]?.checkedAt).toBe("2026-10-25T00:05:00.000Z");
+    expect(config.usageLimitSources?.[0]?.accounts[0]?.usageLimits.checkedAt).toBe(
+      "2026-10-25T00:05:00.000Z",
+    );
+    expect(config.usageLimitSources?.[0]?.accounts[0]?.models).toBe(hubAccounts[0]?.models);
+    expect(config.usageLimitSources?.[0]?.accounts[1]).toBe(hubAccounts[1]);
 
     // A no-op stamp preserves the exact config reference.
     const unchanged = applyServerConfigProjection(updated, {

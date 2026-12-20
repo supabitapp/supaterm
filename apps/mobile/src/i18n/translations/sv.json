@@ -5702,6 +5702,13 @@
   "8d4299c18369f2e4": "Det här kontot har inga prenumerationsgränser.",
   "b44af9ec1c794684": "Kunde inte läsa gränser.",
   "7f885e0e9626b3d2": "Inga gränser rapporterades.",
+  "0c6e1cc420310b66": [
+    ["source"],
+    ": inga Codex-, Claude- eller Grok-konton. Hoppade över ",
+    ["providers"],
+    "."
+  ],
+  "ae26cde57e70ff51": [["source"], ": inga konton rapporterades."],
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " kvar · går ut om ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " kvar"],
@@ -11990,6 +11997,7 @@
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
+  "689e6589f69aad05": "Källa",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,

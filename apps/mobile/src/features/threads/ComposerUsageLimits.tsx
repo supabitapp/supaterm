@@ -1,6 +1,7 @@
+import { ledgerSourceLabel } from "@supaterm/shared/usageLimitsCopy";
 import { providerClients } from "@supaterm/client-runtime/provider-clients";
 import type { EnvironmentId, UsageLimitsReport } from "@supaterm/contracts";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, Text } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ResetCredits } from "../usage/ResetCredits";
@@ -34,11 +35,17 @@ export function ComposerUsageLimits({
   return (
     <View className="overflow-hidden rounded-[20px] border-continuous bg-card">
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} style={{ maxHeight }}>
+        {report.notices.map((notice, index) => (
+          <View key={notice} className="flex-row items-center gap-2 p-3">
+            <Text className="flex-1 text-sm text-foreground-muted">{notice}</Text>
+            {index === 0 && report.accounts.length === 0 ? close : null}
+          </View>
+        ))}
         {report.accounts.map((account, index) => {
           const driverLabel = providerClients.get(account.driver)?.label ?? account.driver;
           return (
             <AccountLimits
-              key={account.instanceId}
+              key={account.id}
               dense
               first={index === 0}
               driver={account.driver}
@@ -46,7 +53,8 @@ export function ComposerUsageLimits({
               label={driverLabel}
               instanceLabel={
                 account.displayName?.trim() ||
-                (String(account.instanceId) !== String(account.driver)
+                (account.sourceLabel ? ledgerSourceLabel(account.label) : null) ||
+                (account.instanceId && String(account.instanceId) !== String(account.driver)
                   ? account.instanceId
                   : driverLabel)
               }
@@ -55,11 +63,11 @@ export function ComposerUsageLimits({
               now={now}
               trailing={index === 0 ? close : undefined}
               footer={
-                account.limits.resetCredits ? (
+                account.limits.resetCredits && account.resetCreditInput ? (
                   <ResetCredits
                     dense
                     environmentId={environmentId}
-                    input={account.resetCreditInput ?? { instanceId: account.instanceId }}
+                    input={account.resetCreditInput}
                     credits={account.limits.resetCredits}
                     now={now}
                   />

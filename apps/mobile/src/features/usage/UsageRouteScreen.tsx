@@ -326,16 +326,15 @@ function UsageScreen(props: {
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
               className="gap-4"
             >
-              {accessPrompts.length > 0 ? (
-                <UsageAccessCard prompts={accessPrompts} />
-              ) : showingLimits ? (
+              {accessPrompts.length > 0 ? <UsageAccessCard prompts={accessPrompts} /> : null}
+              {showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
                   failedLabels={limits.failedLabels}
                   selectedEnvironmentIds={selectedEnvironmentIds}
                   wide={wide}
                 />
-              ) : (
+              ) : accessPrompts.length > 0 ? null : (
                 <>
                   {wide ? null : (
                     <SegmentedControl

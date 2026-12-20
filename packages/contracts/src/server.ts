@@ -32,7 +32,12 @@ import { ManagedPolicySummary } from "./managedPolicy.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { HostPressure } from "./resourceTelemetry.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
-import { ServerProviderUsageLimits } from "./providerUsageLimits.ts";
+import {
+  ServerProviderUsageLimits,
+  type UsageLimitSourceSnapshot,
+  UsageLimitSourceSnapshots,
+} from "./providerUsageLimits.ts";
+import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import {
   ServerSettings,
   ServerSettingsWirePatch,
@@ -82,6 +87,7 @@ export const ServerProviderAuth = Schema.Struct({
   subscriptionSharing: Schema.optional(Schema.Boolean),
   profileId: Schema.optional(TrimmedNonEmptyString),
   workspaceId: Schema.optional(TrimmedNonEmptyString),
+  endpoint: Schema.optional(TrimmedNonEmptyString),
 });
 export type ServerProviderAuth = typeof ServerProviderAuth.Type;
 
@@ -584,6 +590,19 @@ export const ServerProviderCheckStamp = Schema.Struct({
 });
 export type ServerProviderCheckStamp = typeof ServerProviderCheckStamp.Type;
 
+export const UsageLimitSourceAccountCheckStamp = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  checkedAt: IsoDateTime,
+});
+export type UsageLimitSourceAccountCheckStamp = typeof UsageLimitSourceAccountCheckStamp.Type;
+
+export const UsageLimitSourceCheckStamp = Schema.Struct({
+  id: UsageLimitSourceId,
+  checkedAt: Schema.optionalKey(IsoDateTime),
+  accounts: Schema.optionalKey(ForwardCompatibleArray(UsageLimitSourceAccountCheckStamp)),
+});
+export type UsageLimitSourceCheckStamp = typeof UsageLimitSourceCheckStamp.Type;
+
 /** Extracts only the `checkedAt` timestamps that changed between otherwise identical provider snapshots. */
 export function serverProviderCheckStamps(
   previous: ReadonlyArray<ServerProvider>,
@@ -654,6 +673,83 @@ export function applyServerProviderCheckStamps(
       ...(usageLimits === undefined ? {} : { usageLimits }),
       ...(versionAdvisory === undefined ? {} : { versionAdvisory }),
     };
+  });
+  return changed ? next : previous;
+}
+
+export function usageLimitSourceCheckStamps(
+  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
+  next: ReadonlyArray<UsageLimitSourceSnapshot>,
+): UsageLimitSourceCheckStamp[] {
+  const stamps: UsageLimitSourceCheckStamp[] = [];
+  for (let index = 0; index < next.length; index += 1) {
+    const before = previous[index];
+    const after = next[index]!;
+    if (before === undefined || before.id !== after.id) continue;
+    const sourceCheckedAtChanged = before.checkedAt !== after.checkedAt;
+    const accounts: UsageLimitSourceAccountCheckStamp[] = [];
+    for (let accountIndex = 0; accountIndex < after.accounts.length; accountIndex += 1) {
+      const prevAccount = before.accounts[accountIndex];
+      const nextAccount = after.accounts[accountIndex]!;
+      if (
+        prevAccount !== undefined &&
+        prevAccount.id === nextAccount.id &&
+        nextAccount.id.trim().length > 0 &&
+        prevAccount.usageLimits.checkedAt !== nextAccount.usageLimits.checkedAt
+      ) {
+        accounts.push({
+          id: nextAccount.id,
+          checkedAt: nextAccount.usageLimits.checkedAt,
+        });
+      }
+    }
+    if (!sourceCheckedAtChanged && accounts.length === 0) continue;
+    stamps.push({
+      id: after.id,
+      ...(sourceCheckedAtChanged ? { checkedAt: after.checkedAt } : {}),
+      ...(accounts.length > 0 ? { accounts } : {}),
+    });
+  }
+  return stamps;
+}
+
+export function applyUsageLimitSourceCheckStamps(
+  previous: ReadonlyArray<UsageLimitSourceSnapshot>,
+  stamps: ReadonlyArray<UsageLimitSourceCheckStamp>,
+): ReadonlyArray<UsageLimitSourceSnapshot> {
+  if (stamps.length === 0) return previous;
+  const bySourceId = new Map(stamps.map((stamp) => [stamp.id, stamp]));
+  let changed = false;
+  const next = previous.map((source) => {
+    const stamp = bySourceId.get(source.id);
+    if (stamp === undefined) return source;
+    const checkedAt = stamp.checkedAt ?? source.checkedAt;
+    let accountsChanged = false;
+    let accounts = source.accounts;
+    if (stamp.accounts !== undefined && stamp.accounts.length > 0) {
+      const accountIndexById = new Map<string, number>();
+      for (let index = 0; index < source.accounts.length; index += 1) {
+        const { id } = source.accounts[index]!;
+        accountIndexById.set(id, accountIndexById.has(id) ? -1 : index);
+      }
+      const updated = [...source.accounts];
+      for (const accountStamp of stamp.accounts) {
+        const targetIndex = accountIndexById.get(accountStamp.id);
+        if (targetIndex === undefined || targetIndex < 0) continue;
+        const existing = updated[targetIndex]!;
+        if (existing.usageLimits.checkedAt !== accountStamp.checkedAt) {
+          updated[targetIndex] = {
+            ...existing,
+            usageLimits: { ...existing.usageLimits, checkedAt: accountStamp.checkedAt },
+          };
+          accountsChanged = true;
+        }
+      }
+      if (accountsChanged) accounts = updated;
+    }
+    if (checkedAt === source.checkedAt && !accountsChanged) return source;
+    changed = true;
+    return { ...source, checkedAt, accounts };
   });
   return changed ? next : previous;
 }
@@ -1144,6 +1240,7 @@ export const ServerConfig = Schema.Struct({
    * subscriber the same array twice per connect.
    */
   environmentThemes: Schema.optional(Schema.Array(EnvironmentTheme)),
+  usageLimitSources: Schema.optional(UsageLimitSourceSnapshots),
   hostPressure: Schema.optional(HostPressure),
 });
 export type ServerConfig = typeof ServerConfig.Type;
@@ -1323,6 +1420,7 @@ export function serverConfigSnapshotDigest(config: ServerConfig): string {
     serverTime: _serverTime,
     lastEventLoopStall: _lastEventLoopStall,
     environmentThemes: _environmentThemes,
+    usageLimitSources: _usageLimitSources,
     hostPressure: _hostPressure,
     providers,
     settings,
@@ -1373,6 +1471,7 @@ export function expandSnapshotUnchangedConfig(
 ): ServerConfig {
   const {
     environmentThemes: _themes,
+    usageLimitSources: _sources,
     hostPressure: _pressure,
     lastEventLoopStall: _stall,
     serverTime: _serverTime,
@@ -1446,6 +1545,20 @@ export const ServerConfigStreamEnvironmentThemesUpdatedEvent = Schema.Struct({
 export type ServerConfigStreamEnvironmentThemesUpdatedEvent =
   typeof ServerConfigStreamEnvironmentThemesUpdatedEvent.Type;
 
+export const ServerConfigUsageLimitSourcesUpdatedPayload = Schema.Struct({
+  sources: UsageLimitSourceSnapshots,
+});
+export type ServerConfigUsageLimitSourcesUpdatedPayload =
+  typeof ServerConfigUsageLimitSourcesUpdatedPayload.Type;
+
+export const ServerConfigStreamUsageLimitSourcesUpdatedEvent = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("usageLimitSourcesUpdated"),
+  payload: ServerConfigUsageLimitSourcesUpdatedPayload,
+});
+export type ServerConfigStreamUsageLimitSourcesUpdatedEvent =
+  typeof ServerConfigStreamUsageLimitSourcesUpdatedEvent.Type;
+
 export const ServerConfigStreamRelayAdvertisementUpdatedEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("relayAdvertisementUpdated"),
@@ -1480,6 +1593,7 @@ export type ServerConfigStreamDiscoveryUpdatedEvent =
 
 export const ServerConfigCheckStampsUpdatedPayload = Schema.Struct({
   providers: Schema.optionalKey(ForwardCompatibleArray(ServerProviderCheckStamp)),
+  usageLimitSources: Schema.optionalKey(ForwardCompatibleArray(UsageLimitSourceCheckStamp)),
 });
 export type ServerConfigCheckStampsUpdatedPayload =
   typeof ServerConfigCheckStampsUpdatedPayload.Type;
@@ -1502,6 +1616,7 @@ const ServerConfigKnownStreamEvents = [
   ServerConfigStreamSettingsUpdatedEvent,
   ServerConfigStreamSettingsPatchedEvent,
   ServerConfigStreamEnvironmentThemesUpdatedEvent,
+  ServerConfigStreamUsageLimitSourcesUpdatedEvent,
   ServerConfigStreamHostPressureUpdatedEvent,
   ServerConfigStreamRelayAdvertisementUpdatedEvent,
   ServerConfigStreamDiscoveryUpdatedEvent,
@@ -1511,9 +1626,7 @@ const ServerConfigKnownStreamEvents = [
 const isUnknownServerConfigStreamEvent = hasUnknownUnionTag(ServerConfigKnownStreamEvents, "type");
 
 /**
- * A config event whose type this build does not know, such as a newer server's event or the
- * `usageLimitSourcesUpdated` that servers with usage-limit hubs send on every connect. A failed
- * config subscription closes the connection, so clients skip these instead.
+ * A config event whose type this build does not know.
  */
 const ServerConfigStreamUnknownEvent = Schema.Struct({ type: Schema.String })
   .check(

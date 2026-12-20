@@ -94,6 +94,7 @@ import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
+import { UsageProviderSettings } from "./UsageProviderSettings";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
@@ -408,7 +409,8 @@ export function EnvironmentProviderSettings({
   // Older servers decode an unknown providerInstances key away, so sending
   // a project override patch would silently do nothing. Hide the switch
   // instead of offering a control that can never take effect.
-  const supportsProjectProviderOverrides = useServerConfigs().has(environmentId);
+  const configs = useServerConfigs();
+  const supportsProjectProviderOverrides = configs.has(environmentId);
   const refreshServerProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -925,6 +927,16 @@ export function EnvironmentProviderSettings({
           </div>
         </SettingsGroup>
       </SettingsSection>
+
+      {configs.get(environmentId)?.environment.capabilities.usageLimitSources ? (
+        <UsageProviderSettings
+          key={environmentId}
+          environmentId={environmentId}
+          environmentLabel={environmentLabel}
+          sources={settings.usageLimitSources}
+          readOnly={readOnly || !canManageProviders}
+        />
+      ) : null}
 
       <SettingsSection title={gt`Advanced`}>
         <SettingsRow

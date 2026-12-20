@@ -15,6 +15,7 @@ import { T, useGT, useMessages, msg, plural, part, mSource } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
+  if (account.sourceLabel) return account.label;
   const driver = providerClients.get(account.driver)?.label ?? String(account.driver);
   const instance =
     account.displayName?.trim() ||
@@ -132,11 +133,16 @@ function UsageLimitsBannerBody({
   return (
     <ComposerBanner.Scroll>
       <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
+        {report.notices.map((notice) => (
+          <span key={notice} className="text-xs text-muted-foreground">
+            {notice}
+          </span>
+        ))}
         {report.accounts.map((account) => {
           const notice = limitsNotice(account.limits, messages);
           const externalUsage = account.limits.externalUsage;
           return (
-            <div key={account.instanceId} className="flex min-w-0 flex-col gap-1">
+            <div key={account.id} className="flex min-w-0 flex-col gap-1">
               {report.accounts.length > 1 ? (
                 <span className="truncate text-xs text-muted-foreground">
                   <AccountSummary account={account} />
@@ -163,10 +169,10 @@ function UsageLimitsBannerBody({
                   <T>Manage usage</T>
                 </Button>
               ) : null}
-              {account.limits.resetCredits ? (
+              {account.limits.resetCredits && account.resetCreditInput ? (
                 <ResetCredits
                   environmentId={environmentId}
-                  input={account.resetCreditInput ?? { instanceId: account.instanceId }}
+                  input={account.resetCreditInput}
                   credits={account.limits.resetCredits}
                   now={now}
                 />
