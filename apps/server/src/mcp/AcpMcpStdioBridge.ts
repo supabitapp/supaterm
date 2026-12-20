@@ -287,6 +287,11 @@ export function runAcpMcpStdioBridge(options: AcpMcpStdioBridgeOptions): Effect.
       "AcpMcpStdioBridge.forward",
     )(
       function* (line: string, envelope: JsonRpcEnvelope) {
+        if (envelope.method === "initialize") {
+          sessionId = null;
+          protocolVersion = null;
+        }
+        const requestSession = sessionId;
         const requestProtocolVersion = protocolVersionClaimOf(envelope) ?? protocolVersion;
         const response = yield* Effect.tryPromise({
           try: (signal) =>
@@ -299,7 +304,7 @@ export function runAcpMcpStdioBridge(options: AcpMcpStdioBridgeOptions): Effect.
                 ...(options.toolExposure === undefined
                   ? {}
                   : { [MCP_TOOL_EXPOSURE_HEADER]: options.toolExposure }),
-                ...(sessionId === null ? {} : { "mcp-session-id": sessionId }),
+                ...(requestSession === null ? {} : { "mcp-session-id": requestSession }),
                 ...(requestProtocolVersion === null
                   ? {}
                   : { "mcp-protocol-version": requestProtocolVersion }),
@@ -310,7 +315,10 @@ export function runAcpMcpStdioBridge(options: AcpMcpStdioBridgeOptions): Effect.
             }),
           catch: bridgeError,
         });
-        sessionId = response.headers.get("mcp-session-id") ?? sessionId;
+        if (requestSession === sessionId) {
+          if (response.status === 404) sessionId = null;
+          else if (response.ok) sessionId = response.headers.get("mcp-session-id") ?? sessionId;
+        }
         if (!response.ok) {
           if (envelope.id !== undefined) {
             yield* respondWithError(

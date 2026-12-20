@@ -314,13 +314,22 @@ const makeHandler = Effect.gen(function* () {
   );
 });
 
-/** Settings changes end open relays; their next request is checked against the new settings. */
 const layerPolicyWatch = Layer.effectDiscard(
   Effect.gen(function* () {
     const settings = yield* ServerSettings.ServerSettingsService;
     const gateway = yield* McpGateway.McpGateway;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
     yield* settings.streamChanges.pipe(
-      Stream.runForEach(() => gateway.policyChanged),
+      Stream.runForEach((current) =>
+        gateway.policyChanged((threadId, server) =>
+          projections.getThreadShell(threadId).pipe(
+            Effect.map((thread) =>
+              gatewayStillAllows(current, thread, server, settings.managedPolicy),
+            ),
+            Effect.orElseSucceed(() => false),
+          ),
+        ),
+      ),
       Effect.forkScoped,
     );
   }),

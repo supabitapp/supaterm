@@ -632,9 +632,9 @@ const withToolsHarness = <A, E, R = never>(
     Effect.map(McpGateway.McpGateway, (real) =>
       McpGateway.McpGateway.of({
         ...real,
-        serverChanged: (name) =>
-          Effect.sync(() => void calls.serverChanged.push(name)).pipe(
-            Effect.andThen(real.serverChanged(name)),
+        serverChanged: (server) =>
+          Effect.sync(() => void calls.serverChanged.push(server.name)).pipe(
+            Effect.andThen(real.serverChanged(server)),
           ),
       }),
     ),
@@ -1008,6 +1008,25 @@ it.effect("keeps the sign-in when a server's address is saved as the variable na
       const listed = (yield* service.gatewayServers({})).servers.find((s) => s.name === "named");
       assert.strictEqual(listed?.signIn, "signed-in");
     }).pipe(Effect.provideService(HostProcess.Environment, { SUPATERM_TEST_NAMED_URL: url })),
+  );
+});
+
+it.effect("retires a grant when only the OAuth client changes", () => {
+  const name = McpServerName.make("notes");
+  const transport = { type: "http" as const, url: "https://notes.example/mcp", headers: [] };
+  const config = { enabled: true, transport };
+  return withToolsHarness(true, { extraServers: { notes: config } }, ({ service, calls }) =>
+    Effect.gen(function* () {
+      yield* service.gatewaySignInStart({ server: name });
+      yield* service.gatewaySignInComplete({ server: name, callbackUrl });
+      yield* service.saveServer({
+        name,
+        threadId: undefined,
+        config: { enabled: true, transport: { ...transport, oauth: { clientId: "new-client" } } },
+      });
+      assert.deepStrictEqual(calls.signedOut, [{ name, transport }]);
+      assert.deepStrictEqual(calls.serverChanged, [name]);
+    }),
   );
 });
 

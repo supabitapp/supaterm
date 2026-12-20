@@ -154,6 +154,16 @@ const sameIdentifier = (left: string, right: string) =>
 
 const configuredOAuth = (server: ResolvedMcpServer) =>
   server.transport.type === "http" ? server.transport.oauth : undefined;
+export const grantIdentity = (server: ResolvedMcpServer) => {
+  const client = configuredOAuth(server);
+  return JSON.stringify([
+    server.name,
+    server.transport.type === "http" ? server.transport.url : null,
+    client?.clientId,
+    client?.issuer,
+    client?.tokenEndpoint,
+  ]);
+};
 const configuredSecret = (server: ResolvedMcpServer) =>
   configuredOAuth(server)?.clientSecret?.value || undefined;
 
@@ -292,13 +302,9 @@ const make = Effect.gen(function* () {
   >();
   const backgroundRefreshes = yield* FiberMap.make<string>();
 
-  // Name and URL: two projects can give one name different servers, each with its own grant.
   const keyOf = (server: ResolvedMcpServer) =>
     digest
-      .digestHex(
-        Digest.sha256,
-        new TextEncoder().encode(`${server.name}\u0000${urlOf(server) ?? ""}`),
-      )
+      .digestHex(Digest.sha256, new TextEncoder().encode(grantIdentity(server)))
       .pipe(Effect.map((hex) => `mcp-client-oauth-${hex.slice(0, 32)}`));
   const urlOf = (server: ResolvedMcpServer) =>
     server.transport.type === "http" ? server.transport.url : undefined;

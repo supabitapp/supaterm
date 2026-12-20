@@ -144,19 +144,22 @@ function McpServerForm({
     );
     setSaving(true);
     setFailure(null);
-    // Supaterm's sign-in belongs to the server's address: a new one would strand the old grant, out of
-    // reach of Sign out and Remove, and moving back would revive it. So it goes first.
     const previous = mode.kind === "edit" ? mode.config.transport : undefined;
-    const moved =
+    const next = config.transport;
+    const sameClient =
       previous?.type === "http" &&
-      (config.transport.type !== "http" || config.transport.url !== previous.url);
+      next.type === "http" &&
+      previous.oauth?.clientId === next.oauth?.clientId &&
+      previous.oauth?.issuer === next.oauth?.issuer &&
+      previous.oauth?.tokenEndpoint === next.oauth?.tokenEndpoint;
+    const moved = previous?.type === "http" && (!sameClient || next.url !== previous.url);
     const signedOut = moved
       ? await signOut({
           environmentId,
           input: {
             server: name,
             removingFrom: null,
-            ...(config.transport.type === "http" ? { replacementUrl: config.transport.url } : {}),
+            ...(sameClient ? { replacementUrl: next.url } : {}),
           },
         })
       : undefined;

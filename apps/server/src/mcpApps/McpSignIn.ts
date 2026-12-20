@@ -10,6 +10,7 @@ import {
   type McpServerTransport,
   type McpServerName,
   type ServerSettings as ServerSettingsValue,
+  isManagedSettingPath,
   mcpServerTransportSummary,
   mcpServerVariableRecord,
   ProviderMcpSignInError,
@@ -699,7 +700,6 @@ const make = Effect.gen(function* () {
     return { signedInAt: DateTime.formatIso(yield* DateTime.now) };
   });
 
-  /** Grants are shared by server name and expanded address, even across checkouts. */
   const otherConfigUses = Effect.fn("McpSignIn.otherConfigUses")(function* (
     current: ServerSettingsValue,
     name: string,
@@ -716,10 +716,10 @@ const make = Effect.gen(function* () {
     }
     if (others.length === 0 || transport.type !== "http") return false;
     const [target, ...theirs] = yield* expanded([{ name, transport }, ...others]);
-    const url = target?.transport.type === "http" ? target.transport.url : undefined;
-    // Only one that can use the grant: the same client and registration mode, not just the address.
+    if (!target) return false;
+    const identity = McpClientOAuth.grantIdentity(target);
     for (const server of theirs) {
-      if (server.transport.type !== "http" || server.transport.url !== url) continue;
+      if (McpClientOAuth.grantIdentity(server) !== identity) continue;
       if (Option.isSome(oauth) && (yield* oauth.value.holdsToken(server))) return true;
     }
     return false;
@@ -736,6 +736,12 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => fail(input.server, "Couldn't read this environment's settings.")),
     );
     const { server: name, removingFrom } = input;
+    if (
+      removingFrom !== undefined &&
+      isManagedSettingPath(settings.value.managedPolicy, `mcpServers.${name}`)
+    ) {
+      return yield* fail(name, "This MCP server is managed by your organization.");
+    }
     const projectId = removingFrom === undefined ? input.projectId : removingFrom;
     const transport =
       projectId == null
@@ -746,11 +752,8 @@ const make = Effect.gen(function* () {
       removingFrom !== undefined &&
       ((yield* otherConfigUses(current, name, transport, removingFrom)) ||
         (input.replacementUrl !== undefined &&
-          (yield* sameAddress(name, transport, {
-            type: "http",
-            url: input.replacementUrl,
-            headers: [],
-          }))))
+          transport.type === "http" &&
+          (yield* sameGrant(name, transport, { ...transport, url: input.replacementUrl }))))
     )
       return;
     const [server] = yield* expanded([{ name, transport }]);
@@ -759,25 +762,23 @@ const make = Effect.gen(function* () {
       .signOut(server)
       .pipe(Effect.mapError((error) => fail(input.server, error.detail)));
     // Open relays end, so each routed agent's next call finds no sign-in and asks for one.
-    if (Option.isSome(gateway)) yield* gateway.value.serverChanged(input.server);
+    if (Option.isSome(gateway)) yield* gateway.value.serverChanged(server);
   });
 
-  /** Whether two configs of a server reach the same address once `${NAME}` references expand. */
-  const sameAddress = Effect.fn("McpSignIn.sameAddress")(function* (
+  const sameGrant = Effect.fn("McpSignIn.sameGrant")(function* (
     name: string,
     left: McpServerTransport,
     right: McpServerTransport,
   ) {
     if (left.type !== "http" || right.type !== "http") return false;
-    if (left.url === right.url) return true;
-    const [a, b] = yield* expanded([
+    const [previous, next] = yield* expanded([
       { name, transport: left },
       { name, transport: right },
     ]);
     return (
-      a?.transport.type === "http" &&
-      b?.transport.type === "http" &&
-      a.transport.url === b.transport.url
+      previous !== undefined &&
+      next !== undefined &&
+      McpClientOAuth.grantIdentity(previous) === McpClientOAuth.grantIdentity(next)
     );
   });
 
@@ -800,7 +801,7 @@ const make = Effect.gen(function* () {
     const before = input.previous?.transport;
     const after = input.next?.transport;
     if (Option.isNone(oauth) || after?.type !== "http") return;
-    if (before !== undefined && (yield* sameAddress(input.name, before, after))) return;
+    if (before !== undefined && (yield* sameGrant(input.name, before, after))) return;
     // A project's own server there shares the grant, which is then in use, not left over.
     if (yield* otherConfigUses(input.current, input.name, after)) return;
     const [added] = yield* expanded([{ name: input.name, transport: after }]);
@@ -825,7 +826,7 @@ const make = Effect.gen(function* () {
     const after = input.next?.transport;
     if (
       before?.type === "http" &&
-      (after === undefined || !(yield* sameAddress(input.name, before, after)))
+      (after === undefined || !(yield* sameGrant(input.name, before, after)))
     ) {
       const [previous] = yield* expanded([{ name: input.name, transport: before }]);
       // A project's own server at the old address still uses the grant.
@@ -839,8 +840,8 @@ const make = Effect.gen(function* () {
             ),
           ),
         );
+        if (Option.isSome(gateway)) yield* gateway.value.serverChanged(previous);
       }
-      if (Option.isSome(gateway)) yield* gateway.value.serverChanged(input.name);
     }
     if (input.threadId === undefined || after?.type !== "http" || Option.isNone(settings)) return;
     // The server this thread reaches under that name, a project's own one included: only the one

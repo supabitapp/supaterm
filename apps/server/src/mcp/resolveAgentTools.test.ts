@@ -102,8 +102,11 @@ describe("resolveAgentTools", () => {
     const tools = resolveAgentTools(off, projectId);
     expect(tools.disabledAgentMcpServers).toEqual(["figma"]);
     expect(tools.servers.map((server) => server.name)).toEqual(["docs", "tracker"]);
-    // The notice and every project agree: a name Supaterm defines in a project is never "turned off".
-    expect(resolveAgentTools(off, null).disabledAgentMcpServers).toEqual(["figma"]);
+    expect(resolveAgentTools(off, null).disabledAgentMcpServers).toEqual(["figma", "tracker"]);
+    expect(resolveAgentTools(off, ProjectId.make("project-b")).disabledAgentMcpServers).toEqual([
+      "figma",
+      "tracker",
+    ]);
     expect(["figma", "docs", "tracker"].filter((name) => isAgentMcpServerOff(off, name))).toEqual([
       "figma",
     ]);

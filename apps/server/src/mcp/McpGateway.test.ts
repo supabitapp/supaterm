@@ -684,15 +684,22 @@ it.live("ends open streams when the credential is revoked or settings change", (
     yield* route();
     yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
     const changed = yield* openHeldStream(handler);
-    yield* gateway.policyChanged;
+    yield* gateway.policyChanged(() => Effect.succeed(false));
     assert.isTrue((yield* Effect.promise(() => changed.reader.read())).done);
 
     // A sign-out ends only that server's relays.
+    yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
     const kept = yield* openHeldStream(handler);
-    yield* gateway.serverChanged("docs");
     const relay = yield* gateway.upstream(scopeOf(threadA, "credential-a"), "logs");
     assert.isTrue(yield* relay!.active);
-    yield* gateway.serverChanged("logs");
+    const target = relay!.upstream;
+    yield* gateway.serverChanged({
+      ...target,
+      transport: { ...target.transport, url: "https://other.example/mcp" },
+    });
+    yield* gateway.policyChanged(() => Effect.succeed(true));
+    assert.isTrue(yield* relay!.active);
+    yield* gateway.serverChanged(target);
     assert.isFalse(yield* relay!.active);
     assert.isTrue((yield* Effect.promise(() => kept.reader.read())).done);
   }).pipe(Effect.scoped),

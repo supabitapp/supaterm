@@ -291,6 +291,8 @@ it.effect("refreshes a Basic-only client with Basic, and a new client ID needs a
       { grant: "refresh_token", basic: true, secretInBody: false },
     ]);
     assert.isUndefined(yield* oauth.accessToken(server("someone-else")));
+    yield* oauth.signOut(server("someone-else"));
+    assert.strictEqual(yield* oauth.accessToken(current), "second");
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 

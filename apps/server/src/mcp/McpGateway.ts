@@ -36,6 +36,7 @@ interface ThreadBinding {
   readonly routed: ReadonlySet<string>;
   /** Upstream MCP session ids each routed server issued to this credential. */
   readonly sessions: Map<string, Set<string>>;
+  readonly epochs: Map<string, Deferred.Deferred<void>>;
   /** Routed servers Supaterm holds no usable grant for, as the relay last found. */
   readonly signInRequired: Set<string>;
   /** Done once the binding is replaced or revoked; open relays end with it. */
@@ -91,10 +92,10 @@ export class McpGateway extends Context.Service<
     readonly routes: (threadId: ThreadId, name: string) => Effect.Effect<boolean>;
     readonly forgetThread: (threadId: ThreadId) => Effect.Effect<void>;
     readonly revokeCredential: (credentialId: string) => Effect.Effect<void>;
-    /** Ends every open relay so the next request is checked against current settings. */
-    readonly policyChanged: Effect.Effect<void>;
-    /** Ends open relays to one server, such as after Supaterm signs out of it; others keep running. */
-    readonly serverChanged: (name: string) => Effect.Effect<void>;
+    readonly policyChanged: (
+      allows: (threadId: ThreadId, server: McpGatewayUpstream) => Effect.Effect<boolean>,
+    ) => Effect.Effect<void>;
+    readonly serverChanged: (server: ResolvedMcpServer) => Effect.Effect<void>;
     /** Threads whose current route offers this server, routed through Supaterm or not yet. */
     readonly threadsOffering: (name: string) => Effect.Effect<ReadonlyArray<ThreadId>>;
   }
@@ -120,18 +121,6 @@ const withoutConfiguredSecret = (server: ResolvedMcpServer): ResolvedMcpServer =
 const make = Effect.gen(function* () {
   const oauth = yield* McpClientOAuth.McpClientOAuth;
   const bindings = yield* Ref.make(new Map<ThreadId, ThreadBinding>());
-  const policyEpoch = yield* Ref.make(yield* Deferred.make<void>());
-  const serverEpochs = yield* Ref.make(new Map<string, Deferred.Deferred<void>>());
-  const serverEpoch = Effect.fnUntraced(function* (name: string) {
-    const known = (yield* Ref.get(serverEpochs)).get(name);
-    if (known !== undefined) return known;
-    const fresh = yield* Deferred.make<void>();
-    return yield* Ref.modify(serverEpochs, (current) => {
-      const raced = current.get(name);
-      return raced !== undefined ? [raced, current] : [fresh, new Map(current).set(name, fresh)];
-    });
-  });
-
   /** Removes bindings matching `drop` and ends their relays. */
   const removeWhere = (drop: (threadId: ThreadId, binding: ThreadBinding) => boolean) =>
     Ref.modify(bindings, (map) => {
@@ -195,6 +184,7 @@ const make = Effect.gen(function* () {
         candidates,
         routed,
         sessions: new Map(),
+        epochs: new Map(),
         signInRequired: new Set(),
         revoked: freshRevoked,
       };
@@ -229,22 +219,19 @@ const make = Effect.gen(function* () {
     if (!binding.routed.has(name)) return undefined;
     const target = binding.candidates.get(name);
     if (target === undefined) return undefined;
-    const epoch = yield* Ref.get(policyEpoch);
-    const serverEnded = yield* serverEpoch(name);
+    let serverEnded = binding.epochs.get(name);
+    if (!serverEnded) {
+      serverEnded = Deferred.makeUnsafe<void>();
+      binding.epochs.set(name, serverEnded);
+    }
     const sessions = binding.sessions.get(name) ?? new Set<string>();
     binding.sessions.set(name, sessions);
     return {
       upstream: target,
-      ended: Effect.raceAll([
-        Deferred.await(binding.revoked),
-        Deferred.await(epoch),
-        Deferred.await(serverEnded),
-      ]),
-      active: Effect.all([
-        Deferred.isDone(binding.revoked),
-        Deferred.isDone(epoch),
-        Deferred.isDone(serverEnded),
-      ]).pipe(Effect.map((done) => !done.some(Boolean))),
+      ended: Effect.raceAll([Deferred.await(binding.revoked), Deferred.await(serverEnded)]),
+      active: Effect.all([Deferred.isDone(binding.revoked), Deferred.isDone(serverEnded)]).pipe(
+        Effect.map((done) => !done.some(Boolean)),
+      ),
       ownsSession: (sessionId: string) => sessions.has(sessionId),
       claimSession: (sessionId: string) => void sessions.add(sessionId),
       setSignInRequired: (required: boolean) =>
@@ -253,10 +240,19 @@ const make = Effect.gen(function* () {
     } satisfies McpGatewayRoute;
   });
 
-  const policyChanged = Effect.gen(function* () {
-    const fresh = yield* Deferred.make<void>();
-    const ended = yield* Ref.getAndSet(policyEpoch, fresh);
-    yield* Deferred.succeed(ended, undefined);
+  const policyChanged = Effect.fn("McpGateway.policyChanged")(function* (
+    allows: (threadId: ThreadId, server: McpGatewayUpstream) => Effect.Effect<boolean>,
+  ) {
+    for (const [threadId, binding] of yield* Ref.get(bindings)) {
+      for (const [name, ended] of binding.epochs.entries().toArray()) {
+        const server = binding.candidates.get(name);
+        if (server && (yield* allows(threadId, server))) continue;
+        if (binding.epochs.get(name) !== ended) continue;
+        binding.epochs.delete(name);
+        binding.sessions.delete(name);
+        yield* Deferred.succeed(ended, undefined);
+      }
+    }
   });
 
   return McpGateway.of({
@@ -280,13 +276,11 @@ const make = Effect.gen(function* () {
       yield* removeWhere((_, binding) => binding.credentialId === credentialId);
     }),
     policyChanged,
-    serverChanged: Effect.fn("McpGateway.serverChanged")(function* (name: string) {
-      const ended = yield* Ref.modify(serverEpochs, (current) => {
-        const next = new Map(current);
-        next.delete(name);
-        return [current.get(name), next] as const;
-      });
-      if (ended !== undefined) yield* Deferred.succeed(ended, undefined);
+    serverChanged: Effect.fn("McpGateway.serverChanged")((server: ResolvedMcpServer) => {
+      const identity = McpClientOAuth.grantIdentity(server);
+      return policyChanged((_, target) =>
+        Effect.succeed(McpClientOAuth.grantIdentity(target) !== identity),
+      );
     }),
     threadsOffering: Effect.fn("McpGateway.threadsOffering")(function* (name: string) {
       return (yield* Ref.get(bindings))

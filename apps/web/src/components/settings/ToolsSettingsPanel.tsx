@@ -10,7 +10,6 @@ import {
   type McpGatewayServer,
   type McpServerConfig,
   type ProjectId,
-  type ServerSettings,
 } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -19,7 +18,7 @@ import {
 } from "@supaterm/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
+import { isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "@supaterm/icons";
@@ -203,12 +202,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                   : definedBy === "agent" && canDisable && !isSupatermMcpServer(settings, name)
                     ? ("agent" as const)
                     : null;
-              const path =
-                definedBy === "agent"
-                  ? "disabledAgentMcpServers"
-                  : definedBy === "project"
-                    ? `projectSettingsOverrides.${projectId}.mcpServers.${name}`
-                    : `mcpServers.${name}`;
+              const path = definedBy === "agent" ? "disabledAgentMcpServers" : `mcpServers.${name}`;
               const locked = isManagedSettingPath(policy, path) ? managed : undefined;
               return (
                 <SettingsRow
@@ -291,14 +285,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             canManage={canManage}
             canEdit={canChange}
             editDisabledReason={writeDisabledReason}
-            lockedReason={(name) =>
-              isManagedSettingPath(
-                policy,
-                `projectSettingsOverrides.${project.id}.mcpServers.${name}`,
-              )
-                ? managed
-                : undefined
-            }
+            lockedReason={lockedReason}
             sectionId={`project-mcp-servers-${project.id}`}
             title={gt`This project's servers`}
             description={
@@ -340,7 +327,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           environmentId={environmentId}
           configs={configs}
           serversOff={settings?.disabledAgentMcpServers ?? []}
-          projectOverrides={settings?.projectSettingsOverrides ?? {}}
           canSwitch={
             canWriteSettings &&
             settings !== null &&
@@ -1153,7 +1139,6 @@ function AgentMcpServerRows({
   environmentId,
   configs,
   serversOff,
-  projectOverrides,
   canSwitch,
   canAdd,
   addLockedReason,
@@ -1164,7 +1149,6 @@ function AgentMcpServerRows({
   readonly configs: Readonly<Record<string, McpServerConfig>>;
   /** The agents' own servers Supaterm's agent sessions skip, by name. */
   readonly serversOff: ReadonlyArray<string>;
-  readonly projectOverrides: ServerSettings["projectSettingsOverrides"];
   readonly canSwitch: boolean;
   readonly canAdd: boolean;
   readonly addLockedReason: string | undefined;
@@ -1178,15 +1162,7 @@ function AgentMcpServerRows({
   );
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  const isOff = (name: string) =>
-    isAgentMcpServerOff(
-      {
-        disabledAgentMcpServers: serversOff,
-        mcpServers: configs,
-        projectSettingsOverrides: projectOverrides,
-      },
-      name,
-    );
+  const isOff = (name: string) => serversOff.includes(name) && !Object.hasOwn(configs, name);
   // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
   const turnedOff = (name: string) => (
     <EditControl lockedReason={undefined} disabledReason={editDisabledReason}>

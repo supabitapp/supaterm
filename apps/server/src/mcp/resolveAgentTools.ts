@@ -11,11 +11,7 @@ import {
   type ServerSettings,
   type ThreadToolOverrides,
 } from "@supaterm/contracts";
-import {
-  applyThreadToolOverrides,
-  isSkillDisabled,
-  isSupatermMcpServer,
-} from "@supaterm/shared/agentTools";
+import { applyThreadToolOverrides, isSkillDisabled } from "@supaterm/shared/agentTools";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 
 import type { McpProviderSessionTools } from "@supaterm/provider-core/server/mcpSession";
@@ -37,7 +33,7 @@ export function resolveAgentTools(
     .toSorted((left, right) => left.name.localeCompare(right.name));
   // A server Supaterm itself gives the agent has its own switch; the list only reaches the agent's own.
   const agentServersOff = settings.disabledAgentMcpServers.filter(
-    (name) => !isSupatermMcpServer(settings, name),
+    (name) => !Object.hasOwn(effective.mcpServers, name),
   );
   return agentTools(servers, effective.disabledSkills, agentServersOff);
 }
