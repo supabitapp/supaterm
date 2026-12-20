@@ -2173,6 +2173,10 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
   ),
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
+  /** Remove just this server under the settings write lock, preserving concurrent project edits. */
+  removeProjectMcpServer: Schema.optionalKey(
+    Schema.Struct({ projectId: ProjectId, name: McpServerName }),
+  ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;

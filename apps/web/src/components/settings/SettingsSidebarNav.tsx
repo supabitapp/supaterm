@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  CircleAlertIcon,
   ArchiveIcon,
   BotIcon,
   ControlPadIcon,
@@ -152,6 +153,7 @@ export function SettingsSidebarNav({
   const [query, setQuery] = useState("");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
+  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
   const searchableItems = useAvailableSettingsSearchItems();
   const navSections = useHasSecretProvidersEnvironment()
     ? SETTINGS_NAV_SECTIONS
