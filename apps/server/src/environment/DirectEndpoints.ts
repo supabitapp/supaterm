@@ -25,14 +25,13 @@ import * as NodeOS from "node:os";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   formatHostForUrl,
-  isPrivateNetworkHost,
   isTailnetHost,
   isWildcardHost,
 } from "@supaterm/shared/hostClassification";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
-import { isLoopbackHost } from "../startupAccess.ts";
+import { isLoopbackHost, isPrivateNetworkAddress } from "../startupAccess.ts";
 
 type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
 
@@ -51,10 +50,7 @@ export class DirectEndpoints extends Context.Service<
 >()("supaterm/environment/DirectEndpoints") {}
 
 const isAdvertisableAddress = (address: string): boolean =>
-  NodeNet.isIPv4(address) &&
-  !address.startsWith("127.") &&
-  !address.startsWith("169.254.") &&
-  isPrivateNetworkHost(address);
+  !isLoopbackHost(address) && isPrivateNetworkAddress(address);
 
 /**
  * Container, VM and Kubernetes networks have private addresses only this machine
@@ -62,7 +58,7 @@ const isAdvertisableAddress = (address: string): boolean =>
  * bridges such as `br0`, `br-lan` or Proxmox's `vmbr0` carry the LAN address.
  */
 const VIRTUAL_INTERFACE =
-  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge1\d\d)/;
+  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge[1-9]\d\d)/;
 
 /**
  * systemd-nspawn's `ve-*`/`vz-*` and NixOS containers' `vb-*` name host-side
@@ -99,17 +95,26 @@ export function advertisedTailscaleIps(
 // Windows adapter names are mutable; Linux bridges can inherit these MACs.
 const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
 
-export function resolveBoundEndpoints(input: {
+interface BoundNetwork {
   readonly platform: NodeJS.Platform;
   readonly host: string | undefined;
   readonly port: number;
   readonly interfaces: NetworkInterfacesMap;
-  readonly isolatedBridges?: ReadonlySet<string>;
-}): ReadonlyArray<ServerDirectEndpoint> {
+  readonly privateNetworkOnly?: boolean | undefined;
+}
+
+export function resolveBoundEndpoints(
+  input: BoundNetwork & {
+    readonly isolatedBridges?: ReadonlySet<string>;
+  },
+): ReadonlyArray<ServerDirectEndpoint> {
   if (isLoopbackHost(input.host)) return [];
   const tailscaleAddresses = tailscaleAddressesOf(input.interfaces);
+  const interfaces = Object.entries(input.interfaces);
+  if (input.privateNetworkOnly)
+    interfaces.sort(([a], [b]) => Number(a.startsWith("br-")) - Number(b.startsWith("br-")));
   const addresses = isWildcardHost(input.host)
-    ? Object.entries(input.interfaces)
+    ? interfaces
         .flatMap(([name, entries]) =>
           isVirtualInterface(name, input.platform) || input.isolatedBridges?.has(name)
             ? []
@@ -175,6 +180,15 @@ const readIsolatedLinuxBridges = Effect.fn("DirectEndpoints.readIsolatedLinuxBri
   return isolated;
 });
 
+export const discoverBoundEndpoints = Effect.fn("DirectEndpoints.discoverBoundEndpoints")(
+  function* (input: BoundNetwork) {
+    if (input.platform !== "linux" || !isWildcardHost(input.host))
+      return resolveBoundEndpoints(input);
+    const isolatedBridges = yield* readIsolatedLinuxBridges(Object.keys(input.interfaces));
+    return resolveBoundEndpoints({ ...input, isolatedBridges });
+  },
+);
+
 /** @public */
 export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -193,20 +207,13 @@ export const make = Effect.gen(function* () {
   } | null = null;
   const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
     const captureSeq = ++boundCaptureSeq;
-    const interfaces = networkInterfaces();
-    const isolatedBridges =
-      platform === "linux" && isWildcardHost(config.host)
-        ? yield* readIsolatedLinuxBridges(Object.keys(interfaces)).pipe(
-            Effect.provideService(FileSystem.FileSystem, fileSystem),
-          )
-        : undefined;
-    const bound = resolveBoundEndpoints({
+    const bound = yield* discoverBoundEndpoints({
       platform,
       host: config.host,
       port: config.port,
-      interfaces,
-      ...(isolatedBridges === undefined ? {} : { isolatedBridges }),
-    });
+      privateNetworkOnly: config.privateNetworkOnly,
+      interfaces: networkInterfaces(),
+    }).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
     const servedUrl = yield* Ref.get(servedEndpoint);
     // Order by interface capture time so a slower bridge check cannot regress a newer sample.
     const endpoints =

@@ -85,6 +85,7 @@ const EnvServerConfig = Config.all({
     Config.map(Option.getOrUndefined),
   ),
   port: Config.Port("SUPATERM_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  lan: Config.Boolean("SUPATERM_LAN").pipe(Config.option, Config.map(Option.getOrUndefined)),
   host: Config.String("SUPATERM_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
   supatermHome: Config.String("SUPATERM_HOME").pipe(
     Config.option,
@@ -149,6 +150,7 @@ const DevAuthTokenConfig = Config.Redacted("SUPATERM_DEV_AUTH_TOKEN").pipe(
 export interface CliServerFlags {
   readonly mode: Option.Option<ServerConfig.RuntimeMode>;
   readonly port: Option.Option<number>;
+  readonly lan?: Option.Option<boolean>;
   readonly host: Option.Option<string>;
   readonly baseDir: Option.Option<string>;
   readonly cwd: Option.Option<string>;
@@ -222,6 +224,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const normalizedFlags = {
     mode: flags.mode ?? Option.none(),
     port: flags.port ?? Option.none(),
+    lan: flags.lan ?? Option.none(),
     host: flags.host ?? Option.none(),
     baseDir: flags.baseDir ?? Option.none(),
     cwd: flags.cwd ?? Option.none(),
@@ -357,20 +360,24 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     () => 443,
   );
   const staticDir = devUrl ? undefined : yield* ServerConfig.resolveStaticDir();
-  const host = Option.getOrElse(
-    resolveOptionPrecedence(
-      normalizedFlags.host,
-      Option.fromUndefinedOr(env.host),
-      Option.fromUndefinedOr(bootstrap?.host),
-    ).pipe(
-      Option.map((host) => {
-        if (isWildcardHost(host)) return normalizeHostname(host);
-        // `localhost` resolves to either loopback family, and another OS account can hold this
-        // port on the other one. Bind and announce one address so pairing URLs reach this server.
-        return normalizeHostname(host) === "localhost" ? "127.0.0.1" : host;
-      }),
-    ),
-    () => (mode === "desktop" ? "127.0.0.1" : undefined),
+  const explicitHost = resolveOptionPrecedence(
+    normalizedFlags.host,
+    Option.fromUndefinedOr(env.host),
+    Option.fromUndefinedOr(bootstrap?.host),
+  ).pipe(
+    Option.map((host) => {
+      if (isWildcardHost(host)) return normalizeHostname(host);
+      // `localhost` resolves to either loopback family, and another OS account can hold this
+      // port on the other one. Bind and announce one address so pairing URLs reach this server.
+      return normalizeHostname(host) === "localhost" ? "127.0.0.1" : host;
+    }),
+  );
+  const privateNetworkOnly =
+    Option.isNone(explicitHost) &&
+    mode === "web" &&
+    Option.getOrElse(normalizedFlags.lan, () => env.lan ?? false);
+  const host = Option.getOrElse(explicitHost, () =>
+    privateNetworkOnly ? "0.0.0.0" : mode === "desktop" ? "127.0.0.1" : undefined,
   );
   const port = yield* Option.match(
     resolveOptionPrecedence(
@@ -452,6 +459,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     ...derivedPaths,
     serverTracePath,
     host,
+    ...(privateNetworkOnly ? { privateNetworkOnly } : {}),
     staticDir,
     devUrl,
     ...(devAuthToken === undefined ? {} : { devAuthToken }),

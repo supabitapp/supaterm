@@ -785,14 +785,19 @@ export interface BootServiceStatus {
   readonly logPath: string;
 }
 
+export interface BootServiceInstallOptions {
+  readonly allowDowngrade?: boolean;
+  readonly start?: boolean;
+  readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
+  readonly beforeRecovery?: Effect.Effect<void>;
+}
+
 export class BootService extends Context.Service<
   BootService,
   {
-    readonly install: (options?: {
-      readonly allowDowngrade?: boolean;
-      readonly start?: boolean;
-      readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
-    }) => Effect.Effect<BootServicePlan, BootServiceError>;
+    readonly install: (
+      options?: BootServiceInstallOptions,
+    ) => Effect.Effect<BootServicePlan, BootServiceError>;
     /**
      * Only when the unit serves this base dir: the unit name is per user, so
      * another home's service is left alone, which resolves `skipped`. From
@@ -1316,11 +1321,9 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     return problems;
   });
 
-  const install = Effect.fn("cloud.boot_service.install")(function* (options?: {
-    readonly allowDowngrade?: boolean;
-    readonly start?: boolean;
-    readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
-  }) {
+  const install = Effect.fn("cloud.boot_service.install")(function* (
+    options?: BootServiceInstallOptions,
+  ) {
     let manager = yield* requireManager;
     if (manager.kind === "systemd" && systemdUnsafeValue(plan)) {
       return yield* new BootServiceBaseDirUnsupportedError({ baseDir: input.baseDir });
@@ -1538,9 +1541,12 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       Effect.mapError((cause) =>
         cause._tag === "PlatformError" ? new BootServiceInstallError({ cause }) : cause,
       ),
-      Effect.tapError(() =>
+      Effect.onError(() =>
         installed && start && !handOff
-          ? runSteps(manager.restart).pipe(Effect.ignore)
+          ? (options?.beforeRecovery ?? Effect.void).pipe(
+              Effect.andThen(runSteps(manager.restart)),
+              Effect.ignore,
+            )
           : Effect.void,
       ),
     );

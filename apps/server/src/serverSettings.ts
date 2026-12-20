@@ -633,6 +633,23 @@ const decodePersistedServerSettingsMetadataJsonExit = Schema.decodeUnknownExit(
   PersistedServerSettingsMetadataJson,
 );
 
+const recoverRelaySetting = (raw: string) => {
+  const metadata = decodePersistedServerSettingsMetadataJsonExit(raw);
+  return Exit.isSuccess(metadata) && metadata.value.publicRelayEnabled === true;
+};
+
+export const configuredRelayEnabled = (
+  raw: string | undefined,
+  managed: ManagedPolicy.ManagedPolicy["Service"]["settings"],
+) => {
+  if (raw === undefined) return managed.applyLocks(managed.defaults).publicRelayEnabled;
+  const decoded = decodeSettingsFile(raw, managed);
+  const requested = Exit.isSuccess(decoded)
+    ? decoded.value
+    : { ...managed.defaults, publicRelayEnabled: recoverRelaySetting(raw) };
+  return managed.applyLocks(requested).publicRelayEnabled;
+};
+
 type DriverAllowed = (driver: ProviderDriverKind) => boolean;
 const anyDriver: DriverAllowed = () => true;
 
@@ -934,7 +951,6 @@ const make = Effect.gen(function* () {
       const raw = yield* readRawConfig;
       const decoded = decodeSettingsFile(raw, managed);
       if (decoded._tag === "Failure") {
-        const metadata = decodePersistedServerSettingsMetadataJsonExit(raw);
         settings = {
           ...settings,
           continueThreadsAfterServerUpdate: false,
@@ -947,8 +963,7 @@ const make = Effect.gen(function* () {
           sidebarAutoMarkDoneAfterDays: null,
           sidebarAutoMarkDoneOnMerge: false,
           promptSuggestionsEnabled: false,
-          publicRelayEnabled:
-            metadata._tag === "Success" && metadata.value.publicRelayEnabled === true,
+          publicRelayEnabled: recoverRelaySetting(raw),
         };
         parseFailure = Option.some(Cause.squash(decoded.cause));
         yield* Effect.logWarning("failed to parse settings.json, using defaults", {

@@ -79,7 +79,7 @@ export const readSettingsObject = Effect.fnUntraced(function* (settingsPath: str
   const exists = yield* fs
     .exists(settingsPath)
     .pipe(Effect.mapError((cause) => new SettingsFileUnreadableError({ settingsPath, cause })));
-  if (!exists) return { raw: "", settings: {} as Record<string, unknown> };
+  if (!exists) return { raw: undefined, settings: {} as Record<string, unknown> };
 
   const raw = yield* fs
     .readFileString(settingsPath)

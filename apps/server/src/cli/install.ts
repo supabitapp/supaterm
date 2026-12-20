@@ -230,20 +230,27 @@ const reportInstalled = Effect.fn("cli.install.report")(function* (
       `Another supaterm at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
     );
   }
-  if (installed.onPath) return yield* Console.log("Run `supaterm` to get started.");
+  if (installed.onPath)
+    return yield* Console.log("Run `supaterm` to get started or `supaterm up` for remote access.");
   if (installed.pathCommand === undefined) {
-    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`supaterm\`.`);
+    return yield* Console.log(
+      `Add ${installed.binDir} to your PATH, then run \`supaterm\` or \`supaterm up\` for remote access.`,
+    );
   }
   if ((yield* HostProcess.Platform) === "win32") {
     yield* Console.log(
       `${installed.binDir} is not on your PATH yet. In this PowerShell window, run:`,
     );
     yield* Console.log(`  ${installed.pathCommand}`);
-    return yield* Console.log("Then run `supaterm`. For new windows, add the folder to your PATH.");
+    return yield* Console.log(
+      "Then run `supaterm` or `supaterm up` for remote access. For new windows, add the folder to your PATH.",
+    );
   }
   yield* Console.log(`${installed.binDir} is not on your PATH yet. Add it with:`);
   yield* Console.log(`  ${installed.pathCommand}`);
-  yield* Console.log("Then open a new terminal and run `supaterm`.");
+  yield* Console.log(
+    "Then open a new terminal and run `supaterm` or `supaterm up` for remote access.",
+  );
 });
 
 export const installCommand = Command.make("install").pipe(
@@ -264,6 +271,7 @@ const SKIPPED_ARGUMENTS = new Set([
   // Scripts and machine-readable output; a prompt would stall them or corrupt their output.
   "--json",
   "--token-only",
+  "--no-input",
   "--yes",
   "-y",
 ]);

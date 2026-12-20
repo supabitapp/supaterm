@@ -1,8 +1,16 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The private-network gate guards the node:http server.
+import type * as NodeHttp from "node:http";
+import * as NodeNet from "node:net";
+import type { ServerDirectEndpoint } from "@supaterm/contracts";
+import { tunnelTransportOfSocket } from "./relay/tunnelPeer.ts";
+import * as Clock from "effect/Clock";
 import * as NodeOS from "node:os";
 
 import {
   formatHostForUrl,
   isBenchmarkingAddressHost,
+  isPrivateNetworkHost,
+  isSharedAddressSpaceHost,
   isWildcardHost,
 } from "@supaterm/shared/hostClassification";
 import { QrCode } from "@supaterm/shared/qrCode";
@@ -41,6 +49,49 @@ export const isLoopbackHost = (host: string | undefined): boolean => {
   );
 };
 
+export const isPrivateNetworkAddress = (address: string): boolean =>
+  NodeNet.isIPv4(address) && !address.startsWith("169.254.") && isPrivateNetworkHost(address);
+
+export const acceptsPrivateNetworkConnection = (socket: {
+  readonly localAddress?: string | undefined;
+  readonly remoteAddress?: string | undefined;
+}): boolean =>
+  [socket.localAddress, socket.remoteAddress].every(
+    (address) => address !== undefined && isPrivateNetworkAddress(address.replace(/^::ffff:/i, "")),
+  );
+
+const CLOSED_CONNECTION_LOG_INTERVAL_NANOS = 60_000_000_000n;
+
+export const closeNonPrivateNetworkConnections = Effect.fnUntraced(function* (
+  server: NodeHttp.Server,
+) {
+  const runSync = Effect.runSyncWith(yield* Effect.context<never>());
+  let nextLogAt: bigint | undefined;
+  let closedSinceLastLog = 0;
+  server.on("connection", (socket) => {
+    if (tunnelTransportOfSocket(socket) !== undefined || acceptsPrivateNetworkConnection(socket))
+      return;
+
+    const addresses = { localAddress: socket.localAddress, remoteAddress: socket.remoteAddress };
+    socket.destroy();
+    runSync(
+      Effect.gen(function* () {
+        const now = yield* Clock.monotonicTimeNanos;
+        if (nextLogAt !== undefined && now < nextLogAt) {
+          closedSinceLastLog += 1;
+          return;
+        }
+        nextLogAt = now + CLOSED_CONNECTION_LOG_INTERVAL_NANOS;
+        yield* Effect.logWarning("closed a connection outside the private network", {
+          ...addresses,
+          ...(closedSinceLastLog > 0 ? { closedSinceLastLog } : {}),
+        });
+        closedSinceLastLog = 0;
+      }),
+    );
+  });
+});
+
 export const loopbackUrlHostForAddress = (address: NetAddress.InetAddress): string =>
   NetAddress.isUnspecified(address.address)
     ? "127.0.0.1"
@@ -62,44 +113,33 @@ const loopbackAddressFor = (host: string | undefined): string =>
 export const resolveLocalOrigin = (host: string | undefined, port: number): string =>
   `http://${formatHostForUrl(host && !isWildcardHost(host) ? normalizeHost(host) : loopbackAddressFor(host))}:${port}`;
 
-const resolveHeadlessConnectionHost = (
-  host: string | undefined,
-  interfaces: NetworkInterfacesMap = NodeOS.networkInterfaces(),
-): string => {
-  if (!host) {
-    return loopbackAddressFor(host);
-  }
-
-  if (!isWildcardHost(host)) {
-    return normalizeHost(host);
-  }
-
-  const interfaceEntries = Object.values(interfaces).flatMap((entries) => entries ?? []);
-  const eligibleIpv4Entries = interfaceEntries.filter(
-    (entry) => !entry.internal && isIpv4Family(entry.family),
-  );
-  // Proxy TUN adapters use 198.18.0.0/15 for fake-IP routing; use one only when nothing else is
-  // external, since falling back to loopback would point the scanning device at itself.
-  const externalIpv4 =
-    eligibleIpv4Entries.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
-    eligibleIpv4Entries[0];
-  if (externalIpv4) {
-    return externalIpv4.address;
-  }
-
-  const externalIpv6 = interfaceEntries.find(
-    (entry) => !entry.internal && isIpv6Family(entry.family),
-  );
-  return externalIpv6 ? normalizeHost(externalIpv6.address) : loopbackAddressFor(host);
-};
-
 export const resolveHeadlessConnectionString = (
   host: string | undefined,
   port: number,
-  interfaces: NetworkInterfacesMap = NodeOS.networkInterfaces(),
+  options: {
+    readonly interfaces?: NetworkInterfacesMap;
+    readonly privateEndpoints?: ReadonlyArray<ServerDirectEndpoint> | undefined;
+  },
 ): string => {
-  const connectionHost = resolveHeadlessConnectionHost(host, interfaces);
-  return `http://${formatHostForUrl(connectionHost)}:${port}`;
+  if (!host || !isWildcardHost(host)) return resolveLocalOrigin(host, port);
+  if (options.privateEndpoints !== undefined) {
+    const addresses = options.privateEndpoints.flatMap(({ httpBaseUrl }) =>
+      httpBaseUrl.startsWith("http://") ? [new URL(httpBaseUrl).hostname] : [],
+    );
+    const routable = addresses.filter((value) => !isBenchmarkingAddressHost(value));
+    const address =
+      routable.find((value) => !isSharedAddressSpaceHost(value)) ?? routable[0] ?? addresses[0];
+    return resolveLocalOrigin(address ?? host, port);
+  }
+  const entries = Object.values(options.interfaces ?? NodeOS.networkInterfaces()).flatMap(
+    (entry) => entry ?? [],
+  );
+  const ipv4 = entries.filter((entry) => !entry.internal && isIpv4Family(entry.family));
+  const external =
+    ipv4.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
+    ipv4[0] ??
+    entries.find((entry) => !entry.internal && isIpv6Family(entry.family));
+  return resolveLocalOrigin(external?.address ?? host, port);
 };
 
 const resolveListeningPort = (address: unknown, fallbackPort: number): number => {
@@ -143,7 +183,8 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
     `Token: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
     `App link: ${buildPairingAppLink(accessInfo.pairingUrl)}`,
-    ...(isLoopbackHost(new URL(accessInfo.connectionString).hostname)
+    ...(accessInfo.connectionString.startsWith("https://") ||
+    isLoopbackHost(new URL(accessInfo.connectionString).hostname)
       ? []
       : [
           "",
@@ -155,20 +196,46 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
     "",
   ].join("\n");
 
-const resolveServeConnectionString = Effect.gen(function* () {
-  const serverConfig = yield* ServerConfig.ServerConfig;
+const resolveServeConnectionString = Effect.fn("resolveServeConnectionString")(function* (
+  endpoints?: ReadonlyArray<ServerDirectEndpoint>,
+) {
+  const config = yield* ServerConfig.ServerConfig;
   const httpServer = yield* HttpServer.HttpServer;
+  const privateEndpoints = config.privateNetworkOnly
+    ? (endpoints ?? (yield* (yield* DirectEndpoints.DirectEndpoints).resolveAvailable()))
+    : undefined;
   return resolveHeadlessConnectionString(
-    serverConfig.host,
-    resolveListeningPort(httpServer.address, serverConfig.port),
+    config.host,
+    resolveListeningPort(httpServer.address, config.port),
+    { privateEndpoints },
   );
 });
 
-const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(function* () {
+const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(function* (
+  tailscalePublished: boolean,
+) {
   const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
   const environment = yield* ServerEnvironment.ServerEnvironmentIdentity;
-  const endpoints = yield* DirectEndpoints.DirectEndpoints;
-  const connectionString = yield* resolveServeConnectionString;
+  const discovery = yield* DirectEndpoints.DirectEndpoints;
+  const serveEnabled = (yield* ServerConfig.ServerConfig).tailscaleServeEnabled;
+  let endpoints = yield* discovery.resolve();
+  let servedOrigin: string | undefined;
+  if (serveEnabled && tailscalePublished) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) {
+        yield* Effect.sleep("1 second");
+        endpoints = yield* discovery.resolve();
+      }
+      const served = endpoints.find(
+        (endpoint) => endpoint.kind === "tailnet" && endpoint.httpBaseUrl.startsWith("https://"),
+      );
+      if (served) {
+        servedOrigin = new URL(served.httpBaseUrl).origin;
+        break;
+      }
+    }
+  }
+  const connectionString = servedOrigin ?? (yield* resolveServeConnectionString(endpoints));
   const issued = yield* serverAuth.issueStartupPairingCredential();
 
   return {
@@ -176,7 +243,7 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
     token: issued.credential,
     pairingUrl: buildPairingUrl(connectionString, issued.credential, {
       environmentId: yield* environment.getEnvironmentId,
-      routes: (yield* endpoints.resolve()).map((endpoint) => endpoint.httpBaseUrl),
+      routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
     }),
   } satisfies HeadlessServeAccessInfo;
 });
@@ -187,9 +254,12 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
  */
 export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (options: {
   readonly serviceManaged: boolean;
+  readonly tailscalePublished?: boolean;
 }) {
   if (!options.serviceManaged) {
-    return formatHeadlessServeOutput(yield* issueHeadlessServeAccessInfo());
+    return formatHeadlessServeOutput(
+      yield* issueHeadlessServeAccessInfo(options.tailscalePublished ?? false),
+    );
   }
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const pairCommand =
@@ -198,7 +268,7 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
       : `supaterm pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
     "Supaterm server is ready.",
-    `Connection string: ${yield* resolveServeConnectionString}`,
+    `Connection string: ${yield* resolveServeConnectionString()}`,
     `Run \`${pairCommand}\` on this machine to connect a device.`,
     "",
   ].join("\n");

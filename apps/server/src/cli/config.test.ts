@@ -474,6 +474,35 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     tailscaleServePort: Option.none<number>(),
   });
 
+  it.effect("only opens private network access when requested without a host override", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const resolve = (env: Record<string, string>, lan?: boolean) =>
+        resolveServerConfig(
+          { ...minimalWebFlags(baseDir), lan: Option.fromUndefinedOr(lan) },
+          Option.none(),
+        ).pipe(
+          Effect.provide(
+            Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
+          ),
+          Effect.map(({ host, privateNetworkOnly }) => ({ host, privateNetworkOnly })),
+        );
+      expect(yield* resolve({})).toEqual({ host: undefined, privateNetworkOnly: undefined });
+      expect(yield* resolve({ SUPATERM_LAN: "true" })).toEqual({
+        host: "0.0.0.0",
+        privateNetworkOnly: true,
+      });
+      expect(yield* resolve({ SUPATERM_LAN: "true" }, false)).toEqual({
+        host: undefined,
+        privateNetworkOnly: undefined,
+      });
+      expect(yield* resolve({ SUPATERM_HOST: "127.0.0.1" }, true)).toEqual({
+        host: "127.0.0.1",
+        privateNetworkOnly: undefined,
+      });
+    }),
+  );
+
   it.effect("binds, selects a port for and announces 127.0.0.1 when the host is localhost", () =>
     Effect.gen(function* () {
       const baseDir = yield* FileSystem.FileSystem.pipe(

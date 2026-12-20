@@ -71,6 +71,12 @@ export const sharedServerCommandFlags = {
   mode: modeFlag,
   port: portFlag,
   host: hostFlag,
+  lan: Flag.Boolean("lan").pipe(
+    Flag.withDescription(
+      "Accept private LAN and tailnet connections over HTTP. Use --no-lan to disable. An explicit host takes precedence.",
+    ),
+    Flag.optional,
+  ),
   baseDir: baseDirFlag,
   cwd: Argument.String("cwd").pipe(
     Argument.withDescription(

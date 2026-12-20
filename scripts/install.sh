@@ -385,12 +385,12 @@ if [ -n "$first_supaterm" ]; then
   printf "  Another supaterm at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_supaterm" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %ssupaterm%s to get started.\n\n' "$bold" "$reset" ;;
+    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %ssupaterm%s to get started. Run supaterm up for remote access.\n\n' "$bold" "$reset" ;;
     *)
       if [ -n "$path_command" ]; then
-        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %ssupaterm%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
+        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %ssupaterm%s. Run supaterm up for remote access.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
       else
-        printf '  Add %s to your PATH, then run %ssupaterm%s.\n\n' "$bin_dir" "$bold" "$reset"
+        printf '  Add %s to your PATH, then run %ssupaterm%s. Run supaterm up for remote access.\n\n' "$bin_dir" "$bold" "$reset"
       fi
       ;;
   esac

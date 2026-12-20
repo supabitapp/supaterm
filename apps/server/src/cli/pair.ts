@@ -19,7 +19,6 @@ import {
   resolveRemotePairingTarget,
 } from "@supaterm/shared/remote";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as NodeOS from "node:os";
 import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
@@ -47,7 +46,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { resolveBoundEndpoints } from "../environment/DirectEndpoints.ts";
+import { discoverBoundEndpoints } from "../environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "../os-jank.ts";
 import {
   type PersistedServerRuntimeState,
@@ -66,7 +65,7 @@ import {
   requireMatchingServerVersion,
   resolveCliWorktreeHome,
 } from "./config.ts";
-import { resolveHostCliCommand } from "./invocation.ts";
+import { resolveHostCliCommand, resolveHostCliHint } from "./invocation.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/supaterm/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -172,9 +171,6 @@ export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupied
     return `HTTPS port ${String(this.servePort)} on the tailnet already serves something that is not a Supaterm server. Pass --tailscale-serve-port to publish this one on another port.`;
   }
 }
-
-const resolveDirectPairingBaseUrl = (state: PersistedServerRuntimeState): string =>
-  state.devUrl ?? resolveHeadlessConnectionString(state.host, state.port);
 
 export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotProxiableError>()(
   "DevServerNotProxiableError",
@@ -675,7 +671,7 @@ export const pairCommand = Command.make("pair", {
       const notes: Array<string> = [];
       let relayUrl = target.descriptor.relayUrl;
       let irohRelayUrls: IrohRelayUrls | undefined;
-      let pairingBaseUrl: string;
+      let pairingBaseUrl: string | undefined;
       if (useRelay) {
         const mode = flags.words ? "words" : Option.isSome(flags.ttl) ? "link" : "shared";
         const prepared = yield* prepareRelayInvitation(target, config, mode, {
@@ -716,12 +712,28 @@ export const pairCommand = Command.make("pair", {
         });
         pairingBaseUrl = resolved.baseUrl;
         notes.push(...resolved.notes);
-      } else {
-        pairingBaseUrl = resolveDirectPairingBaseUrl(target.state);
+      }
+      const interfaces = (yield* HostProcess.NetworkInterfaces)();
+      const endpoints = yield* discoverBoundEndpoints({
+        platform: yield* HostProcess.Platform,
+        host: target.state.host,
+        port: target.state.port,
+        privateNetworkOnly: target.state.privateNetworkOnly,
+        interfaces,
+      });
+      if (pairingBaseUrl === undefined) {
+        pairingBaseUrl =
+          target.state.devUrl ??
+          resolveHeadlessConnectionString(target.state.host, target.state.port, {
+            interfaces,
+            privateEndpoints: target.state.privateNetworkOnly ? endpoints : undefined,
+          });
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
-            "This URL is only reachable from this machine. Re-run with --tailscale, or restart the server with a reachable --host.",
+            `This URL is only reachable from this machine. Re-run with --tailscale, or use \`${yield* resolveHostCliHint("up", Option.some(target.baseDir), ["--lan"])}\` to set up a background service on a trusted network.`,
           );
+        } else if (target.state.privateNetworkOnly && !target.state.devUrl) {
+          notes.push("This link uses plain HTTP. Use it only on a trusted private network.");
         }
         if (target.variant === "dev" && target.state.devUrl === undefined) {
           notes.push(
@@ -740,12 +752,7 @@ export const pairCommand = Command.make("pair", {
         environmentId: target.descriptor.environmentId,
         relayUrl,
         irohRelayUrls,
-        routes: resolveBoundEndpoints({
-          platform: yield* HostProcess.Platform,
-          host: target.state.host,
-          port: target.state.port,
-          interfaces: NodeOS.networkInterfaces(),
-        }).map((endpoint) => endpoint.httpBaseUrl),
+        routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
       });
 
       yield* Console.log(

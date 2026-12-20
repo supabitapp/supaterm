@@ -531,6 +531,7 @@ it.effect("parks automatic pull until activation without delaying command readin
           awaitAuxiliaryParked: Effect.void,
           awaitPairingEndpoints: Deferred.succeed(pairingEndpointsWaiting, undefined).pipe(
             Effect.andThen(Deferred.await(pairingEndpointsReady)),
+            Effect.as(false),
           ),
         }).pipe(Layer.provide(dependencies)),
       ),
