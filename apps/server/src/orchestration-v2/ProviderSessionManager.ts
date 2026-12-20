@@ -16,6 +16,7 @@ import {
   ProviderInstanceId,
   ProviderSessionId,
   type RunId,
+  type ServerSettings as ServerSettingsValue,
   ThreadId,
   type OrchestrationV2TurnItem,
   type ProviderThreadId,
@@ -539,7 +540,7 @@ export const layerWithOptions = (
             missing: expanded.missing,
           });
         }
-        return agentTools(expanded.servers, tools.disabledSkills);
+        return agentTools(expanded.servers, tools.disabledSkills, tools.disabledAgentMcpServers);
       });
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
@@ -578,8 +579,10 @@ export const layerWithOptions = (
               device: false,
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
             };
+          let settingsRead: ServerSettingsValue | undefined;
           return yield* Effect.gen(function* () {
             const settings = yield* serverSettings.value.getSettings;
+            settingsRead = settings;
             const thread = yield* projectionStore.getThread(threadId);
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
@@ -643,7 +646,7 @@ export const layerWithOptions = (
                 return {
                   browser: false,
                   device: false,
-                  tools: agentTools([], [...lastKnown, ...threadOff]),
+                  tools: agentTools([], [...lastKnown, ...threadOff], serversOff),
                 };
               }),
             ),

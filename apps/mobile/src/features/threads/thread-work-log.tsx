@@ -47,6 +47,7 @@ import {
   type EnvironmentId,
   type RunId,
   type ScopedThreadRef,
+  type ServerSettings,
   type ThreadId,
   type TurnItemId,
   MessageId,
@@ -1064,8 +1065,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           server: notice.mcpSignIn.server,
         }
       : null;
-  // Signed in, the notice is an ordinary row again.
-  const opensMcpSignIn = mcpSignInTarget !== null && !mcpSignedIn;
+  // Signed in or turned off, the notice is an ordinary row again.
+  const opensMcpSignIn = mcpSignInTarget !== null && !mcpSignedIn && !mcpTurnedOff;
   // A sign-in notice opens its sheet instead; a nested button would be out of VoiceOver's reach.
   const canExpand = row.canExpand && notifiedSubagentThreadId === undefined && !opensMcpSignIn;
   const workEntry =
@@ -1141,7 +1142,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             ? gt`${{ preview: accessiblePreview }}, tool call failed`
             : mcpSignInTarget !== null && mcpSignedIn
               ? gt`${{ preview: accessiblePreview }}, signed in`
-              : accessiblePreview
+              : mcpSignInTarget !== null && mcpTurnedOff
+                ? gt`${{ preview: accessiblePreview }}, turned off`
+                : accessiblePreview
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined
@@ -1267,10 +1270,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             <Text
               className={cn(
                 "pr-1 font-supaterm-medium text-sm",
-                mcpSignedIn ? "text-adaptive-emerald-600-400" : "text-primary",
+                mcpSignedIn
+                  ? "text-adaptive-emerald-600-400"
+                  : mcpTurnedOff
+                    ? "text-foreground-muted"
+                    : "text-primary",
               )}
             >
-              {mcpSignedIn ? <T>Signed in</T> : <T>Sign in</T>}
+              {mcpSignedIn ? <T>Signed in</T> : mcpTurnedOff ? <T>Turned off</T> : <T>Sign in</T>}
             </Text>
           ) : null}
           {failed && (toolIcon !== undefined || icon === "supaterm") ? (

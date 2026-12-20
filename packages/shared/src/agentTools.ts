@@ -14,6 +14,33 @@ export function isSkillDisabled(disabledSkills: ReadonlyArray<string>, name: str
   return disabledSkills.some((entry) => entry.toLowerCase() === lowered);
 }
 
+/** Whether Supaterm itself gives agents a server named `name`, on the environment or in any project. */
+export function isSupatermMcpServer(
+  settings: Pick<ServerSettings, "mcpServers" | "projectSettingsOverrides">,
+  name: string,
+): boolean {
+  return (
+    Object.hasOwn(settings.mcpServers, name) ||
+    Object.values(settings.projectSettingsOverrides).some(
+      (project) => project?.mcpServers?.[name]?.transport !== undefined,
+    )
+  );
+}
+
+/**
+ * Whether Supaterm's agent sessions skip the agent's own server `name`. A server Supaterm gives agents has its
+ * own switch in `mcpServers`, so the list never reaches it.
+ */
+export function isAgentMcpServerOff(
+  settings: Pick<
+    ServerSettings,
+    "disabledAgentMcpServers" | "mcpServers" | "projectSettingsOverrides"
+  >,
+  name: string,
+): boolean {
+  return settings.disabledAgentMcpServers.includes(name) && !isSupatermMcpServer(settings, name);
+}
+
 function switchesEqual(
   left: Readonly<Record<string, boolean>> | undefined,
   right: Readonly<Record<string, boolean>> | undefined,

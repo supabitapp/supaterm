@@ -124,6 +124,10 @@ export function McpSignInAction({
         <span className="shrink-0 text-sm text-success-foreground">
           <T>Signed in</T>
         </span>
+      ) : turnedOff ? (
+        <span className="shrink-0 text-sm text-muted-foreground">
+          <T context="an MCP server agents no longer load">Turned off</T>
+        </span>
       ) : (
         <>
           <InlineButton
