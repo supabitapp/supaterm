@@ -57,10 +57,8 @@ it("keeps every zoom control inside a narrow pane", async () => {
 });
 
 it("cancels the pending image request when the preview closes", async () => {
-  await using request = await pauseMediaRequest("/pending-preview.png");
-  const preview = () => (
-    <PreviewImageContent src="/pending-preview.png" name="pending-preview.png" />
-  );
+  await using request = await pauseMediaRequest("pending-preview.png");
+  const preview = () => <PreviewImageContent src={request.src} name="pending-preview.png" />;
   // A render discarded before commit must not keep the same request alive.
   const Pending = lazy(() => Promise.withResolvers<never>().promise);
   await using screen = await render(

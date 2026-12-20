@@ -348,8 +348,8 @@ describe("large text preview recovery", () => {
 });
 
 it("cancels a sent video's pending download when its preview closes", async () => {
-  await using request = await pauseMediaRequest("/pending-attachment.mp4");
-  refresh.mockReset().mockResolvedValue("/pending-attachment.mp4");
+  await using request = await pauseMediaRequest("pending-attachment.mp4");
+  refresh.mockReset().mockResolvedValue(request.src);
   await using screen = await render(
     <AttachmentFilePreview
       name="clip.mp4"
