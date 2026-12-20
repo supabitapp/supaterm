@@ -45,7 +45,10 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { QuestionAutoDismissToggle } from "./QuestionAutoDismissTimer";
+import {
+  QuestionAutoDismissCountdown,
+  QuestionAutoDismissToggle,
+} from "./QuestionAutoDismissTimer";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -430,7 +433,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       className="flex-row items-center justify-center gap-2"
     >
       <QuestionAutoDismissToggle
-        deadline={autoDismissAt}
+        deadline={props.collapsed ? autoDismissAt : null}
         accessibilityLabel={gt`${plural({ count: questionCount }, { one: part`Expand user input, ${{ count: questionCount }} question`, other: part`Expand user input, ${{ count: questionCount }} questions` })}`}
         onPress={props.onToggleCollapsed}
         className="min-h-[44px] shrink flex-row items-center gap-2 active:opacity-70"
@@ -499,32 +502,23 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           style={{ flexShrink: 1 }}
         >
           <View className="-mb-2 flex-row items-center gap-2">
-            <QuestionAutoDismissToggle
-              deadline={autoDismissAt}
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel={describeQuestion(questionIndex)}
               accessibilityHint={gt`Collapses user input`}
               onPress={props.onToggleCollapsed}
               className="min-h-[44px] flex-1 flex-row items-center gap-2 px-1 active:opacity-70"
             >
-              {(timer) => (
-                <>
-                  <SymbolView
-                    name="chevron.down"
-                    size={14}
-                    tintColorClassName="accent-icon-muted"
-                  />
-                  <Text
-                    textRole="label"
-                    numberOfLines={1}
-                    className="shrink font-supaterm-medium text-foreground-secondary"
-                    style={proseDirectionStyle(header ?? "", setDirection)}
-                  >
-                    {header && header !== question?.question.trim() ? header : questionCountLabel}
-                  </Text>
-                  {timer}
-                </>
-              )}
-            </QuestionAutoDismissToggle>
+              <SymbolView name="chevron.down" size={14} tintColorClassName="accent-icon-muted" />
+              <Text
+                textRole="label"
+                numberOfLines={1}
+                className="shrink font-supaterm-medium text-foreground-secondary"
+                style={proseDirectionStyle(header ?? "", setDirection)}
+              >
+                {header && header !== question?.question.trim() ? header : questionCountLabel}
+              </Text>
+            </Pressable>
             {showOptionsButton ? (
               <Pressable
                 accessibilityRole="button"
@@ -684,7 +678,11 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       </QuestionPage>
       <View className="flex-row items-center gap-2">
         {props.collapsed ? null : stopButton}
-        <View className="flex-1" />
+        {autoDismissAt && !props.collapsed ? (
+          <QuestionAutoDismissCountdown deadline={autoDismissAt} />
+        ) : (
+          <View className="flex-1" />
+        )}
         {props.pendingUserInput.dismissible ? (
           <Button
             label={gt`Skip`}
