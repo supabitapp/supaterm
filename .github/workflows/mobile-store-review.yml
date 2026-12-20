@@ -40,9 +40,12 @@ on:
         required: true
         type: string
       ios_build_number:
-        description: Exact iOS build number (required for manual release)
+        description: Exact target iOS build number (required for manual release or draft replacement)
         type: string
         required: false
+      replace_withdrawn_ios:
+        description: Optional withdrawn iOS version and build to replace, e.g. 26.12.1 (68)
+        type: string
       manual_release:
         description: Keep the approved iOS version pending developer release
         type: boolean
@@ -64,6 +67,7 @@ permissions:
 env:
   IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
   IOS_MANUAL_RELEASE: ${{ inputs.manual_release || vars.IOS_RELEASE_MODE == 'manual' }}
+  REPLACE_WITHDRAWN_IOS: ${{ inputs.replace_withdrawn_ios }}
 
 jobs:
   prepare:
@@ -94,8 +98,12 @@ jobs:
           IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         with:
           script: |
+            const withdrawn = process.env.REPLACE_WITHDRAWN_IOS;
+            if (withdrawn && (process.env.MOBILE_PLATFORM !== 'ios' || !/^\d+\.\d+\.\d+ \(\d+(\.\d+){0,2}\)$/.test(withdrawn))) {
+              throw new Error('For iOS only, enter the withdrawn version and build as 26.12.1 (68).');
+            }
             if (process.env.MOBILE_PLATFORM === 'ios' &&
-                (process.env.IOS_MANUAL_RELEASE === 'true' || process.env.IOS_BUILD_NUMBER) &&
+                (process.env.IOS_MANUAL_RELEASE === 'true' || process.env.IOS_BUILD_NUMBER || withdrawn) &&
                 !/^\d+(\.\d+){0,2}$/.test(process.env.IOS_BUILD_NUMBER)) {
               throw new Error('Enter the exact iOS build number from Mobile Production.');
             }
