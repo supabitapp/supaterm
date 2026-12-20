@@ -271,6 +271,8 @@ speed.addEventListener("change", () => {
   for (const loop of loops) loop.playbackRate = Number(speed.value);
 });
 document.addEventListener("visibilitychange", () => setPlaying(playing));
-reduced.addEventListener("change", () => setPlaying(false));
+reduced.addEventListener("change", () => {
+  if (reduced.matches) setPlaying(false);
+});
 
 reset();
