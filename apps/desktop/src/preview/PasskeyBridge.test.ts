@@ -54,10 +54,14 @@ const install = (respond: (channel: string) => unknown) => {
   vi.stubGlobal("AuthenticatorAttestationResponse", FakeAttestationResponse);
   vi.stubGlobal("AuthenticatorAssertionResponse", FakeAssertionResponse);
 
-  const invoke = vi.fn(async (channel: string, _publicKey: unknown) => respond(channel));
-  installPasskeyBridge(invoke);
+  const invoke = vi.fn(async (channel: string, _publicKey: unknown, _id: number) =>
+    respond(channel),
+  );
+  const cancel = vi.fn();
+  installPasskeyBridge(invoke, cancel);
   return {
     invoke,
+    cancel,
     nativeCreate,
     nativeGet,
     credentials: new FakeCredentialsContainer() as unknown as CredentialsContainer,
@@ -96,6 +100,7 @@ describe("installPasskeyBridge", () => {
         allowCredentials: [{ type: "public-key", id: new Uint8Array([1, 2, 3]) }],
         extensions: {},
       },
+      1,
     ]);
     const response = credential.response as AuthenticatorAssertionResponse;
     assert.instanceOf(credential, FakePublicKeyCredential);
@@ -122,8 +127,20 @@ describe("installPasskeyBridge", () => {
     });
   });
 
+  it("leaves autofill and silent calls with the browser", async () => {
+    const { credentials, invoke, nativeCreate, nativeGet } = install(() => {});
+    const publicKey = { challenge: new Uint8Array([1]) };
+    for (const mediation of ["conditional", "silent"] as const) {
+      await credentials.get({ publicKey, mediation });
+    }
+    await credentials.create();
+    assert.equal(nativeGet.mock.calls.length, 2);
+    assert.equal(nativeCreate.mock.calls.length, 1);
+    assert.equal(invoke.mock.calls.length, 0);
+  });
+
   it("rejects as soon as the page aborts, without waiting on the system sheet", async () => {
-    const { credentials } = install(() => new Promise(() => {}));
+    const { credentials, cancel } = install(() => new Promise(() => {}));
     const controller = new AbortController();
 
     const pending = credentials
@@ -132,6 +149,7 @@ describe("installPasskeyBridge", () => {
     controller.abort();
 
     const error = await pending;
+    assert.deepEqual(cancel.mock.calls, [[1]]);
     assert.instanceOf(error, DOMException);
     assert.strictEqual((error as DOMException).name, "AbortError");
   });

@@ -1,5 +1,12 @@
 // oxlint-disable effecttsgo/global-timers -- Ceremonies settle inside IPC handlers, outside an Effect runtime.
-import type { IpcMainInvokeEvent, Session, WebContents, WebFrameMain } from "electron";
+import * as NodeNet from "node:net";
+import type {
+  IpcMainEvent,
+  IpcMainInvokeEvent,
+  Session,
+  WebContents,
+  WebFrameMain,
+} from "electron";
 import { app, BrowserWindow, dialog, webContents as electronWebContents } from "electron";
 import { msg } from "gt-i18n";
 import * as Context from "effect/Context";
@@ -10,7 +17,11 @@ import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { m } from "../i18n/messages.ts";
-import { PASSKEY_CREATE_CHANNEL, PASSKEY_GET_CHANNEL } from "./GuestProtocol.ts";
+import {
+  PASSKEY_CANCEL_CHANNEL,
+  PASSKEY_CREATE_CHANNEL,
+  PASSKEY_GET_CHANNEL,
+} from "./GuestProtocol.ts";
 import type { PasskeyBackend, PasskeyCeremonyContext } from "./PasskeyBackend.ts";
 import { macPasskeyBackend } from "./PasskeyBackendMac.ts";
 import type { PasskeyCeremonyResult } from "./PasskeyBridge.ts";
@@ -90,22 +101,11 @@ const ceremonyDeadline = (timeout: unknown) =>
     ? Math.min(timeout, NATIVE_MAX_TIMEOUT_MS)
     : NATIVE_DEFAULT_TIMEOUT_MS) + 5_000;
 
-const withDeadline = (ceremony: Promise<PasskeyCeremonyResult>, milliseconds: number) => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<PasskeyCeremonyResult>((resolve) => {
-    timer = setTimeout(() => resolve(notAllowed), milliseconds);
-  });
-  return Promise.race([ceremony, deadline]).finally(() => clearTimeout(timer));
-};
-
 const isTrustworthyOrigin = (origin: string) => {
   if (!URL.canParse(origin)) return false;
   const { protocol, hostname } = new URL(origin);
-  return (
-    protocol === "https:" ||
-    (protocol === "http:" &&
-      (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"))
-  );
+  if (NodeNet.isIPv4(hostname) || hostname.startsWith("[")) return false;
+  return protocol === "https:" || (protocol === "http:" && hostname === "localhost");
 };
 
 const backendFor = (platform: NodeJS.Platform): PasskeyBackend | undefined =>
@@ -151,16 +151,35 @@ export const make = Effect.gen(function* () {
     },
     attachGuest: (guest) => {
       if (backend === undefined) return () => {};
-      let ceremonyPending = false;
+      let pending: { id: number; controller: AbortController } | undefined;
+      const abort = () => {
+        pending?.controller.abort();
+        pending = undefined;
+      };
+      const onCancel = (event: IpcMainEvent, id: unknown) => {
+        if (event.senderFrame === guest.mainFrame && pending?.id === id) abort();
+      };
+      const onNavigate = (
+        event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
+      ) => {
+        if (event.isMainFrame && !event.isSameDocument) abort();
+      };
       const serve = async (
         event: IpcMainInvokeEvent,
+        id: number,
         publicKey: { readonly timeout?: unknown } | undefined,
         ceremony: (context: PasskeyCeremonyContext) => Promise<PasskeyCeremonyResult>,
       ): Promise<PasskeyCeremonyResult> => {
         const frame = event.senderFrame;
         if (!frame || frame !== guest.mainFrame) return notAllowed;
         const origin = frame.origin;
-        if (!isTrustworthyOrigin(origin) || ceremonyPending || !guest.isFocused()) {
+        if (
+          !Number.isSafeInteger(id) ||
+          !isTrustworthyOrigin(origin) ||
+          pending ||
+          !guest.isFocused() ||
+          guest.focusedFrame !== frame
+        ) {
           return notAllowed;
         }
         if (typeof publicKey !== "object" || publicKey === null) {
@@ -169,35 +188,55 @@ export const make = Effect.gen(function* () {
         const host = guest.hostWebContents
           ? BrowserWindow.fromWebContents(guest.hostWebContents)
           : null;
-        if (!host || host.isDestroyed()) return notAllowed;
+        if (!host || host.isDestroyed() || !host.isVisible() || !host.isFocused())
+          return notAllowed;
 
-        ceremonyPending = true;
+        const controller = new AbortController();
+        const { signal } = controller;
+        pending = { id, controller };
+        const timer = setTimeout(() => controller.abort(), ceremonyDeadline(publicKey.timeout));
         try {
-          const result = await withDeadline(
-            ceremony({ origin, nativeWindowHandle: host.getNativeWindowHandle() }),
-            ceremonyDeadline(publicKey.timeout),
-          );
+          const cancelled = new Promise<PasskeyCeremonyResult>((resolve) => {
+            signal.addEventListener("abort", () => resolve(notAllowed), { once: true });
+          });
+          const result = await Promise.race([
+            cancelled,
+            ceremony({ origin, signal, nativeWindowHandle: host.getNativeWindowHandle() }),
+          ]);
           const sameDocument =
-            !frame.isDestroyed() && frame === guest.mainFrame && frame.origin === origin;
+            !signal.aborted &&
+            !frame.isDestroyed() &&
+            frame === guest.mainFrame &&
+            frame.origin === origin;
           return sameDocument ? result : notAllowed;
         } catch {
           return notAllowed;
         } finally {
-          ceremonyPending = false;
+          clearTimeout(timer);
+          if (pending?.controller === controller) pending = undefined;
         }
       };
+      const ipc = guest.ipc;
       const detach = () => {
-        guest.ipc.removeHandler(PASSKEY_CREATE_CHANNEL);
-        guest.ipc.removeHandler(PASSKEY_GET_CHANNEL);
+        abort();
+        guest.off("did-start-navigation", onNavigate);
+        guest.off("destroyed", abort);
+        ipc.off(PASSKEY_CANCEL_CHANNEL, onCancel);
+        ipc.removeHandler(PASSKEY_CREATE_CHANNEL);
+        ipc.removeHandler(PASSKEY_GET_CHANNEL);
       };
-      detach();
-      guest.ipc.handle(
+      guest.on("did-start-navigation", onNavigate);
+      guest.once("destroyed", abort);
+      ipc.on(PASSKEY_CANCEL_CHANNEL, onCancel);
+      ipc.handle(
         PASSKEY_CREATE_CHANNEL,
-        (event, publicKey: PublicKeyCredentialCreationOptions) =>
-          serve(event, publicKey, (context) => backend.create(publicKey, context)),
+        (event, publicKey: PublicKeyCredentialCreationOptions, id: number) =>
+          serve(event, id, publicKey, (context) => backend.create(publicKey, context)),
       );
-      guest.ipc.handle(PASSKEY_GET_CHANNEL, (event, publicKey: PublicKeyCredentialRequestOptions) =>
-        serve(event, publicKey, (context) => backend.get(publicKey, context)),
+      ipc.handle(
+        PASSKEY_GET_CHANNEL,
+        (event, publicKey: PublicKeyCredentialRequestOptions, id: number) =>
+          serve(event, id, publicKey, (context) => backend.get(publicKey, context)),
       );
       return detach;
     },

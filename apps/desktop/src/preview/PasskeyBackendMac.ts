@@ -12,6 +12,7 @@ const isPublicSuffix = (domain: string) =>
 const nativeOptions = async (context: PasskeyCeremonyContext) => ({
   webauthn: await import("electron-webauthn"),
   options: {
+    signal: context.signal,
     currentOrigin: context.origin,
     topFrameOrigin: context.origin,
     nativeWindowHandle: context.nativeWindowHandle,
@@ -39,7 +40,12 @@ export const macPasskeyBackend: PasskeyBackend = {
       params.length === 0 ||
       params.some(
         (param: unknown) =>
-          typeof param === "object" && param !== null && "alg" in param && param.alg === ES256,
+          typeof param === "object" &&
+          param !== null &&
+          "type" in param &&
+          param.type === "public-key" &&
+          "alg" in param &&
+          param.alg === ES256,
       );
     if (!allowsEs256) return { success: false, error: "NotSupportedError" };
     const { webauthn, options } = await nativeOptions(context);
@@ -63,14 +69,17 @@ export const macPasskeyBackend: PasskeyBackend = {
   },
   get: async (publicKey, context): Promise<PasskeyCeremonyResult> => {
     const { webauthn, options } = await nativeOptions(context);
+    const credentials = publicKey.allowCredentials ?? [];
+    if (!Array.isArray(credentials)) return { success: false, error: "TypeError" };
+    const allowed = credentials
+      .filter((credential) => credential?.type === "public-key" && isBufferSource(credential.id))
+      .map((credential) => toBase64Url(credential.id));
+    if (credentials.length && !allowed.length) return { success: false, error: "NotAllowedError" };
     const result = await webauthn.getCredential(
       { ...publicKey, rpId: publicKey.rpId ?? new URL(context.origin).hostname },
       options,
     );
     if (!result.success) return { success: false, error: result.error };
-    const allowed = (Array.isArray(publicKey.allowCredentials) ? publicKey.allowCredentials : [])
-      .filter((credential) => credential?.type === "public-key" && isBufferSource(credential.id))
-      .map((credential) => toBase64Url(credential.id));
     if (allowed.length > 0 && !allowed.includes(result.data.credentialId)) {
       return { success: false, error: "NotAllowedError" };
     }

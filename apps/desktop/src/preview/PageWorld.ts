@@ -3,7 +3,10 @@ import { getElementContext } from "react-grab/primitives";
 import { installPasskeyBridge } from "./PasskeyBridge.ts";
 
 export interface PageWorldHost {
-  readonly invokePasskey?: Parameters<typeof installPasskeyBridge>[0];
+  readonly passkeys?: {
+    readonly invoke: Parameters<typeof installPasskeyBridge>[0];
+    readonly cancel: Parameters<typeof installPasskeyBridge>[1];
+  };
 }
 
 /**
@@ -13,7 +16,7 @@ export interface PageWorldHost {
  * returns is page-controlled data.
  */
 export function installPageWorld(host: PageWorldHost) {
-  if (host.invokePasskey) installPasskeyBridge(host.invokePasskey);
+  if (host.passkeys) installPasskeyBridge(host.passkeys.invoke, host.passkeys.cancel);
   return {
     elementContext: async (element: Element) => {
       const context = await getElementContext(element);

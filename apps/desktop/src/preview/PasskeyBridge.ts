@@ -11,7 +11,11 @@ type PasskeyChannel = typeof PASSKEY_CREATE_CHANNEL | typeof PASSKEY_GET_CHANNEL
 type CreationOptions = CredentialCreationOptions & {
   readonly mediation?: CredentialMediationRequirement;
 };
-type InvokePasskeyCeremony = (channel: PasskeyChannel, publicKey: unknown) => Promise<unknown>;
+type InvokePasskeyCeremony = (
+  channel: PasskeyChannel,
+  publicKey: unknown,
+  requestId: number,
+) => Promise<unknown>;
 
 const NOT_ALLOWED_MESSAGE =
   "The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client.";
@@ -155,7 +159,7 @@ const credentialFromCreateResult = (
 };
 
 const credentialFromGetResult = (data: Extract<GetCredentialResult, { success: true }>["data"]) => {
-  const userHandle = data.userHandle.length > 0 ? data.userHandle : null;
+  const userHandle = data.userHandle || null;
   const { prf, largeBlob } = data.extensions ?? {};
   const extensionResults: AuthenticationExtensionsClientOutputs = {
     ...(prf ? { prf: prfOutputs(prf) } : {}),
@@ -190,10 +194,11 @@ const credentialFromGetResult = (data: Extract<GetCredentialResult, { success: t
   });
 };
 
-const abortReason = (signal: AbortSignal) =>
-  signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+const opensSheet = (mediation: CredentialMediationRequirement | undefined) =>
+  mediation !== "conditional" && mediation !== "silent";
 
-export function installPasskeyBridge(invoke: InvokePasskeyCeremony) {
+export function installPasskeyBridge(invoke: InvokePasskeyCeremony, cancel: (id: number) => void) {
+  let nextRequestId = 0;
   if (typeof CredentialsContainer === "undefined" || typeof PublicKeyCredential === "undefined") {
     return;
   }
@@ -202,8 +207,9 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony) {
     publicKey: unknown,
     signal: AbortSignal | undefined,
   ): Promise<PublicKeyCredential> => {
-    if (signal?.aborted) throw abortReason(signal);
-    const ceremony = invoke(channel, toCloneable(publicKey)).then(
+    if (signal?.aborted) throw signal.reason;
+    const requestId = ++nextRequestId;
+    const ceremony = invoke(channel, toCloneable(publicKey), requestId).then(
       (value) => {
         const result = value as PasskeyCeremonyResult;
         if (!result.success) throw ceremonyError(result.error);
@@ -219,7 +225,10 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony) {
     );
     if (!signal) return ceremony;
     return new Promise((resolve, reject) => {
-      const onAbort = () => reject(abortReason(signal));
+      const onAbort = () => {
+        reject(signal.reason);
+        cancel(requestId);
+      };
       signal.addEventListener("abort", onAbort, { once: true });
       ceremony.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
     });
@@ -235,18 +244,18 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony) {
     container,
     "create",
     function create(this: CredentialsContainer, options?: CreationOptions) {
-      return options?.publicKey && options.mediation !== "conditional"
+      return options?.publicKey && opensSheet(options.mediation)
         ? run(PASSKEY_CREATE_CHANNEL, options.publicKey, options.signal)
-        : Reflect.apply(nativeCreate, this, [options]);
+        : nativeCreate.call(this, options);
     },
   );
   define(
     container,
     "get",
     function get(this: CredentialsContainer, options?: CredentialRequestOptions) {
-      return options?.publicKey && options.mediation !== "conditional"
+      return options?.publicKey && opensSheet(options.mediation)
         ? run(PASSKEY_GET_CHANNEL, options.publicKey, options.signal)
-        : Reflect.apply(nativeGet, this, [options]);
+        : nativeGet.call(this, options);
     },
   );
 
@@ -255,7 +264,7 @@ export function installPasskeyBridge(invoke: InvokePasskeyCeremony) {
   const nativeCapabilities = PublicKeyCredential.getClientCapabilities;
   if (typeof nativeCapabilities === "function") {
     define(PublicKeyCredential, "getClientCapabilities", async () => ({
-      ...(await Reflect.apply(nativeCapabilities, PublicKeyCredential, [])),
+      ...(await nativeCapabilities.call(PublicKeyCredential)),
       conditionalCreate: false,
       conditionalGet: false,
       hybridTransport: true,

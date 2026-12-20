@@ -17,6 +17,7 @@ export const THUMB_PRESS_CHANNEL = "preview:thumb-press";
 export const ANNOTATION_VOICE_EVENT_CHANNEL = "preview:annotation-voice-event";
 export const ANNOTATION_VOICE_STATE_CHANNEL = "preview:annotation-voice-state";
 export const PRIMARY_PASTE_DISABLED_ARGUMENT = "--supaterm-preview-primary-paste-disabled";
+export const PASSKEY_CANCEL_CHANNEL = "preview:passkey-cancel";
 export const PASSKEY_CREATE_CHANNEL = "preview:passkey-create";
 export const PASSKEY_GET_CHANNEL = "preview:passkey-get";
 export const PASSKEY_BRIDGE_ARGUMENT = "--supaterm-preview-passkey-bridge";
