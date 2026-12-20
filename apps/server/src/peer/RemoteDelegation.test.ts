@@ -3033,7 +3033,7 @@ it.effect("a restart withdraws the queued question of a remote task already stop
       >([]);
       const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
       const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
-      const { taskId, messageId, ordinaryId } = yield* Effect.scoped(
+      const { taskId, messageId, ordinaryId, afterSequence } = yield* Effect.scoped(
         Effect.gen(function* () {
           const before = yield* makeLaptop(database, offers, linking, Effect.never);
           yield* linkTo(before.links, b, "full-access");
@@ -3071,6 +3071,10 @@ it.effect("a restart withdraws the queued question of a remote task already stop
             createdBy: "user",
             creationSource: "web",
           });
+          const queued = (yield* before.orchestrator.getThreadProjection(parentThreadId)).runs.find(
+            (run) => run.userMessageId === messageId,
+          )!;
+          expect(queued.status).toBe("queued");
           yield* before.call("task_cancel", { taskId });
           expect(yield* taskResult(before, taskId)).toMatchObject({
             status: "cancelled",
@@ -3078,8 +3082,22 @@ it.effect("a restart withdraws the queued question of a remote task already stop
           });
           expect(yield* before.projections.getOpenRemoteDelegatedTasks).toEqual([]);
           const { runs } = yield* before.orchestrator.getThreadProjection(parentThreadId);
-          expect(runs.find((run) => run.userMessageId === messageId)?.status).toBe("queued");
-          return { taskId, messageId, ordinaryId };
+          expect(runs.find((run) => run.id === queued.id)?.status).toBe("cancelled");
+          const [legacyWake] = yield* before.sink.write({
+            events: [
+              {
+                id: EventId.make("event:seed:legacy-queued-question"),
+                type: "run.updated",
+                threadId: parentThreadId,
+                runId: queued.id,
+                nodeId: queued.rootNodeId ?? undefined,
+                providerInstanceId: instanceId,
+                occurredAt: yield* DateTime.now,
+                payload: queued,
+              },
+            ],
+          });
+          return { taskId, messageId, ordinaryId, afterSequence: legacyWake!.sequence };
         }),
       );
 
@@ -3088,7 +3106,7 @@ it.effect("a restart withdraws the queued question of a remote task already stop
       yield* after.orchestrator
         .streamStoredEventsFrom({
           threadId: parentThreadId,
-          afterSequence: 0,
+          afterSequence,
           eventType: "run.updated",
         })
         .pipe(

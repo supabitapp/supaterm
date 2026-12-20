@@ -278,6 +278,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
           error._tag === "PlatformError" &&
           (error.reason._tag === "PermissionDenied" ||
             error.reason._tag === "Busy" ||
+            error.reason._tag === "DirectoryNotEmpty" ||
             error.reason._tag === "Unknown"),
       }),
     );
