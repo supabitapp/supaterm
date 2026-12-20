@@ -1,5 +1,11 @@
 import { encodeSpeechPcmRequest } from "@supaterm/shared/speech";
 // oxlint-disable effecttsgo/global-fetch-in-effect -- real HTTP streaming boundary test.
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
@@ -89,6 +95,13 @@ const makeSpeechService = (overrides: Partial<SpeechService.SpeechService["Servi
   );
 
 const baseDependencies = Layer.mergeAll(
+  ServerEnvironment.layer.pipe(
+    Layer.provide(ServerSecretStore.layer),
+    Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
+    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-speech-http-" })),
+    Layer.provide(NodeServices.layer),
+    Layer.provide(NodeCrypto.layer),
+  ),
   ProviderRegistry.layerEmpty,
   ServerSettings.ServerSettingsService.layerTest(),
   Layer.succeed(
@@ -112,7 +125,13 @@ const makeVoiceRoutes = (options: {
 }) =>
   HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
     Layer.provide(speechHttpApiLayer),
-    Layer.provide(makeCloudSpeech(options.cloud)),
+    Layer.provide(
+      OpenRouterSignIn.layer.pipe(
+        Layer.provideMerge(makeCloudSpeech(options.cloud)),
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provide(NodeCrypto.layer),
+      ),
+    ),
     Layer.provide(options.speechLayer ?? makeSpeechService(options.speech)),
     Layer.provide(options.auth),
     Layer.provide(baseDependencies),
@@ -241,6 +260,27 @@ effectIt.effect(
         Effect.promise(() =>
           handler(new Request(`http://localhost/api/voice/cloud/${path}`, init), context),
         );
+      const startSignIn = (callbackUrl: string | null) =>
+        call("openrouter/sign-in", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ callbackUrl }),
+        });
+      scopes.delete(AuthSettingsWriteScope);
+      expect((yield* startSignIn(null)).status).toBe(403);
+      scopes.add(AuthSettingsWriteScope);
+      expect(
+        (yield* startSignIn("http://example.com/api/voice/cloud/openrouter/callback")).status,
+      ).toBe(400);
+      const callbackUrl = "https://example.com/api/voice/cloud/openrouter/callback";
+      const started = yield* startSignIn(callbackUrl);
+      expect(started.status).toBe(200);
+      const signIn = yield* Effect.promise(() => started.json());
+      expect(new URL(signIn.authorizationUrl).searchParams.get("callback_url")).toBe(callbackUrl);
+      const invalid = yield* call("openrouter/callback?state=unknown&code=unused");
+      expect(invalid.status).toBe(400);
+      expect(invalid.headers.get("cache-control")).toBe("no-store");
+      expect(save).not.toHaveBeenCalled();
       const saved = yield* call("openai/key", {
         method: "POST",
         headers: { "content-type": "application/json" },

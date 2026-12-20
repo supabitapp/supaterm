@@ -47,7 +47,8 @@
       "value": {
         "openai": "",
         "xai": "",
-        "openrouter": ""
+        "openrouter": "",
+        "elevenlabs": ""
       },
       "locked": true
     },

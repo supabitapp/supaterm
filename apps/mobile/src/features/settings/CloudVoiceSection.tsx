@@ -1,6 +1,7 @@
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { cloudSpeechDisclosure } from "@supaterm/shared/speechCopy";
+import { OpenRouterSignIn } from "./OpenRouterSignIn";
 import { setCloudSpeechKey } from "@supaterm/client-runtime/voice-input";
 import {
   configuredSecretSources,
@@ -13,6 +14,7 @@ import {
   CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechProvider,
   CloudSpeechApiKey,
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   CloudSpeechModelId,
   isSecretReference,
   type CloudSpeechModel,
@@ -234,7 +236,9 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
         : null;
     setSourceId(ref?.provider ?? null);
     setDraft(ref?.reference ?? "");
-    setModel(provider === "openrouter" ? (activeModel ?? "") : "");
+    setModel(
+      provider === "openrouter" ? (activeModel ?? DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL) : "",
+    );
     setEditing({ provider, enable });
   };
   const reset = () => {
@@ -423,6 +427,24 @@ function CloudChoices({ environment, active, onClose }: Props & { onClose: () =>
         {canManage ? (
           <ListSection title={gt`API key`} footer={keyFooter}>
             <View className="gap-3 px-4 py-3">
+              {routed && environment.serverConfig?.environment.capabilities.openRouterSignIn && (
+                <OpenRouterSignIn
+                  key={model}
+                  prepared={connection}
+                  disabled={saving || !modelChosen}
+                  onStart={() => {
+                    const commit =
+                      !isActive || modelChanged
+                        ? pendingCloudVoiceChoice(id, "openrouter", model)
+                        : null;
+                    return () => {
+                      reload();
+                      if (commit) enable(commit);
+                      onClose();
+                    };
+                  }}
+                />
+              )}
               {sources.length > 0 && (
                 <View className="flex-row flex-wrap gap-2">
                   <Chip

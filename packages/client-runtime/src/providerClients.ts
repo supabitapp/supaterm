@@ -16,6 +16,12 @@ import { museClient } from "@supaterm/provider-muse/client";
 import { openCodeClient } from "@supaterm/provider-opencode/client";
 import { piClient } from "@supaterm/provider-pi/client";
 
+export const elevenLabsIcon: ProviderIcon = {
+  viewBox: "0 0 24 24",
+  fill: { light: "#000000", dark: "#FFFFFF" },
+  paths: [{ d: "M7 3h3.5v18H7zM13.5 3H17v18h-3.5z" }],
+};
+
 // OpenRouter's Ink and Cloud glyphs from https://openrouter.ai/brand.
 export const openRouterIcon: ProviderIcon = {
   viewBox: "0 0 1024 730",

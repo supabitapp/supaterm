@@ -16,6 +16,8 @@ import {
   claudeIcon,
   getProviderClient,
   openAIIcon,
+  elevenLabsIcon,
+  openRouterIcon,
 } from "@supaterm/client-runtime/provider-clients";
 
 type ProviderIconProps = {
@@ -95,7 +97,13 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
 
   const packageIcon =
-    props.provider === "claudeAgent" ? claudeIcon : getProviderClient(props.provider)?.icon;
+    props.provider === "elevenlabs"
+      ? elevenLabsIcon
+      : props.provider === "openrouter"
+        ? openRouterIcon
+        : props.provider === "claudeAgent"
+          ? claudeIcon
+          : getProviderClient(props.provider)?.icon;
   if (packageIcon) {
     const tint = props.color;
     const paths =

@@ -16,7 +16,7 @@ import {
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "@supaterm/client-runtime/voice-input";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
-import { openRouterIcon } from "@supaterm/client-runtime/provider-clients";
+import { elevenLabsIcon, openRouterIcon } from "@supaterm/client-runtime/provider-clients";
 import {
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
@@ -172,6 +172,8 @@ const OFF = "off";
 const UNSET = "unset";
 const DEVICE = "device";
 function CloudSpeechLogo({ provider }: { provider: CloudSpeechProvider }) {
+  if (provider === "elevenlabs")
+    return <ProviderPackageIcon icon={elevenLabsIcon} aria-hidden className="size-4 shrink-0" />;
   if (provider === "openrouter")
     return <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4 shrink-0" />;
   return (

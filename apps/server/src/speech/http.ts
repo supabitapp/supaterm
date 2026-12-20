@@ -18,6 +18,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import {
@@ -27,6 +28,8 @@ import {
   requireEnvironmentScope,
 } from "../auth/http.ts";
 import * as SpeechPostProcessing from "./postProcessing.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
@@ -86,12 +89,47 @@ const withoutHostPaths = Effect.fnUntraced(function* <Fields extends Environment
   };
 });
 
+const OPENROUTER_CALLBACK_PATH = "/api/voice/cloud/openrouter/callback";
+
+function isOpenRouterCallback(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      url.pathname === OPENROUTER_CALLBACK_PATH &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+const SIGN_IN_PAGE_HEADERS = {
+  "cache-control": "no-store",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "content-security-policy":
+    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+};
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+
+function signInPage(title: string, detail: string) {
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Supaterm</title><style>body{font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:360px;padding:32px}h1{font-size:24px}p{line-height:1.6;opacity:.7}</style></head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p></main></body></html>`;
+}
+
 export const speechHttpApiLayer = HttpApiBuilder.group(
   EnvironmentHttpApi,
   "voice",
   Effect.fnUntraced(function* (handlers) {
     const speech = yield* SpeechService.SpeechService;
     const cloud = yield* CloudSpeech.CloudSpeech;
+    const openRouter = yield* OpenRouterSignIn.OpenRouterSignIn;
+    const environment = yield* ServerEnvironment.ServerEnvironment;
     const postProcessing = yield* SpeechPostProcessing.SpeechPostProcessing;
     const guard = Effect.fnUntraced(function* (
       endpoint: string,
@@ -125,6 +163,61 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           yield* cloud
             .setKey(args.params.provider, args.payload.key)
             .pipe(Effect.catch((error) => failEnvironmentInternal("internal_error", error)));
+        }),
+      )
+      .handle(
+        "startOpenRouterSignIn",
+        Effect.fn("environment.voice.startOpenRouterSignIn")(function* (args) {
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
+          for (const scope of requiredScopesForServerSettingsPatch({
+            cloudSpeechCredentials: { openrouter: "key" },
+          }))
+            yield* requireEnvironmentScope(scope);
+          const { callbackUrl } = args.payload;
+          if (callbackUrl !== null && !isOpenRouterCallback(callbackUrl))
+            return yield* failEnvironmentInvalidRequest("invalid_command");
+          const { label } = yield* environment.getDescriptor;
+          return yield* openRouter.start({ callbackUrl, label: `Supaterm (${label})` });
+        }),
+      )
+      .handle(
+        "finishOpenRouterSignIn",
+        Effect.fn("environment.voice.finishOpenRouterSignIn")(function* (args) {
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
+          yield* openRouter.finish(args.payload.state, args.payload.code);
+        }),
+      )
+      .handle(
+        "openRouterSignInStatus",
+        Effect.fn("environment.voice.openRouterSignInStatus")(function* (args) {
+          yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
+          return { status: yield* openRouter.status(args.payload.state) };
+        }),
+      )
+      .handleRaw(
+        "openRouterCallback",
+        Effect.fn("environment.voice.openRouterCallback")(function* ({ request }) {
+          const url = new URL(request.url, "http://localhost");
+          const state = url.searchParams.get("state");
+          const code = url.searchParams.get("code");
+          const outcome =
+            state && code ? yield* openRouter.finish(state, code).pipe(Effect.result) : undefined;
+          const signedIn = outcome?._tag === "Success";
+          return HttpServerResponse.text(
+            signInPage(
+              signedIn ? "Signed in to OpenRouter" : "OpenRouter sign-in didn’t finish",
+              signedIn
+                ? "Return to Supaterm. You can close this tab."
+                : outcome?._tag === "Failure"
+                  ? outcome.failure.message
+                  : "OpenRouter didn’t send a sign-in. Return to Supaterm and sign in again.",
+            ),
+            {
+              status: signedIn ? 200 : 400,
+              contentType: "text/html; charset=utf-8",
+              headers: SIGN_IN_PAGE_HEADERS,
+            },
+          );
         }),
       )
       .handle(

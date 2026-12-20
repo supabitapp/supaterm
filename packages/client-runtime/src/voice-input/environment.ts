@@ -3,11 +3,13 @@ import {
   speechPcm16ToFloat32,
   type SpeechPcm,
 } from "@supaterm/shared/speech";
+import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import {
   CloudSpeechError,
+  OpenRouterSignInError,
   EnvironmentInternalError,
   SPEECH_STREAM_PATH,
 } from "@supaterm/contracts";
@@ -32,6 +34,7 @@ import { VoiceTranscriptionError } from "./transcription.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
+export const isOpenRouterSignInError = Schema.is(OpenRouterSignInError);
 const isCloudSpeechError = Schema.is(CloudSpeechError);
 type EnvironmentApiClient<G extends "voice" | "auth"> = Effect.Success<
   ReturnType<typeof makeEnvironmentHttpApiGroupClient<G>>
@@ -129,6 +132,56 @@ export const setCloudSpeechKey = (
         params: { provider },
         payload: { key: typeof key === "string" ? Redacted.make(key) : key },
       }),
+  });
+
+export const startOpenRouterSignIn = (prepared: PreparedConnection) => {
+  const callback = new URL(
+    makeEnvironmentHttpApiUrlBuilder(prepared.httpBaseUrl).voice.openRouterCallback(),
+  );
+  const tunneled =
+    prepared.connectionMethod === "relay" ||
+    prepared.connectionMethod === "ssh" ||
+    prepared.connectionMethod === "direct-tunnel" ||
+    isRelayAddress(prepared.httpBaseUrl);
+  const callbackUrl =
+    !tunneled &&
+    (callback.protocol === "https:" ||
+      (callback.protocol === "http:" && callback.hostname === "localhost"))
+      ? callback.toString()
+      : null;
+  return request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.startOpenRouterSignIn(),
+    run: ({ client, headers }) =>
+      client.startOpenRouterSignIn({ headers, payload: { callbackUrl } }),
+  }).pipe(Effect.map((signIn) => ({ ...signIn, pasteCode: callbackUrl === null })));
+};
+
+export const finishOpenRouterSignIn = (prepared: PreparedConnection, state: string, code: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.finishOpenRouterSignIn(),
+    run: ({ client, headers }) =>
+      client.finishOpenRouterSignIn({ headers, payload: { state, code } }),
+  }).pipe(
+    Effect.mapError((error) =>
+      error._tag === "RemoteEnvironmentAuthFetchError" && isOpenRouterSignInError(error.cause)
+        ? error.cause
+        : error,
+    ),
+  );
+
+export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.openRouterSignInStatus(),
+    run: ({ client, headers }) => client.openRouterSignInStatus({ headers, payload: { state } }),
   });
 
 // Older servers read only Float32, so 16-bit PCM is widened for them before upload.
