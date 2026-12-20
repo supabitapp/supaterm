@@ -487,6 +487,7 @@ export function useThreadActions() {
           releaseComposerDraftUploads(ref);
           clearComposerDraftForThread(ref);
           removeThreadDetailsExpanded(ref);
+          closePaneShowingThread(ref, { remember: false });
         }
         expireThreadUndos(target, [...LIST_PLACEMENT_UNDO_KINDS, "archive"]);
         refreshArchivedThreadsForEnvironment(target.environmentId);
@@ -712,6 +713,7 @@ export function useThreadActions() {
       releaseComposerDraftUploads(sideChatRef);
       clearComposerDraftForThread(sideChatRef);
       removeThreadDetailsExpanded(sideChatRef);
+      closePaneShowingThread(sideChatRef, { remember: false });
     }
     clearProjectDraftThreadById(
       scopeProjectRef(threadRef.environmentId, thread.projectId),

@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   projection: null as unknown,
   projections: null as Map<string, unknown> | null,
   navigate: vi.fn(),
-  openSideChatBeside: vi.fn(() => true),
+  openSideChatBeside: vi.fn(() => "opened" as const),
   shells: [] as unknown[],
   projects: [] as unknown[],
   configs: new Map<string, unknown>(),
@@ -536,8 +536,9 @@ it("separates relationship kinds and collapses each group independently", async 
     )!,
   );
   const sideChat = { kind: "server", threadRef: { environmentId, threadId: "side" } };
-  expect(state.openSideChatBeside).toHaveBeenCalledWith(sideChat, {
-    parentRef: { environmentId, threadId: "current" },
+  expect(state.openSideChatBeside).toHaveBeenCalledWith({
+    open: "child",
+    parent: { kind: "server", threadRef: { environmentId, threadId: "current" } },
     sideChat,
   });
   expect(state.navigate).not.toHaveBeenCalled();

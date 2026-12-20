@@ -211,10 +211,10 @@ test(
       await composer.fill("/side check side detail");
       await composer.press("Enter");
 
-      const sidePane = browser.locator("[data-side-chat-pane]");
+      const sidePane = browser.locator('[data-chat-pane]:has([aria-label="Open parent thread"])');
       await sidePane.getByText(SIDE_TOKEN, { exact: true }).waitFor({ timeout: 30_000 });
 
-      await browser.locator("[data-side-chat-pane] [data-chat-provider-model-picker]").tap();
+      await sidePane.getByRole("button", "Fork Model").tap();
       await screen.getByPlaceholder("Search models...").fill("Target Model");
       await screen.getByRole("option", /Target Model/).tap();
 

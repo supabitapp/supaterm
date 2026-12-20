@@ -14,7 +14,8 @@ import {
   paneGridlines,
   type PaneEdge,
   type PaneLayout,
-  linkSideChatPane,
+  paneTargetKey,
+  withPaneParent,
   replacePaneTarget,
   setTrackSizes,
   splitPane,
@@ -240,30 +241,34 @@ describe("swapPanes", () => {
 });
 
 describe("side chat ties", () => {
-  it("survive moves and swaps, and drop when either pane closes or shows another thread", () => {
+  it("keeps a child's parent through moves and parent closure until the child is replaced", () => {
     const createId = ids();
     let layout = createPaneLayout(thread("a"), createId);
     const a = layout.cells[0]!.id;
+    const key = paneTargetKey(thread("a"));
     layout = splitPane(layout, a, "right", thread("x"), "x", createId)!;
     layout = splitPane(layout, a, "right", thread("s"), "s", createId)!;
-    layout = linkSideChatPane(layout, "s", a);
+    layout = {
+      ...layout,
+      cells: layout.cells.map((cell) => (cell.id === "s" ? withPaneParent(cell, key) : cell)),
+    };
     const tie = (next: PaneLayout, id = "s") =>
-      next.cells.find((cell) => cell.id === id)?.sideChatOf;
-    expect(tie(layout)).toBe(a);
+      next.cells.find((cell) => cell.id === id)?.parentKey;
     expect(isValidPaneLayout(layout)).toBe(true);
-    // A pane opened from a side chat joins its parent's group, since ties do not nest.
-    expect(tie(linkSideChatPane(layout, "x", "s"), "x")).toBe(a);
-    expect(tie(movePane(layout, "s", "x", "bottom", createId)!)).toBe(a);
-    expect(tie(movePane(layout, a, "x", "bottom", createId)!)).toBe(a);
-    expect(tie(swapPanes(layout, a, "x"))).toBe(a);
+    expect(tie(movePane(layout, "s", "x", "bottom", createId)!)).toBe(key);
+    expect(tie(movePane(layout, a, "x", "bottom", createId)!)).toBe(key);
+    expect(tie(swapPanes(layout, a, "x"))).toBe(key);
     expect(tie(splitPane(layout, "s", "bottom", thread("n"), "n", createId)!, "n")).toBeUndefined();
-    expect(tie(closePane(layout, a)!.layout)).toBeUndefined();
-    expect(tie(replacePaneTarget(layout, a, thread("b")))).toBeUndefined();
+    const detached = closePane(layout, a)!.layout;
+    expect(tie(detached)).toBe(key);
+    expect(isValidPaneLayout(detached)).toBe(true);
     expect(tie(replacePaneTarget(layout, "s", thread("b")))).toBeUndefined();
-    const dangling = layout.cells.map((cell) =>
-      cell.id === "x" ? { ...cell, sideChatOf: "gone" } : cell,
-    );
-    expect(isValidPaneLayout({ ...layout, cells: dangling })).toBe(false);
+    for (const parent of ["x", "s"]) {
+      const cells = layout.cells.map((cell) =>
+        cell.id === "x" ? withPaneParent(cell, paneTargetKey(thread(parent))) : cell,
+      );
+      expect(isValidPaneLayout({ ...layout, cells })).toBe(false);
+    }
   });
 });
 

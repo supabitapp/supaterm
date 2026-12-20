@@ -25,6 +25,7 @@ import * as Result from "effect/Result";
 import { useEffect } from "react";
 
 import type { PaneLayoutSize } from "../chatPanes/layout";
+import { showSideChatNoRoom } from "../chatPanes/sideChatFeedback";
 import { workspaceSize } from "../chatPanes/paneDrop";
 import { useChatPaneStore } from "../chatPanes/store";
 import {
@@ -182,8 +183,9 @@ export function revealSideChatCitation(
   }
   const shown =
     !isThreadPoppedOut(routeThreadRef) &&
-    useChatPaneStore.getState().showSideChatBesideParent(
+    useChatPaneStore.getState().openSideChat(
       {
+        open: "citation",
         parent: { kind: "server", threadRef: routeThreadRef },
         sideChat: {
           kind: "server",
@@ -192,7 +194,8 @@ export function revealSideChatCitation(
       },
       workspace,
     );
-  if (shown) return;
+  if (shown === "opened") return;
+  if (shown === "blocked") return void showSideChatNoRoom();
   return router.navigate({
     to: "/$environmentId/$threadId",
     params: { environmentId: citation.environmentId, threadId: citation.threadId },

@@ -66,6 +66,7 @@ export function useAssistantCitationTarget({
     const target: AssistantCitationTarget = {
       ...next,
       activationRef,
+      isInputOwner,
       onComplete: () => {
         done = true;
         // The thread-open follow can run after the scroll started.

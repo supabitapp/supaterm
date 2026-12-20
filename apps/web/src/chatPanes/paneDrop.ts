@@ -87,7 +87,7 @@ function isPaneDropAllowed(
   if (!layout || !findPane(layout, target.paneId)) return false;
   if (payload.kind === "threads" && payload.threads.length !== 1) return false;
   const source = sourcePaneId(payload);
-  if (source === target.paneId) return false;
+  if (source === target.paneId || (payload.kind === "pane" && source === null)) return false;
   if (target.zone === "center") return true;
   if (workspace === null) return false;
   if (source === null) return canSplitPane(layout, target.paneId, target.zone, workspace);
@@ -142,21 +142,25 @@ export function usePaneDropHover(paneId: string): PaneDropZone | null {
 }
 
 /** Applies a drop: an edge splits or moves, the center opens the thread there or swaps panes. */
-export function commitPaneDrop(target: PaneDropTarget, payload: PaneDragPayload): boolean {
+export function commitPaneDrop(
+  target: PaneDropTarget,
+  payload: PaneDragPayload,
+  workspace = workspaceSize(),
+): boolean {
+  if (!isPaneDropAllowed(payload, target, workspace)) return false;
   const store = useChatPaneStore.getState();
   const source = sourcePaneId(payload);
   if (source !== null) {
     if (target.zone === "center") store.swap(source, target.paneId);
     else store.move(source, target.paneId, target.zone);
-    store.focus(source);
     return true;
   }
   if (payload.kind !== "threads" || payload.threads.length !== 1) return false;
   const { environmentId, threadId } = payload.threads[0]!;
   const thread = { kind: "server" as const, threadRef: { environmentId, threadId } };
   if (target.zone === "center") {
-    store.replace(target.paneId, thread, workspaceSize());
+    store.replace(target.paneId, thread, workspace);
     return true;
   }
-  return store.split(target.paneId, target.zone, thread, workspaceSize()) !== null;
+  return store.split(target.paneId, target.zone, thread, workspace) !== null;
 }

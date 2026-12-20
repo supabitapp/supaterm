@@ -510,6 +510,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     }
     // A side chat and its parent sit side by side; where there is no room, one replaces the other.
     if (
+      threadEnvironmentId === environmentId &&
       activeThread?.lineage.sideChat === true &&
       activeThread.lineage.parentThreadId === threadId
     ) {

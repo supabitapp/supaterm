@@ -773,18 +773,24 @@ export function ThreadRelationshipsPanel(props: {
     return null;
   }
 
-  // Idle children can be omitted from the shell; opening one loads its own detail.
+  const sideChatParentId = currentThread?.lineage.sideChat
+    ? currentThread.lineage.parentThreadId
+    : null;
   const openThread = (threadId: ThreadId, intent: SideThreadOpenIntent = "primary") => {
     const threadRef = scopeThreadRef(props.environmentId, threadId);
     openSideThread({
       threadRef,
       intent,
-      pair: sideThreadPairOf(
-        threadRef,
-        graph.nodes.get(threadId)?.thread,
-        graph.edges.find((edge) => edge.kind === "subagent" && edge.targetThreadId === threadId)
-          ?.sourceThreadId,
-      ),
+      pair:
+        threadId === sideChatParentId
+          ? { parentRef: threadRef, childRef: ref }
+          : sideThreadPairOf(
+              threadRef,
+              graph.nodes.get(threadId)?.thread,
+              graph.edges.find(
+                (edge) => edge.kind === "subagent" && edge.targetThreadId === threadId,
+              )?.sourceThreadId,
+            ),
     });
   };
 
@@ -1031,7 +1037,9 @@ export function ThreadRelationshipsPanel(props: {
                   </>
                 );
                 const openProps =
-                  node?.thread?.lineage.sideChat === true || (isSubagent && !isParent)
+                  threadId === sideChatParentId ||
+                  node?.thread?.lineage.sideChat === true ||
+                  (isSubagent && !isParent)
                     ? trigger((intent) => openThread(threadId, intent))
                     : { onClick: () => openThread(threadId, "main") };
                 const relationshipLink = (

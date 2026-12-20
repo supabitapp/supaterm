@@ -110,10 +110,70 @@ describe("closing and reopening", () => {
 
 describe("side chats", () => {
   const targets = () => orderedPanes(layout()).map((cell) => cell.target);
-  const openSideChat = (parent: string, sideChat: ThreadRouteTarget) => {
-    store().split(paneOf(parent), "right", sideChat, roomy);
-    store().linkSideChat({ parent: thread(parent), sideChat });
-  };
+  const two = { width: 790, height: 900 };
+  const openSideChat = (parent: string, sideChat: ThreadRouteTarget, workspace = roomy) =>
+    store().openSideChat({ parent: thread(parent), sideChat, open: "child" }, workspace);
+
+  it("reattaches the parent before both siblings from a saved v1 split", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    openSideChat("a", thread("t"));
+    const cells = layout().cells.map(({ parentKey, ...cell }) =>
+      parentKey ? { ...cell, sideChatOf: paneOf("a") } : cell,
+    );
+    const saved = {
+      layout: { ...layout(), cells },
+      parkedSideChats: [{ parent: thread("a"), sideChats: [thread("t")] }],
+      closed: [],
+    };
+    useChatPaneStore.setState(useChatPaneStore.persist.getOptions().merge!(saved, store()));
+    store().close(paneOf("a"));
+    expect(targets()).toEqual([thread("s"), thread("t")]);
+    store().openSideChat({ parent: thread("a"), sideChat: thread("t"), open: "parent" }, roomy);
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("t")]);
+    expect(store().parkedSideChats).toEqual([]);
+  });
+
+  it("keeps an explicitly closed chat closed after a generic split restored it", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    store().reconcileRoute(thread("x"), roomy);
+    store().split(paneOf("x"), "bottom", thread("s"), roomy);
+    store().close(paneOf("s"));
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a")]);
+  });
+
+  it("does not discard an intervening split when undoing close others", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    store().closeOthers(paneOf("a"));
+    store().split(paneOf("a"), "right", thread("x"), roomy);
+    expect(store().reopenClosed(roomy)).toBe(false);
+    expect(targets()).toEqual([thread("a"), thread("x")]);
+    store().close(paneOf("x"), { remember: false });
+    expect(store().reopenClosed(roomy)).toBe(true);
+    expect(targets()).toEqual([thread("a"), thread("s")]);
+  });
+
+  it("recovers hidden siblings on undo but never overwrites work when full", () => {
+    store().reconcileRoute(thread("a"), roomy);
+    openSideChat("a", thread("s"));
+    openSideChat("a", thread("t"), two);
+    store().closeOthers(paneOf("t"));
+    expect(store().parkedSideChats).toHaveLength(0);
+    expect(store().reopenClosed(roomy)).toBe(true);
+    store().reconcileRoute(thread("x"), roomy);
+    store().reconcileRoute(thread("a"), roomy);
+    expect(targets()).toEqual([thread("a"), thread("t"), thread("s")]);
+    store().close(paneOf("s"));
+    store().split(paneOf("t"), "bottom", thread("x"), roomy);
+    store().split(paneOf("x"), "right", thread("y"), roomy);
+    const before = layout();
+    expect(store().reopenClosed(roomy)).toBe(false);
+    expect(layout()).toEqual(before);
+    expect(store().closed).toHaveLength(1);
+  });
 
   it("leave with their parent from either pane, and come back beside it", () => {
     store().reconcileRoute(thread("a"), roomy);
@@ -159,23 +219,23 @@ describe("side chats", () => {
     store().reconcileRoute(thread("a"), snug);
     openSideChat("a", thread("s"));
     openSideChat("a", thread("t"));
-    expect(store().swapInSideChat({ parent: thread("a"), sideChat: thread("u") })).toBe(true);
-    expect(targets()).toEqual([thread("a"), thread("t"), thread("u")]);
+    expect(openSideChat("a", thread("u"), snug)).toBe("opened");
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("u")]);
     store().reconcileRoute(thread("x"), snug);
     store().reconcileRoute(thread("a"), snug);
-    expect(targets()).toEqual([thread("a"), thread("t"), thread("u")]);
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("u")]);
     // Swapped back in and then closed, it stays closed when there is room again.
-    store().swapInSideChat({ parent: thread("a"), sideChat: thread("s") });
-    store().close(paneOf("s"));
+    openSideChat("a", thread("t"), snug);
+    store().close(paneOf("t"));
     store().reconcileRoute(thread("x"), roomy);
     store().reconcileRoute(thread("a"), roomy);
-    expect(targets()).toEqual([thread("a"), thread("t"), thread("u")]);
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("u")]);
   });
 
   it("stay closed after being brought back from the parent's side chat list", () => {
     store().reconcileRoute(thread("a"), roomy);
     openSideChat("a", thread("s"));
-    store().swapInSideChat({ parent: thread("a"), sideChat: thread("t") });
+    openSideChat("a", thread("t"), two);
     store().close(paneOf("t"));
     openSideChat("a", thread("s"));
     store().close(paneOf("s"));
@@ -187,7 +247,7 @@ describe("side chats", () => {
   it("keep swapped-out chats closed after closing all other panes", () => {
     store().reconcileRoute(thread("a"), roomy);
     openSideChat("a", thread("s"));
-    store().swapInSideChat({ parent: thread("a"), sideChat: thread("t") });
+    openSideChat("a", thread("t"), two);
     store().closeOthers(paneOf("a"));
     store().reconcileRoute(thread("x"), roomy);
     store().reconcileRoute(thread("a"), roomy);
@@ -199,7 +259,7 @@ describe("side chats", () => {
     const draft = { kind: "draft" as const, draftId: DraftId.make("draft-s") };
     store().reconcileRoute(thread("a"), snug);
     openSideChat("a", draft);
-    expect(store().swapInSideChat({ parent: thread("a"), sideChat: thread("u") })).toBe(false);
+    expect(openSideChat("a", thread("u"), two)).toBe("blocked");
     expect(targets()).toEqual([thread("a"), draft]);
   });
 
@@ -208,12 +268,12 @@ describe("side chats", () => {
     store().reconcileRoute(thread("a"), snug);
     openSideChat("a", thread("s"));
     openSideChat("a", thread("t"));
-    store().swapInSideChat({ parent: thread("a"), sideChat: thread("u") });
-    store().reconcileRoute(thread("s"), snug);
-    expect(targets()).toEqual([thread("a"), thread("t"), thread("s")]);
-    expect(layout().focusedPaneId).toBe(paneOf("s"));
+    openSideChat("a", thread("u"), snug);
+    store().reconcileRoute(thread("t"), snug);
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("t")]);
+    expect(layout().focusedPaneId).toBe(paneOf("t"));
     store().reconcileRoute(thread("u"), roomy);
-    expect(targets()).toEqual([thread("a"), thread("t"), thread("s"), thread("u")]);
+    expect(targets()).toEqual([thread("a"), thread("s"), thread("t"), thread("u")]);
     store().focus(paneOf("a"));
     store().reconcileRoute(thread("x"), roomy);
     expect(targets()).toEqual([thread("x")]);
@@ -309,7 +369,7 @@ describe("side chats", () => {
     store().unlinkSideChat(thread("t"));
     store().reconcileRoute(thread("a"), roomy);
     store().reconcileRoute(thread("y"), roomy);
-    expect(targets()).toEqual([thread("y"), thread("t"), thread("x")]);
+    expect(targets()).toEqual([thread("y"), thread("x"), thread("t")]);
   });
 
   it("stay away once promoted, wherever they were", () => {

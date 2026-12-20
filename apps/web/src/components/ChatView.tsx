@@ -256,6 +256,7 @@ import {
   selectThreadPanelPopoverOpen,
   selectThreadRightPanelState,
   type RightPanelSurface,
+  type ThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { useThreadDetailsOpen } from "../threadDetailsOpen";
@@ -615,6 +616,31 @@ function createPromptHistoryReader(input: {
 }
 
 const selectShellTitle = (shell: EnvironmentThreadShell | null) => shell?.title ?? null;
+
+function usePanelVisible(
+  { isOpen, maximized }: ThreadRightPanelState,
+  sheetKey: string | null,
+  ownsPaneInput: boolean,
+) {
+  const revision = useRightPanelStore((state) =>
+    sheetKey ? (state.openRevisionByThreadKey[sheetKey] ?? 0) : 0,
+  );
+  const [sheet, setSheet] = useState({ key: sheetKey, revision, visible: false });
+  const visible =
+    isOpen &&
+    ownsPaneInput &&
+    sheetKey !== null &&
+    (maximized === true ||
+      (sheet.key === sheetKey && (sheet.visible || revision !== sheet.revision)));
+  if (
+    sheet.key !== sheetKey ||
+    sheet.visible !== visible ||
+    (!isOpen && sheet.revision !== revision)
+  ) {
+    setSheet({ key: sheetKey, revision, visible });
+  }
+  return isOpen && (sheetKey === null || maximized === true || visible);
+}
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -1412,7 +1438,12 @@ export default function ChatView(props: ChatViewProps) {
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const activeRightPanelSurface = rightPanelState.isOpen
+  const rightPanelOpen = usePanelVisible(
+    rightPanelState,
+    splitPaneId !== null && prefersPlanSidebarSheet ? activeThreadKey : null,
+    ownsPaneInput,
+  );
+  const activeRightPanelSurface = rightPanelOpen
     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
       null)
     : null;
@@ -1427,19 +1458,6 @@ export default function ChatView(props: ChatViewProps) {
   );
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
   const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
-  const rightPanelOpen = rightPanelState.isOpen;
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- dismiss a hidden sheet before a click back into its pane can reopen it over the click target
-  useLayoutEffect(() => {
-    if (
-      paneSplit &&
-      shouldUsePlanSidebarSheet &&
-      rightPanelOpen &&
-      !ownsPaneInput &&
-      activeThreadRef
-    ) {
-      useRightPanelStore.getState().close(activeThreadRef);
-    }
-  }, [paneSplit, shouldUsePlanSidebarSheet, rightPanelOpen, ownsPaneInput, activeThreadRef]);
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the
@@ -1452,10 +1470,8 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
-  const rightPanelSheetHidden = shouldUsePlanSidebarSheet && rightPanelOpen && !ownsPaneInput;
-  const rightPanelVisible = rightPanelOpen && !rightPanelSheetHidden;
   const rightPanelControlsInPanel =
-    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelVisible;
+    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
   // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
   const renderedRightPanelState =
@@ -4108,10 +4124,9 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls =
     splitPaneId !== null ? (
       <div className="flex h-full items-center gap-1">
-        {rightPanelVisible ? <Separator orientation="vertical" className="h-4" /> : null}
+        {rightPanelOpen ? <Separator orientation="vertical" className="h-4" /> : null}
         <ChatPaneActions
           paneId={splitPaneId}
-          deferFocus={rightPanelSheetHidden}
           shortcuts={{ paneClosable: !activeRightPanelSurface }}
           panelMenu={<PanelMenuItems {...panelToggleControlProps} />}
           attention={

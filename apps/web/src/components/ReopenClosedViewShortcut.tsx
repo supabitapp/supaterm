@@ -53,7 +53,7 @@ import { isThreadPoppedOut, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
 import { readIssueListPreferences } from "./issue/issueListPreferences";
 import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
-import { newestClosedPaneAt, useChatPaneStore } from "../chatPanes/store";
+import { useChatPaneStore } from "../chatPanes/store";
 import { isChatPaneWorkspaceMounted } from "../chatPanes/actions";
 import { focusedPane } from "../chatPanes/layout";
 import { workspaceSize } from "../chatPanes/paneDrop";
@@ -181,31 +181,17 @@ export function ReopenClosedViewShortcut() {
   };
 
   const reopenNext = useEffectEvent(async (request: ReopenNavigation) => {
-    // Chat panes and panel views share one history: the most recently closed comes back first.
-    const paneClosedAt = newestClosedPaneAt();
-    const viewClosedAt = useClosedViewStore.getState().entries[0]?.closedAt ?? 0;
-    if (paneClosedAt !== null && paneClosedAt >= viewClosedAt) {
-      const store = useChatPaneStore.getState();
-      if (!store.reopenClosed(workspaceSize()) || isChatPaneWorkspaceMounted()) return;
-      const layout = useChatPaneStore.getState().layout;
-      const reopened = layout ? focusedPane(layout).target : null;
-      if (reopened?.kind === "server") {
-        await navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(reopened.threadRef),
-        });
-      } else if (reopened?.kind === "draft") {
-        await navigate({
-          to: "/draft/$draftId",
-          params: buildDraftThreadRouteParams(reopened.draftId),
-        });
-      }
-      return;
-    }
     const requested = new Set(useClosedViewStore.getState().entries.map((entry) => entry.id));
     const ownerFamilies = new Map<string, OrchestrationV2ThreadFamily | null>();
     let plan = planReopen(requested, ownerFamilies);
-    while (plan.restore) {
+    while (true) {
+      if (useChatPaneStore.getState().reopenClosed(workspaceSize(), plan.restore?.closedAt)) {
+        if (isChatPaneWorkspaceMounted()) return;
+        const layout = useChatPaneStore.getState().layout;
+        if (layout) await navigate(threadRouteLocation(focusedPane(layout).target));
+        return;
+      }
+      if (!plan.restore) break;
       // Only an owner about to be restored that the shell does not list needs its family read.
       const ref = plan.restore.threadRef;
       const key = scopedThreadKey(ref);

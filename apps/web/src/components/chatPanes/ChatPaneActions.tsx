@@ -11,7 +11,7 @@ import {
 
 import type { ReactNode } from "react";
 import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
-import { orderedPanes, type PaneSplitEdge } from "../../chatPanes/layout";
+import { orderedPanes } from "../../chatPanes/layout";
 import { Kbd } from "../ui/kbd";
 import { openThreadPickerBeside } from "../../chatPanes/actions";
 import { usePaneScope } from "../../chatPanes/paneScope";
@@ -40,13 +40,11 @@ function PaneFocusHint({ paneId }: { paneId: string }) {
 /** A split pane's header actions: the panel toggles fold into a menu so close stays one click. */
 export function ChatPaneActions({
   paneId,
-  deferFocus,
   shortcuts,
   panelMenu,
   attention,
 }: {
   readonly paneId: string;
-  readonly deferFocus?: boolean;
   readonly shortcuts?: { paneClosable: boolean };
   readonly panelMenu?: ReactNode;
   readonly attention?: boolean;
@@ -59,25 +57,14 @@ export function ChatPaneActions({
     context: { paneClosable: shortcuts?.paneClosable ?? false },
   });
   const closeOthersShortcut = useShortcutLabel(shortcuts ? "pane.closeOthers" : null);
-  const splitPane = (edge: PaneSplitEdge) => {
-    if (deferFocus) useChatPaneStore.getState().focus(paneId);
-    openThreadPickerBeside(edge);
-  };
   const closePane = () => useChatPaneStore.getState().close(paneId);
   return (
     <div
       className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
-      data-defer-pane-focus={deferFocus || undefined}
       data-panel-layout-controls
     >
       <PaneFocusHint paneId={paneId} />
-      <Menu
-        onOpenChange={(open, details) => {
-          if (!open && deferFocus && details.reason === "item-press") {
-            useChatPaneStore.getState().focus(paneId);
-          }
-        }}
-      >
+      <Menu>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -105,13 +92,19 @@ export function ChatPaneActions({
             <T>Pane actions</T>
           </TooltipPopup>
         </Tooltip>
-        <MenuPopup align="end" side="bottom" data-defer-pane-focus={deferFocus || undefined}>
-          <MenuItem disabled={scope?.canSplitRight === false} onClick={() => splitPane("right")}>
+        <MenuPopup align="end" side="bottom">
+          <MenuItem
+            disabled={scope?.canSplitRight === false}
+            onClick={() => openThreadPickerBeside("right")}
+          >
             <ColumnsIcon />
             <T>Split right</T>
             {splitRightShortcut ? <MenuShortcut>{splitRightShortcut}</MenuShortcut> : null}
           </MenuItem>
-          <MenuItem disabled={scope?.canSplitDown === false} onClick={() => splitPane("bottom")}>
+          <MenuItem
+            disabled={scope?.canSplitDown === false}
+            onClick={() => openThreadPickerBeside("bottom")}
+          >
             <RowsIcon />
             <T>Split down</T>
             {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
@@ -140,6 +133,8 @@ export function ChatPaneActions({
           render={
             <Button
               aria-label={gt`Close pane`}
+              data-defer-pane-focus
+              onMouseDown={(event) => event.preventDefault()}
               size="icon-sm"
               variant="ghost"
               onClick={closePane}

@@ -26,8 +26,7 @@ export interface PaneCell {
   readonly columnSpan: number;
   readonly row: number;
   readonly rowSpan: number;
-  /** On a side chat's pane: the pane showing its parent. The pair navigates and closes together. */
-  readonly sideChatOf?: string;
+  readonly parentKey?: string;
 }
 
 /**
@@ -105,7 +104,7 @@ export function focusedPane(layout: PaneLayout): PaneCell {
 
 /** Panes in reading order: top to bottom, then left to right. */
 export function orderedPanes(layout: PaneLayout): ReadonlyArray<PaneCell> {
-  return [...layout.cells].toSorted((a, b) => a.row - b.row || a.column - b.column);
+  return layout.cells.toSorted((a, b) => a.row - b.row || a.column - b.column);
 }
 
 export function isSplit(layout: PaneLayout | null): boolean {
@@ -124,45 +123,16 @@ export function focusAdjacentPane(layout: PaneLayout, offset: 1 | -1): PaneLayou
   return next ? focusPane(layout, next.id) : layout;
 }
 
-function withSideChatOf(cell: PaneCell, parentPaneId: string | undefined): PaneCell {
-  if (cell.sideChatOf === parentPaneId) return cell;
-  const { sideChatOf: _sideChatOf, ...rest } = cell;
-  return parentPaneId === undefined ? rest : { ...rest, sideChatOf: parentPaneId };
+export function withPaneParent(cell: PaneCell, parentKey: string | undefined): PaneCell {
+  if (cell.parentKey === parentKey) return cell;
+  const { parentKey: _parentKey, ...rest } = cell;
+  return parentKey === undefined ? rest : { ...rest, parentKey };
 }
 
-export function sideChatPanes(layout: PaneLayout, paneId: string): ReadonlyArray<PaneCell> {
-  return orderedPanes(layout).filter((cell) => cell.sideChatOf === paneId);
+export function sideChatPanes(layout: PaneLayout, parentKey: string): ReadonlyArray<PaneCell> {
+  return orderedPanes(layout).filter((cell) => cell.parentKey === parentKey);
 }
 
-export function linkSideChatPane(
-  layout: PaneLayout,
-  sideChatPaneId: string,
-  parentPaneId: string,
-): PaneLayout {
-  const parent = findPane(layout, parentPaneId);
-  const anchorId = parent?.sideChatOf ?? parentPaneId;
-  if (!parent || sideChatPaneId === parentPaneId || sideChatPaneId === anchorId) return layout;
-  if (sideChatPanes(layout, sideChatPaneId).length > 0) return layout;
-  return {
-    ...layout,
-    cells: layout.cells.map((cell) =>
-      cell.id === sideChatPaneId ? withSideChatOf(cell, anchorId) : cell,
-    ),
-  };
-}
-
-/** Drops the ties of `paneId` itself and of the side chats tied to it. */
-export function unlinkPane(layout: PaneLayout, paneId: string): PaneLayout {
-  const cells = layout.cells.map((cell) =>
-    cell.id === paneId || cell.sideChatOf === paneId ? withSideChatOf(cell, undefined) : cell,
-  );
-  return cells.every((cell, index) => cell === layout.cells[index]) ? layout : { ...layout, cells };
-}
-
-/**
- * Shows `target` in `paneId`, which stops being tied to another thread's side chats. A target
- * already in another pane focuses that pane instead.
- */
 export function replacePaneTarget(
   layout: PaneLayout,
   paneId: string,
@@ -170,10 +140,11 @@ export function replacePaneTarget(
 ): PaneLayout {
   const existing = findPaneByTarget(layout, target);
   if (existing) return focusPane(layout, existing.id);
-  const unlinked = unlinkPane(layout, paneId);
   return {
-    ...unlinked,
-    cells: unlinked.cells.map((cell) => (cell.id === paneId ? { ...cell, target } : cell)),
+    ...layout,
+    cells: layout.cells.map((cell) =>
+      cell.id === paneId ? withPaneParent({ ...cell, target }, undefined) : cell,
+    ),
   };
 }
 
@@ -283,7 +254,7 @@ function insertPane(
   const secondSpan = cellSpan(split, axis) - firstSpan;
   const leading = edgeLeads(edge);
   const newCell = withCellPosition(
-    withSideChatOf({ ...split, id: newPaneId, target }, undefined),
+    withPaneParent({ ...split, id: newPaneId, target }, undefined),
     axis,
     leading ? start : boundary,
     leading ? firstSpan : secondSpan,
@@ -312,7 +283,7 @@ function edgeNeighbours(layout: PaneLayout, cell: PaneCell, edge: PaneEdge): Pan
     : cellStart(cell, axis) + cellSpan(cell, axis);
   const from = cellStart(cell, across);
   const to = from + cellSpan(cell, across);
-  const touching = layout.cells.filter((other) => {
+  const touching = orderedPanes(layout).filter((other) => {
     if (other.id === cell.id) return false;
     const otherBoundary = edgeLeads(edge)
       ? cellStart(other, axis) + cellSpan(other, axis)
@@ -390,14 +361,13 @@ export function closePane(layout: PaneLayout, paneId: string): ClosePaneResult |
       const start = edgeLeads(edge) ? cellStart(other, axis) : cellStart(cell, axis);
       return [withCellPosition(other, axis, start, cellSpan(other, axis) + cellSpan(cell, axis))];
     });
-    const survivorId = layout.focusedPaneId === paneId ? neighbours[0]!.id : layout.focusedPaneId;
+    const neighbour =
+      neighbours.find((other) => paneTargetKey(other.target) === cell.parentKey) ?? neighbours[0]!;
+    const survivorId = layout.focusedPaneId === paneId ? neighbour.id : layout.focusedPaneId;
     return {
-      layout: unlinkPane(
-        normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId }),
-        paneId,
-      ),
+      layout: normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId }),
       survivorId,
-      reopenBeside: { paneId: neighbours[0]!.id, edge: OPPOSITE_EDGE[edge] },
+      reopenBeside: { paneId: neighbour.id, edge: OPPOSITE_EDGE[edge] },
     };
   }
   return null;
@@ -409,7 +379,7 @@ export function closeOtherPanes(layout: PaneLayout, paneId: string): PaneLayout 
   return {
     columns: [{ id: layout.columns[0]!.id, size: 100 }],
     rows: [{ id: layout.rows[0]!.id, size: 100 }],
-    cells: [withSideChatOf({ ...cell, column: 0, columnSpan: 1, row: 0, rowSpan: 1 }, undefined)],
+    cells: [{ ...cell, column: 0, columnSpan: 1, row: 0, rowSpan: 1 }],
     focusedPaneId: paneId,
   };
 }
@@ -430,7 +400,9 @@ export function movePane(
   if (!moved) return null;
   return {
     ...moved,
-    cells: moved.cells.map((cell) => withSideChatOf(cell, findPane(layout, cell.id)?.sideChatOf)),
+    cells: moved.cells.map((cell) =>
+      cell.id === paneId ? withPaneParent(cell, moving.parentKey) : cell,
+    ),
   };
 }
 
@@ -567,12 +539,10 @@ export function isValidPaneLayout(layout: PaneLayout): boolean {
   if (new Set(cells.map((cell) => cell.id)).size !== cells.length) return false;
   if (new Set(cells.map((cell) => paneTargetKey(cell.target))).size !== cells.length) return false;
   if (!cells.some((cell) => cell.id === layout.focusedPaneId)) return false;
-  const parents = new Map(cells.map((cell) => [cell.id, cell.sideChatOf]));
+  const parents = new Map(cells.map((cell) => [paneTargetKey(cell.target), cell.parentKey]));
   const tiedToParent = (cell: PaneCell) =>
-    cell.sideChatOf === undefined ||
-    (cell.sideChatOf !== cell.id &&
-      parents.has(cell.sideChatOf) &&
-      parents.get(cell.sideChatOf) === undefined);
+    cell.parentKey === undefined ||
+    (cell.parentKey !== paneTargetKey(cell.target) && parents.get(cell.parentKey) === undefined);
   if (!cells.every(tiedToParent)) return false;
   const occupied = new Set<string>();
   for (const cell of cells) {

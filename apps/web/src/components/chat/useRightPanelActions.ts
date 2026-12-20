@@ -273,7 +273,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       closePreviewPanel();
       return;
     }
-    useRightPanelStore.getState().toggleVisibility(activeThreadRef, view !== window);
+    if (view === window) useRightPanelStore.getState().show(activeThreadRef);
+    else useRightPanelStore.getState().toggleVisibility(activeThreadRef, true);
     dockFloatingPreviewInPanel(activeThreadRef);
     focusActivePanelTerminal(activeThreadRef);
   };

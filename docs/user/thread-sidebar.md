@@ -141,6 +141,8 @@ On web and desktop, show up to four threads at once.
 - **Arrange**: The pane you last clicked is focused; shortcuts and palette actions apply to it. Drag a pane by its header grip to move or swap it, and drag the dividers to resize. Each pane's **...** menu splits it again or closes the other panes.
 - **Close**: Click the **×** in the top-right corner of a pane to close it. To hide just the right panel, choose **Hide right panel** from the **...** menu. Reopen a closed pane with `mod+shift+t`.
 
+If a split makes a pane too narrow for its right panel, Supaterm hides the panel and keeps your tabs. Widen the pane to bring it back, or choose **Show right panel** from the pane's **...** menu to use it at the current width.
+
 ## Pop a thread out into its own window (beta)
 
 In the desktop app, enable **Settings → Labs → Thread pop-out windows**. Then choose **Pop out into window** from the thread's title menu, its right-click menu in the sidebar, or the command palette. You can also bind a key to `thread.popout`. The thread opens in its own window, so you can keep it on another screen while you work in the main window.
@@ -157,6 +159,8 @@ In the desktop app, enable **Settings → Labs → Thread pop-out windows**. The
 Ask a quick side question about a thread without adding to its history. A side chat starts with the thread's context, folder, model, and permissions while the thread keeps working.
 
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Start side chat** in the command palette. On web and desktop it opens in its own pane beside the thread and follows the thread when you switch away and back.
+- On web and desktop, new side chats open to the right of the others. With the default setting, click the title next to **Context from** in any side chat to bring a closed parent back on the left.
+- If there's only room for one side chat pane, opening another takes its place. You can reopen the previous chat from the parent. If the pane holds an unsent draft, widen the window or close a pane first.
 - **Ask about a passage** (web/desktop): Select text in an assistant message and choose **Ask in side chat**. A new side chat opens with the selection quoted in its composer; nothing is sent until you send it.
 - **Find later**: Listed above the thread's composer, and under **Side chats** in thread details on web and desktop. Side chats are hidden from the sidebar and search.
 - **Bring results back**: Choose **Bring back** in the side chat to pass its context to the thread's next message; it's available once the side chat has a finished reply and the thread is idle. To link it instead, choose **Add to chat** (web/desktop) or `@`-mention its title in the thread's composer (not readable by external OpenCode servers).

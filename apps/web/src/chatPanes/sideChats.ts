@@ -1,17 +1,15 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import * as Equal from "effect/Equal";
 
 import type { DraftId } from "../draftId";
-import { randomUUID } from "../lib/utils";
 import type { ThreadRouteTarget } from "../threadRoutes";
 import {
-  canSplitPane,
   closePane,
   type ClosePaneResult,
   findPane,
   findPaneByTarget,
+  focusedPane,
   focusPane,
-  linkSideChatPane,
+  type PaneCell,
   type PaneEdge,
   type PaneLayout,
   type PaneLayoutSize,
@@ -20,314 +18,271 @@ import {
   replacePaneTarget,
   sideChatPanes,
   splitPane,
-  unlinkPane,
+  withPaneParent,
 } from "./layout";
 
 const MAX_PARKED_SIDE_CHATS = 20;
 
-/** The thread a sent draft became, or null while it is unsent. */
 export type DraftThread = (draftId: DraftId) => ScopedThreadRef | null;
-const noDraftThread: DraftThread = () => null;
 
 export interface ParkedSideChats {
   readonly parent: ThreadRouteTarget;
   readonly sideChats: ReadonlyArray<ThreadRouteTarget>;
 }
 
-/** The panes, plus the side chats whose parent left them, newest parent first. */
 export interface PaneArrangement {
   readonly layout: PaneLayout;
   readonly parkedSideChats: ReadonlyArray<ParkedSideChats>;
 }
 
-// A sent draft is parked as its thread: the draft goes away once the thread takes over.
-function parkedTarget(target: ThreadRouteTarget, draftThread: DraftThread): ThreadRouteTarget {
-  const threadRef = target.kind === "draft" ? draftThread(target.draftId) : null;
-  return threadRef ? { kind: "server", threadRef } : target;
+export interface SideChatRequest {
+  readonly parent: ThreadRouteTarget;
+  readonly sideChat: ThreadRouteTarget;
+  readonly open: "child" | "parent" | "citation";
 }
 
-function parkSideChats(
-  state: PaneArrangement,
-  paneId: string,
-  draftThread: DraftThread,
-): PaneArrangement {
-  const pane = findPane(state.layout, paneId);
-  const sideChats = sideChatPanes(state.layout, paneId);
-  if (!pane || sideChats.length === 0) return state;
-  const layout = sideChats.reduce(
-    (current, cell) => closePane(current, cell.id)?.layout ?? current,
-    state.layout,
-  );
-  const targets = sideChats.map((cell) => parkedTarget(cell.target, draftThread));
-  return { layout, parkedSideChats: parkUnder(state.parkedSideChats, pane.target, targets) };
+type PaneRequest =
+  | {
+      readonly kind: "edge";
+      readonly target: ThreadRouteTarget;
+      readonly paneId: string;
+      readonly edge: PaneEdge;
+      readonly parentKey?: string;
+    }
+  | { readonly kind: "replace"; readonly target: ThreadRouteTarget; readonly paneId: string }
+  | { readonly kind: "route"; readonly target: ThreadRouteTarget; readonly main: boolean }
+  | ({ readonly kind: "side" } & SideChatRequest);
+
+export function setPaneParent(layout: PaneLayout, paneId: string, parentKey: string | undefined) {
+  const pane = findPane(layout, paneId);
+  if (!pane || pane.parentKey === parentKey) return layout;
+  if (parentKey !== undefined) {
+    const key = paneTargetKey(pane.target);
+    if (
+      key === parentKey ||
+      layout.cells.some(
+        (other) =>
+          other.parentKey === key || (other.parentKey && paneTargetKey(other.target) === parentKey),
+      )
+    )
+      return layout;
+  }
+  const next = withPaneParent(pane, parentKey);
+  return { ...layout, cells: layout.cells.map((cell) => (cell === pane ? next : cell)) };
 }
 
-/** Earlier entries go first when they come back, so ones already parked under `parent` follow. */
+export function normalizeArrangement(state: PaneArrangement): PaneArrangement {
+  if (state.parkedSideChats.length === 0) return state;
+  let { layout } = state;
+  const seen = new Set<string>();
+  const groups = new Map<string, ParkedSideChats>();
+  for (const entry of state.parkedSideChats) {
+    const parentKey = paneTargetKey(entry.parent);
+    const sideChats = entry.sideChats.filter((target) => {
+      const key = paneTargetKey(target);
+      if (key === parentKey || seen.has(key)) return false;
+      seen.add(key);
+      const visible = findPaneByTarget(layout, target);
+      if (!visible) return true;
+      if (visible.parentKey === undefined) {
+        const parent = findPaneByTarget(layout, entry.parent);
+        layout = setPaneParent(layout, visible.id, parent?.parentKey ?? parentKey);
+      }
+      return false;
+    });
+    if (!sideChats.length) continue;
+    const earlier = groups.get(parentKey);
+    groups.set(parentKey, {
+      parent: entry.parent,
+      sideChats: earlier ? [...earlier.sideChats, ...sideChats] : sideChats,
+    });
+  }
+  return { layout, parkedSideChats: Array.from(groups.values()).slice(0, MAX_PARKED_SIDE_CHATS) };
+}
+
 function parkUnder(
   parked: ReadonlyArray<ParkedSideChats>,
   parent: ThreadRouteTarget,
   sideChats: ReadonlyArray<ThreadRouteTarget>,
 ): ReadonlyArray<ParkedSideChats> {
   const key = paneTargetKey(parent);
-  const keys = new Set(sideChats.map(paneTargetKey));
   const earlier = parked.find((entry) => paneTargetKey(entry.parent) === key);
-  const entry = {
-    parent,
-    sideChats: [
-      ...sideChats,
-      ...(earlier?.sideChats ?? []).filter((target) => !keys.has(paneTargetKey(target))),
-    ],
-  };
+  const entry = { parent, sideChats: [...sideChats, ...(earlier?.sideChats ?? [])] };
   return [entry, ...parked.filter((other) => other !== earlier)].slice(0, MAX_PARKED_SIDE_CHATS);
 }
 
-/** Side chats that do not fit stay parked; one already on screen is tied back to its parent. */
-function restoreSideChats(
+function parkChildren(
   state: PaneArrangement,
-  paneId: string,
-  workspace: PaneLayoutSize | null,
-): PaneArrangement {
-  const pane = findPane(state.layout, paneId);
-  const key = pane ? paneTargetKey(pane.target) : null;
-  const entry = state.parkedSideChats.find((other) => paneTargetKey(other.parent) === key);
-  if (!entry || !workspace) return state;
-  let layout = state.layout;
-  let previousId = paneId;
-  const unopened: ThreadRouteTarget[] = [];
-  for (const target of entry.sideChats) {
-    const shown = findPaneByTarget(layout, target);
-    if (shown) {
-      layout = linkSideChatPane(layout, shown.id, paneId);
-      continue;
-    }
-    const id = randomUUID();
-    const split = canSplitPane(layout, previousId, "right", workspace)
-      ? splitPane(layout, previousId, "right", target, id, randomUUID)
-      : null;
-    if (split) {
-      layout = linkSideChatPane(split, id, paneId);
-      previousId = id;
-    } else {
-      unopened.push(target);
-    }
-  }
-  return {
-    layout: focusPane(layout, paneId),
-    parkedSideChats:
-      unopened.length > 0
-        ? state.parkedSideChats.map((other) =>
-            other === entry ? { ...other, sideChats: unopened } : other,
-          )
-        : state.parkedSideChats.filter((other) => other !== entry),
-  };
-}
-
-/**
- * Shows `target` in `paneId` and focuses it. The thread the pane showed takes its side chats
- * along, and the side chats parked under `target` come back beside it.
- */
-export function showInPane(
-  state: PaneArrangement,
-  paneId: string,
-  target: ThreadRouteTarget,
-  workspace: PaneLayoutSize | null,
-  draftThread: DraftThread = noDraftThread,
-): PaneArrangement {
-  const parked = parkSideChats(state, paneId, draftThread);
-  const layout = focusPane(replacePaneTarget(parked.layout, paneId, target), paneId);
-  return restoreSideChats({ ...parked, layout }, paneId, workspace);
-}
-
-/**
- * Shows a parked side chat with its parent: beside the parent's last side chat when the parent is
- * on screen, else by bringing the parent back. Null when it is not parked or cannot be placed.
- */
-export function showParkedSideChat(
-  state: PaneArrangement,
-  paneId: string,
-  sideChat: ThreadRouteTarget,
-  workspace: PaneLayoutSize | null,
+  pane: PaneCell,
   draftThread: DraftThread,
-): PaneArrangement | null {
-  const key = paneTargetKey(sideChat);
-  const entry = state.parkedSideChats.find((other) =>
-    other.sideChats.some((target) => paneTargetKey(target) === key),
-  );
-  if (!entry) return null;
-  const parentPane = findPaneByTarget(state.layout, entry.parent);
-  if (!parentPane) {
-    const shown = showInPane(state, paneId, entry.parent, workspace, draftThread);
-    const pane = findPaneByTarget(shown.layout, sideChat);
-    return pane ? { ...shown, layout: focusPane(shown.layout, pane.id) } : null;
-  }
-  const rest = { ...state, parkedSideChats: dropParked(state.parkedSideChats, key) };
-  return placeSideChat(rest, parentPane.id, sideChat, workspace);
-}
-
-/**
- * Shows `sideChat` tied to its parent's pane while the parent keeps focus. Null when the parent
- * is not on screen or the side chat finds no place beside it.
- */
-export function showSideChatBesideParent(
-  state: PaneArrangement,
-  parent: ThreadRouteTarget,
-  sideChat: ThreadRouteTarget,
-  workspace: PaneLayoutSize | null,
-): PaneArrangement | null {
-  const parentPane = findPaneByTarget(state.layout, parent);
-  if (!parentPane) return null;
-  const shown = findPaneByTarget(state.layout, sideChat);
-  const placed = shown
-    ? { ...state, layout: linkSideChatPane(state.layout, shown.id, parentPane.id) }
-    : placeSideChat(
-        { ...state, parkedSideChats: dropParked(state.parkedSideChats, paneTargetKey(sideChat)) },
-        parentPane.id,
-        sideChat,
-        workspace,
-      );
-  return placed && { ...placed, layout: focusPane(placed.layout, parentPane.id) };
-}
-
-/** After the parent's last side chat when there is room, else in that side chat's place. */
-function placeSideChat(
-  state: PaneArrangement,
-  parentPaneId: string,
-  sideChat: ThreadRouteTarget,
-  workspace: PaneLayoutSize | null,
-): PaneArrangement | null {
-  const besideId = sideChatPanes(state.layout, parentPaneId).at(-1)?.id ?? parentPaneId;
-  const id = randomUUID();
-  const split =
-    workspace && canSplitPane(state.layout, besideId, "right", workspace)
-      ? splitPane(state.layout, besideId, "right", sideChat, id, randomUUID)
-      : null;
-  if (split) return { ...state, layout: linkSideChatPane(split, id, parentPaneId) };
-  return swapInSideChat(state, parentPaneId, sideChat);
-}
-
-export function dropParked(
-  parked: ReadonlyArray<ParkedSideChats>,
-  key: string,
-): ReadonlyArray<ParkedSideChats> {
-  return parked.flatMap((entry) => {
-    const sideChats = entry.sideChats.filter((target) => paneTargetKey(target) !== key);
-    return sideChats.length === 0 ? [] : [{ ...entry, sideChats }];
-  });
-}
-
-/**
- * With no room beside its parent, a side chat takes the pane of the parent's last side chat,
- * which is parked. Null when the parent has no side chat on screen, or when that one is an unsent
- * draft, which nothing lists once it is parked.
- */
-export function swapInSideChat(
-  state: PaneArrangement,
-  parentPaneId: string,
-  sideChat: ThreadRouteTarget,
-): PaneArrangement | null {
-  const parent = findPane(state.layout, parentPaneId);
-  const last = sideChatPanes(state.layout, parentPaneId).at(-1);
-  if (!parent || !last || last.target.kind === "draft" || findPaneByTarget(state.layout, sideChat))
-    return null;
-  const cells = state.layout.cells.map((cell) =>
-    cell.id === last.id ? { ...cell, target: sideChat } : cell,
-  );
-  const parked = dropParked(state.parkedSideChats, paneTargetKey(sideChat));
-  return {
-    layout: focusPane({ ...state.layout, cells }, last.id),
-    parkedSideChats: parkUnder(parked, parent.target, [last.target]),
-  };
-}
-
-/** Opens `target` beside `paneId` with its parked side chats; null when it cannot split. */
-export function openBeside(
-  state: PaneArrangement,
-  paneId: string,
-  edge: PaneEdge,
-  target: ThreadRouteTarget,
-  newPaneId: string,
-  workspace: PaneLayoutSize | null,
-): PaneArrangement | null {
-  const layout = splitPane(state.layout, paneId, edge, target, newPaneId, randomUUID);
-  return layout ? restoreSideChats({ ...state, layout }, newPaneId, workspace) : null;
-}
-
-/** The same conversation under a new target, such as a promoted draft, so the pane keeps its tie. */
-export function retargetPane(
-  state: PaneArrangement,
-  paneId: string,
-  target: ThreadRouteTarget,
 ): PaneArrangement {
-  const parked = parkSideChats(state, paneId, noDraftThread);
+  const children = sideChatPanes(state.layout, paneTargetKey(pane.target));
+  if (!children.length) return state;
+  const layout = children.reduce(
+    (current, cell) => closePane(current, cell.id)?.layout ?? current,
+    state.layout,
+  );
+  const targets = children.map(({ target }) => {
+    const threadRef = target.kind === "draft" ? draftThread(target.draftId) : null;
+    return threadRef ? { kind: "server" as const, threadRef } : target;
+  });
+  return { layout, parkedSideChats: parkUnder(state.parkedSideChats, pane.target, targets) };
+}
+
+function focusOpenedPane(layout: PaneLayout, cell: PaneCell, target: ThreadRouteTarget) {
+  const focused = focusPane(layout, cell.id);
+  if (
+    target.kind !== "linked" ||
+    cell.target.kind !== "linked" ||
+    Boolean(target.target.autoConnect) === Boolean(cell.target.target.autoConnect)
+  )
+    return focused;
+  const updated = { ...cell.target.target, autoConnect: target.target.autoConnect === true };
   return {
-    ...parked,
-    layout: {
-      ...parked.layout,
-      cells: parked.layout.cells.map((cell) => (cell.id === paneId ? { ...cell, target } : cell)),
-    },
+    ...focused,
+    cells: focused.cells.map((entry) =>
+      entry.id === cell.id
+        ? { ...entry, target: { kind: "linked" as const, target: updated } }
+        : entry,
+    ),
   };
 }
 
-/**
- * Closes `paneId` and parks its side chats, unless they are all that would be left or the
- * thread is gone for good.
- */
+export function placePane(
+  state: PaneArrangement,
+  request: PaneRequest,
+  workspace: PaneLayoutSize | null,
+  createId: () => string,
+  draftThread: DraftThread = () => null,
+): PaneArrangement | "blocked" | null {
+  const split = (layout: PaneLayout, paneId: string, edge: PaneEdge, next: ThreadRouteTarget) => {
+    if (!workspace) return null;
+    const result = splitPane(layout, paneId, edge, next, createId(), createId);
+    return result && paneLayoutFits(result, workspace) ? result : null;
+  };
+
+  const restoreChildren = (
+    from: PaneArrangement,
+    requested?: ThreadRouteTarget,
+  ): PaneArrangement => {
+    const pane = focusedPane(from.layout);
+    const key = paneTargetKey(pane.target);
+    const entry = from.parkedSideChats.find((group) => paneTargetKey(group.parent) === key);
+    let layout = from.layout;
+    for (const child of entry?.sideChats ?? []) {
+      if (findPaneByTarget(layout, child)) continue;
+      const anchor = sideChatPanes(layout, key).at(-1) ?? pane;
+      const next = split(layout, anchor.id, "right", child);
+      if (!next) break;
+      layout = setPaneParent(next, next.focusedPaneId, key);
+    }
+    if (requested && layout !== from.layout && !findPaneByTarget(layout, requested)) {
+      layout = replacePaneTarget(layout, layout.focusedPaneId, requested);
+      layout = setPaneParent(layout, layout.focusedPaneId, key);
+    }
+    return normalizeArrangement({ ...from, layout: focusPane(layout, pane.id) });
+  };
+
+  const replace = (pane: PaneCell, next: ThreadRouteTarget, requested?: ThreadRouteTarget) => {
+    const parked = parkChildren(state, pane, draftThread);
+    const layout = focusPane(replacePaneTarget(parked.layout, pane.id, next), pane.id);
+    return restoreChildren({ ...parked, layout }, requested);
+  };
+
+  const placeChild = (
+    parent: ThreadRouteTarget,
+    target: ThreadRouteTarget,
+    keepParent: boolean,
+  ) => {
+    const parentPane = findPaneByTarget(state.layout, parent);
+    if (keepParent && !parentPane) return null;
+    const key = parentPane?.parentKey ?? paneTargetKey(parent);
+    const siblings = sideChatPanes(state.layout, key);
+    const anchor = siblings.at(-1) ?? parentPane ?? focusedPane(state.layout);
+    const shown = findPaneByTarget(state.layout, target);
+    let layout = shown
+      ? focusPane(state.layout, shown.id)
+      : split(state.layout, anchor.id, "right", target);
+    let { parkedSideChats } = state;
+    if (!layout) {
+      const last = siblings.findLast(
+        (cell) => cell.id !== parentPane?.id && cell.target.kind !== "draft",
+      );
+      if (!last) return siblings.some((cell) => cell.target.kind === "draft") ? "blocked" : null;
+      layout = focusPane(replacePaneTarget(state.layout, last.id, target), last.id);
+      const root = state.layout.cells.find((cell) => paneTargetKey(cell.target) === key);
+      parkedSideChats = parkUnder(parkedSideChats, root?.target ?? parent, [last.target]);
+    }
+    layout = setPaneParent(layout, layout.focusedPaneId, key);
+    if (keepParent && parentPane) layout = focusPane(layout, parentPane.id);
+    return normalizeArrangement({ layout, parkedSideChats });
+  };
+
+  let { layout } = state;
+  if (request.kind === "side") {
+    const { parent, sideChat, open } = request;
+    if (open !== "parent") return placeChild(parent, sideChat, open === "citation");
+    const childPane = findPaneByTarget(layout, sideChat);
+    const existing = findPaneByTarget(layout, parent);
+    const key = existing?.parentKey ?? paneTargetKey(parent);
+    if (childPane) layout = setPaneParent(layout, childPane.id, key);
+    if (existing) return normalizeArrangement({ ...state, layout: focusPane(layout, existing.id) });
+    const anchor = sideChatPanes(layout, key)[0];
+    const next = split(layout, anchor?.id ?? layout.focusedPaneId, "left", parent);
+    return next && restoreChildren({ ...state, layout: next });
+  }
+
+  const { target } = request;
+  const existing = findPaneByTarget(layout, target);
+  if (existing) return { ...state, layout: focusOpenedPane(layout, existing, target) };
+
+  if (request.kind === "edge") {
+    const next = split(layout, request.paneId, request.edge, target);
+    if (!next) return null;
+    return restoreChildren({
+      ...state,
+      layout: setPaneParent(next, next.focusedPaneId, request.parentKey),
+    });
+  }
+  if (request.kind === "replace") {
+    const pane = findPane(layout, request.paneId);
+    return pane ? replace(pane, target) : null;
+  }
+
+  const focused = focusedPane(layout);
+  const anchor =
+    layout.cells.find((cell) => paneTargetKey(cell.target) === focused.parentKey) ?? focused;
+  const key = paneTargetKey(target);
+  const parked =
+    !request.main &&
+    state.parkedSideChats.find((entry) =>
+      entry.sideChats.some((child) => paneTargetKey(child) === key),
+    );
+  if (parked) {
+    const parent = findPaneByTarget(layout, parked.parent);
+    if (parent) {
+      const placed = placeChild(parked.parent, target, false);
+      if (placed) return placed;
+    } else {
+      const restored = replace(anchor, parked.parent, target);
+      const pane = findPaneByTarget(restored.layout, target);
+      if (pane) return { ...restored, layout: focusPane(restored.layout, pane.id) };
+    }
+  }
+  return replace(anchor, target);
+}
+
 export function closePaneWithSideChats(
   state: PaneArrangement,
   paneId: string,
   threadGone: boolean,
 ): { readonly arrangement: PaneArrangement; readonly closed: ClosePaneResult } | null {
-  const parked = threadGone ? state : parkSideChats(state, paneId, noDraftThread);
+  const pane = findPane(state.layout, paneId);
+  if (!pane) return null;
+  const parked = threadGone ? state : parkChildren(state, pane, () => null);
   const from = parked.layout.cells.length < 2 ? state : parked;
   const closed = closePane(from.layout, paneId);
-  return closed ? { arrangement: { ...from, layout: closed.layout }, closed } : null;
-}
-
-export function restoreClosedLayout(
-  state: PaneArrangement,
-  previous: PaneLayout,
-  workspace: PaneLayoutSize | null,
-): PaneArrangement | null {
-  if (workspace && !paneLayoutFits(previous, workspace)) return null;
-  const expected = closePaneWithSideChats(
-    { layout: previous, parkedSideChats: [] },
-    previous.focusedPaneId,
-    false,
-  )?.arrangement;
-  if (
-    !expected ||
-    !Equal.equals(expected.layout, focusPane(state.layout, expected.layout.focusedPaneId))
-  )
-    return null;
-  const [parked] = expected.parkedSideChats;
-  if (!parked) return { ...state, layout: previous };
-  const parentKey = paneTargetKey(parked.parent);
-  const current = state.parkedSideChats.find((entry) => paneTargetKey(entry.parent) === parentKey);
-  if (!Equal.equals(current?.sideChats.slice(0, parked.sideChats.length), parked.sideChats))
-    return null;
-  return {
-    layout: previous,
-    parkedSideChats: parked.sideChats.reduce(
-      (entries, target) => dropParked(entries, paneTargetKey(target)),
-      state.parkedSideChats,
-    ),
-  };
-}
-
-export function untieSideChat(layout: PaneLayout, sideChat: ThreadRouteTarget): PaneLayout {
-  const pane = findPaneByTarget(layout, sideChat);
-  return pane ? unlinkPane(layout, pane.id) : layout;
-}
-
-/** A draft parked before its first send finished stands for its thread once the draft is gone. */
-export function promoteParkedDraft(
-  parked: ReadonlyArray<ParkedSideChats>,
-  draft: ThreadRouteTarget,
-  thread: ThreadRouteTarget,
-): ReadonlyArray<ParkedSideChats> {
-  const key = paneTargetKey(draft);
-  return parked.map((entry) => ({
-    ...entry,
-    sideChats: entry.sideChats.map((target) => (paneTargetKey(target) === key ? thread : target)),
-  }));
+  return closed
+    ? { arrangement: normalizeArrangement({ ...from, layout: closed.layout }), closed }
+    : null;
 }

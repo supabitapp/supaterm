@@ -3,6 +3,7 @@ import {
   type SideThreadOpenIntent,
   type SideThreadPair,
 } from "@supaterm/client-runtime/side-thread";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
 import type { OrchestrationV2ThreadHandoff, ScopedThreadRef } from "@supaterm/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,8 +13,15 @@ import { openSideChatBeside, openThreadBeside } from "../chatPanes/actions";
 import { getClientSettings } from "../hooks/useSettings";
 import { readEnvironment } from "../state/environments";
 import { useRightPanelStore } from "../rightPanelStore";
-import { isThreadPoppedOut } from "../threadPopoutStore";
+import { isThreadPoppedOut, revealThreadPopout } from "../threadPopoutStore";
 import { buildThreadRouteParams, threadRouteLocation } from "../threadRoutes";
+import { showSideChatNoRoom } from "../chatPanes/sideChatFeedback";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    openInMainPane?: boolean;
+  }
+}
 
 export function useOpenSideThread() {
   const navigate = useNavigate();
@@ -24,6 +32,7 @@ export function useOpenSideThread() {
     readonly pair: SideThreadPair | null;
   }) => {
     const { threadRef, pair } = input;
+    if (revealThreadPopout(threadRef)) return;
     const place = resolveSideThreadOpenTarget({
       preference: getClientSettings().sideThreadOpenTarget,
       intent: input.intent,
@@ -31,17 +40,20 @@ export function useOpenSideThread() {
     });
     const target = { kind: "server", threadRef } as const;
     if (place === "panel") {
-      const opened = pair
-        ? openSideChatBeside(target, {
-            parentRef: pair.parentRef,
-            sideChat: { kind: "server", threadRef: pair.childRef },
-          })
-        : openThreadBeside(target, "right");
-      if (opened) return;
+      if (pair) {
+        const opened = openSideChatBeside({
+          open: scopedThreadKey(threadRef) === scopedThreadKey(pair.childRef) ? "child" : "parent",
+          parent: { kind: "server", threadRef: pair.parentRef },
+          sideChat: { kind: "server", threadRef: pair.childRef },
+        });
+        if (opened === "blocked") return void showSideChatNoRoom();
+        if (opened === "opened") return;
+      } else if (openThreadBeside(target, "right")) return;
     }
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
+      state: { openInMainPane: true },
     });
   };
 }

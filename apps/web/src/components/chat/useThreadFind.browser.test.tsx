@@ -752,8 +752,9 @@ const paneTarget = (environmentId: EnvironmentId) => ({
   kind: "server" as const,
   threadRef: { environmentId, threadId },
 });
-const paneScope = (paneId: string) => ({
+const paneScope = (paneId: string, environmentId: EnvironmentId) => ({
   paneId,
+  target: paneTarget(environmentId),
   layoutVersion: paneId,
   narrow: false,
   collapsed: false,
@@ -785,7 +786,7 @@ async function renderSplit(resources: AsyncDisposableStack) {
   const store = useChatPaneStore.getState();
   store.reconcileRoute(paneTarget(a), { width: 1600, height: 900 });
   const paneA = useChatPaneStore.getState().layout!.focusedPaneId;
-  const paneB = store.split(paneA, "right", paneTarget(b), null)!;
+  const paneB = store.split(paneA, "right", paneTarget(b), { width: 1600, height: 900 })!;
   store.focus(paneA);
 
   const root = createRootRoute();
@@ -802,10 +803,10 @@ async function renderSplit(resources: AsyncDisposableStack) {
     await render(
       <>
         <RouterProvider router={router} />
-        <PaneScopeProvider value={paneScope(paneA)}>
+        <PaneScopeProvider value={paneScope(paneA, a)}>
           <FindPane environmentId={a} />
         </PaneScopeProvider>
-        <PaneScopeProvider value={paneScope(paneB)}>
+        <PaneScopeProvider value={paneScope(paneB, b)}>
           <FindPane environmentId={b} />
         </PaneScopeProvider>
       </>,

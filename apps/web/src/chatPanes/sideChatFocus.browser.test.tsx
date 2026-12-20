@@ -12,6 +12,7 @@ import { openCommandPalette } from "~/commandPaletteBus";
 import { useChatPaneStore } from "./store";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
+import { useRightPanelStore } from "~/rightPanelStore";
 import {
   ENVIRONMENT_ID,
   installFakeEnvironment,
@@ -48,7 +49,7 @@ const START_FROM = {
 };
 
 it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
-  "a side chat started from the %s focuses the message input in its own pane",
+  "starting a side chat from the %s lets both composers accept input with Diff open",
   async (from) => {
     useChatPaneStore.setState({
       layout: null,
@@ -57,7 +58,9 @@ it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
       openToSide: null,
       historyMode: "replace",
     });
-    const parent = threadWithHistory("thread-a", 1);
+    const parent = threadWithHistory(`thread-${from}`, 1);
+    const parentRef = { environmentId: ENVIRONMENT_ID, threadId: parent.id };
+    useRightPanelStore.getState().open(parentRef, "diff");
     using _environment = installFakeEnvironment([parent], { acceptCommands: true });
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
@@ -71,6 +74,8 @@ it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
     // AppRoot brings its own router.
     await using _app = await render(<AppRoot router={router} />, { router: false });
     const editors = () => document.querySelectorAll<HTMLElement>('[data-testid="composer-editor"]');
+    const diff = page.getByRole("button", { name: "Diff", exact: true });
+    await expect.element(diff).toBeVisible();
     await expect.element(page.getByTestId("composer-editor")).toBeVisible();
     await userEvent.click(page.getByTestId("composer-editor"));
 
@@ -83,5 +88,11 @@ it.each(Object.keys(START_FROM) as Array<keyof typeof START_FROM>)(
       expect(pane).toBe(editors()[1]!.closest("[data-chat-pane]"));
       expect(editors()[1]!.contains(document.activeElement)).toBe(true);
     });
+    await userEvent.click(editors()[0]!);
+    await userEvent.keyboard("continue here");
+    await expect.element(editors()[0]!).toHaveTextContent("continue here");
+    await userEvent.click(page.getByRole("button", { name: "Close pane", exact: true }).nth(1));
+    await expect.element(diff).toBeVisible();
+    expect(editors()[0]!.contains(document.activeElement)).toBe(true);
   },
 );

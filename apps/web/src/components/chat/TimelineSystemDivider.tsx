@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { IconComponent } from "@supaterm/icons";
 
 import { cn } from "~/lib/utils";
@@ -12,7 +12,10 @@ export function TimelineSystemDivider(props: {
   readonly tone?: "neutral" | "danger";
   readonly icon?: IconComponent;
   readonly actionLabel?: string;
-  readonly onAction?: () => void;
+  readonly action?: Pick<
+    ComponentProps<"button">,
+    "onClick" | "onMouseDown" | "onAuxClick" | "onKeyDown" | "onContextMenu"
+  >;
 }) {
   const Icon = props.icon;
   const danger = props.tone === "danger";
@@ -34,7 +37,7 @@ export function TimelineSystemDivider(props: {
         "flex min-w-0 flex-wrap gap-1.5",
         props.centerDetail ? "items-center" : "items-baseline",
         danger && "text-destructive",
-        props.onAction && !danger && "group-hover/timeline-row:text-foreground",
+        props.action?.onClick && !danger && "group-hover/timeline-row:text-foreground",
       )}
     >
       <span className="max-w-full shrink-0">{props.label}</span>
@@ -53,12 +56,12 @@ export function TimelineSystemDivider(props: {
 
   return (
     <div className="py-1">
-      {props.onAction ? (
+      {props.action?.onClick ? (
         <SharedTooltipTrigger
           render={
             <WorkLogButton
               aria-label={props.actionLabel}
-              onClick={props.onAction}
+              {...props.action}
               icon={icon}
               label={label}
               wrapLabel

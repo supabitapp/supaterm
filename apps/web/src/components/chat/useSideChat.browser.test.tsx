@@ -17,6 +17,7 @@ import { useSideChat } from "./useSideChat";
 const harness = vi.hoisted(() => ({
   opened: [] as DraftId[],
   forks: [] as Array<() => void>,
+  blocked: false,
 }));
 vi.mock(import("@supaterm/client-runtime/state/side-chats"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -27,9 +28,9 @@ vi.mock(import("@supaterm/client-runtime/state/side-chats"), async (importOrigin
 }));
 vi.mock(import("../../chatPanes/actions"), async (importOriginal) => ({
   ...(await importOriginal()),
-  openSideChatBeside: (target) => {
+  openSideChatBeside: ({ sideChat: target }) => {
     if (target.kind === "draft") harness.opened.push(target.draftId);
-    return true;
+    return harness.blocked ? "blocked" : "opened";
   },
 }));
 vi.mock(import("../../chatPanes/paneScope"), async (importOriginal) => ({
@@ -56,6 +57,7 @@ const parentRef: ScopedThreadRef = scopeThreadRef(environmentId, parent.id);
 function setup() {
   harness.opened = [];
   harness.forks = [];
+  harness.blocked = false;
 }
 
 function image(id: string): ComposerImageAttachment {
@@ -81,6 +83,30 @@ function SideChatProbe(props: { onReady: (send: ReturnType<typeof useSideChat>["
   });
   return null;
 }
+
+it("keeps the prompt and attachments in the original composer when no side pane fits", async () => {
+  setup();
+  harness.blocked = true;
+  let send!: ReturnType<typeof useSideChat>["send"];
+  await using _screen = await render(<SideChatProbe onReady={(value) => (send = value)} />);
+  const store = useComposerDraftStore.getState();
+  const attachment = image("diagram");
+  store.setPrompt(parentRef, "/side explain this");
+  store.addImage(parentRef, attachment);
+  const before = store.getComposerDraft(parentRef);
+  const opened = await send("explain this", {
+    from: parentRef,
+    text: "explain this",
+    context: undefined,
+    titleSeed: "explain this",
+    attachments: [attachment],
+  });
+  expect(opened).toBe(false);
+  expect(store.getComposerDraft(parentRef)).toEqual(before);
+  expect(store.getDraftThread(harness.opened[0]!)).toBeNull();
+  expect(harness.forks).toHaveLength(0);
+  store.clearComposerContent(parentRef);
+});
 
 it("clears a side chat's first message from its composer but keeps what was added while it sent", async () => {
   setup();
