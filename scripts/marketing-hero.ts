@@ -913,10 +913,12 @@ async function main(): Promise<void> {
   const workspace = await createWorkspace(root);
   const port = await reservePort();
   const { server, pairingUrl } = startServer(root, home, port);
-  const browser = await chromium.launch().catch(async (error: unknown) => {
-    await stopServer(server);
-    throw error;
-  });
+  const browser = await chromium
+    .launch({ args: ["--font-render-hinting=none"] })
+    .catch(async (error: unknown) => {
+      await stopServer(server);
+      throw error;
+    });
   try {
     const startupPairingUrl = await pairingUrl;
     const environmentId = (
