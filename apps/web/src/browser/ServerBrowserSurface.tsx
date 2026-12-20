@@ -22,7 +22,6 @@ import type {
   PreviewViewportSetting,
 } from "@supaterm/contracts";
 import { readFreshPreviewStreamAccess } from "~/state/previewStream";
-import { BotIcon, EyeIcon, MousePointerFilledIcon, UserIcon } from "@supaterm/icons";
 import {
   type ClipboardEvent,
   type FormEvent,
@@ -37,14 +36,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { createPortal } from "react-dom";
 
 import { AgentCursorMark } from "~/components/preview/AgentBrowserCursor";
 import { CommandBlock } from "~/components/CommandBlock";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem } from "~/components/ui/menu";
-import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { toastManager } from "~/components/ui/toast";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
@@ -59,6 +56,7 @@ export interface ServerBrowserHandle {
   readonly history: (delta: -1 | 1) => void;
   readonly reload: (options?: { readonly ignoreCache?: boolean }) => void;
   readonly stopLoading: () => void;
+  readonly changeControl: (action: "takeControl" | "releaseControl") => void;
   readonly viewport: (setting: PreviewViewportSetting) => void;
   readonly canvas: () => HTMLCanvasElement | null;
 }
@@ -220,92 +218,13 @@ function offerDownload(
   });
 }
 
-type ControlPosition = "top" | "bottom" | HTMLElement | null;
-
-function StreamControl({
-  control,
-  position,
-  onChange,
-}: {
-  control: PreviewStreamControl | null;
-  position: ControlPosition;
-  onChange: () => void;
-}) {
-  const messages = useMessages();
-  const status = previewStreamControlLabel(control, messages);
-  const ownsPage = control?.controller === "you";
-  const action = ownsPage ? <T>Release control</T> : <T>Take control</T>;
-  const available = control?.canOperate && control.controller !== "another-viewer";
-  if (position === null) return null;
-  if (typeof position === "string") {
-    return (
-      <div
-        className={cn(
-          "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
-          position === "bottom" ? "order-last border-t" : "border-b",
-        )}
-      >
-        <span role="status" className="text-xs text-muted-foreground">
-          {status}
-        </span>
-        {control?.canOperate ? (
-          <Button variant="outline" size="xs" disabled={!available} onClick={onChange}>
-            {action}
-          </Button>
-        ) : null}
-      </div>
-    );
-  }
-  const Icon = ownsPage
-    ? MousePointerFilledIcon
-    : control?.controller === "agent"
-      ? BotIcon
-      : control?.controller === "another-viewer"
-        ? UserIcon
-        : EyeIcon;
-  return createPortal(
-    <>
-      <span role="status" className="sr-only">
-        {status}
-      </span>
-      <SharedTooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant={available && !ownsPage ? "secondary" : "ghost-muted"}
-            size="xs"
-            aria-disabled={!available || undefined}
-            aria-description={available ? status : undefined}
-            onClick={available ? onChange : undefined}
-          />
-        }
-        label={
-          available ? (
-            <>
-              {status} · {action}
-            </>
-          ) : (
-            status
-          )
-        }
-      >
-        <Icon aria-hidden />
-        <span className="w-26 truncate sm:w-23 @max-[20rem]/chrome:sr-only @min-[25rem]/chrome:@max-[30rem]/chrome:sr-only">
-          {available ? action : status}
-        </span>
-      </SharedTooltipTrigger>
-    </>,
-    position,
-  );
-}
-
 export function ServerBrowserSurface(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: string;
   readonly tabId: string;
   readonly visible: boolean;
   readonly followSize?: boolean;
-  readonly controlPosition?: ControlPosition;
+  readonly controlPosition?: "top" | "bottom" | "toolbar";
   readonly onFirstFrame?: () => void;
   readonly onNoFrames?: () => void;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
@@ -563,6 +482,7 @@ export function ServerBrowserSurface(props: {
       reload: (options) =>
         send({ type: "reload", ...(options?.ignoreCache ? { ignoreCache: true } : {}) }),
       stopLoading: () => send({ type: "stopLoading" }),
+      changeControl: (type) => send({ type }),
       viewport: (setting) => send({ type: "viewport", setting }),
       canvas: () => (!pdfUrl && hasFrameRef.current ? canvasRef.current : null),
     }),
@@ -1076,13 +996,30 @@ export function ServerBrowserSurface(props: {
       data-server-browser-surface={tabId}
       onMouseUp={handleMouseUp}
     >
-      <StreamControl
-        position={controlPosition}
-        control={control}
-        onChange={() =>
-          send({ type: control?.controller === "you" ? "releaseControl" : "takeControl" })
-        }
-      />
+      {controlPosition !== "toolbar" ? (
+        <div
+          className={cn(
+            "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
+            controlPosition === "bottom" ? "order-last border-t" : "border-b",
+          )}
+        >
+          <span role="status" className="text-xs text-muted-foreground">
+            {previewStreamControlLabel(control, messages)}
+          </span>
+          {control?.canOperate ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={control.controller === "another-viewer"}
+              onClick={() =>
+                send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
+              }
+            >
+              {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="relative min-h-0 flex-1">
         {pdfUrl ? (
           <embed

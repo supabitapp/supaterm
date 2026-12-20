@@ -1,5 +1,13 @@
+import {
+  previewStreamControlLabel,
+  type PreviewStreamControl,
+} from "@supaterm/client-runtime/preview/server-browser-stream";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
+  BotIcon,
+  EyeIcon,
+  MousePointerFilledIcon,
+  UserIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CameraIcon,
@@ -22,7 +30,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useShortcutLabel } from "~/hooks/useShortcutLabel";
 import { PREVIEW_FOCUS_SHORTCUT_OPTIONS } from "~/lib/previewFocus";
 import { cn } from "~/lib/utils";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { preloadThreadPreviewMiniPlayer } from "./ThreadPreviewMiniPlayerHost";
 
 interface Props {
@@ -52,6 +60,63 @@ interface Props {
   streamControl?: ReactNode;
   trailingActions?: ReactNode;
   leadingActions?: ReactNode;
+}
+
+const controllerIcons = {
+  you: MousePointerFilledIcon,
+  agent: BotIcon,
+  "another-viewer": UserIcon,
+  unclaimed: EyeIcon,
+};
+
+export function PreviewStreamControlButton({
+  control,
+  onChange,
+}: {
+  control: PreviewStreamControl | null;
+  onChange: (action: "takeControl" | "releaseControl") => void;
+}) {
+  const messages = useMessages();
+  const status = previewStreamControlLabel(control, messages);
+  const ownsPage = control?.controller === "you";
+  const action = ownsPage ? <T>Release control</T> : <T>Take control</T>;
+  const available = control?.canOperate && control.controller !== "another-viewer";
+  const Icon = control?.canOperate ? controllerIcons[control.controller] : EyeIcon;
+  return (
+    <>
+      <span role="status" className="sr-only">
+        {status}
+      </span>
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant={available && !ownsPage ? "secondary" : "ghost-muted"}
+            size="xs"
+            aria-disabled={!available || undefined}
+            aria-description={available ? status : undefined}
+            onClick={
+              available ? () => onChange(ownsPage ? "releaseControl" : "takeControl") : undefined
+            }
+          />
+        }
+        label={
+          available ? (
+            <>
+              {status} · {action}
+            </>
+          ) : (
+            status
+          )
+        }
+      >
+        <Icon aria-hidden />
+        <span className="w-26 truncate sm:w-23 @max-[20rem]/chrome:sr-only @min-[25rem]/chrome:@max-[30rem]/chrome:sr-only">
+          {available ? action : status}
+        </span>
+      </SharedTooltipTrigger>
+    </>
+  );
 }
 
 const NOOP = () => {};

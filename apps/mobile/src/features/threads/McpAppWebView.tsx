@@ -348,8 +348,9 @@ export function ThreadMcpApp(props: {
       openLink: async (url) => {
         const { m, previewTunnelOff } = latest.current;
         const loopback = previewTunnelOff ? null : loopbackUrlForDevice(url);
+        const tappedPreview = loopback !== null && userActive.current;
         if (
-          (loopback === null || !userActive.current) &&
+          !tappedPreview &&
           !(await confirm(
             m(msg`Open a link from ${{ server: app.server }}?`),
             url,

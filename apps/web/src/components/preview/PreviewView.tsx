@@ -5,7 +5,10 @@ import type {
   DesktopPreviewAnnotationVoiceConfig,
   DesktopPreviewScreenshotArtifact,
 } from "@supaterm/contracts";
-import { previewStreamDownloadUrl } from "@supaterm/client-runtime/preview/server-browser-stream";
+import {
+  previewStreamDownloadUrl,
+  type PreviewStreamControl,
+} from "@supaterm/client-runtime/preview/server-browser-stream";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -79,7 +82,7 @@ import { subscribePreviewAction } from "./previewActionBus";
 import { closePreviewSession } from "./closePreviewSession";
 import { openPreviewSession } from "./openPreviewSession";
 import { showPreviewPopup } from "./showPreviewPopup";
-import { PreviewChromeRow } from "./PreviewChromeRow";
+import { PreviewChromeRow, PreviewStreamControlButton } from "./PreviewChromeRow";
 import { PreviewEmptyState } from "./PreviewEmptyState";
 import { PreviewMoreMenu, type PreviewMoreMenuActions } from "./PreviewMoreMenu";
 import { commitBrowserViewportChange } from "~/browser/browserViewportActions";
@@ -254,7 +257,6 @@ export function PreviewView({
   const isServerTab = snapshot?.runtime === "server" && !nativeServerTab;
   const serverOwnsRendering = snapshot?.runtime === "server";
   const serverSurfaceRef = useRef<ServerBrowserHandle | null>(null);
-  const [streamControlSlot, setStreamControlSlot] = useState<HTMLDivElement | null>(null);
   const serverSurfaceBoxRef = useRef<HTMLDivElement | null>(null);
   const [serverAspectRatio, setServerAspectRatio] = useState<number | null>(null);
   const [serverToolbarWidth, setServerToolbarWidth] = useState(0);
@@ -269,8 +271,13 @@ export function PreviewView({
       setServerToolbarWidth(Math.max(1, Math.round(entry?.contentRect.width ?? 0))),
     );
   }, [serverToolbarShown]);
-  const [serverControlledTabId, setServerControlledTabId] = useState<string | null>(null);
-  const serverInputDisabled = isServerTab && serverControlledTabId !== runtimeTabId;
+  const [serverControl, setServerControl] = useState<{
+    tabId: string;
+    control: PreviewStreamControl;
+  } | null>(null);
+  const streamControl =
+    serverControl && serverControl.tabId === runtimeTabId ? serverControl.control : null;
+  const serverInputDisabled = isServerTab && streamControl?.controller !== "you";
   const [serverStreamSettledTabId, setServerStreamSettledTabId] = useState<string | null>(null);
   // A desktop page that mounted before its tab went headless leaves its stale state here.
   const desktopOverlay =
@@ -1065,7 +1072,12 @@ export function PreviewView({
         inputDisabled={serverInputDisabled}
         urlInputRef={urlInputRef}
         streamControl={
-          isServerTab ? <div className="flex shrink-0" ref={setStreamControlSlot} /> : null
+          isServerTab ? (
+            <PreviewStreamControlButton
+              control={streamControl}
+              onChange={(action) => serverSurfaceRef.current?.changeControl(action)}
+            />
+          ) : null
         }
         onBack={handleBack}
         onForward={handleForward}
@@ -1161,7 +1173,7 @@ export function PreviewView({
               <ServerBrowserSurface
                 key={runtimeTabId}
                 ref={serverSurfaceRef}
-                controlPosition={streamControlSlot}
+                controlPosition="toolbar"
                 environmentId={threadRef.environmentId}
                 threadId={threadRef.threadId}
                 tabId={snapshot.tabId}
@@ -1170,7 +1182,7 @@ export function PreviewView({
                 onFirstFrame={() => setServerStreamSettledTabId(runtimeTabId)}
                 onNoFrames={() => setServerStreamSettledTabId(runtimeTabId)}
                 onControl={(control) =>
-                  setServerControlledTabId(control?.controller === "you" ? runtimeTabId : null)
+                  setServerControl(control ? { tabId: runtimeTabId, control } : null)
                 }
                 onPopup={(popupTabId) => showPreviewPopup(threadRef, popupTabId, "panel")}
                 // Stays connected under the empty state so a URL picked there reaches the page.
