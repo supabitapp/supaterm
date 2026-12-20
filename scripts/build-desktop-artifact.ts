@@ -1007,6 +1007,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/browser-secret/**/*",
   "!apps/desktop/prod-resources/apple-speech",
   "!apps/desktop/prod-resources/apple-speech/**/*",
+  "!apps/desktop/prod-resources/mission-control",
+  "!apps/desktop/prod-resources/mission-control/**/*",
   "!apps/desktop/prod-resources/sd-eject-guard",
   "!apps/desktop/prod-resources/sd-eject-guard/**/*",
   // Windows stages the server sidecar below prod-resources so electron-builder
@@ -2241,7 +2243,7 @@ export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (inp
   );
 });
 
-export const stageSdEjectGuard = Effect.fn("stageSdEjectGuard")(function* (input: {
+export const stageMacHelpers = Effect.fn("stageMacHelpers")(function* (input: {
   readonly repoRoot: string;
   readonly stageResourcesDir: string;
   readonly platform: typeof BuildPlatform.Type;
@@ -2253,13 +2255,13 @@ export const stageSdEjectGuard = Effect.fn("stageSdEjectGuard")(function* (input
     ChildProcess.make(
       "node",
       [
-        path.join(input.repoRoot, "apps/desktop/scripts/build-sd-eject-guard.mjs"),
+        path.join(input.repoRoot, "apps/desktop/scripts/build-mac-helpers.mjs"),
         "--output",
-        path.join(input.stageResourcesDir, "sd-eject-guard", "supaterm-sd-eject-guard"),
+        input.stageResourcesDir,
       ],
       { cwd: input.repoRoot },
     ),
-    { label: "build macOS SidePulse eject guard", verbose: input.verbose },
+    { label: "build macOS native helpers", verbose: input.verbose },
   );
 });
 
@@ -2629,6 +2631,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       icon: "icon.icns",
       extraResources: [
         { from: "apps/desktop/prod-resources/Assets.car", to: "Assets.car" },
+        { from: "apps/desktop/prod-resources/mission-control", to: "mission-control" },
         { from: "apps/desktop/prod-resources/sd-eject-guard", to: "sd-eject-guard" },
       ],
       category: "public.app-category.developer-tools",
@@ -3802,7 +3805,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     arch: options.arch,
     verbose: options.verbose,
   });
-  yield* stageSdEjectGuard({
+  yield* stageMacHelpers({
     repoRoot,
     stageResourcesDir,
     platform: options.platform,

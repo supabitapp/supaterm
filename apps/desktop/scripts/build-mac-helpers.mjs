@@ -9,10 +9,17 @@ const hostPlatform = process.platform;
 
 const { values } = NodeUtil.parseArgs({ options: { output: { type: "string" } } });
 
-if (hostPlatform === "darwin") {
-  const root = NodeURL.fileURLToPath(new URL("../../../native/sd-eject-guard/", import.meta.url));
-  const source = NodePath.resolve(root, "main.c");
-  const output = values.output ?? NodePath.resolve(root, "build", "supaterm-sd-eject-guard");
+const root = NodeURL.fileURLToPath(new URL("../../../native/", import.meta.url));
+
+function outputPath(name, file) {
+  return values.output
+    ? NodePath.join(values.output, name, file)
+    : NodePath.join(root, name, "build", file);
+}
+
+function compile(name, file, sourceName, flags) {
+  const source = NodePath.join(root, name, sourceName);
+  const output = outputPath(name, file);
   let current = false;
   try {
     current =
@@ -29,7 +36,7 @@ if (hostPlatform === "darwin") {
       NodeChildProcess.execFileSync(
         "clang",
         [
-          "-std=c11",
+          ...flags,
           "-O2",
           "-Wall",
           "-Wextra",
@@ -42,10 +49,6 @@ if (hostPlatform === "darwin") {
           source,
           "-o",
           temporary,
-          "-framework",
-          "DiskArbitration",
-          "-framework",
-          "CoreFoundation",
         ],
         { stdio: "inherit" },
       );
@@ -53,5 +56,31 @@ if (hostPlatform === "darwin") {
     } finally {
       NodeFS.rmSync(temporary, { force: true });
     }
+  }
+}
+
+if (hostPlatform === "darwin") {
+  compile("sd-eject-guard", "supaterm-sd-eject-guard", "main.c", [
+    "-std=c11",
+    "-framework",
+    "DiskArbitration",
+    "-framework",
+    "CoreFoundation",
+  ]);
+  compile("mission-control", "MissionControl.dylib", "MissionControl.m", [
+    "-dynamiclib",
+    "-fobjc-arc",
+    "-framework",
+    "Cocoa",
+  ]);
+  const artwork = NodeURL.fileURLToPath(
+    import.meta.resolve("@supaterm/brand/app-store-header.png"),
+  );
+  const wake = outputPath("mission-control", "Wake.png");
+  if (
+    !NodeFS.existsSync(wake) ||
+    NodeFS.statSync(wake).mtimeMs < NodeFS.statSync(artwork).mtimeMs
+  ) {
+    NodeChildProcess.execFileSync("sips", ["-Z", "1920", artwork, "--out", wake]);
   }
 }
