@@ -189,15 +189,18 @@ describe("McpAppFrame", () => {
     );
   });
 
-  it("opens a same-environment thread link in Supaterm instead of a browser tab", async () => {
-    const target = "supaterm-thread://v2/environment/other-thread";
+  it("opens thread links in Supaterm and reports unreachable or blocked web links", async () => {
     setup(
       injectMcpAppDocumentBootstrap(
         `<script>
 addEventListener("message", (event) => {
-  if (event.data === "tap") parent.postMessage({ jsonrpc: "2.0", id: "link", method: "ui/open-link", params: { url: ${JSON.stringify(target)} } }, "*");
-  else if (event.data?.id === "init") ${sizeChanged(200)}
-  else if (event.data?.id === "link") parent.postMessage({ answered: event.data }, "*");
+  if (typeof event.data?.tap === "string") {
+    parent.postMessage({ jsonrpc: "2.0", id: event.data.id, method: "ui/open-link", params: { url: event.data.tap } }, "*");
+  } else if (event.data?.id === "init") {
+    ${sizeChanged(200)}
+  } else if (event.data?.id) {
+    parent.postMessage({ answered: event.data }, "*");
+  }
 });
 parent.postMessage({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params: {} }, "*");
 </script>`,
@@ -223,19 +226,34 @@ parent.postMessage({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params
     );
     const frame = screen.getByTitle("Demo app").element() as HTMLIFrameElement;
     await expect.element(frame.parentElement!.parentElement!).toHaveStyle({ height: "200px" });
-    const answered = new Promise((resolve) =>
-      addEventListener("message", (event) => event.data?.answered && resolve(event.data.answered)),
-    );
-    // A tap inside the app: the frame has focus and the page has user activation.
+    const tap = (id: string, url: string) =>
+      new Promise<{ readonly result?: unknown; readonly error?: { readonly message?: string } }>(
+        (resolve) => {
+          const onMessage = (event: MessageEvent) => {
+            if (event.data?.answered?.id !== id) return;
+            removeEventListener("message", onMessage);
+            resolve(event.data.answered);
+          };
+          addEventListener("message", onMessage);
+          frame.contentWindow!.postMessage({ id, tap: url }, "*");
+        },
+      );
     frame.focus();
     Object.defineProperty(navigator, "userActivation", {
       configurable: true,
       value: { isActive: true, hasBeenActive: true },
     });
     try {
-      frame.contentWindow!.postMessage("tap", "*");
-      expect(await answered).toMatchObject({ id: "link", result: {} });
-      expect(open).not.toHaveBeenCalledWith(target, expect.anything(), expect.anything());
+      const threadReply = await tap("link", "supaterm-thread://v2/environment/other-thread");
+      expect(threadReply).toMatchObject({ id: "link", result: {} });
+      expect(open).not.toHaveBeenCalled();
+
+      const loopbackReply = await tap("loopback", "http://127.0.0.1:4978/#/f/123");
+      expect(open).not.toHaveBeenCalled();
+      expect(loopbackReply.error?.message).toContain("localhost:4978");
+
+      const blockedReply = await tap("blocked", "https://example.com/docs");
+      expect(blockedReply.error?.message).toBe("Unable to open link.");
     } finally {
       Reflect.deleteProperty(navigator, "userActivation");
       open.mockRestore();

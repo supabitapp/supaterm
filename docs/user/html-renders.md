@@ -15,7 +15,8 @@ Ask an agent for a visual, such as "show this as a chart" or "make a collage of 
 
 MCP servers that support the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard render interactive UIs below their tool calls. Codex and Claude support this for any MCP server you configure for them; Claude needs Claude Code 2.1.301 or newer. Other providers show these calls as ordinary tool calls.
 
-- **Safety**: Supaterm asks before an app calls a tool on its server that isn't marked read-only, and before every message it posts to the thread. On mobile, it also asks before an app opens a link, and before saving a file an app offers. An app that navigates away from its own page is stopped.
+- **Local previews** open directly in Supaterm on mobile when you tap a localhost link and the environment shares its localhost.
+- **Safety**: Supaterm asks before an app calls a tool on its server that isn't marked read-only, and before every message it posts to the thread. On mobile, it also asks before opening other links or saving a file an app offers. An app that navigates away from its own page is stopped.
 - **Session requirement**: Apps stay viewable after a turn ends, but using one needs the thread's agent running. If the app says it is unavailable, send a message in that thread first.
 - **Full screen**: An app can open full screen right after you tap or click in it. Use the button in its top corner, or press `Esc` outside the app, to return it to the thread. On mobile, full screen opens the app again in its own screen, so unsaved app state starts over.
 - **Context**: An app can note what you did in it, such as a filter you picked. Supaterm sends the latest note from each app with your next message.

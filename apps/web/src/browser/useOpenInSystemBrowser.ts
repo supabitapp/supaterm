@@ -33,7 +33,7 @@ import {
 } from "./browserTargetResolver";
 import { openUrlInPreview } from "./openFileInPreview";
 
-export function useOpenInSystemBrowser() {
+export function useOpenInSystemBrowser(onPreviewOpened?: () => void) {
   const m = useMessages();
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   return async (
@@ -50,6 +50,7 @@ export function useOpenInSystemBrowser() {
       if (isAtomCommandInterrupted(result)) return;
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       recordVisitForThread(threadRef, url);
+      onPreviewOpened?.();
       return;
     }
 
