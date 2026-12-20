@@ -9694,6 +9694,19 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           compactThread: Effect.fn("CodexAdapter.compactThread")(
             function* (turnInput) {
               const threadId = yield* getNativeThreadId(turnInput.providerThread);
+              // Codex compacts on the thread's committed model; a picker change since the last turn
+              // only reaches it through turn/start, which compaction skips.
+              const effort = codexReasoningEffort(
+                adapterOptions.models === undefined ? [] : yield* adapterOptions.models,
+                turnInput.modelSelection,
+              );
+              yield* client
+                .request("thread/settings/update", {
+                  threadId,
+                  model: turnInput.modelSelection.model,
+                  ...(effort === undefined ? {} : { effort }),
+                })
+                .pipe(withAppServerDeadline("thread/settings/update"));
               yield* Ref.update(pendingRootTurns, (current) =>
                 new Map(current).set(threadId, { turnInput }),
               );

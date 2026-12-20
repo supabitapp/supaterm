@@ -2591,9 +2591,9 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("compacts Codex with the native RPC and completes the compaction turn", () =>
+  it.effect("compacts Codex on the selected model with the native RPC", () =>
     Effect.gen(function* () {
-      const { harness, thread } = yield* openCodexHarness({
+      const { harness, thread, controller, nativeThreadId } = yield* openCodexHarness({
         scenario: "native-compaction",
         client: {
           onRequest: (method, params, ctrl, fallback) => {
@@ -2646,8 +2646,27 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           },
         },
       });
-      const turn = yield* thread.compact("/compact");
+      const turn = yield* thread.compact("/compact", {
+        modelSelection: {
+          ...CODEX_TEST_MODEL_SELECTION,
+          model: "gpt-6-luna",
+          options: [{ id: "reasoningEffort", value: "high" }],
+        },
+      });
       assert.equal((yield* turn.awaitTerminal()).status, "completed");
+      const requests = controller.requests();
+      const settingsUpdate = requests.findIndex(
+        (request) => request.method === "thread/settings/update",
+      );
+      assert.deepEqual(requests[settingsUpdate]?.params, {
+        threadId: nativeThreadId(),
+        model: "gpt-6-luna",
+        effort: "high",
+      });
+      assert.isBelow(
+        settingsUpdate,
+        requests.findIndex((request) => request.method === "thread/compact/start"),
+      );
       const items = harness
         .eventsOf("turn_item.updated")
         .flatMap((event) => (event.turnItem.type === "compaction" ? [event.turnItem] : []));
