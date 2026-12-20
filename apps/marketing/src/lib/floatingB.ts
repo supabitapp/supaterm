@@ -129,7 +129,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   }
 
   function aura(squares: ReadonlyArray<Square>, gain: number) {
-    const px = Math.round(auraCanvas.clientWidth); // soft anyway: CSS resolution is plenty, and cheap
+    const px = Math.round(auraCanvas.clientWidth * 0.75);
     if (!px) return;
     fit(auraCanvas, px);
     actx.globalCompositeOperation = "source-over";
