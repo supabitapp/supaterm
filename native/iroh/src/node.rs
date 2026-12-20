@@ -191,6 +191,9 @@ impl Dialer {
     /// A saved address that no longer parses is left out. A relay still finds the host.
     pub async fn addr(&self, id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
         self.list(relays).await;
+        if let Ok(mut dialed) = self.by_id.lock() {
+            dialed.remove(&id);
+        }
         let relays = relays.iter().cloned().map(TransportAddr::Relay);
         EndpointAddr::from_parts(id, relays.chain(direct_addrs(direct)))
     }

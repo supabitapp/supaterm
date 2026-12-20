@@ -246,9 +246,8 @@ async fn lookup() -> Lookup {
                     .to_owned();
                 let mut body = vec![0u8; length];
                 reader.read_exact(&mut body).await.unwrap();
-                let _ = request.send((method.clone(), key.clone(), body.clone()));
                 let (status, reply) = if method == "PUT" {
-                    records.lock().unwrap().insert(key, body);
+                    records.lock().unwrap().insert(key.clone(), body.clone());
                     ("204 No Content", Vec::new())
                 } else {
                     match records.lock().unwrap().get(&key) {
@@ -256,6 +255,7 @@ async fn lookup() -> Lookup {
                         None => ("404 Not Found", Vec::new()),
                     }
                 };
+                let _ = request.send((method, key, body));
                 let head = format!(
                     "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     reply.len()
