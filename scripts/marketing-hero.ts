@@ -884,6 +884,7 @@ async function capture(page: Page, pairingUrl: string, environmentId: string): P
   // Park the pointer on the empty header so no row shows a hover state.
   await page.mouse.move(700, 25);
   await page.waitForTimeout(500);
+  await page.evaluate("document.fonts.ready");
   return await page.screenshot({ type: "png" });
 }
 
@@ -945,7 +946,7 @@ async function main(): Promise<void> {
     // The full-quality PNG outlives the temp directory for PR before/after evidence.
     const pngPath = NodePath.join(NodeOS.tmpdir(), "supaterm-marketing-hero.png");
     await NodeFSP.writeFile(pngPath, png);
-    await sharp(png).webp({ quality: 90, effort: 6, smartSubsample: true }).toFile(values.out);
+    await sharp(png).webp({ lossless: true, effort: 6 }).toFile(values.out);
     NodeProcess.stdout.write(
       `Wrote ${NodePath.relative(REPO_ROOT, values.out)} (PNG: ${pngPath})\n`,
     );
