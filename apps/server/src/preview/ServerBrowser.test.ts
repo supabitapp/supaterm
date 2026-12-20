@@ -1138,12 +1138,11 @@ it.effect("drops duplicate screencast frames while still acking Chromium", () =>
   ).pipe(Effect.provide(layer)),
 );
 
-it.effect("sends a settle still when a duplicate frame takes Chromium's last unacked slot", () =>
+it.effect("recovers the desktop's last frame when duplicates fill the capture slots", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const { browser, tabId } = yield* ready;
-      const viewer = yield* browser.attachViewer(viewerInput(tabId, false));
-      const session = contexts[0]!.sessions.at(-1)!;
+      const { viewer, context } = yield* openDesktopViewer;
+      const session = context.sessions.at(-1)!;
       yield* Stream.fromQueue(viewer.output).pipe(
         Stream.filter((item) => item._tag === "frame"),
         Stream.runHead,
@@ -1261,6 +1260,7 @@ it.effect(
             .map(([, params]) => params);
         expect(screencastCalls()).toContainEqual({
           format: "jpeg",
+          sendLastFrame: true,
           quality: 50,
           maxWidth: 640,
           maxHeight: 400,
@@ -1270,6 +1270,7 @@ it.effect(
         yield* Effect.promise(() => vi.advanceTimersByTimeAsync(1));
         expect(screencastCalls().at(-1)).toEqual({
           format: "jpeg",
+          sendLastFrame: true,
           quality: 70,
           maxWidth: 1280,
           maxHeight: 800,
@@ -1321,6 +1322,7 @@ it.effect("pushes a crisp still when motion exits on slowdown and the page goes 
           .map(([, params]) => params);
       expect(screencastCalls()).toContainEqual({
         format: "jpeg",
+        sendLastFrame: true,
         quality: 50,
         maxWidth: 640,
         maxHeight: 400,
@@ -1330,6 +1332,7 @@ it.effect("pushes a crisp still when motion exits on slowdown and the page goes 
       yield* emitAndAck(5, 1);
       expect(screencastCalls().at(-1)).toEqual({
         format: "jpeg",
+        sendLastFrame: true,
         quality: 70,
         maxWidth: 1280,
         maxHeight: 800,
@@ -2131,11 +2134,16 @@ it.effect(
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
         yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
 
-        // Frames filling every unacked slot set stillNeeded so settle runs a recovery still after
-        // queuedLive.
-        viewerCdp!.emit("Page.screencastFrame", { data: firstLive, sessionId: 1, metadata: {} });
-        viewerCdp!.emit("Page.screencastFrame", { data: firstLive, sessionId: 2, metadata: {} });
-        viewerCdp!.emit("Page.screencastFrame", { data: queuedLive, sessionId: 3, metadata: {} });
+        viewerCdp!.emit("Page.screencastFrame", {
+          data: firstLive,
+          sessionId: 2,
+          metadata: { timestamp: 2 },
+        });
+        viewerCdp!.emit("Page.screencastFrame", {
+          data: queuedLive,
+          sessionId: 3,
+          metadata: { timestamp: 1 },
+        });
         const delivered = (yield* Queue.takeAll(viewer.output)).filter(
           (item) => item._tag === "frame",
         );
@@ -2147,7 +2155,11 @@ it.effect(
         expect(settleCaptures).toBe(1);
 
         // The page returns to queuedLive while the older settle capture is still in flight.
-        viewerCdp!.emit("Page.screencastFrame", { data: queuedLive, sessionId: 4, metadata: {} });
+        viewerCdp!.emit("Page.screencastFrame", {
+          data: queuedLive,
+          sessionId: 4,
+          metadata: { timestamp: 3 },
+        });
         yield* Effect.promise(() => vi.advanceTimersByTimeAsync(40));
         expect(viewerCdp!.send).toHaveBeenCalledWith("Page.screencastFrameAck", { sessionId: 4 });
 
@@ -2165,7 +2177,7 @@ it.effect(
           viewerCdp!.emit("Page.screencastFrame", {
             data: queuedLive,
             sessionId,
-            metadata: {},
+            metadata: { timestamp: sessionId },
           });
           yield* Effect.promise(() => vi.advanceTimersByTimeAsync(50));
         }
@@ -2272,20 +2284,18 @@ it.effect("a viewer gets a settle still only when it may lack the page's final l
       expect(chromiumAcks()).toBe(acked + 1);
       expect(painted(yield* frames)).toEqual(["repaint"]);
 
-      // Chromium skips a capture only when all three of its unacked frames are out.
       screencastFrame("one");
       screencastFrame("two");
       const burst = yield* frames;
       yield* advance(200);
       expect(painted(yield* frames)).toEqual([]);
 
-      // Chromium may have captured this one before it read the first ack, then encoded it.
       yield* ack(burst.slice(0, 1));
       yield* advance(50);
       screencastFrame("three");
       yield* advance(200);
       const settled = yield* frames;
-      expect(painted(settled)).toEqual(["three", "frame"]);
+      expect(painted(settled)).toEqual(["three"]);
 
       // A capture that finished encoding after a newer one would otherwise be the last image.
       yield* ack([...burst.slice(1), ...settled]);

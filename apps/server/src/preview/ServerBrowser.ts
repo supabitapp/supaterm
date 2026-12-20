@@ -3906,14 +3906,18 @@ const make = Effect.gen(function* () {
         ),
     );
     const quality = Math.min(100, Math.max(1, Math.round(input.quality)));
-    // Chromium skips captures while its unacked frames are all out, and motion frames are
-    // scaled down, so either needs a still of the page once it settles.
-    let framesInFlight = 0;
+    const sendLastFrame = tab.desktop === null;
+    let desktopFramesInFlight = 0;
     let nextAckAt = 0;
-    const ackTurn = () => {
+    const ackFrame = async (sessionId: number) => {
       const ackAt = Math.max(Date.now(), nextAckAt);
       nextAckAt = ackAt + SCREENCAST_ACK_INTERVAL_MS;
-      return sleepUntil(ackAt);
+      await sleepUntil(ackAt);
+      await session.send("Page.screencastFrameAck", { sessionId }).catch(constVoid);
+      if (!sendLastFrame) {
+        await sleepUntil(Date.now() + SCREENCAST_ENCODE_ALLOWANCE_MS);
+        desktopFramesInFlight -= 1;
+      }
     };
     let newestCapture = -Infinity;
     let stillNeeded = false;
@@ -3941,6 +3945,7 @@ const make = Effect.gen(function* () {
         await session
           .send("Page.startScreencast", {
             format: "jpeg",
+            ...(sendLastFrame ? { sendLastFrame } : {}),
             quality: screencastScale < 1 ? Math.min(quality, SCREENCAST_MOTION_QUALITY) : quality,
             maxWidth: Math.max(1, Math.round(maxWidth * screencastScale)),
             maxHeight: Math.max(1, Math.round(maxHeight * screencastScale)),
@@ -4123,8 +4128,10 @@ const make = Effect.gen(function* () {
           .catch(constVoid);
         return;
       }
-      framesInFlight += 1;
-      if (framesInFlight >= SCREENCAST_UNACKED_LIMIT) stillNeeded = true;
+      if (!sendLastFrame) {
+        desktopFramesInFlight += 1;
+        if (desktopFramesInFlight >= SCREENCAST_UNACKED_LIMIT) stillNeeded = true;
+      }
       // Chromium encodes frames in parallel, so an older capture can arrive after a newer one.
       const capturedAt = frame.metadata.timestamp ?? -Infinity;
       if (capturedAt < newestCapture) stillNeeded = true;
@@ -4135,18 +4142,7 @@ const make = Effect.gen(function* () {
       if (stillTwin) stillRequestedAt = null;
       else liveFrameGeneration += 1;
       const data = Buffer.from(frame.data, "base64");
-      const ack = Effect.promise(() =>
-        ackTurn()
-          .then(() =>
-            session
-              .send("Page.screencastFrameAck", { sessionId: frame.sessionId })
-              .catch(constVoid),
-          )
-          .then(() => sleepUntil(Date.now() + SCREENCAST_ENCODE_ALLOWANCE_MS))
-          .then(() => {
-            framesInFlight -= 1;
-          }),
-      );
+      const ack = Effect.promise(() => ackFrame(frame.sessionId));
       if (isDuplicateFrame(data)) {
         runFork(ack);
         if (!motion || settleTimer === null) scheduleSettle();

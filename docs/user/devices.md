@@ -29,7 +29,7 @@ When an agent opens a device, it floats over the chat. Set **Settings → Browse
 
 ## Remote connections
 
-Device video streams through the environment server, so it works over the local network and Tailscale. Live video needs HTTPS or `localhost`. On a plain-HTTP remote origin, iOS falls back to still images and Android shows no video, except on Expo Simulators.
+Use HTTPS or `localhost` for the widest browser support. On plain HTTP, browsers may disable WebCodecs. The viewer can still stream over WebRTC if the device host offers it and your network allows the media connection. iOS simulators can also fall back to a sequence of still images.
 
 ## SSH device hosts
 

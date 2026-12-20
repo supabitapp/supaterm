@@ -72,8 +72,12 @@ const webRtcSettingsSchema = Schema.Struct({
 const serveSimApiSchema = Schema.Struct({
   streamSettings: Schema.optionalKey(Schema.Unknown),
   stream: Schema.optionalKey(Schema.Unknown),
+  viewerTransports: Schema.optionalKey(Schema.Unknown),
 });
 const decodeServeSimApi = Schema.decodeUnknownOption(serveSimApiSchema);
+const decodeViewerTransports = Schema.decodeUnknownOption(
+  Schema.Struct({ webrtc: webRtcSettingsSchema }),
+);
 const decodeWebRtcSettings = Schema.decodeUnknownOption(webRtcSettingsSchema);
 type WebRtcSettings = typeof webRtcSettingsSchema.Type;
 const decodeLeaseEnd = Schema.decodeUnknownOption(
@@ -900,7 +904,10 @@ export function createDeviceStreamClient(
       const api = decodeServeSimApi(await response.json());
       if (Option.isNone(api)) return null;
       const settings = decodeWebRtcSettings(api.value.streamSettings ?? api.value.stream);
-      return Option.isSome(settings) ? settings.value : null;
+      const primary = Option.getOrNull(settings);
+      if (platform !== "android" || useWebCodecs || primary?.transport === "webrtc") return primary;
+      const available = decodeViewerTransports(api.value.viewerTransports);
+      return Option.isSome(available) ? available.value.webrtc : primary;
     } catch {
       return null;
     } finally {
