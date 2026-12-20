@@ -50,23 +50,18 @@ export function useInlineConfirm<Key extends string>() {
     };
   }, [armed, confirm, navigation, m]);
 
-  const touchProps = (key: Key) => ({
-    ref: confirm.attach(key),
-    onTouchStart: (event: GestureResponderEvent) => {
-      touched.current = { key, touch: event.nativeEvent };
-    },
-  });
   return {
     armed,
-    arm: (key: Key) => confirm.arm(key, Date.now()),
+    arm: (key: Key) => confirm.arm(key, performance.now()),
     disarm: confirm.disarm,
-    touchProps,
-    press: (key: Key) => confirm.press(key, Date.now()),
     bind: (key: Key, run: () => void) => ({
-      ...touchProps(key),
+      ref: confirm.attach(key),
+      onTouchStart: (event: GestureResponderEvent) => {
+        touched.current = { key, touch: event.nativeEvent };
+      },
       accessibilityHint: armed === key ? m(ARMED_HINT) : undefined,
-      onPress: (event: GestureResponderEvent) => {
-        if (confirm.press(key, event.nativeEvent.timestamp ?? Date.now())) run();
+      onPress: () => {
+        if (confirm.press(key, performance.now())) run();
       },
     }),
   };

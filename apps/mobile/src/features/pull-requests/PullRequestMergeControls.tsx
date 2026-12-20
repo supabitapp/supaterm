@@ -3,7 +3,11 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import type { PullRequestDetail, PullRequestMergeMethod } from "@supaterm/contracts";
+import type {
+  PullRequestActionInput,
+  PullRequestDetail,
+  PullRequestMergeMethod,
+} from "@supaterm/contracts";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
 import { useRef, useState } from "react";
@@ -57,14 +61,8 @@ export function PullRequestMergeControls(props: {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const serverSettings = useEnvironmentServerConfig(target.environmentId)?.settings;
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const runAction = useAtomCommand(composerPullRequests.runAction, {
-    reportFailure: false,
-  });
-  const refreshDetail = useAtomRefresh(composerPullRequests.detail(target));
-  const refreshActivity = useAtomRefresh(composerPullRequests.activity(target));
+  const { busy, perform } = useMergeAction(props.params, stack, pr.provider);
   const [selectedMethod, setSelectedMethod] = useState<PullRequestMergeMethod | null>(null);
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
   const methods = allowedMergeMethods(pr);
   const method = resolveMergeMethod(
     pr,
@@ -187,98 +185,45 @@ export function PullRequestMergeControls(props: {
       (stack.stack ? stackAutoMerge && scope !== null && !scope.reason : canMergeSingle)) &&
     permissions.canWrite &&
     canPerformPullRequestAction(pr, autoAction);
-  const perform = async (action: "merge" | "enable-auto-merge" | "disable-auto-merge") => {
-    if (
-      pending.current ||
-      (action !== "disable-auto-merge" && !method) ||
-      (action === "merge" ? !canMerge : !canAutoMerge)
-    )
-      return;
-    pending.current = true;
-    setBusy(true);
-    const response = await runAction({
-      ...target,
-      input: {
-        ...target.input,
-        action,
-        // A merge lands the head on screen and refuses one that moved; a stack pins its other layers.
-        ...(action !== "disable-auto-merge" && pr.headSha ? { expectedHeadSha: pr.headSha } : {}),
-        // A cancel needs no pinned heads, so it keeps the stack scope even while the stack refreshes.
-        ...(stack.stack &&
-        ((action === "enable-auto-merge" && stackAutoMerge) ||
-          (action === "disable-auto-merge" &&
-            !pr.mergeQueue &&
-            stack.supportsStackActions &&
-            pr.capabilities.stackAutoMerge === true))
-          ? { stackNumber: stack.stack.number }
-          : {}),
-        ...(action === "enable-auto-merge" && method && stackAutoMerge && scope
-          ? { expectedStackHeads: scope.heads, mergeMethod: method }
-          : action === "merge" && method && stack.stack && scope
-            ? {
-                stackNumber: stack.stack.number,
-                expectedStackHeads: scope.heads,
-                mergeMethod: method,
-              }
-            : action === "merge" && method
-              ? {
-                  resolveMergeMethod: (fresh) => {
-                    if (
-                      !canPerformPullRequestAction(fresh, "merge") ||
-                      !allowedMergeMethods(fresh).includes(method)
-                    )
-                      throw new Error(
-                        gt`The ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge request",
-                            cr: "change request",
-                            other: "pull request",
-                          },
-                        )} changed. Refresh before merging.`,
-                      );
-                    return method;
-                  },
-                }
-              : action === "enable-auto-merge" && method
-                ? {
-                    mergeMethod: method,
-                  }
-                : {}),
-      },
-    });
-    // A stack can partly merge before the provider reports a failure.
-    if (!AsyncResult.isSuccess(response)) refreshDetail();
-    refreshActivity();
-    stack.refresh();
-    pending.current = false;
-    setBusy(false);
-    playOutcomeHaptic(AsyncResult.isSuccess(response));
-    if (AsyncResult.isFailure(response)) {
-      const cause = squashAtomCommandFailure(response);
-      Dialog.alert(
-        gt`Couldn't complete the merge action`,
-        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
-      );
-    }
-  };
   const confirm = useInlineConfirm<string>();
-  const mergeScope = JSON.stringify([
-    target,
-    pr.headSha,
-    pr.baseBranch,
-    method,
-    stack.stack?.number,
-    stack.stack?.base,
-    scope?.heads,
-    Boolean(pr.mergeQueue),
-    canMerge && !status,
-    canAutoMerge,
-  ]);
-  const autoKey = autoAction + mergeScope;
-  const confirmingAuto = canAutoMerge && confirm.armed === autoKey;
-  const action = confirmingAuto ? autoAction : "merge";
-  const actionKey = action + mergeScope;
+  const mergeInput = {
+    ...target.input,
+    ...(pr.headSha ? { expectedHeadSha: pr.headSha } : {}),
+    ...(method ? { mergeMethod: method } : {}),
+    ...(stack.stack && scope
+      ? { stackNumber: stack.stack.number, expectedStackHeads: scope.heads }
+      : {}),
+  };
+  const autoInput =
+    autoAction === "enable-auto-merge"
+      ? ({ ...mergeInput, action: autoAction } as const)
+      : ({
+          ...target.input,
+          action: autoAction,
+          ...(stack.stack &&
+          !pr.mergeQueue &&
+          stack.supportsStackActions &&
+          pr.capabilities.stackAutoMerge
+            ? { stackNumber: stack.stack.number }
+            : {}),
+        } as const);
+  const base = stack.stack?.base ?? pr.baseBranch;
+  const autoKey = JSON.stringify([target.environmentId, autoInput, base, Boolean(pr.mergeQueue)]);
+  const input =
+    canAutoMerge && confirm.armed === autoKey
+      ? autoInput
+      : ({ ...mergeInput, action: "merge" } as const);
+  const action = input.action;
+  const primaryStatus = action === "merge" ? status : null;
+  const actionKey =
+    action === "merge"
+      ? JSON.stringify([target.environmentId, input, base, canMerge && !status])
+      : autoKey;
+  const stateChange = primaryStatus?.action;
+  const disabled = stateChange ? stateAction.busy : action === "merge" && (!canMerge || !!status);
+  const { ref, onTouchStart, accessibilityHint, onPress } = confirm.bind(actionKey, () => {
+    if (!disabled) void perform(input);
+  });
   const confirming = confirm.armed === actionKey;
   const confirmationLabel =
     action === "merge"
@@ -309,9 +254,10 @@ export function PullRequestMergeControls(props: {
           : (status?.label ?? label);
   return (
     <View className="gap-2 border-t border-border-subtle p-3">
-      <View {...confirm.touchProps(actionKey)}>
+      <View ref={ref} onTouchStart={onTouchStart}>
         <SplitButton
           label={buttonLabel}
+          accessibilityHint={accessibilityHint}
           accessibilityLabel={
             message
               ? `${buttonLabel}\n${message}`
@@ -320,16 +266,11 @@ export function PullRequestMergeControls(props: {
                 : buttonLabel
           }
           icon={confirming ? "checkmark" : (status?.icon ?? PullRequestGlyph.merged)}
-          disabled={
-            !confirmingAuto && (status?.action ? stateAction.busy : !canMerge || status !== null)
-          }
+          disabled={disabled}
           loading={
-            busy || stateAction.busy || (!confirmingAuto && !status?.action && checkingStack)
+            busy || stateAction.busy || (action === "merge" && !stateChange && checkingStack)
           }
-          onPress={() => {
-            if (!confirmingAuto && status?.action) void stateAction.perform(status.action);
-            else if (confirm.press(actionKey)) void perform(action);
-          }}
+          onPress={stateChange ? () => void stateAction.perform(stateChange) : onPress}
           onOpenMenu={() => confirm.disarm()}
           menuTitle={gt`Merge options`}
           actions={
@@ -378,4 +319,69 @@ export function PullRequestMergeControls(props: {
       ) : null}
     </View>
   );
+}
+
+function useMergeAction(
+  params: PullRequestParams,
+  stack: PullRequestStackState,
+  provider: PullRequestDetail["provider"],
+) {
+  const gt = useGT();
+  const m = useMessages();
+  const target = pullRequestTarget(params);
+  const terminology = sourceControlClients.get(provider).changeRequest;
+  const runAction = useAtomCommand(composerPullRequests.runAction, {
+    reportFailure: false,
+  });
+  const refreshDetail = useAtomRefresh(composerPullRequests.detail(target));
+  const refreshActivity = useAtomRefresh(composerPullRequests.activity(target));
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const perform = async (input: PullRequestActionInput) => {
+    if (pending.current) return;
+    const method = input.mergeMethod;
+    pending.current = true;
+    setBusy(true);
+    const response = await runAction({
+      ...target,
+      input:
+        input.action === "merge" && method && input.stackNumber === undefined
+          ? {
+              ...input,
+              resolveMergeMethod: (fresh) => {
+                if (
+                  !canPerformPullRequestAction(fresh, "merge") ||
+                  !allowedMergeMethods(fresh).includes(method)
+                )
+                  throw new Error(
+                    gt`The ${select(
+                      { term: changeRequestTermKind(terminology) },
+                      {
+                        mr: "merge request",
+                        cr: "change request",
+                        other: "pull request",
+                      },
+                    )} changed. Refresh before merging.`,
+                  );
+                return method;
+              },
+            }
+          : input,
+    });
+    // A stack can partly merge before the provider reports a failure.
+    if (!AsyncResult.isSuccess(response)) refreshDetail();
+    refreshActivity();
+    stack.refresh();
+    pending.current = false;
+    setBusy(false);
+    playOutcomeHaptic(AsyncResult.isSuccess(response));
+    if (AsyncResult.isFailure(response)) {
+      const cause = squashAtomCommandFailure(response);
+      Dialog.alert(
+        gt`Couldn't complete the merge action`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
+      );
+    }
+  };
+  return { busy, perform };
 }

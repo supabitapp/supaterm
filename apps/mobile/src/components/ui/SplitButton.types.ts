@@ -4,6 +4,7 @@ import type { AppSymbolName } from "./AppSymbol";
 export interface SplitButtonProps {
   readonly label: string;
   readonly accessibilityLabel?: string;
+  readonly accessibilityHint?: string;
   readonly icon?: AppSymbolName;
   readonly disabled?: boolean;
   readonly loading?: boolean;

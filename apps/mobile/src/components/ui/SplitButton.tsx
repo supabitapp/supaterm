@@ -15,6 +15,7 @@ export function SplitButton(props: SplitButtonProps) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={props.accessibilityLabel ?? props.label}
+        accessibilityHint={props.accessibilityHint}
         accessibilityState={{ disabled: Boolean(props.disabled), busy: Boolean(props.loading) }}
         disabled={props.disabled}
         onPress={props.onPress}

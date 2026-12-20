@@ -170,15 +170,14 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
 function DeleteDraftButton(props: { readonly disabled: boolean; readonly onDelete: () => void }) {
   const gt = useGT();
   const confirm = useInlineConfirm<"delete">();
+  const { ref, onTouchStart, ...button } = confirm.bind("delete", props.onDelete);
   return (
-    <View {...confirm.touchProps("delete")} className="self-start">
+    <View ref={ref} onTouchStart={onTouchStart} className="self-start">
       <Button
         disabled={props.disabled}
         tone={confirm.armed ? "danger" : "secondary"}
         label={confirm.armed ? gt`Delete this draft?` : gt`Delete draft`}
-        onPress={() => {
-          if (confirm.press("delete")) props.onDelete();
-        }}
+        {...button}
       />
     </View>
   );

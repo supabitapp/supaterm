@@ -127,6 +127,32 @@ export function PullRequestStatusMenu(props: RowProps) {
   );
 }
 
+function ApproveWorkflowsRow(props: { readonly count: number; readonly onApprove: () => void }) {
+  const gt = useGT();
+  const confirm = useInlineConfirm<"approve">();
+  const { ref, onTouchStart, ...approval } = confirm.bind("approve", props.onApprove);
+  return (
+    <View ref={ref} onTouchStart={onTouchStart}>
+      <PullRequestCardRow
+        title={confirm.armed ? gt`Confirm approval` : gt`Approve workflows`}
+        icon="checkmark"
+        detail={
+          confirm.armed
+            ? gt`Review the workflow changes first.`
+            : gt`${plural(
+                { count: props.count },
+                {
+                  one: part`${{ count: props.count }} waiting for approval`,
+                  other: part`${{ count: props.count }} waiting for approval`,
+                },
+              )}`
+        }
+        {...approval}
+      />
+    </View>
+  );
+}
+
 export function PullRequestChecksRow(props: RowProps) {
   const linked = parsePullRequestAnchor(props.params.navigationUrl)?.kind === "checks";
   const [expanded, setExpanded] = useState(linked);
@@ -139,13 +165,6 @@ export function PullRequestChecksRow(props: RowProps) {
   const m = useMessages();
   const checks = pullRequestChecksSummary(props.pr, m);
   const action = usePullRequestAction(props.params, props.pr);
-  const confirm = useInlineConfirm<string>();
-  const approvalKey = JSON.stringify([
-    pullRequestTarget(props.params),
-    props.pr.headSha,
-    props.pr.workflowApprovalsRequired,
-  ]);
-  const approving = confirm.armed === approvalKey;
   const definition = sourceControlClients.get(props.pr.provider);
   return (
     <Animated.View layout={PR_ROW_LAYOUT}>
@@ -170,26 +189,15 @@ export function PullRequestChecksRow(props: RowProps) {
             <PullRequestAgentRow {...props} task="feedback" title={gt`Fix failing checks`} />
           ) : null}
           {action.available("approve-workflows") ? (
-            <View {...confirm.touchProps(approvalKey)}>
-              <PullRequestCardRow
-                title={approving ? gt`Confirm approval` : gt`Approve workflows`}
-                icon="checkmark"
-                detail={
-                  approving
-                    ? gt`Review the workflow changes first.`
-                    : gt`${plural(
-                        { count: props.pr.workflowApprovalsRequired ?? 0 },
-                        {
-                          one: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
-                          other: part`${{ count: props.pr.workflowApprovalsRequired ?? 0 }} waiting for approval`,
-                        },
-                      )}`
-                }
-                onPress={() => {
-                  if (confirm.press(approvalKey)) void action.perform("approve-workflows");
-                }}
-              />
-            </View>
+            <ApproveWorkflowsRow
+              key={JSON.stringify([
+                pullRequestTarget(props.params),
+                props.pr.headSha,
+                props.pr.workflowApprovalsRequired,
+              ])}
+              count={props.pr.workflowApprovalsRequired ?? 0}
+              onApprove={() => void action.perform("approve-workflows")}
+            />
           ) : null}
           {[...props.pr.checks]
             .sort((a, b) => CHECK_PRIORITY[a.status] - CHECK_PRIORITY[b.status])

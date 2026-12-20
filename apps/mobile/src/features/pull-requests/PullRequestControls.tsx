@@ -44,6 +44,7 @@ export function PullRequestCardRow(props: {
   readonly detail?: string;
   readonly onPress?: () => void;
   readonly accessibilityLabel?: string;
+  readonly accessibilityHint?: string;
   readonly destructive?: boolean;
   readonly last?: boolean;
   readonly compact?: boolean;
@@ -51,14 +52,20 @@ export function PullRequestCardRow(props: {
   readonly expanded?: boolean;
   readonly children?: ReactNode;
 }) {
+  const sizing = !props.compact
+    ? "min-h-13 py-3"
+    : props.expanded === undefined
+      ? "min-h-11 py-2.5"
+      : "min-h-[44px] py-2.5";
   return (
     <Pressable
       accessibilityRole={props.onPress || props.menu ? "button" : undefined}
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={props.accessibilityHint}
       accessibilityState={props.expanded === undefined ? undefined : { expanded: props.expanded }}
       onPress={props.onPress}
       disabled={!props.onPress && !props.menu}
-      className={`${props.compact ? "min-h-[44px] py-2.5" : "min-h-13 py-3"} flex-row items-center gap-3 px-4 ${props.last || props.compact ? "" : "border-b border-border-subtle"} ${props.onPress ? "active:opacity-70" : ""}`}
+      className={`${sizing} flex-row items-center gap-3 px-4 ${props.last || props.compact ? "" : "border-b border-border-subtle"} ${props.onPress ? "active:opacity-70" : ""}`}
     >
       <SymbolView
         name={props.icon}

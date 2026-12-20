@@ -100,7 +100,14 @@ export function SplitButton(props: SplitButtonProps) {
             modifiers={[
               fillMaxWidth(),
               defaultMinSize({ minHeight: 48 }),
-              semantics({ contentDescription: props.accessibilityLabel ?? props.label }),
+              semantics({
+                contentDescription: [
+                  props.accessibilityLabel ?? props.label,
+                  props.accessibilityHint,
+                ]
+                  .filter(Boolean)
+                  .join(". "),
+              }),
             ]}
           >
             {label}

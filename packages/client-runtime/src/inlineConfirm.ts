@@ -51,7 +51,13 @@ export function createInlineConfirm<Key extends string>(
     attach: (key) => {
       let attachment = attachments.get(key);
       if (attachment === undefined) {
-        attachment = () => () => disarm(key);
+        attachment = function attach() {
+          attachments.set(key, attach);
+          return () => {
+            attachments.delete(key);
+            disarm(key);
+          };
+        };
         attachments.set(key, attachment);
       }
       return attachment;
