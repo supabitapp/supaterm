@@ -277,11 +277,14 @@ const measureRefusedLanProbesIn30m = Effect.fn("routingBenchmark.refusedLan30m")
           yield* state.awaitState(box.environmentId, (s) => s.phase === "connected");
           expect((yield* state.currentPrepared(box.environmentId))?.connectionMethod).toBe("relay");
 
+          const settleRouteCheckMs = 3_000;
+          yield* TestClock.adjust(settleRouteCheckMs);
           const countLanHttp = () =>
             host.httpRequests.filter((r) => new URL(r.url).origin === lanOrigin).length;
           const before = countLanHttp();
           for (let m = 0; m < 30; m += 1) {
-            yield* TestClock.adjust("1 minute");
+            yield* TestClock.adjust(60_000 - settleRouteCheckMs);
+            yield* TestClock.adjust(settleRouteCheckMs);
           }
           refusedLanHttpRequests = countLanHttp() - before;
         }),

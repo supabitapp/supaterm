@@ -255,6 +255,12 @@ interface SilentRoute {
   readonly until: bigint;
 }
 
+function replacementRace(plan: ProbePlan, start: bigint) {
+  return plan.racesUntil === undefined
+    ? undefined
+    : { plan, end: start + Duration.toNanosUnsafe(plan.racesUntil) };
+}
+
 function backOffSilentRoute(previous: SilentRoute | undefined, now: bigint): SilentRoute {
   const failures = (previous?.failures ?? 0) + 1;
   const delayMs = Math.min(
@@ -555,13 +561,15 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       Effect.map((live) => Option.isSome(live) && live.value === lease.session),
     );
 
+  const preflightRoute = (entry: ConnectionCatalogEntry, route: ConnectionRoute) =>
+    driver.preflight(entry, route).pipe(Effect.map((result) => ({ route, result })));
+
   const recordRefusedRoutes = Effect.fnUntraced(function* (
     lease: ConnectedLease,
-    candidates: ReadonlyArray<ConnectionRoute>,
-    results: ReadonlyArray<ConnectionDriver.RoutePreflight>,
+    results: ReadonlyArray<{ route: ConnectionRoute; result: ConnectionDriver.RoutePreflight }>,
   ) {
-    const refused = candidates.flatMap((route, position) =>
-      results[position] === "refused" ? [connectionRouteId(route.target)] : [],
+    const refused = results.flatMap(({ route, result }) =>
+      result === "refused" ? [connectionRouteId(route.target)] : [],
     );
     if (refused.length === 0) return;
     const known = yield* Ref.updateAndGet(refusedRoutes, (current) =>
@@ -595,25 +603,26 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         const id = connectionRouteId(route.target);
         return (cooldowns.get(id) ?? 0n) <= now && (silent.routes.get(id)?.until ?? 0n) <= now;
       });
-    const results = yield* Effect.forEach(
-      better,
-      (route: ConnectionRoute) => driver.preflight(latest, route),
-      { concurrency: "unbounded" },
+    if (better.length === 0) return;
+    const results = yield* Stream.fromIterable(better).pipe(
+      Stream.mapEffect((route) => preflightRoute(latest, route), { concurrency: "unbounded" }),
+      Stream.takeUntil(({ result }) => typeof result !== "string"),
+      Stream.runCollect,
     );
     yield* Ref.update(silentRoutes, (previous) => {
       if (previous.generation !== silent.generation) return previous;
       const routes = new Map(previous.routes);
-      for (const [position, route] of better.entries()) {
+      for (const { route, result } of results) {
         const id = connectionRouteId(route.target);
-        if (typeof results[position] !== "string") routes.delete(id);
+        if (typeof result !== "string") routes.delete(id);
         else routes.set(id, backOffSilentRoute(previous.routes.get(id), now));
       }
       return { generation: previous.generation, routes };
     });
     if (!(yield* isLiveLease(lease))) return;
-    yield* recordRefusedRoutes(lease, better, results);
-    const preflight = results.find((result) => typeof result !== "string");
-    if (preflight === undefined) return;
+    yield* recordRefusedRoutes(lease, results);
+    const preflight = results.at(-1)?.result;
+    if (preflight === undefined || typeof preflight === "string") return;
     yield* signal({
       _tag: "BetterRouteAvailable",
       preflight,
@@ -654,23 +663,22 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       return id !== activeId && (cooldowns.get(id) ?? 0n) <= checkNow;
     });
     if (alternates.length === 0) return;
-    const results = yield* Effect.forEach(
-      alternates,
-      (route: ConnectionRoute) => driver.preflight(latest, route),
-      { concurrency: "unbounded" },
-    );
+    const results = yield* Effect.forEach(alternates, (route) => preflightRoute(latest, route), {
+      concurrency: "unbounded",
+    });
     if (!(yield* isLiveLease(lease))) return;
-    yield* recordRefusedRoutes(lease, alternates, results);
+    yield* recordRefusedRoutes(lease, results);
     const pickReady = () =>
       Ref.get(currentEntry).pipe(
         Effect.map((entry) => {
           const usableIds = new Set(
             usableRoutes(entry).map((route) => connectionRouteId(route.target)),
           );
-          return results.find(
-            (result): result is ConnectionDriver.PreparedRoute =>
-              typeof result !== "string" && usableIds.has(connectionRouteId(result.route.target)),
-          );
+          for (const { result } of results) {
+            if (typeof result !== "string" && usableIds.has(connectionRouteId(result.route.target)))
+              return result;
+          }
+          return undefined;
         }),
       );
     if ((yield* pickReady()) === undefined) return;
@@ -702,6 +710,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   // Run one check at a time and retain at most one pending trigger.
   const betterRouteChecks = yield* Queue.dropping<ConnectedLease>(1);
+  const shouldCheckBetterRoutes = (next: ConnectedLeaseSignal) =>
+    (next._tag === "NetworkChanged" && next.network !== "offline") ||
+    next._tag === "Wakeup" ||
+    next._tag === "RetryRequested";
+
   const requestBetterRouteCheck = (lease: ConnectedLease) =>
     routeIndex(lease).pipe(
       Effect.flatMap((index) =>
@@ -1104,12 +1117,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         return end === "reset";
       }
       if ((yield* Ref.get(intent)).backgrounded) continue;
-      if (
-        (next._tag === "NetworkChanged" && next.network !== "offline") ||
-        next._tag === "Wakeup" ||
-        next._tag === "RetryRequested"
-      )
-        yield* requestBetterRouteCheck(lease);
+      if (shouldCheckBetterRoutes(next)) yield* requestBetterRouteCheck(lease);
       const plan = probePlanFor(next, routeKind);
       if (plan === undefined) {
         continue;
@@ -1148,10 +1156,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         racesReplacementOnResume(routeKind)
           ? yield* replacement.start(yield* Ref.get(currentEntry))
           : undefined;
-      let raceEnd =
-        plan.racesUntil === undefined
-          ? undefined
-          : (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(plan.racesUntil);
       const cancelLosingReplacement = Effect.gen(function* () {
         if (replacementFiber === undefined) return;
         replacementFiber = undefined;
@@ -1179,6 +1183,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         Effect.andThen(stopSilentSocketCheck),
       );
       let longResumeStartedAt = yield* Clock.monotonicTimeNanos;
+      let pendingRace = replacementRace(plan, longResumeStartedAt);
       let deadline = longResumeStartedAt + Duration.toNanosUnsafe(plan.timeout);
       for (;;) {
         const remaining = deadline - (yield* Clock.monotonicTimeNanos);
@@ -1239,9 +1244,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return true;
         }
         if (probeEvent._tag === "TimedOut") {
-          if (raceEnd !== undefined) {
-            deadline = raceEnd;
-            raceEnd = undefined;
+          if (pendingRace !== undefined) {
+            deadline = pendingRace.end;
+            pendingRace = undefined;
             replacementFiber = yield* replacement.start(yield* Ref.get(currentEntry));
             continue;
           }
@@ -1295,10 +1300,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           probeEvent.signal.reason === "application-resumed"
         )
           yield* Ref.set(pendingProbe, "mobile-resume");
+        if (shouldCheckBetterRoutes(probeEvent.signal)) yield* requestBetterRouteCheck(lease);
         if (probeEvent.signal._tag === "NetworkChanged" && probeEvent.signal.wasOffline) {
-          const back = networkChangePlan(routeKind);
-          deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(back.timeout);
-          raceEnd = undefined;
+          const now = yield* Clock.monotonicTimeNanos;
+          const back = pendingRace?.plan ?? networkChangePlan(routeKind);
+          deadline = now + Duration.toNanosUnsafe(back.timeout);
+          pendingRace = replacementRace(back, now);
           // A host check from before the outage has spent its silence allowance offline.
           yield* stopSilentSocketCheck;
           silentSocket = undefined;
@@ -1312,8 +1319,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (isLongResume(probeEvent.signal) && !longResume) {
             longResume = true;
             longResumeStartedAt = yield* Clock.monotonicTimeNanos;
-            if (signalPlan.racesUntil !== undefined)
-              raceEnd = longResumeStartedAt + Duration.toNanosUnsafe(signalPlan.racesUntil);
+            pendingRace = replacementRace(signalPlan, longResumeStartedAt);
           }
           if (signalPlan.checksHost) {
             if (silentSocket === undefined) yield* startSilentSocketCheck();
