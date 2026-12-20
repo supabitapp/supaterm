@@ -7336,7 +7336,6 @@
     ["free"],
     " donde Supaterm guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
   ],
-  "a2ef71d438eccb33": "Algunas tareas esperan a que se libere una CPU.",
   "17fa2f20e4ca5c3f": "Algunas tareas esperan a que finalicen las lecturas o escrituras en disco.",
   "3bcac46e6636e88c": [
     [

@@ -226,11 +226,12 @@ function kindSections(
   pressure: HostPressure | null,
   machineName: string | null,
 ): ReadonlyArray<KindSection> {
-  return kinds.map((kind) => ({
-    kind,
-    title: kinds.length > 1 ? m(hostPressureTitle(kind, machineName)) : null,
-    explanation: m(hostPressureExplanation(kind, pressure, formatBytes)),
-  }));
+  return kinds.flatMap((kind) => {
+    const title = kinds.length > 1 ? m(hostPressureTitle(kind, machineName)) : null;
+    const explanation = hostPressureExplanation(kind, pressure, formatBytes);
+    if (title === null && explanation === null) return [];
+    return [{ kind, title, explanation: explanation === null ? null : m(explanation) }];
+  });
 }
 
 function KindSections(props: {

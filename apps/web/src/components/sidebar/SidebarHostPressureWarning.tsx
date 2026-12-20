@@ -156,16 +156,19 @@ function KindExplanations(props: {
   readonly machineName: string | null;
 }) {
   const m = useMessages();
-  return props.kinds.map((kind, index) => (
-    <div key={kind} className={index === 0 ? undefined : "mt-3"}>
-      <PopoverTitle>
-        <span className="wrap-anywhere">{m(hostPressureTitle(kind, props.machineName))}</span>
-      </PopoverTitle>
-      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
-        {m(hostPressureExplanation(kind, props.pressure, formatBytes))}
-      </p>
-    </div>
-  ));
+  return props.kinds.map((kind, index) => {
+    const explanation = hostPressureExplanation(kind, props.pressure, formatBytes);
+    return (
+      <div key={kind} className={index === 0 ? undefined : "mt-3"}>
+        <PopoverTitle>
+          <span className="wrap-anywhere">{m(hostPressureTitle(kind, props.machineName))}</span>
+        </PopoverTitle>
+        {explanation === null ? null : (
+          <p className="mt-1 max-w-64 text-2xs text-muted-foreground">{m(explanation)}</p>
+        )}
+      </div>
+    );
+  });
 }
 
 function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) {
