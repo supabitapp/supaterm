@@ -21,7 +21,14 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "@supaterm/icons";
+import {
+  BuildingIcon,
+  CheckIcon,
+  EllipsisIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "@supaterm/icons";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -47,6 +54,8 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button, InlineButton } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -70,14 +79,8 @@ import {
   type McpServerNoteTone,
 } from "./toolsSettings.logic";
 
-const TOOLS_GRID_ACTIONS =
-  "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content_max-content]";
-const TOOLS_GRID_READONLY =
-  "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content]";
-const AGENT_GRID =
-  "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_minmax(9rem,11.5rem)_max-content]";
-const SUBGRID_ROW =
-  "@min-[42rem]/tools-table:col-span-full @min-[42rem]/tools-table:grid-cols-subgrid @min-[42rem]/tools-table:gap-x-4";
+const SERVER_ROW =
+  "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 first:rounded-t-xl last:rounded-b-xl";
 
 /**
  * Settings → Tools: the environment's own MCP servers, which every agent there gets, the sign-ins
@@ -252,7 +255,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                             definedBy === "settings" ? editDisabledReason : writeDisabledReason
                           }
                         >
-                          <RemoveMcpServer
+                          <McpServerActions
                             environmentId={environmentId}
                             name={name}
                             source={source}
@@ -314,7 +317,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         headerAction={
           canManage ? (
             <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
-              <Button size="sm" variant="outline" disabled={!canEdit} onClick={servers.add}>
+              <Button size="sm" disabled={!canEdit} onClick={servers.add}>
                 <PlusIcon aria-hidden />
                 <T>Add server</T>
               </Button>
@@ -508,73 +511,34 @@ function McpServerRows({
   }
 
   const offImpact = gatewayOffImpact(query.data.enabled, query.data.servers);
-  const { groups, showGroupHeaders } = groupMcpServers(query.data.servers);
-  const gridCols = canManage ? TOOLS_GRID_ACTIONS : TOOLS_GRID_READONLY;
-  const hasTopBanner = offImpact !== null || editDisabledReason !== undefined;
-
+  const { groups } = groupMcpServers(query.data.servers);
   return section(
     <>
       {offImpact !== null ? (
         <McpGatewayOffRow environmentId={environmentId} impact={offImpact} />
       ) : null}
       {notice}
-      <div className="@container/tools-table">
-        <div className={gridCols}>
-          <div
-            aria-hidden
-            className={cn(
-              "hidden border-b border-border/50 px-4 py-2 text-xs font-normal text-muted-foreground/75 @min-[42rem]/tools-table:grid @min-[42rem]/tools-table:items-center",
-              !hasTopBanner && "rounded-t-xl",
-              SUBGRID_ROW,
-            )}
-          >
-            <span>
-              <T context="table column heading for MCP server name">Server</T>
-            </span>
-            <span>
-              <T context="table column heading for MCP server URL or command">Address or command</T>
-            </span>
-            <span />
-            {canManage ? <span /> : null}
-          </div>
-          {groups.flatMap(({ group, servers }, groupIndex) => [
-            ...(showGroupHeaders
-              ? [
-                  <h3
-                    key={`group:${group}`}
-                    className={cn(
-                      "px-4 pt-2.5 pb-1 text-xs font-medium text-muted-foreground @min-[42rem]/tools-table:col-span-full",
-                      groupIndex > 0 && "border-t border-border/50",
-                    )}
-                  >
-                    <ServerGroupLabel group={group} />
-                  </h3>,
-                ]
-              : []),
-            ...servers.map((server, rowIndex) => (
-              <McpGatewayServerRow
-                key={`server:${server.name}`}
-                environmentId={environmentId}
-                project={project}
-                server={server}
-                config={configOf(configs, server.name)}
-                canManage={canManage}
-                canEdit={canEdit}
-                isRefreshing={query.isPending}
-                divided={rowIndex > 0 || (!showGroupHeaders && groupIndex > 0)}
-                topRoundedOnNarrow={
-                  !hasTopBanner && !showGroupHeaders && groupIndex === 0 && rowIndex === 0
-                }
-                lockedReason={lockedReason(server.name)}
-                editDisabledReason={editDisabledReason}
-                onEdit={onEdit}
-                signInNext={signInNext === server.name}
-                onSignInNextHandled={onSignInNextHandled}
-                onRecheck={() => query.refresh()}
-              />
-            )),
-          ])}
-        </div>
+      <div className="@container/servers divide-y divide-border/50">
+        {groups.flatMap(({ servers }) =>
+          servers.map((server) => (
+            <McpGatewayServerRow
+              key={`server:${server.name}`}
+              environmentId={environmentId}
+              project={project}
+              server={server}
+              config={configOf(configs, server.name)}
+              canManage={canManage}
+              canEdit={canEdit}
+              isRefreshing={query.isPending}
+              lockedReason={lockedReason(server.name)}
+              editDisabledReason={editDisabledReason}
+              onEdit={onEdit}
+              signInNext={signInNext === server.name}
+              onSignInNextHandled={onSignInNextHandled}
+              onRecheck={() => query.refresh()}
+            />
+          )),
+        )}
       </div>
     </>,
   );
@@ -622,12 +586,12 @@ function ServerGroupLabel({ group }: { readonly group: McpServerGroup }) {
   }
 }
 
-function RemoveMcpServer({
+function McpServerActions({
   environmentId,
   name,
   source,
   disabled,
-  compact,
+  onEdit,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
@@ -639,7 +603,7 @@ function RemoveMcpServer({
         readonly projectLabel?: string;
       };
   readonly disabled: boolean;
-  readonly compact?: boolean;
+  readonly onEdit?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -682,16 +646,44 @@ function RemoveMcpServer({
 
   return (
     <>
-      <Button
-        variant={compact ? "ghost" : "outline"}
-        size={compact ? "icon-sm" : "sm"}
-        disabled={disabled}
-        aria-label={gt`Remove ${{ server: name }} from Supaterm`}
-        onClick={() => setRemoving("confirm")}
-      >
-        <Trash2Icon aria-hidden />
-        {compact ? null : <T>Remove</T>}
-      </Button>
+      {onEdit ? (
+        <Menu>
+          <MenuTrigger
+            disabled={disabled}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={gt`Actions for ${{ title: name }}`}
+              />
+            }
+          >
+            <EllipsisIcon aria-hidden />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem onClick={onEdit}>
+              <PencilIcon aria-hidden />
+              <T>Edit</T>
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem variant="destructive" onClick={() => setRemoving("confirm")}>
+              <Trash2Icon aria-hidden />
+              <T>Remove</T>
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          aria-label={gt`Remove ${{ server: name }} from Supaterm`}
+          onClick={() => setRemoving("confirm")}
+        >
+          <Trash2Icon aria-hidden />
+          <T>Remove</T>
+        </Button>
+      )}
       <AlertDialog
         open={removing !== null}
         onOpenChange={(open) => {
@@ -747,8 +739,6 @@ function McpGatewayServerRow({
   canManage,
   canEdit,
   isRefreshing,
-  divided,
-  topRoundedOnNarrow,
   lockedReason,
   editDisabledReason,
   onEdit,
@@ -764,8 +754,6 @@ function McpGatewayServerRow({
   readonly canManage: boolean;
   readonly canEdit: boolean;
   readonly isRefreshing: boolean;
-  readonly divided: boolean;
-  readonly topRoundedOnNarrow: boolean;
   /** Its settings are locked: no Edit or Remove, since Remove signs out before saving. */
   readonly lockedReason: string | undefined;
   readonly editDisabledReason: string | undefined;
@@ -843,7 +831,7 @@ function McpGatewayServerRow({
       </Button>
     ) : group === "needs-sign-in" ? (
       <Button
-        variant={offersSignIn ? "default" : "outline"}
+        variant="outline"
         size="sm"
         disabled={!offersSignIn}
         aria-label={gt`Sign in to ${{ server: server.name }}`}
@@ -865,52 +853,34 @@ function McpGatewayServerRow({
     ) : null;
 
   const actions = !canManage ? null : (
-    <div className="flex items-center justify-end gap-1.5">
+    <div className="flex flex-wrap items-center justify-end gap-3 @max-[26rem]/servers:justify-start @max-[26rem]/servers:ps-12">
       {signInControl}
       {config === undefined ? (
         <span aria-hidden className="inline-block size-8 shrink-0 sm:size-7" />
       ) : (
         <EditControl lockedReason={lockedReason} disabledReason={editDisabledReason}>
           {onEdit && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!canEdit}
+            <SettingsSwitch
+              checked={config.enabled}
+              disabled={!canEdit || lockedReason !== undefined}
               aria-label={
                 config.enabled
                   ? gt`Turn off ${{ server: server.name }} for agents in Supaterm`
                   : gt`Turn ${{ server: server.name }} back on for agents in Supaterm`
               }
-              onClick={() =>
+              onCheckedChange={(enabled) =>
                 void save({
                   environmentId,
                   input: {
                     patch: {
-                      mcpServers: { [server.name]: { ...config, enabled: !config.enabled } },
+                      mcpServers: { [server.name]: { ...config, enabled } },
                     },
                   },
                 })
               }
-            >
-              {config.enabled ? (
-                <T context="stops agents loading an MCP server">Turn off</T>
-              ) : (
-                <T context="lets agents load an MCP server again">Turn on</T>
-              )}
-            </Button>
+            />
           )}
-          {onEdit && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              disabled={!canEdit}
-              aria-label={gt`Edit ${{ server: server.name }}`}
-              onClick={() => onEdit(server.name, config)}
-            >
-              <PencilIcon aria-hidden />
-            </Button>
-          )}
-          <RemoveMcpServer
+          <McpServerActions
             environmentId={environmentId}
             name={server.name}
             source={{
@@ -920,7 +890,7 @@ function McpGatewayServerRow({
                 : { projectId: project.id, projectLabel: project.workspaceRoot }),
             }}
             disabled={!canEdit || lockedReason !== undefined}
-            compact
+            onEdit={onEdit && (() => onEdit(server.name, config))}
           />
         </EditControl>
       )}
@@ -929,22 +899,27 @@ function McpGatewayServerRow({
 
   return (
     <>
-      <div
-        className={cn(
-          "grid min-h-10.5 items-center gap-y-0.5 px-4 py-2 transition-colors last:rounded-b-xl hover:bg-muted/25 @min-[42rem]/tools-table:py-1.5",
-          canManage ? "grid-cols-[minmax(0,1fr)_auto] gap-x-3" : "grid-cols-1",
-          SUBGRID_ROW,
-          divided && "border-t border-border/50",
-          topRoundedOnNarrow && "@max-[42rem]/tools-table:rounded-t-xl",
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <McpServerTitle
-            name={server.name}
-            icon={server.icon}
-            command={config?.transport.type === "stdio"}
-            dimmed={turnedOff}
-          />
+      <div className={cn(SERVER_ROW, "@max-[26rem]/servers:grid-cols-1")}>
+        <McpServerTitle
+          name={server.name}
+          icon={server.icon}
+          command={config?.transport.type === "stdio"}
+          dimmed={turnedOff}
+          detail={<ServerAddressText summary={server.summary} />}
+        >
+          {group !== "other" && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span
+                aria-hidden
+                className={cn(
+                  "size-1.5 rounded-full",
+                  group === "signed-in" ? "bg-success" : "bg-warning",
+                )}
+              />
+              <ServerGroupLabel group={group} />
+            </span>
+          )}
+          {noteBadge}
           {lockedReason === undefined ? null : (
             <SharedTooltipTrigger
               render={
@@ -960,31 +935,8 @@ function McpGatewayServerRow({
               <BuildingIcon aria-hidden className="size-3.5" />
             </SharedTooltipTrigger>
           )}
-          {noteBadge === null ? null : (
-            <span className="inline-flex shrink-0 @min-[42rem]/tools-table:hidden">
-              {noteBadge}
-            </span>
-          )}
-        </div>
-
-        <div
-          className={cn(
-            "col-start-1 row-start-2 min-w-0 @min-[42rem]/tools-table:col-start-2 @min-[42rem]/tools-table:row-start-1",
-            note === null && "@min-[42rem]/tools-table:col-span-2",
-          )}
-        >
-          <ServerAddressText summary={server.summary} />
-        </div>
-
-        {noteBadge === null ? null : (
-          <div className="hidden min-w-0 @min-[42rem]/tools-table:block">{noteBadge}</div>
-        )}
-
-        {canManage ? (
-          <div className="col-start-2 row-span-2 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
-            {actions}
-          </div>
-        ) : null}
+        </McpServerTitle>
+        {actions}
       </div>
       {dialog}
     </>
@@ -992,7 +944,7 @@ function McpGatewayServerRow({
 }
 
 const NOTE_DOT_CLASSNAME: Readonly<Record<McpServerNoteTone, string>> = {
-  ready: "bg-muted-foreground/45",
+  ready: "bg-muted-foreground/60",
   muted: "bg-muted-foreground/30",
   warning: "bg-warning",
   error: "bg-destructive",
@@ -1020,7 +972,7 @@ function McpServerNoteBadge({
     >
       <span
         aria-hidden
-        className={cn("size-2 shrink-0 rounded-full", NOTE_DOT_CLASSNAME[note.tone])}
+        className={cn("size-1.5 shrink-0 rounded-full", NOTE_DOT_CLASSNAME[note.tone])}
       />
       <span className="truncate">{label}</span>
     </SharedTooltipTrigger>
@@ -1285,144 +1237,100 @@ function AgentMcpServerRows({
     );
 
   return section(
-    <div className="@container/tools-table">
-      <div className={AGENT_GRID}>
-        <div
-          aria-hidden
-          className={cn(
-            "hidden border-b border-border/50 px-4 py-2 text-xs font-normal text-muted-foreground/75 first:rounded-t-xl @min-[42rem]/tools-table:grid @min-[42rem]/tools-table:items-center",
-            SUBGRID_ROW,
-          )}
-        >
-          <span>
-            <T context="table column heading for MCP server name">Server</T>
-          </span>
-          <span>
-            <T context="table column heading for MCP server URL or command">Address or command</T>
-          </span>
-          <span>
-            <T context="table column heading for which agents configure an MCP server">From</T>
-          </span>
-          <span />
-        </div>
-        {servers.map((server, index) => {
-          const added = isAgentMcpServerInSupaterm(server, configs);
-          const unsupported = server.transport === undefined;
-          const off = isOff(server.name);
-          const quiet = added || unsupported || off;
-          const compactSources = formatAgentSourcesCompact(server.sources);
-          const detailSources = formatAgentSourcesDetail(server.sources);
-          const summary =
-            server.transport === undefined
-              ? undefined
-              : mcpServerTransportSummary(server.transport);
-          return (
-            <div
-              key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
-              className={cn(
-                "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 transition-colors last:rounded-b-xl hover:bg-muted/25 @min-[42rem]/tools-table:py-1.5",
-                SUBGRID_ROW,
-                index > 0 ? "border-t border-border/50" : "@max-[42rem]/tools-table:rounded-t-xl",
-              )}
-            >
-              <div className="min-w-0">
-                <McpServerTitle
-                  name={server.name}
-                  icon={server.icon}
-                  command={server.transport?.type === "stdio"}
-                  dimmed={quiet}
-                />
-              </div>
-
-              <div className="col-start-1 row-start-2 min-w-0 @min-[42rem]/tools-table:col-start-2 @min-[42rem]/tools-table:row-start-1">
-                {summary !== undefined ? (
+    <div className="@container/servers divide-y divide-border/50">
+      {servers.map((server) => {
+        const added = isAgentMcpServerInSupaterm(server, configs);
+        const unsupported = server.transport === undefined;
+        const off = isOff(server.name);
+        const quiet = added || unsupported || off;
+        const compactSources = formatAgentSourcesCompact(server.sources);
+        const detailSources = formatAgentSourcesDetail(server.sources);
+        const summary =
+          server.transport === undefined ? undefined : mcpServerTransportSummary(server.transport);
+        return (
+          <div
+            key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
+            className={SERVER_ROW}
+          >
+            <McpServerTitle
+              name={server.name}
+              icon={server.icon}
+              command={server.transport?.type === "stdio"}
+              dimmed={quiet}
+              detail={
+                summary !== undefined ? (
                   <ServerAddressText summary={summary} />
                 ) : server.unsupported === "sse" ? (
                   <span className="block truncate text-xs leading-5 text-muted-foreground">
                     <T>SSE transport</T>
                   </span>
-                ) : null}
-              </div>
-
-              <div className="col-start-1 row-start-3 min-w-0 @min-[42rem]/tools-table:col-start-3 @min-[42rem]/tools-table:row-start-1">
+                ) : undefined
+              }
+            >
+              <SharedTooltipTrigger
+                render={
+                  <span
+                    tabIndex={0}
+                    className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  />
+                }
+                label={detailSources}
+                className="whitespace-pre-line"
+              >
+                <AgentIcons sources={server.sources} dimmed={quiet} />
+                <span className="truncate">{compactSources}</span>
+              </SharedTooltipTrigger>
+            </McpServerTitle>
+            <div className="flex items-center justify-end">
+              {off ? (
+                turnedOff(server.name)
+              ) : added ? (
+                <SharedTooltipTrigger
+                  render={
+                    <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
+                  }
+                  label={gt`Already in Supaterm.`}
+                >
+                  <CheckIcon aria-hidden className="size-3.5 shrink-0" />
+                  <T context="agent MCP server already added to Supaterm">Added</T>
+                </SharedTooltipTrigger>
+              ) : unsupported ? (
                 <SharedTooltipTrigger
                   render={
                     <span
                       tabIndex={0}
-                      className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     />
                   }
-                  label={detailSources}
-                  className="whitespace-pre-line"
+                  label={gt`Uses SSE, which Supaterm doesn't support.`}
                 >
-                  <AgentIcons sources={server.sources} dimmed={quiet} />
-                  <span className="truncate">{compactSources}</span>
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
+                  <T context="agent MCP server uses unsupported transport">Unsupported</T>
                 </SharedTooltipTrigger>
-              </div>
-
-              <div className="col-start-2 row-span-3 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4 @min-[42rem]/tools-table:row-span-1">
-                {off ? (
-                  turnedOff(server.name)
-                ) : added ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
-                    }
-                    label={gt`Already in Supaterm.`}
+              ) : (
+                <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={gt`Add ${{ server: server.name }} to Supaterm`}
+                    disabled={!canAdd}
+                    onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
                   >
-                    <CheckIcon aria-hidden className="size-3.5 shrink-0" />
-                    <T context="agent MCP server already added to Supaterm">Added</T>
-                  </SharedTooltipTrigger>
-                ) : unsupported ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <span
-                        tabIndex={0}
-                        className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      />
-                    }
-                    label={gt`Uses SSE, which Supaterm doesn't support.`}
-                  >
-                    <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
-                    <T context="agent MCP server uses unsupported transport">Unsupported</T>
-                  </SharedTooltipTrigger>
-                ) : (
-                  <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-label={gt`Add ${{ server: server.name }} to Supaterm`}
-                      disabled={!canAdd}
-                      onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
-                    >
-                      <T context="verb, adds an agent's MCP server to Supaterm">Add</T>
-                    </Button>
-                  </EditControl>
-                )}
-              </div>
-            </div>
-          );
-        })}
-        {unlisted.map((name, index) => (
-          <div
-            key={`off:${name}`}
-            className={cn(
-              "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 last:rounded-b-xl @min-[42rem]/tools-table:py-1.5",
-              SUBGRID_ROW,
-              servers.length + index > 0
-                ? "border-t border-border/50"
-                : "@max-[42rem]/tools-table:rounded-t-xl",
-            )}
-          >
-            <div className="min-w-0">
-              <McpServerTitle name={name} icon={undefined} command={false} dimmed />
-            </div>
-            <div className="col-start-2 row-start-1 flex items-center justify-end @min-[42rem]/tools-table:col-start-4">
-              {turnedOff(name)}
+                    <PlusIcon aria-hidden />
+                    <T context="verb, adds an agent's MCP server to Supaterm">Add</T>
+                  </Button>
+                </EditControl>
+              )}
             </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
+      {unlisted.map((name) => (
+        <div key={`off:${name}`} className={SERVER_ROW}>
+          <McpServerTitle name={name} icon={undefined} command={false} dimmed />
+          {turnedOff(name)}
+        </div>
+      ))}
     </div>,
     filter,
   );
@@ -1434,34 +1342,46 @@ function McpServerTitle({
   icon,
   command,
   dimmed = false,
+  children,
+  detail,
 }: {
+  readonly children?: ReactNode;
+  readonly detail?: ReactNode;
   readonly name: string;
   readonly icon: string | undefined;
   readonly command: boolean;
   readonly dimmed?: boolean;
 }) {
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <McpServerIcon
-        icon={icon}
-        command={command}
-        className={cn("size-4", dimmed && "opacity-55")}
-      />
-      <SharedTooltipTrigger
-        render={
-          <span
-            className={cn(
-              "min-w-0 truncate text-sm leading-5 font-medium",
-              dimmed ? "text-muted-foreground" : "text-foreground",
-            )}
-          />
-        }
-        label={name}
-        align="start"
-      >
-        {name}
-      </SharedTooltipTrigger>
-    </span>
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background ring-1 ring-border/60">
+        <McpServerIcon
+          icon={icon}
+          command={command}
+          className={cn("size-5", dimmed && "opacity-55")}
+        />
+      </span>
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <SharedTooltipTrigger
+            render={
+              <span
+                className={cn(
+                  "min-w-0 truncate text-sm leading-5 font-medium",
+                  dimmed ? "text-muted-foreground" : "text-foreground",
+                )}
+              />
+            }
+            label={name}
+            align="start"
+          >
+            {name}
+          </SharedTooltipTrigger>
+          {children}
+        </div>
+        {detail}
+      </div>
+    </div>
   );
 }
 

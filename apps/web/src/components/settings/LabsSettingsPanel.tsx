@@ -5,6 +5,7 @@ import {
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
+import { ArrowRightIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -151,6 +152,7 @@ export function LabsSettingsPanel() {
 
 function McpGatewayRow() {
   const searchableSetting = useSearchableSetting();
+  const { environment } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
@@ -159,7 +161,29 @@ function McpGatewayRow() {
       serverScoped
       {...searchableSetting("mcp-gateway-beta")}
       settingKeys={["mcpGatewayEnabled"]}
-      description={gt`Agents reach HTTP MCP servers through Supaterm, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.`}
+      description={
+        <span className="grid max-w-prose gap-2 text-pretty">
+          <span>
+            <T>
+              Share each HTTP server’s sign-in across agents. Supaterm keeps credentials out of
+              agent configs.
+            </T>
+          </span>
+          {settings.mcpGatewayEnabled && (
+            <span>
+              <T>Sign in through Tools, then restart any open agent sessions.</T>
+            </span>
+          )}
+          <Link
+            to="/settings/tools"
+            search={environment ? { machine: environment.environmentId } : {}}
+            className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <T>Manage MCP servers</T>
+            <ArrowRightIcon aria-hidden className="size-3.5" />
+          </Link>
+        </span>
+      }
       control={
         <ScopedSwitch
           settingKeys={["mcpGatewayEnabled"]}

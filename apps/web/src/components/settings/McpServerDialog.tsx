@@ -1,6 +1,6 @@
 import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon, XIcon } from "@supaterm/icons";
+import { GlobeIcon, PlusIcon, TerminalIcon, XIcon } from "@supaterm/icons";
 import { useId, useRef, useState } from "react";
 
 import { formatEnvironmentQueryError } from "../../state/query";
@@ -17,6 +17,9 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { McpServerIcon } from "../McpServerIcon";
+import { Spinner } from "../ui/spinner";
+import { formatAgentSourcesCompact } from "./toolsSettings.logic";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
@@ -107,9 +110,11 @@ function McpServerForm({
   const gt = useGT();
   const m = useMessages();
   const formId = useId();
+  const clientFields = useRef<HTMLDivElement>(null);
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const [draft, setDraft] = useState(() => initialDraft(mode));
+  const [otherVariables, setOtherVariables] = useState<ReadonlyArray<McpVariableDraft>>([]);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -131,7 +136,7 @@ function McpServerForm({
 
   const submit = async () => {
     setAttempted(true);
-    if (removed || draftProblem(draft, taken) !== undefined) return;
+    if (saving || removed || draftProblem(draft, taken) !== undefined) return;
     const name = draft.name.trim();
     // An import is off only when every agent that names it has it switched off.
     const config = configOf(
@@ -187,72 +192,95 @@ function McpServerForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          {mode.kind === "add"
-            ? gt`Add an MCP server`
-            : mode.kind === "edit"
-              ? gt`Edit ${{ server: mode.name }}`
-              : gt`Add ${{ server: mode.name }} to Supaterm`}
-        </DialogTitle>
-        <DialogDescription>
-          {mode.kind === "import" ? (
-            <T>Every agent gets it from Supaterm. The agent's own config stays as it is.</T>
-          ) : (
-            <T>Every agent in this environment gets it.</T>
+        <div className="flex min-w-0 items-center gap-3">
+          {mode.kind !== "add" && (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/60 ring-1 ring-border/50">
+              <McpServerIcon
+                command={!http}
+                icon={mode.kind === "import" ? mode.server.icon : undefined}
+                className="size-5"
+              />
+            </span>
           )}
-        </DialogDescription>
+          <div className="grid min-w-0 gap-1 text-pretty wrap-anywhere">
+            <DialogTitle>
+              {mode.kind === "add"
+                ? gt`Add an MCP server`
+                : mode.kind === "edit"
+                  ? gt`Edit ${{ server: mode.name }}`
+                  : gt`Add ${{ server: mode.name }} to Supaterm`}
+            </DialogTitle>
+            <DialogDescription>
+              {mode.kind === "import" ? (
+                gt`Copy from ${{ source: formatAgentSourcesCompact(mode.server.sources) }} for all agents. The original configuration stays unchanged.`
+              ) : (
+                <T>Available to all agents on this machine.</T>
+              )}
+            </DialogDescription>
+          </div>
+        </div>
       </DialogHeader>
       <DialogPanel>
         <form
           id={formId}
-          className="grid gap-4"
+          className="grid min-w-0 gap-5"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
-          <Field label={<T>Name</T>} problem={problem?.field === "name" ? problem : undefined}>
-            <Input
-              value={draft.name}
-              disabled={mode.kind === "edit"}
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={problem?.field === "name"}
-              onChange={(event) => update({ name: event.target.value })}
-            />
-          </Field>
           {mode.kind === "add" ? (
             <ToggleGroup
+              className="w-full"
               aria-label={gt`How Supaterm reaches it`}
               value={[draft.kind]}
               onValueChange={(values) => {
                 const kind = values[0];
-                if (kind === "stdio" || kind === "http") update({ kind });
+                if ((kind === "stdio" || kind === "http") && kind !== draft.kind) {
+                  setOtherVariables(draft.variables);
+                  update({ kind, variables: otherVariables });
+                  setAttempted(false);
+                  setFailure(null);
+                }
               }}
             >
-              <ToggleGroupItem value="stdio">
+              <ToggleGroupItem className="flex-1" value="stdio">
+                <TerminalIcon aria-hidden />
                 <T>Command</T>
               </ToggleGroupItem>
-              <ToggleGroupItem value="http">
+              <ToggleGroupItem className="flex-1" value="http">
+                <GlobeIcon aria-hidden />
                 <T>URL</T>
               </ToggleGroupItem>
             </ToggleGroup>
           ) : null}
-          {http ? (
-            <Field label={<T>URL</T>} problem={problem?.field === "url" ? problem : undefined}>
+          <div className={http ? "grid min-w-0 gap-4" : "grid min-w-0 gap-4 sm:grid-cols-2"}>
+            <Field label={<T>Name</T>} problem={problem?.field === "name" ? problem : undefined}>
               <Input
-                value={draft.url}
-                inputMode="url"
+                data-slot="dialog-action"
+                value={draft.name}
+                disabled={mode.kind === "edit"}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="https://"
-                aria-invalid={problem?.field === "url"}
-                onChange={(event) => update({ url: event.target.value })}
+                aria-invalid={problem?.field === "name"}
+                onChange={(event) => update({ name: event.target.value })}
               />
             </Field>
-          ) : (
-            <>
+            {http ? (
+              <Field label={<T>URL</T>} problem={problem?.field === "url" ? problem : undefined}>
+                <Input
+                  value={draft.url}
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="https://"
+                  aria-invalid={problem?.field === "url"}
+                  onChange={(event) => update({ url: event.target.value })}
+                />
+              </Field>
+            ) : (
               <Field
                 label={<T>Command</T>}
                 problem={problem?.field === "command" ? problem : undefined}
@@ -266,17 +294,29 @@ function McpServerForm({
                   onChange={(event) => update({ command: event.target.value })}
                 />
               </Field>
-              <Field label={<T>Arguments, one per line</T>}>
-                <Textarea
-                  value={draft.args}
-                  rows={3}
-                  spellCheck={false}
-                  onChange={(event) => update({ args: event.target.value })}
-                />
-              </Field>
-            </>
+            )}
+          </div>
+          {!http && (
+            <Field label={<T>Arguments, one per line</T>}>
+              <Textarea
+                value={draft.args}
+                rows={3}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey) &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                spellCheck={false}
+                onChange={(event) => update({ args: event.target.value })}
+              />
+            </Field>
           )}
-          <div className="grid gap-2">
+          <div className="grid min-w-0 gap-2.5 border-t border-border/60 pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label render={<span />} className="grow basis-0">
                 {http ? <T>Headers</T> : <T>Environment variables</T>}
@@ -284,7 +324,7 @@ function McpServerForm({
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="ghost"
                 onClick={() => update({ variables: [...draft.variables, newVariableDraft()] })}
               >
                 <PlusIcon aria-hidden />
@@ -305,15 +345,17 @@ function McpServerForm({
                 }
               />
             ))}
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Write <code>{"${NAME}"}</code> to read a value from the environment's variables
-                instead of saving it here.
-              </T>
-            </p>
+            {draft.variables.length > 0 && (
+              <p className="text-xs text-pretty text-muted-foreground">
+                <T>
+                  Write <code>{"${NAME}"}</code> to read a value from the environment's variables
+                  instead of saving it here.
+                </T>
+              </p>
+            )}
           </div>
           {http ? (
-            <div className="grid gap-3">
+            <div className="grid min-w-0 gap-3 border-t border-border/60 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label render={<span />}>
                   <T>Client registration</T>
@@ -325,6 +367,11 @@ function McpServerForm({
                     const choice = values[0];
                     if (choice === "automatic" || choice === "manual") {
                       update({ oauth: { ...draft.oauth, manual: choice === "manual" } });
+                      if (choice === "manual") {
+                        requestAnimationFrame(() =>
+                          clientFields.current?.scrollIntoView({ block: "nearest" }),
+                        );
+                      }
                     }
                   }}
                 >
@@ -336,51 +383,47 @@ function McpServerForm({
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-pretty text-muted-foreground">
                 {draft.oauth.manual ? (
-                  <T>
-                    Use a client you registered with the server, for servers such as Google's that
-                    don't let Supaterm register one.
-                  </T>
+                  <T>Enter the OAuth client details you registered with this server.</T>
                 ) : (
-                  <T>
-                    Supaterm registers a client itself when the server signs in with OAuth and
-                    allows it.
-                  </T>
+                  <T>Supaterm registers an OAuth client when the server supports it.</T>
                 )}
               </p>
               {draft.oauth.manual ? (
                 <>
-                  <Field
-                    label={<T>Client ID</T>}
-                    problem={problem?.field === "clientId" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.clientId}
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-invalid={problem?.field === "clientId"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, clientId: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field label={<T>Client secret</T>}>
-                    <Input
-                      type="password"
-                      value={draft.oauth.clientSecret}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={
-                        draft.oauth.secretSaved
-                          ? gt`Saved. Type to replace it.`
-                          : gt`Only if the client has one`
-                      }
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, clientSecret: event.target.value } })
-                      }
-                    />
-                  </Field>
+                  <div ref={clientFields} className="grid min-w-0 scroll-mb-4 gap-3 sm:grid-cols-2">
+                    <Field
+                      label={<T>Client ID</T>}
+                      problem={problem?.field === "clientId" ? problem : undefined}
+                    >
+                      <Input
+                        value={draft.oauth.clientId}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={problem?.field === "clientId"}
+                        onChange={(event) =>
+                          update({ oauth: { ...draft.oauth, clientId: event.target.value } })
+                        }
+                      />
+                    </Field>
+                    <Field label={<T>Client secret</T>}>
+                      <Input
+                        type="password"
+                        value={draft.oauth.clientSecret}
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder={
+                          draft.oauth.secretSaved
+                            ? gt`Saved. Type to replace it.`
+                            : gt`Only if the client has one`
+                        }
+                        onChange={(event) =>
+                          update({ oauth: { ...draft.oauth, clientSecret: event.target.value } })
+                        }
+                      />
+                    </Field>
+                  </div>
                   <Field
                     label={<T>Issuer, if not the server's own</T>}
                     problem={problem?.field === "issuer" ? problem : undefined}
@@ -434,11 +477,12 @@ function McpServerForm({
           ) : null}
         </form>
       </DialogPanel>
-      <DialogFooter variant="bare">
+      <DialogFooter>
         <Button variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button type="submit" form={formId} disabled={saving || removed} aria-busy={saving}>
+          {saving && <Spinner size="sm" />}
           {mode.kind === "edit" ? <T>Save</T> : <T>Add server</T>}
         </Button>
       </DialogFooter>
@@ -456,7 +500,7 @@ function Field({
   readonly children: React.ReactNode;
 }) {
   return (
-    <label className="grid gap-1.5 text-sm">
+    <label className="grid min-w-0 content-start gap-1.5 text-sm">
       <span className="font-medium">{label}</span>
       {children}
       {problem === undefined ? null : <ProblemText problem={problem} />}
@@ -549,7 +593,7 @@ function VariableRow({
           aria-invalid={problem?.reason === "value"}
           onChange={(event) => onChange({ value: event.target.value })}
         />
-        <label className="flex shrink-0 items-center gap-2 text-sm">
+        <label className="flex min-h-8 shrink-0 cursor-pointer items-center gap-2 text-sm">
           <Checkbox
             checked={variable.sensitive}
             // A saved secret becomes plain text only once its value is typed again.
