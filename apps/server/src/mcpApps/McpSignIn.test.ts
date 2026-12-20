@@ -684,38 +684,54 @@ const withToolsHarness = <A, E, R = never>(
 };
 
 it.effect("lists the environment's servers for the gateway without a secret", () =>
-  withToolsHarness(true, {}, ({ service }) =>
-    Effect.gen(function* () {
-      const listed = yield* service.gatewayServers({});
-      assert.deepStrictEqual(listed, {
-        enabled: true,
-        servers: [
-          { name: "docs", summary: "https://docs.example/mcp", signIn: "no-sign-in" },
-          {
-            name: "files",
-            summary: "files-mcp",
-            unavailable: "runs-locally",
-            signIn: "no-sign-in",
-          },
-          { name: "logs", summary: "https://logs.example/mcp", signIn: "signed-out" },
-          {
-            name: "old",
-            summary: "https://old.example/mcp",
-            unavailable: "turned-off",
-            signIn: "signed-in",
-          },
-          {
-            name: "plain",
-            summary: "http://plain.example/mcp",
-            unavailable: "insecure-address",
-            signIn: "no-sign-in",
-          },
-        ],
-      });
-      for (const secret of ["header-secret", "client-secret", "env-secret", "X-Api-Key"]) {
-        assert.notInclude(JSON.stringify(listed), secret);
-      }
-    }),
+  withToolsHarness(
+    true,
+    {
+      extraServers: {
+        archive: {
+          enabled: false,
+          transport: { type: "stdio", command: "archive-mcp", args: [], env: [] },
+        },
+      },
+    },
+    ({ service }) =>
+      Effect.gen(function* () {
+        const listed = yield* service.gatewayServers({});
+        assert.deepStrictEqual(listed, {
+          enabled: true,
+          servers: [
+            {
+              name: "archive",
+              summary: "archive-mcp",
+              unavailable: "turned-off",
+              signIn: "no-sign-in",
+            },
+            { name: "docs", summary: "https://docs.example/mcp", signIn: "no-sign-in" },
+            {
+              name: "files",
+              summary: "files-mcp",
+              unavailable: "runs-locally",
+              signIn: "no-sign-in",
+            },
+            { name: "logs", summary: "https://logs.example/mcp", signIn: "signed-out" },
+            {
+              name: "old",
+              summary: "https://old.example/mcp",
+              unavailable: "turned-off",
+              signIn: "signed-in",
+            },
+            {
+              name: "plain",
+              summary: "http://plain.example/mcp",
+              unavailable: "insecure-address",
+              signIn: "no-sign-in",
+            },
+          ],
+        });
+        for (const secret of ["header-secret", "client-secret", "env-secret", "X-Api-Key"]) {
+          assert.notInclude(JSON.stringify(listed), secret);
+        }
+      }),
   ),
 );
 

@@ -519,10 +519,10 @@ const make = Effect.gen(function* () {
     switchedOn: ReadonlySet<string>,
     server: ResolvedMcpServer,
   ) =>
-    server.transport.type !== "http"
-      ? ("runs-locally" as const)
-      : !switchedOn.has(server.name)
-        ? ("turned-off" as const)
+    !switchedOn.has(server.name)
+      ? ("turned-off" as const)
+      : server.transport.type !== "http"
+        ? ("runs-locally" as const)
         : parseCredentialDestination(server.transport.url) === undefined
           ? ("insecure-address" as const)
           : enabled
@@ -591,7 +591,7 @@ const make = Effect.gen(function* () {
           const signIn = holds
             ? ("signedIn" as const)
             : Option.isNone(oauth) ||
-                unavailable === "runs-locally" ||
+                server.transport.type !== "http" ||
                 unavailable === "insecure-address"
               ? undefined
               : yield* oauth.value.status(server).pipe(
