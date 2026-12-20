@@ -252,7 +252,7 @@ describe("unplacedGuestMessages", () => {
     submittedAt,
   });
 
-  it("shows pending ones, and resolved ones only if this page saw them waiting", () => {
+  it("shows pending ones and sent ones this page saw waiting, never a dismissed one", () => {
     const messages = [
       message("late", "pending", "2026-10-23T10:05:00.000Z"),
       message("placed", "sent", "2026-10-23T10:00:00.000Z"),
@@ -274,7 +274,6 @@ describe("unplacedGuestMessages", () => {
     ];
     expect(unplacedGuestMessages(messages, items, seen).map((m) => m.id)).toEqual([
       "queued",
-      "dismissed",
       "late",
     ]);
   });

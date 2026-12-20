@@ -243,22 +243,23 @@ export function createGuestRequestsProjector() {
   };
 }
 
-const EMPTY_GUEST_MESSAGES: ReadonlyArray<ThreadGuestMessage> = [];
+const EMPTY_GUEST_MESSAGES: ReadonlyArray<never> = [];
 
 /**
  * The guest's messages to show after the transcript, oldest first. Pending ones always show. A
- * sent or dismissed one shows only while it awaits a row (see `awaitingRowIds`): a queued send, or
- * a dismissal to report. The transcript is a bounded window, so any other resolved message is old
- * history, not something to place at the end.
+ * sent one shows only while it awaits a row (see `awaitingRowIds`): a queued send. A dismissed one
+ * never shows, so it leaves the page when the owner dismisses it. The transcript is a bounded
+ * window, so any other sent message is old history, not something to place at the end.
  */
 export function unplacedGuestMessages(
   messages: ReadonlyArray<ThreadGuestMessage>,
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   awaitingRowIds: ReadonlySet<GuestMessageId>,
-): ReadonlyArray<ThreadGuestMessage> {
+) {
   if (messages.length === 0) return EMPTY_GUEST_MESSAGES;
   const candidates = messages.filter(
-    (message) => message.status === "pending" || awaitingRowIds.has(message.id),
+    (message): message is ThreadGuestMessage & { readonly status: "pending" | "sent" } =>
+      message.status === "pending" || (message.status === "sent" && awaitingRowIds.has(message.id)),
   );
   if (candidates.length === 0) return EMPTY_GUEST_MESSAGES;
   const placed = new Set<GuestMessageId>();
