@@ -28,7 +28,6 @@ describe("HeadlessTerminal", () => {
 
     terminal.write("\u001b[?1049h\u001b[H\u001b[2J  PID CPU\r\n  1 12.0\u001b[2;5H99.9\u001b[?1h");
     expect(terminal.text()).toBe("  PID CPU\n  1 99.9");
-    expect(terminal.isAlternateScreen()).toBe(true);
     expect(terminal.isApplicationCursorKeys()).toBe(true);
     terminal.dispose();
   });

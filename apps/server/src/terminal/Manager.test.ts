@@ -1032,7 +1032,7 @@ it.layer(
         return [of(agent.terminalId), of(user.terminalId)];
       });
       const agentWrite = (target: typeof agent, data: string) =>
-        manager.writeAsAgent({ ...target, data }, Effect.succeed(true));
+        manager.writeAsAgent({ ...target, data });
 
       expect(yield* access).toEqual(["control", "private"]);
       expect(yield* agentWrite(agent, "npm test\r")).toBe("written");
@@ -1045,27 +1045,20 @@ it.layer(
       expect(yield* access).toEqual(["read", "private"]);
       expect(yield* agentWrite(agent, "rm -rf build\r")).toBe("user_control");
 
-      yield* manager.setAgentControl({ ...agent, agentControl: true });
-      yield* manager.setAgentControl({ ...user, agentControl: true });
+      yield* manager.changeAgentAccess(agent, { type: "setAgentControl", agentControl: true });
+      yield* manager.changeAgentAccess(user, { type: "setAgentControl", agentControl: true });
       expect(yield* access).toEqual(["control", "control"]);
       expect(yield* agentWrite(user, "ls\r")).toBe("written");
       yield* manager.write({ ...user, data: "x", userInput: true });
       expect(yield* access).toEqual(["control", "private"]);
 
-      yield* manager.setAgentControl({ ...user, agentControl: true });
-      yield* manager.handOffToUser(user);
+      yield* manager.changeAgentAccess(user, { type: "setAgentControl", agentControl: true });
+      yield* manager.changeAgentAccess(user, { type: "handOff" });
       expect(yield* access).toEqual(["control", "read"]);
       yield* manager.write({ ...user, data: "secret\r", userInput: true });
       expect(yield* access).toEqual(["control", "private"]);
 
-      const typedDuringAuthorization = manager
-        .write({ ...agent, data: "y", userInput: true })
-        .pipe(Effect.as(true), Effect.orDie);
-      expect(
-        yield* manager.writeAsAgent({ ...agent, data: "late\r" }, typedDuringAuthorization),
-      ).toBe("user_control");
-
-      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q", "y"]);
+      expect(agentProcess!.writes).toEqual(["npm test\r", "\u001b[O", "\u001b[?1;2c", "q"]);
       expect(userProcess!.writes).toEqual(["ls\r", "x", "secret\r"]);
     }),
   );

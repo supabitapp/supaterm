@@ -4,7 +4,6 @@ const GHOSTTY_SUCCESS = 0;
 const GHOSTTY_OUT_OF_SPACE = -3;
 const USIZE_BYTES = 4;
 const TERMINAL_OPT_SCROLLBACK_MAX_BYTES = 28;
-const TERMINAL_DATA_ACTIVE_SCREEN = 6;
 const TERMINAL_DATA_MODE = 37;
 const FORMATTER_OPT_UNWRAP = 2;
 const MODE_APPLICATION_CURSOR_KEYS = 1;
@@ -139,19 +138,6 @@ export class HeadlessTerminal {
       this.runtime.free(written, USIZE_BYTES);
       this.runtime.freeOpaque(slot);
     }
-  }
-
-  isAlternateScreen(): boolean {
-    if (this.terminal === 0) return false;
-    this.runtime.bytes(this.scratch, 4).fill(0);
-    return (
-      this.runtime.call(
-        "ghostty_terminal_get",
-        this.terminal,
-        TERMINAL_DATA_ACTIVE_SCREEN,
-        this.scratch,
-      ) === GHOSTTY_SUCCESS && this.runtime.view(this.scratch, 4).getUint32(0, true) === 1
-    );
   }
 
   isBracketedPaste(): boolean {

@@ -3031,7 +3031,11 @@ export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
       [WS_METHODS.terminalResize]: (input, metadata) =>
         terminalManager.resize(input, terminalViewerId(metadata)),
       [WS_METHODS.terminalClear]: (input) => terminalManager.clear(input),
-      [WS_METHODS.terminalSetAgentControl]: (input) => terminalManager.setAgentControl(input),
+      [WS_METHODS.terminalSetAgentControl]: (input) =>
+        terminalManager.changeAgentAccess(input, {
+          type: "setAgentControl",
+          agentControl: input.agentControl,
+        }),
       [WS_METHODS.terminalClose]: (input) => terminalManager.close(input),
       [WS_METHODS.terminalObserve]: (input) =>
         terminalOutputStream(

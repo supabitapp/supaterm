@@ -4,7 +4,6 @@ import {
   TerminalToolCaptureResult,
   TerminalToolCloseInput,
   TerminalToolError,
-  TerminalToolListInput,
   TerminalToolListResult,
   TerminalToolOpenInput,
   TerminalToolOpenResult,
@@ -31,7 +30,6 @@ const TerminalToolFailure = Schema.Union([TerminalToolError, OrchestratorMcpFail
 const TerminalListTool = Tool.make("terminal_list", {
   description:
     "List this thread's terminals: the ones you opened and the ones the user opened. `access` says whether you may read (`read`) or also type (`control`); `private` terminals are the user's alone.",
-  parameters: TerminalToolListInput,
   success: TerminalToolListResult,
   failure: TerminalToolFailure,
   dependencies,
@@ -52,10 +50,7 @@ const TerminalOpenTool = Tool.make("terminal_open", {
   dependencies,
 })
   .annotate(Tool.Title, "Open terminal")
-  .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, false)
-  .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const TerminalSendTool = Tool.make("terminal_send", {
@@ -67,10 +62,6 @@ const TerminalSendTool = Tool.make("terminal_send", {
   dependencies,
 })
   .annotate(Tool.Title, "Type in terminal")
-  .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true)
-  .annotate(Tool.Idempotent, false)
-  .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const TerminalCaptureTool = Tool.make("terminal_capture", {
@@ -99,7 +90,6 @@ const TerminalWaitTool = Tool.make("terminal_wait", {
   .annotate(Tool.Title, "Wait for terminal")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, false)
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
@@ -112,10 +102,7 @@ const TerminalCloseTool = Tool.make("terminal_close", {
   dependencies,
 })
   .annotate(Tool.Title, "Close terminal")
-  .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 export const TerminalToolkit = Toolkit.make(

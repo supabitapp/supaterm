@@ -33,11 +33,10 @@ const callingThread = Effect.gen(function* () {
 });
 
 const handlers = {
-  terminal_list: McpToolAccess.readsAsCaller((input) =>
+  terminal_list: McpToolAccess.readsAsCaller(() =>
     Effect.gen(function* () {
       const threadId = yield* callingThread;
-      const agentTerminals = yield* AgentTerminals.AgentTerminals;
-      return { terminals: yield* agentTerminals.list(threadId, input) };
+      return { terminals: yield* (yield* AgentTerminals.AgentTerminals).list(threadId) };
     }),
   ),
   terminal_open: McpToolAccess.actsAsCaller((input) =>
@@ -63,9 +62,7 @@ const handlers = {
   terminal_wait: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const threadId = yield* callingThread;
-      const result = yield* (yield* AgentTerminals.AgentTerminals).wait(threadId, input);
-      yield* fullAccess;
-      return result;
+      return yield* (yield* AgentTerminals.AgentTerminals).wait(threadId, input);
     }),
   ),
   terminal_close: McpToolAccess.actsAsCaller((input) =>

@@ -710,10 +710,11 @@ function ThreadTerminal(props: {
     });
   };
 
-  const writeModifiedInput = (data: string, userInput: boolean) => {
-    if (pendingModifier === null) {
+  const writeModifiedInput = (data: string, user: boolean | undefined) => {
+    // A reply to a terminal query keeps a pending Ctrl or Meta for the next key the user presses.
+    if (pendingModifier === null || user === false) {
       void pasteSession.write(data, (chunk, plainWrite) =>
-        writeInput(chunk, plainWrite, userInput),
+        writeInput(chunk, plainWrite, user === true),
       );
       return;
     }
@@ -732,16 +733,7 @@ function ThreadTerminal(props: {
   };
 
   const handleInput = (data: string, user: boolean | undefined) => {
-    if (data.length === 0) {
-      return;
-    }
-    // A reply to a terminal query keeps a pending Ctrl or Meta for the next key the user presses.
-    if (user === false) {
-      void pasteSession.write(data, (chunk, plainWrite) => writeInput(chunk, plainWrite, false));
-      return;
-    }
-
-    writeModifiedInput(data, user === true);
+    if (data.length > 0) writeModifiedInput(data, user);
   };
 
   const handleResize = (size: { readonly cols: number; readonly rows: number }) => {

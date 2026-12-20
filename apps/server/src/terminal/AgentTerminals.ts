@@ -1,7 +1,6 @@
-import * as NodeVM from "node:vm";
-
 import {
-  TERMINAL_TOOL_WAIT_MAX_MS,
+  TERMINAL_BRACKETED_PASTE_END,
+  TERMINAL_BRACKETED_PASTE_START,
   type TerminalAttachStreamEvent,
   type TerminalSummary,
   type ThreadId,
@@ -9,7 +8,6 @@ import {
   type TerminalToolCaptureInput,
   type TerminalToolCaptureResult,
   TerminalToolError,
-  type TerminalToolListInput,
   type TerminalToolOpenInput,
   type TerminalToolOpenResult,
   type TerminalToolSendInput,
@@ -39,7 +37,8 @@ import * as RcMap from "effect/RcMap";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import { TerminalManager } from "./Manager.ts";
+import { makePrepareTerminalLaunch } from "../workspace/restoreMissingWorktree.ts";
+import { TerminalCwdRecovery, TerminalManager } from "./Manager.ts";
 
 const MAX_RUNNING_AGENT_TERMINALS = 4;
 // An idle emulator is rebuilt from retained history the next time the agent reads.
@@ -51,7 +50,7 @@ const MAX_PENDING_OUTPUT = 256 * 1024;
 const WAIT_OUTPUT_CHARS = 4 * 1024;
 const DEFAULT_CAPTURE_LINES = 60;
 const DEFAULT_WAIT_MS = 15_000;
-const DEFAULT_QUIET_MS = 1_000;
+const IDLE_QUIET_MS = 1_000;
 const READY_QUIET_MS = 1_000;
 const READY_TIMEOUT_MS = 10_000;
 // After `terminal_open` types its command, the screen it returns should show that the command ran.
@@ -59,13 +58,10 @@ const OPEN_SETTLE_QUIET_MS = 300;
 const OPEN_SETTLE_MAX_MS = 3_000;
 // A shell that redraws its prompt goes quiet within this; checking sooner spawns `ps` for nothing.
 const PROMPT_SETTLE_MS = 150;
-const REGEX_BUDGET_MS = 25;
 const MIN_POLL_MS = 50;
 
 const BRACKETED_PASTE_ON = "\u001b[?2004h";
 const BRACKETED_PASTE_OFF = "\u001b[?2004l";
-const PASTE_START = "\u001b[200~";
-const PASTE_END = "\u001b[201~";
 const OSC_133 = /\u001b\]133;([A-D])(?:;(\d+))?/g;
 const FORBIDDEN_TEXT = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 
@@ -81,7 +77,6 @@ interface Screen {
   /** Lines the agent typed since that mark, so a match skips their echo. */
   typed: Array<string>;
   lastOutputAt: number;
-  exitCode: number | null;
   exited: boolean;
   closed: boolean;
   changed: Deferred.Deferred<void>;
@@ -191,10 +186,7 @@ const promptEvidence = (raw: string) => {
 export class AgentTerminals extends Context.Service<
   AgentTerminals,
   {
-    readonly list: (
-      threadId: ThreadId,
-      input: TerminalToolListInput,
-    ) => Effect.Effect<ReadonlyArray<TerminalToolSummary>>;
+    readonly list: (threadId: ThreadId) => Effect.Effect<ReadonlyArray<TerminalToolSummary>>;
     /** `authorize` runs again right before each PTY write. */
     readonly open: <E>(
       threadId: ThreadId,
@@ -227,6 +219,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const clock = yield* Clock.Clock;
   const random = yield* SecureRandom.SecureRandom;
+  const prepareTerminalLaunch = yield* makePrepareTerminalLaunch(threads.getThreadShell);
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   let wasm: Promise<{
     readonly vt: Uint8Array<ArrayBuffer>;
@@ -242,13 +235,16 @@ const make = Effect.gen(function* () {
     catch: (cause) => new TerminalToolError({ reason: "start_failed", cause }),
   });
 
+  const threadSummaries = (threadId: string) =>
+    Effect.map(terminals.listMetadata, (summaries) =>
+      summaries.filter((summary) => summary.threadId === threadId),
+    );
+
   const summaryOf = Effect.fn("AgentTerminals.summaryOf")(function* (
     threadId: string,
     terminalId: string,
   ) {
-    const summaries = (yield* terminals.listMetadata).filter(
-      (candidate) => candidate.threadId === threadId,
-    );
+    const summaries = yield* threadSummaries(threadId);
     // Agents often pass the tab title they read from terminal_list; accept it when it is unique.
     const byLabel = summaries.filter((candidate) => candidate.label === terminalId);
     const summary =
@@ -283,7 +279,6 @@ const make = Effect.gen(function* () {
         screen.terminal.write(event.snapshot.history);
         screen.replaying = false;
         screen.exited = event.snapshot.status === "exited" || event.snapshot.status === "error";
-        screen.exitCode = event.snapshot.exitCode;
         break;
       case "output": {
         screen.terminal.write(event.data);
@@ -302,9 +297,6 @@ const make = Effect.gen(function* () {
         screen.terminal.write("\u001b[H\u001b[2J\u001b[3J");
         break;
       case "exited":
-        screen.exited = true;
-        screen.exitCode = event.exitCode;
-        break;
       case "error":
         screen.exited = true;
         break;
@@ -334,7 +326,6 @@ const make = Effect.gen(function* () {
       pendingTruncated: false,
       typed: [],
       lastOutputAt: clock.currentTimeMillisUnsafe(),
-      exitCode: null,
       exited: false,
       closed: false,
       changed: Deferred.makeUnsafe<void>(),
@@ -343,14 +334,7 @@ const make = Effect.gen(function* () {
     screen.terminal.setReplyWriter((reply) => {
       if (screen.replaying || screen.closed) return;
       runFork(
-        terminals.hasViewers({ threadId, terminalId }).pipe(
-          Effect.flatMap((viewers) =>
-            viewers
-              ? Effect.void
-              : terminals.write({ threadId, terminalId, data: reply, reply: true }),
-          ),
-          Effect.ignore,
-        ),
+        terminals.write({ threadId, terminalId, data: reply, reply: true }).pipe(Effect.ignore),
       );
     });
     screen.stop = yield* terminals
@@ -398,24 +382,12 @@ const make = Effect.gen(function* () {
     data: string,
     authorize: Effect.Effect<void, E>,
   ) {
-    let refusal: Option.Option<E> = Option.none();
+    yield* authorize;
     const result = yield* terminals
-      .writeAsAgent(
-        { threadId, terminalId, data },
-        authorize.pipe(
-          Effect.as(true),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              refusal = Option.some(error);
-              return false;
-            }),
-          ),
-        ),
-      )
+      .writeAsAgent({ threadId, terminalId, data })
       .pipe(failAs("not_found"));
-    if (Option.isSome(refusal)) return yield* Effect.fail(refusal.value);
     if (result === "user_control") return yield* fail("user_has_control");
-    if (result === "not_running" || result === "denied") return yield* fail("not_running");
+    if (result !== "written") return yield* fail("not_running");
   });
 
   const workspace = Effect.fn("AgentTerminals.workspace")(function* (threadId: ThreadId) {
@@ -471,11 +443,11 @@ const make = Effect.gen(function* () {
     }
     // A trailing newline is Enter, as in a shell script; inside a paste it would only add a line.
     const enter = input.submit === true || /\n$/.test(text);
-    const lines = text.replace(/\r?\n$/, "");
-    const typedText = lines.replace(/\r?\n/g, "\r");
+    const lines = text.replace(/\n$/, "");
+    const typedText = lines.replaceAll("\n", "\r");
     const body =
-      /\n/.test(lines) && screen.terminal.isBracketedPaste()
-        ? `${PASTE_START}${typedText}${PASTE_END}`
+      lines.includes("\n") && screen.terminal.isBracketedPaste()
+        ? `${TERMINAL_BRACKETED_PASTE_START}${typedText}${TERMINAL_BRACKETED_PASTE_END}`
         : typedText;
     const data = body + keys + (enter ? "\r" : "");
     if (data.length === 0) return;
@@ -497,27 +469,15 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const list: AgentTerminals["Service"]["list"] = (threadId, input) =>
-    terminals.listMetadata.pipe(
-      Effect.map((summaries) =>
-        summaries
-          .filter(
-            (summary) =>
-              summary.threadId === threadId &&
-              (input.includeExited === true || summary.status !== "exited"),
-          )
-          .map(toolSummary),
-      ),
-    );
+  const list: AgentTerminals["Service"]["list"] = (threadId) =>
+    Effect.map(threadSummaries(threadId), (summaries) => summaries.map(toolSummary));
 
   const open = Effect.fn("AgentTerminals.open")(function* <E>(
     threadId: ThreadId,
     input: TerminalToolOpenInput,
     authorize: Effect.Effect<void, E>,
   ) {
-    const summaries = (yield* terminals.listMetadata).filter(
-      (summary) => summary.threadId === threadId,
-    );
+    const summaries = yield* threadSummaries(threadId);
     const running = summaries.filter(
       (summary) => summary.openedByAgent === true && summary.status === "running",
     );
@@ -529,17 +489,18 @@ const make = Effect.gen(function* () {
       summaries.map((summary) => summary.terminalId),
       yield* random.uuidV4(),
     );
+    const launch = yield* prepareTerminalLaunch({
+      threadId,
+      terminalId,
+      cwd: place.cwd,
+      worktreePath: place.worktreePath,
+      env: place.env,
+      openedByAgent: true,
+      ...(input.label === undefined ? {} : { agentLabel: input.label }),
+    });
     const opened = yield* terminals
-      .open({
-        threadId,
-        terminalId,
-        cwd: place.cwd,
-        worktreePath: place.worktreePath,
-        env: place.env,
-        openedByAgent: true,
-        ...(input.label === undefined ? {} : { agentLabel: input.label }),
-      })
-      .pipe(failAs("start_failed"));
+      .open(launch.input)
+      .pipe(Effect.provideService(TerminalCwdRecovery, launch.recover), failAs("start_failed"));
     if (opened.status === "error") return yield* fail("start_failed");
     const screen = yield* screenFor(threadId, terminalId);
     // Typed before the line editor starts, the command can land in an rc-file prompt instead.
@@ -564,11 +525,10 @@ const make = Effect.gen(function* () {
     authorize: Effect.Effect<void, E>,
   ) {
     const { summary, screen } = yield* readable(threadId, input.terminalId);
-    if (summary.status !== "running") return yield* fail("not_running");
     yield* sendInput(screen, input, authorize);
     if (input.handoff === true) {
       yield* terminals
-        .handOffToUser({ threadId, terminalId: summary.terminalId })
+        .changeAgentAccess({ threadId, terminalId: summary.terminalId }, { type: "handOff" })
         .pipe(failAs("not_found"));
     }
     return { access: accessOf(yield* summaryOf(threadId, summary.terminalId)) };
@@ -584,78 +544,45 @@ const make = Effect.gen(function* () {
     return {
       text: lines.slice(-count).join("\n"),
       truncated: lines.length > count,
-      alternateScreen: screen.terminal.isAlternateScreen(),
       status: summary.status,
       access: accessOf(summary),
       exitCode: summary.exitCode,
     };
   }, Effect.scoped);
 
-  const matcherFor = (input: TerminalToolWaitInput) => {
-    const needle = input.match;
-    if (input.until !== "match") return Effect.undefined;
-    if (needle === undefined) return fail("invalid_pattern");
-    if (input.regex !== true) {
-      return Effect.succeed((text: string) => Effect.succeed(text.includes(needle)));
-    }
-    return Effect.try({
-      try: () => new RegExp(needle, "u"),
-      catch: (cause) => new TerminalToolError({ reason: "invalid_pattern", cause }),
-    }).pipe(
-      Effect.map((pattern) => {
-        const context = NodeVM.createContext({ pattern, text: "" });
-        const script = new NodeVM.Script("pattern.test(text)");
-        return (text: string) =>
-          Effect.try({
-            try: () => {
-              context.text = text;
-              return script.runInContext(context, { timeout: REGEX_BUDGET_MS }) === true;
-            },
-            catch: (cause) => new TerminalToolError({ reason: "pattern_too_slow", cause }),
-          });
-      }),
-    );
-  };
-
   const wait = Effect.fn("AgentTerminals.wait")(function* (
     threadId: ThreadId,
     input: TerminalToolWaitInput,
   ) {
-    const matches = yield* matcherFor(input);
+    const needle = input.match ?? "";
+    if (input.until === "match" && needle === "") return yield* fail("missing_match");
     const { summary: target, screen } = yield* readable(threadId, input.terminalId);
-    const timeoutMs = Math.min(input.timeoutMs ?? DEFAULT_WAIT_MS, TERMINAL_TOOL_WAIT_MAX_MS);
-    const quietMs = input.quietMs ?? DEFAULT_QUIET_MS;
-    const deadline = clock.currentTimeMillisUnsafe() + timeoutMs;
-    let evidence: TerminalToolWaitResult["evidence"];
-    let exitCode: number | null = null;
+    const deadline = clock.currentTimeMillisUnsafe() + (input.timeoutMs ?? DEFAULT_WAIT_MS);
+    let commandExitCode: number | null = null;
     let lastForegroundCheck = 0;
 
     const decide = Effect.fn("AgentTerminals.decide")(function* () {
       if (screen.closed) return yield* fail("not_found");
-      if (screen.exited) {
-        exitCode = screen.exitCode;
-        return "exit" as const;
-      }
+      if (screen.exited) return "exit" as const;
       const now = clock.currentTimeMillisUnsafe();
       const quietFor = now - screen.lastOutputAt;
       switch (input.until) {
         case "exit":
           return undefined;
         case "idle":
-          return quietFor >= quietMs ? ("idle" as const) : undefined;
+          return quietFor >= IDLE_QUIET_MS ? ("idle" as const) : undefined;
         case "match": {
-          if (matches === undefined) return undefined;
           const output = withoutEcho(plainOutput(screen.pending), screen.typed);
-          if (yield* matches(output)) return "match" as const;
           // Progress output a later frame overwrote only shows in the raw stream.
           const transient = withoutEcho(terminalOutputPlainText(screen.pending), screen.typed);
-          return (yield* matches(transient)) ? ("match" as const) : undefined;
+          return output.includes(needle) || transient.includes(needle)
+            ? ("match" as const)
+            : undefined;
         }
         case "prompt": {
           const seen = promptEvidence(screen.pending);
           if (seen?.kind === "shell-integration") {
-            evidence = "shell-integration";
-            exitCode = seen.exitCode;
+            commandExitCode = seen.exitCode;
             return "prompt" as const;
           }
           if (quietFor < PROMPT_SETTLE_MS || now - lastForegroundCheck < PROMPT_SETTLE_MS * 2) {
@@ -667,14 +594,9 @@ const make = Effect.gen(function* () {
               threadId,
               terminalId: target.terminalId,
             });
-            if (foreground === true) {
-              evidence = "foreground";
-              return "prompt" as const;
-            }
+            if (foreground === true) return "prompt" as const;
           }
-          return quietFor >= Math.max(quietMs, READY_QUIET_MS * 3) && seen === null
-            ? ("idle" as const)
-            : undefined;
+          return quietFor >= READY_QUIET_MS * 3 && seen === null ? ("idle" as const) : undefined;
         }
       }
     });
@@ -690,7 +612,7 @@ const make = Effect.gen(function* () {
       if (now >= deadline) break;
       const nextCheck =
         input.until === "idle"
-          ? quietMs - (now - screen.lastOutputAt)
+          ? IDLE_QUIET_MS - (now - screen.lastOutputAt)
           : input.until === "prompt"
             ? PROMPT_SETTLE_MS
             : deadline - now;
@@ -705,12 +627,11 @@ const make = Effect.gen(function* () {
     if (reason !== "timeout") markSent(screen, []);
     return {
       reason,
-      ...(evidence === undefined ? {} : { evidence }),
       output: output.text,
       truncated,
       status: summary.status,
       access: accessOf(summary),
-      exitCode: reason === "exit" ? summary.exitCode : exitCode,
+      exitCode: reason === "exit" ? summary.exitCode : commandExitCode,
     };
   }, Effect.scoped);
 

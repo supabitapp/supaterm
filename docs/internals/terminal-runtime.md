@@ -46,8 +46,8 @@ during replay. Preserve both protections when changing retention or renderer cod
 ## Agent terminals
 
 [`AgentTerminals`](../../apps/server/src/terminal/AgentTerminals.ts) lets a thread's agent drive a
-PTY its user also sees. Access lives on the manager session as one value, `private`, `read` or
-`control`, changed only by `nextAgentAccess` in [`Manager.ts`](../../apps/server/src/terminal/Manager.ts).
+PTY its user also sees. Access lives on the manager session as one value, `private`, `read`,
+`handed-off` or `control`, changed only by `nextAgentAccess` in [`Manager.ts`](../../apps/server/src/terminal/Manager.ts).
 Agent writes recheck control right before the PTY write, so input a person typed first wins.
 Only writes marked `userInput` take control. Web marks keys, IME text and pastes; mouse, wheel,
 focus reports and query replies share the same write path and must stay unmarked. Mobile relies

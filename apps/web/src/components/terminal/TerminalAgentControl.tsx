@@ -1,13 +1,9 @@
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type TerminalSummary,
-} from "@supaterm/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, TerminalSummary } from "@supaterm/contracts";
 import { BotIcon, HandIcon } from "@supaterm/icons";
 import { T } from "gt-react";
 
 import { Button } from "~/components/ui/button";
-import { useEnvironmentScope } from "../../state/session";
 import { terminalEnvironment } from "../../state/terminal";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -31,17 +27,21 @@ export function terminalAgentState(
 const seenAgentTerminalIds = new Map<string, Set<string>>();
 
 /**
- * Terminals the agent opens after this client first listed the thread's terminals. Ones it
- * already listed, or saw while another thread was in front, never reveal the drawer again.
+ * The newest agent terminal this client has not listed for the thread yet. The first listing
+ * is the baseline, so only terminals opened afterwards reveal the drawer, each once.
  */
-export function newAgentTerminalIds(threadKey: string, agentTerminalIds: ReadonlyArray<string>) {
+export function newAgentTerminalId(threadKey: string, agentTerminalIds: ReadonlyArray<string>) {
   const seen = seenAgentTerminalIds.get(threadKey);
   if (seen === undefined) {
     seenAgentTerminalIds.set(threadKey, new Set(agentTerminalIds));
-    return [];
+    return undefined;
   }
-  const added = agentTerminalIds.filter((terminalId) => !seen.has(terminalId));
-  for (const terminalId of added) seen.add(terminalId);
+  let added: string | undefined;
+  for (const terminalId of agentTerminalIds) {
+    if (seen.has(terminalId)) continue;
+    seen.add(terminalId);
+    added = terminalId;
+  }
   return added;
 }
 
@@ -61,7 +61,9 @@ export function TerminalAgentControlBar(props: {
   readonly terminalId: string;
   readonly state: TerminalAgentState;
 }) {
-  const canOperate = useEnvironmentScope(props.environmentId, AuthTerminalOperateScope);
+  const canOperate = useAtomValue(
+    terminalEnvironment.setAgentControl.permissionAtom(props.environmentId),
+  );
   const setAgentControl = useSetTerminalAgentControl(props.environmentId);
   if (props.state.kind === "private") return null;
   const agentControls = props.state.kind === "agent-control";

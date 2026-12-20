@@ -20,13 +20,6 @@ export const TerminalToolSummary = Schema.Struct({
 });
 export type TerminalToolSummary = typeof TerminalToolSummary.Type;
 
-export const TerminalToolListInput = Schema.Struct({
-  includeExited: Schema.optional(
-    Schema.Boolean.annotate({ description: "Also list terminals whose shell exited." }),
-  ),
-});
-export type TerminalToolListInput = typeof TerminalToolListInput.Type;
-
 export const TerminalToolListResult = Schema.Struct({
   terminals: Schema.Array(TerminalToolSummary),
 });
@@ -102,32 +95,23 @@ export type TerminalToolCaptureInput = typeof TerminalToolCaptureInput.Type;
 export const TerminalToolCaptureResult = Schema.Struct({
   text: Schema.String,
   truncated: Schema.Boolean,
-  alternateScreen: Schema.Boolean,
   status: TerminalSessionStatus,
   access: TerminalToolAccess,
   exitCode: Schema.NullOr(Schema.Int),
 });
 export type TerminalToolCaptureResult = typeof TerminalToolCaptureResult.Type;
 
-export const TERMINAL_TOOL_WAIT_MAX_MS = 45_000;
+const TERMINAL_TOOL_WAIT_MAX_MS = 45_000;
 
 export const TerminalToolWaitInput = Schema.Struct({
   terminalId: TerminalToolId,
   until: Schema.Literals(["prompt", "idle", "exit", "match"]).annotate({
     description:
-      "prompt: the shell is back at its prompt. idle: no output for `quietMs`. exit: the shell exited. match: new output contains `match`.",
+      "prompt: the shell is back at its prompt. idle: no output for a second. exit: the shell exited. match: new output contains `match`.",
   }),
   match: Schema.optional(
     Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(256)).annotate({
       description: "Text to find in output since your last send or wait. Required for `match`.",
-    }),
-  ),
-  regex: Schema.optional(
-    Schema.Boolean.annotate({ description: "Treat `match` as a JavaScript regular expression." }),
-  ),
-  quietMs: Schema.optional(
-    Schema.Int.check(Schema.isBetween({ minimum: 250, maximum: 5_000 })).annotate({
-      description: "Silence that counts as idle. Default 1000.",
     }),
   ),
   timeoutMs: Schema.optional(
@@ -140,11 +124,6 @@ export type TerminalToolWaitInput = typeof TerminalToolWaitInput.Type;
 
 export const TerminalToolWaitResult = Schema.Struct({
   reason: Schema.Literals(["prompt", "idle", "exit", "match", "timeout"]),
-  evidence: Schema.optional(
-    Schema.Literals(["shell-integration", "foreground"]).annotate({
-      description: "How `prompt` was detected.",
-    }),
-  ),
   output: Schema.String,
   truncated: Schema.Boolean,
   status: TerminalSessionStatus,
@@ -164,8 +143,7 @@ export const TerminalToolErrorReason = Schema.Literals([
   "too_many_terminals",
   "start_failed",
   "invalid_input",
-  "invalid_pattern",
-  "pattern_too_slow",
+  "missing_match",
   "workspace_unavailable",
 ]);
 export type TerminalToolErrorReason = typeof TerminalToolErrorReason.Type;
@@ -182,9 +160,7 @@ const TERMINAL_TOOL_ERROR_MESSAGES: Record<TerminalToolErrorReason, string> = {
   start_failed: "The terminal's shell failed to start.",
   invalid_input:
     "Text cannot contain escape or control characters, and each key must be one the tool lists.",
-  invalid_pattern: "`match` is not a valid regular expression, or `until: match` has no `match`.",
-  pattern_too_slow:
-    "The regular expression took too long. Use a literal match or a simpler pattern.",
+  missing_match: "`until: match` needs `match`, the text to wait for.",
   workspace_unavailable: "This thread has no project folder to open a terminal in.",
 };
 

@@ -22,6 +22,8 @@ import {
   resolveNativeTerminalSurfaceView,
   supportsNativeTerminalOutput,
   type NativeTerminalSurfaceHandle,
+  type TerminalInputEvent,
+  type TerminalResizeEvent,
 } from "./nativeTerminalModule";
 import {
   buildGhosttyThemeConfig,
@@ -31,17 +33,6 @@ import {
 import { useTerminalSurfaceBuffer } from "./useTerminalSurfaceBuffer";
 import { createTerminalOutputWriter } from "./terminalOutputWriter";
 import { useGT } from "gt-react-native";
-
-interface TerminalInputEvent {
-  readonly data: string;
-  /** Typed or pasted by the user, never a terminal reply; absent from older native builds. */
-  readonly user?: boolean;
-}
-
-interface TerminalResizeEvent {
-  readonly cols: number;
-  readonly rows: number;
-}
 
 export interface TerminalSurfaceHandle {
   /** The text fallback focuses its input; the native view follows `keyboardFocusRequest`. */

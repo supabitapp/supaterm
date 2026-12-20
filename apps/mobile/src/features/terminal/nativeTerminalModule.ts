@@ -12,8 +12,9 @@ interface ExpoGlobalWithViewConfig {
   };
 }
 
-interface TerminalInputEvent {
+export interface TerminalInputEvent {
   readonly data: string;
+  /** Typed or pasted by the user, never a terminal reply; absent from older native builds. */
   readonly user?: boolean;
 }
 
@@ -21,7 +22,7 @@ interface TerminalPasteEvent {
   readonly text: string;
 }
 
-interface TerminalResizeEvent {
+export interface TerminalResizeEvent {
   readonly cols: number;
   readonly rows: number;
 }

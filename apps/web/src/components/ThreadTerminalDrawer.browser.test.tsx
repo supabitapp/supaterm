@@ -294,14 +294,19 @@ vi.mock("../state/server", async () => {
   const config = Atom.make(null);
   return { serverEnvironment: { configValueAtom: () => config } };
 });
-vi.mock("../state/terminal", () => ({
-  terminalEnvironment: {
-    write: {},
-    resize: fixture.resizeCommand,
-    metadata: ({ environmentId }: { environmentId: EnvironmentId }) =>
-      fixture.terminalMetadata(environmentId),
-  },
-}));
+vi.mock("../state/terminal", async () => {
+  const Atom = await import("effect/reactivity/Atom");
+  const allowed = Atom.make(true);
+  return {
+    terminalEnvironment: {
+      write: {},
+      resize: fixture.resizeCommand,
+      setAgentControl: { permissionAtom: () => allowed },
+      metadata: ({ environmentId }: { environmentId: EnvironmentId }) =>
+        fixture.terminalMetadata(environmentId),
+    },
+  };
+});
 vi.mock("../state/preview", () => ({ previewEnvironment: { open: {} } }));
 vi.mock("../state/projects", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
