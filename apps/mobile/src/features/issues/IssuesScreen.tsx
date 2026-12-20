@@ -346,10 +346,10 @@ export function IssuesScreen(
       { id: "reset", title: gt`Reset filters`, attributes: { disabled: !customized } },
     ],
     onPressAction: ({ nativeEvent }) => {
-      filterRevision.current++;
       const id = nativeEvent.event;
       const colon = id.indexOf(":");
       const field = colon === -1 ? id : id.slice(0, colon);
+      if (field !== "labels" && field !== "assignee") filterRevision.current++;
       const value = colon === -1 ? "" : id.slice(colon + 1);
       if (field === "project") {
         const chosen = orderedProjects.find(
@@ -480,13 +480,13 @@ export function IssuesScreen(
                       ? { labels: view.labels, assignee: view.assignee }
                       : current,
                   );
-                  workspace.dispatch({
+                  const applied = workspace.dispatch({
                     type: "applyView",
                     tab: "issues",
                     query: view.query,
                     previous: tab,
                   });
-                  scrollToTop();
+                  if (applied) scrollToTop();
                 }}
               />
             </View>

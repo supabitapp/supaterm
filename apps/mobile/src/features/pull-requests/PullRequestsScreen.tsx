@@ -424,17 +424,18 @@ export function PullRequestsScreen(
                     return gt`Project unavailable`;
                 }}
                 onApply={async (view) => {
-                  await listControls.applyView(view);
-                  workspace.dispatch({
+                  if (!(await listControls.applyView(view))) return;
+                  const applied = workspace.dispatch({
                     type: "applyView",
                     tab: "pullRequests",
                     query: view.query,
                     previous: tab,
                   });
-                  void listRef.current?.scrollToOffset({
-                    offset: -contentTopInset,
-                    animated: false,
-                  });
+                  if (applied)
+                    void listRef.current?.scrollToOffset({
+                      offset: -contentTopInset,
+                      animated: false,
+                    });
                 }}
               />
             </View>

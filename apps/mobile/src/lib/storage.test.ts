@@ -225,6 +225,19 @@ describe("mobile storage", () => {
     });
   });
 
+  it("does not revive a stale snapshot after failed fallback cleanup and a failed read", async () => {
+    mocks.setDatabaseFailures(false, true);
+    await savePreferencesPatch({ baseFontSize: 17 });
+    mocks.setDatabaseFailures(false, false);
+    mocks.deleteItemAsync.mockRejectedValueOnce(new Error("locked"));
+    await savePreferencesPatch({ baseFontSize: 19 });
+    expect(mocks.getStoredValue("supaterm.preferences.fallback")).not.toBeNull();
+    mocks.setDatabaseFailures(true, false);
+    await savePreferencesPatch({ language: "de" });
+    mocks.setDatabaseFailures(false, false);
+    await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 19, language: "de" });
+  });
+
   it("ignores invalid tab-order entries without dropping other saved preferences", async () => {
     mocks.setPreferencesJson(
       JSON.stringify({

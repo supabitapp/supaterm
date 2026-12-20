@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { createContext, use, useMemo, useState, type Dispatch, type ReactNode } from "react";
+import { createContext, use, useMemo, useState, type ReactNode } from "react";
 
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../state/preferences";
 import { useAtomCommand } from "../../../state/use-atom-command";
@@ -28,7 +28,7 @@ export interface WorkspaceScrollAnchor {
 // and a value that changed per switch re-rendered all of them, hidden ones included.
 export const WorkspaceTabsContext = createContext<{
   readonly stateAtom: Atom.Atom<WorkspaceTabsState>;
-  readonly dispatch: Dispatch<WorkspaceTabsAction>;
+  readonly dispatch: (action: WorkspaceTabsAction) => boolean;
   readonly isTabActive: (tab: WorkspaceTab) => boolean;
   readonly bottomClearance: number;
   readonly settingsOpen: boolean;
@@ -132,6 +132,7 @@ export function WorkspaceTabsProvider(props: {
     registry.set(model.stored, next);
     if (action.type === "select" && isSharedSlotTab(action.tab))
       void savePreferences({ sharedSlotTab: action.tab });
+    return current !== next;
   };
   const context = {
     stateAtom: model.resolved,

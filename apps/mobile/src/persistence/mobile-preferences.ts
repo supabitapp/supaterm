@@ -559,6 +559,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
   const secureStorage = yield* MobileSecureStorage.MobileSecureStorage;
   const lock = yield* Semaphore.make(1);
   const lastUpdatedAt = yield* Ref.make(0);
+  const databaseRevision = yield* Ref.make<number | null>(null);
 
   const parseJson = (key: string, raw: string | null): unknown => {
     if (!raw?.trim()) return null;
@@ -622,6 +623,7 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       );
       return false;
     }
+    yield* Ref.set(databaseRevision, updatedAt);
     yield* clearFallback;
     return true;
   });
@@ -650,11 +652,24 @@ const make = Effect.fn("MobilePreferencesStore.make")(function* () {
       );
     }
 
-    const fallback = parseFallback(fallbackJson);
     const updatedAt = stored?.updatedAt ?? 0;
+    if (databaseAvailable) yield* Ref.set(databaseRevision, updatedAt);
+    const knownRevision = yield* Ref.get(databaseRevision);
+    const candidate = parseFallback(fallbackJson);
+    const fallback =
+      !databaseAvailable &&
+      knownRevision !== null &&
+      candidate &&
+      candidate.updatedAt <= knownRevision
+        ? null
+        : candidate;
     yield* Ref.update(lastUpdatedAt, (last) => Math.max(last, updatedAt, fallback?.updatedAt ?? 0));
     if (databaseResult._tag === "Failure") {
-      if (mode === "update" && (!fallback || fallback.patchKeys !== undefined)) {
+      const snapshot = fallback && fallback.patchKeys === undefined;
+      if (
+        (mode === "update" && !snapshot) ||
+        (mode !== "read" && snapshot && knownRevision === null)
+      ) {
         return yield* databaseResult.failure;
       }
       return {

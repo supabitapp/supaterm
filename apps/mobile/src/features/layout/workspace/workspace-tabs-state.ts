@@ -122,7 +122,13 @@ export function workspaceTabsReducer(
       )
         return state;
       const query = action.query.trim();
-      next = { ...emptyTab(), query, searchMode: query ? "active" : "resting" };
+      const dismissed =
+        action.previous.searchMode === "active" && current.searchMode === "expanded";
+      next = {
+        ...emptyTab(),
+        query,
+        searchMode: !query ? "resting" : dismissed ? "expanded" : "active",
+      };
       break;
     }
     case "cancel":
