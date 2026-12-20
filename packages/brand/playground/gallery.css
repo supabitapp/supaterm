@@ -1,0 +1,281 @@
+:root {
+  color-scheme: dark;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  background: #101113;
+  color: #f4f4f3;
+  --line: #ffffff15;
+  --muted: #a4a5ac;
+  --ink: #ffe254;
+  accent-color: var(--ink);
+}
+
+body,
+h1,
+h2 {
+  margin: 0;
+}
+main {
+  max-width: 960px;
+  padding: clamp(16px, 4vw, 48px);
+  margin: auto;
+}
+header,
+.toolbar,
+.row,
+.timeline,
+.playback,
+#channels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+h1 {
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+h2 {
+  font-size: 19px;
+  font-weight: 550;
+}
+a {
+  color: #ccced2;
+  text-decoration: none;
+  font-size: 13px;
+}
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.toolbar {
+  margin: 22px 0 14px;
+  flex-wrap: wrap;
+}
+button,
+select {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  padding: 0 12px;
+  min-height: 36px;
+  background: #222327;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+select {
+  padding-right: 4px;
+}
+#play {
+  min-width: 72px;
+  background: #f1f1ef;
+  color: #141518;
+}
+#channels {
+  gap: 0;
+}
+#channels button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+#channels button::before {
+  content: "";
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: var(--color);
+}
+#channels [aria-pressed="true"] {
+  background: #222327;
+  border-color: var(--line);
+  color: inherit;
+}
+#motions,
+#references {
+  display: grid;
+  gap: 10px;
+}
+#motions {
+  grid-template-columns: repeat(4, 1fr);
+}
+#references {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 10px;
+}
+#overview button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 8px;
+  border-radius: 14px;
+  background: #191a1e;
+  font-size: 15px;
+  cursor: zoom-in;
+}
+#motions button {
+  flex-direction: column;
+}
+#references button {
+  text-align: left;
+  background: #202125;
+}
+small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+canvas {
+  display: block;
+  width: clamp(84px, min(12vw, 12dvh), 120px);
+  height: auto;
+}
+#references canvas {
+  width: min(9vw, 88px);
+}
+#references button:last-child canvas {
+  width: min(7vw, 68px);
+}
+#detail {
+  padding: 16px;
+  background: #191a1e;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+#large {
+  margin: auto;
+  width: min(100%, 460px, 55dvh);
+}
+.timeline {
+  gap: 14px;
+  margin: 20px auto 8px;
+  max-width: 480px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+}
+#scrub {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  button:hover,
+  select:hover,
+  #overview button:hover,
+  #channels button:hover {
+    border-color: #ffffff44;
+    filter: brightness(1.15);
+  }
+  #play:hover {
+    filter: brightness(0.92);
+  }
+}
+button:enabled:active {
+  transform: scale(0.98);
+}
+:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-height: 900px) and (min-width: 681px) {
+  main {
+    padding-block: 20px;
+  }
+  #overview button {
+    padding-block: 10px;
+    gap: 6px;
+  }
+  #references canvas {
+    width: 70px;
+  }
+  #references button:last-child canvas {
+    width: 54px;
+  }
+}
+@media (max-width: 680px) {
+  #motions {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #references button {
+    flex-direction: column;
+    text-align: center;
+  }
+  #references canvas {
+    width: 76px;
+  }
+  #references button:last-child canvas {
+    padding: 8px;
+    width: 60px;
+  }
+  canvas {
+    width: 90px;
+  }
+  #channels button {
+    padding: 0 8px;
+  }
+  .toolbar {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 540px) {
+  #motions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #overview button {
+    padding: 12px 3px;
+    font-size: 14px;
+  }
+  #references,
+  #motions {
+    gap: 6px;
+  }
+  #references {
+    margin-bottom: 6px;
+  }
+  #references small {
+    font-size: 11px;
+  }
+  #references canvas {
+    width: 64px;
+  }
+  #references button:last-child canvas {
+    width: 48px;
+  }
+  #channels button {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    justify-content: center;
+  }
+  #channels button::before {
+    width: 16px;
+    height: 16px;
+  }
+  button,
+  select {
+    padding: 0 8px;
+    min-height: 42px;
+  }
+  #play {
+    min-width: 58px;
+  }
+  #detail {
+    padding: 8px;
+  }
+}
