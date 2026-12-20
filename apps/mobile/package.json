@@ -135,7 +135,7 @@
     "react-native-screens": "file:deps/react-native-screens-5.0.0-supacode.63.tgz",
     "react-native-svg": "15.16.1",
     "react-native-webview": "14.0.1",
-    "react-native-worklets": "0.14.0",
+    "react-native-worklets": "0.14.2",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",
     "tailwind-merge": "^3.5.0",
