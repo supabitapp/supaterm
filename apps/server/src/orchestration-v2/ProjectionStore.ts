@@ -922,6 +922,12 @@ export interface ProjectionStoreV2Shape {
     ReadonlyArray<{ readonly parentThreadId: ThreadId; readonly taskId: NodeId }>,
     ProjectionStoreV2Error
   >;
+  readonly getQueuedMessagesByPrefix: (
+    prefix: string,
+  ) => Effect.Effect<
+    ReadonlyArray<{ readonly threadId: ThreadId; readonly messageId: MessageId }>,
+    ProjectionStoreV2Error
+  >;
   /** A thread's tasks in linked environments, oldest first; none costs one index probe. */
   readonly getRemoteDelegatedTasks: (
     threadId: ThreadId,
@@ -12551,6 +12557,24 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
 
+    const getQueuedMessagesByPrefix: ProjectionStoreV2Shape["getQueuedMessagesByPrefix"] = (
+      prefix,
+    ) =>
+      sql<{ readonly thread_id: string; readonly message_id: string }>`
+        SELECT thread_id, json_extract(payload_json, '$.userMessageId') AS message_id
+        FROM (${recoveryRuns})
+        WHERE status = 'queued' AND CASE WHEN json_valid(payload_json)
+          THEN substr(message_id, 1, length(${prefix})) = ${prefix} ELSE 0 END
+      `.pipe(
+        Effect.map((rows) =>
+          rows.map((row) => ({
+            threadId: ThreadId.make(row.thread_id),
+            messageId: MessageId.make(row.message_id),
+          })),
+        ),
+        Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+      );
+
     const getRemoteDelegatedTasks: ProjectionStoreV2Shape["getRemoteDelegatedTasks"] = (threadId) =>
       sql<PayloadRow>`
         SELECT payload_json
@@ -13408,6 +13432,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getAutoMarkDoneCandidates: readOnReader(getAutoMarkDoneCandidates),
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
       getOpenRemoteDelegatedTasks: getOpenRemoteDelegatedTasks.pipe(NodeSqliteClient.readOnly),
+      getQueuedMessagesByPrefix: readOnReader(getQueuedMessagesByPrefix),
       getRemoteDelegatedTasks: readOnReader(getRemoteDelegatedTasks),
       getThreadTitles: readOnReader(getThreadTitles),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),

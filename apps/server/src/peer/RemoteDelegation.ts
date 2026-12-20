@@ -21,9 +21,8 @@ import {
   type ProviderInstanceId,
   ProviderDriverKind,
   type RunId,
-  ThreadId,
+  type ThreadId,
 } from "@supaterm/contracts";
-import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -38,7 +37,6 @@ import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
-import * as SqlClient from "effect/sql/SqlClient";
 import { withExecutedModelNote } from "@supaterm/provider-core/server/subagentProjection";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 
@@ -181,7 +179,6 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const sql = yield* SqlClient.SqlClient;
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const random = yield* SecureRandom.SecureRandom;
@@ -1507,34 +1504,28 @@ const make = Effect.gen(function* () {
         );
         // A terminal task can leave the open index before its queued wake is withdrawn.
         const prefix = `message:${REMOTE_QUESTION_PREFIX}`;
-        const queued = yield* sql<{ thread_id: string; message_id: string }>`
-          SELECT thread_id, json_extract(payload_json, '$.userMessageId') AS message_id
-          FROM orchestration_v2_projection_runs
-            INDEXED BY orchestration_v2_projection_runs_recovery_idx
-          WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
-            AND status = 'queued'
-            AND CASE WHEN json_valid(payload_json) THEN message_id GLOB ${`${prefix}*`} ELSE 0 END
-        `.pipe(
-          NodeSqliteClient.readOnly,
-          Effect.catch((cause) =>
-            Effect.logWarning("remote-delegation.question-recovery-read-failed", { cause }).pipe(
-              Effect.as([]),
+        const queued = yield* projections
+          .getQueuedMessagesByPrefix(prefix)
+          .pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("remote-delegation.question-recovery-read-failed", { cause }).pipe(
+                Effect.as([]),
+              ),
             ),
-          ),
-        );
-        for (const { thread_id, message_id } of queued) {
-          const separator = message_id.indexOf(":", prefix.length);
+          );
+        for (const { threadId, messageId } of queued) {
+          const separator = messageId.indexOf(":", prefix.length);
           if (separator <= prefix.length) continue;
-          const id = message_id.slice(separator + 1);
+          const id = messageId.slice(separator + 1);
           if (!id.trim()) continue;
-          const encodedTaskId = message_id.slice(prefix.length, separator);
+          const encodedTaskId = messageId.slice(prefix.length, separator);
           const taskId = Option.getOrUndefined(decodeQuestionTaskId(encodedTaskId));
           if (!taskId || encodeURIComponent(taskId) !== encodedTaskId) continue;
           const task = tasks.get(taskId) ?? {
-            parentThreadId: ThreadId.make(thread_id),
+            parentThreadId: threadId,
             questions: new Set<RuntimeRequestId>(),
           };
-          if (task.parentThreadId !== thread_id) continue;
+          if (task.parentThreadId !== threadId) continue;
           task.questions.add(RuntimeRequestId.make(id));
           tasks.set(taskId, task);
         }
