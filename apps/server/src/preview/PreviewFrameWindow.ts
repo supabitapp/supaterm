@@ -3,6 +3,7 @@ const STALE_AFTER_MS = 2_000;
 const FRAME_INTERVAL_MS = 33;
 const FRAMES_TO_SWITCH = 2;
 const FRAMES_TO_RAISE_QUALITY = 8;
+const FULL_FRAME_LEVEL = -1;
 export const MOTION_PROFILES = [
   { scale: 0.5, quality: 50 },
   { scale: 0.35, quality: 40 },
@@ -17,7 +18,7 @@ export const MOTION_PROFILES = [
 export const makePreviewFrameWindow = () => {
   let lastAckAt = Number.NEGATIVE_INFINITY;
   let latency = 0;
-  let fast = false;
+  let pipelineLevel: number | undefined;
   let contrary = 0;
   let motionLevel = 0;
   let slowFrames = 0;
@@ -27,7 +28,7 @@ export const makePreviewFrameWindow = () => {
     | {
         readonly sentAt: number;
         readonly kind: "frame";
-        readonly motionLevel: number | null;
+        readonly level: number;
         readonly probed: boolean;
       }
   > = [];
@@ -52,7 +53,7 @@ export const makePreviewFrameWindow = () => {
 
   const forgetStale = (now: number) => {
     if (now - lastAckAt <= STALE_AFTER_MS) return;
-    fast = false;
+    pipelineLevel = undefined;
     contrary = 0;
     if (inFlight.length > 0) return;
     slowFrames = 0;
@@ -60,23 +61,25 @@ export const makePreviewFrameWindow = () => {
   };
 
   return {
-    fast: () => fast,
+    fast: () => pipelineLevel !== undefined,
     motionLevel: () => motionLevel,
     canSend: (now: number) => {
       forgetStale(now);
       if (inFlight.length === 0) return true;
-      if (!fast) return false;
+      const level = pipelineLevel;
+      if (level === undefined) return false;
       const frames = inFlight.filter((sent) => sent.kind === "frame");
-      return (
-        frames.length < MAX_FRAMES_IN_FLIGHT &&
-        (motionLevel === 0 ||
-          frames.every((frame) => frame.motionLevel !== null && frame.motionLevel >= motionLevel))
-      );
+      return frames.length < MAX_FRAMES_IN_FLIGHT && frames.every((frame) => frame.level >= level);
     },
     beginFrame: (now: number, level: number | null) => {
       const probe = inFlight.length === 0;
       if (probe) inFlight.push({ sentAt: now, kind: "probe" });
-      inFlight.push({ sentAt: now, kind: "frame", motionLevel: level, probed: probe });
+      inFlight.push({
+        sentAt: now,
+        kind: "frame",
+        level: level ?? FULL_FRAME_LEVEL,
+        probed: probe,
+      });
       return probe;
     },
     /** Which of the sent messages the viewer's ack answers. */
@@ -90,13 +93,14 @@ export const makePreviewFrameWindow = () => {
         return "probe" as const;
       }
       const transfer = roundTrip - latency;
-      if (acked.motionLevel === motionLevel) adjustQuality(transfer, acked.probed);
+      if (acked.level === motionLevel) adjustQuality(transfer, acked.probed);
       // One frame does not decide: a late ack is not a slow link, and an empty message
       // whose ack was held up until its image arrived makes a slow link look fast.
-      if (transfer <= FRAME_INTERVAL_MS === fast) {
+      if (transfer <= FRAME_INTERVAL_MS === (pipelineLevel !== undefined)) {
         contrary = 0;
+        if (pipelineLevel !== undefined) pipelineLevel = Math.min(pipelineLevel, acked.level);
       } else if (++contrary >= FRAMES_TO_SWITCH) {
-        fast = !fast;
+        pipelineLevel = pipelineLevel === undefined ? acked.level : undefined;
         contrary = 0;
       }
       return "frame" as const;

@@ -139,11 +139,14 @@ it("keeps the largest sustainable motion frames across reading pauses and recove
   expect(link.motionLevel()).toBe(0);
 });
 
-it("does not pipeline full frames on a link that only fits reduced motion frames", () => {
-  const link = makeLink({ latencyMs: 60, transferMs: 150, motion: true });
+it.each([
+  { motionMs: 25, fullMs: 170 },
+  { motionMs: 150, fullMs: 550 },
+])("does not pipeline full frames when only motion fits ($motionMs ms)", ({ motionMs, fullMs }) => {
+  const link = makeLink({ latencyMs: 60, transferMs: motionMs, motion: true });
   expect(link.stream(5_000).mostInFlight).toBeGreaterThan(1);
   link.idle(400);
-  link.change({ latencyMs: 60, transferMs: 550 });
+  link.change({ latencyMs: 60, transferMs: fullMs });
   expect(link.stream(3_000).replyBacklog).toBe(1);
 });
 
