@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as ServerConfig from "../config.ts";
 import { IrohHelper } from "../iroh/IrohHelper.ts";
@@ -57,7 +58,7 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
     const secretKey = yield* keyFor(shareId);
     const lifetime = Date.parse(expiresAt) - DateTime.toEpochMillis(yield* DateTime.now);
     if (lifetime <= 0) return yield* unavailable;
-    const once = Effect.gen(function* () {
+    const fiber = yield* Effect.gen(function* () {
       const process = yield* client.client;
       const ingress = yield* openIrohListener((socket, endpointId) => {
         socket.pause();
@@ -76,26 +77,14 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
         catch: () => unavailable,
       }).pipe(Effect.timeout("15 seconds"));
       if (endpoint === null) {
-        const refusedNewLink = yield* Deferred.fail(
-          ready,
-          new GuestShareCreateError({ reason: "relay_limit" }),
-        );
-        return !refusedNewLink;
+        return yield* Deferred.fail(ready, new GuestShareCreateError({ reason: "relay_limit" }));
       }
       yield* Deferred.succeed(ready, endpoint);
       yield* Effect.promise(() => process.exited);
-      return true;
-    }).pipe(Effect.scoped);
-    const supervise = Effect.gen(function* () {
-      while (true) {
-        const retry = yield* once.pipe(
-          Effect.catch(() => Deferred.fail(ready, unavailable).pipe(Effect.as(true))),
-        );
-        if (!retry) return;
-        yield* Effect.sleep("5 seconds");
-      }
-    });
-    const fiber = yield* supervise.pipe(
+    }).pipe(
+      Effect.scoped,
+      Effect.catch(() => Deferred.fail(ready, unavailable)),
+      Effect.repeat(Schedule.spaced("5 seconds")),
       Effect.timeoutOption(lifetime + END_DELIVERY_MS),
       Effect.asVoid,
       Effect.ensuring(Effect.sync(() => active.delete(shareId))),

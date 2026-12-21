@@ -24,6 +24,7 @@ import {
   TurnItemId,
   type ManagedPolicySummary,
 } from "@supaterm/contracts";
+import { createIrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
@@ -45,6 +46,7 @@ import {
 } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import { IrohHelper } from "../iroh/IrohHelper.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
@@ -157,6 +159,51 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
   return { orchestrator, guestShares, credential };
 });
 const shareThread = shareThreadFor(threadId);
+
+it.effect(
+  "restores a saved link when relay capacity returns but refuses new links while full",
+  () =>
+    Effect.gen(function* () {
+      const closed = yield* Queue.unbounded<void>();
+      const opened = yield* Queue.unbounded<string>();
+      let full = false;
+      let nextId = 0;
+      const client = createIrohHelperClient(
+        ({ onEvent, onExit }) => ({
+          send(command) {
+            if (command.type === "guest.close") Queue.offerUnsafe(closed, undefined);
+            if (command.type !== "guest.open") return;
+            const { id, secretKey } = command;
+            if (full) return onEvent({ type: "guest.limit", id });
+            Queue.offerUnsafe(opened, secretKey);
+            onEvent({ type: "guest.ready", id, endpointId: "a".repeat(64) });
+          },
+          close: onExit,
+        }),
+        () => String(++nextId),
+      );
+      yield* Effect.gen(function* () {
+        const { guestShares } = yield* shareThread;
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const create = guestShares.create({ threadId, viaRelay: true });
+        yield* create;
+        const original = yield* Queue.take(opened);
+        full = true;
+        assert.equal((yield* Effect.flip(create)).reason, "relay_limit");
+        yield* Queue.take(closed);
+        yield* settings.updateSettings({ publicRelayEnabled: false });
+        yield* Queue.take(closed);
+        yield* settings.updateSettings({ publicRelayEnabled: true });
+        yield* Queue.take(closed);
+        full = false;
+        yield* TestClock.adjust("5 seconds");
+        assert.equal(yield* Queue.take(opened), original);
+      }).pipe(
+        Effect.provide(layerTest),
+        Effect.provideService(IrohHelper, { client: Effect.succeed(client) }),
+      );
+    }),
+);
 
 it.effect("a relay invite binds to the first browser, including a retry after a lost reply", () =>
   Effect.gen(function* () {
