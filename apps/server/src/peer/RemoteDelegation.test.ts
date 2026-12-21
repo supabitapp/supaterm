@@ -3033,7 +3033,7 @@ it.effect("a restart withdraws the queued question of a remote task already stop
       >([]);
       const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
       const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
-      const { taskId, messageId, ordinaryId } = yield* Effect.scoped(
+      const { taskId, messageId, ordinaryId, restoredAt } = yield* Effect.scoped(
         Effect.gen(function* () {
           const before = yield* makeLaptop(database, offers, linking, Effect.never);
           yield* linkTo(before.links, b, "full-access");
@@ -3071,15 +3071,36 @@ it.effect("a restart withdraws the queued question of a remote task already stop
             createdBy: "user",
             creationSource: "web",
           });
+          const wake = (yield* before.orchestrator.getThreadProjection(parentThreadId)).runs.find(
+            (run) => run.userMessageId === messageId,
+          )!;
           yield* before.call("task_cancel", { taskId });
           expect(yield* taskResult(before, taskId)).toMatchObject({
             status: "cancelled",
             remoteChild: { stoppedThere: true },
           });
           expect(yield* before.projections.getOpenRemoteDelegatedTasks).toEqual([]);
+          const cancelled = yield* before.orchestrator.getThreadProjection(parentThreadId);
+          expect(cancelled.runs.find((run) => run.id === wake.id)?.status).toBe("cancelled");
+          // A database from before the cancel withdrew its task's wakes still holds this one.
+          const [restored] = yield* before.sink.write({
+            commandId: CommandId.make("command:seed:orphaned-remote-question"),
+            events: [
+              {
+                id: EventId.make("event:seed-orphaned-remote-question"),
+                type: "run.updated",
+                threadId: parentThreadId,
+                runId: wake.id,
+                ...(wake.rootNodeId === null ? {} : { nodeId: wake.rootNodeId }),
+                providerInstanceId: wake.providerInstanceId,
+                occurredAt: yield* DateTime.now,
+                payload: wake,
+              },
+            ],
+          });
           const { runs } = yield* before.orchestrator.getThreadProjection(parentThreadId);
-          expect(runs.find((run) => run.userMessageId === messageId)?.status).toBe("queued");
-          return { taskId, messageId, ordinaryId };
+          expect(runs.find((run) => run.id === wake.id)?.status).toBe("queued");
+          return { taskId, messageId, ordinaryId, restoredAt: restored!.sequence };
         }),
       );
 
@@ -3088,7 +3109,7 @@ it.effect("a restart withdraws the queued question of a remote task already stop
       yield* after.orchestrator
         .streamStoredEventsFrom({
           threadId: parentThreadId,
-          afterSequence: 0,
+          afterSequence: restoredAt,
           eventType: "run.updated",
         })
         .pipe(

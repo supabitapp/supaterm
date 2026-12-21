@@ -846,7 +846,7 @@ describe("new-task environment switching", () => {
     expect(transport.openScratch).not.toHaveBeenCalled();
   });
 
-  it("invalidates a switch when catalog changes replace the selected project", async () => {
+  it("invalidates a switch when catalog changes remove the selected project", async () => {
     const originalDraft = flow.draftKey!;
     let pending!: ReturnType<typeof beginSwitch>;
     await act(() => {
@@ -855,12 +855,13 @@ describe("new-task environment switching", () => {
     await act(() =>
       appAtomRegistry.set(projectsAtom, [repositoryProject, secondProject, thirdProject]),
     );
-    expect(flow.selectedProject).toBe(repositoryProject);
+    expect(flow.selectedProject).toBeNull();
+    expect(flow.unopenableRouteDraft).toEqual({ kind: "pickProject", draftId: originalDraft });
     await act(async () => {
       pending.complete();
       expect(await pending.switched).toBe(false);
     });
-    expect(flow.selectedProject).toBe(repositoryProject);
+    expect(flow.selectedProject).toBeNull();
     expect(readDraft(originalDraft).project?.environmentId).toBe(firstEnvironment);
   });
 });

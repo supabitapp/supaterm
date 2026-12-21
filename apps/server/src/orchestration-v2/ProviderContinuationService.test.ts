@@ -275,6 +275,7 @@ describe("ProviderContinuationService", () => {
       const parentRunId = RunId.make("run:steer-recovery-parent");
       const interruptedRunId = RunId.make("run:steer-recovery-interrupted");
       const delegatedMessageId = MessageId.make("message:steer-recovery-delegated");
+      const steeredWorkStartedAt = DateTime.subtract(now, { minutes: 7 });
 
       yield* sink.write({
         events: [
@@ -334,6 +335,7 @@ describe("ProviderContinuationService", () => {
               requestedAt: now,
               startedAt: now,
               completedAt: now,
+              workStartedAt: steeredWorkStartedAt,
               checkpointId: null,
               contextHandoffId: null,
             },
@@ -405,7 +407,10 @@ describe("ProviderContinuationService", () => {
       const message = after.messages.find((candidate) => candidate.id === delegatedMessageId);
       assert.equal(message?.delegatedCompletion?.generation, 1);
       assert.lengthOf(message?.delegatedCompletion?.taskIds ?? [], 2);
-      assert.deepEqual(after.runs.at(-1)?.workStartedAt, DateTime.subtract(now, { minutes: 5 }));
+      assert.deepEqual(
+        after.runs.find((run) => run.userMessageId === delegatedMessageId)?.workStartedAt,
+        steeredWorkStartedAt,
+      );
     }).pipe(Effect.provide(harnessLayer("continuation-unaccepted-steer")), Effect.scoped),
   );
 

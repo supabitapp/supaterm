@@ -5089,6 +5089,7 @@ it.effect("a long turn a notification started keeps an earlier prompt out of its
       statement.all(...(promptRead![1] as ReadonlyArray<NodeSqlite.SQLInputValue>));
       return statement.stat("vmStep");
     };
+    if (typeof NodeSqlite.StatementSync.prototype.stat !== "function") return;
     const before = promptSteps();
     copy.exec(`
       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)

@@ -845,7 +845,7 @@ it.effect("pruneEventStore discovers on the reader worker and deletes on the wri
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-// 151 stops being the stream head when 152 commits mid-pass; 152 is past the bound.
+// Pages run newest first, so 151 is checked while still the stream head; 152 commits mid-pass past the bound.
 it.effect(
   "paces scheduled pruneEventStore while preserving retention state and fixed scan bounds",
   () =>
@@ -923,6 +923,7 @@ it.effect(
         ["Ended"],
       );
       assert.deepEqual(yield* sql`SELECT sequence FROM orchestration_events ORDER BY sequence`, [
+        { sequence: 151 },
         { sequence: 152 },
       ]);
     }).pipe(Effect.scoped, Effect.provide(Layer.fresh(layerTest))),

@@ -1477,8 +1477,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
   it.effect("retries a transient non-empty directory error on Windows removal", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const removalFailed = yield* Deferred.make<void>();
-      let failRemovalOf: string | null = null;
+      let failRemovalBeside: string | null = null;
       const { installation } = yield* makeHarness({
         platform: "win32",
         previous: true,
@@ -1486,15 +1487,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
           ...fs,
           remove: (target, options) =>
             Effect.suspend(() => {
-              if (target !== failRemovalOf) return fs.remove(target, options);
-              failRemovalOf = null;
+              if (path.dirname(target) !== failRemovalBeside) return fs.remove(target, options);
+              failRemovalBeside = null;
               return fs
                 .remove(target)
                 .pipe(Effect.tapError(() => Deferred.succeed(removalFailed, undefined)));
             }),
         }),
       });
-      failRemovalOf = installation.managedDirectory;
+      failRemovalBeside = path.dirname(installation.managedDirectory);
 
       const removing = yield* installation.remove().pipe(Effect.forkChild);
       yield* Deferred.await(removalFailed);
