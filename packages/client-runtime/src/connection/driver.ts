@@ -509,9 +509,12 @@ export const make = Effect.gen(function* () {
       leaseRouteOrigin(route, httpBaseUrl),
       entry.target.environmentId,
       timeoutMs,
-      // A relay tunnel's plain http origin is not the route's own address.
+      // A relay tunnel's plain http origin is not the route's own address, but the tunnel
+      // proved the key that names the host.
       (resolved) =>
-        resolved.startsWith("https:") || (resolved === httpBaseUrl && routeKeepsItsHost(route)),
+        resolved.startsWith("https:") ||
+        connectionRouteKind(route) === "relay" ||
+        (resolved === httpBaseUrl && routeKeepsItsHost(route)),
     ).pipe(
       Effect.withSpan("ConnectionDriver.checkRoute", {
         attributes: { "connection.target.kind": route.target._tag },
@@ -526,7 +529,7 @@ export const make = Effect.gen(function* () {
       Effect.succeed(prepared.httpBaseUrl),
       prepared.environmentId,
       ROUTE_CHECK_TIMEOUT_MS,
-      (resolved) => resolved.startsWith("https:"),
+      (resolved) => resolved.startsWith("https:") || prepared.connectionMethod === "relay",
     ).pipe(
       Effect.withSpan("ConnectionDriver.checkHost", {
         attributes: { "connection.target.kind": prepared.target._tag },
