@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
+import * as NodeV8 from "node:v8";
 
 import { isEntrypoint } from "./entrypoint.ts";
 
@@ -77,6 +78,9 @@ if (
     await launcher.runServiceLauncherCli(launcherOptions);
   } else if (process.argv[2] === "__process-launcher") {
     // Single executables host the launcher here; other builds run it with `node -e`.
+    // V8 lets a busy young generation grow past 50 MB; this process keeps about 5 MB alive.
+    // Growth reads its flag each time, while the maximum size is fixed once Node has started.
+    NodeV8.setFlagsFromString("--semi-space-growth-factor=1");
     const { run } = await import("@effect/platform-node-shared/NodeChildProcessProxy");
     run();
   } else {
