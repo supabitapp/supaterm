@@ -82,13 +82,14 @@ const make = Effect.gen(function* () {
           {
             secretKey: Buffer.from(input.secret).toString("hex"),
             relayUrls: input.relayUrls,
-            ingress: endpoint,
+            ingress: { address: endpoint.address, secret: endpoint.secret },
             bindPort: config.port,
             ...(publishesIrohHomeRelay(input.relayUrls)
               ? { lookupUrl: DEFAULT_IROH_LOOKUP_URL }
               : {}),
           },
           {
+            onPath: endpoint.onPath,
             onRelay: (state) =>
               runFork(input.report({ _tag: "Relay", connected: state === "connected" })),
             onAddrs: (addrs) => {

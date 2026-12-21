@@ -5,7 +5,7 @@ import { EnvironmentId } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { act, render, stubGlobal } from "../../../test/render";
+import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 
 vi.mock(import("~/state/device"), async (original) => ({
   ...(await original()),
@@ -20,6 +20,9 @@ const access = { httpBase: "http://test", wsBase: "ws://test", query: {}, creden
 function setup() {
   const registry = AtomRegistry.make();
   const touches: unknown[] = [];
+  const keys: unknown[] = [];
+  const closed = vi.fn();
+  const connected = vi.fn();
   const image = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(() => {});
   // Select MJPEG without starting a WebCodecs decoder. Input uses the real stream client.
   const decoder = stubGlobal("VideoDecoder", undefined);
@@ -39,15 +42,19 @@ function setup() {
       static OPEN = 1;
       readyState = 1;
       constructor() {
+        connected();
         open(this);
       }
       onmessage?: (event: { data: ArrayBuffer }) => void;
       send(message: string | Uint8Array) {
+        if (typeof message !== "string" && message[0] === 0x06) {
+          keys.push(JSON.parse(new TextDecoder().decode(message.subarray(1))).type);
+        }
         if (typeof message !== "string" && message[0] === 0x03) {
           touches.push(JSON.parse(new TextDecoder().decode(message.subarray(1))));
         }
       }
-      close() {}
+      close = closed;
     },
   );
   return {
@@ -64,6 +71,9 @@ function setup() {
       decoder[Symbol.dispose]();
     },
     touches,
+    keys,
+    connected,
+    closed,
     async configure(inputUnavailable = false) {
       const json = new TextEncoder().encode(
         JSON.stringify({ width: 400, height: 800, orientation: "portrait", inputUnavailable }),
@@ -119,6 +129,44 @@ function flatPointer(container: HTMLElement) {
     },
   };
 }
+
+it("releases held input on hide and reconnects only after a sustained absence", async () => {
+  using input = setup();
+  using hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  await using screen = await render(input.view(), options);
+  await act(() => input.configure());
+  await expect.element(screen.getByText("Input connected", { exact: true })).toBeVisible();
+  flatPointer(screen.container).send("pointerdown", 7);
+  screen
+    .getByRole("application")
+    .element()
+    .dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "a", code: "KeyA" }));
+  const hide = async (value: boolean) => {
+    hidden.mockReturnValue(value);
+    await act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  {
+    using _timers = fakeTimers();
+    await hide(true);
+    expect(input.keys).toEqual(["down", "up"]);
+    expect(input.touches).toEqual([
+      { type: "begin", x: 0.25, y: 0.25 },
+      { type: "end", x: 0.25, y: 0.25 },
+    ]);
+    await act(() => vi.advanceTimersByTime(1_000));
+    await hide(false);
+    await act(() => vi.advanceTimersByTime(5_000));
+    expect(input.closed).not.toHaveBeenCalled();
+    await hide(true);
+    await act(() => vi.advanceTimersByTime(5_000));
+  }
+  await vi.waitFor(() => expect(input.closed).toHaveBeenCalledOnce());
+  expect(input.connected).toHaveBeenCalledOnce();
+  await hide(false);
+  await vi.waitFor(() => expect(input.connected).toHaveBeenCalledTimes(2));
+});
 
 it.each(["pointerup"])(
   "ends the owned flat pointer exactly once on %s, then accepts a new pointer",

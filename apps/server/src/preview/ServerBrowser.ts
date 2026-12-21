@@ -133,9 +133,10 @@ const SavedProfilesJson = Schema.fromJsonString(
 const decodeSavedProfiles = Schema.decodeUnknownEffect(SavedProfilesJson);
 const encodeSavedProfiles = Schema.encodeSync(SavedProfilesJson);
 const RENDER_SCALE = 2;
-// Chromium sends its next frame once one is acked, so the spacing of acks caps viewers near
-// 30 fps however many unacked frames the host allows (headless Chromium three, desktop one).
+// Chromium sends its next frame once one is acked, so ack spacing paces capture.
 const SCREENCAST_ACK_INTERVAL_MS = 33;
+const PASSIVE_RELAY_ACK_INTERVAL_MS = 67;
+const VIEWER_INTERACTION_MS = 1_000;
 const DESKTOP_SCREENCAST_UNACKED_LIMIT = 3;
 // Chromium takes a frame's slot before encoding it, so a frame it captured before reading
 // an ack can arrive after that ack is answered, within its encode time.
@@ -429,6 +430,7 @@ export class ServerBrowser extends Context.Service<
       readonly canOperate: boolean;
       readonly paused?: boolean;
       readonly motionLevel: () => number;
+      readonly relayed: () => boolean;
     }) => Effect.Effect<
       ServerBrowserViewer,
       ServerBrowserTabNotFoundError | ServerBrowserLaunchError,
@@ -475,6 +477,7 @@ interface ViewerState {
   readonly resume: () => Promise<void>;
   paused: boolean;
   scrolledAt: number;
+  interactedAt: number;
 
   requestedSize: { width: number; height: number; order: number } | null;
 }
@@ -3659,6 +3662,14 @@ const make = Effect.gen(function* () {
     const message = asRecord(raw);
     if (!message) return;
     const modifiers = modifiersOf(message);
+    if (
+      message.type === "mouse" ||
+      message.type === "wheel" ||
+      message.type === "key" ||
+      message.type === "text"
+    ) {
+      viewer.interactedAt = Date.now();
+    }
     switch (message.type) {
       case "mouse": {
         const action = message.action;
@@ -3907,8 +3918,10 @@ const make = Effect.gen(function* () {
     let desktopFramesInFlight = 0;
     let nextAckAt = 0;
     const ackFrame = async (sessionId: number) => {
-      const ackAt = Math.max(Date.now(), nextAckAt);
-      nextAckAt = ackAt + SCREENCAST_ACK_INTERVAL_MS;
+      const now = Date.now();
+      const passive = input.relayed() && now - viewer.interactedAt > VIEWER_INTERACTION_MS;
+      const ackAt = Math.max(now, nextAckAt);
+      nextAckAt = ackAt + (passive ? PASSIVE_RELAY_ACK_INTERVAL_MS : SCREENCAST_ACK_INTERVAL_MS);
       await sleepUntil(ackAt);
       await session.send("Page.screencastFrameAck", { sessionId }).catch(constVoid);
       if (!sendLastFrame) {
@@ -4090,6 +4103,7 @@ const make = Effect.gen(function* () {
       resume: () => startScreencast(requestedLevel),
       paused: streamPaused,
       scrolledAt: 0,
+      interactedAt: -Infinity,
       requestedSize: null,
     };
     yield* Effect.acquireRelease(

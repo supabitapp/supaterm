@@ -29,6 +29,8 @@ import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
 import { makePreviewFrameWindow } from "./PreviewFrameWindow.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
+import { mediaPath } from "../relay/tunnelPeer.ts";
+import { recordMediaBytes } from "../observability/Metrics.ts";
 import { requestUrl } from "../requestUrl.ts";
 
 const PREVIEW_STREAM_ROUTE_PREFIX = "/api/preview-stream";
@@ -114,6 +116,8 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
   const sessions = yield* SessionStore.SessionStore;
   const stream = Effect.scoped(
     Effect.gen(function* () {
+      const incoming = NodeHttpServerRequest.toIncomingMessage(request);
+      const transport = incoming.socket;
       const window = makePreviewFrameWindow();
       const attached = yield* browser
         .attachViewer({
@@ -121,6 +125,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           tabId,
           canOperate,
           motionLevel: window.motionLevel,
+          relayed: () => mediaPath(transport) === "relay",
           maxWidth: intParam(params, "maxWidth", 1280, MAX_FRAME_WIDTH),
           maxHeight: intParam(params, "maxHeight", 800, MAX_FRAME_HEIGHT),
           quality: intParam(params, "quality", DEFAULT_QUALITY, 100),
@@ -139,10 +144,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             },
           }),
         );
-      const incoming = NodeHttpServerRequest.toIncomingMessage(request);
-
       delete incoming.headers["sec-websocket-extensions"];
-      const transport = incoming.socket;
       const socket = yield* request.upgrade;
       const reader = yield* socket.reader;
       const writer = yield* socket.writer;
@@ -204,6 +206,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         held.push(release ? null : frame.ack);
         // One write, so no other frame can come between the empty message and its image.
         yield* writeAll(probing ? [LATENCY_PROBE, frame.data] : [frame.data]);
+        yield* recordMediaBytes("browser", mediaPath(transport), frame.data.byteLength);
         if (release) yield* Effect.forkScoped(frame.ack);
       });
       const sendOutput = Effect.zip(Queue.take(viewer.output), Clock.currentTimeMillis).pipe(

@@ -1,11 +1,19 @@
-use std::{net::SocketAddr, sync::Arc};
+use std::{
+    net::SocketAddr,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
+use futures_lite::StreamExt;
 use iroh::endpoint::{Connection, RecvStream, SendStream, VarInt};
 use tokio::{io::AsyncWriteExt, net::TcpStream, sync::Semaphore};
 
 use crate::{
     node::selected_path,
-    protocol::{IngressPreamble, Via},
+    protocol::{Event, IngressPreamble, Via},
+    runtime::Emit,
 };
 
 const COPY_BUFFER: usize = 64 * 1024;
@@ -13,6 +21,7 @@ const COPY_BUFFER: usize = 64 * 1024;
 pub struct IngressTarget {
     pub address: SocketAddr,
     pub secret: String,
+    pub emit: Emit,
 }
 
 /// Hands every stream of one client connection to the server's private
@@ -20,7 +29,25 @@ pub struct IngressTarget {
 /// `streams` bounds the listener sockets all connections hold together.
 pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>, streams: Arc<Semaphore>) {
     let endpoint_id = conn.remote_id().to_string();
-    while let Ok((send, recv)) = conn.accept_bi().await {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let mut paths = conn.paths_stream();
+    let mut reported = None;
+    loop {
+        let (send, recv) = tokio::select! {
+            Some(_) = paths.next() => {
+                let (via, _) = selected_path(&conn);
+                if via != reported {
+                    reported = via;
+                    (ingress.emit)(Event::HostPath { id, via });
+                }
+                continue;
+            }
+            stream = conn.accept_bi() => match stream {
+                Ok(pair) => pair,
+                Err(_) => break,
+            }
+        };
         let Ok(permit) = streams.clone().try_acquire_owned() else {
             reset(send, recv);
             continue;
@@ -33,6 +60,7 @@ pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>, streams: Arc<S
             let preamble = IngressPreamble {
                 secret: &ingress.secret,
                 endpoint_id: &endpoint_id,
+                connection_id: id,
                 via: via.unwrap_or(Via::Relay),
                 remote_address: remote.map(|addr| addr.ip().to_string()),
             };
@@ -51,6 +79,9 @@ pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>, streams: Arc<S
             }
             splice(tcp, send, recv).await;
         });
+    }
+    if reported.is_some() {
+        (ingress.emit)(Event::HostPath { id, via: None });
     }
 }
 

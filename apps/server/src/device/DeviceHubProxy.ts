@@ -23,6 +23,8 @@ import * as NodeWS from "@effect/platform-node/NodeWS";
 
 import { authenticateMediaRequest, failEnvironmentInternal } from "../auth/http.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import { mediaPath } from "../relay/tunnelPeer.ts";
+import { recordMediaBytes } from "../observability/Metrics.ts";
 import { requestUrl } from "../requestUrl.ts";
 import * as DeviceService from "./DeviceService.ts";
 import { repeatStillFrame } from "./mjpegStillFrame.ts";
@@ -152,7 +154,9 @@ const proxyWebSocket = Effect.fn("DeviceHubProxy.proxyWebSocket")(function* (
       // Whichever side closes first ends the other via scope teardown: a close
       // fails the pull with a SocketError, which loses the race.
       return yield* Effect.raceFirst(
-        pumpFrames(upstream, writeToClient, viewerCaughtUp),
+        pumpFrames(upstream, writeToClient, viewerCaughtUp, (bytes) =>
+          recordMediaBytes("device", mediaPath(viewer), bytes),
+        ),
         pumpFrames(client, writeToUpstream),
       );
     }),
@@ -170,11 +174,19 @@ const pumpFrames =
     source: Socket.Socket,
     sink: Socket.Writer,
     sinkReady: Effect.Effect<void, Socket.SocketError> = Effect.void,
+    record?: (bytes: number) => Effect.Effect<void>,
   ) {
     const { pull } = yield* source.reader;
     while (true) {
       yield* sinkReady;
-      yield* sink.writeAll(yield* pull);
+      const frames = yield* pull;
+      yield* sink.writeAll(frames);
+      if (record) {
+        let bytes = 0;
+        for (const frame of frames)
+          bytes += typeof frame === "string" ? Buffer.byteLength(frame) : frame.byteLength;
+        yield* record(bytes);
+      }
     }
   });
 
@@ -189,9 +201,10 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   if (!HttpMethod.isHttpMethod(method)) {
     return HttpServerResponse.text("Method Not Allowed", { status: 405 });
   }
+  const upstream = new URL(upstreamUrl);
   const upstreamRequest = HttpClientRequest.make(method)(upstreamUrl).pipe(
     HttpClientRequest.setHeaders({
-      ...forwardHeaders(request, new URL(upstreamUrl).origin),
+      ...forwardHeaders(request, upstream.origin),
       ...extraHeaders,
     }),
     method === "GET" || method === "HEAD"
@@ -226,7 +239,13 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   const body = headers["content-type"]?.startsWith("multipart/x-mixed-replace")
     ? repeatStillFrame(response.stream)
     : response.stream;
-  return HttpServerResponse.stream(body.pipe(Stream.interruptWhen(invalidated)), {
+  const viewer = NodeHttpServerRequest.toIncomingMessage(request).socket;
+  const measured = /\/stream\.(mjpeg|avcc)$/.test(upstream.pathname)
+    ? body.pipe(
+        Stream.tap((chunk) => recordMediaBytes("device", mediaPath(viewer), chunk.byteLength)),
+      )
+    : body;
+  return HttpServerResponse.stream(measured.pipe(Stream.interruptWhen(invalidated)), {
     status: response.status,
     headers,
     ...(headers["content-type"] ? { contentType: headers["content-type"] } : {}),

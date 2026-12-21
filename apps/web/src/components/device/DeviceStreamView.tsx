@@ -19,6 +19,7 @@ import { androidFoldViewAtom, deviceAxElementsAtom } from "./deviceHubAtoms";
 import { deviceScreenKey } from "./deviceStreamScreen";
 import {
   deviceStreamSessionAtom,
+  deviceStreamVisibleAtom,
   type DeviceStreamSession,
   IDLE_DEVICE_STREAM_STATE,
 } from "./deviceStreamSession";
@@ -120,8 +121,10 @@ export function DeviceStreamView(props: {
   const resolve = useStableCallback(useMessages());
   const ownViewId = useId();
   const viewId = props.viewId ?? ownViewId;
+  const documentVisible = useAtomValue(deviceStreamVisibleAtom);
+  const visible = props.visible && documentVisible;
   const session = useAtomValue(
-    access && props.visible
+    access && visible
       ? deviceStreamSessionAtom({
           resolve,
           environmentId: props.environmentId,
@@ -163,7 +166,7 @@ export function DeviceStreamView(props: {
   const showPhone =
     props.allowPhoneView &&
     (status === "streaming" || retainingFrame) &&
-    props.visible &&
+    visible &&
     presentation === "phone" &&
     !phoneUnavailable &&
     !mjpegUrl &&
@@ -206,7 +209,7 @@ export function DeviceStreamView(props: {
       };
 
   const axResult = useAtomValue(
-    props.axOverlay && access && props.visible
+    props.axOverlay && access && visible
       ? deviceAxElementsAtom({ access, platform: props.platform, deviceId: props.deviceId })
       : NO_AX_ATOM,
   );
@@ -218,11 +221,25 @@ export function DeviceStreamView(props: {
     x: number;
     y: number;
   } | null>(null);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears pointer ownership when its device input connection disconnects or is replaced
+  const heldKeys = useRef(new Map<string, KeyboardEvent>());
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- release device input before a hidden document disconnects the stream
   useEffect(() => {
     if (!client || !inputState.connected) return;
-    return () => {
+    const keys = heldKeys.current;
+    const onVisibilityChange = () => {
+      if (!document.hidden) return;
+      cancelPhoneInputRef.current?.();
+      const pointer = activePointer.current;
       activePointer.current = null;
+      if (pointer) client.sendTouch("end", pointer.x, pointer.y);
+      for (const key of keys.values()) client.sendKey(key, "up");
+      keys.clear();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      activePointer.current = null;
+      keys.clear();
     };
   }, [client, inputState.connected]);
   const normalizedPoint = (event: React.PointerEvent<HTMLElement>) => {
@@ -287,7 +304,7 @@ export function DeviceStreamView(props: {
                   key={`${props.hostId}:${props.deviceId}`}
                   access={access}
                   deviceId={props.deviceId}
-                  visible={props.visible}
+                  visible={visible}
                   enabled={status === "streaming"}
                   screenWidth={screen?.width}
                   screenHeight={screen?.height}
@@ -354,6 +371,7 @@ export function DeviceStreamView(props: {
             return;
           }
           event.preventDefault();
+          heldKeys.current.set(event.code, event.nativeEvent);
           client.sendKey(event.nativeEvent, "down");
         }}
         onPaste={(event) => {
@@ -363,7 +381,7 @@ export function DeviceStreamView(props: {
         }}
         onKeyUp={(event) => {
           if (event.target !== event.currentTarget) return;
-          client?.sendKey(event.nativeEvent, "up");
+          if (heldKeys.current.delete(event.code)) client?.sendKey(event.nativeEvent, "up");
         }}
       >
         <div
@@ -399,7 +417,7 @@ export function DeviceStreamView(props: {
             className={cn("absolute top-0 left-0", mjpegUrl && "hidden")}
             style={mediaStyle}
           />
-          {props.visible && access && mjpegUrl ? (
+          {visible && access && mjpegUrl ? (
             <img
               key={mjpegGeneration}
               ref={attachMjpegImage}
