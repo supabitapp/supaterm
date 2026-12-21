@@ -2,10 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { deadlineStore } from "@supaterm/client-runtime/clock";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { placePinnedGroups } from "@supaterm/client-runtime/state/thread-groups";
-import { isThreadWorking } from "@supaterm/client-runtime/state/thread-inbox";
-import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-row-status";
+import {
+  hasUnseenCompletion,
+  resolveThreadRowShownStatus,
+} from "@supaterm/client-runtime/state/thread-row-status";
 import type { EnvironmentId, MissionControlActivity as Activity } from "@supaterm/contracts";
 import { activityCounts, activityRows, threadActivity } from "@supaterm/shared/mobileActivity";
+import { monitorHoldsWakeCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { msg, plural, useMessages } from "gt-react";
@@ -17,7 +20,7 @@ import {
   environmentSnapshotAtom,
   liveShellEnvironmentIdsAtom,
 } from "../../state/shell";
-import { sidebarThreadShells } from "../../state/threads";
+import { environmentThreadShells } from "../../state/threads";
 import { resolveSidebarThreadSection } from "../Sidebar.logic";
 
 const activeUnread = Atom.make((get) => {
@@ -26,7 +29,7 @@ const activeUnread = Atom.make((get) => {
   let nextWake = Infinity;
   const pinned: EnvironmentThreadShell[] = [];
   const unread: EnvironmentThreadShell[] = [];
-  for (const thread of get(sidebarThreadShells.navigationThreadShellsAtom)) {
+  for (const thread of get(environmentThreadShells.navigationThreadShellsAtom)) {
     if (!environments.has(thread.environmentId)) continue;
     const section = resolveSidebarThreadSection(thread, now);
     if (section === "snoozed" && thread.snoozedUntil) {
@@ -34,7 +37,13 @@ const activeUnread = Atom.make((get) => {
       continue;
     }
     if (section === "pinned" && thread.group) pinned.push(thread);
-    if (section !== "active" || isThreadWorking(thread) || !hasUnseenCompletion(thread)) continue;
+    if (
+      section !== "active" ||
+      resolveThreadRowShownStatus(thread) !== "ready" ||
+      !hasUnseenCompletion(thread) ||
+      monitorHoldsWakeCompletion(thread.source)
+    )
+      continue;
     const projects = get(environmentProjects.environmentProjectIndexAtom(thread.environmentId));
     const project = projects.get(thread.projectId);
     if (project && !project.archivedAt) unread.push(thread);
