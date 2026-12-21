@@ -2,6 +2,11 @@
 const params = new URLSearchParams(location.search);
 const width = Number(params.get("width"));
 const height = Number(params.get("height"));
+if (params.get("codec") === "h264") {
+  const supported = VideoDecoder.isConfigSupported;
+  VideoDecoder.isConfigSupported = async (config) =>
+    config.codec.startsWith("avc1") ? supported.call(VideoDecoder, config) : { supported: false };
+}
 const canvas = document.querySelector("canvas");
 canvas.style.width = `${width}px`;
 canvas.style.height = `${height}px`;
@@ -18,6 +23,18 @@ const emptyRun = () => ({
   misreads: 0,
 });
 let run = emptyRun();
+const NativeSocket = window.WebSocket;
+window.WebSocket = class extends NativeSocket {
+  constructor(url) {
+    super(url);
+    if (!url.includes("/api/preview-stream")) return;
+    this.addEventListener("message", ({ data }) => {
+      if (!run.recording || typeof data === "string" || data.byteLength === 0) return;
+      run.receivedFrames++;
+      run.receivedBytes += data.byteLength;
+    });
+  }
+};
 let viewport = null;
 let newest = null;
 const context = canvas.getContext("2d");
@@ -88,10 +105,6 @@ const client = previewStream.createPreviewStreamClient(
   },
   {
     onFrame: (jpeg) => {
-      if (run.recording) {
-        run.receivedFrames++;
-        run.receivedBytes += jpeg.byteLength;
-      }
       painter.paint(jpeg);
     },
     onViewport: (next) => {

@@ -141,6 +141,7 @@ export const runPreview = async (
     threadId,
     tabId,
     kind: cell.workload,
+    codec: process.env.BENCH_CODEC ?? "",
     width: String(cell.width),
     height: String(cell.height),
   });

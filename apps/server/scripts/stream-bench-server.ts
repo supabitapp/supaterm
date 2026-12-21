@@ -51,8 +51,10 @@ const [
   NodeHttpServer,
   NodeRuntime,
   NodeServices,
+  NodeCrypto,
   Contracts,
   EnvironmentAuth,
+  SessionStore,
   DeviceService,
   DeviceHubProxy,
 ] = await Promise.all([
@@ -64,9 +66,11 @@ const [
   ),
   load<typeof import("@effect/platform-node/NodeRuntime")>("@effect/platform-node/NodeRuntime"),
   load<typeof import("@effect/platform-node/NodeServices")>("@effect/platform-node/NodeServices"),
+  load<typeof import("@effect/platform-node/NodeCrypto")>("@effect/platform-node/NodeCrypto"),
   // The workspace package exports only an `import` condition, which require.resolve cannot see.
   load<typeof import("@supaterm/contracts")>("../../packages/contracts/src/index.ts"),
   load<typeof import("../src/auth/EnvironmentAuth.ts")>("./src/auth/EnvironmentAuth.ts"),
+  load<typeof import("../src/auth/SessionStore.ts")>("./src/auth/SessionStore.ts"),
   load<typeof import("../src/device/DeviceService.ts")>("./src/device/DeviceService.ts"),
   load<typeof import("../src/device/DeviceHubProxy.ts")>("./src/device/DeviceHubProxy.ts"),
 ]);
@@ -215,19 +219,22 @@ const serveRequests = Effect.fn("StreamBench.serveRequests")(function* (
 const environmentId = Contracts.EnvironmentId.make("stream-bench");
 const threadId = Contracts.ThreadId.make("stream-bench-thread");
 
-const auth = Layer.mock(EnvironmentAuth.EnvironmentAuth, {
-  authenticateWebSocketUpgrade: () =>
-    Effect.succeed({
-      sessionId: Contracts.AuthSessionId.make("stream-bench"),
-      subject: "stream-bench",
-      method: "bearer-access-token" as const,
-      scopes: [
-        Contracts.AuthOrchestrationReadScope,
-        Contracts.AuthOrchestrationOperateScope,
-        Contracts.AuthPreviewOperateScope,
-      ],
-    }),
-});
+const auth = Layer.merge(
+  Layer.mock(SessionStore.SessionStore, { awaitInvalidation: () => Effect.never }),
+  Layer.mock(EnvironmentAuth.EnvironmentAuth, {
+    authenticateWebSocketUpgrade: () =>
+      Effect.succeed({
+        sessionId: Contracts.AuthSessionId.make("stream-bench"),
+        subject: "stream-bench",
+        method: "bearer-access-token" as const,
+        scopes: [
+          Contracts.AuthOrchestrationReadScope,
+          Contracts.AuthOrchestrationOperateScope,
+          Contracts.AuthPreviewOperateScope,
+        ],
+      }),
+  }),
+);
 
 const httpServer = NodeHttp.createServer();
 httpServer.on("upgrade", (request: NodeHttp.IncomingMessage, socket: NodeNet.Socket) => {
@@ -336,6 +343,7 @@ const preview = async () => {
     ),
     Layer.provideMerge(ServerConfig.layerTest(checkout, { prefix: "supaterm-stream-bench-" })),
     Layer.provideMerge(FetchHttpClient.layer),
+    Layer.provideMerge(NodeCrypto.layer),
     Layer.provideMerge(NodeServices.layer),
   );
   const app = HttpRouter.serve(Layer.mergeAll(ServerBrowserStream.routeLayer, echo), {
