@@ -133,7 +133,7 @@ const fromLinkError = (error: PeerLinkError) =>
       });
 
 /** A peer whose links are off, by policy or an older one's Labs beta. Not final: a task there resumes once they are on. */
-const linkedEnvironmentsOffThere = new OrchestratorMcpFailure({
+export const linkedEnvironmentsOffThere = new OrchestratorMcpFailure({
   code: "orchestration_error",
   message:
     "The linked environment has linked environments turned off, by its organization's policy or, on an older version, in its Settings → Labs.",

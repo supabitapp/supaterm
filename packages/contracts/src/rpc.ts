@@ -1174,6 +1174,8 @@ const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
     threadId: ThreadId,
     turnItemId: Schema.optional(TurnItemId),
     handoffId: Schema.optional(TrimmedNonEmptyString),
+    /** Releases the departing move `handoffId`, which may have landed there. */
+    release: Schema.optional(Schema.Literal(true)),
   }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),

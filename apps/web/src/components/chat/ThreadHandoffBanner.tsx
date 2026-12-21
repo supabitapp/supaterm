@@ -14,6 +14,7 @@ import { msg, useGT, mSource } from "gt-react";
 import { ArrowUpRightIcon, MonitorIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useState } from "react";
 
+import { requestConfirmDialog } from "~/confirmDialog";
 import { type MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
@@ -52,6 +53,7 @@ export function useThreadHandoffBannerItem(
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
   const [adopting, setAdopting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [releasing, setReleasing] = useState(false);
   const dismissed = useAtomValue(dismissedThreadHandoffsAtom);
   const canMove = useAtomValue(canMoveThreadsAtom(shell?.environmentId ?? null));
   const canAdopt = useAtomValue(
@@ -139,8 +141,49 @@ export function useThreadHandoffBannerItem(
           </Button>
         ),
       };
-    case "departing":
-      return { id, variant: "info", icon, title: gt`Moving to ${{ machine }}…` };
+    case "departing": {
+      if (handoff.lastError === undefined)
+        return { id, variant: "info", icon, title: gt`Moving to ${{ machine }}…` };
+      const release = async () => {
+        const question = `${gt`Release this thread?`}\n${gt`It may also be running on ${{ machine }}. If it is, both copies will continue separately.`}`;
+        const confirmed =
+          (await requestConfirmDialog(question, { variant: "destructive" })) ??
+          window.confirm(question);
+        if (!confirmed) return;
+        setReleasing(true);
+        const result = await cancel({
+          environmentId: shell.environmentId,
+          input: { threadId: shell.id, handoffId: handoff.handoffId, release: true },
+        });
+        setReleasing(false);
+        if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not release the thread`,
+            ...(error instanceof Error ? { description: error.message } : {}),
+          }),
+        );
+      };
+      return {
+        id,
+        variant: "warning",
+        icon: <TriangleAlertIcon />,
+        title: gt`Could not confirm the move to ${{ machine }}`,
+        description: handoff.lastError,
+        actions: (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={releasing || !canMove}
+            onClick={() => void release()}
+          >
+            {gt`Release anyway`}
+          </Button>
+        ),
+      };
+    }
     case "departed": {
       return {
         id,

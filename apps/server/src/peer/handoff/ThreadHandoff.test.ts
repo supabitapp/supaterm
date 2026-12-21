@@ -1370,6 +1370,140 @@ it.live("a refused retry of a move whose import reply was lost releases the sour
   ).pipe(Effect.provide(layerTestHost)),
 );
 
+const confirmingMove = (projectId: string, lastError?: string) =>
+  ({
+    type: "thread.handoff.update",
+    commandId: CommandId.make("command:handoff:confirming"),
+    threadId,
+    expected: null,
+    handoff: {
+      state: "departing",
+      handoffId: "confirming-move",
+      environmentId: box.environmentId,
+      label: "Box",
+      projectId: ProjectId.make(projectId),
+      confirmingImport: true,
+      ...(lastError === undefined ? {} : { lastError }),
+    },
+  }) as const;
+
+const releaseMove = {
+  threadId,
+  handoffId: "confirming-move",
+  release: true,
+} as const;
+
+const sendAfterRelease = {
+  type: "message.dispatch",
+  createdBy: "user",
+  creationSource: "web",
+  commandId: CommandId.make("command:send:after-release"),
+  threadId,
+  messageId: MessageId.make("message:after-release"),
+  text: "Continue here.",
+  attachments: [],
+  dispatchMode: { type: "start_immediately" },
+} as const;
+
+it.live.each(["revoked link", "missing project"] as const)(
+  "a move whose import may have landed stays locked on a %s until the user releases it",
+  (refusal) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopRepo, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopRepo);
+        yield* a.orchestrator.dispatch(
+          confirmingMove(refusal === "missing project" ? "project:deleted" : "project:box"),
+        );
+        const handoff = a.orchestrator
+          .getThreadProjection(threadId)
+          .pipe(Effect.map(({ thread }) => thread.handoff));
+
+        // Nothing has refused the move yet, so it may still finish.
+        yield* Effect.flip(a.handoff.cancel(releaseMove));
+        expect(yield* handoff).toMatchObject({ state: "departing" });
+
+        if (refusal === "revoked link")
+          yield* b.auth.revokeSession((yield* b.linkedSessions)[0]!.sessionId);
+        yield* a.handoff.settle(threadId);
+        expect(yield* handoff).toMatchObject({
+          state: "departing",
+          confirmingImport: true,
+          lastError: expect.any(String),
+        });
+        // What clients that do not know about releasing send for a waiting or failed move.
+        yield* Effect.flip(a.handoff.cancel({ threadId }));
+        yield* Effect.flip(a.handoff.cancel({ threadId, handoffId: "confirming-move" }));
+        yield* Effect.flip(a.handoff.cancel({ ...releaseMove, handoffId: "another-move" }));
+        yield* Effect.flip(a.orchestrator.dispatch(sendAfterRelease));
+
+        yield* a.handoff.cancel(releaseMove);
+        yield* a.handoff.settle(threadId);
+        expect(yield* handoff).toMatchObject({
+          state: "failed",
+          lastError: expect.stringContaining("may also be running on Box"),
+        });
+        yield* a.orchestrator.dispatch({
+          ...sendAfterRelease,
+          commandId: CommandId.make("command:send:released"),
+        });
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  "an import that lands while the user releases its move does not lock the thread again",
+  () =>
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const landed = Promise.withResolvers<void>();
+      const reply = Promise.withResolvers<void>();
+      const fetch: typeof nativeFetch = async (input, init) => {
+        const body = init?.body;
+        const text =
+          body instanceof Uint8Array ? new TextDecoder().decode(body) : String(body ?? "");
+        if (!text.includes('"name":"supaterm_thread_import"')) return nativeFetch(input, init);
+        const response = await nativeFetch(input, { ...init, signal: null });
+        landed.resolve();
+        await reply.promise;
+        return response;
+      };
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const { root, laptopRepo, boxRepo } = yield* makeRepos;
+          const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+          const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+          const a = yield* makeLaptop(laptopRepo, turns);
+          yield* linkTo(a.links, b, "full-access");
+          yield* seedThread(a, laptopRepo);
+          yield* a.orchestrator.dispatch(confirmingMove("project:box", "Box did not answer."));
+
+          const retry = yield* a.handoff.settle(threadId).pipe(Effect.forkScoped);
+          yield* Effect.promise(() => landed.promise);
+          yield* a.handoff.cancel(releaseMove);
+          reply.resolve();
+          yield* Fiber.join(retry);
+          yield* a.handoff.settle(threadId);
+
+          expect((yield* b.orchestrator.getShellSnapshot()).threads).toHaveLength(1);
+          expect(
+            (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff,
+          ).toMatchObject({
+            state: "failed",
+            handoffId: "confirming-move",
+          });
+          yield* a.orchestrator.dispatch(sendAfterRelease);
+        }),
+      ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+    }).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live("a move a restart left on an archived thread settles once it is unarchived", () =>
   Effect.scoped(
     Effect.gen(function* () {

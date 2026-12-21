@@ -78,6 +78,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   const { presentationById } = useEnvironments();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const [cancelling, setCancelling] = useState(false);
+  const [releasing, setReleasing] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const handoff = thread.handoff;
   const moved = handoff?.state === "departed" ? handoff : null;
@@ -119,6 +120,23 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     return null;
   }
   const machine = handoff.label;
+  const blockedMove =
+    handoff.state === "departing" && handoff.lastError !== undefined ? handoff : null;
+
+  const release = async (handoffId: string) => {
+    setReleasing(true);
+    const result = await cancel({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, handoffId, release: true },
+    });
+    setReleasing(false);
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    const failure = squashAtomCommandFailure(result);
+    Dialog.alert(
+      gt`Could not release the thread`,
+      failure instanceof Error ? failure.message : gt`Try again.`,
+    );
+  };
 
   const keepHere = async () => {
     setCancelling(true);
@@ -157,7 +175,9 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     handoff.state === "pending"
       ? gt`Moving to ${{ machine }} when this turn ends`
       : handoff.state === "departing"
-        ? gt`Moving to ${{ machine }}…`
+        ? blockedMove === null
+          ? gt`Moving to ${{ machine }}…`
+          : gt`Could not confirm the move to ${{ machine }}`
         : handoff.state === "departed"
           ? connection.state.phase === "connecting"
             ? gt`Connecting to ${{ machine }}…`
@@ -168,9 +188,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
       ? gt`Sending a message keeps it here instead.`
       : handoff.state === "departed"
         ? gt`This copy is read-only.`
-        : handoff.state === "failed"
-          ? handoff.lastError
-          : null;
+        : (handoff.lastError ?? null);
 
   return (
     <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
@@ -190,6 +208,22 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           loading={cancelling}
           disabled={!canMove}
           onPress={() => void keepHere()}
+        />
+      ) : blockedMove !== null ? (
+        <Button
+          label={gt`Release anyway`}
+          size="compact"
+          loading={releasing}
+          disabled={!canMove}
+          onPress={() =>
+            Dialog.confirm({
+              title: gt`Release this thread?`,
+              message: gt`It may also be running on ${{ machine }}. If it is, both copies will continue separately.`,
+              confirmText: gt`Release anyway`,
+              destructive: true,
+              onConfirm: () => void release(blockedMove.handoffId),
+            })
+          }
         />
       ) : handoff.state === "departed" ? (
         <Button

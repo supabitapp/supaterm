@@ -160,6 +160,7 @@ A Git checkout continues in a new worktree with your unpushed commits, uncommitt
 - Commit and push changes inside submodules first; the destination checks them out from their remotes. Stage renames or deletions of Git LFS files and push new LFS content first; LFS files arrive as pointers.
 - Let subagents finish or stop them first. Unpushed subagent work travels as `supaterm/moved/…` branches. If the destination has one of those branches checked out at a different commit, switch that checkout to another branch before retrying.
 - Over a link with less than full access, open the moved thread on the destination and choose **Make it a normal thread** to continue.
+- If the connection drops mid-move, the thread stays locked while Supaterm keeps checking whether it arrived. When the link stops working or the destination refuses the check, choose **Release anyway** to continue here. The thread may then also be running on the destination.
 
 ## Manage or revoke access
 
