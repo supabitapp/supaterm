@@ -6,6 +6,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
+  type GuestShareGuest,
   type GuestShareId,
 } from "@supaterm/contracts";
 import { guestItem } from "./guestItems.ts";
@@ -31,22 +32,23 @@ export function guestThreadModel(
   };
 }
 
-/** The share as its guest sees it, or null before the guest has joined. */
+/** The share as `guest` sees it, or null once nobody can open it. */
 export function guestShareView(
   thread: OrchestrationV2AppThread,
+  guest: GuestShareGuest,
   model: GuestThreadModel,
   voice: boolean,
 ): GuestShareView | null {
   const share = thread.guestShare;
-  if (!share || share.guestName === null) return null;
+  if (!share?.permission) return null;
   return {
     shareId: share.id,
     title: thread.title,
-    guestName: share.guestName,
-    expiresAt: share.expiresAt,
-    messages: share.messages,
+    guest,
+    messages: share.messages.filter((message) => message.status !== "dismissed"),
     model,
-    ...(share.access === undefined ? {} : { access: share.access }),
+    permission: share.permission,
+    ...(share.sendUntil === undefined ? {} : { sendUntil: share.sendUntil }),
     ...(voice ? { voice } : {}),
   };
 }
@@ -57,7 +59,7 @@ export const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppT
     case "thread.metadata-updated":
     case "thread.model-selection-updated":
     case "thread.provider-switched":
-    // Raising the mode ends a link that lets its guest send.
+    // Raising the mode stops guests who may send from doing so.
     case "thread.runtime-mode-updated":
       return event.payload;
     default:

@@ -2,10 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
-  GUEST_ROUTE_COPY,
   canShareOverRelay,
   GUEST_ACCESS_COPY,
+  GUEST_ROUTE_COPY,
+  GUEST_SEND_WARNING,
   guestShareLevels,
+  guestsHereLabel,
 } from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
@@ -16,17 +18,16 @@ import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type GuestShareAccess,
+  type ScopedThreadRef,
   type ThreadGuestShare,
   type ThreadId,
 } from "@supaterm/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -37,28 +38,24 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useThreadGuestShare } from "./ThreadGuestShareBar";
+import {
+  useGuestShareAccess,
+  useGuestsHere,
+  useStopSharing,
+  useThreadGuestShare,
+} from "./ThreadGuestShareBar";
 
-const TITLE = msg("Share with guest");
+const TITLE = msg("Share thread");
 const COPY_FEEDBACK_DURATION_MS = 1200;
-const PENDING_MESSAGES_NOTICE = msg(
-  "Send or dismiss pending guest messages in the thread before creating a new link.",
-);
 
-type CreateState =
-  | { readonly status: "idle" }
-  | { readonly status: "creating" }
-  | { readonly status: "created"; readonly url: string; readonly share: ThreadGuestShare }
-  | { readonly status: "failed"; readonly message: string };
+type GuestShareRoute = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
-type GuestShareTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
-
-export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTarget>) {
-  const gt = useGT();
+export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareRoute>) {
   const m = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -67,105 +64,10 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     () => scopeThreadRef(environmentId, threadId),
     [environmentId, threadId],
   );
-  const guestShare = useThreadGuestShare(threadRef);
-  const shareExpired = useDeadlinePassed(
-    guestShare === null ? null : Date.parse(guestShare.expiresAt),
-  );
-  const activeShare = shareExpired ? null : guestShare;
-  const hasPendingMessages =
-    guestShare?.messages.some((message) => message.status === "pending") ?? false;
-  // From the thread list the detail loads only now; until it does, an active link is unknown and a
-  // new link would end it without the warning.
-  const thread = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
-  const threadLoaded = thread !== null;
-  const threadDeleted = useAtomValue(
-    environmentThreadDetails.statusAtom(threadRef),
-    (status) => status === "deleted",
-  );
-  const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
-  const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
-  const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const canGrantSend = useAtomValue(environmentServerConfigsAtom, (configs) =>
-    guestShareLevels(canCreate, mayOperate, configs.get(environmentId)).includes("send"),
-  );
-  const [access, setAccess] = useState<GuestShareAccess>("suggest");
-  const relayAvailable = useAtomValue(environmentServerConfigsAtom, (configs) =>
-    canShareOverRelay(configs.get(environmentId)),
-  );
-  const [guestRoute, setRoute] = useState<"relay" | "tailnet">("tailnet");
-  const viaRelay = relayAvailable && guestRoute === "relay";
-  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
-    reportFailure: false,
-  });
-  const [state, setState] = useState<CreateState>({ status: "idle" });
-  const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
-  const copyFeedbackEnded = useDeadlinePassed(
-    copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
-  );
-  const copied = copiedAtMs !== null && !copyFeedbackEnded;
-  const creating = state.status === "creating";
+  const share = useThreadGuestShare(threadRef);
+  const [busy, setBusy] = useState(false);
   const close = () => navigation.goBack();
-  // The link is shown only once, so any dismiss mid-request (swipe, header, Android back) would lose it.
-  usePreventRemove(creating, () => {});
-
-  const create = async () => {
-    if (hasPendingMessages) {
-      Dialog.alert(gt`Guest messages are waiting`, m(PENDING_MESSAGES_NOTICE));
-      return;
-    }
-    setState({ status: "creating" });
-    const result = await createGuestShare({
-      environmentId,
-      input: {
-        threadId,
-        ...(access === "send" ? { access } : {}),
-        ...(viaRelay ? { viaRelay: true } : {}),
-      },
-    });
-    if (result._tag === "Success") {
-      setState({ status: "created", url: result.value.url, share: result.value.share });
-      return;
-    }
-    if (isAtomCommandInterrupted(result)) {
-      setState({ status: "idle" });
-      return;
-    }
-    const error = squashAtomCommandFailure(result);
-    setState({
-      status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
-    });
-  };
-
-  const copy = async (url: string) => {
-    if (!(await tryCopyTextWithHaptic(url, { target: "guest link" }))) {
-      Dialog.alert(gt`Could not copy`, gt`Try again.`);
-      return;
-    }
-    setCopiedAtMs(Date.now());
-  };
-
-  const share = (url: string) => {
-    // Android ignores `url`; iOS turns a `message` URL into plain text instead of a link preview.
-    Share.share(Platform.OS === "ios" ? { url } : { message: url }).catch((cause: unknown) => {
-      console.error("Failed to share guest link.", cause);
-      Dialog.alert(gt`Could not share the link`, gt`Copy it instead.`);
-    });
-  };
-
-  const createdShareExpired = useDeadlinePassed(
-    state.status === "created" ? Date.parse(state.share.expiresAt) : null,
-  );
-  const createdLink =
-    state.status === "created" &&
-    !createdShareExpired &&
-    !threadDeleted &&
-    (thread === null ||
-      DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
-        Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
-      ? state
-      : null;
+  usePreventRemove(busy, () => {});
 
   const content = (
     <ScrollView
@@ -175,143 +77,13 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       contentContainerClassName="gap-5 px-5 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
-      {createdLink !== null ? (
-        <>
-          <View className="gap-2">
-            <View className="rounded-2xl border border-input-border bg-input px-3.5 py-3">
-              <Text selectable numberOfLines={3} className="text-sm text-foreground">
-                {createdLink.url}
-              </Text>
-            </View>
-            <Text className="px-1 text-xs text-foreground-muted">
-              <T>Send it to one person. It works once and expires in 24 hours.</T>
-            </Text>
-          </View>
-          <View className="flex-row gap-3">
-            <View className="flex-1">
-              <Button
-                size="large"
-                label={copied ? gt`Copied` : gt`Copy`}
-                icon={copied ? "checkmark" : "doc.on.doc"}
-                fullWidth
-                onPress={() => void copy(createdLink.url)}
-              />
-            </View>
-            <View className="flex-1">
-              <Button
-                size="large"
-                label={gt`Share`}
-                icon="square.and.arrow.up"
-                tone="primary"
-                fullWidth
-                onPress={() => share(createdLink.url)}
-              />
-            </View>
-          </View>
-        </>
+      <Text className="text-sm leading-normal text-foreground-secondary">
+        <T>Guests see the thread as you do, including command output and the agent's reasoning.</T>
+      </Text>
+      {share?.permission === undefined || share === null ? (
+        <NewLink threadRef={threadRef} busy={busy} onBusy={setBusy} />
       ) : (
-        <>
-          <View className="flex-row gap-3">
-            <View className="size-10 items-center justify-center rounded-full border border-border bg-card">
-              <SymbolView
-                name="person.badge.plus"
-                size={18}
-                tintColorClassName="accent-foreground"
-              />
-            </View>
-            <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
-              <T>
-                The guest sees the thread as you do, including command output and the agent's
-                reasoning.
-              </T>
-              {canGrantSend ? null : ` ${m(GUEST_ACCESS_COPY.suggest.description)}`}
-            </Text>
-          </View>
-          {relayAvailable ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel={gt`Connection`}>
-              <ListSection>
-                <ListChoiceRow
-                  label={gt`Encrypted Relay`}
-                  description={m(GUEST_ROUTE_COPY.relay)}
-                  selected={viaRelay}
-                  disabled={creating}
-                  onPress={() => setRoute("relay")}
-                />
-                <ListChoiceRow
-                  label={gt`Tailscale HTTPS`}
-                  description={m(GUEST_ROUTE_COPY.tailnet)}
-                  selected={!viaRelay}
-                  disabled={creating}
-                  separated
-                  onPress={() => setRoute("tailnet")}
-                />
-              </ListSection>
-            </View>
-          ) : null}
-          {canGrantSend ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel={gt`What the guest can do`}>
-              <ListSection>
-                {(["suggest", "send"] as const).map((level, index) => (
-                  <ListChoiceRow
-                    key={level}
-                    label={m(GUEST_ACCESS_COPY[level].label)}
-                    description={m(GUEST_ACCESS_COPY[level].description)}
-                    selected={access === level}
-                    separated={index > 0}
-                    disabled={creating}
-                    onPress={() => setAccess(level)}
-                  />
-                ))}
-              </ListSection>
-            </View>
-          ) : null}
-          <View className="gap-1.5">
-            {!threadLoaded ? (
-              <Text className="text-sm text-foreground-muted">
-                {threadDeleted
-                  ? gt`This thread was deleted.`
-                  : threadLoadError !== null
-                    ? threadErrorText(threadLoadError, m)
-                    : gt`Checking for an active link…`}
-              </Text>
-            ) : activeShare !== null ? (
-              <Text className="text-sm text-foreground">
-                {activeShare.guestName !== null
-                  ? gt`${{ name: activeShare.guestName }} is a guest. A new link ends their access.`
-                  : gt`A guest link is active. A new link ends the current one.`}
-              </Text>
-            ) : (
-              <Text className="text-sm text-foreground">
-                <T>The link works once and expires in 24 hours.</T>
-              </Text>
-            )}
-            {hasPendingMessages ? (
-              <Text className="text-sm text-foreground-muted">{m(PENDING_MESSAGES_NOTICE)}</Text>
-            ) : null}
-            {state.status === "failed" ? (
-              <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
-                {state.message}
-              </Text>
-            ) : null}
-          </View>
-          <Button
-            size="large"
-            label={
-              creating
-                ? gt`Creating link…`
-                : state.status === "failed"
-                  ? gt`Try again`
-                  : activeShare !== null
-                    ? gt`Create new link`
-                    : gt`Create link`
-            }
-            tone="primary"
-            fullWidth
-            loading={creating}
-            disabled={!canCreate || !threadLoaded || hasPendingMessages}
-            onPress={() => void create()}
-          />
-        </>
+        <LiveLink key={share.id} threadRef={threadRef} share={share} busy={busy} onBusy={setBusy} />
       )}
     </ScrollView>
   );
@@ -323,7 +95,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
           presentation="native"
           title={m(TITLE)}
           onClose={close}
-          dismissDisabled={creating}
+          dismissDisabled={busy}
         />
         {content}
       </View>
@@ -336,5 +108,298 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       <AppBar sheet title={m(TITLE)} hideBottomBorder onBack={close} />
       <ScreenContent>{content}</ScreenContent>
     </View>
+  );
+}
+
+interface LinkProps {
+  readonly threadRef: ScopedThreadRef;
+  readonly busy: boolean;
+  readonly onBusy: (busy: boolean) => void;
+}
+
+function useGuestShareLevels({ environmentId }: ScopedThreadRef) {
+  const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
+  const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const config = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    configs.get(environmentId),
+  );
+  return guestShareLevels(canCreate, mayOperate, config);
+}
+
+/** Runs one change to the link and keeps why the last one failed. */
+function useLinkChange(onBusy: (busy: boolean) => void) {
+  const gt = useGT();
+  const [error, setError] = useState<string | null>(null);
+  const change = async <Input,>(
+    run: (input: Input) => Promise<Parameters<typeof isAtomCommandInterrupted>[0]>,
+    input: Input,
+  ) => {
+    onBusy(true);
+    setError(null);
+    const result = await run(input);
+    onBusy(false);
+    if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+    const cause = squashAtomCommandFailure(result);
+    setError(cause instanceof Error ? cause.message : gt`Could not change the link.`);
+  };
+  return { error, change };
+}
+
+function NewLink({ threadRef, busy, onBusy }: LinkProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environmentId, threadId } = threadRef;
+  // From the thread list the detail loads only now; until it does, a live link is unknown.
+  const threadLoaded = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) => thread !== null,
+  );
+  const threadDeleted = useAtomValue(
+    environmentThreadDetails.statusAtom(threadRef),
+    (status) => status === "deleted",
+  );
+  const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
+  const levels = useGuestShareLevels(threadRef);
+  const [access, setAccess] = useState<GuestShareAccess>("view");
+  const relayAvailable = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    canShareOverRelay(configs.get(environmentId)),
+  );
+  const [guestRoute, setRoute] = useState<"relay" | "tailnet">("relay");
+  const viaRelay = relayAvailable && guestRoute === "relay";
+  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
+    reportFailure: false,
+  });
+  const { error, change } = useLinkChange(onBusy);
+  return (
+    <>
+      <AccessChoice levels={levels} value={access} disabled={busy} onChange={setAccess} />
+      {relayAvailable ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel={gt`Connection`}>
+          <ListSection>
+            <ListChoiceRow
+              label={gt`Encrypted Relay`}
+              description={m(GUEST_ROUTE_COPY.relay)}
+              selected={viaRelay}
+              disabled={busy}
+              onPress={() => setRoute("relay")}
+            />
+            <ListChoiceRow
+              label={gt`Tailscale HTTPS`}
+              description={m(GUEST_ROUTE_COPY.tailnet)}
+              selected={!viaRelay}
+              disabled={busy}
+              separated
+              onPress={() => setRoute("tailnet")}
+            />
+          </ListSection>
+        </View>
+      ) : null}
+      {threadLoaded ? null : (
+        <Text className="text-sm text-foreground-muted">
+          {threadDeleted
+            ? gt`This thread was deleted.`
+            : threadLoadError !== null
+              ? threadErrorText(threadLoadError, m)
+              : gt`Checking for an active link…`}
+        </Text>
+      )}
+      <LinkError error={error} />
+      <Button
+        size="large"
+        label={busy ? gt`Creating link…` : gt`Create link`}
+        tone="primary"
+        fullWidth
+        loading={busy}
+        disabled={levels.length === 0 || !threadLoaded}
+        onPress={() =>
+          void change(createGuestShare, {
+            environmentId,
+            input: { threadId, access, ...(viaRelay ? { viaRelay: true } : {}) },
+          })
+        }
+      />
+    </>
+  );
+}
+
+function LiveLink({
+  threadRef,
+  share,
+  busy,
+  onBusy,
+}: LinkProps & { readonly share: ThreadGuestShare }) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environmentId, threadId } = threadRef;
+  const target = { threadId, shareId: share.id };
+  const levels = useGuestShareLevels(threadRef);
+  const access = useGuestShareAccess(share) ?? "view";
+  const guests = useGuestsHere(threadRef, share.id);
+  const link = useEnvironmentQuery(
+    levels.length === 0 ? null : serverEnvironment.guestShareLink({ environmentId, input: target }),
+  );
+  const url = link.data?.url;
+  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
+    reportFailure: false,
+  });
+  const setGuestShareAccess = useAtomCommand(serverEnvironment.setGuestShareAccess, {
+    reportFailure: false,
+  });
+  const { stop, stopping } = useStopSharing(threadRef);
+  const { error, change } = useLinkChange(onBusy);
+  const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
+  const copyFeedbackEnded = useDeadlinePassed(
+    copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
+  );
+  const copied = copiedAtMs !== null && !copyFeedbackEnded;
+
+  const copy = async (link: string) => {
+    if (!(await tryCopyTextWithHaptic(link, { target: "guest link" }))) {
+      Dialog.alert(gt`Could not copy`, gt`Try again.`);
+      return;
+    }
+    setCopiedAtMs(Date.now());
+  };
+  const send = (link: string) => {
+    // Android ignores `url`; iOS turns a `message` URL into plain text instead of a link preview.
+    Share.share(Platform.OS === "ios" ? { url: link } : { message: link }).catch(
+      (cause: unknown) => {
+        console.error("Failed to share guest link.", cause);
+        Dialog.alert(gt`Could not share the link`, gt`Copy it instead.`);
+      },
+    );
+  };
+  const reset = () =>
+    Dialog.confirm({
+      title: gt`Reset the link?`,
+      message: gt`The current link stops working and everyone using it has to join again with the new one.`,
+      confirmText: gt`Reset link`,
+      destructive: true,
+      onConfirm: () =>
+        void change(createGuestShare, {
+          environmentId,
+          input: { threadId, access, ...(share.relayUrl === undefined ? {} : { viaRelay: true }) },
+        }),
+    });
+
+  return (
+    <>
+      <View className="flex-row gap-3">
+        <View className="flex-1">
+          <Button
+            size="large"
+            label={copied ? gt`Copied` : gt`Copy link`}
+            icon={copied ? "checkmark" : "doc.on.doc"}
+            fullWidth
+            disabled={url === undefined}
+            onPress={() => {
+              if (url !== undefined) void copy(url);
+            }}
+          />
+        </View>
+        <View className="flex-1">
+          <Button
+            size="large"
+            label={gt`Share`}
+            icon="square.and.arrow.up"
+            tone="primary"
+            fullWidth
+            disabled={url === undefined}
+            onPress={() => {
+              if (url !== undefined) send(url);
+            }}
+          />
+        </View>
+      </View>
+      <AccessChoice
+        levels={levels.includes(access) ? levels : [...levels, access]}
+        value={access}
+        disabled={busy || levels.length === 0}
+        onChange={(next) =>
+          void change(setGuestShareAccess, { environmentId, input: { ...target, access: next } })
+        }
+      />
+      <View className="gap-1">
+        <Text className="text-sm text-foreground">
+          {guests.length === 0 ? gt`No one is here yet` : m(guestsHereLabel(guests.length))}
+        </Text>
+        {guests.length === 0 ? null : (
+          <Text className="text-sm text-foreground-muted">
+            {guests.map((guest) => guest.name).join(", ")}
+          </Text>
+        )}
+      </View>
+      <LinkError error={error ?? link.error} />
+      <View className="flex-row gap-3">
+        <View className="flex-1">
+          <Button
+            label={gt`Reset link`}
+            tone="secondary"
+            fullWidth
+            disabled={busy || levels.length === 0}
+            onPress={reset}
+          />
+        </View>
+        <View className="flex-1">
+          <Button
+            label={gt`Stop sharing`}
+            tone="danger"
+            fullWidth
+            disabled={busy || stopping}
+            onPress={stop}
+          />
+        </View>
+      </View>
+    </>
+  );
+}
+
+function AccessChoice({
+  levels,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly levels: ReadonlyArray<GuestShareAccess>;
+  readonly value: GuestShareAccess;
+  readonly disabled: boolean;
+  readonly onChange: (access: GuestShareAccess) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <View
+      className="gap-2"
+      accessibilityRole="radiogroup"
+      accessibilityLabel={gt`Anyone with the link`}
+    >
+      <Text className="px-1 text-sm font-medium text-foreground">
+        <T>Anyone with the link</T>
+      </Text>
+      <ListSection>
+        {levels.map((level, index) => (
+          <ListChoiceRow
+            key={level}
+            label={m(GUEST_ACCESS_COPY[level].label)}
+            description={m(GUEST_ACCESS_COPY[level].description)}
+            selected={value === level}
+            separated={index > 0}
+            disabled={disabled}
+            onPress={() => onChange(level)}
+          />
+        ))}
+      </ListSection>
+      {value === "send" ? (
+        <Text className="px-1 text-xs text-warning-foreground">{m(GUEST_SEND_WARNING)}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function LinkError({ error }: { readonly error: string | null }) {
+  return error === null ? null : (
+    <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+      {error}
+    </Text>
   );
 }

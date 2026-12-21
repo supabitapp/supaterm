@@ -1,4 +1,4 @@
-import { GuestShareId, ThreadId } from "@supaterm/contracts";
+import { GuestShareGuest, GuestShareId, ThreadId } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -6,14 +6,12 @@ import { base64UrlDecodeUtf8, base64UrlEncode, timingSafeEqualBase64Url } from "
 import * as PayloadSigner from "../auth/PayloadSigner.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 
-export interface GuestIdentity {
-  readonly threadId: ThreadId;
-  readonly shareId: GuestShareId;
-  readonly endpointId?: string;
+/** What a guest's browser presents: who it joined as, and the relay link it came through, if any. */
+export interface GuestSession {
+  readonly token: string;
+  /** The share whose own relay endpoint carried the request. */
+  readonly relayShareId?: GuestShareId;
 }
-
-export type GuestPeer = Required<GuestIdentity>;
-export type GuestSession = string | GuestPeer;
 
 const SIGNING_SECRET_NAME = "guest-share-signing-key";
 const INVITE_SIGNATURE_BYTES = 16;
@@ -22,6 +20,7 @@ const SessionClaims = Schema.Struct({
   kind: Schema.Literal("session"),
   threadId: ThreadId,
   shareId: GuestShareId,
+  guest: GuestShareGuest,
 });
 type SessionClaims = typeof SessionClaims.Type;
 const decodeSessionClaims = Schema.decodeUnknownOption(Schema.fromJsonString(SessionClaims));
@@ -67,11 +66,8 @@ export const makeGuestCredentials = Effect.gen(function* () {
     return threadId === null ? null : { threadId, shareId };
   });
   // Untraced: runs on every guest request, like the Effect.map it replaced.
-  const sessionIdentity = Effect.fnUntraced(function* (
-    session: GuestSession,
-  ): Effect.fn.Return<GuestIdentity | null> {
-    if (typeof session !== "string") return session;
-    const parts = splitToken(session);
+  const verifySession = Effect.fnUntraced(function* (token: string) {
+    const parts = splitToken(token);
     if (parts === null) return null;
     if (!(yield* signer.verify(parts.payload, parts.signature).pipe(Effect.orDie))) {
       return null;
@@ -84,5 +80,5 @@ export const makeGuestCredentials = Effect.gen(function* () {
       Effect.orDie,
       Effect.map((value) => Buffer.from(value, "base64url").toString("hex")),
     );
-  return { signInvite, signSession, sessionIdentity, verifyInvite, keyFor };
+  return { signInvite, signSession, verifySession, verifyInvite, keyFor };
 });

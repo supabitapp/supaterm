@@ -41,6 +41,7 @@ import { oneTimeApprovalOptions } from "../chat/approvalOptions";
 
 export interface GuestStreamState extends ThreadStreamState {
   readonly view: GuestShareView | null;
+  readonly guestsHere: number;
   readonly ended: boolean;
   /**
    * Messages this page saw waiting that have no transcript row yet. Survives reconnects, and a
@@ -52,6 +53,7 @@ export interface GuestStreamState extends ThreadStreamState {
 export const initialGuestStreamState: GuestStreamState = {
   ...initialThreadStreamState,
   view: null,
+  guestsHere: 0,
   ended: false,
   awaitingRowIds: new Set(),
 };
@@ -183,6 +185,8 @@ export function applyGuestStreamEvent(
         awaitingRowIds: withoutPlaced(awaiting, placed),
       };
     }
+    case "presence":
+      return { ...state, guestsHere: event.count };
     case "ended":
       return { ...state, ended: true };
   }
@@ -246,7 +250,7 @@ export function createGuestRequestsProjector() {
 const EMPTY_GUEST_MESSAGES: ReadonlyArray<never> = [];
 
 /**
- * The guest's messages to show after the transcript, oldest first. Pending ones always show. A
+ * Guests' messages to show after the transcript, oldest first. Pending ones always show. A
  * sent one shows only while it awaits a row (see `awaitingRowIds`): a queued send. A dismissed one
  * never shows, so it leaves the page when the owner dismisses it. The transcript is a bounded
  * window, so any other sent message is old history, not something to place at the end.
@@ -272,23 +276,9 @@ export function unplacedGuestMessages(
   return unplaced.toSorted((a, b) => a.submittedAt.localeCompare(b.submittedAt));
 }
 
-/** "23h left" or "5m left", rounded down but never below "1m left" before expiry. */
-export function formatGuestExpiry(
-  expiresAt: string,
-  nowMs: number,
-  resolve: MessageResolver = mSource,
-): string {
-  const remainingMs = Date.parse(expiresAt) - nowMs;
-  if (remainingMs <= 0) return resolve(msg("Expired"));
-  const minutes = Math.max(1, Math.floor(remainingMs / 60_000));
-  return minutes >= 60
-    ? resolve(msg`${{ hours: Math.floor(minutes / 60) }}h left`)
-    : resolve(msg`${{ minutes }}m left`);
-}
-
 /**
- * The share an invite (`<shareId>.<signature>`) opens. Only used to name the share in the page
- * URL and to find this browser's session for it; the server checks the signature.
+ * The share an invite (`<shareId>.<signature>`) opens. Only used to find this browser's session
+ * for it; the server checks the signature.
  */
 export function inviteShareId(credential: string): string | null {
   const [shareId, signature] = credential.split(".");

@@ -49,7 +49,7 @@ import {
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
-import { GuestShareAccess, ThreadGuestShare } from "./guestShare.ts";
+import { GuestShareAccess, GuestShareGuest, ThreadGuestShare } from "./guestShare.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
@@ -4307,23 +4307,24 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     shareId: GuestShareId,
     host: TrimmedNonEmptyString,
-    relayUrl: Schema.optional(TrimmedNonEmptyString),
-    expiresAt: IsoDateTime,
-    access: Schema.optional(GuestShareAccess),
+    relay: Schema.optional(
+      Schema.Struct({ url: TrimmedNonEmptyString, endpointId: TrimmedNonEmptyString }),
+    ),
+    access: GuestShareAccess,
   }),
   Schema.Struct({
-    type: Schema.Literal("thread.guest-share.redeem"),
+    type: Schema.Literal("thread.guest-share.access.set"),
     commandId: CommandId,
     threadId: ThreadId,
     shareId: GuestShareId,
-    guestName: TrimmedNonEmptyString,
-    guestEndpointId: Schema.optional(TrimmedNonEmptyString),
+    access: GuestShareAccess,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-message.submit"),
     commandId: CommandId,
     threadId: ThreadId,
     shareId: GuestShareId,
+    guest: GuestShareGuest,
     guestMessageId: GuestMessageId,
     text: Schema.String,
     attachments: Schema.optional(Schema.Array(ChatAttachment)),

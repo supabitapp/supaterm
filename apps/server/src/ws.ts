@@ -3922,6 +3922,21 @@ export const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(guestShares.create(input)),
             ),
+          [WS_METHODS.guestShareLink]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(guestShares.link(input)),
+              // Whoever reads the link can use it, so it never gives them more than they have.
+              Effect.flatMap(({ url, access }) =>
+                access === "send"
+                  ? authorizeEffect(AuthOrchestrationOperateScope, Effect.succeed({ url }))
+                  : Effect.succeed({ url }),
+              ),
+            ),
+          [WS_METHODS.guestShareSetAccess]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(guestShares.setAccess(input)),
+            ),
+          [WS_METHODS.subscribeGuestSharePresence]: ({ shareId }) => guestShares.presence(shareId),
           [WS_METHODS.secretsAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(secretRequests.answer(input)),

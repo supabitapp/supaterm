@@ -5,7 +5,7 @@ import { Atom } from "effect/reactivity";
 import { environmentPresentations } from "~/state/presentation";
 import { serverEnvironment } from "~/state/server";
 
-/** Whether this environment offers "Share with guest". The server refuses links otherwise. */
+/** Whether this environment offers "Share thread". The server refuses links otherwise. */
 export const canShareWithGuestAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
     canShareWithGuest(

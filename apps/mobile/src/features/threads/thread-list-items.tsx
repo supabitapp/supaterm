@@ -1652,7 +1652,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           ]
         : []),
       ...(canShareWithGuest
-        ? [{ id: "share-guest", title: gt`Share with guest`, image: "person.badge.plus" }]
+        ? [{ id: "share-guest", title: gt`Share thread`, image: "person.badge.plus" }]
         : []),
       { id: "copy-thread", title: gt`Copy thread`, image: "text.bubble" },
       { id: "copy-thread-id", title: gt`Copy thread ID`, image: "doc.on.doc" },

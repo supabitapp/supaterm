@@ -5,7 +5,6 @@ import {
   type ThreadId,
   type ServerSettings,
 } from "@supaterm/contracts";
-import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -23,7 +22,10 @@ import type { GuestShareService } from "./GuestShareService.ts";
 
 import { endsShareFor } from "./guestView.ts";
 
-export type GuestOperations = Omit<GuestShareService["Service"], "create" | "redeem" | "render">;
+export type GuestOperations = Omit<
+  GuestShareService["Service"],
+  "create" | "link" | "setAccess" | "presence" | "render"
+>;
 
 const END_DELIVERY_MS = 1000;
 const unavailable = new GuestShareCreateError({ reason: "relay_unavailable" });
@@ -46,7 +48,6 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
   const start = Effect.fn("GuestRelay.start")(function* (
     threadId: ThreadId,
     shareId: GuestShareId,
-    expiresAt: string,
     savedUrl?: string,
   ) {
     if (Option.isNone(helper)) return yield* unavailable;
@@ -56,14 +57,12 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
     if (!relayUrl || !urls.includes(relayUrl) || active.has(shareId)) return yield* unavailable;
     const ready = yield* Deferred.make<string, GuestShareCreateError>();
     const secretKey = yield* keyFor(shareId);
-    const lifetime = Date.parse(expiresAt) - DateTime.toEpochMillis(yield* DateTime.now);
-    if (lifetime <= 0) return yield* unavailable;
     const fiber = yield* Effect.gen(function* () {
       const process = yield* client.client;
-      const ingress = yield* openIrohListener((socket, endpointId) => {
+      const ingress = yield* openIrohListener((socket) => {
         socket.pause();
         socket.on("error", () => socket.destroy());
-        const job = run(serveGuestStream(service, socket, { threadId, shareId, endpointId }));
+        const job = run(serveGuestStream(service, socket, shareId));
         socket.once("close", () => job.interruptUnsafe());
       });
       const guest = process.openGuest({
@@ -86,7 +85,6 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
       Effect.scoped,
       Effect.catch(() => Deferred.fail(ready, unavailable)),
       Effect.repeat(Schedule.spaced("5 seconds")),
-      Effect.timeoutOption(lifetime + END_DELIVERY_MS),
       Effect.asVoid,
       Effect.ensuring(Effect.sync(() => active.delete(shareId))),
       Effect.forkIn(parent),
@@ -103,20 +101,22 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
         : GUEST_PAGE_ORIGIN;
     return { relayUrl, online, close, page };
   });
-  const open = Effect.fn("GuestRelay.open")(function* (
-    threadId: ThreadId,
-    shareId: GuestShareId,
-    expiresAt: string,
-  ) {
-    const { relayUrl, online, close, page } = yield* start(threadId, shareId, expiresAt);
+  const open = Effect.fn("GuestRelay.open")(function* (threadId: ThreadId, shareId: GuestShareId) {
+    const { relayUrl, online, close, page } = yield* start(threadId, shareId);
     return { relayUrl, endpoint: yield* online, close, page };
   });
   const restore = Effect.fn("GuestRelay.restore")(
     function* (threadId: ThreadId) {
       const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
       const share = thread.guestShare;
-      if (share?.relayUrl && !active.has(share.id) && !thread.archivedAt && !thread.deletedAt) {
-        yield* start(threadId, share.id, share.expiresAt, share.relayUrl);
+      if (
+        share?.relayUrl &&
+        share.permission &&
+        !active.has(share.id) &&
+        !thread.archivedAt &&
+        !thread.deletedAt
+      ) {
+        yield* start(threadId, share.id, share.relayUrl);
       }
     },
     (effect) => Effect.ignore(effect),

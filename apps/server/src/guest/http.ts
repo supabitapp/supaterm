@@ -13,9 +13,9 @@ import {
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_VOICE_MAX_BYTES,
   type GuestTranscription,
-  GUEST_SHARE_TTL_MS,
+  GUEST_SESSION_TTL_MS,
   GuestHoldRequest,
-  GuestRedeemRequest,
+  GuestJoinRequest,
   GuestRespondRequest,
   GuestStopRequest,
   GuestStreamEvent,
@@ -38,6 +38,7 @@ import { htmlRenderFileName } from "@supaterm/shared/htmlRender";
 import { eventStreamResponse } from "../eventStreamResponse.ts";
 import { assetFileResponse, downloadContentDisposition } from "../http.ts";
 import type { GuestUpload } from "./guestAttachments.ts";
+import type { GuestSession } from "./guestCredentials.ts";
 import * as GuestFront from "./guestFront.ts";
 import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
 
@@ -49,7 +50,7 @@ const FILE_HEADERS = {
   "content-security-policy": "default-src 'none'; sandbox",
 };
 
-const decodeRedeem = Schema.decodeUnknownEffect(GuestRedeemRequest);
+const decodeJoin = Schema.decodeUnknownEffect(GuestJoinRequest);
 const decodeSubmit = Schema.decodeUnknownEffect(GuestSubmitRequest);
 // The owner's thread types hold DateTime values; the JSON codec writes them as strings.
 const encodeStreamEvent = Schema.encodeEffect(
@@ -85,8 +86,12 @@ const badRequest = HttpServerResponse.json(
   { status: 400, headers: NO_STORE },
 );
 
-const sessionFor = (request: HttpServerRequest.HttpServerRequest, shareId: string | null) =>
-  shareId === null ? "" : (request.cookies[guestSessionCookieName(shareId)] ?? "");
+const sessionFor = (
+  request: HttpServerRequest.HttpServerRequest,
+  shareId: string | null,
+): GuestSession => ({
+  token: shareId === null ? "" : (request.cookies[guestSessionCookieName(shareId)] ?? ""),
+});
 
 const requestedShareId = (request: HttpServerRequest.HttpServerRequest) =>
   new URLSearchParams(request.url.split("?", 2)[1] ?? "").get(GUEST_SHARE_PARAM);
@@ -118,22 +123,22 @@ const readJsonWithin = Effect.fn("GuestHttp.readJson")(function* (maxBytes: numb
 });
 const readJson = readJsonWithin(JSON_MAX_BODY_BYTES);
 
-const redeemRoute = HttpRouter.add(
+const joinRoute = HttpRouter.add(
   "POST",
-  `${GUEST_ROUTE_PREFIX}/redeem`,
+  `${GUEST_ROUTE_PREFIX}/join`,
   Effect.gen(function* () {
-    const body = yield* readJson.pipe(Effect.flatMap(decodeRedeem), Effect.option);
+    const body = yield* readJson.pipe(Effect.flatMap(decodeJoin), Effect.option);
     if (body._tag === "None") return yield* badRequest;
     const guestShares = yield* GuestShareService;
-    return yield* guestShares.redeem(body.value).pipe(
-      Effect.flatMap(({ token, shareId }) =>
+    return yield* guestShares.join(body.value).pipe(
+      Effect.flatMap(({ session, shareId }) =>
         HttpServerResponse.empty({ status: 204, headers: NO_STORE }).pipe(
-          HttpServerResponse.setCookie(guestSessionCookieName(shareId), token, {
+          HttpServerResponse.setCookie(guestSessionCookieName(shareId), session, {
             httpOnly: true,
             secure: true,
             sameSite: "strict",
             path: GUEST_ROUTE_PREFIX,
-            maxAge: Duration.millis(GUEST_SHARE_TTL_MS),
+            maxAge: Duration.millis(GUEST_SESSION_TTL_MS),
           }),
         ),
       ),
@@ -251,7 +256,7 @@ const actionRoute = <Body extends { readonly shareId: string }>(
   schema: Schema.Codec<Body, unknown>,
   act: (
     guestShares: GuestShareService["Service"],
-    session: string,
+    session: GuestSession,
     body: Body,
   ) => Effect.Effect<void, GuestShareAccessError>,
 ) =>
@@ -457,7 +462,7 @@ const mediaRoute = HttpRouter.add(
 
 /** The routes without the transport guard, for wire tests that have no socket. */
 export const layerRoutes = Layer.mergeAll(
-  redeemRoute,
+  joinRoute,
   sessionRoute,
   submitRoute,
   transcribeRoute,

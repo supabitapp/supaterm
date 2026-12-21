@@ -8,7 +8,7 @@ import { guestAttachmentUrl, guestMediaUrl, inviteShareId } from "./guestStream.
 
 type Wire = typeof GuestRelayRequest.Encoded;
 export type GuestPost =
-  | Extract<Wire, { op: "redeem" | "respond" | "hold" | "stop" }>
+  | Extract<Wire, { op: "join" | "respond" | "hold" | "stop" }>
   | { op: "messages"; body: typeof GuestSubmitRequest.Encoded; files: readonly File[] }
   | { op: "transcribe"; shareId: string; audio: Uint8Array<ArrayBuffer> };
 
@@ -35,39 +35,24 @@ interface GuestSubscription {
   readonly disconnected?: () => void;
 }
 
+/** The link this page was opened with. Everyone who has it can join, so it stays in the address. */
 interface GuestEntry {
-  /** Unspent invite from the URL hash, if this load came from a link. */
-  credential: string | null;
+  readonly credential: string | null;
   readonly shareId: string | null;
 }
 
 let capturedEntry: GuestEntry | null = null;
 
-/**
- * The invite credential travels in the URL hash so it never reaches a server log. It is read
- * once and removed from history, so it lives only in memory. Opening the page never redeems it:
- * only submitting a name does, so a reload before that leaves the link usable.
- */
-function takeGuestEntry(): GuestEntry {
+/** The credential travels in the URL hash, which browsers never send, so no server logs it. */
+function readGuestEntry(): GuestEntry {
   if (capturedEntry === null) {
     // A malformed fragment is an invalid link, not a crash.
     let credential = "";
     try {
       credential = decodeURIComponent(window.location.hash.slice(1)).trim();
     } catch {}
-    const shareId =
-      credential !== ""
-        ? inviteShareId(credential)
-        : new URLSearchParams(window.location.search).get(GUEST_SHARE_PARAM);
-    // The share stays in the URL, so a reload or bookmark finds this browser's session for it.
-    window.history.replaceState(
-      window.history.state,
-      "",
-      shareId === null
-        ? window.location.pathname
-        : `${window.location.pathname}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`,
-    );
-    capturedEntry = { credential: credential === "" ? null : credential, shareId };
+    const shareId = inviteShareId(credential);
+    capturedEntry = { credential: shareId === null ? null : credential, shareId };
   }
   return capturedEntry;
 }
@@ -77,7 +62,7 @@ const route = (op: string, shareId: string) =>
 
 export let guestTransport: GuestTransport = {
   get entry() {
-    return takeGuestEntry();
+    return readGuestEntry();
   },
   directUrls: true,
   request(request, signal) {
@@ -112,8 +97,8 @@ export let guestTransport: GuestTransport = {
         });
       default: {
         const url =
-          request.op === "redeem"
-            ? `${GUEST_ROUTE_PREFIX}/redeem`
+          request.op === "join"
+            ? `${GUEST_ROUTE_PREFIX}/join`
             : route(request.op, request.body.shareId);
         return fetch(url, {
           method: "POST",

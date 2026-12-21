@@ -19,6 +19,7 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
+import { guestsHereLabel } from "@supaterm/client-runtime/state/guest-share";
 import {
   EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET,
   nextEarlierHistoryContinuationBudget,
@@ -37,7 +38,6 @@ import {
 import { getMessages, msg, T, useGT, useLocale, useMessages } from "gt-react";
 
 import { useDeadlinePassed } from "~/hooks/useDeadline";
-import { useNowMinute } from "~/hooks/useNowMinute";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { cn, randomUUID } from "~/lib/utils";
@@ -62,7 +62,6 @@ import { Input } from "../ui/input";
 import {
   applyGuestStreamEvent,
   createGuestRequestsProjector,
-  formatGuestExpiry,
   guestFilesProblem,
   initialGuestStreamState,
   NO_GUEST_REQUESTS,
@@ -129,11 +128,10 @@ type GuestAccess = "checking" | "session" | "name" | "none";
 
 export function GuestPage() {
   const gt = useGT();
-  const [{ credential, shareId }] = useState(() => ({ ...guestTransport.entry }));
-  // A browser that already joined this share goes straight back in, even from the spent link.
-  // Without an invite credential in the hash, skip `/session` and let `/stream` validate directly.
+  const { credential, shareId } = guestTransport.entry;
+  // A browser that already joined goes straight back in as the same guest.
   const [access, setAccess] = useState<GuestAccess>(
-    shareId === null ? "none" : credential === null ? "session" : "checking",
+    shareId === null || credential === null ? "none" : "checking",
   );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- fetches whether this browser already has a guest session and ignores the answer after cleanup
   useEffect(() => {
@@ -154,7 +152,7 @@ export function GuestPage() {
     };
   }, [credential, shareId]);
   // Pasting another guest link into this tab changes only the hash, which does not reload the
-  // page; reload so the new invite is read instead of the one already captured.
+  // page; reload so the new link is read instead of the one already captured.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- hashchange listener reloads the page when another guest link is pasted into this tab
   useEffect(() => {
     const onHashChange = () => {
@@ -169,20 +167,13 @@ export function GuestPage() {
       {access === "checking" ? (
         <Notice title={gt`Connecting...`} />
       ) : access === "name" && credential !== null ? (
-        <NameForm
-          credential={credential}
-          onJoined={() => {
-            // The invite is spent; a remount must open the session, not the name form again.
-            guestTransport.entry.credential = null;
-            setAccess("session");
-          }}
-        />
+        <NameForm credential={credential} onJoined={() => setAccess("session")} />
       ) : access === "session" && shareId !== null ? (
         <GuestSession shareId={shareId} />
       ) : (
         <Notice
           title={gt`This link has ended or is not valid`}
-          detail={gt`Ask the owner for a new link. Each link works in one browser.`}
+          detail={gt`Ask the owner for a new link.`}
         />
       )}
     </div>
@@ -290,9 +281,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   }, [shareId]);
 
   if (stream.ended || (rejected && stream.view !== null)) {
-    return (
-      <Notice title={gt`This link has ended`} detail={gt`The owner stopped sharing this thread.`} />
-    );
+    return <Notice title={gt`This link has ended`} detail={gt`Ask the owner for a new link.`} />;
   }
   const offline = (
     <Notice
@@ -308,6 +297,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
         <div className={disconnected ? "hidden" : "contents"}>
           <GuestThread
             view={stream.view}
+            guestsHere={stream.guestsHere}
             projection={stream.projection}
             awaitingRowIds={stream.awaitingRowIds}
             historyControls={historyControls}
@@ -320,7 +310,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   return (
     <Notice
       title={gt`This link has ended or is not valid`}
-      detail={gt`Ask the owner for a new link. Each link works in one browser.`}
+      detail={gt`Ask the owner for a new link.`}
     />
   );
 }
@@ -350,7 +340,7 @@ function NameForm({
     const trimmed = name.trim();
     if (trimmed === "" || submitting) return;
     setSubmitting(true);
-    const failure = await postGuest({ op: "redeem", body: { credential, name: trimmed } });
+    const failure = await postGuest({ op: "join", body: { credential, name: trimmed } });
     setSubmitting(false);
     if (failure === null) onJoined();
     else setError(failure);
@@ -381,7 +371,7 @@ function NameForm({
         <T context="verb, join a shared thread">Join</T>
       </Button>
       <p className="text-xs text-muted-foreground">
-        <T>The owner sees your name and everything you send.</T>
+        <T>Everyone in the thread sees your name and what you send.</T>
       </p>
     </form>
   );
@@ -399,17 +389,22 @@ const NO_APPROVAL_ANSWERS: ReadonlyMap<RuntimeRequestId, string | null> = new Ma
  */
 function GuestThread({
   view,
+  guestsHere,
   projection,
   awaitingRowIds,
   historyControls,
 }: {
   readonly view: GuestShareView;
+  readonly guestsHere: number;
   readonly projection: OrchestrationV2ThreadProjection;
   readonly awaitingRowIds: GuestStreamState["awaitingRowIds"];
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
 }) {
-  const { shareId, title, expiresAt, messages, model } = view;
-  const access = guestShareAccess(view);
+  const { shareId, title, messages, model } = view;
+  const sendEnded = useDeadlinePassed(
+    view.sendUntil === undefined ? null : Date.parse(view.sendUntil),
+  );
+  const access = guestShareAccess(view, sendEnded ? Number.POSITIVE_INFINITY : 0) ?? "view";
   const m = useMessages();
   const locale = useLocale();
   const [projectRequests] = useState(createGuestRequestsProjector);
@@ -454,7 +449,11 @@ function GuestThread({
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
           {title}
         </h1>
-        <ExpiryLabel expiresAt={expiresAt} />
+        {guestsHere === 0 ? null : (
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums" aria-live="polite">
+            {m(guestsHereLabel(guestsHere))}
+          </span>
+        )}
       </header>
       <HostImageUrlContext value={hostImageUrl}>
         <ReadOnlyThreadTimeline
@@ -474,7 +473,11 @@ function GuestThread({
               <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                 {unplaced.map((message) => (
                   <li key={message.id}>
-                    <UnplacedGuestMessage files={pendingFiles} message={message} />
+                    <UnplacedGuestMessage
+                      files={pendingFiles}
+                      message={message}
+                      own={message.guest?.id === view.guest.id}
+                    />
                   </li>
                 ))}
               </ol>
@@ -508,30 +511,27 @@ function GuestThread({
                   }
                 />
               )}
-              <GuestComposer
-                shareId={shareId}
-                model={model}
-                access={access}
-                voice={view.voice === true}
-                stopRunId={access === "send" ? activeRunId : null}
-                onSent={scrollToEnd}
-              />
+              {access === "view" ? (
+                <p className="py-2 text-center text-xs text-muted-foreground">
+                  <T>You can view this thread. The owner has messages from guests turned off.</T>
+                </p>
+              ) : null}
+              {/* Kept mounted, so a draft survives the owner turning messages off and on. */}
+              <div hidden={access === "view"}>
+                <GuestComposer
+                  shareId={shareId}
+                  model={model}
+                  access={access}
+                  voice={view.voice === true}
+                  stopRunId={access === "send" ? activeRunId : null}
+                  onSent={scrollToEnd}
+                />
+              </div>
             </div>
           )}
         </ReadOnlyThreadTimeline>
       </HostImageUrlContext>
     </OwnerMessageAuthorContext>
-  );
-}
-
-function ExpiryLabel({ expiresAt }: { readonly expiresAt: string }) {
-  const expired = useDeadlinePassed(Date.parse(expiresAt));
-  const nowMinute = useNowMinute();
-  const m = useMessages();
-  return (
-    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-      {expired ? m(msg("Expired")) : formatGuestExpiry(expiresAt, Date.parse(`${nowMinute}Z`), m)}
-    </span>
   );
 }
 
@@ -548,15 +548,23 @@ const openExpandedImage = (preview: ExpandedImagePreview) => {
 function UnplacedGuestMessage({
   files,
   message,
+  own,
 }: {
   readonly files: ReturnType<typeof useGuestFiles>["pendingFiles"];
   readonly message: ReturnType<typeof unplacedGuestMessages>[number];
+  readonly own: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
   return (
     <div className="flex flex-col items-end gap-1">
-      <GuestMessageName name={gt({ context: "the guest's own messages" })`You`} />
+      <GuestMessageName
+        name={
+          own
+            ? gt({ context: "the guest's own messages" })`You`
+            : (message.guest?.name ?? gt`Guest`)
+        }
+      />
       <div
         className={cn(
           BUBBLE,

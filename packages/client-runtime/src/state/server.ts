@@ -2168,6 +2168,25 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:guest-share:create",
       tag: WS_METHODS.guestShareCreate,
     }),
+    /** The live link's URL. It hands out access, so it is only ever read where it is shown. */
+    guestShareLink: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:guest-share:link",
+      tag: WS_METHODS.guestShareLink,
+      staleTimeMs: Number.POSITIVE_INFINITY,
+      idleTtlMs: 0,
+    }),
+    setGuestShareAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:guest-share:set-access",
+      tag: WS_METHODS.guestShareSetAccess,
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId]),
+      },
+    }),
+    guestSharePresence: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:guest-share:presence",
+      tag: WS_METHODS.subscribeGuestSharePresence,
+    }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.
     answerSecretRequest: createEnvironmentRpcCommand(runtime, {

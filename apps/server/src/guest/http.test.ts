@@ -223,7 +223,7 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
 
       const { url } = yield* realGuestShares.create({ threadId });
       const credential = url.slice(url.indexOf("#") + 1);
-      const { token, shareId } = yield* realGuestShares.redeem({ credential, name: "Sam" });
+      const { session: token, shareId } = yield* realGuestShares.join({ credential, name: "Sam" });
 
       const seenStreamOptions: Array<
         Parameters<GuestShareService.GuestShareService["Service"]["stream"]>[1]
@@ -375,7 +375,7 @@ it.live("answers guests only through the HTTPS front, and writes only from its o
       const session = `${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=none`;
       const join = (origin: string) =>
         client.execute(
-          HttpClientRequest.post(`${GUEST_ROUTE_PREFIX}/redeem`, {
+          HttpClientRequest.post(`${GUEST_ROUTE_PREFIX}/join`, {
             headers: { ...front, origin },
           }).pipe(HttpClientRequest.bodyJsonUnsafe({ credential: "none.none", name: "Sam" })),
         );
@@ -395,7 +395,7 @@ it.live("answers guests only through the HTTPS front, and writes only from its o
       assert.strictEqual(yield* other.text, "");
       assert.isUndefined(other.headers["access-control-allow-origin"]);
 
-      assert.isFalse(isRelayPath(`${GUEST_ROUTE_PREFIX}/redeem`));
+      assert.isFalse(isRelayPath(`${GUEST_ROUTE_PREFIX}/join`));
     }),
   ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );

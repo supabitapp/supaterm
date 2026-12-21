@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { ChatAttachment, PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "./chatAttachment.ts";
 import {
+  GuestId,
   GuestMessageId,
   GuestShareId,
   IsoDateTime,
@@ -13,35 +14,48 @@ import {
 } from "./baseSchemas.ts";
 
 /**
- * A guest share lets one unauthenticated browser watch a thread and propose
- * messages the owner must send or dismiss. The thread projection holds this public state; the
- * credentials are derived from the share id with a server key and never stored.
+ * A guest share is a thread's one link. Anyone who has it can join from a browser without an
+ * account, and everyone who joins gets the link's permission. The thread projection holds this
+ * public state; the credentials are derived from the share id with a server key and never stored.
  */
-export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** How long "Can send" lasts before the link falls back to "Can suggest". */
+export const GUEST_SEND_TTL_MS = 24 * 60 * 60 * 1000;
+/** How long a browser remembers who it joined a link as. The link itself does not expire. */
+export const GUEST_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Apps from before links stayed on need an expiry. This is as long as their timers can run.
+export const LEGACY_GUEST_SHARE_TTL_MS = 24 * GUEST_SEND_TTL_MS;
 /** The owner's limit, less room for the line that names the guest to the agent. */
 export const GUEST_MESSAGE_MAX_LENGTH = PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 200;
 /** How much of a sent or dismissed message's text the share keeps; the timeline holds a sent one. */
 export const GUEST_RESOLVED_TEXT_LENGTH = 2_000;
 export const GUEST_NAME_MAX_LENGTH = 40;
+/** Messages one guest, and all of a link's guests together, can have waiting for the owner. */
 export const GUEST_PENDING_MESSAGE_LIMIT = 3;
-/** Resolved messages kept so the guest can see what happened to what they sent. */
+export const GUEST_LINK_PENDING_MESSAGE_LIMIT = 30;
+/** Resolved messages kept so guests can see what happened to what they sent. */
 export const GUEST_RESOLVED_MESSAGE_LIMIT = 20;
 /** Files a guest can attach to one message, and their total size. */
 export const GUEST_MESSAGE_MAX_ATTACHMENTS = 4;
 export const GUEST_MESSAGE_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-/** Total size of the files in a share's waiting messages, so a guest cannot fill the disk. */
-export const GUEST_PENDING_ATTACHMENT_BYTES_LIMIT = 20 * 1024 * 1024;
-/** Messages a guest sent without the owner that have not started yet. */
+/** Total size of the files in a share's waiting messages, so guests cannot fill the disk. */
+export const GUEST_PENDING_ATTACHMENT_BYTES_LIMIT = 100 * 1024 * 1024;
+/** Messages one guest, and all of a link's guests together, sent that have not started yet. */
 export const GUEST_QUEUED_DIRECT_MESSAGE_LIMIT = 3;
-/** Total size of the files a guest can send without the owner over one link. */
-export const GUEST_DIRECT_ATTACHMENT_BYTES_LIMIT = 100 * 1024 * 1024;
+export const GUEST_LINK_QUEUED_DIRECT_MESSAGE_LIMIT = 10;
+/** Total size of the files guests can send without the owner each time "Can send" is turned on. */
+export const GUEST_DIRECT_ATTACHMENT_BYTES_LIMIT = 500 * 1024 * 1024;
 
 /**
- * What a link lets its guest do. `suggest`: propose messages the owner sends or dismisses.
- * `send`: messages run at once, and the guest may stop the run and answer one-time requests.
+ * What a link lets its guests do. `view`: watch. `suggest`: propose messages the owner sends or
+ * dismisses. `send`: messages run at once, and guests may stop the run and answer one-time
+ * requests.
  */
-export const GuestShareAccess = Schema.Literals(["suggest", "send"]);
+export const GuestShareAccess = Schema.Literals(["view", "suggest", "send"]);
 export type GuestShareAccess = typeof GuestShareAccess.Type;
+
+export const GuestShareGuest = Schema.Struct({ id: GuestId, name: TrimmedNonEmptyString });
+export type GuestShareGuest = typeof GuestShareGuest.Type;
 
 export const ThreadGuestMessageStatus = Schema.Literals(["pending", "sent", "dismissed"]);
 export type ThreadGuestMessageStatus = typeof ThreadGuestMessageStatus.Type;
@@ -51,6 +65,8 @@ export const ThreadGuestMessage = Schema.Struct({
   text: Schema.String,
   status: ThreadGuestMessageStatus,
   submittedAt: IsoDateTime,
+  /** Who wrote it. Absent on messages from one-time links, which had one guest. */
+  guest: Schema.optional(GuestShareGuest),
   /** The thread's attachments, deleted if the message is dismissed. Absent on older messages. */
   attachments: Schema.optional(Schema.Array(ChatAttachment)),
 });
@@ -61,22 +77,32 @@ export const ThreadGuestShare = Schema.Struct({
   /** The guest address (`host[:port]`) the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
   relayUrl: Schema.optional(TrimmedNonEmptyString),
-  guestEndpointId: Schema.optional(TrimmedNonEmptyString),
+  /** The host's own endpoint for this link on that relay. */
+  relayEndpointId: Schema.optional(TrimmedNonEmptyString),
   createdAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  /** Set once, when the guest redeems the link. */
-  guestName: Schema.NullOr(TrimmedNonEmptyString),
+  /** Absent on a one-time link from before links stayed on. Such a link no longer opens. */
+  permission: Schema.optional(GuestShareAccess),
+  /** Set with `send`: when the link falls back to `suggest`. */
+  sendUntil: Schema.optional(IsoDateTime),
   messages: Schema.Array(ThreadGuestMessage),
-  /** Absent on a link made before access levels, which lets its guest suggest. */
-  access: Schema.optional(GuestShareAccess),
-  /** Bytes of files the guest sent without the owner. Sent messages are trimmed, so it is kept apart. */
+  /** Bytes of files guests sent since `send` was turned on. Sent messages are trimmed, so it is kept apart. */
   directAttachmentBytes: Schema.optional(Schema.Number),
+  /** Only apps from before links stayed on read these two. */
+  expiresAt: IsoDateTime,
+  guestName: Schema.NullOr(TrimmedNonEmptyString),
 });
 export type ThreadGuestShare = typeof ThreadGuestShare.Type;
 
-export const guestShareAccess = (
-  share: Pick<ThreadGuestShare, "access"> | null | undefined,
-): GuestShareAccess => share?.access ?? "suggest";
+/** What the link lets its guests do at `nowMs`, or null when nobody can open it. */
+export function guestShareAccess(
+  share: Pick<ThreadGuestShare, "permission" | "sendUntil"> | null | undefined,
+  nowMs: number,
+): GuestShareAccess | null {
+  if (!share?.permission) return null;
+  return share.permission === "send" && !(nowMs < Date.parse(share.sendUntil ?? ""))
+    ? "suggest"
+    : share.permission;
+}
 
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
@@ -89,6 +115,22 @@ export const GuestShareCreateInput = Schema.Struct({
   access: Schema.optional(GuestShareAccess),
 });
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
+
+/** Names the share as well as the thread, so an answer never applies to a link that replaced it. */
+export const GuestShareTarget = Schema.Struct({ threadId: ThreadId, shareId: GuestShareId });
+export type GuestShareTarget = typeof GuestShareTarget.Type;
+
+export const GuestShareLink = Schema.Struct({ url: TrimmedNonEmptyString });
+
+export const GuestShareSetAccessInput = Schema.Struct({
+  ...GuestShareTarget.fields,
+  access: GuestShareAccess,
+});
+export type GuestShareSetAccessInput = typeof GuestShareSetAccessInput.Type;
+
+/** Who has the shared thread open now, in the order they came. */
+export const GuestSharePresence = Schema.Struct({ guests: Schema.Array(GuestShareGuest) });
+export type GuestSharePresence = typeof GuestSharePresence.Type;
 
 export const GuestShareCreateResult = Schema.Struct({
   url: TrimmedNonEmptyString,
@@ -106,7 +148,7 @@ const GUEST_SHARE_CREATE_MESSAGES = {
   connect_unavailable: "Guest links need Tailscale HTTPS. Turn it on in Settings > Connections.",
   thread_unavailable: "This thread cannot be shared.",
   read_failed: "Failed to read the shared thread.",
-  changed: "The guest link changed while it was being created.",
+  changed: "The guest link changed. Try again.",
 } as const;
 
 export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateError>()(
@@ -133,7 +175,7 @@ export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateEr
 // reads it, so direction overrides cannot make it look like another name.
 const NAME_BREAKING_CHARACTER = /[\p{Cc}\p{Zl}\p{Zp}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 
-export const GuestRedeemRequest = Schema.Struct({
+export const GuestJoinRequest = Schema.Struct({
   credential: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString.check(
     Schema.isMaxLength(GUEST_NAME_MAX_LENGTH),
@@ -142,7 +184,7 @@ export const GuestRedeemRequest = Schema.Struct({
     }),
   ),
 });
-export type GuestRedeemRequest = typeof GuestRedeemRequest.Type;
+export type GuestJoinRequest = typeof GuestJoinRequest.Type;
 
 /**
  * The fields of a guest message. The page posts them as multipart form data, with each file as a
@@ -195,6 +237,9 @@ export const GUEST_ROUTE_PREFIX = "/api/guest";
 /** The guest page and guest routes name the share they mean with this query parameter. */
 export const GUEST_SHARE_PARAM = "share";
 
+/** What joining returns: proof of who this browser joined as. */
+export const GuestJoinResult = Schema.Struct({ session: TrimmedNonEmptyString });
+
 /**
  * One session cookie per share, so a guest keeps every link they joined on a host, and a page
  * for one share never acts with another share's session.
@@ -231,7 +276,7 @@ const GuestRelayFile = Schema.Struct({
 });
 
 export const GuestRelayRequest = Schema.Union([
-  Schema.Struct({ op: Schema.Literal("redeem"), body: GuestRedeemRequest }),
+  Schema.Struct({ op: Schema.Literal("join"), body: GuestJoinRequest }),
   Schema.Struct({ op: Schema.Literals(["session", "stream"]) }),
   Schema.Struct({ op: Schema.Literal("history"), cursor: Schema.NonEmptyString }),
   Schema.Struct({
@@ -253,3 +298,9 @@ export const GuestRelayRequest = Schema.Union([
   Schema.Struct({ op: Schema.Literal("media"), path: Schema.NonEmptyString }),
 ]);
 export type GuestRelayRequest = typeof GuestRelayRequest.Type;
+
+/** The first line a guest's browser sends on each relay stream. Only `join` comes without a session. */
+export const GuestRelayFrame = Schema.Struct({
+  session: Schema.optional(Schema.String.check(Schema.isMaxLength(4096))),
+  request: GuestRelayRequest,
+});

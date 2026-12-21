@@ -256,6 +256,10 @@ import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
+  GuestShareLink,
+  GuestSharePresence,
+  GuestShareSetAccessInput,
+  GuestShareTarget,
 } from "./guestShare.ts";
 import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import {
@@ -743,6 +747,9 @@ export const WS_METHODS = {
   secretsAnswerRequest: "secrets.answerRequest",
   secretsStorePasted: "secrets.storePasted",
   guestShareCreate: "guestShare.create",
+  guestShareLink: "guestShare.link",
+  guestShareSetAccess: "guestShare.setAccess",
+  subscribeGuestSharePresence: "subscribeGuestSharePresence",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -2750,6 +2757,25 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
 });
 
+/** The URL of the link a thread already has. */
+const WsGuestShareLinkRpc = Rpc.make(WS_METHODS.guestShareLink, {
+  payload: GuestShareTarget,
+  success: GuestShareLink,
+  error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
+});
+
+const WsGuestShareSetAccessRpc = Rpc.make(WS_METHODS.guestShareSetAccess, {
+  payload: GuestShareSetAccessInput,
+  error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
+});
+
+const WsSubscribeGuestSharePresenceRpc = Rpc.make(WS_METHODS.subscribeGuestSharePresence, {
+  payload: GuestShareTarget,
+  success: GuestSharePresence,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2810,6 +2836,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
   WsGuestShareCreateRpc,
+  WsGuestShareLinkRpc,
+  WsGuestShareSetAccessRpc,
+  WsSubscribeGuestSharePresenceRpc,
   WsServerProbeRpc,
   WsServerMobilePushRpc,
   WsServerGetConfigRpc,

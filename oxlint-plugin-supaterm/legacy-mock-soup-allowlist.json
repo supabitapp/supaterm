@@ -81,7 +81,6 @@
   "apps/mobile/src/features/threads/NewTaskDraftRouteScreen.test.tsx",
   "apps/mobile/src/features/threads/NewTaskRouteScreen.test.tsx",
   "apps/mobile/src/features/threads/PendingUserInputCard.test.tsx",
-  "apps/mobile/src/features/threads/ThreadGuestShareSheet.test.tsx",
   "apps/mobile/src/features/threads/ThreadMarkdownImage.test.tsx",
   "apps/mobile/src/features/threads/ThreadScreenHost.test.tsx",
   "apps/mobile/src/features/threads/UsageLimitRecoveryCard.test.tsx",

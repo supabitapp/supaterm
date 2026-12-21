@@ -2,7 +2,8 @@ import type * as NodeNet from "node:net";
 import {
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_LENGTH,
-  GuestRelayRequest,
+  GuestRelayFrame,
+  type GuestShareId,
   GuestStreamEvent,
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
@@ -12,10 +13,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import type { GuestPeer } from "./guestCredentials.ts";
+import type { GuestSession } from "./guestCredentials.ts";
 import type { GuestOperations } from "./GuestRelay.ts";
 import { inlineGuestAttachment } from "./guestView.ts";
-const decodeHeader = Schema.decodeUnknownEffect(Schema.fromJsonString(GuestRelayRequest));
+const decodeHeader = Schema.decodeUnknownEffect(Schema.fromJsonString(GuestRelayFrame));
 const encodeEvent = Schema.encodeEffect(Schema.toCodecJson(GuestStreamEvent));
 const encodeDetail = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
 const encodeHistory = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
@@ -67,7 +68,7 @@ function readRequest(socket: NodeNet.Socket) {
 export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
   service: GuestOperations,
   socket: NodeNet.Socket,
-  peer: GuestPeer,
+  relayShareId: GuestShareId,
 ) {
   socket.setTimeout(15000, () => socket.destroy());
   const fs = yield* FileSystem.FileSystem;
@@ -82,20 +83,18 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
   const line = (value: unknown) => write(JSON.stringify(value) + "\n");
   const ok = (data: unknown = null) => line({ ok: true, data });
   const respond = Effect.gen(function* () {
-    const req = yield* header;
-    if (req.op === "redeem") {
-      yield* service.redeemRelay(req.body, peer);
-      return yield* ok();
-    }
+    const { session: token = "", request: req } = yield* header;
+    if (req.op === "join") return yield* ok(yield* service.join(req.body, relayShareId));
+    const session: GuestSession = { token, relayShareId };
     if (req.op === "session" || req.op === "messages" || req.op === "transcribe")
-      yield* service.check(peer);
+      yield* service.check(session);
     socket.setTimeout(0);
     if (req.op === "stream" || req.op === "command-output") socket.resume();
     switch (req.op) {
       case "session":
         return yield* ok();
       case "stream": {
-        const events = yield* service.stream(peer, {
+        const events = yield* service.stream(session, {
           compactTurnItems: true,
           dedupeBodies: true,
           compactIds: true,
@@ -109,26 +108,29 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
         );
       }
       case "command-output": {
-        const frames = yield* service.commandOutput(peer, req.id);
+        const frames = yield* service.commandOutput(session, req.id);
         yield* ok();
         return yield* Stream.runForEach(frames, line);
       }
       case "history":
         return yield* ok(
           yield* encodeHistory(
-            yield* service.history(peer, req.cursor, { compactItemBodies: true, compactIds: true }),
+            yield* service.history(session, req.cursor, {
+              compactItemBodies: true,
+              compactIds: true,
+            }),
           ),
         );
       case "item":
-        return yield* ok(yield* encodeDetail(yield* service.item(peer, req.id)));
+        return yield* ok(yield* encodeDetail(yield* service.item(session, req.id)));
       case "stop":
-        yield* service.stop(peer, req.body);
+        yield* service.stop(session, req.body);
         break;
       case "respond":
-        yield* service.respond(peer, req.body);
+        yield* service.respond(session, req.body);
         break;
       case "hold":
-        yield* service.holdQuestion(peer, req.body);
+        yield* service.holdQuestion(session, req.body);
         break;
       case "messages": {
         if (
@@ -142,13 +144,13 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
             return { path, name: file.name, contentType: file.contentType };
           }),
         );
-        yield* service.submit(peer, req.body, uploads);
+        yield* service.submit(session, req.body, uploads);
         break;
       }
       case "transcribe":
         return yield* ok({
           text: yield* service.transcribe(
-            peer,
+            session,
             yield* read(req.size).pipe(Effect.timeout("60 seconds")),
           ),
         });
@@ -156,8 +158,8 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
       case "media": {
         const file =
           req.op === "media"
-            ? yield* service.media(peer, req.path)
-            : yield* service.attachment(peer, req.id);
+            ? yield* service.media(session, req.path)
+            : yield* service.attachment(session, req.id);
         const mime =
           "attachment" in file
             ? inlineGuestAttachment(file.attachment)

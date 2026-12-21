@@ -39,7 +39,6 @@ import {
   threadMoveMessageId,
   CommandId,
   type GuestMessageId,
-  guestShareAccess,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isDelegatedAppThread,
@@ -220,6 +219,7 @@ import {
   guestShareAfterCancelledSend,
   releasedGuestAttachmentIds,
   withoutGuestAttribution,
+  withoutGuestSend,
   decideGuestShareCommand,
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
@@ -824,7 +824,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.unarchive":
     case "thread.delete":
     case "thread.guest-share.open":
-    case "thread.guest-share.redeem":
+    case "thread.guest-share.access.set":
     case "thread.guest-share.close":
     case "thread.guest-message.submit":
     case "thread.guest-message.dismiss":
@@ -1236,7 +1236,7 @@ function worktreeSetupPending(
   );
 }
 
-// A link can expire while its guest's message waits; nothing else cancels that message.
+// "Can send" can lapse while a guest's message waits; nothing else cancels that message.
 function isEndedGuestSend(
   projection: Pick<OrchestrationV2ThreadProjection, "thread" | "messages">,
   run: OrchestrationV2Run,
@@ -5020,16 +5020,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .getThreadRecords(command.threadId, ["runs"], { runStatuses: ["queued"] })
       .pipe(mapDispatchError(command));
     const queuedRuns = runs.filter((run) => run.status === "queued");
-    if (queuedRuns.length === 0) return queuedRuns;
+    if (queuedRuns.length === 0) return [];
     const messages = yield* projectionStore
       .getMessagesById(
         command.threadId,
         queuedRuns.map((run) => run.userMessageId),
       )
       .pipe(mapDispatchError(command));
-    return queuedRuns.filter((run) => {
-      const attribution = messages.get(run.userMessageId)?.context?.guest;
-      return attribution?.direct === true && attribution.shareId === shareId;
+    return queuedRuns.flatMap((run) => {
+      const guest = messages.get(run.userMessageId)?.context?.guest;
+      return guest?.direct === true && guest.shareId === shareId ? [{ run, guest }] : [];
     });
   });
 
@@ -5040,8 +5040,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       before: OrchestrationV2AppThread["guestShare"],
       after: OrchestrationV2AppThread["guestShare"],
     ) {
-      if (before == null || before.id === after?.id || guestShareAccess(before) !== "send") return;
-      const queued = yield* guestQueuedSends(command, before.id);
+      if (before?.permission !== "send") return;
+      if (before.id === after?.id && after.permission === "send") return;
+      const queued = (yield* guestQueuedSends(command, before.id)).map(({ run }) => run);
       if (queued.length === 0) return;
       const projection = yield* projectionStore
         .getThreadRecords(command.threadId, ["nodes", "attempts"], {
@@ -5110,17 +5111,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     guestMessageId: GuestMessageId,
     thread: OrchestrationV2AppThread,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
-    directFrom: GuestShareId | undefined,
+    directFrom: Effect.Success<typeof GuestDispatch>,
   ) {
     const queuedDirectMessages =
-      directFrom === undefined ? 0 : (yield* guestQueuedSends(command, directFrom)).length;
+      directFrom === undefined
+        ? []
+        : (yield* guestQueuedSends(command, directFrom.shareId)).map(({ guest }) => guest);
     const now = yield* DateTime.now;
     const decided =
       directFrom === undefined
         ? decideGuestMessageSend({ thread, guestMessageId, now })
         : decideGuestDirectSend({
             thread,
-            shareId: directFrom,
+            shareId: directFrom.shareId,
+            guest: directFrom.guest,
             guestMessageId,
             text: command.text,
             attachments: command.attachments,
@@ -5147,7 +5151,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return decided.success;
   });
 
-  // A guest acts only through a live link that lets it; the owner may have ended it since.
+  // A guest acts only through a live link that lets it; the owner may have changed that since.
   const refuseEndedGuestShare = Effect.fn("orchestrationV2.dispatch.refuseEndedGuestShare")(
     function* (command: DispatchCommand, shareId: GuestShareId) {
       const threadId = commandThreadId(command);
@@ -6570,10 +6574,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             runtimeMode: command.runtimeMode,
-            // A link that lets its guest act never gains a higher mode: raising it ends the link.
-            ...(guestShareAccess(thread.guestShare) === "send" &&
-            isRuntimeModeAbove(command.runtimeMode, thread.runtimeMode)
-              ? { guestShare: null }
+            // Guests who may send never gain a higher mode: raising it leaves them suggesting.
+            ...(thread.guestShare && isRuntimeModeAbove(command.runtimeMode, thread.runtimeMode)
+              ? { guestShare: withoutGuestSend(thread.guestShare, now) }
               : {}),
             updatedAt: now,
           };
@@ -19128,7 +19131,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchPullRequestWatchSync(command, events, effects);
         break;
       case "thread.guest-share.open":
-      case "thread.guest-share.redeem":
+      case "thread.guest-share.access.set":
       case "thread.guest-share.close":
       case "thread.guest-message.submit":
       case "thread.guest-message.dismiss":
@@ -19151,7 +19154,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 command.guestMessageId,
                 thread,
                 events,
-                (yield* GuestDispatch)?.shareId,
+                yield* GuestDispatch,
               );
         const dispatched =
           guestSend === undefined

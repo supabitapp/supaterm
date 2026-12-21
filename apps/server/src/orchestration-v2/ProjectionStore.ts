@@ -881,7 +881,7 @@ export interface ProjectionStoreV2Shape {
     providerThreadId: ProviderThreadId,
   ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
   readonly relayGuestThreads: Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
-  /** The thread whose current guest share has this id. Scans thread rows; only redeem uses it. */
+  /** The thread whose current guest share has this id. Scans thread rows; only joining uses it. */
   readonly findGuestShareThreadId: (
     shareId: GuestShareId,
   ) => Effect.Effect<ThreadId | null, ProjectionStoreV2Error>;
@@ -13739,11 +13739,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     }, Effect.mapError(shellSnapshotReadError));
 
     const relayGuestThreads = Effect.fn("ProjectionStore.relayGuestThreads")(function* () {
-      const now = yield* DateTime.now;
       const rows = yield* sql<{ readonly thread_id: string }>`
         SELECT thread_id FROM orchestration_v2_projection_threads
         WHERE json_extract(payload_json, '$.guestShare.relayUrl') IS NOT NULL
-          AND json_extract(payload_json, '$.guestShare.expiresAt') > ${DateTime.formatIso(now)}
+          AND json_extract(payload_json, '$.guestShare.permission') IS NOT NULL
       `;
       return rows.map((row) => ThreadId.make(row.thread_id));
     }, Effect.mapError(shellSnapshotReadError));

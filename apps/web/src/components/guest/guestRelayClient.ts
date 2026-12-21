@@ -1,18 +1,19 @@
-import { isGuestRelayUrl, GUEST_SHARE_TTL_MS, type GuestRelayRequest } from "@supaterm/contracts";
+import {
+  GUEST_SESSION_TTL_MS,
+  GuestJoinResult,
+  type GuestRelayFrame,
+  type GuestRelayRequest,
+  isGuestRelayUrl,
+} from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import init, { connect, type Guest } from "../../../guest-wasm/supaterm_guest.js";
 import { inviteShareId } from "./guestStream.logic";
 import type { GuestTransport } from "./guestTransport";
 
-const prefix = "supaterm:guest:v1:";
-const Identity = Schema.Struct({
-  key: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
-  host: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
-  relay: Schema.String,
-  shareId: Schema.NonEmptyString,
-  expires: Schema.Number,
-});
-const identityFrom = Schema.decodeUnknownOption(Schema.fromJsonString(Identity));
+const PREFIX = "supaterm:guest:v1:";
+const SavedSession = Schema.Struct({ session: Schema.String, expires: Schema.Number });
+const decodeSaved = Schema.decodeUnknownOption(Schema.fromJsonString(SavedSession));
+const decodeJoined = Schema.decodeUnknownSync(GuestJoinResult);
 const replyHeader = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
@@ -30,49 +31,26 @@ const fileHeader = Schema.decodeUnknownSync(
   }),
 );
 const encode = new TextEncoder();
-const keyBytes = (hex: string) =>
-  Uint8Array.from(hex.match(/../g) ?? [], (part) => Number.parseInt(part, 16));
-const randomKey = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
 
-function identity(host: string) {
-  const value = identityFrom(localStorage.getItem(prefix + host));
-  if (value._tag === "Some" && value.value.expires > Date.now() && value.value.host === host)
-    return value.value;
-  localStorage.removeItem(prefix + host);
-  return null;
+function savedSession(shareId: string) {
+  const saved = decodeSaved(localStorage.getItem(PREFIX + shareId));
+  if (saved._tag === "Some" && saved.value.expires > Date.now()) return saved.value.session;
+  localStorage.removeItem(PREFIX + shareId);
+  return undefined;
 }
 
-function takeInvite() {
+function readLink() {
   const params = new URLSearchParams(location.hash.slice(1));
-  const host = params.get("host") ?? history.state?.guestHost;
-  const credential = params.get("invite");
-  history.replaceState(null, "", location.pathname);
-  if (typeof host !== "string" || !/^[a-f0-9]{64}$/.test(host)) return null;
-  for (let index = localStorage.length - 1; index >= 0; index--) {
-    const key = localStorage.key(index);
-    if (key?.startsWith(prefix)) identity(key.slice(prefix.length));
-  }
-  const saved = identity(host);
-  const relay = params.get("relay") ?? saved?.relay;
-  const shareId = credential ? inviteShareId(credential) : saved?.shareId;
-  if (!relay || !shareId || !/^[A-Za-z0-9_-]{22}$/.test(shareId)) return null;
-  if (!isGuestRelayUrl(relay, location.hostname === "127.0.0.1")) return null;
-  if (saved && (saved.relay !== relay || saved.shareId !== shareId)) return null;
-  history.replaceState({ guestHost: host }, "", location.pathname);
-  return {
-    credential,
-    record: saved ?? {
-      key: randomKey(),
-      relay,
-      host,
-      shareId,
-      expires: Date.now() + GUEST_SHARE_TTL_MS,
-    },
-    returning: saved !== null,
-  };
+  const relay = params.get("relay") ?? "";
+  const host = params.get("host") ?? "";
+  const credential = params.get("invite") ?? "";
+  const shareId = inviteShareId(credential);
+  return shareId !== null &&
+    /^[A-Za-z0-9_-]{22}$/.test(shareId) &&
+    /^[a-f0-9]{64}$/.test(host) &&
+    isGuestRelayUrl(relay, location.hostname === "127.0.0.1")
+    ? { relay, host, credential, shareId }
+    : null;
 }
 
 function readReply(stream: Awaited<ReturnType<Guest["request"]>>) {
@@ -111,10 +89,15 @@ function readReply(stream: Awaited<ReturnType<Guest["request"]>>) {
   return { nextLine, readFile };
 }
 
-function makeTransport(invite: NonNullable<ReturnType<typeof takeInvite>>): GuestTransport {
-  const { host, relay, key, shareId } = invite.record;
-  const entry = { shareId, credential: invite.credential };
-  invite.credential = null;
+function makeTransport({
+  relay,
+  host,
+  credential,
+  shareId,
+}: NonNullable<ReturnType<typeof readLink>>): GuestTransport {
+  let session = savedSession(shareId);
+  // Who the guest is comes from the session, so each tab connects under a key of its own.
+  const key = crypto.getRandomValues(new Uint8Array(32));
   let connection: Promise<Guest> | undefined;
   const disconnect = () => {
     const old = connection;
@@ -131,17 +114,16 @@ function makeTransport(invite: NonNullable<ReturnType<typeof takeInvite>>): Gues
     signal?: AbortSignal | null,
     message?: (data: string) => void,
   ) => {
-    if (request.op === "session" && !invite.returning) return new Response(null, { status: 403 });
-    if (request.op === "redeem") {
-      const existing = identity(host);
-      if (existing && existing.key !== key) throw new Error("Guest identity changed");
-      localStorage.setItem(prefix + host, JSON.stringify(invite.record));
-    }
-    const header = encode.encode(JSON.stringify(request) + "\n");
+    if (request.op !== "join" && session === undefined) return new Response(null, { status: 403 });
+    const frame: typeof GuestRelayFrame.Encoded = {
+      request,
+      ...(session === undefined ? {} : { session }),
+    };
+    const header = encode.encode(JSON.stringify(frame) + "\n");
     const bytes = files.length
       ? new Uint8Array(await new Blob([header, ...files]).arrayBuffer())
       : header;
-    const current = (connection ??= connect(relay, host, keyBytes(key)));
+    const current = (connection ??= connect(relay, host, key));
     try {
       const client = await current;
       signal?.throwIfAborted();
@@ -153,11 +135,15 @@ function makeTransport(invite: NonNullable<ReturnType<typeof takeInvite>>): Gues
       try {
         signal?.throwIfAborted();
         const response = replyHeader(await nextLine());
-        if (!response.ok) {
-          if (response.reason === "used") localStorage.removeItem(prefix + host);
-          return Response.json(response, { status: 403 });
+        if (!response.ok) return Response.json(response, { status: 403 });
+        if (request.op === "join") {
+          session = decodeJoined(response.data).session;
+          localStorage.setItem(
+            PREFIX + shareId,
+            JSON.stringify({ session, expires: Date.now() + GUEST_SESSION_TTL_MS }),
+          );
+          return new Response(null, { status: 204 });
         }
-        if (request.op === "redeem" || request.op === "session") entry.credential = null;
         if (message) {
           while (!signal?.aborted) message(await nextLine());
         }
@@ -174,14 +160,14 @@ function makeTransport(invite: NonNullable<ReturnType<typeof takeInvite>>): Gues
       if (
         !signal?.aborted &&
         connection === current &&
-        (request.op === "stream" || request.op === "session" || request.op === "redeem")
+        (request.op === "stream" || request.op === "session" || request.op === "join")
       )
         disconnect();
       throw error;
     }
   };
   return {
-    entry,
+    entry: { credential, shareId },
     directUrls: false,
     request(request, signal) {
       switch (request.op) {
@@ -254,22 +240,9 @@ function makeTransport(invite: NonNullable<ReturnType<typeof takeInvite>>): Gues
   };
 }
 
-export async function openGuestRelay(): Promise<GuestTransport | "occupied" | null> {
-  const invite = takeInvite();
-  if (!invite) return null;
+export async function openGuestRelay(): Promise<GuestTransport | null> {
+  const link = readLink();
+  if (link === null) return null;
   await init();
-  if (navigator.locks) {
-    const acquired = Promise.withResolvers<boolean>();
-    void navigator.locks
-      .request(prefix + invite.record.host, { ifAvailable: true }, (lock) => {
-        acquired.resolve(lock !== null);
-        if (!lock) return;
-        return new Promise<void>((release) =>
-          window.addEventListener("pagehide", () => release(), { once: true }),
-        );
-      })
-      .catch(acquired.reject);
-    if (!(await acquired.promise)) return "occupied";
-  }
-  return makeTransport(invite);
+  return makeTransport(link);
 }

@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { GuestShareId, IsoDateTime, type NodeId, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { GuestShareAccess, ThreadGuestMessage } from "./guestShare.ts";
+import { GuestShareAccess, GuestShareGuest, ThreadGuestMessage } from "./guestShare.ts";
 import {
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2RuntimeRequest,
@@ -26,11 +26,12 @@ export type GuestThreadModel = typeof GuestThreadModel.Type;
 export const GuestShareView = Schema.Struct({
   shareId: GuestShareId,
   title: Schema.String,
-  guestName: TrimmedNonEmptyString,
-  expiresAt: IsoDateTime,
+  /** Who this browser joined as. */
+  guest: GuestShareGuest,
   messages: Schema.Array(ThreadGuestMessage),
   model: GuestThreadModel,
-  access: Schema.optional(GuestShareAccess),
+  permission: GuestShareAccess,
+  sendUntil: Schema.optional(IsoDateTime),
   /** The host can turn the guest's speech into text. */
   voice: Schema.optional(Schema.Literal(true)),
 });
@@ -39,11 +40,12 @@ export type GuestShareView = typeof GuestShareView.Type;
 /**
  * The shared thread as the owner's client gets it: `thread` carries the same stream items the
  * owner's thread subscription sends, starting with a snapshot on every (re)connect. `view` is the
- * share itself, sent first and again when it changes.
+ * share itself, sent first and again when it changes. `presence` counts the guests here now.
  */
 export const GuestStreamEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("view"), view: GuestShareView }),
   Schema.Struct({ type: Schema.Literal("thread"), item: OrchestrationV2ThreadStreamItem }),
+  Schema.Struct({ type: Schema.Literal("presence"), count: Schema.Int }),
   Schema.Struct({ type: Schema.Literal("ended") }),
 ]);
 export type GuestStreamEvent = typeof GuestStreamEvent.Type;

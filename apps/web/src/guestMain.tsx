@@ -28,7 +28,7 @@ async function startGuest() {
   const opening = openGuestRelay().catch(() => null);
   startI18n();
   const [transport] = await Promise.all([opening, whenLocaleReady()]);
-  if (transport && transport !== "occupied") installGuestTransport(transport);
+  if (transport) installGuestTransport(transport);
   const router = createRouter({
     history: createMemoryHistory(),
     routeTree: createRootRoute({
@@ -36,11 +36,7 @@ async function startGuest() {
         <ToastProvider>
           <AnchoredToastProvider>
             <SharedTooltipProvider>
-              {transport === "occupied" ? (
-                <main className="grid min-h-dvh place-content-center p-6 text-center text-sm">
-                  <T>This guest link is already open in another tab.</T>
-                </main>
-              ) : transport ? (
+              {transport ? (
                 <GuestPage />
               ) : (
                 <main className="grid min-h-dvh place-content-center gap-1 p-6 text-center text-sm">
@@ -48,7 +44,9 @@ async function startGuest() {
                     <T>Could not open the guest link</T>
                   </h1>
                   <p className="text-muted-foreground">
-                    <T>Open the original link in a browser with site storage enabled.</T>
+                    <T>
+                      Check that you have the whole link, and that this browser allows site storage.
+                    </T>
                   </p>
                 </main>
               )}

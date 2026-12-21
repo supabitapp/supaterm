@@ -1,4 +1,4 @@
-import type { GuestShareId } from "@supaterm/contracts";
+import type { GuestShareGuest, GuestShareId } from "@supaterm/contracts";
 import * as Context from "effect/Context";
 
 /**
@@ -6,7 +6,6 @@ import * as Context from "effect/Context";
  * command lock. On a `message.dispatch` it marks the text as the guest's own, sent without the
  * owner. No client can set it: only the guest service provides it.
  */
-export const GuestDispatch = Context.Reference<{ readonly shareId: GuestShareId } | undefined>(
-  "supaterm/orchestration-v2/GuestDispatch",
-  { defaultValue: () => undefined },
-);
+export const GuestDispatch = Context.Reference<
+  { readonly shareId: GuestShareId; readonly guest: GuestShareGuest } | undefined
+>("supaterm/orchestration-v2/GuestDispatch", { defaultValue: () => undefined });

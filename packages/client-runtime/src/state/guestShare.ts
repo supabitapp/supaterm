@@ -4,7 +4,7 @@ import {
   type GuestShareAccess,
   type ServerConfig,
 } from "@supaterm/contracts";
-import { msg } from "gt-i18n";
+import { msg, part, plural } from "gt-i18n";
 
 type GuestShareConfig =
   | {
@@ -14,8 +14,8 @@ type GuestShareConfig =
   | undefined;
 
 /**
- * The access levels a user may hand out on an environment, lowest first. Empty hides "Share with
- * guest": the user may not create links there, its Guest links beta is off (Settings > Labs), or
+ * The access levels a user may hand out on an environment, lowest first. Empty hides "Share
+ * thread": the user may not create links there, its Guest links beta is off (Settings > Labs), or
  * its policy disallows remote clients, which a guest is. "Can send" also needs the right to run
  * the thread.
  */
@@ -31,15 +31,19 @@ export function guestShareLevels(
   ) {
     return [];
   }
-  return mayOperate ? ["suggest", "send"] : ["suggest"];
+  return mayOperate ? ["view", "suggest", "send"] : ["view", "suggest"];
 }
 
 export function canShareWithGuest(permitted: boolean, config: GuestShareConfig) {
   return guestShareLevels(permitted, false, config).length > 0;
 }
 
-/** What each access level lets a guest do, as the owner reads it when sharing. */
+/** What each access level lets guests do, as the owner reads it when sharing. */
 export const GUEST_ACCESS_COPY = {
+  view: {
+    label: msg("Can view"),
+    description: msg("They watch the thread but cannot send messages."),
+  },
   suggest: {
     label: msg("Can suggest"),
     description: msg("Each message they send waits for you."),
@@ -52,6 +56,13 @@ export const GUEST_ACCESS_COPY = {
   },
 } as const satisfies Record<GuestShareAccess, unknown>;
 
+export const GUEST_SEND_WARNING = msg(
+  "Anyone who gets this link can run commands on your computer through the agent. After 24 hours it goes back to Can suggest.",
+);
+
+export const guestsHereLabel = (count: number) =>
+  msg`${plural({ count }, { one: part`${{ count }} guest here`, other: part`${{ count }} guests here` })}`;
+
 export function canShareOverRelay(config: ServerConfig | null | undefined) {
   return (
     config?.guestRelay !== undefined &&
@@ -61,8 +72,8 @@ export function canShareOverRelay(config: ServerConfig | null | undefined) {
 }
 
 export const GUEST_ROUTE_COPY = {
-  relay: msg("Anyone with the link can join first. The connection is end-to-end encrypted."),
-  tailnet: msg("Only people on your Tailscale network can join."),
+  relay: msg("Anyone with the link can join. The connection is end-to-end encrypted."),
+  tailnet: msg("Anyone with the link on your Tailscale network can join."),
 };
 
 const PREVIEW_LINES = 12;

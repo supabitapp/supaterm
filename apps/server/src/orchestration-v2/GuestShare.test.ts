@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   MessageId,
@@ -9,7 +10,6 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@supaterm/contracts";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -47,6 +47,7 @@ const layerTest = Layer.mergeAll(
 const threadId = ThreadId.make("thread:guest-share");
 const shareId = GuestShareId.make("share:one");
 const guestMessageId = GuestMessageId.make("guest-message:one");
+const guest = { id: GuestId.make("guest:sam"), name: "Sam" };
 
 const setup = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -69,7 +70,7 @@ const setup = Effect.gen(function* () {
     threadId,
     shareId,
     host: "env.supaterm.test",
-    expiresAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 24 })),
+    access: "suggest",
   });
   return orchestrator;
 });
@@ -88,42 +89,19 @@ const sendGuestMessage = (orchestrator: Orchestrator.OrchestratorV2["Service"], 
     creationSource: "web",
   });
 
-it.effect("redeems a guest link once and sends each guest message once, with its turn", () =>
+it.effect("sends each guest message once, with its turn", () =>
   Effect.gen(function* () {
     const orchestrator = yield* setup;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const redeem = (id: string) =>
-      orchestrator.dispatch({
-        type: "thread.guest-share.redeem",
-        commandId: CommandId.make(id),
-        threadId,
-        shareId,
-        guestName: "Sam",
-      });
-    yield* redeem("redeem-1");
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(redeem("redeem-2"))));
-
     yield* orchestrator.dispatch({
       type: "thread.guest-message.submit",
       commandId: CommandId.make("submit-1"),
       threadId,
       shareId,
+      guest,
       guestMessageId,
       text: "Why not keep the old cache?",
     });
-    assert.equal((yield* projections.getThreadShell(threadId))?.pendingGuestMessageCount, 1);
-
-    const now = yield* DateTime.now;
-    const replacement = orchestrator.dispatch({
-      type: "thread.guest-share.open",
-      commandId: CommandId.make("replace-pending-share"),
-      threadId,
-      shareId: GuestShareId.make("share:replacement"),
-      host: "env.supaterm.test",
-      expiresAt: DateTime.formatIso(DateTime.add(now, { hours: 24 })),
-    });
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(replacement)));
-    assert.equal((yield* projections.getThread(threadId)).guestShare?.id, shareId);
     assert.equal((yield* projections.getThreadShell(threadId))?.pendingGuestMessageCount, 1);
 
     yield* sendGuestMessage(orchestrator, "send-1");
@@ -139,6 +117,7 @@ it.effect("redeems a guest link once and sends each guest message once, with its
     );
     assert.deepEqual(sent?.context?.guest, {
       guestMessageId,
+      guestId: guest.id,
       name: "Sam",
       text: "Why not keep the old cache?",
       shareId,
@@ -152,20 +131,10 @@ it.effect("redeems a guest link once and sends each guest message once, with its
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("rejects guest messages until the link is redeemed and after archive", () =>
+it.effect("ends the link when the thread is archived", () =>
   Effect.gen(function* () {
     const orchestrator = yield* setup;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const submit = orchestrator.dispatch({
-      type: "thread.guest-message.submit",
-      commandId: CommandId.make("submit-early"),
-      threadId,
-      shareId,
-      guestMessageId,
-      text: "Hello",
-    });
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(submit)));
-
     yield* orchestrator.dispatch({
       type: "thread.archive",
       commandId: CommandId.make("archive-guest-share"),
@@ -180,13 +149,6 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
     const orchestrator = yield* setup;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     yield* orchestrator.dispatch({
-      type: "thread.guest-share.redeem",
-      commandId: CommandId.make("redeem"),
-      threadId,
-      shareId,
-      guestName: "Sam",
-    });
-    yield* orchestrator.dispatch({
       type: "thread.mark-done",
       commandId: CommandId.make("settle"),
       threadId,
@@ -197,6 +159,7 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
       commandId: CommandId.make("submit"),
       threadId,
       shareId,
+      guest,
       guestMessageId,
       text: "Why?",
     });

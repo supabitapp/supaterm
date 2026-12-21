@@ -2,6 +2,7 @@ import {
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
+  GuestId,
   GuestShareId,
   GuestStreamEvent,
   MessageId,
@@ -128,15 +129,15 @@ const items: ReadonlyArray<OrchestrationV2TurnItem> = [
 const view: GuestShareView = {
   shareId: GuestShareId.make(SHARE_ID),
   title: "Fix login",
-  guestName: "Sam",
-  expiresAt: "2026-10-24T10:00:00.000Z",
+  guest: { id: GuestId.make("guest:sam"), name: "Sam" },
+  permission: "suggest",
   messages: [],
   model: { driver: ProviderDriverKind.make("codex"), name: "GPT-5.4", shortName: "5.4" },
 };
 
 /** What the agent waits on, and whether the link lets its guest answer. */
 interface Waiting extends Pick<OrchestrationV2ThreadProjection, "nodes" | "runtimeRequests"> {
-  readonly access: NonNullable<GuestShareView["access"]>;
+  readonly access: GuestShareView["permission"];
 }
 
 /** The stream's opening, as the server sends it: the share, then the owner's snapshot. */
@@ -146,7 +147,14 @@ const opening = (
   historyCursor?: string,
   { access, ...waiting }: Waiting = { access: "suggest", nodes: [], runtimeRequests: [] },
 ): ReadonlyArray<GuestStreamEvent> => [
-  { type: "view", view: { ...view, access } },
+  {
+    type: "view",
+    view: {
+      ...view,
+      permission: access,
+      ...(access === "send" ? { sendUntil: "9999-01-01T00:00:00.000Z" } : {}),
+    },
+  },
   {
     type: "thread",
     item: {
@@ -329,7 +337,7 @@ function visit(path: string): Disposable {
 
 describe("GuestPage", () => {
   it("shows the shared thread in the real timeline without opening an environment connection", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     using _session = vi
       .spyOn(window, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
@@ -370,7 +378,7 @@ describe("GuestPage", () => {
   });
 
   it("sends attached files with the message, as form data", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     using fetchSpy = vi
       .spyOn(window, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
@@ -403,7 +411,7 @@ describe("GuestPage", () => {
   });
 
   it("keeps the same text retyped while the send is pending", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     const post = Promise.withResolvers<Response>();
     using fetchSpy = vi
       .spyOn(window, "fetch")
@@ -434,7 +442,7 @@ describe("GuestPage", () => {
   });
 
   it("resends a draft under the same id only when the first send got no answer", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     const refusal = { reason: "queue_full", message: "Wait for your earlier messages to start." };
     const answers = [
       () => Promise.reject(new TypeError("offline")),
@@ -474,7 +482,7 @@ describe("GuestPage", () => {
   });
 
   it("turns a guest's recording into text in their draft", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     const audio = new AudioContext();
     const tone = audio.createOscillator();
     const microphone = audio.createMediaStreamDestination();
@@ -513,7 +521,7 @@ describe("GuestPage", () => {
   });
 
   it("offers a guest who may only suggest no way to stop the agent or answer it", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     using _session = vi
       .spyOn(window, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
@@ -535,7 +543,7 @@ describe("GuestPage", () => {
   });
 
   it("lets a guest who may send stop the run and answer its own approvals, once each", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     using fetchSpy = vi
       .spyOn(window, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
@@ -569,7 +577,7 @@ describe("GuestPage", () => {
   });
 
   it("holds the agent's questions on the first touch and posts the guest's answers", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     using fetchSpy = vi
       .spyOn(window, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
@@ -597,7 +605,7 @@ describe("GuestPage", () => {
   });
 
   it("loads earlier guest turns past notifications until reaching the earlier user message", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _page = visit(`/guest#${SHARE_ID}.signature`);
     const notice: OrchestrationV2TurnItem = {
       ...itemBase("notice-1", 1),
       type: "notification",

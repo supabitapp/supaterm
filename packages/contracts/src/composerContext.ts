@@ -4,6 +4,7 @@ import { AssistantCitation } from "./assistantCitations.ts";
 import {
   EnvironmentId,
   ForwardCompatibleArray,
+  GuestId,
   GuestMessageId,
   GuestShareId,
   NonNegativeInt,
@@ -331,9 +332,10 @@ const COMPOSER_CONTEXT_MAX_SERIALIZED_CHARS = 16_000_000;
  */
 export const GuestMessageAttribution = Schema.Struct({
   guestMessageId: GuestMessageId,
+  guestId: Schema.optional(GuestId),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(GUEST_NAME_MAX_LENGTH)),
   text: Schema.String.check(Schema.isMaxLength(GUEST_MESSAGE_MAX_LENGTH)),
-  /** The link the guest used. Only that link's guest may load the message's files. */
+  /** The link the guest used. Only that link's guests may load the message's files. */
   shareId: Schema.optional(GuestShareId),
   /** The guest sent it without the owner, over a link that allows that. */
   direct: Schema.optional(Schema.Literal(true)),

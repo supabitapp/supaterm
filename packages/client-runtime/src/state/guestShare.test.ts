@@ -31,8 +31,8 @@ describe("canShareWithGuest", () => {
 describe("guestShareLevels", () => {
   it("offers Can send only to a user who may run the thread", () => {
     const enabled = { settings: { guestSharingEnabled: true } };
-    expect(guestShareLevels(true, true, enabled)).toEqual(["suggest", "send"]);
-    expect(guestShareLevels(true, false, enabled)).toEqual(["suggest"]);
+    expect(guestShareLevels(true, true, enabled)).toEqual(["view", "suggest", "send"]);
+    expect(guestShareLevels(true, false, enabled)).toEqual(["view", "suggest"]);
     expect(guestShareLevels(false, true, enabled)).toEqual([]);
   });
 });

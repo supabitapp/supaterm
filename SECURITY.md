@@ -25,19 +25,19 @@ once it has one.
 
 ## Principals
 
-| Principal                                                                           | How it gets in                              | What it may do                                                                                                                                                                                              |
-| ----------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Anyone who reaches the port                                                         | Network                                     | Read the environment descriptor, pair with a valid one-time credential, run OAuth flows. Nothing else.                                                                                                      |
-| Full-scope client (desktop, paired browser or phone, `supaterm auth session issue`) | Pairing, token exchange                     | Everything the server's OS user can do. This is the default grant.                                                                                                                                          |
-| Narrow client                                                                       | Pairing link with explicit scopes           | Only the RPCs and routes its scopes allow. Can never widen its own grant.                                                                                                                                   |
-| MCP client (outside agent, subject `mcp-client`)                                    | OAuth on `/mcp`                             | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                                                                                                              |
-| Linked environment (peer link)                                                      | OAuth client `supaterm-peer-link`           | Work it starts carries its `linkOrigin` and never exceeds the access it was paired with. Only a user of the destination environment can adopt a moved thread and lift its link ceiling.                     |
-| Agent run by Supaterm                                                               | Thread's runtime mode and thread credential | Within its runtime mode, managed policy, and the MCP access declared per tool.                                                                                                                              |
-| Guest link                                                                          | HMAC token for one share, redeemed once     | Read one thread and propose messages. A link created as "Can send" also sends messages, stops that thread's run, and answers one-time requests. Never a session; no RPC, WebSocket, or MCP path accepts it. |
-| Signed asset URL                                                                    | Minted with `filesystem:read`               | One file, by device and inode identity, until it expires.                                                                                                                                                   |
-| Encrypted Relay                                                                     | Host relay connection, relay pairing link   | Forwards end-to-end encrypted bytes between paired clients and the host. It never sees session tokens or traffic in the clear.                                                                              |
-| Managed policy                                                                      | Admin-deployed file, read at startup        | Ceilings and locks the server enforces for every client.                                                                                                                                                    |
-| Preview pages, HTML renders, file previews, agent output                            | Rendered by clients                         | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                                                                                                              |
+| Principal                                                                           | How it gets in                              | What it may do                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anyone who reaches the port                                                         | Network                                     | Read the environment descriptor, pair with a valid one-time credential, run OAuth flows. Nothing else.                                                                                                                           |
+| Full-scope client (desktop, paired browser or phone, `supaterm auth session issue`) | Pairing, token exchange                     | Everything the server's OS user can do. This is the default grant.                                                                                                                                                               |
+| Narrow client                                                                       | Pairing link with explicit scopes           | Only the RPCs and routes its scopes allow. Can never widen its own grant.                                                                                                                                                        |
+| MCP client (outside agent, subject `mcp-client`)                                    | OAuth on `/mcp`                             | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                                                                                                                                   |
+| Linked environment (peer link)                                                      | OAuth client `supaterm-peer-link`           | Work it starts carries its `linkOrigin` and never exceeds the access it was paired with. Only a user of the destination environment can adopt a moved thread and lift its link ceiling.                                          |
+| Agent run by Supaterm                                                               | Thread's runtime mode and thread credential | Within its runtime mode, managed policy, and the MCP access declared per tool.                                                                                                                                                   |
+| Guest link                                                                          | HMAC token for one share                    | Anyone with the link reads one thread. "Can suggest" also proposes messages. "Can send" also sends messages, stops that thread's run, and answers one-time requests. Never a session; no RPC, WebSocket, or MCP path accepts it. |
+| Signed asset URL                                                                    | Minted with `filesystem:read`               | One file, by device and inode identity, until it expires.                                                                                                                                                                        |
+| Encrypted Relay                                                                     | Host relay connection, relay pairing link   | Forwards end-to-end encrypted bytes between paired clients and the host. It never sees session tokens or traffic in the clear.                                                                                                   |
+| Managed policy                                                                      | Admin-deployed file, read at startup        | Ceilings and locks the server enforces for every client.                                                                                                                                                                         |
+| Preview pages, HTML renders, file previews, agent output                            | Rendered by clients                         | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                                                                                                                                   |
 
 ## A real finding crosses one of these
 
@@ -66,13 +66,14 @@ once it has one.
 8. **Filesystem writes escaping workspace path rules.** Reads are separate:
    `filesystem:read` intentionally covers the whole OS account.
 9. **Guest escape.** A guest token reading another thread; acting beyond its
-   link's level (a "Can suggest" guest running anything, or any guest changing
+   link's level (a "Can view" guest proposing anything, a "Can suggest" guest
+   running anything, or any guest changing
    the model or permission mode, giving a request a lasting grant, answering a
    subagent's request, or reaching files, diffs or the terminal); a guest route
    answering a request outside the Tailscale guest front or the share’s authenticated
-   guest endpoint, or a token that still works after its share closed, was
-   replaced or expired, or after the thread's permission mode rose under a
-   "Can send" link.
+   guest endpoint, or a token that still works after its share closed or was
+   reset, or still sends after "Can send" lapsed, was lowered, or the thread's
+   permission mode rose.
 
 ## Intended, not vulnerabilities
 
@@ -103,10 +104,12 @@ once it has one.
   the environment it was rendered in, when it is made where the product says
   none is made, or when the app does for the content what the content could
   not do from where it runs (see 6 and 7).
-- A "Can send" guest link is not a sandbox. Its guest's messages run in the
-  thread's runtime mode with no review, so on a full-access thread the guest
-  can do what the server's OS user can. The owner chose that by creating the
-  link. Managed policy can cap links at "Can suggest" or turn them off.
+- A guest link is open to whoever has it, under any name they type. That
+  someone it was forwarded to can join, or that two guests share a name, is not
+  a finding.
+- A "Can send" guest link is not a sandbox. Its guests' messages run in the
+  thread's runtime mode with no review, so on a full-access thread a guest
+  can do what the server's OS user can. The owner chose that by turning it on. Managed policy can cap links at "Can suggest" or turn them off.
 - A full-access agent can do whatever the user can. Prompt injection that stays
   within the agent's mode is the provider's concern; one that lets it act above
   that mode is in scope (see 3).

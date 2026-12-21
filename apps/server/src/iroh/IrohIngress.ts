@@ -49,7 +49,7 @@ function acceptConnection(input: {
   readonly socket: NodeNet.Socket;
   readonly secret: Buffer;
   readonly paths: ReadonlyMap<number, IrohVia>;
-  readonly deliver: (socket: NodeNet.Socket, endpointId: string) => void;
+  readonly deliver: (socket: NodeNet.Socket) => void;
 }): void {
   const { socket, paths } = input;
   let buffered: Buffer = Buffer.alloc(0);
@@ -82,7 +82,7 @@ function acceptConnection(input: {
         : { transport: "relay" },
       connectionId === undefined ? undefined : () => paths.get(connectionId),
     );
-    input.deliver(socket, preamble.value.endpointId);
+    input.deliver(socket);
   };
   const cleanup = () => {
     cancelTimer();
@@ -93,7 +93,7 @@ function acceptConnection(input: {
   socket.on("error", reject);
 }
 
-export const openIrohListener = (deliver: (socket: NodeNet.Socket, endpointId: string) => void) =>
+export const openIrohListener = (deliver: (socket: NodeNet.Socket) => void) =>
   Effect.acquireRelease(
     Effect.callback<
       {

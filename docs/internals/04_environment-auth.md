@@ -133,25 +133,33 @@ link carries an ordinary pairing credential that the environment redeems itself.
 
 ### Guest links are not sessions
 
-[GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs tokens for one share on
-the thread projection. They are never `SessionStore` rows, so no RPC, WebSocket or MCP route accepts
-one. Nothing secret is stored: an invite and a session token are derived from the share id with a
-server key, so closing, replacing or archiving the share revokes every token for it. Creating a link
-returns a credential, so it needs `access:write` and what the link hands out: `orchestration:read`,
-plus `orchestration:operate` for a link that lets its guest send.
+A thread has one link with one permission, and anyone who has the link can join under a name they
+choose. [GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs tokens for one
+share on the thread projection. They are never `SessionStore` rows, so no RPC, WebSocket or MCP route
+accepts one. Nothing about a guest is stored when they join: the link's credential is derived from the
+share id with a server key, and the session a guest gets back is a signed statement of who they said
+they are. Closing, resetting or archiving the share revokes every token for it, which is also the only
+way to remove one person, since they could join again. Who is here now is the set of open streams.
+
+The share id is stable so the owner can read the link again. Doing so hands out what the link allows,
+so creating it, reading it and changing its permission each need `access:write`, plus
+`orchestration:operate` when the link lets guests send. "Can send" lapses to "Can suggest" by the
+clock, with no event, so ask `guestShareAccess` what a link allows and never read `permission`. A share
+without a `permission` is a one-time link from before links were reusable. It must stay closed, because
+its owner agreed to one guest.
 
 A relay link opens a static viewer at `guest.supaterm.com/v1/`. Each share has its own relay-only
 iroh endpoint derived from the server key and share id. The browser learns the endpoint, relay
-and invite from the fragment. Its WebAssembly client authenticates the endpoint and speaks only
+and credential from the fragment. Its WebAssembly client authenticates the endpoint and speaks only
 `supaterm/guest/1`. The helper forwards these streams to a separate listener that handles only guest
-operations. The authenticated peer id comes from the helper, never the request body. The browser
-persists a fresh identity before redeeming. The first redemption binds its public id under the
-thread lock. Retries from the same peer use the same command id, even after a lost reply.
+operations, and which share's endpoint carried a request comes from that listener. A session for a
+Tailscale link is refused there, so holding one never replaces being on the tailnet. The browser's
+own endpoint key means nothing; the session in each request says who the guest is.
 
 A static host sees page requests and a relay sees connection metadata. Neither needs thread data
 or invite credentials. The delivered JavaScript can see both. Treat control of the viewer deployment
 as access to future guest sessions. Keep the viewer on its own origin without analytics or third-party
-scripts. Its browser identity grants access only while the host still serves that share.
+scripts.
 
 For Tailscale HTTPS, [guestFront](../../apps/server/src/guest/guestFront.ts) answers a guest
 route only for a request from loopback that carries the `Host` the guest dialed and
@@ -162,12 +170,12 @@ is a cookie. The share stores the host it was created for, and
 [GuestAddress](../../apps/server/src/guest/GuestAddress.ts) is the one place that says whether this
 server still serves that host.
 
-A link that lets its guest send does not get a second message path. The guest's message is the
+A link that lets its guests send does not get a second message path. The guest's message is the
 owner's `message.dispatch` command, and the fact that a guest sent it travels beside the command in
 [GuestDispatch](../../apps/server/src/orchestration-v2/GuestDispatch.ts), which no wire schema can
-set. The orchestrator checks the share again under the thread lock, so a link the owner ended a
-moment earlier cannot start a turn. Raising the thread's runtime mode ends such a link instead of
-widening it.
+set. The orchestrator checks the share again under the thread lock, so a link the owner ended or
+lowered a moment earlier cannot start a turn. Raising the thread's runtime mode lowers such a link to
+"Can suggest" instead of widening it.
 
 What a guest may answer is one function,
 [`guestRequestAction`](../../packages/contracts/src/guestStream.ts), used by the server to decide

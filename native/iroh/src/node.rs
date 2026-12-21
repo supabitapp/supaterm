@@ -36,6 +36,7 @@ pub const CLOSE_USED: u32 = 3;
 pub const CLOSE_MISMATCH: u32 = 4;
 
 const MAX_STREAMS: u32 = 256;
+const MAX_STREAMS_PER_GUEST: u32 = 32;
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
@@ -219,9 +220,9 @@ fn direct_addrs(direct: &[String]) -> impl Iterator<Item = TransportAddr> + '_ {
         .map(TransportAddr::Ip)
 }
 
-fn transport() -> QuicTransportConfig {
+fn transport(streams: u32) -> QuicTransportConfig {
     QuicTransportConfig::builder()
-        .max_concurrent_bidi_streams(VarInt::from_u32(MAX_STREAMS))
+        .max_concurrent_bidi_streams(VarInt::from_u32(streams))
         .max_concurrent_uni_streams(VarInt::from_u32(0))
         .keep_alive_interval(KEEP_ALIVE)
         .max_idle_timeout(Some(
@@ -235,7 +236,7 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
         .relay_mode(RelayMode::Custom(
             relays.into_iter().map(relay_config).collect(),
         ))
-        .transport_config(transport());
+        .transport_config(transport(MAX_STREAMS));
     #[cfg(test)]
     let builder = builder.ca_tls_config(iroh::tls::CaTlsConfig::insecure_skip_verify());
     builder
@@ -277,6 +278,7 @@ pub async fn bind_relay_only(relay: RelayUrl) -> Result<Endpoint, NodeError> {
 pub async fn bind_guest(relay: RelayUrl, secret: SecretKey) -> Result<Endpoint, NodeError> {
     builder([relay])
         .clear_ip_transports()
+        .transport_config(transport(MAX_STREAMS_PER_GUEST))
         .secret_key(secret)
         .alpns(vec![GUEST_ALPN.to_vec()])
         .bind()
