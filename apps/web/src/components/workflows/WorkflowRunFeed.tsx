@@ -160,13 +160,20 @@ const CHIP_TONES = [
 ] as const;
 
 /** Which workflow a run is of, at a glance: the same letters and colour wherever it shows. */
-export function WorkflowChip({ name }: { readonly name: string }) {
+export function WorkflowChip({
+  name,
+  size = "inline",
+}: {
+  readonly name: string;
+  readonly size?: "inline" | "row";
+}) {
   const chip = workflowChip(name);
   return (
     <span
       aria-hidden
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-sm text-4xs leading-none font-bold",
+        "grid shrink-0 place-items-center leading-none font-bold",
+        size === "row" ? "size-7 rounded-lg text-2xs" : "size-4 rounded-sm text-4xs",
         CHIP_TONES[chip.tone],
       )}
     >
@@ -545,7 +552,7 @@ export function WorkflowRunFeed({
             </button>
           )}
           <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-xl font-semibold text-pretty wrap-anywhere">
+            <h2 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-pretty wrap-anywhere md:text-2xl">
               <bdi dir={textDirection(run.title)}>{run.title}</bdi>
             </h2>
             <WorkflowStateWord node={node} />
@@ -594,7 +601,7 @@ export function WorkflowRunFeed({
             ) : null}
           </p>
           {references.length === 0 && referencesAfter === undefined ? null : (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 pt-1.5 empty:hidden">
               {references.length === 0 ? null : (
                 <ul aria-label={gt`What the run touched`} className="flex flex-wrap gap-1.5">
                   {references.map((reference) => (
@@ -901,12 +908,18 @@ function TimelineRow({
       )}
       {/* Read left to right: the step, then what came of it. The name keeps its room. */}
       <span className="relative flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="flex max-w-[60%] min-w-0 shrink-0 items-baseline gap-1.5">
+        <span
+          className={cn(
+            "flex min-w-0 items-baseline gap-1.5",
+            (note || aside) && "max-w-[60%] shrink-0",
+          )}
+        >
           {lead === undefined ? null : <span className="self-center">{lead}</span>}
           <span
             className={cn(
-              "min-w-0 truncate text-sm",
-              live || selected || current ? "font-medium text-foreground" : "text-foreground/75",
+              "min-w-0 text-sm font-medium",
+              note || aside ? "truncate" : "line-clamp-2 wrap-anywhere",
+              live || selected || current ? "text-foreground" : "text-foreground/75",
             )}
           >
             {name}
@@ -1512,7 +1525,7 @@ function ResultLines({
   if (lines.length === 0) return null;
   if (lines.every((line) => line.label === null)) {
     return (
-      <div className="mt-3 space-y-1 text-sm">
+      <div className="mt-1 space-y-1 text-sm">
         {lines.map((line) => (
           <p key={line.value} className="break-words whitespace-pre-wrap">
             {line.value}
@@ -1564,10 +1577,10 @@ function WorkflowQuickStepsCard({ row }: { readonly row: WorkflowQuickSteps }) {
   const gt = useGT();
   return (
     <FeedCard label={gt`Quick steps`}>
-      <ul className="space-y-1.5 text-sm">
+      <ul className="divide-y text-sm">
         {row.steps.map((step) => (
-          <li key={step.name} className="break-words">
-            <span className="font-semibold">{step.name}</span>
+          <li key={step.name} className="py-3 wrap-anywhere first:pt-0 last:pb-0">
+            <span className="font-medium">{step.name}</span>
             <ResultLines lines={workflowResultLines(step.result)} />
           </li>
         ))}

@@ -2,6 +2,7 @@ import type {
   WorkflowQuestionChoice,
   WorkflowQuestionView,
 } from "@supaterm/client-runtime/workflows";
+import { ArrowRightIcon } from "@supaterm/icons";
 import { T, Var, useGT } from "gt-react";
 import { useId, type ReactNode, type Ref } from "react";
 
@@ -80,26 +81,26 @@ export function WorkflowAnswerFields({
               aria-pressed={shortcuts ? isSelected : undefined}
               onClick={() => onSubmit(choice)}
               className={cn(
-                "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-center gap-1 rounded-lg border bg-card px-3 py-2.5 text-start transition-[background-color,border-color,scale] active:scale-[0.99] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60",
+                "group/choice flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-start shadow-xs transition-[background-color,border-color,scale] active:scale-[0.99] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60",
                 isSelected
                   ? "border-primary bg-primary/8 ring-1 ring-primary"
                   : "hover:border-foreground/25 hover:bg-accent/50",
               )}
             >
-              <span className="flex w-full items-center gap-2 text-sm font-medium">
-                {shortcuts && index < 9 && <Kbd variant="raised">{index + 1}</Kbd>}
-                <span className="min-w-0 flex-1 wrap-anywhere">{choice.value}</span>
-                {isPending ? <Spinner className="size-3.5" /> : null}
+              {shortcuts && index < 9 && <Kbd variant="raised">{index + 1}</Kbd>}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+                <span className="text-sm font-medium">{choice.value}</span>
+                {choice.description === null ? null : (
+                  <span className="text-xs text-muted-foreground">{choice.description}</span>
+                )}
               </span>
-              {choice.description === null ? null : (
-                <span
-                  className={cn(
-                    "text-xs wrap-anywhere text-muted-foreground",
-                    shortcuts && index < 9 && "ps-7",
-                  )}
-                >
-                  {choice.description}
-                </span>
+              {isPending ? (
+                <Spinner className="size-4" />
+              ) : (
+                <ArrowRightIcon
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground group-hover/choice:text-foreground rtl:rotate-180"
+                />
               )}
             </button>
           );

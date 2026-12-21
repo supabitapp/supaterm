@@ -37,6 +37,8 @@ import {
   ExternalLinkIcon,
   MaximizeIcon,
   PanelsTopLeftIcon,
+  PlusIcon,
+  SearchIcon,
   WorkflowIcon,
 } from "@supaterm/icons";
 import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
@@ -53,7 +55,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Kbd } from "../ui/kbd";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ScrollArea } from "../ui/scroll-area";
@@ -244,6 +246,9 @@ export function WorkflowInbox({
   const gt = useGT();
   const wide = useMediaQuery("md");
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+  const canCreate = useAtomValue(
+    serverEnvironment.saveWorkflowDefinition.permissionAtom(environmentId),
+  );
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
   );
@@ -1070,8 +1075,15 @@ export function WorkflowInbox({
           }
           actions={
             <>
-              <Button size="sm" onClick={onOpenDefinitions}>
-                <T context="workflow definition files">Definitions</T>
+              <Button onClick={onOpenDefinitions}>
+                {canCreate && snapshot.workflows.length === 0 ? (
+                  <>
+                    <PlusIcon aria-hidden />
+                    {gt`New workflow`}
+                  </>
+                ) : (
+                  <T context="workflow definition files">Definitions</T>
+                )}
               </Button>
               <a
                 href={WORKFLOWS_GUIDE_URL}
@@ -1126,18 +1138,19 @@ export function WorkflowInbox({
           aria-label={allRuns ? gt`Workflow runs` : gt`Questions waiting on you`}
           // An attribute, not a class: focus returns to the list once it is no longer hidden.
           hidden={listHidden}
-          className="flex min-h-0 w-full flex-col border-e bg-muted/20 md:w-[32%] md:max-w-[440px] md:min-w-[304px]"
+          className="flex min-h-0 w-full flex-col border-e bg-muted/30 md:w-[30%] md:max-w-96 md:min-w-[304px]"
         >
-          <div className="flex shrink-0 flex-col gap-3 px-3 pt-3 pb-1">
+          <div className="flex shrink-0 flex-col gap-3 px-3 pt-4 pb-1.5">
             <ToggleGroup
               aria-label={gt`How to show workflows`}
+              className="w-full"
               size="sm"
               value={[allRuns ? "all" : "queue"]}
               onValueChange={(next) => {
                 if (next[0] === "queue" || next[0] === "all") onSwitchView(next[0]);
               }}
             >
-              <Toggle value="queue">
+              <Toggle className="flex-1" value="queue">
                 <T context="workflow runs that wait on the user, worked through one by one">
                   Needs you
                 </T>
@@ -1147,12 +1160,15 @@ export function WorkflowInbox({
                   </span>
                 ) : null}
               </Toggle>
-              <Toggle value="all">
+              <Toggle className="flex-1" value="all">
                 <T context="every workflow run">All runs</T>
               </Toggle>
             </ToggleGroup>
-            <div className="relative min-w-0">
-              <Input
+            <InputGroup>
+              <InputGroupAddon>
+                <SearchIcon aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
                 ref={filterInput}
                 size="sm"
                 type="search"
@@ -1169,11 +1185,13 @@ export function WorkflowInbox({
                 }}
               />
               {filter.text === "" ? (
-                <Kbd className="absolute top-1/2 right-1.5 -translate-y-1/2">/</Kbd>
+                <InputGroupAddon align="inline-end">
+                  <Kbd>/</Kbd>
+                </InputGroupAddon>
               ) : null}
-            </div>
+            </InputGroup>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-1.5 pb-1 empty:hidden">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b px-2 pb-2 empty:hidden">
             {allRuns ? (
               workflowNames.length > 1 ? (
                 <Select
@@ -1556,21 +1574,21 @@ function InboxRowItem({
       aria-setsize={count}
       data-inbox-row={row.key}
       className={cn(
-        "mx-1.5 my-0.5 flex min-h-15 cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm",
+        "mx-2 my-0.5 flex min-h-15 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm transition-colors",
         current
-          ? "bg-accent group-focus-visible/list:ring-1 group-focus-visible/list:ring-ring group-focus-visible/list:ring-inset forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+          ? "bg-card shadow-xs ring-1 ring-foreground/10 dark:bg-accent group-focus-visible/list:ring-1 group-focus-visible/list:ring-ring group-focus-visible/list:ring-inset forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
           : "hover:bg-accent/55",
         answered !== null && "text-muted-foreground",
       )}
       onClick={onPick}
     >
-      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
+      <span className="flex size-7 shrink-0 items-center justify-center">
         {answered !== null ? (
           <CheckIcon aria-hidden className="size-4 text-success-foreground" />
         ) : pending !== null ? (
           <Spinner className="size-3.5" />
         ) : row.item === "other" && row.run ? (
-          <WorkflowChip name={row.run.workflow} />
+          <WorkflowChip name={row.run.workflow} size="row" />
         ) : (
           <ItemGlyph item={row.item} />
         )}
@@ -1702,6 +1720,8 @@ function InboxPreview({
   const [reasonFocused, setReasonFocused] = useState(false);
   const { view } = ask;
   const { run } = row;
+  const showRunTitle = run && run.title.trim() !== view.title.trim();
+  const QuestionHeading = showRunTitle ? "h3" : "h2";
   const locked = answered !== null || closedElsewhere || pending !== null || !canAnswer;
   const covered = runDetail !== null || viewer !== null;
   if (locked && reasonFocused) setReasonFocused(false);
@@ -1711,7 +1731,7 @@ function InboxPreview({
           button that opened the run takes focus back when it closes. */}
       <header
         hidden={runOpen}
-        className="flex max-h-[28dvh] shrink-0 items-start gap-2 overflow-y-auto border-b px-4 py-3 md:px-6 md:py-4"
+        className="mx-auto flex max-h-[28dvh] w-full max-w-3xl shrink-0 items-start gap-2 overflow-y-auto px-4 pt-4 pb-1 md:px-8 md:pt-7"
       >
         {narrow ? (
           <Button size="icon-sm" variant="ghost" aria-label={gt`Back to the list`} onClick={onBack}>
@@ -1719,9 +1739,9 @@ function InboxPreview({
           </Button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h2 className="text-base leading-6 font-semibold break-words">
-            {run?.title ?? view.title}
-          </h2>
+          {showRunTitle ? (
+            <h2 className="text-sm leading-5 font-medium wrap-anywhere">{run.title}</h2>
+          ) : null}
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {run ? (
               <>
@@ -1780,7 +1800,7 @@ function InboxPreview({
         <div className="flex shrink-0 items-center gap-1.5">
           <Button
             size="compact"
-            variant="ghost"
+            variant="outline"
             aria-pressed={runOpen}
             onClick={(event) => onOpenRun(event.currentTarget)}
           >
@@ -1794,16 +1814,16 @@ function InboxPreview({
       </header>
       {/* The linked item covers the question rather than replacing it, so the question keeps
           its scroll and nothing around it moves when the item opens or closes. */}
-      <div className={cn("relative flex min-h-0 flex-col", covered && "flex-1")}>
+      <div className={cn("relative flex min-h-0 flex-col", covered && "flex-1 border-b")}>
         <ScrollArea className="min-h-0" inert={covered}>
-          <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-4 md:px-8 md:pt-8">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-warning-foreground">
+          <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-5 md:px-8 md:pt-9">
+            <p className="mb-3 flex w-fit max-w-full items-center gap-1.5 rounded-md bg-warning/10 px-2 py-1 text-xs font-medium wrap-anywhere text-warning-foreground">
               <Clock3Icon aria-hidden className="size-3.5" />
               {ask.kind ? kindLabel : gt`Needs you`}
             </p>
-            <h3 className="text-xl leading-7 font-semibold text-balance wrap-anywhere">
+            <QuestionHeading className="text-xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere md:text-2xl">
               {view.title}
-            </h3>
+            </QuestionHeading>
             {view.body ? (
               <ChatMarkdown
                 text={view.body}
@@ -1817,14 +1837,9 @@ function InboxPreview({
         {runDetail}
         {viewer}
       </div>
-      <div
-        className={cn(
-          "max-h-[48dvh] shrink-0 overflow-auto scrollbar-gutter-both pb-4",
-          covered && "border-t bg-background",
-        )}
-      >
-        <div className="mx-auto w-full max-w-3xl px-4 md:px-8">
-          <div className={cn("py-4", !covered && "border-t")}>
+      <ScrollArea className="h-auto max-h-[48dvh] shrink-0">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-8">
+          <div className={cn("py-5", !covered && "border-t")}>
             {closedElsewhere ? (
               <p className="text-sm text-muted-foreground">
                 <T>
@@ -1867,7 +1882,15 @@ function InboxPreview({
                     </span>
                   ) : armedChoice !== null ? (
                     <>
-                      <span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5",
+                          needsReason && "text-destructive-foreground",
+                        )}
+                      >
+                        {needsReason ? (
+                          <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
+                        ) : null}
                         {needsReason ? (
                           <T>
                             <Var>{armedChoice.value}</Var> needs a reason. Write it, then press
@@ -1900,7 +1923,7 @@ function InboxPreview({
             )}
           </div>
         </div>
-      </div>
+      </ScrollArea>
     </div>
   );
 }
@@ -2115,11 +2138,11 @@ function Evidence({ steps: all }: { readonly steps: ReadonlyArray<WorkflowStep> 
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <ChevronRightIcon aria-hidden className="size-3.5 group-open/evidence:rotate-90" />
         <T>What the run did</T>
-        <span className="tabular-nums">{steps.length}</span>
+        <span className="rounded-md bg-muted px-1.5 tabular-nums">{steps.length}</span>
       </summary>
-      <ul className="mt-2 space-y-3 border-s ps-4">
+      <ul className="mt-2 divide-y rounded-lg border bg-muted/20 px-4">
         {steps.map((step) => (
-          <li key={step.name} className="min-w-0 space-y-1 wrap-anywhere">
+          <li key={step.name} className="min-w-0 space-y-1 py-3 wrap-anywhere">
             <div
               className={cn(
                 "font-medium",

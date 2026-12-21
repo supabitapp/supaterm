@@ -1,4 +1,4 @@
-import { WorkflowIcon } from "@supaterm/icons";
+import { CircleCheckIcon, FileCodeIcon, WorkflowIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
 
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
@@ -16,9 +16,21 @@ export function WorkflowsEmpty({
     <div className="flex min-h-0 flex-1 items-center justify-center scrollbar-gutter-both overflow-auto p-3">
       <Empty>
         <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <WorkflowIcon />
-          </EmptyMedia>
+          {actions ? (
+            <div aria-hidden className="mb-5 flex items-center text-muted-foreground">
+              <FileCodeIcon className="size-5" />
+              <span className="mx-2 w-6 border-t border-dashed border-current/40" />
+              <span className="grid size-11 place-items-center rounded-xl border bg-card text-foreground shadow-xs">
+                <WorkflowIcon className="size-6" />
+              </span>
+              <span className="mx-2 w-6 border-t border-dashed border-current/40" />
+              <CircleCheckIcon className="size-5 text-success-foreground" />
+            </div>
+          ) : (
+            <EmptyMedia variant="icon">
+              <WorkflowIcon />
+            </EmptyMedia>
+          )}
           <EmptyTitle>{title}</EmptyTitle>
           <EmptyDescription>{description}</EmptyDescription>
         </EmptyHeader>

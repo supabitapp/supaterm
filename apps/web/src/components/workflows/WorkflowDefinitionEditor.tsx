@@ -9,7 +9,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { useBlocker } from "@tanstack/react-router";
 import { getMessages, T, useGT, Var } from "gt-react";
-import { ChevronRightIcon, FileCodeIcon, PlusIcon, TrashIcon } from "@supaterm/icons";
+import { ChevronRightIcon, FileCodeIcon, FolderIcon, PlusIcon, TrashIcon } from "@supaterm/icons";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 
@@ -280,8 +280,14 @@ function Surface({
         ? null
         : createPortal(
             <>
-              <span className="min-w-0 truncate text-xs text-muted-foreground" role="status">
-                {canSave || offline ? status : gt`Read-only`}
+              <span
+                className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+                role="status"
+              >
+                {canSave && dirty && !offline && !saving ? (
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+                ) : null}
+                <span className="truncate">{canSave || offline ? status : gt`Read-only`}</span>
               </span>
               {canSave ? (
                 <Button
@@ -533,18 +539,9 @@ export default function WorkflowDefinitionEditor({
       >
         <div
           className={
-            grouped ? "space-y-4" : "mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-8 sm:py-10"
+            grouped ? "space-y-4" : "mx-auto w-full max-w-2xl space-y-6 px-5 py-6 sm:px-8 sm:py-12"
           }
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">{gt`Workflow files`}</h2>
-            {single || !canChange || creating ? null : (
-              <Button size="sm" disabled={away !== null} onClick={() => setNaming(true)}>
-                <PlusIcon aria-hidden />
-                {gt`New workflow`}
-              </Button>
-            )}
-          </div>
           {creating ? (
             <NewWorkflow
               files={files}
@@ -555,34 +552,44 @@ export default function WorkflowDefinitionEditor({
                 open(next.name);
               }}
             />
-          ) : null}
-          {files.length === 0 ? (
-            creating ? null : (
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
-                <FileCodeIcon className="size-6 text-muted-foreground" aria-hidden />
-                <p className="max-w-sm text-sm text-muted-foreground">
-                  <T>No workflow files yet.</T>
-                </p>
-              </div>
-            )
           ) : (
-            <ul className="divide-y overflow-hidden rounded-xl border">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold tracking-tight">{gt`Workflow files`}</h2>
+              {single || !canChange ? null : (
+                <Button size="sm" disabled={away !== null} onClick={() => setNaming(true)}>
+                  <PlusIcon aria-hidden />
+                  {gt`New workflow`}
+                </Button>
+              )}
+            </div>
+          )}
+          {creating ? null : files.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
+              <FileCodeIcon className="size-6 text-muted-foreground" aria-hidden />
+              <p className="max-w-sm text-sm text-muted-foreground">
+                <T>No workflow files yet.</T>
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y border-y">
               {files.map((candidate) => (
                 <li key={candidate.name}>
                   <button
                     type="button"
-                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-start hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="flex w-full cursor-pointer items-center gap-3 px-2 py-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={() => open(candidate.name)}
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg border bg-card shadow-xs">
                       <FileCodeIcon aria-hidden className="size-4 text-muted-foreground" />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{candidate.name}</span>
-                      <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="block min-w-0 flex-1 truncate text-sm font-medium">
+                        {candidate.name}
+                      </span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground sm:max-w-[50%]">
                         {candidate.workflows.length === 0
                           ? gt`Defines no workflows`
-                          : candidate.workflows.map((tag) => tag.replace(/@\d+$/, "")).join(", ")}
+                          : candidate.workflows.join(", ")}
                       </span>
                     </span>
                     {candidate.problems.length > 0 ? (
@@ -599,14 +606,21 @@ export default function WorkflowDefinitionEditor({
               ))}
             </ul>
           )}
-          <div className="space-y-1 text-xs text-muted-foreground">
-            <p>
+          <details className="group/path text-xs text-muted-foreground">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-sm py-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <FolderIcon aria-hidden className="size-4 shrink-0" />
               {single
                 ? gt`This server uses a single workflow file.`
                 : gt`Changes to files in this folder load automatically.`}
-            </p>
-            <code className="block break-all">{directory}</code>
-          </div>
+              <ChevronRightIcon
+                aria-hidden
+                className="size-3.5 shrink-0 group-open/path:rotate-90"
+              />
+            </summary>
+            <code className="mt-1 block ps-6 wrap-anywhere" dir="ltr">
+              {directory}
+            </code>
+          </details>
         </div>
       </div>
     </div>

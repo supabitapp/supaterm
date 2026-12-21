@@ -1,5 +1,12 @@
 import type { WorkflowDefinitionFile } from "@supaterm/contracts";
-import { CheckIcon, ChevronRightIcon, CircleAlertIcon, FileCodeIcon } from "@supaterm/icons";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  FileCodeIcon,
+  XIcon,
+  CircleCheckIcon,
+} from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { useId, useState } from "react";
 
@@ -49,9 +56,16 @@ export type WorkflowStarter = ReturnType<typeof workflowStarter>;
 export function WorkflowStartCommand({ workflow }: { readonly workflow: string }) {
   const gt = useGT();
   return (
-    <div className="space-y-2 border-b px-4 py-3">
-      <p className="text-sm font-medium">{gt`Start the first run on this server`}</p>
-      <CommandBlock command={`supaterm workflow start ${workflow} --key first-run`} wrap />
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-muted/20 px-5 py-4">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
+        {gt`Start the first run on this server`}
+      </p>
+      <CommandBlock
+        className="min-w-0 max-w-full"
+        command={`supaterm workflow start ${workflow} --key first-run`}
+        wrap
+      />
     </div>
   );
 }
@@ -82,7 +96,7 @@ export function NewWorkflow({
   const decline = gt`Request changes`;
   return (
     <form
-      className="space-y-5 rounded-xl border bg-card p-5"
+      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
         setSubmitted(true);
@@ -100,10 +114,10 @@ export function NewWorkflow({
         }
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{gt`New workflow`}</h2>
+      <div className="flex flex-col items-start gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">{gt`New workflow`}</h2>
         <ToggleGroup
-          size="sm"
+          size="default"
           aria-label={gt`Workflow template`}
           value={[approval ? "approval" : "code"]}
           onValueChange={([value]) => {
@@ -165,18 +179,22 @@ export function NewWorkflow({
               {gt`Enter a question.`}
             </p>
           ) : null}
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <CheckIcon aria-hidden className="size-3.5 text-success-foreground" />
-            {approve}
-            <span aria-hidden>·</span>
-            {decline}
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <CheckIcon aria-hidden className="size-3.5" />
+              {approve}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <XIcon aria-hidden className="size-3.5" />
+              {decline}
+            </span>
           </p>
         </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        <p className="me-auto max-w-sm text-xs text-muted-foreground">{gt`Review the code before saving it to this server.`}</p>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{gt`Cancel`}</Button>
-        <Button type="submit" size="sm">
+        <p className="me-auto min-w-[min(100%,14rem)] flex-1 text-pretty text-xs text-muted-foreground">{gt`Review the code before saving it to this server.`}</p>
+        <Button type="button" variant="ghost" onClick={onCancel}>{gt`Cancel`}</Button>
+        <Button type="submit">
           {gt`Review code`}
           <ChevronRightIcon aria-hidden />
         </Button>
