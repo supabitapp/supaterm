@@ -1,5 +1,6 @@
 import {
   type CommandId,
+  type GuestShareAccess,
   guestShareAccess,
   GuestShareCreateError,
   type GuestShareCreateInput,
@@ -7,6 +8,7 @@ import {
   type GuestShareSetAccessInput,
   type GuestShareTarget,
   type ThreadGuestShare,
+  type ThreadId,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -57,30 +59,48 @@ export function makeGuestLinks({
       ? `${origin}/v1/#${new URLSearchParams({ relay: share.relayUrl, host: share.relayEndpointId, invite: credential })}`
       : `${origin}/guest#${credential}`;
   });
-  const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
-    const reason = yield* refusal;
-    if (reason !== null) return yield* new GuestShareCreateError({ reason });
+  const open = Effect.fn("GuestShareService.open")(function* (
+    threadId: ThreadId,
+    viaRelay: boolean,
+    terms: { readonly access: GuestShareAccess } | { readonly replaces: GuestShareId },
+  ) {
     const shareId = GuestShareId.make(yield* newId);
-    const relayed = input.viaRelay ? yield* openRelay(input.threadId, shareId) : undefined;
+    const relayed = viaRelay ? yield* openRelay(threadId, shareId, "replaces" in terms) : undefined;
     const origin = relayed?.page ?? (yield* forNewLink);
     if (!origin) return yield* new GuestShareCreateError({ reason: "connect_unavailable" });
     yield* orchestrator
       .dispatch({
         type: "thread.guest-share.open",
         commandId: yield* commandId("open"),
-        threadId: input.threadId,
+        threadId,
         shareId,
         host: new URL(origin).host,
         ...(relayed ? { relay: { url: relayed.relayUrl, endpointId: relayed.endpoint } } : {}),
-        access: input.access ?? "suggest",
+        ...terms,
       })
       .pipe(
-        // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
-        Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })),
+        Effect.mapError(
+          () =>
+            // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
+            new GuestShareCreateError({
+              reason: "replaces" in terms ? "changed" : "thread_unavailable",
+            }),
+        ),
         Effect.onError(() => relayed?.close ?? Effect.void),
       );
-    const share = yield* sharedLink({ threadId: input.threadId, shareId });
+    return yield* sharedLink({ threadId, shareId });
+  });
+  const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
+    const reason = yield* refusal;
+    if (reason !== null) return yield* new GuestShareCreateError({ reason });
+    const share = yield* open(input.threadId, input.viaRelay === true, {
+      access: input.access ?? "suggest",
+    });
     return { url: yield* linkUrl(share), share };
+  });
+  const reset = Effect.fn("GuestShareService.reset")(function* (target: GuestShareTarget) {
+    const { relayUrl } = yield* sharedLink(target);
+    yield* open(target.threadId, relayUrl !== undefined, { replaces: target.shareId });
   });
   const link = Effect.fn("GuestShareService.link")(function* (target: GuestShareTarget) {
     const share = yield* sharedLink(target);
@@ -108,5 +128,5 @@ export function makeGuestLinks({
       );
   });
 
-  return { create, link, setAccess };
+  return { create, reset, link, setAccess };
 }

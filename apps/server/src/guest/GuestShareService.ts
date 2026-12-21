@@ -60,7 +60,7 @@ import {
 import * as ServerConfig from "../config.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
-import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
+import { GUEST_REFUSALS, GuestRefusal } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import {
   buildBoundedThreadProjection,
@@ -119,7 +119,7 @@ const SHARED_THREAD_REPLIES_LIMIT = 64;
 const ACCESS_RECHECK_INTERVAL = Duration.seconds(30);
 
 const GUEST_ACCESS_MESSAGES = {
-  ...GUEST_FAILURE,
+  ...GUEST_REFUSALS,
   invalid: "This guest link is not valid.",
   stale_page: "This page is for an older guest link. Reload it to continue.",
   unavailable: "This item is not available.",
@@ -130,11 +130,6 @@ const GUEST_ACCESS_MESSAGES = {
   voice_unavailable: "Voice input is not available right now.",
   too_fast: "That was a lot at once. Wait a few seconds and try again.",
   unsupported_file: "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
-  read_only: GUEST_FAILURE.readOnly,
-  link_busy: GUEST_FAILURE.linkBusy,
-  files_busy: GUEST_FAILURE.filesBusy,
-  files_full: GUEST_FAILURE.filesFull,
-  queue_full: GUEST_FAILURE.queueFull,
 } as const;
 
 /** What a guest is told. The message comes from `reason`, never from a cause. */
@@ -142,12 +137,8 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
   "GuestShareAccessError",
   {
     reason: Schema.Literals([
+      ...GuestRefusal.fields.reason.literals,
       "invalid",
-      "inactive",
-      "read_only",
-      "busy",
-      "link_busy",
-      "queue_full",
       "stale_page",
       "unavailable",
       "rejected",
@@ -155,8 +146,6 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "too_many_files",
       "too_large",
       "unsupported_file",
-      "files_busy",
-      "files_full",
       "voice_unavailable",
       "too_fast",
     ]),
@@ -168,23 +157,7 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
   }
 }
 
-const guestFailureReason = (cause: unknown): GuestShareAccessError["reason"] =>
-  cause === GUEST_FAILURE.inactive
-    ? "inactive"
-    : cause === GUEST_FAILURE.readOnly
-      ? "read_only"
-      : cause === GUEST_FAILURE.busy
-        ? "busy"
-        : cause === GUEST_FAILURE.linkBusy
-          ? "link_busy"
-          : cause === GUEST_FAILURE.filesBusy
-            ? "files_busy"
-            : cause === GUEST_FAILURE.filesFull
-              ? "files_full"
-              : cause === GUEST_FAILURE.queueFull
-                ? "queue_full"
-                : "rejected";
-
+const isGuestRefusal = Schema.is(GuestRefusal);
 const inactive = new GuestShareAccessError({ reason: "inactive" });
 const invalid = new GuestShareAccessError({ reason: "invalid" });
 
@@ -202,6 +175,8 @@ export class GuestShareService extends Context.Service<
       { readonly url: string; readonly access: GuestShareAccess | null },
       GuestShareCreateError
     >;
+    /** Replaces the link with a new one that allows the same. Everyone on the old one leaves. */
+    readonly reset: (target: GuestShareTarget) => Effect.Effect<void, GuestShareCreateError>;
     /** Changes what everyone on the link may do. The link and its guests stay. */
     readonly setAccess: (
       input: GuestShareSetAccessInput,
@@ -221,6 +196,11 @@ export class GuestShareService extends Context.Service<
     >;
     /** Succeeds while the session can still open its share. */
     readonly check: (session: GuestSession) => Effect.Effect<void, GuestShareAccessError>;
+    /**
+     * Checks that the guest may send something and spends their allowance. Transports call it
+     * before they read a message or a recording, so a refused guest costs no memory or disk.
+     */
+    readonly admit: (session: GuestSession) => Effect.Effect<void, GuestShareAccessError>;
     /** Turns a guest's recording into text for their draft, with the model the host uses. */
     readonly transcribe: (
       session: GuestSession,
@@ -338,7 +318,8 @@ const make = Effect.gen(function* () {
       Effect.mapError(
         (error) =>
           new GuestShareAccessError({
-            reason: guestFailureReason("cause" in error ? error.cause : undefined),
+            reason:
+              "cause" in error && isGuestRefusal(error.cause) ? error.cause.reason : "rejected",
           }),
       ),
     );
@@ -485,7 +466,6 @@ const make = Effect.gen(function* () {
       return yield* new GuestShareAccessError({ reason: "empty" });
     }
     if (access === "view") return yield* new GuestShareAccessError({ reason: "read_only" });
-    yield* actions.spendAllowance(share.id, guest.id);
     // Ids derived from the page's own id make a repeated send the same command, which runs once.
     const submission =
       request.submissionId === undefined
@@ -915,6 +895,7 @@ const make = Effect.gen(function* () {
   const service = {
     join,
     check,
+    admit: actions.admit,
     transcribe: actions.transcribe,
     stop: actions.stop,
     respond: actions.respond,

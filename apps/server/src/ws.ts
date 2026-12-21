@@ -47,6 +47,7 @@ import {
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
@@ -3927,14 +3928,21 @@ export const layerWsRpc = (
               Effect.andThen(guestShares.link(input)),
               // Whoever reads the link can use it, so it never gives them more than they have.
               Effect.flatMap(({ url, access }) =>
-                access === "send"
-                  ? authorizeEffect(AuthOrchestrationOperateScope, Effect.succeed({ url }))
-                  : Effect.succeed({ url }),
+                authorizeEffect(
+                  AuthOrchestrationReadScope,
+                  access === "send"
+                    ? authorizeEffect(AuthOrchestrationOperateScope, Effect.succeed({ url }))
+                    : Effect.succeed({ url }),
+                ),
               ),
             ),
           [WS_METHODS.guestShareSetAccess]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(guestShares.setAccess(input)),
+            ),
+          [WS_METHODS.guestShareReset]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(guestShares.reset(input)),
             ),
           [WS_METHODS.subscribeGuestSharePresence]: ({ shareId }) => guestShares.presence(shareId),
           [WS_METHODS.secretsAnswerRequest]: (input) =>

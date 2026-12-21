@@ -217,7 +217,7 @@ function LiveLink({
   const link = useEnvironmentQuery(
     levels.length === 0 ? null : serverEnvironment.guestShareLink({ environmentId, input: target }),
   );
-  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
+  const resetGuestShare = useAtomCommand(serverEnvironment.resetGuestShare, {
     reportFailure: false,
   });
   const setGuestShareAccess = useAtomCommand(serverEnvironment.setGuestShareAccess, {
@@ -241,11 +241,16 @@ function LiveLink({
       gt`Reset the link? The current link stops working and everyone using it has to join again with the new one.`,
       { variant: "destructive" },
     );
-    if (!confirmed) return;
-    await change(createGuestShare, {
-      environmentId,
-      input: { threadId, access, ...(share.relayUrl === undefined ? {} : { viaRelay: true }) },
-    });
+    if (confirmed) await change(resetGuestShare, { environmentId, input: target });
+  };
+  const allow = async (next: GuestShareAccess) => {
+    if (next === "send") {
+      const confirmed = await ensureLocalApi().dialogs.confirm(
+        [gt`Let guests send messages?`, m(GUEST_SEND_WARNING)].join("\n"),
+      );
+      if (!confirmed) return;
+    }
+    await change(setGuestShareAccess, { environmentId, input: { ...target, access: next } });
   };
 
   return (
@@ -276,9 +281,7 @@ function LiveLink({
           levels={levels.includes(access) ? levels : [...levels, access]}
           value={access}
           disabled={busy || levels.length === 0}
-          onChange={(next) =>
-            void change(setGuestShareAccess, { environmentId, input: { ...target, access: next } })
-          }
+          onChange={(next) => void allow(next)}
         />
         <div className="flex flex-col gap-1 text-sm">
           <p className="tabular-nums" aria-live="polite">

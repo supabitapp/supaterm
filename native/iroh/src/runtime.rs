@@ -25,7 +25,7 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_HANDSHAKES: usize = 64;
 const MAX_TUNNELS: usize = 256;
 const MAX_INGRESS_STREAMS: usize = 1024;
-const MAX_GUEST_SHARES: usize = 50;
+const MAX_GUEST_SHARES: usize = 64;
 const MAX_GUEST_CONNECTIONS: usize = 128;
 const MAX_GUEST_STREAMS: usize = 1024;
 #[cfg(not(test))]

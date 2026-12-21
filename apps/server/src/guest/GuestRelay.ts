@@ -17,17 +17,13 @@ import { IrohHelper } from "../iroh/IrohHelper.ts";
 import { openIrohListener } from "../iroh/IrohIngress.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
-import { serveGuestStream } from "./guestRelayWire.ts";
-import type { GuestShareService } from "./GuestShareService.ts";
+import { type GuestOperations, serveGuestStream } from "./guestRelayWire.ts";
 
 import { endsShareFor } from "./guestView.ts";
 
-export type GuestOperations = Omit<
-  GuestShareService["Service"],
-  "create" | "link" | "setAccess" | "presence" | "render"
->;
-
 const END_DELIVERY_MS = 1000;
+/** New relay links a host makes. The helper allows some more, so a link can always be replaced. */
+const RELAY_LINK_LIMIT = 50;
 const unavailable = new GuestShareCreateError({ reason: "relay_unavailable" });
 
 export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
@@ -101,23 +97,33 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
         : GUEST_PAGE_ORIGIN;
     return { relayUrl, online, close, page };
   });
-  const open = Effect.fn("GuestRelay.open")(function* (threadId: ThreadId, shareId: GuestShareId) {
+  const open = Effect.fn("GuestRelay.open")(function* (
+    threadId: ThreadId,
+    shareId: GuestShareId,
+    replacing: boolean,
+  ) {
+    if (!replacing && active.size >= RELAY_LINK_LIMIT) {
+      return yield* new GuestShareCreateError({ reason: "relay_limit" });
+    }
     const { relayUrl, online, close, page } = yield* start(threadId, shareId);
     return { relayUrl, endpoint: yield* online, close, page };
   });
   const restore = Effect.fn("GuestRelay.restore")(
     function* (threadId: ThreadId) {
-      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
-      const share = thread.guestShare;
-      if (
-        share?.relayUrl &&
-        share.permission &&
-        !active.has(share.id) &&
-        !thread.archivedAt &&
-        !thread.deletedAt
-      ) {
-        yield* start(threadId, share.id, share.relayUrl);
-      }
+      const liveShare = orchestrator
+        .getThreadRecords(threadId, [])
+        .pipe(
+          Effect.map(({ thread }) =>
+            thread.guestShare?.permission && !thread.archivedAt && !thread.deletedAt
+              ? thread.guestShare
+              : null,
+          ),
+        );
+      const share = yield* liveShare;
+      if (!share?.relayUrl || active.has(share.id)) return;
+      const { close } = yield* start(threadId, share.id, share.relayUrl);
+      // One that ended before `start` registered it was missed by the event handler below.
+      if ((yield* liveShare)?.id !== share.id) yield* close;
     },
     (effect) => Effect.ignore(effect),
   );

@@ -4310,7 +4310,9 @@ const OrchestrationV2InternalCommand = Schema.Union([
     relay: Schema.optional(
       Schema.Struct({ url: TrimmedNonEmptyString, endpointId: TrimmedNonEmptyString }),
     ),
-    access: GuestShareAccess,
+    access: Schema.optional(GuestShareAccess),
+    /** The live link this one takes over from, with whatever that link allows by then. */
+    replaces: Schema.optional(GuestShareId),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-share.access.set"),

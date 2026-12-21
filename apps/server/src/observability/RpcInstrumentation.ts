@@ -144,6 +144,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.guestShareCreate]: "guest-share",
   [WS_METHODS.guestShareLink]: "guest-share",
   [WS_METHODS.guestShareSetAccess]: "guest-share",
+  [WS_METHODS.guestShareReset]: "guest-share",
   [WS_METHODS.subscribeGuestSharePresence]: "guest-share",
   [WS_METHODS.pullRequestsList]: "pull-requests",
   [WS_METHODS.pullRequestsListStats]: "pull-requests",

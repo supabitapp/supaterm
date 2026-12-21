@@ -239,7 +239,7 @@ function LiveLink({
     levels.length === 0 ? null : serverEnvironment.guestShareLink({ environmentId, input: target }),
   );
   const url = link.data?.url;
-  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
+  const resetGuestShare = useAtomCommand(serverEnvironment.resetGuestShare, {
     reportFailure: false,
   });
   const setGuestShareAccess = useAtomCommand(serverEnvironment.setGuestShareAccess, {
@@ -275,12 +275,20 @@ function LiveLink({
       message: gt`The current link stops working and everyone using it has to join again with the new one.`,
       confirmText: gt`Reset link`,
       destructive: true,
-      onConfirm: () =>
-        void change(createGuestShare, {
-          environmentId,
-          input: { threadId, access, ...(share.relayUrl === undefined ? {} : { viaRelay: true }) },
-        }),
+      onConfirm: () => void change(resetGuestShare, { environmentId, input: target }),
     });
+  const allow = (next: GuestShareAccess) => {
+    if (next === access) return;
+    const apply = () =>
+      void change(setGuestShareAccess, { environmentId, input: { ...target, access: next } });
+    if (next !== "send") return apply();
+    Dialog.confirm({
+      title: gt`Let guests send messages?`,
+      message: m(GUEST_SEND_WARNING),
+      confirmText: gt`Allow`,
+      onConfirm: apply,
+    });
+  };
 
   return (
     <>
@@ -315,9 +323,7 @@ function LiveLink({
         levels={levels.includes(access) ? levels : [...levels, access]}
         value={access}
         disabled={busy || levels.length === 0}
-        onChange={(next) =>
-          void change(setGuestShareAccess, { environmentId, input: { ...target, access: next } })
-        }
+        onChange={allow}
       />
       <View className="gap-1">
         <Text className="text-sm text-foreground">

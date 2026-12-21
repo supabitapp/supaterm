@@ -2183,6 +2183,10 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId]),
       },
     }),
+    resetGuestShare: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:guest-share:reset",
+      tag: WS_METHODS.guestShareReset,
+    }),
     guestSharePresence: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:guest-share:presence",
       tag: WS_METHODS.subscribeGuestSharePresence,

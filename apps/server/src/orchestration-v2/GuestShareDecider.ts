@@ -9,6 +9,7 @@ import {
   GUEST_RESOLVED_MESSAGE_LIMIT,
   GUEST_RESOLVED_TEXT_LENGTH,
   GUEST_SEND_TTL_MS,
+  GuestId,
   type GuestMessageAttribution,
   type GuestMessageId,
   type GuestShareAccess,
@@ -24,6 +25,7 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
 export type GuestShareCommand = Extract<
   OrchestrationV2ServerCommand,
@@ -37,16 +39,33 @@ export type GuestShareCommand = Extract<
   }
 >;
 
-/** Failures a guest may be told about. Any other dispatch failure reaches them as "rejected". */
-export const GUEST_FAILURE = {
+export const GUEST_REFUSALS = {
   inactive: "This guest link is no longer active.",
-  readOnly: "The owner lets guests view this thread, not send messages.",
+  read_only: "The owner lets guests view this thread, not send messages.",
   busy: "Wait for the owner to answer your earlier messages.",
-  linkBusy: "Too many messages are waiting for the owner. Try again later.",
-  filesBusy: "Wait for the owner to answer your earlier messages before you attach more files.",
-  queueFull: "Wait for earlier messages to start.",
-  filesFull: "This link cannot take more files.",
+  link_busy: "Too many messages are waiting for the owner. Try again later.",
+  files_busy: "Wait for the owner to answer your earlier messages before you attach more files.",
+  queue_full: "Wait for earlier messages to start.",
+  files_full: "This link cannot take more files.",
 } as const;
+
+/** Why a guest's command was refused, told to the guest. Any other failure reaches them as "rejected". */
+export class GuestRefusal extends Schema.TaggedError<GuestRefusal>()("GuestRefusal", {
+  reason: Schema.Literals([
+    "inactive",
+    "read_only",
+    "busy",
+    "link_busy",
+    "files_busy",
+    "queue_full",
+    "files_full",
+  ]),
+}) {
+  override get message(): string {
+    return GUEST_REFUSALS[this.reason];
+  }
+}
+const refuse = (reason: GuestRefusal["reason"]) => Result.fail(new GuestRefusal({ reason }));
 
 /** What guests on this link may do now, or null when it is not the thread's live link. */
 const liveAccess = (
@@ -58,6 +77,16 @@ const liveAccess = (
     ? guestShareAccess(thread.guestShare, DateTime.toEpochMillis(now))
     : null;
 
+/** What still waits on the owner. A one-time link named its one guest on the share itself. */
+const waitingMessages = (share: ThreadGuestShare): ReadonlyArray<ThreadGuestMessage> =>
+  share.messages.flatMap((message) =>
+    message.status !== "pending"
+      ? []
+      : message.guest !== undefined || share.guestName === null
+        ? [message]
+        : [{ ...message, guest: { id: GuestId.make(share.id), name: share.guestName } }],
+  );
+
 /** "Can send" is a time-limited grant with its own file budget, so each grant starts both afresh. */
 const grant = (access: GuestShareAccess, now: DateTime.Utc) => ({
   permission: access,
@@ -67,6 +96,19 @@ const grant = (access: GuestShareAccess, now: DateTime.Utc) => ({
       ? DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SEND_TTL_MS }))
       : undefined,
 });
+
+/**
+ * Whether messages guests sent under `before` may still start under `after`. "Can send" lapses
+ * with no event, so a later grant must not bring back what the earlier one lost.
+ */
+export const keepsGuestSends = (
+  before: ThreadGuestShare,
+  after: ThreadGuestShare | null | undefined,
+  now: DateTime.Utc,
+): boolean =>
+  before.id === after?.id &&
+  guestShareAccess(before, DateTime.toEpochMillis(now)) === "send" &&
+  after.permission === "send";
 
 /** Lowers a link that lets its guests send, for when what they could do would grow. */
 export const withoutGuestSend = (
@@ -149,7 +191,7 @@ export function decideGuestShareCommand(input: {
   readonly thread: OrchestrationV2AppThread;
   readonly command: GuestShareCommand;
   readonly now: DateTime.Utc;
-}): Result.Result<OrchestrationV2AppThread, string> {
+}): Result.Result<OrchestrationV2AppThread, string | GuestRefusal> {
   const { thread, command, now } = input;
   const share = thread.guestShare ?? null;
   const withShare = (guestShare: ThreadGuestShare | null) =>
@@ -158,6 +200,10 @@ export function decideGuestShareCommand(input: {
   switch (command.type) {
     case "thread.guest-share.open": {
       if (thread.archivedAt !== null) return Result.fail("Archived threads cannot be shared.");
+      const replaced = command.replaces === undefined ? null : share;
+      if (command.replaces !== undefined && liveAccess(thread, command.replaces, now) === null) {
+        return refuse("inactive");
+      }
       return withShare({
         id: command.shareId,
         host: command.host,
@@ -165,9 +211,15 @@ export function decideGuestShareCommand(input: {
           ? { relayUrl: command.relay.url, relayEndpointId: command.relay.endpointId }
           : {}),
         createdAt: DateTime.formatIso(now),
-        ...grant(command.access, now),
-        // A reset replaces the link, not what people already asked the owner.
-        messages: share?.messages.filter((message) => message.status === "pending") ?? [],
+        ...(replaced === null
+          ? grant(command.access ?? "suggest", now)
+          : {
+              permission: replaced.permission,
+              sendUntil: replaced.sendUntil,
+              directAttachmentBytes: replaced.directAttachmentBytes,
+            }),
+        // A new link replaces the old one, not what people already asked the owner.
+        messages: share === null ? [] : waitingMessages(share),
         expiresAt: DateTime.formatIso(
           DateTime.add(now, { milliseconds: LEGACY_GUEST_SHARE_TTL_MS }),
         ),
@@ -176,23 +228,27 @@ export function decideGuestShareCommand(input: {
     }
     case "thread.guest-share.close":
       return share === null ? Result.succeed(thread) : withShare(null);
-    case "thread.guest-share.access.set":
-      return share !== null && liveAccess(thread, command.shareId, now) !== null
-        ? withShare({ ...share, ...grant(command.access, now) })
-        : Result.fail(GUEST_FAILURE.inactive);
+    case "thread.guest-share.access.set": {
+      const access = liveAccess(thread, command.shareId, now);
+      if (share === null || access === null) return refuse("inactive");
+      // Choosing what the link already allows must not extend "Can send".
+      return access === command.access
+        ? Result.succeed(thread)
+        : withShare({ ...share, ...grant(command.access, now) });
+    }
     case "thread.guest-message.submit": {
       const access = liveAccess(thread, command.shareId, now);
-      if (share === null || access === null) return Result.fail(GUEST_FAILURE.inactive);
-      if (access === "view") return Result.fail(GUEST_FAILURE.readOnly);
+      if (share === null || access === null) return refuse("inactive");
+      if (access === "view") return refuse("read_only");
       const waiting = share.messages.filter((message) => message.status === "pending");
       if (waiting.length >= GUEST_LINK_PENDING_MESSAGE_LIMIT) {
-        return Result.fail(GUEST_FAILURE.linkBusy);
+        return refuse("link_busy");
       }
       if (
         waiting.filter((message) => message.guest?.id === command.guest.id).length >=
         GUEST_PENDING_MESSAGE_LIMIT
       ) {
-        return Result.fail(GUEST_FAILURE.busy);
+        return refuse("busy");
       }
       const attachments = command.attachments ?? [];
       const pendingBytes = [...pendingAttachments(share), ...attachments].reduce(
@@ -200,7 +256,7 @@ export function decideGuestShareCommand(input: {
         0,
       );
       if (attachments.length > 0 && pendingBytes > GUEST_PENDING_ATTACHMENT_BYTES_LIMIT) {
-        return Result.fail(GUEST_FAILURE.filesBusy);
+        return refuse("files_busy");
       }
       const guestShare: ThreadGuestShare = {
         ...share,
@@ -276,25 +332,25 @@ export function decideGuestDirectSend(input: {
     readonly text: string;
     readonly guest: GuestMessageAttribution;
   },
-  string
+  string | GuestRefusal
 > {
   const { thread, now } = input;
   const share = thread.guestShare ?? null;
   if (share === null || !guestMaySend(thread, input.shareId, now)) {
-    return Result.fail(GUEST_FAILURE.inactive);
+    return refuse("inactive");
   }
   if (
     input.queuedDirectMessages.length >= GUEST_LINK_QUEUED_DIRECT_MESSAGE_LIMIT ||
     input.queuedDirectMessages.filter((message) => message.guestId === input.guest.id).length >=
       GUEST_QUEUED_DIRECT_MESSAGE_LIMIT
   ) {
-    return Result.fail(GUEST_FAILURE.queueFull);
+    return refuse("queue_full");
   }
   const directAttachmentBytes =
     (share.directAttachmentBytes ?? 0) +
     input.attachments.reduce((total, attachment) => total + attachment.sizeBytes, 0);
   if (input.attachments.length > 0 && directAttachmentBytes > GUEST_DIRECT_ATTACHMENT_BYTES_LIMIT) {
-    return Result.fail(GUEST_FAILURE.filesFull);
+    return refuse("files_full");
   }
   const { id: guestId, name } = input.guest;
   return Result.succeed({

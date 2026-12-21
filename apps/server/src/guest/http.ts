@@ -207,11 +207,11 @@ const submitRoute = HttpRouter.add(
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const guestShares = yield* GuestShareService;
-    // The session is checked before the body is read, so only a guest can make the server parse
+    // Admitted before the body is read, so only a guest who may send can make the server parse
     // and store up to 10 MB.
     const shareId = requestedShareId(request);
     const session = sessionFor(request, shareId);
-    yield* guestShares.check(session);
+    yield* guestShares.admit(session);
     const submission = yield* readSubmission;
     if (submission === null || submission.fields.shareId !== shareId) return yield* badRequest;
     yield* guestShares.submit(session, submission.fields, submission.uploads);
@@ -229,9 +229,9 @@ const transcribeRoute = HttpRouter.add(
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const guestShares = yield* GuestShareService;
-    // The session is checked before the recording is read into memory.
+    // Admitted before the recording is read into memory.
     const session = sessionFor(request, requestedShareId(request));
-    yield* guestShares.check(session);
+    yield* guestShares.admit(session);
     const tooLarge = new GuestShareAccessError({ reason: "voice_unavailable" });
     if (Number(request.headers["content-length"] ?? "0") > GUEST_VOICE_MAX_BYTES) {
       return yield* tooLarge;

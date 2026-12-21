@@ -14,8 +14,28 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import type { GuestSession } from "./guestCredentials.ts";
-import type { GuestOperations } from "./GuestRelay.ts";
+import type { GuestShareService } from "./GuestShareService.ts";
 import { inlineGuestAttachment } from "./guestView.ts";
+
+/** What a guest can reach over a relay link. */
+export type GuestOperations = Pick<
+  GuestShareService["Service"],
+  | "join"
+  | "check"
+  | "admit"
+  | "stream"
+  | "commandOutput"
+  | "history"
+  | "item"
+  | "stop"
+  | "respond"
+  | "holdQuestion"
+  | "submit"
+  | "transcribe"
+  | "attachment"
+  | "media"
+>;
+
 const decodeHeader = Schema.decodeUnknownEffect(Schema.fromJsonString(GuestRelayFrame));
 const encodeEvent = Schema.encodeEffect(Schema.toCodecJson(GuestStreamEvent));
 const encodeDetail = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
@@ -50,19 +70,23 @@ function readRequest(socket: NodeNet.Socket) {
       }
     }
   }).pipe(Effect.flatMap(decodeHeader));
-  const read = (size: number) =>
-    io(async () => {
-      const bytes = Buffer.alloc(size);
-      let offset = 0;
-      while (offset < size) {
-        if (!pending.length) pending = await next();
-        const n = pending.copy(bytes, offset);
-        pending = pending.subarray(n);
-        offset += n;
-      }
-      return bytes;
-    });
-  return { header, read };
+  /** The next `size` bytes of the body, as they arrive. */
+  const body = (size: number) => {
+    let left = size;
+    return Stream.fromAsyncIterable(
+      (async function* () {
+        while (left > 0) {
+          if (!pending.length) pending = await next();
+          const chunk = pending.subarray(0, left);
+          pending = pending.subarray(chunk.length);
+          left -= chunk.length;
+          yield chunk;
+        }
+      })(),
+      (cause) => new GuestIoError({ cause }),
+    );
+  };
+  return { header, body };
 }
 
 export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
@@ -72,7 +96,7 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
 ) {
   socket.setTimeout(15000, () => socket.destroy());
   const fs = yield* FileSystem.FileSystem;
-  const { header, read } = readRequest(socket);
+  const { header, body } = readRequest(socket);
   const write = (data: Uint8Array | string) =>
     io(
       () =>
@@ -86,8 +110,8 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
     const { session: token = "", request: req } = yield* header;
     if (req.op === "join") return yield* ok(yield* service.join(req.body, relayShareId));
     const session: GuestSession = { token, relayShareId };
-    if (req.op === "session" || req.op === "messages" || req.op === "transcribe")
-      yield* service.check(session);
+    if (req.op === "session") yield* service.check(session);
+    if (req.op === "messages" || req.op === "transcribe") yield* service.admit(session);
     socket.setTimeout(0);
     if (req.op === "stream" || req.op === "command-output") socket.resume();
     switch (req.op) {
@@ -140,7 +164,7 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
         const uploads = yield* Effect.forEach(req.files, (file) =>
           Effect.gen(function* () {
             const path = yield* fs.makeTempFileScoped();
-            yield* fs.writeFile(path, yield* read(file.size).pipe(Effect.timeout("60 seconds")));
+            yield* Stream.run(body(file.size), fs.sink(path)).pipe(Effect.timeout("60 seconds"));
             return { path, name: file.name, contentType: file.contentType };
           }),
         );
@@ -151,7 +175,9 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
         return yield* ok({
           text: yield* service.transcribe(
             session,
-            yield* read(req.size).pipe(Effect.timeout("60 seconds")),
+            Buffer.concat(
+              yield* Stream.runCollect(body(req.size)).pipe(Effect.timeout("60 seconds")),
+            ),
           ),
         });
       case "attachment":

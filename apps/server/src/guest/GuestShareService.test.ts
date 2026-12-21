@@ -269,17 +269,36 @@ it.effect("lets everyone with the link in as themselves until the owner stops sh
     const alsoSam = yield* joinAs(guestShares, credential, "Sam");
     // A link on its own is not a session.
     assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream({ token: credential }))));
-    const present = yield* guestShares.presence(sam.shareId).pipe(
-      Stream.map(({ guests }) => guests.length),
-      Stream.takeUntil((count) => count === 2),
-      Stream.runCollect,
-      Effect.forkChild,
+    const present = yield* Queue.unbounded<ReadonlyArray<string>>();
+    yield* guestShares.presence(sam.shareId).pipe(
+      Stream.runForEach(({ guests }) =>
+        Queue.offer(
+          present,
+          guests.map((guest) => guest.id),
+        ),
+      ),
+      Effect.forkScoped,
     );
-    const collecting = yield* Effect.forEach([sam, sam, alsoSam], ({ session }) =>
-      guestShares.stream(session).pipe(Effect.flatMap(Stream.runCollect), Effect.forkChild),
-    );
-    // Two tabs of one guest count once.
-    assert.equal(Array.from(yield* Fiber.join(present)).at(-1), 2);
+    assert.deepEqual(yield* Queue.take(present), []);
+    const open = Effect.fn(function* ({ session }: typeof sam) {
+      const opened = yield* Deferred.make<void>();
+      const fiber = yield* (yield* guestShares.stream(session)).pipe(
+        Stream.tap(() => Deferred.succeed(opened, undefined)),
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      yield* Deferred.await(opened);
+      return fiber;
+    });
+    // Two tabs of one guest are one guest, who stays while either is open.
+    const tab = yield* open(sam);
+    const [samId] = yield* Queue.take(present);
+    const collecting = [yield* open(sam), yield* open(alsoSam)];
+    const both = yield* Queue.take(present);
+    assert.equal(new Set(both).size, 2);
+    yield* Fiber.interrupt(tab);
+    assert.isTrue(both.includes(samId!));
+    assert.equal(yield* Queue.size(present), 0);
 
     for (const [index, { session, shareId }] of [sam, alsoSam].entries()) {
       yield* guestShares.submit(session, { shareId, text: `From ${index}` }, []);
@@ -330,9 +349,23 @@ it.effect("a changed permission holds at once for guests already on the link", (
     );
     assert.equal((yield* guestShares.link({ threadId, shareId })).url, url);
 
-    // A reset ends the old link and everyone on it, and keeps what they asked.
-    const reset = yield* guestShares.create({ threadId, access: "view" });
-    assert.notEqual(reset.url, url);
+    // Choosing what the link already allows does not extend "Can send".
+    yield* guestShares.setAccess({ threadId, shareId, access: "send" });
+    yield* TestClock.adjust(GUEST_SEND_TTL_MS - 1);
+    yield* guestShares.setAccess({ threadId, shareId, access: "send" });
+    assert.equal((yield* guestShares.link({ threadId, shareId })).access, "send");
+    yield* TestClock.adjust(1);
+    assert.equal((yield* guestShares.link({ threadId, shareId })).access, "suggest");
+
+    // A reset ends the old link and everyone on it, and keeps what it allowed and was asked.
+    yield* guestShares.setAccess({ threadId, shareId, access: "view" });
+    yield* guestShares.reset({ threadId, shareId });
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const next = (yield* orchestrator.getThreadRecords(threadId, [])).thread.guestShare!;
+    assert.equal(next.permission, "view");
+    assert.notEqual((yield* guestShares.link({ threadId, shareId: next.id })).url, url);
+    // Another device still showing the old link cannot reset or reopen it.
+    assert.equal((yield* Effect.flip(guestShares.reset({ threadId, shareId }))).reason, "changed");
     assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.check(session))));
     assert.equal(
       (yield* Effect.flip(guestShares.setAccess({ threadId, shareId, access: "send" }))).reason,
@@ -1716,7 +1749,28 @@ it.effect("cancels a guest's waiting messages when its link ends and leaves runn
     });
     assert.deepEqual(yield* runStatuses, [running, "cancelled"]);
 
-    // "Can send" running out changes no record, so the waiting message is dropped at its turn.
+    // "Can send" running out changes no record, so the waiting message is dropped at its turn,
+    // and allowing it again before then does not bring the message back.
+    const renewedThreadId = ThreadId.make("thread:guest-send-renewed");
+    const renewed = yield* sendingGuest(renewedThreadId);
+    yield* renewed.guestShares.submit(renewed.session, { shareId: renewed.shareId, text: "A" }, []);
+    yield* renewed.guestShares.submit(renewed.session, { shareId: renewed.shareId, text: "B" }, []);
+    yield* TestClock.adjust(GUEST_SEND_TTL_MS);
+    yield* renewed.guestShares.setAccess({
+      threadId: renewedThreadId,
+      shareId: renewed.shareId,
+      access: "send",
+    });
+    const after = yield* orchestrator.getThreadRecords(renewedThreadId, ["runs"]);
+    assert.equal(after.runs.at(-1)?.status, "cancelled");
+    assert.deepEqual(
+      after.thread.guestShare?.messages.map((message) => [message.text, message.status]),
+      [
+        ["A", "sent"],
+        ["B", "dismissed"],
+      ],
+    );
+
     const expiredThreadId = ThreadId.make("thread:guest-send-expired");
     const expired = yield* sendingGuest(expiredThreadId);
     yield* expired.guestShares.submit(expired.session, { shareId: expired.shareId, text: "A" }, []);
@@ -1900,17 +1954,19 @@ it.effect("lets a guest who may send stop a run and answer one approval, and no 
 
 it.effect("slows a guest who acts faster than a person would, then lets them go on", () =>
   Effect.gen(function* () {
-    const { guestShares, session } = yield* joinedGuest;
-    const audio = new Uint8Array(16);
+    const { guestShares, session, shareId } = yield* joinedGuest;
     const outcomes = yield* Effect.forEach(Array.from({ length: 7 }), () =>
-      guestShares.transcribe(session, audio).pipe(
-        Effect.as("heard"),
+      guestShares.admit(session).pipe(
+        Effect.as("admitted"),
         Effect.catch((error) => Effect.succeed(error.reason)),
       ),
     );
-    assert.deepEqual(outcomes, [...Array.from({ length: 6 }, () => "heard"), "too_fast"]);
+    assert.deepEqual(outcomes, [...Array.from({ length: 6 }, () => "admitted"), "too_fast"]);
     yield* TestClock.adjust("10 seconds");
-    yield* guestShares.transcribe(session, audio);
+    yield* guestShares.admit(session);
+    // Refused before a message is read, not after.
+    yield* guestShares.setAccess({ threadId, shareId, access: "view" });
+    assert.equal((yield* Effect.flip(guestShares.admit(session))).reason, "read_only");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 

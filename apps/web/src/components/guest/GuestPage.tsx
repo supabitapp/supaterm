@@ -37,7 +37,7 @@ import {
 } from "react";
 import { getMessages, msg, T, useGT, useLocale, useMessages } from "gt-react";
 
-import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { useNowAfter } from "~/hooks/useDeadline";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { cn, randomUUID } from "~/lib/utils";
@@ -401,10 +401,8 @@ function GuestThread({
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
 }) {
   const { shareId, title, messages, model } = view;
-  const sendEnded = useDeadlinePassed(
-    view.sendUntil === undefined ? null : Date.parse(view.sendUntil),
-  );
-  const access = guestShareAccess(view, sendEnded ? Number.POSITIVE_INFINITY : 0) ?? "view";
+  const now = useNowAfter(view.sendUntil === undefined ? null : Date.parse(view.sendUntil));
+  const access = guestShareAccess(view, now) ?? "view";
   const m = useMessages();
   const locale = useLocale();
   const [projectRequests] = useState(createGuestRequestsProjector);

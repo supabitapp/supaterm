@@ -5,19 +5,24 @@ import {
   GuestMessageId,
   GuestShareId,
   MessageId,
+  type OrchestrationV2AppThread,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  type ThreadGuestShare,
   ThreadId,
 } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { decideGuestShareCommand, type GuestShareCommand } from "./GuestShareDecider.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -168,3 +173,49 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
     assert.isNull(thread.doneAt);
   }).pipe(Effect.provide(layerTest)),
 );
+
+it("keeps the name of a one-time link's guest on what still waits when a new link opens", () => {
+  const now = DateTime.makeUnsafe("2026-12-21T12:00:00.000Z");
+  const thread = { archivedAt: null, deletedAt: null } as OrchestrationV2AppThread;
+  const oneTime: ThreadGuestShare = {
+    id: shareId,
+    host: "env.supaterm.test",
+    createdAt: "2026-12-21T11:00:00.000Z",
+    expiresAt: "2026-12-22T11:00:00.000Z",
+    guestName: "Sam",
+    messages: [
+      {
+        id: guestMessageId,
+        text: "Why?",
+        status: "pending",
+        submittedAt: "2026-12-21T11:30:00.000Z",
+      },
+    ],
+  };
+  const decide = (command: GuestShareCommand) =>
+    decideGuestShareCommand({ thread: { ...thread, guestShare: oneTime }, command, now });
+  // Its owner agreed to one guest, so nobody else can use it.
+  assert.isTrue(
+    Result.isFailure(
+      decide({
+        type: "thread.guest-message.submit",
+        commandId: CommandId.make("submit-one-time"),
+        threadId,
+        shareId,
+        guest,
+        guestMessageId: GuestMessageId.make("guest-message:two"),
+        text: "Me too",
+      }),
+    ),
+  );
+  const opened = Result.getOrThrow(
+    decide({
+      type: "thread.guest-share.open",
+      commandId: CommandId.make("open-reusable"),
+      threadId,
+      shareId: GuestShareId.make("share:two"),
+      host: "env.supaterm.test",
+    }),
+  );
+  assert.equal(opened.guestShare?.messages[0]?.guest?.name, "Sam");
+});

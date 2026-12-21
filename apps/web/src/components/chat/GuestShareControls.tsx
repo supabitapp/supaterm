@@ -22,7 +22,7 @@ import { UserIcon } from "@supaterm/icons";
 import { useState } from "react";
 import { Atom } from "effect/reactivity";
 
-import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { useNowAfter } from "~/hooks/useDeadline";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
@@ -51,9 +51,8 @@ function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShar
 
 /** What the thread's link lets guests do right now, or null when nobody can open it. */
 export function useGuestShareAccess(share: ThreadGuestShare | null): GuestShareAccess | null {
-  const sendUntil = share?.sendUntil === undefined ? null : Date.parse(share.sendUntil);
-  const sendEnded = useDeadlinePassed(sendUntil);
-  return guestShareAccess(share, sendEnded ? Number.POSITIVE_INFINITY : 0);
+  const now = useNowAfter(share?.sendUntil === undefined ? null : Date.parse(share.sendUntil));
+  return guestShareAccess(share, now);
 }
 
 export function useGuestsHere(

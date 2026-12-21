@@ -131,7 +131,7 @@ link carries an ordinary pairing credential that the environment redeems itself.
   rather than an MCP tool. The same route mints a code that links another environment at a chosen
   access level, and the linking side's RPC requires the caller to hold that level's scopes.
 
-### Guest links are not sessions
+### Guest credentials are scoped to one share
 
 A thread has one link with one permission, and anyone who has the link can join under a name they
 choose. [GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs tokens for one

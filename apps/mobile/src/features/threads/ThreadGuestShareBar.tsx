@@ -31,7 +31,7 @@ import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
-import { useDeadlinePassed } from "../../lib/clock";
+import { useNowAfter } from "../../lib/clock";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -69,9 +69,8 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
 
 /** What the thread's link lets guests do right now, or null when nobody can open it. */
 export function useGuestShareAccess(share: ThreadGuestShare | null): GuestShareAccess | null {
-  const sendUntil = share?.sendUntil === undefined ? null : Date.parse(share.sendUntil);
-  const sendEnded = useDeadlinePassed(sendUntil);
-  return guestShareAccess(share, sendEnded ? Number.POSITIVE_INFINITY : 0);
+  const now = useNowAfter(share?.sendUntil === undefined ? null : Date.parse(share.sendUntil));
+  return guestShareAccess(share, now);
 }
 
 const NOBODY: ReadonlyArray<GuestShareGuest> = [];

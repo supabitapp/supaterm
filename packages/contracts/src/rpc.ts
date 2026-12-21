@@ -749,6 +749,7 @@ export const WS_METHODS = {
   guestShareCreate: "guestShare.create",
   guestShareLink: "guestShare.link",
   guestShareSetAccess: "guestShare.setAccess",
+  guestShareReset: "guestShare.reset",
   subscribeGuestSharePresence: "subscribeGuestSharePresence",
 
   pullRequestsList: "pullRequests.list",
@@ -2769,6 +2770,12 @@ const WsGuestShareSetAccessRpc = Rpc.make(WS_METHODS.guestShareSetAccess, {
   error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
 });
 
+/** Returns nothing: `guestShare.link` reads the new URL, with its own checks. */
+const WsGuestShareResetRpc = Rpc.make(WS_METHODS.guestShareReset, {
+  payload: GuestShareTarget,
+  error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
+});
+
 const WsSubscribeGuestSharePresenceRpc = Rpc.make(WS_METHODS.subscribeGuestSharePresence, {
   payload: GuestShareTarget,
   success: GuestSharePresence,
@@ -2838,6 +2845,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsGuestShareCreateRpc,
   WsGuestShareLinkRpc,
   WsGuestShareSetAccessRpc,
+  WsGuestShareResetRpc,
   WsSubscribeGuestSharePresenceRpc,
   WsServerProbeRpc,
   WsServerMobilePushRpc,

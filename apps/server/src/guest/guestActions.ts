@@ -54,7 +54,7 @@ export function makeGuestActions({
   ) => Effect.Effect<unknown, GuestShareAccessError>;
   readonly commandId: (label: string) => Effect.Effect<CommandId>;
   readonly refuse: (
-    reason: "unavailable" | "stale_page" | "too_fast" | "voice_unavailable",
+    reason: "unavailable" | "stale_page" | "too_fast" | "voice_unavailable" | "read_only",
     cause?: unknown,
   ) => GuestShareAccessError;
 }) {
@@ -87,13 +87,17 @@ export function makeGuestActions({
     for (const { id, ...entry } of spent) allowances.set(id, entry);
   });
 
+  const admit = Effect.fn("GuestShareService.admit")(function* (session: GuestSession) {
+    const { share, guest, access } = yield* authorize(session);
+    if (access === "view") return yield* refuse("read_only");
+    yield* spendAllowance(share.id, guest.id);
+  });
+
   const transcribe = Effect.fn("GuestShareService.transcribe")(function* (
     session: GuestSession,
     audio: Uint8Array,
   ) {
-    const { share, guest, access } = yield* authorize(session);
-    if (access === "view") return yield* unavailable;
-    yield* spendAllowance(share.id, guest.id);
+    if ((yield* authorize(session)).access === "view") return yield* refuse("read_only");
     return yield* voice
       .transcribe(audio)
       .pipe(Effect.mapError((cause) => refuse("voice_unavailable", cause)));
@@ -204,5 +208,5 @@ export function makeGuestActions({
     }).pipe(Effect.provideService(GuestDispatch, as));
   });
 
-  return { spendAllowance, transcribe, stop, respond, holdQuestion };
+  return { admit, transcribe, stop, respond, holdQuestion };
 }
