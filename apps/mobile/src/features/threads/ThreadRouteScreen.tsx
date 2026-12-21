@@ -127,11 +127,7 @@ import {
   type EnvironmentProject,
   SYNCING_SHOW_DELAY_MS,
 } from "@supaterm/client-runtime/state/shell";
-import {
-  pendingMergeBackMessage,
-  pendingMergeBackSourceId,
-  resolveLatestMergeBackRun,
-} from "@supaterm/client-runtime/state/thread-workflows";
+import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -816,12 +812,6 @@ function ThreadRouteContent(
   );
   const selectedThreadDetail = useSelectedQuietThreadStructure()?.projection ?? null;
   const detailHistory = useSelectedThreadDetailHistory();
-  const mergeSourceId = pendingMergeBackSourceId(selectedThreadDetail);
-  const mergeSource = useQuietThreadShell(
-    selectedThread && mergeSourceId !== null
-      ? scopeThreadRef(selectedThread.environmentId, mergeSourceId)
-      : null,
-  );
   const mergeBackTargetThreadId = resolveMergeBackTargetThreadId(selectedThreadDetail);
   const mergeBackRun =
     selectedThreadDetail === null ? null : resolveLatestMergeBackRun(selectedThreadDetail);
@@ -1748,9 +1738,6 @@ function ThreadRouteContent(
         onDismissFeedback={composer.dismissFeedback}
         pendingCreationMessage={selectedThreadCreation?.message ?? null}
         pendingHandoff={composer.pendingHandoff}
-        pendingMergeBack={
-          mergeSourceId === null ? null : pendingMergeBackMessage(mergeSource?.title ?? null, m)
-        }
         activityRun={composer.selectedThreadActivityRun}
         activeWorkStartedAt={
           creationState?.kind === "preparing" ||

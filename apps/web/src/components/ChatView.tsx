@@ -14,7 +14,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import { MessagesSquareIcon } from "@supaterm/icons";
 import { ThreadSideChatsRow } from "./chat/ThreadSideChatsRow";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { canQueueComposerMessageAtom } from "../state/composerQueue";
@@ -102,6 +101,7 @@ import { resolveWorktreeRepositorySelection } from "@supaterm/client-runtime/sta
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@supaterm/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
+import { usePendingMergeBackBannerItem } from "./chat/ComposerPendingMergeBack";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
@@ -163,8 +163,6 @@ import {
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import {
   getUserQueuedThreadRuns,
-  pendingMergeBackMessage,
-  pendingMergeBackSourceId,
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
@@ -3231,21 +3229,8 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
-  const mergeSourceId = pendingMergeBackSourceId(serverProjection);
-  const mergeSourceTitle = useQuietThreadShellSelector(
-    mergeSourceId === null ? null : scopeThreadRef(environmentId, mergeSourceId),
-    selectShellTitle,
-  );
+  const mergeBackBannerItem = usePendingMergeBackBannerItem(environmentId, serverProjection);
   const composerBannerItems = ((): ComposerBannerStackItem[] => {
-    const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
-    if (mergeSourceId !== null) {
-      handoffItems.push({
-        id: "pending-merge-back",
-        variant: "info",
-        icon: <MessagesSquareIcon />,
-        title: pendingMergeBackMessage(mergeSourceTitle, messages),
-      });
-    }
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??
@@ -3314,21 +3299,7 @@ export default function ChatView(props: ChatViewProps) {
           ),
         ]
       : [];
-    if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
-      return [
-        ...feedbackBannerItems,
-        ...fallbackItems,
-        ...limitRecoveryItems,
-        ...extensionStatusItems,
-        ...usageLimitsItems,
-        ...projectCloneItems,
-        ...freshSessionItems,
-        ...heldSendItems,
-        ...systemComposerBannerItems,
-        ...handoffItems,
-      ];
-    }
-    return [
+    const items = [
       ...feedbackBannerItems,
       ...fallbackItems,
       ...limitRecoveryItems,
@@ -3338,7 +3309,13 @@ export default function ChatView(props: ChatViewProps) {
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
-      ...handoffItems,
+    ];
+    if (threadHandoffBannerItem) items.push(threadHandoffBannerItem);
+    if (mergeBackBannerItem) items.push(mergeBackBannerItem);
+    if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
+      return items;
+    }
+    items.push(
       branchMismatchBannerItem(
         {
           mismatchKey: activeBranchMismatchKey,
@@ -3354,7 +3331,8 @@ export default function ChatView(props: ChatViewProps) {
         },
         messages,
       ),
-    ];
+    );
+    return items;
   })();
 
   const [terminalLaunchContextInputs, setTerminalLaunchContextInputs] = useState({
