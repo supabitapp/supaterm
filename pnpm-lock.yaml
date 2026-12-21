@@ -373,7 +373,7 @@ patchedDependencies:
   '@zip.js/zip.js@2.25.0': cb3596293f7a8a6cfe3fade1ab0be9aa33accc3e96e14c1fc8e17bcd333fdb36
   app-builder-lib@26.17.0: ed98c0bd2393bbfd5dfb8ddd9ae17978408a21ae945ae7a23bfc7da7701f6428
   effect@4.2.0: 15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca
-  electron-updater@6.8.9: 1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293
+  electron-updater@6.8.9: eb80741722a5dcad46036dfd4a4edd8c5264a58e3161b03192bb8a3f86813e0f
   expo-audio@58.0.12: f9c6e9cfc9eeedfd82501b4aaf06a670aa8406bf91e19b897f1ae727b856e068
   expo-camera@58.0.14: 1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b
   expo-modules-core@58.1.0: 664c5922b030643a22ce05bb70f7b24565a100a9fdb3881f8693affbe0ba3d99
@@ -473,7 +473,7 @@ importers:
         version: 44.12.2(supports-color@8.1.1)
       electron-updater:
         specifier: 6.8.9
-        version: 6.8.9(patch_hash=1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293)(supports-color@8.1.1)
+        version: 6.8.9(patch_hash=eb80741722a5dcad46036dfd4a4edd8c5264a58e3161b03192bb8a3f86813e0f)(supports-color@8.1.1)
       electron-webauthn:
         specifier: 'catalog:'
         version: 1.3.1(typescript@6.0.3)
@@ -18966,7 +18966,7 @@ snapshots:
 
   electron-to-chromium@1.5.430: {}
 
-  electron-updater@6.8.9(patch_hash=1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293)(supports-color@8.1.1):
+  electron-updater@6.8.9(patch_hash=eb80741722a5dcad46036dfd4a4edd8c5264a58e3161b03192bb8a3f86813e0f)(supports-color@8.1.1):
     dependencies:
       '@types/fs-extra': 9.0.13
       '@types/js-yaml': 4.0.3

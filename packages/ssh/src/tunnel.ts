@@ -573,13 +573,23 @@ if ! supaterm_runtime_ready; then
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
     else printf 'Remote host needs curl or wget to download %s.\\n' "$SUPATERM_ARCHIVE" >&2; exit 1
     fi || {
+      if [ -n "\${4:-}" ]; then
+        supaterm_fetch "$4" "$2" "$3"
+        return
+      fi
       printf 'Could not download supaterm %s from %s. If this host cannot reach it, install supaterm %s on it with https://supaterm.com/install.sh (SUPATERM_VERSION=%s; SUPATERM_RELEASE_BASE_URL selects a mirror).\\n' "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_RELEASE_BASE_URL_SHOWN" "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_ARCHIVE_VERSION" >&2
       exit 1
     }
   }
   supaterm_fetch "$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/SHA256SUMS" "$SUPATERM_STAGING/SHA256SUMS" @@SUPATERM_ARCHIVE_CHECKSUMS_SECONDS@@
-  supaterm_fetch "$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/$SUPATERM_ARCHIVE" "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" @@SUPATERM_ARCHIVE_DOWNLOAD_SECONDS@@
   SUPATERM_EXPECTED="$(grep " \\*\\{0,1\\}$SUPATERM_ARCHIVE$" "$SUPATERM_STAGING/SHA256SUMS" | cut -d' ' -f1)"
+  SUPATERM_SOURCE="$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/$SUPATERM_ARCHIVE"
+  SUPATERM_CDN=@@SUPATERM_CDN@@
+  if [ -n "$SUPATERM_CDN" ] && [ -n "$SUPATERM_EXPECTED" ]; then
+    supaterm_fetch "$SUPATERM_CDN/v$SUPATERM_ARCHIVE_VERSION/$SUPATERM_ARCHIVE?sha256=$SUPATERM_EXPECTED" "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" @@SUPATERM_ARCHIVE_DOWNLOAD_SECONDS@@ "$SUPATERM_SOURCE"
+  else
+    supaterm_fetch "$SUPATERM_SOURCE" "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" @@SUPATERM_ARCHIVE_DOWNLOAD_SECONDS@@
+  fi
   if command -v sha256sum >/dev/null 2>&1; then
     SUPATERM_ACTUAL="$(sha256sum < "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" | cut -d' ' -f1)"
   else
@@ -1303,6 +1313,11 @@ export function buildRemoteSupatermRunnerScript(input?: RemoteSupatermRunnerOpti
       SUPATERM_NODE_SCRIPT_PATH: shellSingleQuote(nodeScriptPath),
       SUPATERM_ARCHIVE_VERSION: shellSingleQuote(archiveVersion),
       SUPATERM_RELEASE_BASE_URL: shellSingleQuote(releaseBaseUrl),
+      SUPATERM_CDN: shellSingleQuote(
+        input?.releaseBaseUrl || archiveVersion.includes("-preview.")
+          ? ""
+          : "https://cdn.supaterm.com",
+      ),
       // The download error reaches the desktop's error and trace, so it names the mirror
       // without its credentials.
       SUPATERM_RELEASE_BASE_URL_SHOWN: shellSingleQuote(redactConfiguredUrl(releaseBaseUrl)),

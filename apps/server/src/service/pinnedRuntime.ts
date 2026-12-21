@@ -27,6 +27,7 @@ import {
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
+import packageJson from "../../package.json" with { type: "json" };
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@supaterm/shared/windowsSystem";
 import {
@@ -263,13 +264,14 @@ const fetchReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_release_asset")(
   resume: boolean,
   onProgress?: (progress: PinnedRuntimeProgress) => void,
   headers?: Readonly<Record<string, string>>,
+  fallbackUrl?: string,
 ) {
   // Bytes from earlier attempts outlive the retry so a stalled download resumes with Range.
   let chunks: Array<Uint8Array> = [];
   let received = 0;
   // Bound stalls and unusable trickles while holding the install lock; a transfer that keeps
   // receiving bytes at a usable rate finishes regardless of its total duration.
-  return yield* Effect.suspend(() => {
+  const attempt = Effect.suspend(() => {
     if (!resume) {
       chunks = [];
       received = 0;
@@ -387,6 +389,14 @@ const fetchReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_release_asset")(
       }),
     ),
     Effect.retry({ while: isTrickle }),
+  );
+  return yield* attempt.pipe(
+    Effect.catch((error) => {
+      if (!fallbackUrl || url === fallbackUrl) return Effect.fail(error);
+      url = fallbackUrl;
+      headers = undefined;
+      return attempt;
+    }),
     Effect.retry({ ...DOWNLOAD_RETRY, while: isTransientDownloadFailure }),
     Effect.mapError(
       (cause) =>
@@ -455,14 +465,24 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   }
   input.onProgress?.({ stage: "download", received: 0, total: undefined });
   const { fileName, expected, releaseAssets } = yield* publishedArchive(input, platformKey);
-  const archive = yield* fetchNamedReleaseAsset(
-    input,
-    fileName,
-    "downloading the Supaterm release archive",
-    true,
-    releaseAssets,
-    input.onProgress,
-  );
+  const step = "downloading the Supaterm release archive";
+  const archive =
+    input.releaseBaseUrl === undefined &&
+    releaseAssets === undefined &&
+    cliReleaseChannelOf(input.version) !== "preview"
+      ? yield* fetchReleaseAsset(
+          input.httpClient,
+          `https://cdn.supaterm.com/v${input.version}/${fileName}?sha256=${expected}`,
+          step,
+          true,
+          input.onProgress,
+          {
+            "X-Supaterm-Version": packageJson.version,
+            "X-Supaterm-Platform": platformKey,
+          },
+          cliReleaseAssetUrl(input.version, fileName),
+        )
+      : yield* fetchNamedReleaseAsset(input, fileName, step, true, releaseAssets, input.onProgress);
   input.onProgress?.({ stage: "verify" });
   const digest = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", archive),

@@ -1,5 +1,5 @@
 diff --git a/out/electronHttpExecutor.js b/out/electronHttpExecutor.js
-index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..e6fb0b8aafda6ae0797d3127b5aa661b0d202ca5 100644
+index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..c13dcfb502f5b853dda650e5a5c850673ded5176 100644
 --- a/out/electronHttpExecutor.js
 +++ b/out/electronHttpExecutor.js
 @@ -3,7 +3,34 @@ Object.defineProperty(exports, "__esModule", { value: true });
@@ -37,7 +37,7 @@ index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..e6fb0b8aafda6ae0797d3127b5aa661b
  function getNetSession() {
      return require("electron").session.fromPartition(exports.NET_SESSION_NAME, {
          cache: false,
-@@ -16,27 +43,133 @@ class ElectronHttpExecutor extends builder_util_runtime_1.HttpExecutor {
+@@ -16,27 +43,137 @@ class ElectronHttpExecutor extends builder_util_runtime_1.HttpExecutor {
          this.cachedSession = null;
      }
      async download(url, destination, options) {
@@ -51,6 +51,10 @@ index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..e6fb0b8aafda6ae0797d3127b5aa661b
 +                return await this.downloadFrom(url, destination, options, held);
 +            }
 +            catch (e) {
++                if (url.origin === "https://cdn.supaterm.com" && options.headers?.["X-Supaterm-Version"] && !options.cancellationToken.cancelled) {
++                    const origin = new URL(`https://github.com/supabitapp/supaterm/releases/download${url.pathname}`);
++                    return this.download(origin, destination, { ...options, headers: undefined });
++                }
 +                // A 416 refuses the range; the digest decides whether the file already holds the release.
 +                const digest = offset > 0 && isRangeNotSatisfiable(e) ? createDigest(options) : null;
 +                if (digest != null) {
@@ -187,7 +191,7 @@ index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..e6fb0b8aafda6ae0797d3127b5aa661b
          });
      }
      createRequest(options, callback) {
-@@ -61,6 +194,35 @@ class ElectronHttpExecutor extends builder_util_runtime_1.HttpExecutor {
+@@ -61,6 +198,35 @@ class ElectronHttpExecutor extends builder_util_runtime_1.HttpExecutor {
          }
          return request;
      }
@@ -224,7 +228,7 @@ index 0ae9e1126e1dc136977914ef1bfd46709fc9db1b..e6fb0b8aafda6ae0797d3127b5aa661b
          request.on("redirect", (statusCode, method, redirectUrl) => {
              // no way to modify request options, abort old and make a new one
 diff --git a/out/providers/GitHubProvider.js b/out/providers/GitHubProvider.js
-index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..a3de736059583743fda9e9a04e473278a6a90ecd 100644
+index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..9e70a36faffd935843519c2554200e6e22164477 100644
 --- a/out/providers/GitHubProvider.js
 +++ b/out/providers/GitHubProvider.js
 @@ -107,6 +107,32 @@ class GitHubProvider extends BaseGitHubProvider {
@@ -330,3 +334,24 @@ index e768d24e7a957caf32a4b8ca6c68cb50eb5865ee..a3de736059583743fda9e9a04e473278
      async getLatestTagName(cancellationToken) {
          const options = this.options;
          // do not use API for GitHub to avoid limit, only for custom host or GitHub Enterprise
+@@ -176,7 +247,20 @@ class GitHubProvider extends BaseGitHubProvider {
+     get basePath() {
+         return `/${this.options.owner}/${this.options.repo}/releases`;
+     }
++    get useSupatermCdn() {
++        return this.baseUrl.origin === "https://github.com" && this.basePath === "/supabitapp/supaterm/releases";
++    }
++    get fileExtraDownloadHeaders() {
++        return this.useSupatermCdn ? {
++            "X-Supaterm-Version": this.updater.currentVersion.version,
++            "X-Supaterm-Platform": `${this.runtimeOptions.platform}-${process.arch}`,
++        } : super.fileExtraDownloadHeaders;
++    }
+     resolveFiles(updateInfo) {
++        if (this.useSupatermCdn) {
++            const base = new url_1.URL("https://cdn.supaterm.com/");
++            return (0, Provider_1.resolveFiles)(updateInfo, base, p => `/${updateInfo.tag}/${p.replace(/ /g, "-")}`);
++        }
+         // still replace space to - due to backward compatibility
+         return (0, Provider_1.resolveFiles)(updateInfo, this.baseUrl, p => this.getBaseDownloadPath(updateInfo.tag, p.replace(/ /g, "-")));
+     }

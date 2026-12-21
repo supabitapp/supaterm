@@ -102,7 +102,16 @@ async function install(dir, key) {
   const staging = fs.mkdtempSync(`${dir}.staging-`);
   try {
     const file = path.join(staging, archive);
-    if ((await download(`${base}/v${version}/${archive}`, file)) !== line[1].toLowerCase()) {
+    const sha256 = line[1].toLowerCase();
+    const origin = () => download(`${base}/v${version}/${archive}`, file);
+    const actual =
+      process.env.SUPATERM_RELEASE_BASE_URL || version.includes("-preview.")
+        ? await origin()
+        : await download(
+            `https://cdn.supaterm.com/v${version}/${archive}?sha256=${sha256}`,
+            file,
+          ).catch(origin);
+    if (actual !== sha256) {
       throw new Error(`checksum mismatch for ${archive}`);
     }
     // Windows' own tar.exe reads zip; a Git-for-Windows tar on PATH cannot.

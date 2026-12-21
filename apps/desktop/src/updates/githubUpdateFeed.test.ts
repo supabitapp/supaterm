@@ -1,3 +1,4 @@
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeModule from "node:module";
 
 import { GitHubProvider } from "electron-updater/out/providers/GitHubProvider.js";
@@ -104,4 +105,31 @@ describe("GitHubProvider nightly lookup", () => {
       timeout,
     );
   });
+});
+
+it("downloads official updates and blockmaps from the CDN with the running app version", async () => {
+  const provider = new GitHubProvider(
+    { provider: "github", owner: "supabitapp", repo: "supaterm" },
+    { currentVersion: semver.parse("1.2.3") } as ProviderArgs[1],
+    { platform: "win32", isUseMultipleRangeRequest: false } as ProviderArgs[2],
+  );
+  const [file] = provider.resolveFiles({
+    tag: "v1.2.4",
+    version: "1.2.4",
+    files: [{ url: "supaterm-1.2.4-x64.exe", sha512: "abc" }],
+    path: "supaterm-1.2.4-x64.exe",
+    sha512: "abc",
+    releaseDate: "2026-12-21",
+  });
+  const url = "https://cdn.supaterm.com/v1.2.4/supaterm-1.2.4-x64.exe";
+  expect(file!.url.href).toBe(url);
+  expect(provider.fileExtraDownloadHeaders).toMatchObject({
+    "X-Supaterm-Version": "1.2.3",
+    "X-Supaterm-Platform": `win32-${HostProcess.Architecture.defaultValue()}`,
+  });
+  const maps = await provider.getBlockMapFiles(file!.url, "1.2.3", "1.2.4");
+  expect(maps.map((map) => map.href)).toEqual([
+    "https://cdn.supaterm.com/v1.2.3/supaterm-1.2.3-x64.exe.blockmap",
+    `${url}.blockmap`,
+  ]);
 });

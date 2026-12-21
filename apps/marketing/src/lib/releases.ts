@@ -32,7 +32,7 @@ export function installerUrl(release: Release, suffix: string) {
   if (!asset) return;
   const path = `/${release.tag_name}/${asset.name}`;
   const sha256 = asset.digest?.startsWith("sha256:") ? asset.digest.slice(7) : null;
-  return parseInstaller(path, sha256)
+  return sha256 && parseInstaller(path, sha256)
     ? `https://${INSTALLER_HOST}${path}?sha256=${sha256}`
     : asset.browser_download_url;
 }
