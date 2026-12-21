@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { MessagesSquareIcon } from "@supaterm/icons";
 import { ThreadSideChatsRow } from "./chat/ThreadSideChatsRow";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { canQueueComposerMessageAtom } from "../state/composerQueue";
@@ -162,6 +163,8 @@ import {
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import {
   getUserQueuedThreadRuns,
+  pendingMergeBackMessage,
+  pendingMergeBackSourceId,
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
@@ -3228,8 +3231,21 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const mergeSourceId = pendingMergeBackSourceId(serverProjection);
+  const mergeSourceTitle = useQuietThreadShellSelector(
+    mergeSourceId === null ? null : scopeThreadRef(environmentId, mergeSourceId),
+    selectShellTitle,
+  );
   const composerBannerItems = ((): ComposerBannerStackItem[] => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
+    if (mergeSourceId !== null) {
+      handoffItems.push({
+        id: "pending-merge-back",
+        variant: "info",
+        icon: <MessagesSquareIcon />,
+        title: pendingMergeBackMessage(mergeSourceTitle, messages),
+      });
+    }
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??

@@ -3511,6 +3511,8 @@
   "82e06f1c9780e8ed": [["days"], "d"],
   "714fc58594f960e9": [["seconds"], "s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "5b853cb8f48ee8b4": ["A próxima mensagem incluirá “", ["title"], "”"],
+  "f864e9247ecd48fb": "Sua próxima mensagem incluirá o contexto de outra conversa",
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
   "5469a6d5a9a022fa": "Disponível quando a thread principal estiver ociosa.",
   "b5693089aafc77a2": "Disponível após uma resposta concluída.",

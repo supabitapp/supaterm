@@ -3513,6 +3513,8 @@
   "82e06f1c9780e8ed": [["days"], " d"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "5b853cb8f48ee8b4": ["El próximo mensaje incluirá «", ["title"], "»"],
+  "f864e9247ecd48fb": "Tu próximo mensaje incluirá contexto de otro hilo",
   "e45dcf348dd8213e": "Esta conexión no puede cambiar hilos.",
   "5469a6d5a9a022fa": "Disponible cuando el hilo principal esté inactivo.",
   "b5693089aafc77a2": "Disponible tras una respuesta terminada.",

@@ -3494,6 +3494,8 @@
   "82e06f1c9780e8ed": [["days"], " d"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "5b853cb8f48ee8b4": ["Nästa meddelande innehåller ”", ["title"], "”"],
+  "f864e9247ecd48fb": "Ditt nästa meddelande innehåller kontext från en annan tråd",
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",
   "5469a6d5a9a022fa": "Tillgängligt när huvudtråden är inaktiv.",
   "b5693089aafc77a2": "Tillgängligt efter ett avslutat svar.",

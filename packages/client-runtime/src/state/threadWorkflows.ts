@@ -93,6 +93,23 @@ export function resolveLatestMergeBackRun(projection: Projection): Run | null {
   return hasNewerActiveRun ? null : latestProviderFinishedRun;
 }
 
+export function pendingMergeBackSourceId(projection: Projection | null) {
+  return (
+    projection?.contextTransfers.findLast(
+      (transfer) =>
+        transfer.type === "merge_back" &&
+        transfer.status === "pending" &&
+        transfer.targetThreadId === projection.thread.id,
+    )?.sourceThreadId ?? null
+  );
+}
+
+export function pendingMergeBackMessage(title: string | null, resolve: M) {
+  return title
+    ? resolve(msg`Next message includes “${{ title }}”`)
+    : resolve(msg("Your next message includes context from another thread"));
+}
+
 export function sideChatBringBackBlockedReason(
   input: {
     readonly canOperate: boolean;

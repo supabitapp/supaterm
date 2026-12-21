@@ -210,6 +210,7 @@ import {
 import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
+import { Notice } from "../../components/ui/Notice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { useForkThread } from "./useForkThread";
 import { ComposerFeedback } from "./ComposerFeedback";
@@ -291,6 +292,7 @@ export interface ThreadDetailScreenProps {
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
   readonly pendingHandoff?: HandoffEndpoints | null;
+  readonly pendingMergeBack?: string | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
@@ -2258,6 +2260,15 @@ function ThreadDetailBody(
                         onDismiss={() => props.onDismissFeedback(submission.id)}
                       />
                     ))}
+                    {props.pendingMergeBack ? (
+                      <View className="px-4 pb-3">
+                        <Notice
+                          message={props.pendingMergeBack}
+                          icon="bubble.left.and.bubble.right"
+                          floating
+                        />
+                      </View>
+                    ) : null}
                     {freshSessionAvailable ? (
                       <FreshSessionNotice threadKey={selectedThreadKey} />
                     ) : null}
