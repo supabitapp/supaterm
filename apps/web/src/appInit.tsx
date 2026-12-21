@@ -19,6 +19,7 @@ import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPrevie
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { APP_DISPLAY_NAME, resolveWindowTitle } from "./branding";
 import { isElectron } from "./env";
+import { setCachedOpenRejectedHandler } from "./environments/primary";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
@@ -31,7 +32,7 @@ import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
-import { startOfflineEnvironmentMemory } from "./state/presentation";
+import { startOfflineEnvironmentMemory, startPrimaryEnvironmentMemory } from "./state/presentation";
 import {
   getClientSettings,
   isClientSettingsHydrated,
@@ -275,6 +276,10 @@ export function startAppServices(): AppRouter {
   startThreadNotifications(appAtomRegistry, router);
   startHostEnvironmentLookup();
   startOfflineEnvironmentMemory();
+  if (isElectron) {
+    startPrimaryEnvironmentMemory();
+    setCachedOpenRejectedHandler(() => void router.invalidate());
+  }
   startEnvironmentThemeRepaint();
   startThemeBackground();
   startBrowserChromeThemeSync(router);

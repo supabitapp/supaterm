@@ -20,6 +20,7 @@ import {
 
 import { PrimaryEnvironmentHttpClient } from "./httpClient";
 import { runPrimaryHttp } from "../../lib/runtime";
+import { readRememberedPrimaryEnvironment } from "./remembered";
 import { getMessages, msg } from "gt-react";
 import {
   markedTextEnglish,
@@ -162,6 +163,8 @@ type ServerAuthGateState =
 let bootstrapPromise: Promise<ServerAuthGateState> | null = null;
 let resolvedAuthenticatedGateState: ServerAuthGateState | null = null;
 let explicitPairingRequested = false;
+let cachedOpenAllowed = true;
+let onCachedOpenRejected = () => {};
 const AUTH_SESSION_ESTABLISH_TIMEOUT_MS = 2_000;
 const AUTH_SESSION_ESTABLISH_STEP_MS = 100;
 
@@ -387,6 +390,31 @@ async function bootstrapServerAuth(
   }
 }
 
+/** Runs when the server refuses the session a cached open assumed. */
+export function setCachedOpenRejectedHandler(handler: () => void): void {
+  onCachedOpenRejected = handler;
+}
+
+/**
+ * The desktop signs in to its own server, so a returning user's cached threads open at once and
+ * the session is confirmed when that server answers. A failed request is left to the connection.
+ */
+async function openCachedOrBootstrap(): Promise<ServerAuthGateState> {
+  if (!cachedOpenAllowed || (await readRememberedPrimaryEnvironment()) === null) {
+    return bootstrapServerAuth(null);
+  }
+  void bootstrapServerAuth(null).then(
+    (state) => {
+      if (state.status === "authenticated") return;
+      cachedOpenAllowed = false;
+      resolvedAuthenticatedGateState = null;
+      onCachedOpenRejected();
+    },
+    () => undefined,
+  );
+  return { status: "authenticated" };
+}
+
 export async function submitServerAuthCredential(
   credential: string,
   pairingUrl?: string,
@@ -444,7 +472,9 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
           resolvedAuthenticatedGateState = null;
           return bootstrapServerAuth(urlCredential, pairingUrl);
         })
-    : bootstrapServerAuth(urlCredential, pairingUrl);
+    : urlCredential
+      ? bootstrapServerAuth(urlCredential, pairingUrl)
+      : openCachedOrBootstrap();
   bootstrapPromise = nextPromise;
   return nextPromise
     .then((result) => {
@@ -464,4 +494,6 @@ export function __resetServerAuthBootstrapForTests() {
   bootstrapPromise = null;
   resolvedAuthenticatedGateState = null;
   explicitPairingRequested = false;
+  cachedOpenAllowed = true;
+  onCachedOpenRejected = () => {};
 }

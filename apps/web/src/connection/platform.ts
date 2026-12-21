@@ -46,6 +46,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { APP_VERSION } from "../branding";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
+import { readRememberedPrimaryEnvironment } from "../environments/primary/remembered";
 import {
   readPrimaryEnvironmentTarget,
   type PrimaryEnvironmentTarget,
@@ -497,6 +498,30 @@ const loadPrimaryConnectionRegistration = Effect.fn(
   });
 });
 
+const primarySignature = ({ target }: PrimaryEnvironmentTarget) =>
+  `primary|${target.httpBaseUrl}|${target.wsBaseUrl}`;
+
+/** Lets the primary's cached rows load before its server answers; connecting still verifies it. */
+const readRememberedRegistrations = Effect.gen(function* () {
+  const remembered = yield* Effect.promise(readRememberedPrimaryEnvironment);
+  const primary = readPrimaryEnvironmentTargetResult(readDesktopBootstrapsResult());
+  if (remembered === null || primary._tag === "Failure" || primary.target === null) {
+    return new Map<string, CachedPlatformRegistration>();
+  }
+  const { target } = primary.target;
+  const registration = new PrimaryConnectionRegistration({
+    target: new PrimaryConnectionTarget({
+      environmentId: remembered.environmentId,
+      label: remembered.label,
+      httpBaseUrl: target.httpBaseUrl,
+      wsBaseUrl: target.wsBaseUrl,
+    }),
+  });
+  return new Map([
+    [PRIMARY_LOCAL_ENVIRONMENT_ID, { signature: primarySignature(primary.target), registration }],
+  ]);
+});
+
 const loadSecondaryConnectionRegistration = Effect.fn(
   "web.connectionPlatform.loadSecondaryConnectionRegistration",
 )(function* (entry: DesktopEnvironmentBootstrap) {
@@ -698,7 +723,9 @@ const layerPlatformConnectionSource = Layer.effect(
         registrations: Stream.empty,
       });
     }
-    const cacheRef = yield* Ref.make(new Map<string, CachedPlatformRegistration>());
+    const cacheRef = yield* Ref.make<Map<string, CachedPlatformRegistration>>(
+      yield* readRememberedRegistrations,
+    );
     const rejectedRef = yield* Ref.make(new Map<string, RejectedSecondaryBootstrap>());
 
     const buildPlatformRegistrations = Effect.gen(function* () {
@@ -724,7 +751,7 @@ const layerPlatformConnectionSource = Layer.effect(
         });
       } else if (primaryTopologyRead.target !== null) {
         const primaryTarget = primaryTopologyRead.target;
-        const signature = `primary|${primaryTarget.target.httpBaseUrl}|${primaryTarget.target.wsBaseUrl}`;
+        const signature = primarySignature(primaryTarget);
         const cached = previous.get(PRIMARY_LOCAL_ENVIRONMENT_ID);
         if (
           cached !== undefined &&

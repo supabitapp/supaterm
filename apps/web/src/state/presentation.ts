@@ -15,10 +15,16 @@ import { Atom } from "effect/reactivity";
 import { shallow } from "zustand/shallow";
 
 import { environmentCatalog } from "../connection/catalog";
+import {
+  rememberPrimaryEnvironment,
+  type RememberedPrimaryEnvironment,
+} from "../environments/primary/remembered";
 import { readLocalStorageValue, writeLocalStorageValue } from "../hooks/useLocalStorage";
+import { getClientSettings } from "../hooks/useSettings";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentServerConfigsAtom, serverEnvironment } from "./server";
-import { expectsPrimaryEnvironment } from "./shell";
+import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+import { environmentServerConfigsAtom, primaryServerConfigAtom, serverEnvironment } from "./server";
+import { environmentShell, expectsPrimaryEnvironment } from "./shell";
 
 const presentationConfigAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
@@ -109,6 +115,32 @@ export function startOfflineEnvironmentMemory(): void {
       [],
       StoredOfflineEnvironmentIds,
     ),
+  );
+}
+
+const livePrimaryEnvironmentAtom = Atom.make((get): RememberedPrimaryEnvironment | null => {
+  const environmentId = get(primaryEnvironmentIdAtom);
+  if (environmentId === null || get(environmentShell.statusAtom(environmentId)) !== "live") {
+    return null;
+  }
+  const environment = get(primaryServerConfigAtom)?.environment;
+  if (environment?.environmentId !== environmentId) return null;
+  const { label, serverVersion } = environment;
+  const previous = Option.getOrNull(get.self<RememberedPrimaryEnvironment | null>());
+  const next = { environmentId, label, serverVersion };
+  return previous !== null && shallow(previous, next) ? previous : next;
+}).pipe(Atom.withLabel("web-live-primary-environment"));
+
+export function startPrimaryEnvironmentMemory(): void {
+  appAtomRegistry.subscribe(
+    livePrimaryEnvironmentAtom,
+    (environment) => {
+      // First-run setup needs the server's own answer about the workspace, so it never opens early.
+      if (environment !== null && getClientSettings().onboardingCompletedAt !== null) {
+        rememberPrimaryEnvironment(environment);
+      }
+    },
+    { immediate: true },
   );
 }
 
