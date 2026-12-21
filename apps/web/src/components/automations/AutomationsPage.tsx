@@ -115,10 +115,7 @@ export function AutomationsPage() {
   const states = useAutomationEnvironmentStates(environments, scope);
   const empty =
     states.some((state) => state.tasks?.length === 0) &&
-    states.every(
-      (state) =>
-        (!state.connected && !state.pending) || state.error !== null || state.tasks?.length === 0,
-    );
+    states.every((state) => state.offline || state.error !== null || state.tasks?.length === 0);
   const linkedState = states.find((state) => state.environment.environmentId === linkEnvironmentId);
   const linkedTask =
     search.taskId === undefined
@@ -240,7 +237,7 @@ export function AutomationsPage() {
 interface AutomationEnvironmentState {
   readonly environment: EnvironmentPresentation;
   readonly connected: boolean;
-  readonly pending: boolean;
+  readonly offline: boolean;
   readonly tasks: readonly ScheduledTask[] | undefined;
   readonly hasAnyTask: boolean;
   readonly timeZone: string | undefined;
@@ -270,7 +267,7 @@ function useAutomationEnvironmentStates(
         return {
           environment,
           connected,
-          pending: isConfigPending(environment),
+          offline: !connected && !isConfigPending(environment),
           hasAnyTask: (data?.tasks.length ?? 0) > 0,
           tasks: data?.tasks.filter((task) =>
             matchesAutomationScope(scope, environment.environmentId, task.projectId),
@@ -320,9 +317,9 @@ function AutomationEnvironmentList({
   const loading: string[] = [];
   const failed: string[] = [];
   const empty: string[] = [];
-  for (const { environment, connected, pending, tasks, error } of states) {
+  for (const { environment, offline, tasks, error } of states) {
     const label = settingsScopeEnvironmentLabel(environment, environments);
-    if (!connected && !pending) {
+    if (offline) {
       notConnected.push(`${label} (${connectionStatusTitle(environment.connection, messages)})`);
     } else if (error !== null) {
       failed.push(`${label}: ${error}`);
@@ -369,7 +366,7 @@ function AutomationEnvironmentList({
 }
 
 function AutomationEnvironmentSection({
-  state: { environment, connected, pending, tasks, timeZone, error },
+  state: { environment, offline, tasks, timeZone, error },
   projectByKey,
   showProject,
   onEdit,
@@ -380,7 +377,7 @@ function AutomationEnvironmentSection({
     <section className="flex min-w-0 flex-col gap-3" aria-label={environment.label}>
       <h2 className="sr-only">{environment.label}</h2>
       <SettingsGroup>
-        {!connected && !pending ? (
+        {offline ? (
           <AutomationNotice
             title={gt`Environment disconnected`}
             description={gt`Reconnect ${{ environment: environment.label }} to view its automations.`}
