@@ -24,6 +24,7 @@ import {
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -35,6 +36,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Switch } from "../ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -198,7 +200,23 @@ function AutomationRow({
       );
     }
   };
-  const titleTone = task.enabled ? "text-foreground" : "text-muted-foreground";
+  const titleDirection = textDirection(task.title);
+  const [cutOffTitle, setCutOffTitle] = useState<string | null>(null);
+  const titleClipped = cutOffTitle === task.title;
+  const titleProps = {
+    dir: titleDirection,
+    ref: (label: HTMLElement | null) => {
+      if (!label) return;
+      return observeResize(label, () =>
+        setCutOffTitle(label.scrollWidth > label.clientWidth ? task.title : null),
+      );
+    },
+    className: cn(
+      "block max-w-full truncate rounded-sm text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      canOperate && "cursor-pointer",
+      task.enabled ? "text-foreground" : "text-muted-foreground",
+    ),
+  };
   const projectLabel = project?.displayName ?? gt`Project removed`;
   const schedule = scheduleSummary(task.schedule, timestampFormat, timeZone, task.nextRunAt, m);
   const details = [
@@ -224,26 +242,20 @@ function AutomationRow({
     >
       <TableCell className="max-w-0">
         <div className="ms-2">
-          {canOperate ? (
-            <button
-              type="button"
-              onClick={edit}
-              dir={textDirection(task.title)}
-              className={cn(
-                "block max-w-full cursor-pointer truncate rounded-sm text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                titleTone,
-              )}
-            >
-              {task.title}
-            </button>
-          ) : (
-            <span
-              className={cn("block truncate text-sm", titleTone)}
-              dir={textDirection(task.title)}
-            >
-              {task.title}
-            </span>
-          )}
+          <SharedTooltipTrigger
+            render={
+              canOperate ? (
+                <button {...titleProps} type="button" onClick={edit} />
+              ) : (
+                <span {...titleProps} tabIndex={titleClipped ? 0 : undefined} />
+              )
+            }
+            label={<span dir={titleDirection}>{task.title}</span>}
+            align="start"
+            disabled={!titleClipped}
+          >
+            {task.title}
+          </SharedTooltipTrigger>
           <span className="block truncate text-muted-foreground @4xl/automations:hidden">
             {details.join(" · ")}
           </span>
