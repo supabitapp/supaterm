@@ -2767,10 +2767,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           new Map<string, PendingCodexRuntimeRequest>(),
         );
         /** Completed by thread/closed after this connection unsubscribes from the native thread. */
-        const threadClosings = new Map<
-          string,
-          { readonly done: Deferred.Deferred<void>; readonly cleanup: Effect.Effect<void> }
-        >();
+        const threadClosings = new Map<string, Deferred.Deferred<void>>();
         // Codex keeps a loaded thread's config overrides across an in-place thread/resume, and
         // fails every turn once one names a stdio MCP server the config no longer defines.
         const loadedConfig = new Map<
@@ -6240,12 +6237,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         yield* client.handleServerNotification("thread/closed", (payload) =>
           Effect.gen(function* () {
             const closing = threadClosings.get(payload.threadId);
+            const cleanup = closing && client.workers?.capture(payload.threadId);
             threadClosings.delete(payload.threadId);
             loadedConfig.delete(payload.threadId);
             yield* endOrphanTurn(payload.threadId);
             if (closing)
-              yield* closing.cleanup.pipe(
-                Effect.andThen(Deferred.succeed(closing.done, undefined)),
+              yield* (cleanup ?? Effect.void).pipe(
+                Effect.andThen(Deferred.succeed(closing, undefined)),
                 Effect.forkIn(scope),
               );
           }).pipe(
@@ -8795,7 +8793,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   return (
                     closing === undefined
                       ? Effect.void
-                      : Deferred.await(closing.done).pipe(Effect.timeoutOption("10 seconds"))
+                      : Deferred.await(closing).pipe(Effect.timeoutOption("10 seconds"))
                   ).pipe(Effect.andThen(resume));
                 }
                 return Effect.fail(cause);
@@ -8840,10 +8838,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           function* (nativeThreadId: string) {
             // A resume may already wait on the pending entry; replacing it would strand that wait.
             const pending = threadClosings.get(nativeThreadId);
-            const closing = pending ?? {
-              done: Deferred.makeUnsafe<void>(),
-              cleanup: client.workers?.capture(nativeThreadId) ?? Effect.void,
-            };
+            const closing = pending ?? Deferred.makeUnsafe<void>();
+            client.workers?.refresh();
             threadClosings.set(nativeThreadId, closing);
             const { status } = yield* client.request("thread/unsubscribe", {
               threadId: nativeThreadId,
@@ -8852,11 +8848,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               if (threadClosings.get(nativeThreadId) === closing) {
                 threadClosings.delete(nativeThreadId);
                 loadedConfig.delete(nativeThreadId);
-                if (status === "notLoaded") yield* closing.cleanup;
-                yield* Deferred.succeed(closing.done, undefined);
+                if (status === "notLoaded" && client.workers)
+                  yield* client.workers.capture(nativeThreadId);
+                yield* Deferred.succeed(closing, undefined);
               }
             }
-            return closing.done;
+            return closing;
           },
         );
 
@@ -10027,7 +10024,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               // unarchives it on the next turn.
               if (unloadInput.archive === true) {
                 if (!archivedThreads.has(nativeThreadId)) {
-                  const cleanup = client.workers?.capture(nativeThreadId);
+                  client.workers?.refresh();
                   yield* client.request("thread/archive", { threadId: nativeThreadId }).pipe(
                     Effect.tapError((cause) =>
                       Effect.sync(() => {
@@ -10041,7 +10038,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     ),
                   );
                   archivedThreads.add(nativeThreadId);
-                  if (cleanup) yield* cleanup;
+                  if (client.workers) yield* client.workers.capture(nativeThreadId);
                 }
                 loadedConfig.delete(nativeThreadId);
               } else {

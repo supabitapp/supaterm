@@ -553,14 +553,12 @@ export const layerWithOptions = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const agentScope = yield* AgentScope;
       const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
-      const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>, preserveOnFailure = false) =>
+      const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
           ? Effect.succeed(new Set<ThreadId>())
           : portDiscovery.value.listeningAgentThreads(threadIds).pipe(
               Effect.catchCause(() => Effect.undefined),
-              Effect.map(
-                (listening) => listening ?? (preserveOnFailure ? threadIds : new Set<ThreadId>()),
-              ),
+              Effect.map((listening) => listening ?? threadIds),
             );
       const hasListeningAgentServerFor = (ids: ReadonlySet<ThreadId>) =>
         listeningAgentThreads(ids).pipe(Effect.map((listening) => listening.size > 0));
@@ -4049,7 +4047,7 @@ export const layerWithOptions = (
               if (current?.supportsMultipleProviderThreads !== true) return false;
               const others = new Set(current.attachedThreadIds);
               if (input.stoppingThreadId !== undefined) others.delete(input.stoppingThreadId);
-              return (yield* listeningAgentThreads(others, true)).size > 0;
+              return (yield* listeningAgentThreads(others)).size > 0;
             }),
           });
           // Scope, not presence: open can install a replacement under the same id meanwhile, and
@@ -4066,7 +4064,7 @@ export const layerWithOptions = (
             if (entry === undefined || !entry.supportsMultipleProviderThreads) return [];
             const siblings = new Set(entry.attachedThreadIds);
             siblings.delete(input.threadId);
-            const listening = yield* listeningAgentThreads(siblings, true);
+            const listening = yield* listeningAgentThreads(siblings);
             return yield* Effect.filter(siblings, (threadId) =>
               // Runs, not the shell's activeRunId: the shell omits silent runs such as idle
               // compaction. Background work outlives its run and still needs the process.

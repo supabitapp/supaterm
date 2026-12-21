@@ -2862,14 +2862,16 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
-      const listeningThreads = yield* Ref.make<ReadonlySet<ThreadId>>(new Set());
+      const listeningThreads = yield* Ref.make<ReadonlySet<ThreadId> | undefined>(new Set());
       const probes = yield* Queue.unbounded<boolean>();
       const eventStreamsEnded = yield* Queue.unbounded<ProviderSessionId>();
       const portDiscoveryLayer = PortScanner.layerTestWith({
         listeningAgentThreads: (threadIds) =>
           Ref.get(listeningThreads).pipe(
-            Effect.map((active) => new Set([...threadIds].filter((id) => active.has(id)))),
-            Effect.tap((found) => Queue.offer(probes, found.size > 0)),
+            Effect.map(
+              (active) => active && new Set([...threadIds].filter((id) => active.has(id))),
+            ),
+            Effect.tap((found) => Queue.offer(probes, found !== undefined && found.size > 0)),
           ),
       });
 
@@ -2910,6 +2912,10 @@ it.effect(
         }
         assert.isTrue(yield* manager.isLive(providerSessionId));
         assert.equal((yield* Ref.get(state)).closeCount, 0);
+
+        yield* Ref.set(listeningThreads, undefined);
+        assert.equal(yield* nextIdleCheck, "probed");
+        assert.isTrue(yield* manager.isLive(providerSessionId));
 
         // Once the dev server stops, the next idle check releases the session.
         yield* Ref.set(listeningThreads, new Set());

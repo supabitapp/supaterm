@@ -97,6 +97,11 @@ export const recover = Effect.fn("MacWorkerRecovery.recover")(function* (
   if (!recovery.boot) return;
   const { record, fromOwner } = snapshot;
   if (record.boot !== recovery.boot) return remove(file);
+  if (fromOwner) {
+    for (let attempt = 0; attempt < 10 && recovery.state(record.owner) !== "gone"; attempt++) {
+      yield* Effect.sleep("50 millis");
+    }
+  }
   if (recovery.state(record.owner) !== "gone") return;
   const eligible: Identity[] = [];
   for (const { marker, workers } of record.launches) {

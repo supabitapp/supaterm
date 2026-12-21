@@ -7740,28 +7740,46 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
       assert(workers);
       return { cli, workers, pids, nextMessage };
     });
-  it.live(
-    "stops untagged workers under a bundled Python interpreter without signalling the interpreter",
-    () =>
-      Effect.gen(function* () {
-        const {
-          workers,
-          pids: [interpreter, runner],
-        } = yield* openRunner(`
+  it.live("stops command-line tools inside Xcode and the workers they launched", () =>
+    Effect.gen(function* () {
+      const {
+        workers,
+        pids: [make, worker],
+      } = yield* openRunner(`
+        const {spawn}=require("node:child_process");
+        const job = spawn("/usr/bin/make",["-f","-"],{
+          stdio:["pipe","pipe","ignore"],env:{PATH:"/usr/bin:/bin",CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"build"}
+        });
+        job.stdin.end("dev:\\n\\t@'"+process.execPath+"' -e 'console.log(process.pid); setTimeout(()=>{},15000)'\\n");
+        job.stdout.once("data",chunk=>process.send([job.pid,Number(chunk)]));
+        process.on("disconnect",()=>job.kill());
+      `);
+      assert.isTrue(process.kill(worker, 0));
+      yield* workers.capture("test", new Set(["build"]));
+      assert.throws(() => process.kill(worker, 0), /ESRCH/);
+      assert.throws(() => process.kill(make, 0), /ESRCH/);
+    }).pipe(Effect.scoped),
+  );
+  it.live("stops a bundled Python command and its untagged workers", () =>
+    Effect.gen(function* () {
+      const {
+        workers,
+        pids: [interpreter, runner],
+      } = yield* openRunner(`
         const {spawn}=require("node:child_process");
         const script = "import subprocess,sys; subprocess.run([sys.argv[1], '-e', sys.argv[2]]); input()";
         const wrapper = "const job = require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], {env:{}}); console.log(JSON.stringify([process.ppid,job.pid])); process.stdin.on('end',()=>job.stdin.end()).resume()";
         const python = spawn("/bin/sh", ["-c", '"/usr/bin/python3" "$@"; exit $?', "sh", "-c", script, process.execPath, wrapper], {
-          detached: true, stdio:["pipe","pipe","inherit"], env:{CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"integration"}
+          detached: true, stdio:["pipe","pipe","ignore"], env:{CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"integration"}
         });
         python.stdout.once("data", chunk => process.send(JSON.parse(chunk)));
         process.on("disconnect",()=>python.stdin.end("done\\n"));
       `);
-        assert.isTrue(process.kill(runner, 0));
-        yield* workers.capture("test", new Set(["integration"]));
-        assert.throws(() => process.kill(runner, 0), /ESRCH/);
-        assert.isTrue(process.kill(interpreter, 0));
-      }).pipe(Effect.scoped),
+      assert.isTrue(process.kill(runner, 0));
+      yield* workers.capture("test", new Set(["integration"]));
+      assert.throws(() => process.kill(runner, 0), /ESRCH/);
+      assert.throws(() => process.kill(interpreter, 0), /ESRCH/);
+    }).pipe(Effect.scoped),
   );
   it.live.each(["stop", "unload", "already unloaded", "archive"] as const)(
     "reaps a separate-group worker on %s and preserves a sibling with the same tool id",
@@ -7787,7 +7805,13 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
               process.send([start("fake-codex-thread-1"), start("sibling")]);
             `);
         let replacement: number | undefined;
-
+        const launchDuringRequest = Effect.promise(async () => {
+          const started = nextMessage();
+          cli.send("fake-codex-thread-1");
+          const pid = await started;
+          assert(typeof pid === "number");
+          replacement = pid;
+        });
         const { thread, harness } = yield* openCodexHarness({
           workers,
           client: {
@@ -7807,22 +7831,18 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
               if (method === "thread/backgroundTerminals/list")
                 return Effect.succeed({ data: [{ processId: "4242" }], nextCursor: null });
               if (method === "thread/backgroundTerminals/terminate")
-                return Effect.promise(async () => {
-                  const started = nextMessage();
-                  cli.send("fake-codex-thread-1");
-                  const pid = await started;
-                  assert(typeof pid === "number");
-                  replacement = pid;
-                  return { terminated: true };
-                });
+                return launchDuringRequest.pipe(Effect.as({ terminated: true }));
               if (action === "unload" && method === "thread/unsubscribe") {
-                return controller
-                  .schedule(
-                    controller.emitNotification("thread/closed", {
-                      threadId: "fake-codex-thread-1",
-                    }),
-                  )
-                  .pipe(Effect.as({ status: "unsubscribed" }));
+                return launchDuringRequest.pipe(
+                  Effect.andThen(
+                    controller.schedule(
+                      controller.emitNotification("thread/closed", {
+                        threadId: "fake-codex-thread-1",
+                      }),
+                    ),
+                  ),
+                  Effect.as({ status: "unsubscribed" }),
+                );
               }
               if (method === "thread/archive") return Effect.succeed({});
               return fallback();
@@ -7846,6 +7866,10 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
           });
         assert.throws(() => process.kill(target, 0), /ESRCH/);
         assert.isTrue(process.kill(sibling, 0));
+        if (action === "unload") {
+          assert.isDefined(replacement);
+          assert.throws(() => process.kill(replacement!, 0), /ESRCH/);
+        }
         if (action === "stop") {
           assert.isDefined(replacement);
           assert.isTrue(process.kill(replacement!, 0));

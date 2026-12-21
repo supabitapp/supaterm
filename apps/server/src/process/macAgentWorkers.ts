@@ -14,7 +14,12 @@ interface Worker extends Identity {
   readonly itemId?: string | undefined;
 }
 
-const appBundle = /\.app\/Contents\//i;
+const isApplication = (executable: string) =>
+  /\.app\/Contents\/(?!Developer\/)/i.test(executable) &&
+  !/\.framework\/Versions\/[^/]+\/Resources\/Python\.app\/Contents\/MacOS\/Python$/i.test(
+    executable,
+  );
+const SZOMB = 5;
 const PROC_PIDTBSDINFO = 3;
 const PROC_BSDINFO_SIZE = 136;
 const CTL_KERN = 1;
@@ -45,11 +50,12 @@ async function openNative() {
       funcName: "proc_pidinfo",
       retType: D.I32,
       paramsType: [D.I32, D.I32, D.BigInt, D.U8Array, D.I32],
-      paramsValue: [pid, PROC_PIDTBSDINFO, 0n, info, info.length],
+      paramsValue: [pid, PROC_PIDTBSDINFO, 1n, info, info.length],
     });
     if (bytes !== info.length || info.readUInt32LE(12) !== pid) return undefined;
     return {
       pid,
+      zombie: info.readUInt32LE(4) === SZOMB,
       parent: info.readUInt32LE(16),
       birth: Number(info.readBigUInt64LE(120)) * 1_000_000 + Number(info.readBigUInt64LE(128)),
     };
@@ -128,7 +134,7 @@ async function openNative() {
   };
   const state = (worker: Identity) => {
     const current = identity(worker.pid);
-    if (current) return current.birth === worker.birth ? "live" : "gone";
+    if (current) return !current.zombie && current.birth === worker.birth ? "live" : "gone";
     try {
       process.kill(worker.pid, 0);
     } catch (e) {
@@ -139,7 +145,7 @@ async function openNative() {
   const signal = (worker: Identity, name: "SIGTERM" | "SIGKILL") => {
     const token = audit.read(worker.pid);
     const executable = audit.executable(worker.pid);
-    if (!token || !executable || appBundle.test(executable) || state(worker) !== "live") return;
+    if (!token || !executable || isApplication(executable) || state(worker) !== "live") return;
     try {
       audit.signal(token, name);
     } catch {}
@@ -216,16 +222,7 @@ function watch(
         const row = native.identity(child);
         if (!row || row.parent !== parent.pid || row.birth < parent.birth) continue;
         const executable = native.executable(child);
-        if (!executable) continue;
-        if (appBundle.test(executable)) {
-          if (
-            /\.framework\/Versions\/[^/]+\/Resources\/[^/]+\.app\/Contents\/MacOS\//i.test(
-              executable,
-            )
-          )
-            pending.push({ ...row, threadId: parent.threadId, itemId: parent.itemId });
-          continue;
-        }
+        if (!executable || isApplication(executable)) continue;
         const owner = identify(child, parent);
         if (native.state(parent) !== "live" || native.state(row) !== "live") continue;
         const worker: Worker = { pid: child, birth: row.birth, ...owner };
@@ -311,7 +308,7 @@ function watchClaude(
         const row = native.identity(child);
         if (!row || row.birth < monitor.root.birth || row.parent !== 1) continue;
         const executable = native.executable(child);
-        if (!executable || appBundle.test(executable) || !native.command(child, marker)?.marked)
+        if (!executable || isApplication(executable) || !native.command(child, marker)?.marked)
           continue;
         if (native.state(row) === "live" && native.session(child) === pid) monitor.remember(row);
       }
