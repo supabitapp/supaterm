@@ -140,7 +140,7 @@ const imageProps = {
 </Layout>
 
 <script>
-  import { createLatestReleaseLoader, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
+  import { createLatestReleaseLoader, installerUrl, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
 
   const page = document.getElementById("download-page")!;
   const versionLabel = document.getElementById("version-label")!;
@@ -188,8 +188,7 @@ const imageProps = {
           : release.tag_name;
       if (release.html_url) changelogLink.href = release.html_url;
       links.forEach((link) => {
-        const match = (release.assets ?? []).find((a) => a.name.endsWith(`-${link.dataset.asset}`));
-        link.href = match?.browser_download_url ?? fallback;
+        link.href = installerUrl(release, link.dataset.asset!) ?? fallback;
       });
     } catch {
       versionLabel.textContent = "Version unavailable";

@@ -51,5 +51,6 @@ native/**/target/
 
 /packages/ssh/.ssh-launcher-test-*/
 .wrangler/
+.cloudflare/
 apps/docs/.blume/
 __pycache__/
