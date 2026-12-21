@@ -109,5 +109,7 @@ jobs:
         with:
           profile: cloudflare
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+      - name: Deploy download CDN
+        run: vp dlx wrangler@4.147.0 deploy --config apps/marketing/cdn/wrangler.json
       - name: Deploy site
         run: vp dlx wrangler@4.147.0 deploy --config apps/marketing/wrangler.json

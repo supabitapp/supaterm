@@ -174,7 +174,7 @@ const description = "An open-source agentic development environment for desktop,
 </Layout>
 
 <script>
-  import { fetchLatestRelease, RELEASES_URL, type ReleaseAsset } from "../lib/releases";
+  import { fetchLatestRelease, installerUrl, RELEASES_URL } from "../lib/releases";
 
   const PLATFORMS = {
     mac: { os: "mac", label: "Download for macOS" },
@@ -187,19 +187,6 @@ const description = "An open-source agentic development environment for desktop,
   function detectPlatform(): Platform | null {
     const os = document.documentElement.dataset.platform;
     return os && os in PLATFORMS ? PLATFORMS[os as keyof typeof PLATFORMS] : null;
-  }
-
-  // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
-  // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
-  // users pick their build on /download.
-  function pickAsset(assets: ReleaseAsset[], platform: Platform): string | null {
-    if (platform.os === "win") {
-      return assets.find((a) => a.name.endsWith("-x64.exe"))?.browser_download_url ?? null;
-    }
-    if (platform.os === "mac") {
-      return assets.find((a) => a.name.endsWith("-arm64.dmg"))?.browser_download_url ?? null;
-    }
-    return null;
   }
 
   async function init() {
@@ -218,7 +205,10 @@ const description = "An open-source agentic development environment for desktop,
 
     try {
       const release = await fetchLatestRelease();
-      const url = pickAsset(release.assets ?? [], platform);
+      // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
+      // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
+      // users pick their build on /download.
+      const url = installerUrl(release, platform.os === "mac" ? "arm64.dmg" : "x64.exe");
       if (url && btn) {
         btn.href = url;
         btn.removeAttribute("target");

@@ -9,7 +9,8 @@ const LIST_API_URL = `https://api.github.com/repos/${REPO}/releases?per_page=10`
 
 export type ReleaseChannel = "stable" | "nightly";
 
-export interface ReleaseAsset {
+interface ReleaseAsset {
+  digest?: string | null;
   name: string;
   browser_download_url: string;
 }
@@ -19,6 +20,12 @@ export interface Release {
   html_url: string;
   published_at: string;
   assets: ReleaseAsset[];
+}
+
+export function installerUrl(release: Release, suffix: string) {
+  const asset = release.assets?.find((asset) => asset.name.endsWith(`-${suffix}`));
+  if (!asset?.digest?.startsWith("sha256:")) return asset?.browser_download_url;
+  return `https://cdn.supaterm.com/${release.tag_name}/${asset.name}?sha256=${asset.digest.slice(7)}`;
 }
 
 function cacheKey(channel: ReleaseChannel) {

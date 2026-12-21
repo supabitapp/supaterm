@@ -59,6 +59,19 @@ Windows packages the bundled server and its unpacked native modules in `resource
 
 Release jobs read credentials from 1Password through the fnox profiles in [`.github/fnox.toml`](../../.github/fnox.toml). Store `OP_SERVICE_ACCOUNT_TOKEN` for a read-only service account in the GitHub `release` environment. That environment must allow `main` and release tags, and a preview branch needs explicit access before dispatch. The `cloudflare` profile's `CLOUDFLARE_API_TOKEN` needs Workers Scripts edit access in the account, plus Workers Routes edit and Zone read for `supaterm.com`.
 
+### Website installer cache
+
+Marketing Deploy publishes the download Worker before the site. For a new Cloudflare account, enable R2 and run these once with Workers R2 Storage edit access. Keep the bucket private.
+
+```sh
+config=apps/marketing/cdn/wrangler.json
+vp dlx wrangler@4.147.0 r2 bucket create supaterm-installers --config "$config"
+vp dlx wrangler@4.147.0 r2 bucket lifecycle add supaterm-installers stable stable/ --expire-days 7 --config "$config"
+vp dlx wrangler@4.147.0 r2 bucket lifecycle add supaterm-installers nightly nightly/ --expire-days 2 --config "$config"
+```
+
+GitHub Releases remains the source of truth. The next download after eviction refills the cache. Replacing a published installer changes the SHA-256 in its website URL. When withdrawing a build, also remove its R2 objects and purge the Worker's cache.
+
 ### npm OIDC trusted publishing
 
 Configure `supaterm` on npm with GitHub Actions Trusted Publishing for `.github/workflows/release.yml` (the workflow publishes only the `supaterm` launcher tarball via `npm publish --provenance`). Set the publisher's environment to `release`, which `publish_cli` declares.
