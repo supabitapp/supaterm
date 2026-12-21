@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "stable",
+      "enabled": true,
+      "conditions": { "prefix": "stable/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+    },
+    {
+      "id": "nightly",
+      "enabled": true,
+      "conditions": { "prefix": "nightly/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 172800 } }
+    },
+    {
+      "id": "abort-incomplete-uploads",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+    }
+  ]
+}

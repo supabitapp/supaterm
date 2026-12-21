@@ -64,10 +64,9 @@ Release jobs read credentials from 1Password through the fnox profiles in [`.git
 Marketing Deploy publishes the download Worker before the site. For a new Cloudflare account, enable R2 and run these once with Workers R2 Storage edit access. Keep the bucket private.
 
 ```sh
-config=apps/marketing/cdn/wrangler.json
-vp dlx wrangler@4.147.0 r2 bucket create supaterm-installers --config "$config"
-vp dlx wrangler@4.147.0 r2 bucket lifecycle add supaterm-installers stable stable/ --expire-days 7 --config "$config"
-vp dlx wrangler@4.147.0 r2 bucket lifecycle add supaterm-installers nightly nightly/ --expire-days 2 --config "$config"
+cd apps/marketing/cdn
+cf r2 buckets create --name supaterm-installers
+cf r2 buckets lifecycle replace supaterm-installers --body "$(cat lifecycle.json)"
 ```
 
 GitHub Releases remains the source of truth. The next download after eviction refills the cache. Replacing a published installer changes the SHA-256 in its website URL. When withdrawing a build, also remove its R2 objects and purge the Worker's cache.
