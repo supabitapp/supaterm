@@ -12,8 +12,8 @@ Don't style a raw `<button>`, `<input>`, `<select>`, or `<textarea>` to look lik
 primitive provides. Raw elements are right when the element isn't that control: semantic rows, tabs,
 resize handles, swatches, editor surfaces, anything whose behavior or geometry differs by design.
 
-Icons come from `@supaterm/icons` ([`packages/icons`](../../packages/icons)), the Phosphor set
-every client shares. Never add another icon library or hand-draw a glyph.
+Icons come from `@supaterm/icons` ([`packages/icons`](../../packages/icons)), the catalog
+every client shares. Use Phosphor by default. Never add another icon library or hand-draw a glyph.
 [Icons](../operations/00_development.md#icons) says how to add one.
 
 ## Styles

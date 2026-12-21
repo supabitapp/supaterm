@@ -3,6 +3,12 @@ import type { IconProps } from "@phosphor-icons/react";
 import type { IconNode } from "./iconNode.ts";
 import { iconDefaults } from "./iconDefaults.ts";
 
+export function createNodeIcon(node: IconNode) {
+  return function AppIcon(props: IconProps) {
+    return createElement(NodeIcon, { ...props, node });
+  };
+}
+
 export function NodeIcon({ node, ...input }: IconProps & { readonly node: IconNode }) {
   const { size, children, ...props } = iconDefaults(input);
   return createElement(
