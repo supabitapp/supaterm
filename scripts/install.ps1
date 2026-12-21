@@ -9,7 +9,7 @@
 #   SUPATERM_VERSION           exact version to install (overrides SUPATERM_CHANNEL)
 #   SUPATERM_HOME              Supaterm home directory (default: ~\.supaterm)
 #   SUPATERM_INSTALL_BIN_DIR   where supaterm.cmd is written (default: ~\.local\bin)
-#   SUPATERM_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
+#   SUPATERM_RELEASE_BASE_URL  override the default GitHub and CDN sources
 #
 # The archive is unpacked into $SUPATERM_HOME\runtime\versions\<version>, the
 # same layout `supaterm service install` uses, so the service reuses this download.
@@ -187,13 +187,19 @@ if ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $version)) {
       }
       throw
     }
-    Fetch "$baseUrl/v$version/$archive" (Join-Path $staging $archive) -progress
-
-    Step "Verifying the download..."
 
     $expected = (Get-Content (Join-Path $staging "SHA256SUMS") | Where-Object { $_ -match "\s\*?$([regex]::Escape($archive))$" } | Select-Object -First 1)
     if (-not $expected) { Fail "$archive is not listed in SHA256SUMS" }
     $expected = ($expected -split "\s+")[0].ToLowerInvariant()
+    $destination = Join-Path $staging $archive
+    if ($env:SUPATERM_RELEASE_BASE_URL -or $version -match "-preview\.") {
+      Fetch "$baseUrl/v$version/$archive" $destination -progress
+    } else {
+      try { Fetch "https://cdn.supaterm.com/v$version/${archive}?sha256=$expected" $destination -progress }
+      catch { Fetch "$baseUrl/v$version/$archive" $destination -progress }
+    }
+
+    Step "Verifying the download..."
     $actual = (Get-FileHash -Algorithm SHA256 (Join-Path $staging $archive)).Hash.ToLowerInvariant()
     if ($actual -ne $expected) { Fail "checksum mismatch for $archive" }
 

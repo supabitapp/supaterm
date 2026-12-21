@@ -35,7 +35,7 @@ Apple signing defaults to SUPABIT (`9ZLSJ2GN2B`). `MACOS_SIGNING_TEAM_ID`, `MACO
 
 ## Update feed
 
-The desktop updater takes the higher version from GitHub's `releases.atom` and the `update-feed` release's `nightly.json`. It scans the GitHub API only when Atom has no nightly and the pointer offers nothing new. **Never delete the `update-feed` release.**
+Official desktop builds check `https://cdn.supaterm.com/updates/` for a platform manifest. The Worker uses GitHub’s latest stable release. For nightlies it takes the newer version from `releases.atom` and the `update-feed` release’s `nightly.json` pointer. **Never delete the `update-feed` release.**
 
 - **Feed check.** Every scheduled tick and every nightly runs **Check the update feed**, which rewrites a missing or outdated pointer and keeps `update-feed` public and never latest. An unreadable Atom feed is only a warning.
 - **Atom failure.** Builds older than the pointer read only the first nightly among the ten newest tags of any kind, so the job fails when that is not the newest nightly. The job log lists the tags. The usual cause is a preview from a branch not rebased onto `main`. Only delete confirmed stray tags (`git push origin :refs/tags/<tag>`). Converting a release to a draft leaves its tag in place. Anything users should not be offered stays a draft or uses one rolling tag, like `desktop-preview`.

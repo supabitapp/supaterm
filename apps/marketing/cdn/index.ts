@@ -1,19 +1,27 @@
-import { parseInstaller, RELEASES_API_URL } from "./installer.ts";
+import { parseInstaller } from "./installer.ts";
+import { publishedRelease } from "./release.ts";
+import { updateManifest } from "./updates.ts";
 
-async function fill(bucket: R2Bucket, installer: NonNullable<ReturnType<typeof parseInstaller>>) {
-  const { tag, name, sha256, origin, key } = installer;
-  const metadata = await fetch(`${RELEASES_API_URL}/tags/${tag}`, {
-    headers: { "User-Agent": "supaterm-cdn" },
-  });
-  if (!metadata.ok) return;
-  const release = await metadata.json<{ assets: { name: string; digest: string | null }[] }>();
-  if (!release.assets.some((asset) => asset.name === name && asset.digest === `sha256:${sha256}`))
-    return;
+type Installer = NonNullable<ReturnType<typeof parseInstaller>>;
 
-  const response = await fetch(origin);
-  if (response.status !== 200 || !response.body) return;
-  await bucket.put(key, response.body, { sha256 });
-  return bucket.get(key);
+async function publishedDigest(bucket: R2Bucket, { tag, name, releaseKey }: Installer) {
+  const release = await publishedRelease(bucket, tag, releaseKey);
+  return /^sha256:([a-f0-9]{64})$/.exec(release?.digests[name] ?? "")?.[1];
+}
+
+async function cachedAsset(bucket: R2Bucket, installer: Installer) {
+  const sha256 = installer.sha256 ?? (await publishedDigest(bucket, installer));
+  if (!sha256) return;
+  const key = `${installer.releaseKey}/${installer.name}/${sha256}`;
+  let object = await bucket.get(key);
+  if (!object) {
+    if (installer.sha256 && (await publishedDigest(bucket, installer)) !== sha256) return;
+    const response = await fetch(installer.origin);
+    if (response.status !== 200 || !response.body) return;
+    await bucket.put(key, response.body, { sha256 });
+    object = await bucket.get(key);
+  }
+  if (object) return { object, sha256 };
 }
 
 export default {
@@ -23,13 +31,22 @@ export default {
     }
 
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname.startsWith("/updates/")) {
+      try {
+        return await updateManifest(pathname, INSTALLERS);
+      } catch (error) {
+        console.error("Update feed failed", pathname, error);
+        return new Response(null, { status: 502, headers: { "Cache-Control": "no-store" } });
+      }
+    }
     const installer = parseInstaller(pathname, searchParams.get("sha256"));
     if (!installer) return new Response(null, { status: 404 });
 
-    const { key, origin, name, sha256 } = installer;
+    const { origin, name } = installer;
     try {
-      const object = (await INSTALLERS.get(key)) ?? (await fill(INSTALLERS, installer));
-      if (object) {
+      const cached = await cachedAsset(INSTALLERS, installer);
+      if (cached) {
+        const { object, sha256 } = cached;
         return new Response(object.body, {
           headers: {
             "Accept-Ranges": "bytes",

@@ -551,9 +551,15 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261216.1
         version: 5.20261216.1
+      fast-xml-parser:
+        specifier: 5.7.3
+        version: 5.7.3
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
 
   apps/mobile:
     dependencies:

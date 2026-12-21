@@ -21,7 +21,9 @@ it("routes a nightly AppImage by digest and keeps GitHub links for unsupported b
   const url = new URL(installerUrl(release, "x86_64.AppImage")!);
   expect(url.origin).toBe("https://cdn.supaterm.com");
   expect(parseInstaller(url.pathname, url.searchParams.get("sha256"))).toMatchObject({
-    key: `nightly/${tag}/${name}/${sha256}`,
+    releaseKey: `nightly/${tag}`,
+    name,
+    sha256,
     origin: github,
   });
   expect(installerUrl({ ...release, tag_name: "desktop-preview" }, "x86_64.AppImage")).toBe(github);
