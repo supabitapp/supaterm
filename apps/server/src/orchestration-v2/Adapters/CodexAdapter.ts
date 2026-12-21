@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import -- CLI workers inherit a unique launch marker.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- CLI workers inherit a unique launch marker.
 import * as NodeCrypto from "node:crypto";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
@@ -67,7 +67,7 @@ import {
 } from "@supaterm/contracts";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
-import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
+import { trackAgentProcess, AgentScope, cliMarkerEnv } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   COMPUTER_USE_TOOL_SOURCE,
@@ -2241,7 +2241,7 @@ export const openCodexAppServerClient: (
   const launchId = agentScope.watchWorkers ? NodeCrypto.randomUUID() : undefined;
   const environment = {
     ...codexAppServerEnvironment(input.environment),
-    ...(launchId && { SUPATERM_CODEX_CLI: launchId }),
+    ...(launchId && { [cliMarkerEnv.codex]: launchId }),
     ...(input.settings.homePath ? { CODEX_HOME: input.settings.homePath } : {}),
   };
   const binaryPath = input.settings.binaryPath || "codex";
@@ -2299,7 +2299,7 @@ export const openCodexAppServerClient: (
   const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
     Effect.provide(context),
   );
-  const workers = agentScope.watchWorkers?.(handle.pid, "codex", `SUPATERM_CODEX_CLI=${launchId}`);
+  const workers = launchId && agentScope.watchWorkers?.codex(handle.pid, launchId);
   if (workers) {
     finishWorkers = workers.close;
     yield* Scope.addFinalizer(scope, Effect.sync(workers.refresh));

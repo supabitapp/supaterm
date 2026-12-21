@@ -556,13 +556,12 @@ export const layerWithOptions = (
       const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>, preserveOnFailure = false) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
           ? Effect.succeed(new Set<ThreadId>())
-          : portDiscovery.value
-              .listeningAgentThreads(threadIds, preserveOnFailure ? threadIds : undefined)
-              .pipe(
-                Effect.catchCause(() =>
-                  Effect.succeed(preserveOnFailure ? threadIds : new Set<ThreadId>()),
-                ),
-              );
+          : portDiscovery.value.listeningAgentThreads(threadIds).pipe(
+              Effect.catchCause(() => Effect.undefined),
+              Effect.map(
+                (listening) => listening ?? (preserveOnFailure ? threadIds : new Set<ThreadId>()),
+              ),
+            );
       const hasListeningAgentServerFor = (ids: ReadonlySet<ThreadId>) =>
         listeningAgentThreads(ids).pipe(Effect.map((listening) => listening.size > 0));
       const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;

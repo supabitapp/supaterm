@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- real child processes exercise the macOS worker lifecycle.
 import * as NodeChildProcess from "node:child_process";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import type { AgentWorkers } from "@supaterm/shared/AgentScope";
+import type { CodexWorkers } from "@supaterm/shared/AgentScope";
 import * as MacAgentWorkers from "../../process/macAgentWorkers.ts";
 import * as Stream from "effect/Stream";
 import * as Path from "effect/Path";
@@ -691,7 +691,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
   options: {
     readonly scenario?: string;
     readonly client?: FakeCodexClientOptions;
-    readonly workers?: AgentWorkers;
+    readonly workers?: CodexWorkers;
     readonly windowsShellThreads?: Effect.Effect<ReadonlyArray<string>>;
     readonly compatibility?: CodexAdapter.CodexAdapterOptions["compatibility"];
     readonly onUsageLimits?: CodexAdapter.CodexAdapterOptions["onUsageLimits"];
@@ -7736,7 +7736,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
       const pids = yield* decodeWorkers(yield* Effect.promise(nextMessage));
       const watch = yield* MacAgentWorkers.make;
       assert(cli.pid !== undefined);
-      const workers = watch(cli.pid, "codex");
+      const workers = watch.codex(cli.pid, "fixture");
       assert(workers);
       return { cli, workers, pids, nextMessage };
     });
@@ -7750,11 +7750,11 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
         } = yield* openRunner(`
         const {spawn}=require("node:child_process");
         const script = "import subprocess,sys; subprocess.run([sys.argv[1], '-e', sys.argv[2]]); input()";
-        const wrapper = "const job = require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], {env:{}}); console.log(job.pid); process.stdin.on('end',()=>job.stdin.end()).resume()";
-        const python = spawn("/usr/bin/python3", ["-c", script, process.execPath, wrapper], {
+        const wrapper = "const job = require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], {env:{}}); console.log(JSON.stringify([process.ppid,job.pid])); process.stdin.on('end',()=>job.stdin.end()).resume()";
+        const python = spawn("/bin/sh", ["-c", '"/usr/bin/python3" "$@"; exit $?', "sh", "-c", script, process.execPath, wrapper], {
           detached: true, stdio:["pipe","pipe","inherit"], env:{CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"integration"}
         });
-        python.stdout.once("data", chunk => process.send([python.pid,Number(chunk)]));
+        python.stdout.once("data", chunk => process.send(JSON.parse(chunk)));
         process.on("disconnect",()=>python.stdin.end("done\\n"));
       `);
         assert.isTrue(process.kill(runner, 0));

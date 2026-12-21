@@ -1012,7 +1012,7 @@ effectIt.effect.each(
       const scanner = yield* PortScanner.PortDiscovery;
       scanner.trackAgent();
       // A pinned session is never closed, so a pending provider update waits on it forever.
-      expect((yield* scanner.listeningAgentThreads(new Set([thread]))).has(thread)).toBe(false);
+      expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(false);
       // Windows scans list terminal servers only.
       if (platform !== "win32") expect(yield* scanner.scan()).toEqual([]);
 
@@ -1020,13 +1020,13 @@ effectIt.effect.each(
       if (platform !== "win32") {
         expect(yield* scanner.scan()).toMatchObject([{ pid: 4600, agent: { threadId: thread } }]);
       }
-      expect((yield* scanner.listeningAgentThreads(new Set([thread]))).has(thread)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(true);
 
       listeners = [4500, 4700];
       if (platform !== "win32") {
         expect(yield* scanner.scan()).toMatchObject([{ pid: 4700, agent: { threadId: thread } }]);
       }
-      expect((yield* scanner.listeningAgentThreads(new Set([thread]))).has(thread)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(true);
 
       // The MCP server exits. Unix reparents its dev server, here to a user service manager.
       listeners = [4600];
@@ -1035,7 +1035,7 @@ effectIt.effect.each(
         processes.set(4600, { ...processes.get(4600)!, parent: 900 });
         processes.set(900, { parent: 1, group: 900, command: "systemd", marked: false });
       }
-      expect((yield* scanner.listeningAgentThreads(new Set([thread]))).has(thread)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(true);
     }).pipe(
       Effect.provide(layer),
       Effect.provideService(WindowsProcessEnvironment.NativeBinding, null),
@@ -1307,22 +1307,22 @@ effectIt.effect.each(["linux-proc", "linux-lsof", "darwin", "win32"] as const)(
       });
 
       // Both threads sharing port 43130 with an unowned listener are still detected.
-      expect((yield* scanner.listeningAgentThreads(new Set([threadA]))).has(threadA)).toBe(true);
-      expect((yield* scanner.listeningAgentThreads(new Set([threadB]))).has(threadB)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([threadA])))?.has(threadA)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([threadB])))?.has(threadB)).toBe(true);
       // Agent CLI and terminal-owned servers remain excluded.
-      expect((yield* scanner.listeningAgentThreads(new Set([cliThread]))).has(cliThread)).toBe(
+      expect((yield* scanner.listeningAgentThreads(new Set([cliThread])))?.has(cliThread)).toBe(
         false,
       );
       expect(
-        (yield* scanner.listeningAgentThreads(new Set([terminalThread]))).has(terminalThread),
+        (yield* scanner.listeningAgentThreads(new Set([terminalThread])))?.has(terminalThread),
       ).toBe(false);
 
       // Even while retained, lifecycle checks re-read ownership so a reused PID cannot pin a session.
       yield* scanner.retain;
-      expect((yield* scanner.listeningAgentThreads(new Set([threadA]))).has(threadA)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([threadA])))?.has(threadA)).toBe(true);
       reused = true;
-      expect((yield* scanner.listeningAgentThreads(new Set([threadA]))).has(threadA)).toBe(false);
-      expect((yield* scanner.listeningAgentThreads(new Set([threadB]))).has(threadB)).toBe(true);
+      expect((yield* scanner.listeningAgentThreads(new Set([threadA])))?.has(threadA)).toBe(false);
+      expect((yield* scanner.listeningAgentThreads(new Set([threadB])))?.has(threadB)).toBe(true);
     }).pipe(
       Effect.scoped,
       Effect.provide(layer),

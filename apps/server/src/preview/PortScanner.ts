@@ -81,8 +81,7 @@ export class PortDiscovery extends Context.Service<
     ) => Effect.Effect<void, PreviewStopLocalServerError>;
     readonly listeningAgentThreads: (
       threadIds: ReadonlySet<ThreadId>,
-      onUnavailable?: ReadonlySet<ThreadId>,
-    ) => Effect.Effect<ReadonlySet<ThreadId>>;
+    ) => Effect.Effect<ReadonlySet<ThreadId> | undefined>;
   }
 >()("supaterm/preview/PortScanner/PortDiscovery") {}
 
@@ -1261,7 +1260,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
 
   const listeningAgentThreads: PortDiscovery["Service"]["listeningAgentThreads"] = Effect.fn(
     "PortDiscovery.listeningAgentThreads",
-  )(function* (threadIds, onUnavailable) {
+  )(function* (threadIds) {
     if (threadIds.size === 0 || !listenerDiscovery) return new Set<ThreadId>();
     return yield* scanSemaphore.withPermits(1)(
       Effect.gen(function* () {
@@ -1290,7 +1289,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
                 ),
               )
             : (yield* scanUnixListeners(resolveOwners))?.owners;
-        if (owners == null) return onUnavailable ?? new Set<ThreadId>();
+        if (owners == null) return;
         const listening = new Set<ThreadId>();
         for (const owner of owners.values()) {
           if (

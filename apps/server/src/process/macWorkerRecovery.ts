@@ -5,7 +5,9 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { cliMarkerEnv } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -21,7 +23,7 @@ const OwnershipRecord = Schema.Struct({
   launches: Schema.Array(
     Schema.Struct({
       marker: Schema.String.check(
-        Schema.isPattern(/^SUPATERM_(?:CODEX|CLAUDE)_CLI=[0-9a-f-]{36}$/),
+        Schema.isPattern(new RegExp(`^(${Object.values(cliMarkerEnv).join("|")})=[0-9a-f-]{36}$`)),
       ),
       workers: Schema.Array(ProcessIdentity),
     }),
@@ -39,23 +41,38 @@ interface Recovery {
 
 const fingerprint = (data: string) => NodeCrypto.createHash("sha256").update(data).digest("hex");
 
-function read(file: string, published?: string) {
+function pruneStale(file: string, before: number) {
   try {
     const stat = NodeFS.lstatSync(file);
+    if (stat.isFile() && stat.uid === process.getuid?.() && stat.mtimeMs < before) remove(file);
+  } catch {}
+}
+
+function read(file: string, published?: string) {
+  let fd: number | undefined;
+  try {
+    fd = NodeFS.openSync(
+      file,
+      NodeFS.constants.O_RDONLY | NodeFS.constants.O_NOFOLLOW | NodeFS.constants.O_NONBLOCK,
+    );
+    const stat = NodeFS.fstatSync(fd);
     if (
       !stat.isFile() ||
+      stat.nlink !== 1 ||
       stat.uid !== process.getuid?.() ||
       (stat.mode & 0o077) !== 0 ||
       stat.size > 4 * 1024 * 1024
     )
       return;
-    const data = NodeFS.readFileSync(file, "utf8");
+    const data = NodeFS.readFileSync(fd, "utf8");
     return {
       record: decode(data),
       fromOwner: published !== undefined && fingerprint(data) === published,
     };
   } catch {
     return;
+  } finally {
+    if (fd !== undefined) NodeFS.closeSync(fd);
   }
 }
 
@@ -65,7 +82,7 @@ const remove = (file: string) => {
   } catch {}
 };
 
-export const recover = Effect.fn("MacWorkerRecovery.reconcile")(function* (
+export const recover = Effect.fn("MacWorkerRecovery.recover")(function* (
   recovery: Recovery,
   file: string,
   published?: string,
@@ -76,9 +93,10 @@ export const recover = Effect.fn("MacWorkerRecovery.reconcile")(function* (
   )
     return;
   const snapshot = read(file, published);
-  if (!snapshot || !recovery.boot) return;
+  if (!snapshot) return pruneStale(file, (yield* Clock.currentTimeMillis) - 86400000);
+  if (!recovery.boot) return;
   const { record, fromOwner } = snapshot;
-  if (record.boot !== recovery.boot) return;
+  if (record.boot !== recovery.boot) return remove(file);
   if (recovery.state(record.owner) !== "gone") return;
   const eligible: Identity[] = [];
   for (const { marker, workers } of record.launches) {
@@ -163,8 +181,10 @@ export const make = Effect.fn("MacWorkerRecovery.make")(function* (
   const files = entries(directory);
   if (!files) yield* Effect.logWarning("Could not open the macOS worker recovery directory");
   for (const entry of files ?? []) {
-    if (/^[0-9a-f-]{36}\.json$/.test(entry))
-      yield* recover(recovery, NodePath.join(directory, entry));
+    if (!/^[0-9a-f-]{36}\.json(?:\.pending)?$/.test(entry)) continue;
+    const path = NodePath.join(directory, entry);
+    if (entry.endsWith(".pending")) pruneStale(path, (yield* Clock.currentTimeMillis) - 86400000);
+    else yield* recover(recovery, path);
   }
   let previous = "";
   return (marker: string, workers: readonly Identity[]) => {

@@ -11,7 +11,7 @@ import type * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import type * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as ProviderEventLoggers from "@supaterm/provider-core/server/ProviderEventLoggers";
-import { AgentScope, type AgentWorkers } from "@supaterm/shared/AgentScope";
+import { AgentScope, type CodexWorkers } from "@supaterm/shared/AgentScope";
 import type * as CodexClient from "effect-codex-app-server/client";
 import * as Context from "effect/Context";
 import type * as Digest from "effect/crypto/Digest";
@@ -139,7 +139,7 @@ export interface CodexAppServerClientOpenInput {
 export interface CodexAppServerClientFactoryShape {
   readonly open: (input: CodexAppServerClientOpenInput) => Effect.Effect<
     CodexClient.CodexAppServerClient["Service"] & {
-      readonly workers?: AgentWorkers;
+      readonly workers?: CodexWorkers;
       readonly windowsShellThreads?: Effect.Effect<ReadonlyArray<string>>;
     },
     ProviderAdapter.ProviderAdapterOpenSessionError,
