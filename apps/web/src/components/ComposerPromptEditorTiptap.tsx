@@ -62,8 +62,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { createPortal } from "react-dom";
-import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useComposerPrefixWidget } from "./useComposerPrefixWidget";
 import { EditorContent, useEditor } from "@tiptap/react";
 
 import {
@@ -1654,20 +1653,7 @@ function ComposerPromptEditorTiptapInner(
     return true;
   };
 
-  const owner = useOwnerWindow();
-  const [prefixHost] = useState(() => owner.document.createElement("span"));
-  const prefixDecorations = ({ doc }: EditorState) => {
-    if (!prefix) return DecorationSet.empty;
-    const start = doc.firstChild?.type.name === "paragraph" ? 1 : 0;
-    return DecorationSet.create(doc, [
-      Decoration.widget(start, prefixHost, {
-        key: "composer-prefix",
-        side: -1,
-        stopEvent: () => true,
-      }),
-    ]);
-  };
-
+  const { decorations: prefixDecorations, portal: prefixPortal } = useComposerPrefixWidget(prefix);
   const editor = useEditor(
     {
       extensions: richText ? RICH_TEXT_EXTENSIONS : PLAIN_TEXT_EXTENSIONS,
@@ -2656,7 +2642,7 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {prefix ? createPortal(prefix, prefixHost) : null}
+            {prefixPortal}
             {!prefix && isEmpty && contextRecords.size === 0 && placeholder ? (
               <div
                 dir="auto"

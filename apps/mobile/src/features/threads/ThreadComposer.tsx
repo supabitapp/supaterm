@@ -1086,7 +1086,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               {!props.isDraft && queuedEdit === null ? (
                 <PendingMergeBackChip
                   threadRef={scopeThreadRef(props.environmentId, props.selectedThread.id)}
-                  compact={!isExpanded}
+                  style={isExpanded ? { marginBottom: 4 } : { marginTop: 8 }}
                 />
               ) : null}
               <ComposerEditor

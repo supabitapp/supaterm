@@ -5,8 +5,8 @@ import {
   resolvePendingMergeBackSourceId,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { useMessages } from "gt-react-native";
-import { Pressable } from "react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { Pressable, type ViewStyle } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -19,11 +19,12 @@ import { environmentThreadDetails } from "../../state/threads";
 
 export function PendingMergeBackChip({
   threadRef,
-  compact,
+  style,
 }: {
   readonly threadRef: ScopedThreadRef;
-  readonly compact: boolean;
+  readonly style: ViewStyle;
 }) {
+  const gt = useGT();
   const m = useMessages();
   const sourceId = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef), (detail) =>
     resolvePendingMergeBackSourceId(detail?.projection ?? null),
@@ -41,21 +42,19 @@ export function PendingMergeBackChip({
     <Pressable
       accessibilityLabel={hint}
       accessibilityLiveRegion="polite"
-      accessibilityRole={title ? "button" : "text"}
-      disabled={!title}
+      accessibilityRole="button"
       onPress={() => open(source)}
       hitSlop={6}
       className="max-w-full flex-row items-center gap-1 self-start rounded-lg border px-2 py-1 active:opacity-70"
       style={{
-        marginTop: compact ? 8 : 0,
-        marginBottom: compact ? 0 : 4,
+        ...style,
         borderColor: themeColorWithAlpha(color, 0.34),
         backgroundColor: themeColorWithAlpha(color, 0.11),
       }}
     >
       <SymbolView name="bubble.left.and.bubble.right" size={14} tintColor={color} />
       <AppText numberOfLines={1} className="shrink text-xs font-supaterm-medium" style={{ color }}>
-        {title || hint}
+        {title || gt`Thread`}
       </AppText>
     </Pressable>
   );

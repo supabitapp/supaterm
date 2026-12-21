@@ -360,7 +360,8 @@ import { useManagedPolicy } from "../../state/managedPolicy";
 import { providerRuntimeModeLimitMessage } from "@supaterm/client-runtime/contract-labels";
 import { managedRuntimeModeBannerItem } from "./ComposerManagedRuntimeMode";
 import { capRuntimeModeOptions } from "./runtimeModeCeiling.logic";
-import { ComposerPendingMergeBack } from "./ComposerPendingMergeBack";
+import { pendingMergeBackMessage } from "@supaterm/client-runtime/state/thread-workflows";
+import { ThreadContextChip } from "../ThreadContextChip";
 import { ResponseReplyBarLink } from "./AssistantCitationChip";
 import { NO_PROVIDER_MODEL_SELECTION } from "../../providerInstances";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
@@ -545,7 +546,7 @@ export interface ChatComposerProps {
   activeThread: Thread | undefined;
   activeThreadShell: ThreadShell | null;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
-  pendingMergeBackSourceId?: ThreadId | null;
+  pendingMergeBackSourceId: ThreadId | null;
   readPromptHistory: () => ComposerPromptHistory;
   isLocalDraftThread: boolean;
   forceExpandedOnMobile: boolean;
@@ -3078,6 +3079,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const expandMobileComposerStable = useStableCallback(expandMobileComposer);
 
+  const pendingContext =
+    props.pendingMergeBackSourceId && !isEditingQueuedMessage && pendingUserInputs.length === 0 ? (
+      <ThreadContextChip
+        record={{ environmentId, threadId: props.pendingMergeBackSourceId, title: gt`Thread` }}
+        hint={(title) => pendingMergeBackMessage(title, m)}
+      />
+    ) : null;
   const nextPrompt = useNextPromptSuggestion({
     environmentId,
     threadId: routeKind === "server" ? activeThreadId : null,
@@ -3088,6 +3096,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Matches when the editor shows its placeholder, so a key never accepts text the user cannot see.
   const promptSuggestion =
     nextPrompt.suggestion !== null &&
+    pendingContext === null &&
     prompt === "" &&
     !speechInput.freezesEditor &&
     composerContextRecords.size === 0 &&
@@ -3555,12 +3564,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     { onRetry: () => void speechInput.start(), onDismiss: speechInput.cancel },
     m,
   );
-  const pendingContext =
-    props.pendingMergeBackSourceId && !isEditingQueuedMessage && pendingUserInputs.length === 0 ? (
-      <ComposerPendingMergeBack
-        source={{ environmentId, threadId: props.pendingMergeBackSourceId }}
-      />
-    ) : null;
   const bannerStackItems = voiceBannerItem ? [voiceBannerItem, ...bannerItems] : bannerItems;
 
   const canInsertComposerText =
@@ -5255,7 +5258,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 ) : null}
                 <ComposerContextActionsContext value={composerContextActions}>
                   <ComposerPromptEditor
-                    prefix={isComposerCollapsedMobile ? null : pendingContext}
+                    prefix={showCollapsedMobilePromptRow ? null : pendingContext}
                     draftKey={composerDraftTargetKey}
                     answeringQuestion={activePendingProgress !== null}
                     // Switching threads lands focus here, so the label names the thread.

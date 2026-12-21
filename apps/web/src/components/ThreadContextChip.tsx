@@ -38,6 +38,7 @@ export function ThreadContextChip(props: {
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
+  hint?: (title: string | null) => string;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
@@ -67,7 +68,9 @@ export function ThreadContextChip(props: {
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
-  const title = shellTitle || metadata?.title.trim() || props.record.title;
+  const resolvedTitle = shellTitle || metadata?.title.trim() || null;
+  const title = resolvedTitle ?? props.record.title;
+  const hint = props.hint?.(resolvedTitle);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -96,9 +99,9 @@ export function ThreadContextChip(props: {
                 />
               )
             }
-            aria-label={gt`Thread, ${{ title }}`}
+            aria-label={hint ?? gt`Thread, ${{ title }}`}
             data-markdown-copy={props.copyMarkdown}
-            className="no-underline"
+            className={hint ? "me-1 max-w-[min(100%,16em)] no-underline" : "no-underline"}
           >
             {project ? (
               <ProjectFavicon
@@ -114,14 +117,16 @@ export function ThreadContextChip(props: {
         }
       />
       <ThreadHoverCardPopup side="top">
-        <ThreadChipHoverCard
-          threadRef={threadRef}
-          title={title}
-          project={project}
-          available={available}
-          iconFallbacks={iconFallbacks}
-          unreadable={props.unreadable === true}
-        />
+        {hint ?? (
+          <ThreadChipHoverCard
+            threadRef={threadRef}
+            title={title}
+            project={project}
+            available={available}
+            iconFallbacks={iconFallbacks}
+            unreadable={props.unreadable === true}
+          />
+        )}
       </ThreadHoverCardPopup>
     </Tooltip>
   );
