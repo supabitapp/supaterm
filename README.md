@@ -1,4 +1,4 @@
-# Supaterm
+# ⚡️ Supaterm
 
 A command center for ur coding agents
 
