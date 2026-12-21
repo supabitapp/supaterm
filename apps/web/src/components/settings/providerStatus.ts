@@ -86,7 +86,7 @@ export function getProviderSummary(
       headline: authLabel
         ? resolve(msg`Not authenticated · ${{ method: authLabel }}`)
         : resolve(msg("Not authenticated")),
-      detail: provider.message ?? null,
+      detail: provider.driver === "claudeAgent" ? null : (provider.message ?? null),
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {

@@ -1019,6 +1019,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         version: parsedVersion,
         status: "error",
         auth: { status: "unauthenticated" },
+        message: "Sign in to Claude Code.",
       },
     });
   }
