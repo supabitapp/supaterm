@@ -1,6 +1,9 @@
 import { useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon } from "@supaterm/icons";
+import { groupWith } from "effect/Array";
+import { ChevronDownIcon } from "@supaterm/icons";
 import { use } from "react";
+import { cn } from "../../lib/utils";
+import { WorkLogGroupContent } from "./WorkLog";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
@@ -18,29 +21,45 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     ctx.retryableWorkspacePreparationRunIds.has(item.runId)
       ? item.runId
       : null;
-  if (item.type === "subagent") {
+  if (row.subagents) {
     const disclosure = row.agentDisclosure;
-    const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;
+    const groups = groupWith(row.subagents, (a, b) => a.overflow === b.overflow);
     return (
       <>
-        {(row.subagents ?? [row.projectedItem]).map(({ item: child }) => (
-          <V2LifecycleRow
-            key={child.id}
-            environmentId={ctx.activeThreadEnvironmentId}
-            item={child}
-            runs={ctx.runs}
-            onOpenThread={ctx.onOpenThread}
-          />
-        ))}
+        {groups.flatMap((group) => {
+          const rows = group.map(({ item: child }) => (
+            <V2LifecycleRow
+              key={child.id}
+              environmentId={ctx.activeThreadEnvironmentId}
+              item={child}
+              runs={ctx.runs}
+              onOpenThread={ctx.onOpenThread}
+            />
+          ));
+          const { item: first, overflow } = group[0];
+          return overflow ? (
+            <WorkLogGroupContent key={first.id} disclosure={overflow} continues>
+              {rows}
+            </WorkLogGroupContent>
+          ) : (
+            rows
+          );
+        })}
         {disclosure ? (
           <button
             type="button"
             aria-expanded={disclosure.expanded}
-            onClick={() => ctx.onToggleWorkGroup(disclosure.groupId, row.id)}
+            onClick={() => ctx.onToggleWorkGroup(disclosure.groupId, row.id, row.id)}
             className="ms-7 flex min-h-6 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
           >
             {disclosure.expanded ? gt`Show less` : gt`Show ${{ count: disclosure.count }} more`}
-            <Chevron aria-hidden className="size-3.5 shrink-0" />
+            <ChevronDownIcon
+              aria-hidden
+              className={cn(
+                "size-3.5 shrink-0 transition-transform duration-150 ease-out motion-reduce:transition-none",
+                disclosure.expanded && "rotate-180",
+              )}
+            />
           </button>
         ) : null}
       </>
