@@ -47,7 +47,7 @@ jobs:
         with:
           cache: false
       - name: Install workspace dependencies
-        run: mise exec -- vp install --filter=@supaterm/marketing... --filter=@supaterm/cdn... --filter=@supaterm/web... --filter=supaterm... --filter=@supaterm/scripts...
+        run: mise exec -- vp install --filter=@supaterm/marketing... --filter=@supaterm/web... --filter=supaterm... --filter=@supaterm/scripts...
       # The docs app keeps its own lockfile outside the workspace.
       - name: Build docs
         background: true
