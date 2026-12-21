@@ -16,7 +16,6 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
-import { localLinkSourceAtom } from "../../state/linkOnConnect";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useConnectEnvironment } from "../../hooks/useConnectEnvironment";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -86,7 +85,7 @@ function threadShowingBrowser(
 export function DesktopWebLinkCoordinator() {
   const gt = useGT();
   const router = useRouter();
-  const { connectPairing, notifyConnected, agentAccessNotice } = useConnectEnvironment();
+  const { connectPairing, notifyConnected } = useConnectEnvironment();
   const primaryEnvironment = usePrimaryEnvironment();
   const openPullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const openChangeRequest = useOpenChangeRequestLink();
@@ -142,16 +141,9 @@ export function DesktopWebLinkCoordinator() {
       reportPairingFailure(error);
       return;
     }
-    const source = appAtomRegistry.get(localLinkSourceAtom);
-    const question = gt`Connect to ${{ origin }}?`;
-    const confirmed = await requestConfirmDialog(
-      source ? `${question}\n\n${agentAccessNotice(source.label)}` : question,
-    );
+    const confirmed = await requestConfirmDialog(gt`Connect to ${{ origin }}?`);
     if (!confirmed) return;
-    const result = await connectPairing({
-      pairingUrl,
-      linkFrom: source?.environmentId ?? null,
-    });
+    const result = await connectPairing({ pairingUrl });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) reportPairingFailure(squashAtomCommandFailure(result));
       return;

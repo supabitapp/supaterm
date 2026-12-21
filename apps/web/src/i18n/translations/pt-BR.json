@@ -8372,11 +8372,6 @@
   "656fc5e1a2d8abe0": "Não foi possível dar acesso aos agentes",
   "b516abe97047e616": "Adicione um endereço HTTPS, Tailscale ou Encrypted Relay.",
   "1734907d4b72ca4d": "Abra as permissões deste ambiente e tente novamente.",
-  "25484df8dc36ac5d": [
-    "Com acesso total, os agentes em ",
-    ["source"],
-    " podem trabalhar nesse ambiente mesmo depois que você fechar o aplicativo. Altere o acesso em Permissões."
-  ],
   "1cb8a5dbdef2d085": [
     "A API da área de transferência não está disponível ao copiar ",
     ["target"],
@@ -16118,6 +16113,7 @@
     ["environment"],
     " deste dispositivo?\nIsso esquece o pareamento, as credenciais e as threads em cache dele aqui. Desative-o em vez disso para mantê-lo salvo."
   ],
+  "f61e27980912f816": "Hosts remotos executando o Supaterm, como um servidor ou outro computador.",
   "f9c7065f2fcf5c40": "Ativar o acesso à rede",
   "22bc67cd349cb76e": "Falha ao atualizar o backend do WSL.",
   "51ea846864fce77a": "Não foi possível alterar o backend do WSL",
@@ -17319,9 +17315,8 @@
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
   "18b1d4d42b945b34": "Máquinas",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
-  "c0ded87ff9358bc2": ["Você não tem permissão para ver os vínculos em ", ["label"], "."],
   "a038d8260417dab9": ["Não foi possível carregar os vínculos de ", ["source"]],
-  "38491da9418c618d": "Vincule um computador para que seus agentes possam trabalhar nele.",
+  "bfb1bb1181bcf5fe": "Vincule duas máquinas para que os agentes de uma possam trabalhar na outra.",
   "9426460c8884b2c5": ["Esquecer vínculo de ", ["source"], " para ", ["target"]],
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",

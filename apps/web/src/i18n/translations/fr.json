@@ -8375,11 +8375,6 @@
   "656fc5e1a2d8abe0": "Impossible d’autoriser l’accès des agents",
   "b516abe97047e616": "Ajoutez une adresse HTTPS, Tailscale ou Encrypted Relay.",
   "1734907d4b72ca4d": "Ouvrez les autorisations de cet environnement et réessayez.",
-  "25484df8dc36ac5d": [
-    "Avec un accès complet, les agents sur ",
-    ["source"],
-    " peuvent travailler dans cet environnement même après la fermeture de l’application. Vous pouvez modifier cet accès dans Autorisations."
-  ],
   "1cb8a5dbdef2d085": ["L’API Presse-papiers n’est pas disponible pour copier ", ["target"], "."],
   "7ee89f8b69b18700": ["Échec de la copie de ", ["target"], " dans le presse-papiers."],
   "d1904a749c9a71c2": "L’API Presse-papiers n’est pas disponible pour copier le texte.",
@@ -16155,6 +16150,7 @@
     ["environment"],
     " de cet appareil ?\nCela oublie ici son appairage, ses identifiants et ses fils en cache. Désactivez-le plutôt pour le garder enregistré."
   ],
+  "f61e27980912f816": "Hôtes distants exécutant Supaterm, comme un serveur ou un autre ordinateur.",
   "f9c7065f2fcf5c40": "Activer l’accès réseau",
   "22bc67cd349cb76e": "Échec de la mise à jour du backend WSL.",
   "51ea846864fce77a": "Impossible de changer le backend WSL",
@@ -17372,9 +17368,8 @@
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
   "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
-  "c0ded87ff9358bc2": ["Vous n’avez pas l’autorisation de voir les liens sur ", ["label"], "."],
   "a038d8260417dab9": ["Impossible de charger les liens depuis ", ["source"]],
-  "38491da9418c618d": "Liez un ordinateur pour que vos agents puissent y travailler.",
+  "bfb1bb1181bcf5fe": "Liez deux machines pour que les agents de l’une puissent travailler sur l’autre.",
   "9426460c8884b2c5": ["Oublier le lien de ", ["source"], " vers ", ["target"]],
   "193ef0f7d070bed2": [["via"], " n’a pas pu obtenir de code d’appairage auprès de ", ["target"]],
   "bd3cdefd7c725f7f": "Saisissez plutôt son adresse et un code d’appairage fourni par cette machine.",

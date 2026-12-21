@@ -49,7 +49,6 @@ import {
   resolveRemotePairingForm,
 } from "./remotePairingForm";
 import { connectSshEnvironment as connectSshEnvironmentAtom } from "~/connection/onboarding";
-import { localLinkSourceAtom } from "~/state/linkOnConnect";
 import { useConnectEnvironment } from "~/hooks/useConnectEnvironment";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
@@ -93,9 +92,7 @@ export function AddEnvironmentDialog({
   const m = useMessages();
   const gt = useGT();
   const desktopBridge = window.desktopBridge;
-  const localSource = useAtomValue(localLinkSourceAtom);
-  const source = routeTarget || prefill ? null : localSource;
-  const { connectPairing, notifyConnected, agentAccessNotice } = useConnectEnvironment();
+  const { connectPairing, notifyConnected } = useConnectEnvironment();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
@@ -273,7 +270,6 @@ export function AddEnvironmentDialog({
     const expected = routeTarget ?? prefill;
     const result = await connectPairing({
       ...remotePairingInput,
-      linkFrom: source?.environmentId ?? null,
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
@@ -609,11 +605,6 @@ export function AddEnvironmentDialog({
                 onKeyDown={handleEnter}
               />
             )}
-            {source && mode !== "ssh" ? (
-              <p className="text-xs text-muted-foreground wrap-anywhere">
-                {agentAccessNotice(source.label)}
-              </p>
-            ) : null}
             {mode !== "ssh" && error ? (
               <p role="alert" className="text-xs text-destructive wrap-anywhere">
                 {error}

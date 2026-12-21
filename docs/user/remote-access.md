@@ -120,11 +120,11 @@ When you connect your laptop to a server with full access, agents on your laptop
 
 Supaterm sets up this one-way link when you add a new environment on desktop or in a local browser. It needs an HTTPS, Tailscale, or Encrypted Relay address. If you connect over SSH or with limited access, agents need a separate link.
 
-Open **Settings → Environments → Agent access** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. Reconnecting or adding a route keeps the same permissions.
+Open **Settings → Environments → Linked environments** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. Reconnecting or adding a route keeps the same permissions.
 
 ### Link machines manually
 
-- On **web and desktop**, go to **Settings → Environments → Agent access → Link**. Choose where the agents run, where they can work, and how much access they get. Select **Also link back** for access in both directions. To link several computers at once, choose **Link several…**. In **Map**, drag from one computer's **+** to another.
+- On **web and desktop**, go to **Settings → Environments → Linked environments → Link**. Choose where the agents run, where they can work, and how much access they get. Select **Also link back** for access in both directions. To link several computers at once, choose **Link several…**. In **Map**, drag from one computer's **+** to another.
 - On **mobile**, go to **Settings → Environments** and tap **Link** beside **Linked environments**. Choose the computer running the agents, select one or more destinations, then pick an access level. For two-way access, repeat with the computers reversed.
 - In a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`. For multiple destinations, use `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
 

@@ -5,7 +5,7 @@ import { toastManager } from "../components/ui/toast";
 import { environmentCatalog } from "../connection/catalog";
 import { connectPairing } from "../connection/onboarding";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { linkOnConnect } from "../state/linkOnConnect";
+import { linkOnConnect, localLinkSourceAtom } from "../state/linkOnConnect";
 import { useAtomCommand } from "../state/use-atom-command";
 
 export function useConnectEnvironment() {
@@ -26,22 +26,14 @@ export function useConnectEnvironment() {
   };
 
   return {
-    agentAccessNotice: (source: string) =>
-      gt`With full access, agents on ${{ source }} can use this environment even after you close the app. Change this in Permissions.`,
-    connectPairing: async ({
-      linkFrom,
-      ...input
-    }: Parameters<typeof pair>[0] & { linkFrom: EnvironmentId | null }) => {
-      const saved = linkFrom && appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries;
+    connectPairing: async (input: Parameters<typeof pair>[0]) => {
+      const sourceId = appAtomRegistry.get(localLinkSourceAtom);
+      if (sourceId === null || input.expectedEnvironmentId !== undefined) return pair(input);
+      const saved = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries;
       const result = await pair(input);
-      if (
-        result._tag === "Success" &&
-        linkFrom &&
-        saved &&
-        linkFrom !== result.value &&
-        !saved.has(result.value)
-      )
-        void setupAccess(linkFrom, result.value);
+      if (result._tag === "Success" && sourceId !== result.value && !saved.has(result.value)) {
+        void setupAccess(sourceId, result.value);
+      }
       return result;
     },
     notifyConnected: () =>

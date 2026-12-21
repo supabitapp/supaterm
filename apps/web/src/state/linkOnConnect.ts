@@ -22,7 +22,7 @@ export const localLinkSourceAtom = Atom.make((get) => {
     !get(peerLinkEnvironment.link.permissionAtom(id))
   )
     return null;
-  return { environmentId: id, label: source.entry.target.label };
+  return id;
 }).pipe(Atom.withLabel("peer-links:local-source"));
 
 export async function linkOnConnect(sourceId: EnvironmentId, environmentId: EnvironmentId) {
@@ -49,10 +49,7 @@ export async function linkOnConnect(sourceId: EnvironmentId, environmentId: Envi
   });
   const state = appAtomRegistry.get(target);
   if (state._tag === "Limited") return "skipped";
-  if (
-    state._tag !== "Ready" ||
-    appAtomRegistry.get(localLinkSourceAtom)?.environmentId !== sourceId
-  )
+  if (state._tag !== "Ready" || appAtomRegistry.get(localLinkSourceAtom) !== sourceId)
     return "failed";
   if (state.machine.urls.length === 0) return "no-address";
   const result = await linkKnownMachine({

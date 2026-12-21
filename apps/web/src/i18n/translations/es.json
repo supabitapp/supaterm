@@ -8338,11 +8338,6 @@
   "656fc5e1a2d8abe0": "No se pudo dar acceso a los agentes",
   "b516abe97047e616": "Añade una dirección HTTPS, de Tailscale o de Encrypted Relay.",
   "1734907d4b72ca4d": "Abre los permisos de este entorno y vuelve a intentarlo.",
-  "25484df8dc36ac5d": [
-    "Con acceso completo, los agentes de ",
-    ["source"],
-    " pueden trabajar en este entorno aunque cierres la aplicación. Puedes cambiarlo en Permisos."
-  ],
   "1cb8a5dbdef2d085": ["La API del portapapeles no está disponible al copiar ", ["target"], "."],
   "7ee89f8b69b18700": ["No se pudo copiar ", ["target"], " al portapapeles."],
   "d1904a749c9a71c2": "La API del portapapeles no está disponible al copiar texto.",
@@ -16085,6 +16080,7 @@
     ["environment"],
     " de este dispositivo?\nEsto olvida aquí su emparejamiento, sus credenciales y sus hilos en caché. Desactívalo en su lugar para mantenerlo guardado."
   ],
+  "f61e27980912f816": "Hosts remotos con Supaterm, como un servidor u otro ordenador.",
   "f9c7065f2fcf5c40": "Activar el acceso a la red",
   "22bc67cd349cb76e": "No se pudo actualizar el backend de WSL.",
   "51ea846864fce77a": "No se pudo cambiar el backend de WSL",
@@ -17301,9 +17297,8 @@
   "c2553b323479499a": "Esta app no conoce otras máquinas. Añádelas primero en Entornos.",
   "18b1d4d42b945b34": "Máquinas",
   "03860d65c4052ab5": "Comprobando qué máquinas ya están vinculadas…",
-  "c0ded87ff9358bc2": ["No tienes permiso para ver los vínculos de ", ["label"], "."],
   "a038d8260417dab9": ["No se pudieron cargar los enlaces de ", ["source"]],
-  "38491da9418c618d": "Vincula un equipo para que tus agentes puedan trabajar en él.",
+  "bfb1bb1181bcf5fe": "Enlaza dos equipos para que los agentes de uno puedan trabajar en el otro.",
   "9426460c8884b2c5": ["Olvidar el enlace de ", ["source"], " a ", ["target"]],
   "193ef0f7d070bed2": [["via"], " no pudo obtener un código de emparejamiento de ", ["target"]],
   "bd3cdefd7c725f7f": "Introduce su dirección y un código de emparejamiento de esa máquina.",

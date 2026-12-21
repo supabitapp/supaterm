@@ -8314,11 +8314,6 @@
   "656fc5e1a2d8abe0": "Det gick inte att ge agenterna åtkomst",
   "b516abe97047e616": "Lägg till en adress för HTTPS, Tailscale eller Encrypted Relay.",
   "1734907d4b72ca4d": "Öppna behörigheterna för den här miljön och försök igen.",
-  "25484df8dc36ac5d": [
-    "Med full åtkomst kan agenter på ",
-    ["source"],
-    " arbeta i den här miljön även när du har stängt appen. Du kan ändra det under Behörigheter."
-  ],
   "1cb8a5dbdef2d085": ["Urklipps-API:t är inte tillgängligt vid kopiering av ", ["target"], "."],
   "7ee89f8b69b18700": ["Det gick inte att kopiera ", ["target"], " till urklipp."],
   "d1904a749c9a71c2": "Urklipps-API:t är inte tillgängligt vid kopiering av text.",
@@ -16037,6 +16032,7 @@
     ["environment"],
     " från den här enheten?\nDet här glömmer dess parkoppling, autentiseringsuppgifter och cachade trådar här. Stäng av den i stället för att behålla den sparad."
   ],
+  "f61e27980912f816": "Fjärrvärdar som kör Supaterm, till exempel en server eller en annan dator.",
   "f9c7065f2fcf5c40": "Aktivera nätverksåtkomst",
   "22bc67cd349cb76e": "Det gick inte att uppdatera WSL-backenden.",
   "51ea846864fce77a": "Kunde inte ändra WSL-backenden",
@@ -17222,9 +17218,8 @@
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
   "18b1d4d42b945b34": "Datorer",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
-  "c0ded87ff9358bc2": ["Du har inte behörighet att se länkar på ", ["label"], "."],
   "a038d8260417dab9": ["Det gick inte att läsa in länkar från ", ["source"]],
-  "38491da9418c618d": "Länka en dator så att dina agenter kan arbeta där.",
+  "bfb1bb1181bcf5fe": "Länka två datorer så att agenter på den ena kan arbeta på den andra.",
   "9426460c8884b2c5": ["Glöm länken från ", ["source"], " till ", ["target"]],
   "193ef0f7d070bed2": [["via"], " kunde inte hämta en parkopplingskod från ", ["target"]],
   "bd3cdefd7c725f7f": "Ange dess adress och en parkopplingskod därifrån i stället.",

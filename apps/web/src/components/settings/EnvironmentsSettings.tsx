@@ -206,6 +206,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         variant={
           environmentsView === "list" && listedEnvironments.length === 0 ? "plain" : "grouped"
         }
+        description={gt`Remote hosts running Supaterm, such as a server or another computer.`}
         headerAction={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {roomForMap ? (

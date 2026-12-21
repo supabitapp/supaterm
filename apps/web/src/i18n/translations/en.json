@@ -8228,11 +8228,6 @@
   "656fc5e1a2d8abe0": "Couldn’t grant agent access",
   "b516abe97047e616": "Add an HTTPS, Tailscale, or Encrypted Relay address.",
   "1734907d4b72ca4d": "Open Permissions for this environment and try again.",
-  "25484df8dc36ac5d": [
-    "With full access, agents on ",
-    ["source"],
-    " can use this environment even after you close the app. Change this in Permissions."
-  ],
   "1cb8a5dbdef2d085": ["Clipboard API is unavailable while copying ", ["target"], "."],
   "7ee89f8b69b18700": ["Failed to copy ", ["target"], " to the clipboard."],
   "d1904a749c9a71c2": "Clipboard API is unavailable while copying text.",
@@ -15935,6 +15930,7 @@
     ["environment"],
     " from this device?\nThis forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved."
   ],
+  "f61e27980912f816": "Remote hosts running Supaterm, such as a server or another computer.",
   "f9c7065f2fcf5c40": "Enable network access",
   "22bc67cd349cb76e": "Failed to update WSL backend.",
   "51ea846864fce77a": "Could not change WSL backend",
@@ -17129,9 +17125,8 @@
   "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
   "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Checking which machines are already linked…",
-  "c0ded87ff9358bc2": ["You don’t have permission to view links on ", ["label"], "."],
   "a038d8260417dab9": ["Could not load links from ", ["source"]],
-  "38491da9418c618d": "Link a computer to let your agents work there.",
+  "bfb1bb1181bcf5fe": "Link two machines so agents on one can work on the other.",
   "9426460c8884b2c5": ["Forget link from ", ["source"], " to ", ["target"]],
   "193ef0f7d070bed2": [["via"], " could not get a pairing code from ", ["target"]],
   "bd3cdefd7c725f7f": "Enter its address and a pairing code from it instead.",

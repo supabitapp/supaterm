@@ -8397,11 +8397,6 @@
   "656fc5e1a2d8abe0": "Zugriff für Agenten fehlgeschlagen",
   "b516abe97047e616": "Füge eine HTTPS-, Tailscale- oder Encrypted-Relay-Adresse hinzu.",
   "1734907d4b72ca4d": "Öffne die Berechtigungen dieser Umgebung und versuche es erneut.",
-  "25484df8dc36ac5d": [
-    "Mit Vollzugriff können Agenten auf ",
-    ["source"],
-    " auch nach dem Schließen der App in dieser Umgebung arbeiten. Das kannst du unter „Berechtigungen“ ändern."
-  ],
   "1cb8a5dbdef2d085": [
     "Die Zwischenablage-API ist beim Kopieren von ",
     ["target"],
@@ -16130,6 +16125,7 @@
     ["environment"],
     " von diesem Gerät entfernen?\nDadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen. Schalte es stattdessen aus, um es gespeichert zu lassen."
   ],
+  "f61e27980912f816": "Entfernte Hosts mit Supaterm, etwa ein Server oder ein anderer Computer.",
   "f9c7065f2fcf5c40": "Netzwerkzugriff aktivieren",
   "22bc67cd349cb76e": "Das WSL-Backend konnte nicht aktualisiert werden.",
   "51ea846864fce77a": "WSL-Backend konnte nicht geändert werden",
@@ -17341,9 +17337,8 @@
   "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
   "18b1d4d42b945b34": "Rechner",
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
-  "c0ded87ff9358bc2": ["Du darfst die Verknüpfungen auf ", ["label"], " nicht ansehen."],
   "a038d8260417dab9": ["Verknüpfungen von ", ["source"], " konnten nicht geladen werden"],
-  "38491da9418c618d": "Verknüpfe einen Computer, damit deine Agenten dort arbeiten können.",
+  "bfb1bb1181bcf5fe": "Verknüpfe zwei Rechner, damit Agenten auf dem einen auch auf dem anderen arbeiten können.",
   "9426460c8884b2c5": ["Verknüpfung von ", ["source"], " zu ", ["target"], " vergessen"],
   "193ef0f7d070bed2": [["via"], " konnte keinen Kopplungscode von ", ["target"], " abrufen"],
   "bd3cdefd7c725f7f": "Gib stattdessen die Adresse und einen Kopplungscode von dort ein.",
