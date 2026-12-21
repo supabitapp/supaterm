@@ -29,7 +29,8 @@ export function SecretTextInput(props: SecretTextInputProps) {
         autoCorrect={false}
         autoCapitalize="none"
         autoComplete="off"
-        textContentType="none"
+        // iOS offers to save any other secure field next to a text field as a login.
+        textContentType="oneTimeCode"
         importantForAutofill="no"
         spellCheck={false}
         returnKeyType="done"
