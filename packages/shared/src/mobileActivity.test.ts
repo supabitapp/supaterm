@@ -134,7 +134,7 @@ describe("activityRows", () => {
       expected: [["setup", "starting"]],
     },
     {
-      case: "the newest of six waits ranks first and results rank after work",
+      case: "the newest of six waits ranks first and work ranks after results",
       threads: [
         ...Array.from({ length: 6 }, (_, index) => shell(`wait-${index}`, asks("command", index))),
         shell("done", {
@@ -146,8 +146,8 @@ describe("activityRows", () => {
       ],
       expected: [
         ...Array.from({ length: 6 }, (_, index) => [`wait-${5 - index}`, "approval"]),
-        ["busy", "working"],
         ["done", "completed"],
+        ["busy", "working"],
       ],
     },
   ])("$case", ({ threads, expected }) => {

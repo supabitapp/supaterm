@@ -29,6 +29,7 @@ import {
 import { getMessages, msg, part, plural } from "gt-react-native";
 import { Platform } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { activeAgents, agentsReady, needAttention } from "../../lib/agentCountCopy";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 
@@ -176,22 +177,15 @@ const renewalInterval = 24 * 60 * 60 * 1000;
 
 async function pushMetadata(id: EnvironmentId) {
   const m = await getMessages();
-  const active = (count: number) =>
-    m(
-      msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
-    );
-  const attention = (count: number) =>
-    m(
-      msg`${plural({ count }, { one: part`${{ count }} needs attention`, other: part`${{ count }} need attention` })}`,
-    );
   const updates = (count: number) =>
     m(
       msg`${plural({ count }, { one: part`${{ count }} thread update`, other: part`${{ count }} thread updates` })}`,
     );
   const counts: Record<string, string> = {};
   for (let count = 1; count <= maxTranslatedCount; count++) {
-    counts["active" + count] = active(count);
-    counts["attention" + count] = attention(count);
+    counts["active" + count] = m(activeAgents(count));
+    counts["ready" + count] = m(agentsReady(count));
+    counts["attention" + count] = m(needAttention(count));
     counts["batch" + count] = updates(count);
   }
   return JSON.stringify({

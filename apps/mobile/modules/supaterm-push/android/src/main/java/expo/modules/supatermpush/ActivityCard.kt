@@ -25,7 +25,7 @@ internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject, now: Lo
   val revision = alert.getLong("revision")
   val expiresAt = alert.getLong("expiresAt") * 1000
   val waiting = alert.getInt("waiting")
-  val active = waiting + alert.getInt("working")
+  val working = alert.getInt("working")
   private val staleAt = revision + STALE_MS
   private val stale = staleAt <= now
 
@@ -36,7 +36,14 @@ internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject, now: Lo
     }
   }
   val rows = all.filter { !it.result || it.at + RESULT_MS > now }
+  val failed = unexpired(alert, "failed")
+  val completed = unexpired(alert, "completed")
   val changes = listOf(staleAt) + all.filter { it.result }.map { it.at + RESULT_MS }
+
+  private fun unexpired(alert: JSONObject, status: String): Int {
+    val sent = all.count { it.status == status }
+    return alert.optInt(status, sent) - sent + rows.count { it.status == status }
+  }
 }
 
 internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale: Boolean) {
@@ -62,7 +69,7 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale:
   val priority = when (status) {
     "approval", "user_input" -> 0
     "failed" -> 1
-    "working", "starting" -> 2
+    "completed" -> 2
     else -> 3
   }
 }
@@ -71,29 +78,21 @@ internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
   val rows = snapshots.flatMap { it.rows }
     .sortedWith(compareBy<ActivityRow> { it.priority }.thenByDescending { it.at }).take(5)
   val hero = rows.first()
-  val active = snapshots.sumOf { it.active }
   private val waiting = snapshots.sumOf { it.waiting }
+  private val working = snapshots.sumOf { it.working }
+  val active = waiting + working
   private val project = rows.map { it.project }.distinct().singleOrNull()
-  private fun countLabel(key: String, count: Int) = hero.metadata.optString(
-    "$key$count",
-    "$count " + hero.metadata.optString(if (key == "active") "working" else "waiting")
-  )
-
-  val title = when {
-    rows.size == 1 -> hero.title
-    waiting > 0 -> countLabel("attention", waiting)
-    hero.status == "failed" -> hero.label
-    active > 0 -> countLabel("active", active)
-    else -> hero.label
+  private val headlines = listOf(
+    Triple("attention", "waiting", waiting + snapshots.sumOf { it.failed }),
+    Triple("ready", "short_completed", snapshots.sumOf { it.completed }),
+    Triple("active", "working", working)
+  ).filter { (_, _, count) -> count > 0 }.map { (key, fallback, count) ->
+    hero.metadata.optString("$key$count", "$count " + hero.metadata.optString(fallback))
   }
+
+  val title = if (rows.size == 1) hero.title else headlines.firstOrNull() ?: hero.label
   val subText = if (rows.size > 1) {
-    listOfNotNull(
-      project,
-      countLabel("active", active).takeIf {
-        active > 0 &&
-          hero.status != "working"
-      }
-    )
+    listOfNotNull(project, headlines.getOrNull(1))
       .filter { it.isNotBlank() }.joinToString(" · ")
   } else {
     null

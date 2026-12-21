@@ -6578,6 +6578,16 @@
       }
     ]
   ],
+  "11cb5b481534e6bf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente pronto"],
+        "other": [["count"], " agentes prontos"]
+      }
+    ]
+  ],
   "6d57d44e56da252c": [
     [
       "count",
