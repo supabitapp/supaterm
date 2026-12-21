@@ -2051,7 +2051,7 @@ function OpenCommandPaletteDialog(props: {
         title: gt`Start side chat`,
         icon: <MessagesSquareIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "thread.sideChat",
-        run: async () => sideChat.openDraft(),
+        run: async () => void sideChat.openDraft(),
       }
     : null;
   if (sideChatItem !== null) actionItems.push(sideChatItem);

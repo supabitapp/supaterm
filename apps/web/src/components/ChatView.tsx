@@ -3062,6 +3062,9 @@ export default function ChatView(props: ChatViewProps) {
     activeProjectCwd,
     onDiffPanelOpen,
   });
+  const startPanelSideChat = useStableCallback(() => {
+    if (sideChat.openDraft() && !activeRightPanelSurface) closePreviewPanelStable();
+  });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
     shortcuts: threadLifecycleShortcuts,
@@ -4254,6 +4257,7 @@ export default function ChatView(props: ChatViewProps) {
     onAddPullRequest: addPullRequestSurfaceStable,
     onAddPullRequests: addPullRequestsSurfaceStable,
     onAddDevice: addDeviceSurfaceStable,
+    sideChat: { onClick: startPanelSideChat, disabledReason: sideChatDisabledReason },
     onAddSubagents: isServerThread ? addSubagentsSurfaceStable : undefined,
     browserAvailable: canOperatePreview && browserAvailable,
     terminalAvailable: activeProject !== null && canOperateTerminal,

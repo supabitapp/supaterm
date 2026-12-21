@@ -170,6 +170,7 @@ export interface RightPanelTabsProps {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  sideChat?: { onClick: () => void; disabledReason: string | null };
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -370,7 +371,22 @@ function SurfaceRunningDot(props: { readonly className: string }) {
   );
 }
 
+function sideChatActions(sideChat: RightPanelTabsProps["sideChat"]) {
+  if (!sideChat) return [];
+  return [
+    {
+      label: msg("Side chat"),
+      icon: MessagesSquareIcon,
+      shortcut: "S",
+      available: sideChat.disabledReason === null,
+      disabledReason: sideChat.disabledReason ?? "",
+      onClick: sideChat.onClick,
+    },
+  ];
+}
+
 function RightPanelEmptyState(props: {
+  sideChat: RightPanelTabsProps["sideChat"];
   open: boolean;
   onAddBrowser: () => void;
   onAddBrowserInProfile: (profileId: string) => void;
@@ -456,6 +472,7 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...sideChatActions(props.sideChat),
     ...(props.onAddSubagents
       ? [
           {
@@ -1313,6 +1330,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...sideChatActions(props.sideChat),
     ...(props.onAddSubagents
       ? [
           {
@@ -1866,6 +1884,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
+            sideChat={props.sideChat}
             onAddSubagents={props.onAddSubagents}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}

@@ -245,7 +245,7 @@ export function useSideChat(input: {
 
   return {
     available: input.parent !== null,
-    openDraft: useStableCallback((prompt?: string) => void openDraft(prompt)),
+    openDraft: useStableCallback((prompt?: string) => openDraft(prompt) !== null),
     send: useStableCallback(send),
   };
 }
