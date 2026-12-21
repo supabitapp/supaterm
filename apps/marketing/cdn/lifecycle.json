@@ -4,13 +4,13 @@
       "id": "stable",
       "enabled": true,
       "conditions": { "prefix": "stable/" },
-      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 2592000 } }
     },
     {
       "id": "nightly",
       "enabled": true,
       "conditions": { "prefix": "nightly/" },
-      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 172800 } }
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
     },
     {
       "id": "abort-incomplete-uploads",
