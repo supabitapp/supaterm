@@ -11,10 +11,10 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
-import type { AgentActivitySnapshot } from "./agentActivitySnapshot";
+import type { AgentActivityEntry } from "./agentActivitySnapshot";
 
 function AgentActivity(
-  props: Partial<AgentActivitySnapshot>,
+  props: Partial<AgentActivityEntry>,
   widgetEnvironment: WidgetEnvironment & { showsContainerBackground?: boolean },
 ) {
   "widget";

@@ -96,7 +96,7 @@ describe("buildAgentActivitySnapshot", () => {
     const preview = JSON.parse(liveActivityPreview(snapshot(active, ...results), now)!);
     expect(preview).toMatchObject({ working: 1, waiting: 0, completed: 6, failed: 0 });
     expect(preview.rows).toHaveLength(5);
-    expect(preview.rows[0]).toEqual(["build", "build", "App", "working", 59]);
+    expect(preview.rows[0]).toEqual(["done-0", "done-0", "App", "completed", 0]);
   });
 
   it("ranks a request from one environment above work from another", () => {

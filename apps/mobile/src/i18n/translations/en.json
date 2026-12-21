@@ -6493,6 +6493,16 @@
       }
     ]
   ],
+  "11cb5b481534e6bf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent ready"],
+        "other": [["count"], " agents ready"]
+      }
+    ]
+  ],
   "6d57d44e56da252c": [
     [
       "count",

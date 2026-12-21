@@ -78,10 +78,11 @@ const child = (
 
 const rows = (threads: OrchestrationV2ThreadShell[]) => {
   const byId = new Map(threads.map((thread) => [thread.id, thread]));
-  return activityRows(threads, (id) => byId.get(id), 1_800_000_100_000).map((row) => [
-    row.thread.id,
-    row.status,
-  ]);
+  return activityRows(threads, (id) => byId.get(id), 1_800_000_100_000)
+    .values()
+    .filter((row) => !row.dismissed)
+    .map((row) => [row.thread.id, row.status])
+    .toArray();
 };
 
 describe("activityRows", () => {
@@ -134,7 +135,7 @@ describe("activityRows", () => {
       expected: [["setup", "starting"]],
     },
     {
-      case: "the newest of six waits ranks first and results rank after work",
+      case: "the newest of six waits ranks first and work ranks after results",
       threads: [
         ...Array.from({ length: 6 }, (_, index) => shell(`wait-${index}`, asks("command", index))),
         shell("done", {
@@ -146,9 +147,21 @@ describe("activityRows", () => {
       ],
       expected: [
         ...Array.from({ length: 6 }, (_, index) => [`wait-${5 - index}`, "approval"]),
-        ["busy", "working"],
         ["done", "completed"],
+        ["busy", "working"],
       ],
+    },
+    {
+      case: "a result opened since it finished leaves and an unread one stays",
+      threads: ["read", "unread"].map((id) =>
+        shell(id, {
+          status: "completed",
+          latestRunId: RunId.make(`run:${id}`),
+          latestRunCompletedAt: at(5),
+          lastVisitedAt: at(id === "read" ? 6 : 4),
+        }),
+      ),
+      expected: [["unread", "completed"]],
     },
   ])("$case", ({ threads, expected }) => {
     expect(rows(threads)).toEqual(expected);
