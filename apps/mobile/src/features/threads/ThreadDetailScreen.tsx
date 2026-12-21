@@ -210,7 +210,6 @@ import {
 import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
-import { PendingMergeBackNotice } from "./PendingMergeBackNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { useForkThread } from "./useForkThread";
 import { ComposerFeedback } from "./ComposerFeedback";
@@ -2259,9 +2258,6 @@ function ThreadDetailBody(
                         onDismiss={() => props.onDismissFeedback(submission.id)}
                       />
                     ))}
-                    {selectedThreadDetailRef ? (
-                      <PendingMergeBackNotice threadRef={selectedThreadDetailRef} />
-                    ) : null}
                     {freshSessionAvailable ? (
                       <FreshSessionNotice threadKey={selectedThreadKey} />
                     ) : null}

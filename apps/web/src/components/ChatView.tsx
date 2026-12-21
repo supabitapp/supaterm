@@ -101,7 +101,6 @@ import { resolveWorktreeRepositorySelection } from "@supaterm/client-runtime/sta
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@supaterm/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
-import { usePendingMergeBackBannerItem } from "./chat/ComposerPendingMergeBack";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
@@ -163,6 +162,7 @@ import {
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import {
   getUserQueuedThreadRuns,
+  resolvePendingMergeBackSourceId,
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
@@ -3229,8 +3229,8 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
-  const mergeBackBannerItem = usePendingMergeBackBannerItem(environmentId, serverProjection);
   const composerBannerItems = ((): ComposerBannerStackItem[] => {
+    const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??
@@ -3299,7 +3299,21 @@ export default function ChatView(props: ChatViewProps) {
           ),
         ]
       : [];
-    const items = [
+    if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
+      return [
+        ...feedbackBannerItems,
+        ...fallbackItems,
+        ...limitRecoveryItems,
+        ...extensionStatusItems,
+        ...usageLimitsItems,
+        ...projectCloneItems,
+        ...freshSessionItems,
+        ...heldSendItems,
+        ...systemComposerBannerItems,
+        ...handoffItems,
+      ];
+    }
+    return [
       ...feedbackBannerItems,
       ...fallbackItems,
       ...limitRecoveryItems,
@@ -3309,13 +3323,7 @@ export default function ChatView(props: ChatViewProps) {
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
-    ];
-    if (threadHandoffBannerItem) items.push(threadHandoffBannerItem);
-    if (mergeBackBannerItem) items.push(mergeBackBannerItem);
-    if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
-      return items;
-    }
-    items.push(
+      ...handoffItems,
       branchMismatchBannerItem(
         {
           mismatchKey: activeBranchMismatchKey,
@@ -3331,8 +3339,7 @@ export default function ChatView(props: ChatViewProps) {
         },
         messages,
       ),
-    );
-    return items;
+    ];
   })();
 
   const [terminalLaunchContextInputs, setTerminalLaunchContextInputs] = useState({
@@ -4661,6 +4668,9 @@ export default function ChatView(props: ChatViewProps) {
                                   activeThread={activeThread}
                                   activeThreadShell={activeThreadShell}
                                   activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
+                                  pendingMergeBackSourceId={resolvePendingMergeBackSourceId(
+                                    serverProjection,
+                                  )}
                                   readPromptHistory={readPromptHistoryStable}
                                   isLocalDraftThread={isLocalDraftThread}
                                   forceExpandedOnMobile={
