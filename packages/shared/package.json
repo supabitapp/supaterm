@@ -414,6 +414,10 @@
       "types": "./src/nodeRuntime.ts",
       "import": "./src/nodeRuntime.ts"
     },
+    "./MacProcessAuditToken": {
+      "types": "./src/MacProcessAuditToken.ts",
+      "import": "./src/MacProcessAuditToken.ts"
+    },
     "./AgentScope": {
       "types": "./src/AgentScope.ts",
       "import": "./src/AgentScope.ts"

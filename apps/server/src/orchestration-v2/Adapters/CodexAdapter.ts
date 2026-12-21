@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- CLI workers inherit a unique launch marker.
+import * as NodeCrypto from "node:crypto";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -65,7 +67,7 @@ import {
 } from "@supaterm/contracts";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
-import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
+import { trackAgentProcess, AgentScope, cliMarkerEnv } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   COMPUTER_USE_TOOL_SOURCE,
@@ -2236,8 +2238,10 @@ export const openCodexAppServerClient: (
   const agentScope = yield* AgentScope;
   const portDiscovery = yield* PortScanner.PortDiscovery;
   const scope = yield* Scope.Scope;
+  const launchId = agentScope.watchWorkers ? NodeCrypto.randomUUID() : undefined;
   const environment = {
     ...codexAppServerEnvironment(input.environment),
+    ...(launchId && { [cliMarkerEnv.codex]: launchId }),
     ...(input.settings.homePath ? { CODEX_HOME: input.settings.homePath } : {}),
   };
   const binaryPath = input.settings.binaryPath || "codex";
@@ -2256,6 +2260,12 @@ export const openCodexAppServerClient: (
   }).pipe(Effect.provideService(AgentScope, agentScope));
   // Finalizers run in reverse order: reap detached work after terminating the app-server.
   if (unit !== undefined) yield* Scope.addFinalizer(scope, agentScope.stop(unit));
+  let finishWorkers = Effect.void;
+  if (agentScope.watchWorkers)
+    yield* Scope.addFinalizer(
+      scope,
+      Effect.suspend(() => finishWorkers),
+    );
   const handle = yield* spawner.spawn(command).pipe(
     Effect.provideService(Scope.Scope, scope),
     Effect.mapError(
@@ -2289,6 +2299,13 @@ export const openCodexAppServerClient: (
   const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
     Effect.provide(context),
   );
+  const workers = launchId && agentScope.watchWorkers?.codex(handle.pid, launchId);
+  if (workers) {
+    finishWorkers = workers.close;
+    yield* Scope.addFinalizer(scope, Effect.sync(workers.refresh));
+    yield* handle.exitCode.pipe(Effect.andThen(workers.close), Effect.ignore, Effect.forkIn(scope));
+    return { ...client, workers };
+  }
   const jobPids = agentScope.windowsJobPids;
   if (unit === undefined || jobPids === undefined) return client;
   return {
@@ -3285,6 +3302,22 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             return context === undefined ? undefined : ({ context, settled: false } as const);
           });
 
+        let observingCommands = false;
+        const observeCommands = Effect.gen(function* () {
+          if (!client.workers || observingCommands) return;
+          observingCommands = true;
+          const workers = client.workers;
+          yield* Effect.gen(function* () {
+            while (true) {
+              yield* Effect.sleep("1 second");
+              if (!(yield* Ref.get(runningCommandItemsByTurn)).size) {
+                observingCommands = false;
+                return;
+              }
+              workers.refresh();
+            }
+          }).pipe(Effect.forkIn(scope));
+        });
         const trackRunningCommandItem = (nativeTurnId: string, item: TrackedRunningCommandItem) =>
           Ref.update(runningCommandItemsByTurn, (current) => {
             const updated = new Map(current);
@@ -3590,6 +3623,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
          */
         const settleExitedCommandItems = Effect.fn("CodexAdapter.settleExitedCommandItems")(
           function* (nativeThreadId: string, nativeTurnId: string) {
+            client.workers?.refresh();
             const liveProcessIds = new Set<string>();
             let cursor: string | null = null;
             while (true) {
@@ -6203,10 +6237,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         yield* client.handleServerNotification("thread/closed", (payload) =>
           Effect.gen(function* () {
             const closing = threadClosings.get(payload.threadId);
+            const cleanup = closing && client.workers?.capture(payload.threadId);
             threadClosings.delete(payload.threadId);
             loadedConfig.delete(payload.threadId);
             yield* endOrphanTurn(payload.threadId);
-            if (closing !== undefined) yield* Deferred.succeed(closing, undefined);
+            if (closing)
+              yield* (cleanup ?? Effect.void).pipe(
+                Effect.andThen(Deferred.succeed(closing, undefined)),
+                Effect.forkIn(scope),
+              );
           }).pipe(
             Effect.andThen(
               Effect.gen(function* () {
@@ -6352,6 +6391,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     ? { processId: payload.item.processId }
                     : {}),
                 });
+                yield* observeCommands;
               }
               const artifacts = yield* buildCommandExecutionArtifacts(context, payload.item);
               yield* emitProviderEvent({
@@ -8799,6 +8839,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             // A resume may already wait on the pending entry; replacing it would strand that wait.
             const pending = threadClosings.get(nativeThreadId);
             const closing = pending ?? Deferred.makeUnsafe<void>();
+            client.workers?.refresh();
             threadClosings.set(nativeThreadId, closing);
             const { status } = yield* client.request("thread/unsubscribe", {
               threadId: nativeThreadId,
@@ -8806,9 +8847,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             if (status === "notLoaded" || (status === "notSubscribed" && pending === undefined)) {
               if (threadClosings.get(nativeThreadId) === closing) {
                 threadClosings.delete(nativeThreadId);
+                loadedConfig.delete(nativeThreadId);
+                if (status === "notLoaded" && client.workers)
+                  yield* client.workers.capture(nativeThreadId);
+                yield* Deferred.succeed(closing, undefined);
               }
-              loadedConfig.delete(nativeThreadId);
-              yield* Deferred.succeed(closing, undefined);
             }
             return closing;
           },
@@ -9981,6 +10024,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               // unarchives it on the next turn.
               if (unloadInput.archive === true) {
                 if (!archivedThreads.has(nativeThreadId)) {
+                  client.workers?.refresh();
                   yield* client.request("thread/archive", { threadId: nativeThreadId }).pipe(
                     Effect.tapError((cause) =>
                       Effect.sync(() => {
@@ -9994,6 +10038,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     ),
                   );
                   archivedThreads.add(nativeThreadId);
+                  if (client.workers) yield* client.workers.capture(nativeThreadId);
                 }
                 loadedConfig.delete(nativeThreadId);
               } else {
@@ -10109,6 +10154,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 readonly context: ActiveCodexTurnContext;
                 readonly completion: Deferred.Deferred<void, never>;
               }> = [];
+              const workerCleanup: Effect.Effect<void>[] = [];
               const trackedInterruptNativeTurnIds = new Set<string>();
               let joinedPendingStop = false;
               // Untraced: runs once per lineage turn inside the interruptTurn span.
@@ -10127,6 +10173,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 yield* Ref.update(interruptingNativeTurns, (current) =>
                   new Set(current).add(context.nativeTurnId),
                 );
+                if (client.workers) {
+                  const threadId = context.providerThread.nativeThreadRef?.nativeId;
+                  const items = (yield* Ref.get(runningCommandItemsByTurn)).get(
+                    context.nativeTurnId,
+                  );
+                  if (threadId && items?.size)
+                    workerCleanup.push(client.workers.capture(threadId, new Set(items.keys())));
+                }
                 const target = { context, completion };
                 interruptTargets.push(target);
                 trackedInterruptNativeTurnIds.add(context.nativeTurnId);
@@ -10327,6 +10381,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 if (failedTermination !== undefined && !failedTermination.success) {
                   return yield* failedTermination.error;
                 }
+                yield* Effect.all(workerCleanup, {
+                  discard: true,
+                  concurrency: "unbounded",
+                });
                 yield* turnTerminalizationPermit.withPermits(1)(
                   Effect.gen(function* () {
                     const completedAt = yield* DateTime.now;
@@ -10895,7 +10953,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     const subagentThreadId = yield* getNativeThreadId(context.providerThread);
                     for (const item of runningItems.get(context.nativeTurnId)?.values() ?? []) {
                       if (item.processId === undefined) continue;
+                      const cleanup = client.workers?.capture(subagentThreadId, new Set([item.id]));
                       yield* terminateBackgroundTerminal(subagentThreadId, item.processId);
+                      if (cleanup) yield* cleanup;
                     }
                   }
                   const completedAt = yield* DateTime.now;

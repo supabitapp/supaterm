@@ -13,7 +13,7 @@ import {
   isProcessAuditToken,
   loadMacProcessAuditToken,
   type MacProcessAuditToken,
-} from "./MacProcessAuditToken.ts";
+} from "@supaterm/shared/MacProcessAuditToken";
 import { linuxProcessIdentity } from "./LinuxProcessIdentity.ts";
 import { ownsPrivateFile, recoveryDirectory } from "./DesktopBackendRecoveryDirectory.ts";
 
