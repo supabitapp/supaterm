@@ -73,21 +73,13 @@ vi.mock(import("../../state/entities"), async (original) => {
     }) as never,
   };
 });
-vi.mock(import("../../state/environments"), async (original) => {
-  const useVersion = await makeVersionHook();
-  return {
-    ...(await original()),
-    useEnvironmentProviders: (() => {
-      useVersion();
-      return new Map(
-        [...state.configs].map(([id, config]) => [
-          id,
-          (config as { providers: unknown }).providers,
-        ]),
-      );
-    }) as never,
-  };
-});
+vi.mock(import("../../state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironmentProviders: (() =>
+    new Map(
+      [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
+    )) as never,
+}));
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: (() => state.canOperateThread) as never,
