@@ -53,6 +53,7 @@ references, to the secret store when the file loads. Don't rely on that.
 Turn on **Settings → Labs → MCP gateway** to let Supaterm handle OAuth for HTTP servers.
 The gateway starts off. After enabling it, sign in under **Settings → Tools** even if you
 already signed in through an agent. Restart existing agent sessions to switch them over.
+On mobile, the switch is under **Settings → Threads → Labs**; add and manage servers on web or desktop.
 Turning off the gateway hides Tools. Agents still load your configured servers directly.
 To edit a server or sign out, turn the gateway back on and open Tools.
 

@@ -115,6 +115,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Labs"),
     msg("Background compaction"),
     msg("Guest links"),
+    msg("MCP gateway"),
     msg({ context: "settings search keyword" })`share with guest`,
     msg({ context: "settings search keyword" })`invite`,
     msg({ context: "settings search keyword" })`new threads`,
