@@ -15,6 +15,7 @@ import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 type Machine = {
   readonly environment: {
     readonly label: string;
+    readonly platform: { readonly machine: string };
     readonly capabilities: { readonly threadHandoffBlocked?: boolean };
   };
   hostPressure: HostPressure;
@@ -62,7 +63,7 @@ vi.mock("../../state/threadHandoff", async () => {
 });
 vi.mock("../chat/useForceStopThread", () => ({
   useForceStopThread: () => ({
-    canForceStop: false,
+    canForceStop: true,
     stoppingThreadId: null,
     forceStopThread: async () => {},
   }),
@@ -74,7 +75,11 @@ function setup(machines: Record<string, Partial<HostPressure>>, disconnected: st
     Object.entries(machines).map(([label, pressure]) => [
       EnvironmentId.make(label),
       {
-        environment: { label, capabilities: { threadHandoffBlocked: true } },
+        environment: {
+          label,
+          platform: { machine: "server" },
+          capabilities: { threadHandoffBlocked: true },
+        },
         hostPressure: {
           ...CALM_HOST_PRESSURE,
           heaviestAgents: [
@@ -169,8 +174,10 @@ describe("SidebarHostPressureWarning", () => {
     await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
     await screen.getByRole("button", { name: "cups is low on memory" }).click();
     await expect.element(page.getByText("Big build")).toBeVisible();
+    await page.getByRole("button", { name: "Thread actions for Big build" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Force stop" })).toBeVisible();
     await expect
-      .element(page.getByRole("button", { name: "Thread actions for Big build" }))
+      .element(page.getByRole("menuitem", { name: "Move", exact: true }))
       .not.toBeInTheDocument();
   });
 });
