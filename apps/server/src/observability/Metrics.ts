@@ -8,15 +8,24 @@ import { dual } from "effect/Function";
 import { compactMetricAttributes, outcomeFromExit } from "./Attributes.ts";
 
 const mediaBytes = Metric.counter("supaterm_media_payload_bytes_total", {
-  description: "Outbound viewer payload bytes by feature and current transport, excluding framing.",
+  description:
+    "Outbound viewer WebSocket and device video response bytes, excluding transport framing.",
+  attributes: { unit: "By" },
   incremental: true,
 });
 
 export const recordMediaBytes = (
   feature: "browser" | "device",
-  path: "relay" | "direct" | "untunneled",
+  path: "relay" | "direct" | undefined,
   bytes: number,
-) => Metric.update(Metric.withAttributes(mediaBytes, { feature, path }), bytes);
+) => increment(mediaBytes, { feature, path: path ?? "untunneled" }, bytes);
+
+export function payloadBytes(messages: ReadonlyArray<Uint8Array | string>) {
+  let bytes = 0;
+  for (const data of messages)
+    bytes += typeof data === "string" ? Buffer.byteLength(data) : data.byteLength;
+  return bytes;
+}
 
 export const rpcRequestsTotal = Metric.counter("supaterm_rpc_requests_total", {
   description: "Total RPC requests handled by the websocket RPC server.",

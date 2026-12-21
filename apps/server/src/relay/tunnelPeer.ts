@@ -1,8 +1,13 @@
 import * as NodeNet from "node:net";
 import { TunnelSocket, type TunnelPeer } from "@supaterm/shared/relay/tunnelNode";
 
-const livePaths = new WeakMap<NodeNet.Socket, () => TunnelPeer["transport"] | undefined>();
-const peerKey = Symbol("supaterm.tunnelPeer");
+const tunnelSockets = new WeakMap<
+  NodeNet.Socket,
+  {
+    readonly peer: TunnelPeer;
+    readonly currentPath: (() => TunnelPeer["transport"] | undefined) | undefined;
+  }
+>();
 
 /**
  * Tunneled bytes reach the HTTP server on a loopback socket. The socket takes
@@ -13,23 +18,21 @@ export function markTunnelSocket(
   peer: TunnelPeer,
   currentPath?: () => TunnelPeer["transport"] | undefined,
 ): void {
-  if (currentPath) livePaths.set(socket, currentPath);
   const remoteAddress = peer.transport === "relay" ? "relay" : peer.remoteAddress;
   const remoteFamily =
     peer.transport === "relay" ? "relay" : NodeNet.isIPv6(remoteAddress) ? "IPv6" : "IPv4";
-  Object.defineProperty(socket, peerKey, { value: peer });
+  tunnelSockets.set(socket, { peer, currentPath });
   Object.defineProperty(socket, "remoteAddress", { value: remoteAddress });
   Object.defineProperty(socket, "remoteFamily", { value: remoteFamily });
   Object.defineProperty(socket, "remotePort", { value: 0 });
 }
 
-export function tunnelPeerOfSocket(socket: unknown): TunnelPeer | undefined {
-  if (!(socket instanceof NodeNet.Socket) || !Object.hasOwn(socket, peerKey)) return undefined;
-  return (socket as unknown as Record<typeof peerKey, TunnelPeer>)[peerKey];
+export const tunnelPeerOfSocket = (socket: unknown) =>
+  socket instanceof NodeNet.Socket ? tunnelSockets.get(socket)?.peer : undefined;
+
+export function tunnelTransportOfSocket(socket: unknown) {
+  if (socket instanceof TunnelSocket) return socket.transport;
+  if (!(socket instanceof NodeNet.Socket)) return undefined;
+  const tunnel = tunnelSockets.get(socket);
+  return tunnel?.currentPath?.() ?? tunnel?.peer.transport;
 }
-
-export const tunnelTransportOfSocket = (socket: unknown) =>
-  socket instanceof TunnelSocket ? socket.transport : tunnelPeerOfSocket(socket)?.transport;
-
-export const mediaPath = (socket: NodeNet.Socket) =>
-  livePaths.get(socket)?.() ?? tunnelTransportOfSocket(socket) ?? "untunneled";

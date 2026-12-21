@@ -4,7 +4,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use futures_lite::StreamExt;
 use iroh::{
     Endpoint, EndpointAddr,
     endpoint::{Connection, RecvStream, SendStream},
@@ -18,7 +17,7 @@ use tokio::{
 
 use crate::{
     guard::HostGuard,
-    node::{TUNNEL_ALPN, path_via},
+    node::{PathListener, TUNNEL_ALPN, watch_path},
     protocol::Via,
     tunnel::reset,
 };
@@ -52,8 +51,6 @@ impl Failure {
         .into_bytes()
     }
 }
-
-type PathListener = Arc<dyn Fn(Option<Via>, Option<IpAddr>) + Send + Sync>;
 
 #[derive(Default)]
 struct Session {
@@ -181,25 +178,6 @@ impl Shared {
         }
         let conn = self.connection().await?;
         conn.open_bi().await.map_err(|_| Failure::HostOffline)
-    }
-}
-
-async fn watch_path(conn: Connection, on_path: PathListener) {
-    let mut paths = conn.paths_stream();
-    let mut reported = (None, None);
-    while let Some(snapshot) = paths.next().await {
-        let (via, addr) = snapshot
-            .iter()
-            .find(|path| path.is_selected())
-            .map_or((None, None), |path| path_via(&path));
-        let next = (via, addr.map(|addr| addr.ip().to_canonical()));
-        if next != reported {
-            reported = next;
-            on_path(next.0, next.1);
-        }
-    }
-    if reported.0.is_some() {
-        on_path(None, None);
     }
 }
 

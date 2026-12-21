@@ -3,6 +3,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { renewDeviceHubAccess, useDeviceHubAccess } from "~/state/device";
@@ -19,7 +21,6 @@ import { androidFoldViewAtom, deviceAxElementsAtom } from "./deviceHubAtoms";
 import { deviceScreenKey } from "./deviceStreamScreen";
 import {
   deviceStreamSessionAtom,
-  deviceStreamVisibleAtom,
   type DeviceStreamSession,
   IDLE_DEVICE_STREAM_STATE,
 } from "./deviceStreamSession";
@@ -40,6 +41,7 @@ const NO_AX_ATOM = Atom.make(AsyncResult.initial<ReadonlyArray<DeviceAxElement>,
   Atom.withLabel("device-ax-elements:none"),
 );
 const CONTROLS_RAIL_WIDTH = 56;
+const HIDDEN_GRACE_MS = 3_000;
 
 function screenAspect(platform: DevicePlatform, screen: DeviceScreenSize | null): number {
   if (!screen) return platform === "ios" ? 9 / 19.5 : 9 / 20;
@@ -121,7 +123,8 @@ export function DeviceStreamView(props: {
   const resolve = useStableCallback(useMessages());
   const ownViewId = useId();
   const viewId = props.viewId ?? ownViewId;
-  const documentVisible = useAtomValue(deviceStreamVisibleAtom);
+  const owner = useOwnerWindow();
+  const [documentVisible, setDocumentVisible] = useState(() => getDocumentActivity(owner).visible);
   const visible = props.visible && documentVisible;
   const session = useAtomValue(
     access && visible
@@ -222,22 +225,39 @@ export function DeviceStreamView(props: {
     y: number;
   } | null>(null);
   const heldKeys = useRef(new Map<string, KeyboardEvent>());
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- release device input before a hidden document disconnects the stream
+  const releaseInput = useStableCallback(() => {
+    cancelPhoneInputRef.current?.();
+    const pointer = activePointer.current;
+    activePointer.current = null;
+    if (pointer) client?.sendTouch("end", pointer.x, pointer.y);
+    for (const key of heldKeys.current.values()) client?.sendKey(key, "up");
+    heldKeys.current.clear();
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- suspend the viewer only after its own window stays hidden
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      if (getDocumentActivity(owner).visible) {
+        clearTimeout(timer);
+        timer = undefined;
+        setDocumentVisible(true);
+      } else if (timer === undefined) {
+        releaseInput();
+        timer = setTimeout(() => setDocumentVisible(false), HIDDEN_GRACE_MS);
+      }
+    };
+    const unsubscribe = subscribeDocumentActivity(changed, owner);
+    changed();
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [owner, releaseInput]);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clear held input when the connection disconnects or is replaced
   useEffect(() => {
     if (!client || !inputState.connected) return;
     const keys = heldKeys.current;
-    const onVisibilityChange = () => {
-      if (!document.hidden) return;
-      cancelPhoneInputRef.current?.();
-      const pointer = activePointer.current;
-      activePointer.current = null;
-      if (pointer) client.sendTouch("end", pointer.x, pointer.y);
-      for (const key of keys.values()) client.sendKey(key, "up");
-      keys.clear();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
       activePointer.current = null;
       keys.clear();
     };

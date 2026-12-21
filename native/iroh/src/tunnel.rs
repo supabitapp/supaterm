@@ -6,12 +6,11 @@ use std::{
     },
 };
 
-use futures_lite::StreamExt;
 use iroh::endpoint::{Connection, RecvStream, SendStream, VarInt};
 use tokio::{io::AsyncWriteExt, net::TcpStream, sync::Semaphore};
 
 use crate::{
-    node::selected_path,
+    node::{selected_path, watch_path},
     protocol::{Event, IngressPreamble, Via},
     runtime::Emit,
 };
@@ -28,26 +27,24 @@ pub struct IngressTarget {
 /// listener. The server authenticates each request; this only carries bytes.
 /// `streams` bounds the listener sockets all connections hold together.
 pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>, streams: Arc<Semaphore>) {
-    let endpoint_id = conn.remote_id().to_string();
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let mut paths = conn.paths_stream();
-    let mut reported = None;
-    loop {
-        let (send, recv) = tokio::select! {
-            Some(_) = paths.next() => {
-                let (via, _) = selected_path(&conn);
-                if via != reported {
-                    reported = via;
-                    (ingress.emit)(Event::HostPath { id, via });
-                }
-                continue;
-            }
-            stream = conn.accept_bi() => match stream {
-                Ok(pair) => pair,
-                Err(_) => break,
-            }
-        };
+    let emit = ingress.emit.clone();
+    let watcher = watch_path(
+        conn.clone(),
+        Arc::new(move |via, _| emit(Event::HostPath { id, via })),
+    );
+    tokio::join!(watcher, serve_streams(conn, ingress, streams, id));
+}
+
+async fn serve_streams(
+    conn: Connection,
+    ingress: Arc<IngressTarget>,
+    streams: Arc<Semaphore>,
+    id: u64,
+) {
+    let endpoint_id = conn.remote_id().to_string();
+    while let Ok((send, recv)) = conn.accept_bi().await {
         let Ok(permit) = streams.clone().try_acquire_owned() else {
             reset(send, recv);
             continue;
@@ -79,9 +76,6 @@ pub async fn serve(conn: Connection, ingress: Arc<IngressTarget>, streams: Arc<S
             }
             splice(tcp, send, recv).await;
         });
-    }
-    if reported.is_some() {
-        (ingress.emit)(Event::HostPath { id, via: None });
     }
 }
 

@@ -1,10 +1,11 @@
 use std::{
     collections::HashSet,
-    net::{Ipv4Addr, Ipv6Addr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     sync::Arc,
     time::Duration,
 };
 
+use futures_lite::StreamExt;
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, SecretKey, TransportAddr,
     address_lookup::{
@@ -310,7 +311,28 @@ pub async fn bind_host(
         .map_err(|e| NodeError::Bind(e.to_string()))
 }
 
-pub fn path_via(path: &Path<'_>) -> (Option<Via>, Option<SocketAddr>) {
+pub type PathListener = Arc<dyn Fn(Option<Via>, Option<IpAddr>) + Send + Sync>;
+
+pub async fn watch_path(conn: Connection, on_path: PathListener) {
+    let mut paths = conn.paths_stream();
+    let mut reported = (None, None);
+    while let Some(snapshot) = paths.next().await {
+        let (via, addr) = snapshot
+            .iter()
+            .find(|path| path.is_selected())
+            .map_or((None, None), |path| path_via(&path));
+        let next = (via, addr.map(|addr| addr.ip().to_canonical()));
+        if next != reported {
+            reported = next;
+            on_path(next.0, next.1);
+        }
+    }
+    if reported.0.is_some() {
+        on_path(None, None);
+    }
+}
+
+fn path_via(path: &Path<'_>) -> (Option<Via>, Option<SocketAddr>) {
     match path.remote_addr() {
         iroh::TransportAddr::Ip(addr) => (Some(Via::Direct), Some(*addr)),
         _ if path.is_relay() => (Some(Via::Relay), None),

@@ -14,6 +14,7 @@ vi.mock(import("~/state/device"), async (original) => ({
 vi.mock(import("./DevicePhoneViewport"), () => ({
   DevicePhoneViewport: () => <></>,
 }));
+import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { DeviceStreamView } from "./DeviceStreamView";
 
 const access = { httpBase: "http://test", wsBase: "ws://test", query: {}, credentials: true };
@@ -132,8 +133,15 @@ function flatPointer(container: HTMLElement) {
 
 it("releases held input on hide and reconnects only after a sustained absence", async () => {
   using input = setup();
-  using hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-  await using screen = await render(input.view(), options);
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  using _remove = { [Symbol.dispose]: () => frame.remove() };
+  const owner = frame.contentWindow!;
+  using visibility = vi.spyOn(owner.document, "visibilityState", "get").mockReturnValue("visible");
+  await using screen = await render(
+    <OwnerWindowContext value={owner}>{input.view()}</OwnerWindowContext>,
+    options,
+  );
   await act(() => input.configure());
   await expect.element(screen.getByText("Input connected", { exact: true })).toBeVisible();
   flatPointer(screen.container).send("pointerdown", 7);
@@ -142,9 +150,9 @@ it("releases held input on hide and reconnects only after a sustained absence", 
     .element()
     .dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "a", code: "KeyA" }));
   const hide = async (value: boolean) => {
-    hidden.mockReturnValue(value);
+    visibility.mockReturnValue(value ? "hidden" : "visible");
     await act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
+      owner.document.dispatchEvent(new Event("visibilitychange"));
     });
   };
   {

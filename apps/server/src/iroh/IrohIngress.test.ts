@@ -5,7 +5,7 @@ import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";
 
-import { mediaPath, tunnelPeerOfSocket } from "../relay/tunnelPeer.ts";
+import { tunnelTransportOfSocket, tunnelPeerOfSocket } from "../relay/tunnelPeer.ts";
 import { openIngress } from "./IrohIngress.ts";
 
 const exchange = (address: string, chunks: ReadonlyArray<string>) =>
@@ -74,14 +74,20 @@ it.live("tracks path changes for the matching connection without changing its or
   Effect.gen(function* () {
     const server = NodeHttp.createServer((incoming, response) => {
       const { socket } = incoming;
-      const initial = mediaPath(socket);
+      const initial = tunnelTransportOfSocket(socket);
       ingress.onPath(2, "direct");
-      const unrelated = mediaPath(socket);
+      const unrelated = tunnelTransportOfSocket(socket);
       ingress.onPath(1, "direct");
-      const upgraded = mediaPath(socket);
+      const upgraded = tunnelTransportOfSocket(socket);
       ingress.onPath(1, "relay");
       response.end(
-        JSON.stringify([initial, unrelated, upgraded, socket.remoteAddress, mediaPath(socket)]),
+        JSON.stringify([
+          initial,
+          unrelated,
+          upgraded,
+          socket.remoteAddress,
+          tunnelTransportOfSocket(socket),
+        ]),
       );
     });
     const ingress = yield* openIngress(server);

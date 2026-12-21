@@ -61,23 +61,6 @@ export const IDLE_DEVICE_STREAM_STATE: DeviceStreamState = {
   phoneUnavailable: false,
 };
 
-const HIDDEN_GRACE_MS = 3_000;
-
-export const deviceStreamVisibleAtom = Atom.make<boolean>((get) => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const changed = () => {
-    clearTimeout(timer);
-    if (document.hidden) timer = setTimeout(() => get.setSelf(false), HIDDEN_GRACE_MS);
-    else get.setSelf(true);
-  };
-  document.addEventListener("visibilitychange", changed);
-  get.addFinalizer(() => {
-    clearTimeout(timer);
-    document.removeEventListener("visibilitychange", changed);
-  });
-  return !document.hidden;
-}).pipe(Atom.withLabel("device-stream:visible"));
-
 /** A device's video and input connection, live while a view reads it. */
 export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
   Atom.make((get): DeviceStreamSession => {
