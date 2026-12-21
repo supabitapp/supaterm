@@ -64,6 +64,11 @@ export function WorktreesDirectoryRow() {
   const draft = useRef("");
   if (connectedEnvironments.some((environment) => environment.serverConfig == null)) return null;
   const scopeKey = targets.map((target) => target.environmentId).join(",");
+  const defaults = connectedEnvironments.map(
+    (environment) => environment.serverConfig?.defaultWorktreesDirectory,
+  );
+  const defaultDirectory = defaults.every((path) => path === defaults[0]) ? defaults[0] : undefined;
+  const directory = settings.worktreesDirectory || defaultDirectory;
 
   return (
     <SettingsRow
@@ -84,8 +89,8 @@ export function WorktreesDirectoryRow() {
           render={
             <span className="flex w-full min-w-0 @min-[32rem]/settings-row:w-[50cqw] [&_input:not(:focus)]:text-ellipsis" />
           }
-          label={settings.worktreesDirectory}
-          disabled={mixed || settings.worktreesDirectory === ""}
+          label={directory}
+          disabled={mixed || !directory}
           variant="path"
         >
           <Input
@@ -93,7 +98,7 @@ export function WorktreesDirectoryRow() {
             aria-label={gt`Worktree location`}
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={mixed ? gt`Mixed` : gt`Default`}
+            placeholder={mixed ? gt`Mixed` : (defaultDirectory ?? gt`Default`)}
             defaultValue={mixed ? "" : settings.worktreesDirectory}
             onFocus={(event) => {
               draft.current = event.target.value;
