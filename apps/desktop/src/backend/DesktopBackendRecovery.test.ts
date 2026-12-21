@@ -12,7 +12,7 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import { make } from "./DesktopBackendRecovery.ts";
 import { recoveryDirectory } from "./DesktopBackendRecoveryDirectory.ts";
 import { linuxProcessIdentity } from "./LinuxProcessIdentity.ts";
-import { loadMacProcessAuditToken } from "./MacProcessAuditToken.ts";
+import { loadMacProcessAuditToken } from "@supaterm/shared/MacProcessAuditToken";
 
 const loadNative = () =>
   NodeProcess.platform === "darwin"

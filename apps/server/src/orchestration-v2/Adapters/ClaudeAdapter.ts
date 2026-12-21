@@ -712,12 +712,13 @@ function claudeDescendants(
 }
 
 /** What one CLI started, validated by pid and start time on every successful read. */
-function makeClaudeDescendantTracker(cliPid: number) {
+function makeClaudeDescendantTracker(cliPid: number, refresh?: () => void) {
   const tracked = new Map<number, ClaudeProcessRow>();
   let cliStartSeconds: number | undefined;
   const record = (table: ClaudeProcessTable, cliRunning: boolean) => {
     // An empty table means the read failed. Keep the previous observations for a later read.
     if (table.byPid.size === 0) return;
+    if (cliRunning) refresh?.();
     if (cliRunning) cliStartSeconds ??= table.byPid.get(cliPid)?.startTimeSeconds;
     const roots = cliRunning ? [cliPid] : [];
     for (const [pid, row] of tracked) {
@@ -791,8 +792,8 @@ export function makeClaudeDescendantPoll(
             )
             .pipe(Effect.withSpan("ClaudeAgentSdkQueryRunner.trackDescendants")),
     ),
-    track: (cliPid: number) => {
-      const tracker = makeClaudeDescendantTracker(cliPid);
+    track: (cliPid: number, onRead?: () => void) => {
+      const tracker = makeClaudeDescendantTracker(cliPid, onRead);
       let exited = false;
       const refresh = read((rows) => void tracker.record(rows, !exited));
       return {
@@ -1744,7 +1745,8 @@ export const makeClaudeQueryRunner = (
         );
     };
     const trackDescendants = (cliPid: number, marker: string) => {
-      const tracker = descendantPoll.track(cliPid);
+      const workers = agentScope.watchWorkers?.(cliPid, "claude", marker);
+      const tracker = descendantPoll.track(cliPid, workers?.refresh);
       const work = () => {
         tracker.work();
         startPolling();
@@ -1754,6 +1756,14 @@ export const makeClaudeQueryRunner = (
       // shell's group, so what started since the CLI is also checked for the CLI's marker.
       const stop = tracker.leftovers.pipe(
         Effect.flatMap(({ tracked, startedSince }) => {
+          if (workers) {
+            workers.registerDetached(
+              startedSince.map((row) => row.pid),
+              marker,
+            );
+            return workers.close.pipe(Effect.as([]));
+          }
+          if (platform === "darwin") return Effect.succeed([]);
           for (const row of tracked) killClaudeDescendant(row);
           return withMarker(startedSince, marker);
         }),
@@ -1888,9 +1898,7 @@ export const makeClaudeQueryRunner = (
                 input.untracked ? undefined : input.threadId,
               );
               if (unregister) child.once("exit", unregister);
-              const tracker = trackDescendants(pid, `${CLAUDE_CLI_MARKER_ENV}=${cliId}`);
-              child.once("exit", () => runFork(tracker.stop));
-              descendants = tracker;
+              descendants = trackDescendants(pid, `${CLAUDE_CLI_MARKER_ENV}=${cliId}`);
             };
             if (child.pid !== undefined) track(child.pid);
             else child.once("spawn", () => child.pid !== undefined && track(child.pid));
@@ -1924,12 +1932,13 @@ export const makeClaudeQueryRunner = (
         child.on("error", releaseAgent);
         processExited = child.exitCode !== null || child.signalCode != null;
         processExit = new Promise<void>((resolve) => {
-          if (processExited) resolve();
-          else
-            child.once("exit", () => {
-              processExited = true;
-              resolve();
-            });
+          const onExit = () => {
+            processExited = true;
+            if (descendants) runFork(descendants.stop).addObserver(() => resolve());
+            else resolve();
+          };
+          if (processExited) onExit();
+          else child.once("exit", onExit);
         });
         return child;
       };

@@ -55,6 +55,12 @@ export async function runCliCommand() {
     if (mode !== "discover" && mode !== "model") throw new Error("Unknown speech worker mode.");
     const { runNativeSpeechWorker } = await import("./speech/native.ts");
     await runNativeSpeechWorker(mode, process.argv[4]);
+  } else if (command === "__recover-agent-workers") {
+    const [Effect, { recover }] = await Promise.all([
+      import("effect/Effect"),
+      import("./process/macAgentWorkers.ts"),
+    ]);
+    await Effect.runPromise(recover(process.argv[3]!));
   } else if (command === "__cursor-sdk-worker") {
     const [NodeServices, { runCursorSdkWorker }] = await Promise.all([
       import("@effect/platform-node/NodeServices"),

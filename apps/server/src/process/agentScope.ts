@@ -20,6 +20,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as MacAgentWorkers from "./macAgentWorkers.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 import { type WindowsKillJob, windowsKillJob } from "./windowsJob.ts";
 
@@ -136,6 +137,9 @@ export const make = Effect.gen(function* () {
     const roots = new Map<number, AgentProcess>();
     return {
       ...AgentScope.defaultValue(),
+      watchWorkers: yield* MacAgentWorkers.makeWithRecovery(
+        (yield* ServerConfig.ServerConfig).stateDir,
+      ),
       processes: {
         roots,
         register(pid, agent, threadId) {

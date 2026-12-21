@@ -17,6 +17,8 @@ import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { AgentScope } from "@supaterm/shared/AgentScope";
+import * as MacAgentWorkers from "../../process/macAgentWorkers.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { ProviderEventLoggers } from "@supaterm/provider-core/server/ProviderEventLoggers";
 import { makeProviderFailure } from "@supaterm/provider-core/server/failure";
@@ -575,8 +577,25 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
     }).pipe(Effect.provide(realQueryRunner)),
   );
 
-  // The default AgentScope is what macOS gets: no systemd scope to catch a job outside the CLI's group.
-  it.effect("stops a job the CLI started in its own process group when the session closes", () =>
+  const openWorkerCli = (cli: string) =>
+    Effect.gen(function* () {
+      const watchWorkers = yield* MacAgentWorkers.make;
+      return yield* openFakeCli(cli).pipe(
+        Effect.provide(realQueryRunner),
+        Effect.provideService(AgentScope, { ...AgentScope.defaultValue(), watchWorkers }),
+      );
+    });
+  const closeWorkerCli = (session: Effect.Success<ReturnType<typeof openFakeCli>>, dir: string) =>
+    Effect.gen(function* () {
+      yield* session.close;
+      assert(session.exited !== undefined);
+      yield* session.exited;
+      if ((yield* HostProcess.Platform) === "darwin") {
+        const worker = Number(NodeFS.readFileSync(NodePath.join(dir, "leftover.pid"), "utf8"));
+        assert.throws(() => process.kill(worker, 0), /ESRCH/);
+      }
+    });
+  it.live("stops a job the CLI started in its own process group when the session closes", () =>
     Effect.gen(function* () {
       const cli = fakeClaudeCli(
         [
@@ -601,16 +620,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const leftoverStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
       alive.resume();
 
-      const session = yield* openFakeCli(cli).pipe(Effect.provide(realQueryRunner));
+      const session = yield* openWorkerCli(cli);
       yield* Effect.promise(() => leftoverStarted);
-      yield* session.close;
+      yield* closeWorkerCli(session, dir);
       yield* Effect.promise(() => leftoverStopped);
-    }),
+    }).pipe(Effect.scoped),
   );
 
   // A Bash call's shell leads its own group and exits at once, so its `nohup … &` job is
   // re-parented, in the dead shell's group, before a poll records it.
-  it.effect("stops a job the CLI detached before a poll saw it when the session closes", () =>
+  it.live("stops a job the CLI detached before a poll saw it when the session closes", () =>
     Effect.gen(function* () {
       const cli = fakeClaudeCli(
         [
@@ -637,11 +656,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const leftoverStarted = new Promise<void>((resolve) => alive.once("data", () => resolve()));
       const leftoverStopped = new Promise<void>((resolve) => alive.once("close", () => resolve()));
 
-      const session = yield* openFakeCli(cli).pipe(Effect.provide(realQueryRunner));
+      const session = yield* openWorkerCli(cli);
       yield* Effect.promise(() => leftoverStarted);
-      yield* session.close;
+      yield* closeWorkerCli(session, dir);
       yield* Effect.promise(() => leftoverStopped);
-    }),
+    }).pipe(Effect.scoped),
   );
 
   const processRow = (pid: number, ppid: number, startedSecond: number) => ({

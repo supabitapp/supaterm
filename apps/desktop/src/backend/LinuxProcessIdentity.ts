@@ -2,7 +2,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeProcess from "node:process";
 
-import type { MacProcessAuditToken } from "./MacProcessAuditToken.ts";
+import type { MacProcessAuditToken } from "@supaterm/shared/MacProcessAuditToken";
 
 // Same 32-byte layout as a macOS audit token, so records and auditTokenPid work unchanged:
 // the start time (clock ticks since boot) in bytes 0-7 and the PID at byte 20.

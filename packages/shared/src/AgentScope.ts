@@ -8,7 +8,19 @@ export interface AgentProcess {
   readonly registeredAt: number;
 }
 
+export interface AgentWorkers {
+  readonly capture: (threadId: string, itemIds?: ReadonlySet<string>) => Effect.Effect<void>;
+  readonly refresh: () => void;
+  readonly registerDetached: (pids: readonly number[], marker: string) => void;
+  readonly close: Effect.Effect<void>;
+}
+
 export interface AgentScopeShape {
+  readonly watchWorkers?: (
+    pid: number,
+    provider: "codex" | "claude",
+    marker?: string,
+  ) => AgentWorkers | undefined;
   /** On macOS the native monitor can only identify an agent tree by its live root PID. */
   readonly processes?: {
     readonly roots: ReadonlyMap<number, AgentProcess>;

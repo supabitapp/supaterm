@@ -1065,7 +1065,7 @@ it.effect.each([false, true])(
             superseded,
             ...(listening && {
               portDiscoveryLayer: PortScanner.layerTestWith({
-                hasAgentServerForThreads: () => Effect.succeed(true),
+                listeningAgentThreads: (ids) => Effect.succeed(ids),
               }),
             }),
           }),
@@ -1215,6 +1215,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
+      const listening = yield* Ref.make<ThreadId | null>(null);
+      const portDiscoveryLayer = PortScanner.layerTestWith({
+        listeningAgentThreads: (ids) =>
+          Ref.get(listening).pipe(
+            Effect.map((id) => new Set(id !== null && ids.has(id) ? [id] : [])),
+          ),
+      });
       yield* Effect.gen(function* () {
         const eventSink = yield* EventSink.EventSinkV2;
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -1276,12 +1283,21 @@ it.effect(
           manager.releaseUnlessBusy({
             providerSessionId,
             ownProviderThreadIds: [providerThreadOf(own).id],
+            stoppingThreadId: own,
             throughRunOrdinal: 1,
             reason: "manual_shutdown",
           });
 
         assert.isFalse(yield* release(stopping));
         assert.isTrue(yield* manager.isLive(providerSessionId));
+        yield* Ref.set(listening, stopping);
+        assert.deepEqual(
+          yield* manager.otherWorkingThreads({ providerSessionId, threadId: sibling }),
+          [stopping],
+        );
+        assert.isFalse(yield* release(sibling));
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+        yield* Ref.set(listening, sibling);
         assert.isTrue(yield* release(sibling));
         assert.isFalse(yield* manager.isLive(providerSessionId));
 
@@ -1322,7 +1338,7 @@ it.effect(
         });
         assert.equal((yield* startOnReleasedRuntime)._tag, "ProviderAdapterProtocolError");
         assert.isTrue(yield* release(sibling));
-      }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60 * 60_000 })));
+      }).pipe(Effect.provide(layerTest({ state, portDiscoveryLayer, idleTimeoutMs: 60 * 60_000 })));
     }),
 );
 
@@ -2175,7 +2191,10 @@ it.effect.each([
               ? {}
               : { normalizeThreadLoadModelSelection }),
             portDiscoveryLayer: PortScanner.layerTestWith({
-              hasAgentServerForThreads: () => Ref.get(listening),
+              listeningAgentThreads: (ids) =>
+                Ref.get(listening).pipe(
+                  Effect.map((active) => (active ? ids : new Set<ThreadId>())),
+                ),
             }),
             serverSettingsLayer: ServerSettings.layerTest(),
           }),
@@ -2847,10 +2866,10 @@ it.effect(
       const probes = yield* Queue.unbounded<boolean>();
       const eventStreamsEnded = yield* Queue.unbounded<ProviderSessionId>();
       const portDiscoveryLayer = PortScanner.layerTestWith({
-        hasAgentServerForThreads: (threadIds) =>
+        listeningAgentThreads: (threadIds) =>
           Ref.get(listeningThreads).pipe(
-            Effect.map((active) => [...threadIds].some((id) => active.has(id))),
-            Effect.tap((found) => Queue.offer(probes, found)),
+            Effect.map((active) => new Set([...threadIds].filter((id) => active.has(id)))),
+            Effect.tap((found) => Queue.offer(probes, found.size > 0)),
           ),
       });
 

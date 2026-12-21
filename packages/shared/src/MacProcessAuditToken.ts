@@ -1,3 +1,4 @@
+import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 
 // mach/task_info.h: TASK_AUDIT_TOKEN returns eight native uint32_t values.
@@ -23,11 +24,15 @@ export interface MacProcessAuditToken {
   readonly signal: (token: string, signal: "SIGTERM" | "SIGKILL") => void;
 }
 
+const requireForFfi = NodeModule.createRequire(import.meta.url);
+export const macProcessFfi = () => requireForFfi("ffi-rs") as typeof import("ffi-rs");
+
 let macProcessAuditToken: Promise<MacProcessAuditToken> | undefined;
 
 /** Signals a kernel process identity so a PID reused after verification cannot receive the signal. */
 export const loadMacProcessAuditToken = (): Promise<MacProcessAuditToken> =>
-  (macProcessAuditToken ??= import("ffi-rs").then(({ DataType, load, open }) => {
+  (macProcessAuditToken ??= Promise.resolve().then(() => {
+    const { DataType, load, open } = macProcessFfi();
     const library = "supaterm-macos-process-identity";
     open({ library, path: "/usr/lib/libSystem.B.dylib" });
     const self = load({
