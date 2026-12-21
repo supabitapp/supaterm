@@ -34,7 +34,7 @@ import { CommandOutputPanel } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
 const chipClassName =
-  "inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-foreground/4 px-2.5 ring-1 ring-foreground/6 ring-inset";
+  "inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-foreground/4 px-2.5 ring-1 ring-foreground/6 ring-inset [&_svg]:size-3.5 [&_svg]:shrink-0";
 const chipButtonClassName = cn(
   chipClassName,
   "relative cursor-pointer transition-colors duration-150 ease-out before:absolute before:inset-x-0 before:-inset-y-2 hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:before:-inset-y-2.5",

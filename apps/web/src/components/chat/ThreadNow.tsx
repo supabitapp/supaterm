@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { threadSyncLabel } from "../../threadSync";
 import type { ThreadSyncPhase } from "@supaterm/client-runtime/state/threads";
-import { FADE_IN_ON_MOUNT } from "~/lib/motion";
+import { ThreadStatusIcon, threadStatusLineClassName } from "./ThreadStatusLine";
 import { cn } from "~/lib/utils";
 import { useMessages } from "gt-react";
 
@@ -22,12 +22,10 @@ export type ThreadNowItem = {
   | { readonly chips: ReactElement; readonly description?: never }
 );
 
-/** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */
 const lineClassName = cn(
-  "mx-auto flex w-full min-w-0 max-w-(--chat-content-max-width) items-center gap-1.5 px-1 pb-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0",
+  threadStatusLineClassName,
   // Inline actions keep their text size but get a finger-sized hit area on touch.
   "pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5",
-  FADE_IN_ON_MOUNT,
 );
 
 /** One line of thread state at the end of the timeline: icon, title, detail, then actions. */
@@ -58,12 +56,7 @@ function ThreadNowLine({
           className={cn(lineClassName, "items-baseline")}
           data-thread-now-line="true"
         >
-          <span
-            aria-hidden
-            className="flex size-3.5 shrink-0 self-center items-center justify-center"
-          >
-            {item.icon}
-          </span>
+          <ThreadStatusIcon>{item.icon}</ThreadStatusIcon>
           <span className="min-w-0 truncate">
             {item.title}
             {item.description ? (
@@ -96,7 +89,9 @@ export function ThreadSyncStatus({ phase }: { readonly phase: ThreadSyncPhase })
       role={phase === "failed" ? "alert" : "status"}
       data-composer-sync-status={phase}
     >
-      {phase === "failed" ? <CircleAlertIcon aria-hidden /> : <RefreshCwIcon aria-hidden />}
+      <ThreadStatusIcon>
+        {phase === "failed" ? <CircleAlertIcon /> : <RefreshCwIcon />}
+      </ThreadStatusIcon>
       <span className="truncate">{threadSyncLabel(phase, m)}</span>
     </div>
   );
