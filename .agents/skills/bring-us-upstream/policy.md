@@ -88,6 +88,11 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - decided: #993
 - revisit: Labs grows.
 
+### sudo-password-reuse
+
+- reason: Upstream 5db2c42f9e lets agents reuse a sudo password file already answered in the same thread for the same user@host within 24 hours instead of requesting a new one. That changes credential handling, so it needs the maintainer's approval. Once approved, port it onto Supaterm's sudo line in `packages/provider-core/src/server/orchestrationInstructions.ts` and add a reuse case to `evals/mcp-tool-use/secrets.ts`.
+- revisit: The maintainer approves or declines credential reuse.
+
 ## Fork designs
 
 ### workflows-web

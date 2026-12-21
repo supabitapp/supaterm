@@ -37,7 +37,7 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { ScopeSentence } from "../settings/ScopeSentence";
-import { selectScopedSettingsEnvironments } from "../settings/scopedSettings";
+import { isConfigPending, selectScopedSettingsEnvironments } from "../settings/scopedSettings";
 import { resolveSettingsScope, type ResolvedSettingsScope } from "../settings/settingsScope";
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { settingsScopeEnvironmentLabel } from "../settings/settingsScopeAxis";
@@ -115,7 +115,10 @@ export function AutomationsPage() {
   const states = useAutomationEnvironmentStates(environments, scope);
   const empty =
     states.some((state) => state.tasks?.length === 0) &&
-    states.every((state) => !state.connected || state.error !== null || state.tasks?.length === 0);
+    states.every(
+      (state) =>
+        (!state.connected && !state.pending) || state.error !== null || state.tasks?.length === 0,
+    );
   const linkedState = states.find((state) => state.environment.environmentId === linkEnvironmentId);
   const linkedTask =
     search.taskId === undefined
@@ -237,6 +240,7 @@ export function AutomationsPage() {
 interface AutomationEnvironmentState {
   readonly environment: EnvironmentPresentation;
   readonly connected: boolean;
+  readonly pending: boolean;
   readonly tasks: readonly ScheduledTask[] | undefined;
   readonly hasAnyTask: boolean;
   readonly timeZone: string | undefined;
@@ -266,6 +270,7 @@ function useAutomationEnvironmentStates(
         return {
           environment,
           connected,
+          pending: isConfigPending(environment),
           hasAnyTask: (data?.tasks.length ?? 0) > 0,
           tasks: data?.tasks.filter((task) =>
             matchesAutomationScope(scope, environment.environmentId, task.projectId),
@@ -315,9 +320,9 @@ function AutomationEnvironmentList({
   const loading: string[] = [];
   const failed: string[] = [];
   const empty: string[] = [];
-  for (const { environment, connected, tasks, error } of states) {
+  for (const { environment, connected, pending, tasks, error } of states) {
     const label = settingsScopeEnvironmentLabel(environment, environments);
-    if (!connected) {
+    if (!connected && !pending) {
       notConnected.push(`${label} (${connectionStatusTitle(environment.connection, messages)})`);
     } else if (error !== null) {
       failed.push(`${label}: ${error}`);
@@ -364,7 +369,7 @@ function AutomationEnvironmentList({
 }
 
 function AutomationEnvironmentSection({
-  state: { environment, connected, tasks, timeZone, error },
+  state: { environment, connected, pending, tasks, timeZone, error },
   projectByKey,
   showProject,
   onEdit,
@@ -375,7 +380,7 @@ function AutomationEnvironmentSection({
     <section className="flex min-w-0 flex-col gap-3" aria-label={environment.label}>
       <h2 className="sr-only">{environment.label}</h2>
       <SettingsGroup>
-        {!connected ? (
+        {!connected && !pending ? (
           <AutomationNotice
             title={gt`Environment disconnected`}
             description={gt`Reconnect ${{ environment: environment.label }} to view its automations.`}
