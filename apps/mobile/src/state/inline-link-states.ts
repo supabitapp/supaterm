@@ -54,8 +54,7 @@ export function useInlineLinkStates(
         const observed = get(pullRequestObservationsAtom);
         for (const [url, key] of pulls) {
           const state = inlinePullRequestState(saved.get(key), observed.get(key));
-          if (state || !links.get(url)?.pullRequestUrl)
-            states.set(url, { kind: "pull-request", state });
+          if (state) states.set(url, { kind: "pull-request", state });
         }
       }
       if (issues.size) {

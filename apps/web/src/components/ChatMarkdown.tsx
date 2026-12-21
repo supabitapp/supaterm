@@ -1949,7 +1949,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
                 environmentId,
                 ambiguous: confirmBeforeOpen,
                 pullRequest: pullRequestPreviewTarget,
-                isPullRequest: pullRequestLink !== null,
                 issue: inlineIssue?.issue,
               })}
               plainText={referenceLabel ?? writtenText}
