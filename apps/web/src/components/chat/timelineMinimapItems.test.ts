@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, RunId, ThreadId, TurnItemId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import {
@@ -33,7 +33,7 @@ function messageEntry(
 }
 
 describe("deriveTimelineMinimapItems", () => {
-  it("targets a pinned reply inside a collapsed turn and previews it", () => {
+  it("previews the final reply of a collapsed turn", () => {
     const entries = [
       messageEntry("prompt", "user", "Build it", "2026-01-01T00:00:00Z"),
       messageEntry("plan", "assistant", "Deployment checklist", "2026-01-01T00:00:05Z"),
@@ -46,23 +46,10 @@ describe("deriveTimelineMinimapItems", () => {
       turnDiffSummaries: [],
       supportsConversationRollback: false,
     });
-    const pin = {
-      itemId: TurnItemId.make("plan-item"),
-      messageId: MessageId.make("plan"),
-      sourceThreadId: ThreadId.make("thread-1"),
-      role: "assistant" as const,
-      preview: "Deployment checklist",
-      sentAt: "2026-01-01T00:00:05Z",
-    };
-
-    expect(rows.some((row) => row.kind === "message" && row.message.id === pin.messageId)).toBe(
-      false,
-    );
-    expect(deriveTimelineMinimapItems(rows, entries, [pin])).toEqual([
+    expect(deriveTimelineMinimapItems(rows)).toEqual([
       expect.objectContaining({
         userText: "Build it",
-        assistantText: "Deployment checklist",
-        pin,
+        assistantText: "Done",
       }),
     ]);
   });
@@ -90,7 +77,6 @@ describe("resolveTimelineMinimapPreview", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
       rowIndex: 0,
-      pin: null,
       userText: `${quote}\nWhere do ${file} and [math.ts](src/math.ts) cover this **now**?`,
       assistantText: null,
     });
@@ -102,7 +88,6 @@ describe("resolveTimelineMinimapPreview", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
       rowIndex: 0,
-      pin: null,
       userText: null,
       assistantText: "Capacity is 10<sup>6</sup> rows of H<sub>2</sub>O, decay 10<sup>-3</sup>",
     });
@@ -115,7 +100,6 @@ describe("resolveTimelineMinimapPreview", () => {
       rowIndex: 0,
       userText: "Deploy takes 2~3 days, review 4~5 days",
       assistantText: null,
-      pin: null,
     });
     expect(preview?.userText).toBe("Deploy takes 2~3 days, review 4~5 days");
   });
@@ -125,7 +109,6 @@ describe("resolveTimelineMinimapPreview", () => {
       rowIndex: 0,
       userText: "> [!NOTE]  \n> Run the tests first.",
       assistantText: "Done.\n\n> [!warning]\n> The cache is cold.\n\n> [!TIP] Keep this.",
-      pin: null,
     });
     expect(preview?.userText).toBe("Run the tests first.");
     expect(preview?.assistantText).toBe("Done. The cache is cold. [!TIP] Keep this.");
@@ -135,7 +118,6 @@ describe("resolveTimelineMinimapPreview", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
       rowIndex: 0,
-      pin: null,
       userText:
         'Is <div class="x"> in :codex-file-citation{path="/repo/src/app.ts" line_range_start="12"} or `:codex-file-citation{path="/a.ts"}`?',
       assistantText:
@@ -175,7 +157,6 @@ describe("resolveTimelineMinimapPreview", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
       rowIndex: 0,
-      pin: null,
       userText: null,
       assistantText,
     });

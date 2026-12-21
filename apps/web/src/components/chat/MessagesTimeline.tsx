@@ -383,7 +383,6 @@ interface MessagesTimelineProps {
   turnItemSource?: TimelineRowSharedState["turnItemSource"];
   pinnedMessages?: ReadonlyArray<ThreadPinnedMessage>;
   onTogglePinnedMessage?: (projectedItem: PinnableProjectedItem, pinned: boolean) => void;
-  onJumpToPinnedMessage: (pin: ThreadPinnedMessage) => void;
   messageJump?: MessageJump | null;
   onMessageJumpFailed?: MessageJumpHandlers["fail"];
   shortcutsRef?: Ref<TimelineShortcuts | null>;
@@ -504,7 +503,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   turnItemSource,
   pinnedMessages = EMPTY_PINNED_MESSAGES,
   onTogglePinnedMessage,
-  onJumpToPinnedMessage,
   messageJump = null,
   onMessageJumpFailed = NOOP_MESSAGE_JUMP_FAILED,
   shortcutsRef,
@@ -869,7 +867,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // must not change with them or every timeline row re-renders per event.
   const runs = useStableHandoffRuns(runsProp);
   const pinnedItemIds = new Set(pinnedMessages.map((pin) => pin.itemId));
-  const minimapItems = deriveTimelineMinimapItems(rows, timelineEntries, pinnedMessages);
+  const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
 
   const restoreRowIndex = restoringThreadPosition
@@ -1546,6 +1544,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
     contentInsetEndAdjustment,
   });
 
+  const highlightPinnedMessage = useStableCallback((jump: MessageJump) => {
+    if (jump !== messageJump) return;
+    const row = timelineViewportElement?.querySelector(
+      `[data-message-role][data-message-id="${CSS.escape(jump.messageId)}"]`,
+    );
+    const target = row?.querySelector("[data-user-message-bubble], [data-assistant-message-body]");
+    const backgroundColor = "color-mix(in oklab, var(--info) 12%, var(--background))";
+    target?.animate(
+      [{ backgroundColor }, { backgroundColor, offset: prefersReducedMotion ? 1 : 0.45 }],
+      { duration: 1100, easing: "ease-out" },
+    );
+  });
   useTimelineMessageJump({
     jump: messageJump,
     entries: timelineEntries,
@@ -1555,11 +1565,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
     handlers: {
       start: navigateTimeline,
       scroll: (index) => {
-        void listRef.current?.scrollToIndex({
-          index,
-          animated: !prefersReducedMotion,
-          viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-        });
+        if (!messageJump) return;
+        void listRef.current
+          ?.scrollToIndex({
+            index,
+            animated: !prefersReducedMotion,
+            viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+          })
+          .then(() => highlightPinnedMessage(messageJump));
       },
       unfold: (messageId) => {
         const entry = timelineEntries.find(
@@ -1868,14 +1881,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   position={minimapPosition}
                   stripMap={minimapStripMap}
                   scrollNode={timelineScrollNode}
-                  onSelect={(item) => {
-                    if (item.pin) {
-                      onJumpToPinnedMessage(item.pin);
-                    } else {
-                      scrollToMinimapTurn(item);
-                    }
-                  }}
-                  onStep={scrollToMinimapTurn}
+                  onSelect={scrollToMinimapTurn}
                 />
               ) : null}
             </TooltipScrollDismissArea>

@@ -8,7 +8,6 @@ const items = ["First prompt", "Second prompt", "Third prompt"].map((userText, r
   rowIndex,
   userText,
   assistantText: null,
-  pin: null,
 }));
 
 it("previews the active turn without re-rendering in a loop", async () => {
@@ -20,7 +19,6 @@ it("previews the active turn without re-rendering in a loop", async () => {
       stripMap={new Map()}
       scrollNode={document.body}
       onSelect={() => undefined}
-      onStep={() => undefined}
     />,
   );
 

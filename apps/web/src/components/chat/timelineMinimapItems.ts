@@ -1,5 +1,4 @@
 import { renderCodexDirectivesForCopy } from "@supaterm/shared/codexMarkdownDirectives";
-import type { MessageId, ThreadPinnedMessage } from "@supaterm/contracts";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
@@ -17,7 +16,6 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
-import type { TimelineEntry } from "../../session-logic";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 export interface TimelineMinimapItem {
@@ -25,16 +23,11 @@ export interface TimelineMinimapItem {
   readonly rowIndex: number;
   readonly userText: string | null;
   readonly assistantText: string | null;
-  /** The turn's first pinned message, which may be its prompt. */
-  readonly pin: ThreadPinnedMessage | null;
 }
 
 export function deriveTimelineMinimapItems(
   rows: ReadonlyArray<MessagesTimelineRow>,
-  entries: ReadonlyArray<TimelineEntry>,
-  pinnedMessages: ReadonlyArray<ThreadPinnedMessage>,
 ): TimelineMinimapItem[] {
-  const turnPins = resolveTurnPins(entries, pinnedMessages);
   const items: TimelineMinimapItem[] = [];
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
@@ -42,40 +35,14 @@ export function deriveTimelineMinimapItems(
       continue;
     }
 
-    const turnPin = turnPins.get(row.message.id);
     items.push({
       id: row.id,
       rowIndex: index,
       userText: isAttachmentOnlyBootstrapPrompt(row.message.text) ? "" : row.message.text,
-      assistantText:
-        turnPin?.pin.role === "assistant"
-          ? turnPin.text
-          : resolveFinalAssistantTextForTurn(rows, index),
-      pin: turnPin?.pin ?? null,
+      assistantText: resolveFinalAssistantTextForTurn(rows, index),
     });
   }
   return items;
-}
-
-// Reads entries rather than rows because a collapsed turn fold hides the
-// replies before its final one, and those can be pinned too.
-function resolveTurnPins(
-  entries: ReadonlyArray<TimelineEntry>,
-  pinnedMessages: ReadonlyArray<ThreadPinnedMessage>,
-) {
-  const turnPins = new Map<MessageId, { pin: ThreadPinnedMessage; text: string }>();
-  if (pinnedMessages.length === 0) return turnPins;
-  const pinsByMessageId = new Map(pinnedMessages.map((pin) => [pin.messageId, pin]));
-  let promptId: MessageId | null = null;
-  for (const entry of entries) {
-    if (entry.kind !== "message") continue;
-    if (entry.message.role === "user") promptId = entry.message.id;
-    const pin = pinsByMessageId.get(entry.message.id);
-    if (pin && promptId !== null && !turnPins.has(promptId)) {
-      turnPins.set(promptId, { pin, text: entry.message.text });
-    }
-  }
-  return turnPins;
 }
 
 function resolveFinalAssistantTextForTurn(
