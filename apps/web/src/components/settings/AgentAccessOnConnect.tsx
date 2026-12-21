@@ -1,12 +1,9 @@
-import type { EnvironmentId } from "@supaterm/contracts";
 import { useGT } from "gt-react";
-import type { prepareLinkOnConnect } from "~/state/linkOnConnect";
 import { Checkbox } from "../ui/checkbox";
-import { toastManager } from "../ui/toast";
 
 export function AgentAccessOnConnect({
   source,
-  disabled,
+  disabled = false,
   checked,
   onChange,
 }: {
@@ -20,7 +17,7 @@ export function AgentAccessOnConnect({
     <label className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default">
       <Checkbox
         {...(checked === undefined ? { defaultChecked: true } : { checked })}
-        disabled={disabled ?? false}
+        disabled={disabled}
         onCheckedChange={onChange}
       />
       <span className="min-w-0 space-y-0.5">
@@ -33,19 +30,4 @@ export function AgentAccessOnConnect({
       </span>
     </label>
   );
-}
-
-export function useConnectionNotice() {
-  const gt = useGT();
-  return async (targetId: EnvironmentId, link: ReturnType<typeof prepareLinkOnConnect>) => {
-    const outcome = await link?.(targetId);
-    toastManager.add({
-      type: outcome === "failed" ? "warning" : "success",
-      title: gt`Environment connected`,
-      description:
-        outcome === "failed"
-          ? gt`Could not set up agent access. Try again in the environment’s Permissions.`
-          : gt`The environment is saved and will reconnect on app startup.`,
-    });
-  };
 }

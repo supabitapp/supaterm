@@ -11731,6 +11731,7 @@
   "66dffd5ccc368fb8": "Granska vad som körs i den här miljön innan du använder simulatorer och emulatorer.",
   "8c17dca2ebf5a65a": "Simulatorer",
   "fe07417ad744e88c": "Agentåtkomst",
+  "14ff9a56b939fcb0": "Agenter behöver en adress för HTTPS, Tailscale eller Encrypted Relay för den här miljön.",
   "aef0117743a4cfda": "Aktivera enhetshubben",
   "3e49cb6102c735e1": "Låt agenter styra enheter",
   "bb13948928f4ce11": "Installerar…",

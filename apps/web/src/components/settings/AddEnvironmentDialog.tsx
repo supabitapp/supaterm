@@ -6,7 +6,6 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   type DesktopDiscoveredSshHost,
   type DesktopSshEnvironmentTarget,
-  type EnvironmentId,
 } from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
@@ -49,12 +48,10 @@ import {
   updateRemotePairingCode,
   resolveRemotePairingForm,
 } from "./remotePairingForm";
-import {
-  connectPairing as connectPairingAtom,
-  connectSshEnvironment as connectSshEnvironmentAtom,
-} from "~/connection/onboarding";
-import { localLinkSourceAtom, prepareLinkOnConnect } from "~/state/linkOnConnect";
-import { AgentAccessOnConnect, useConnectionNotice } from "./AgentAccessOnConnect";
+import { connectSshEnvironment as connectSshEnvironmentAtom } from "~/connection/onboarding";
+import { localLinkSourceAtom } from "~/state/linkOnConnect";
+import { useConnectEnvironment } from "~/hooks/useConnectEnvironment";
+import { AgentAccessOnConnect } from "./AgentAccessOnConnect";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
 import { type EnvironmentPresentation } from "~/state/environments";
@@ -100,9 +97,8 @@ export function AddEnvironmentDialog({
   const localSource = useAtomValue(localLinkSourceAtom);
   const source = routeTarget || prefill ? null : localSource;
   const [allowAgents, setAllowAgents] = useState(true);
-  const notifyConnected = useConnectionNotice();
+  const { connectPairing, notifyConnected } = useConnectEnvironment();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
   });
@@ -179,13 +175,7 @@ export function AddEnvironmentDialog({
     }
     onOpenChange(nextOpen);
   };
-  const prepareLink = () =>
-    prepareLinkOnConnect(allowAgents && source ? source.environmentId : null);
-  const finishConnection = (
-    session: number,
-    environmentId: EnvironmentId,
-    link: ReturnType<typeof prepareLinkOnConnect>,
-  ) => {
+  const finishConnection = (session: number) => {
     setIsAddingSavedBackend(false);
     if (session !== savedBackendSessionRef.current) return;
     handleOpenChange(false);
@@ -196,7 +186,7 @@ export function AddEnvironmentDialog({
         description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
       });
     } else {
-      void notifyConnected(environmentId, link);
+      notifyConnected();
     }
   };
 
@@ -205,7 +195,6 @@ export function AddEnvironmentDialog({
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const expected = routeTarget ?? prefill;
-    const link = prepareLink();
     const result = await connectSshEnvironment({
       target,
       label: "",
@@ -219,7 +208,7 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    finishConnection(session, result.value, link);
+    finishConnection(session);
   };
 
   const handleAddSavedBackend = async () => {
@@ -286,9 +275,9 @@ export function AddEnvironmentDialog({
     }
 
     const expected = routeTarget ?? prefill;
-    const link = prepareLink();
     const result = await connectPairing({
       ...remotePairingInput,
+      linkFrom: allowAgents && source ? source.environmentId : null,
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
@@ -304,7 +293,7 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    finishConnection(session, result.value, link);
+    finishConnection(session);
   };
 
   const handleSavedBackendSshFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -624,7 +613,7 @@ export function AddEnvironmentDialog({
                 onKeyDown={handleEnter}
               />
             )}
-            {source ? (
+            {source && mode !== "ssh" ? (
               <AgentAccessOnConnect
                 source={source.label}
                 disabled={isAddingSavedBackend}

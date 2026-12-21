@@ -11867,6 +11867,7 @@
   "66dffd5ccc368fb8": "Prüfe, was in dieser Umgebung läuft, bevor du Simulatoren und Emulatoren verwendest.",
   "8c17dca2ebf5a65a": "Simulatoren",
   "fe07417ad744e88c": "Agentenzugriff",
+  "14ff9a56b939fcb0": "Agenten benötigen für diese Umgebung eine HTTPS-, Tailscale- oder Encrypted-Relay-Adresse.",
   "aef0117743a4cfda": "Geräte-Hub aktivieren",
   "3e49cb6102c735e1": "Agenten die Steuerung von Geräten erlauben",
   "bb13948928f4ce11": "Wird installiert…",

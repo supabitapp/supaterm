@@ -16,10 +16,10 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
-import { localLinkSourceAtom, prepareLinkOnConnect } from "../../state/linkOnConnect";
-import { AgentAccessOnConnect, useConnectionNotice } from "../settings/AgentAccessOnConnect";
+import { localLinkSourceAtom } from "../../state/linkOnConnect";
+import { AgentAccessOnConnect } from "../settings/AgentAccessOnConnect";
 import { requestConfirmDialog } from "../../confirmDialog";
-import { connectPairing } from "../../connection/onboarding";
+import { useConnectEnvironment } from "../../hooks/useConnectEnvironment";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -87,7 +87,7 @@ function threadShowingBrowser(
 export function DesktopWebLinkCoordinator() {
   const gt = useGT();
   const router = useRouter();
-  const notifyConnected = useConnectionNotice();
+  const { connectPairing, notifyConnected } = useConnectEnvironment();
   const primaryEnvironment = usePrimaryEnvironment();
   const openPullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const openChangeRequest = useOpenChangeRequestLink();
@@ -98,7 +98,6 @@ export function DesktopWebLinkCoordinator() {
     reportFailure: false,
     refresh: true,
   });
-  const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
   const httpBaseUrl = useEnvironmentHttpBaseUrl(primaryEnvironment?.environmentId ?? null);
   const queueRef = useRef(Promise.resolve());
   const pairedUrlsRef = useRef(new Set<string>());
@@ -157,14 +156,16 @@ export function DesktopWebLinkCoordinator() {
         })
       : requestConfirmDialog(question));
     if (!confirmed) return;
-    const link = prepareLinkOnConnect(source && allowAgents ? source.environmentId : null);
-    const result = await connectPairingEnvironment({ pairingUrl });
+    const result = await connectPairing({
+      pairingUrl,
+      linkFrom: source && allowAgents ? source.environmentId : null,
+    });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) reportPairingFailure(squashAtomCommandFailure(result));
       return;
     }
     pairedUrlsRef.current.add(pairingUrl);
-    void notifyConnected(result.value, link);
+    notifyConnected();
   };
 
   const startThread = async (

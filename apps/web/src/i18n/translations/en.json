@@ -11622,6 +11622,7 @@
   "66dffd5ccc368fb8": "Review what runs on this environment before using simulators and emulators.",
   "8c17dca2ebf5a65a": "Simulators",
   "fe07417ad744e88c": "Agent access",
+  "14ff9a56b939fcb0": "Agents need an HTTPS, Tailscale, or Encrypted Relay address for this environment.",
   "aef0117743a4cfda": "Enable device hub",
   "3e49cb6102c735e1": "Allow agents to control devices",
   "bb13948928f4ce11": "Installing…",

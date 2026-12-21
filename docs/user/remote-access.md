@@ -116,7 +116,7 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 ## Link another environment
 
-When you choose **Connect an environment** on desktop or in a local browser, Supaterm also lets agents on your computer work on the new machine by default. This needs a full-access connection and an address your computer’s server can reach. Clear the checkbox to connect just the app. The link works in one direction and stays active when you close the app. Reconnecting or adding a route leaves agent access unchanged.
+When you choose **Connect an environment** on desktop or in a local browser, Supaterm also lets agents on your computer work on the new machine by default. This needs a full-access connection over HTTPS, Tailscale, or Encrypted Relay. SSH connections only connect the app. Clear the checkbox to connect just the app. The link works in one direction and stays active when you close the app. Reconnecting or adding a route leaves agent access unchanged.
 
 Check **Settings → Environments → Agent access** to see which agents can work where. If you connected with limited permissions or want to link machines manually, use the steps below.
 
