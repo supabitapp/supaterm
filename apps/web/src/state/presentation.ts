@@ -38,7 +38,6 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
 
 export function hasMcpGateway(environment: EnvironmentPresentation) {
   return (
-    environment.connection.phase === "connected" &&
     environment.serverConfig?.environment.capabilities.agentMcpServerUpdates === true &&
     environment.serverConfig.settings.mcpGatewayEnabled
   );
@@ -61,8 +60,7 @@ export const mcpFailuresByEnvironmentAtom = Atom.make((get) => {
           ? []
           : (provider.mcpStartupFailures ?? [])
               .filter(
-                ({ name, projectId, signIn, definedBy }) =>
-                  (gateway || definedBy === "agent") &&
+                ({ name, projectId, signIn }) =>
                   !isAgentMcpServerOff(settings, name, projectId) &&
                   !(signIn && settings.dismissedMcpSignIns.includes(name)),
               )

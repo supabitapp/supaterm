@@ -36,7 +36,6 @@ export function McpSignInCard({
   const signedInHere = useAtomValue(
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
   );
-  // The icon and address Settings → Tools shows; absent for a server only the agent configures.
   const gateway = useEnvironmentQuery(
     serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
     m,

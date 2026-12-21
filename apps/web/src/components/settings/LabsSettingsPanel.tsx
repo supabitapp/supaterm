@@ -175,14 +175,14 @@ function McpGatewayRow() {
               agent configs.
             </T>
           </span>
-          {settings.mcpGatewayEnabled && (
+          {environment?.serverConfig?.settings.mcpGatewayEnabled && (
             <>
               <span>
                 <T>Sign in through Tools, then restart any open agent sessions.</T>
               </span>
               <Link
                 to="/settings/tools"
-                search={environment ? { machine: environment.environmentId } : {}}
+                search={{ machine: environment.environmentId }}
                 className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <T>Manage MCP servers</T>

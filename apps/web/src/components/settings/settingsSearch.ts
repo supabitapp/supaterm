@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
+  readonly requiresMcpGateway?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly keybindingCommand?: KeybindingCommand;
@@ -1233,6 +1234,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-servers",
+    requiresMcpGateway: true,
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
@@ -1815,7 +1817,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
-      (item.to !== "/settings/tools" || availability.hasMcpGateway === true) &&
+      (!item.requiresMcpGateway || availability.hasMcpGateway === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );

@@ -9,7 +9,7 @@ Servers you add here are shared across supported agents on that environment. If 
 an agent's own server from a sign-in or startup warning, you can turn it back on under
 **Disabled agent servers**. Supaterm leaves the agent's configuration files untouched.
 
-For an agent's own servers, **Needs attention** and **Disabled agent servers** appear in
+**Needs attention** and **Disabled agent servers** appear in
 **Settings → Providers** when the gateway is off and **Settings → Tools** when it is on.
 On mobile, sign in at the end of the conversation. If the session has ended, send a message
 in that thread to start a new session and get a fresh sign-in prompt.
@@ -53,8 +53,8 @@ references, to the secret store when the file loads. Don't rely on that.
 Turn on **Settings → Labs → MCP gateway** to let Supaterm handle OAuth for HTTP servers.
 The gateway starts off. After enabling it, sign in under **Settings → Tools** even if you
 already signed in through an agent. Restart existing agent sessions to switch them over.
-Turning off the gateway hides Tools and keeps your server configurations. To sign out,
-turn the gateway back on and open Tools.
+Turning off the gateway hides Tools. Agents still load your configured servers directly.
+To edit a server or sign out, turn the gateway back on and open Tools.
 
 If a server needs a client you registered yourself, edit it in Tools and choose **Manual**
 under **Client registration**. You can also supply the client ID and secret under `oauth`
