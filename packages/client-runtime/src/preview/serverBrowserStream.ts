@@ -1,8 +1,11 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-fetch -- This browser and WebView transport runs without an Effect runtime.
 import { type DeviceHubAccess, withDeviceHubQuery } from "../device/hubAccess.ts";
 import {
+  PREVIEW_STREAM_CODECS,
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
+  PREVIEW_STREAM_VIDEO_KEY,
+  type PreviewStreamCodec,
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
 } from "@supaterm/contracts";
@@ -250,8 +253,11 @@ export interface PreviewStreamTarget {
   readonly paused?: boolean;
 }
 
+export type PreviewStreamFrame = ArrayBuffer | VideoFrame;
+
 export interface PreviewStreamEvents {
-  readonly onFrame: (jpeg: ArrayBuffer) => void;
+  /** A JPEG, or a decoded video frame the receiver must close. */
+  readonly onFrame: (frame: PreviewStreamFrame) => void;
   readonly onViewport: (viewport: PreviewStreamViewport) => void;
   readonly onProbe?: (probe: PreviewStreamProbe) => void;
   readonly onPointer?: (pointer: PreviewStreamPointer) => void;
@@ -286,6 +292,23 @@ export interface PreviewStreamClient {
 const ACK_MESSAGE = JSON.stringify({ type: "ack" });
 const PAUSE_MESSAGE = JSON.stringify({ type: "pause" });
 const RESUME_MESSAGE = JSON.stringify({ type: "resume" });
+
+const isJpeg = (data: ArrayBuffer) => new Uint8Array(data, 0, 1)[0] === 0xff;
+
+let decodableCodec: Promise<PreviewStreamCodec | null> | null = null;
+const detectCodec = () =>
+  (decodableCodec ??= (async () => {
+    for (const codec of ["av1", "h264"] as const) {
+      const support = await VideoDecoder.isConfigSupported(decoderConfig(codec)).catch(() => null);
+      if (support?.supported) return codec;
+    }
+    return null;
+  })());
+const decoderConfig = (codec: PreviewStreamCodec): VideoDecoderConfig => ({
+  codec: PREVIEW_STREAM_CODECS[codec],
+  optimizeForLatency: true,
+});
+
 export function createPreviewStreamClient(
   target: PreviewStreamTarget,
   events: PreviewStreamEvents,
@@ -294,6 +317,7 @@ export function createPreviewStreamClient(
   let maxWidth = Math.max(1, Math.round(target.maxWidth));
   let maxHeight = Math.max(1, Math.round(target.maxHeight));
   let frameCapSupported = false;
+  let codec: PreviewStreamCodec | null = null;
   const streamUrl = () => {
     const query = new URLSearchParams({
       threadId: target.threadId,
@@ -303,6 +327,7 @@ export function createPreviewStreamClient(
     });
     if (target.interactive === false) query.set("interactive", "false");
     if (paused) query.set("paused", "true");
+    if (codec) query.set("codec", codec);
     return withDeviceHubQuery(`${target.access.wsBase}/ws?${query.toString()}`, target.access);
   };
   let stopped = false;
@@ -314,6 +339,37 @@ export function createPreviewStreamClient(
   let selectMenu: string | null = null;
   // Older servers ignore pause; their latest frame paints on resume so an idle page is not stale.
   let pausedFrame: ArrayBuffer | null = null;
+  let decoder: VideoDecoder | null = null;
+
+  const closeDecoder = () => {
+    if (decoder && decoder.state !== "closed") decoder.close();
+    decoder = null;
+  };
+  const decode = (ws: WebSocket, videoCodec: PreviewStreamCodec, data: ArrayBuffer) => {
+    const isKey = new Uint8Array(data, 0, 1)[0] === PREVIEW_STREAM_VIDEO_KEY;
+    try {
+      decoder ??= new VideoDecoder({
+        output: events.onFrame,
+        error: () => stopVideo(ws),
+      });
+      if (isKey) decoder.configure(decoderConfig(videoCodec));
+      decoder.decode(
+        new EncodedVideoChunk({
+          type: isKey ? "key" : "delta",
+          timestamp: performance.now() * 1000,
+          data: new Uint8Array(data, 1),
+        }),
+      );
+    } catch {
+      stopVideo(ws);
+    }
+  };
+  // Each chunk builds on the last, so a viewer that cannot decode one reconnects for JPEGs.
+  const stopVideo = (ws: WebSocket) => {
+    codec = null;
+    decodableCodec = Promise.resolve(null);
+    ws.close();
+  };
 
   // The server re-offers a picker still open, under a new id, when this viewer reattaches.
   const withdrawFileChooser = () => {
@@ -348,11 +404,17 @@ export function createPreviewStreamClient(
       if (socket !== ws) return;
       if (event.data instanceof ArrayBuffer) {
         failures = 0;
-        ws.send(ACK_MESSAGE);
         // An empty message is the server timing the link by its ack.
-        if (event.data.byteLength === 0) return;
-        if (paused) pausedFrame = event.data;
-        else events.onFrame(event.data);
+        if (event.data.byteLength > 0) {
+          if (codec && !isJpeg(event.data)) decode(ws, codec, event.data);
+          else if (paused) pausedFrame = event.data;
+          else events.onFrame(event.data);
+        }
+        const acknowledge = () => ws.send(ACK_MESSAGE);
+        // Chunks cannot be skipped, so a decoder that falls behind holds the server back.
+        if (decoder && decoder.decodeQueueSize > 1)
+          decoder.addEventListener("dequeue", acknowledge, { once: true });
+        else acknowledge();
         return;
       }
       if (typeof event.data !== "string") return;
@@ -481,6 +543,7 @@ export function createPreviewStreamClient(
       socket = null;
       control = null;
       pausedFrame = null;
+      closeDecoder();
       withdrawFileChooser();
       withdrawSelectMenu();
       if (opened) events.onConnectedChange(false);
@@ -511,7 +574,12 @@ export function createPreviewStreamClient(
     ws.addEventListener("error", () => ws.close());
   };
 
-  connect();
+  if ("VideoDecoder" in globalThis)
+    void detectCodec().then((detected) => {
+      codec = detected;
+      connect();
+    });
+  else connect();
 
   return {
     send: (input) => {
@@ -548,6 +616,7 @@ export function createPreviewStreamClient(
       socket = null;
       control = null;
       pausedFrame = null;
+      closeDecoder();
       withdrawFileChooser();
       withdrawSelectMenu();
       ws?.close();
@@ -556,9 +625,13 @@ export function createPreviewStreamClient(
 }
 
 export interface PreviewFramePainter {
-  readonly paint: (jpeg: ArrayBuffer) => void;
+  readonly paint: (frame: PreviewStreamFrame) => void;
   readonly stop: () => void;
 }
+
+const closeFrame = (frame: PreviewStreamFrame | null) => {
+  if (frame && !(frame instanceof ArrayBuffer)) frame.close();
+};
 
 /** One decode at a time, keeping only the latest waiting frame for slow viewers. */
 export function createPreviewFramePainter(
@@ -568,39 +641,45 @@ export function createPreviewFramePainter(
   const context = canvas.getContext("2d");
   let stopped = false;
   let decoding = false;
-  let waiting: ArrayBuffer | null = null;
-  const draw = (jpeg: ArrayBuffer) => {
+  let waiting: PreviewStreamFrame | null = null;
+  const paintImage = (image: ImageBitmap | VideoFrame, width: number, height: number) => {
+    if (!stopped && context) {
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      context.drawImage(image, 0, 0);
+      onPainted?.();
+    }
+    image.close();
+  };
+  const draw = (frame: PreviewStreamFrame) => {
+    if (!(frame instanceof ArrayBuffer)) {
+      paintImage(frame, frame.displayWidth, frame.displayHeight);
+      return;
+    }
     decoding = true;
-    void createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }))
-      .then((bitmap) => {
-        if (stopped || !context) {
-          bitmap.close();
-          return;
-        }
-        if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
-        }
-        context.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        onPainted?.();
-      })
+    void createImageBitmap(new Blob([frame], { type: "image/jpeg" }))
+      .then((bitmap) => paintImage(bitmap, bitmap.width, bitmap.height))
       .catch(() => undefined)
       .finally(() => {
         decoding = false;
         const next = waiting;
         waiting = null;
         if (next && !stopped) draw(next);
+        else closeFrame(next);
       });
   };
   return {
-    paint: (jpeg) => {
-      if (stopped) return;
-      if (decoding) waiting = jpeg;
-      else draw(jpeg);
+    paint: (frame) => {
+      if (stopped) return closeFrame(frame);
+      if (!decoding) return draw(frame);
+      closeFrame(waiting);
+      waiting = frame;
     },
     stop: () => {
       stopped = true;
+      closeFrame(waiting);
       waiting = null;
     },
   };

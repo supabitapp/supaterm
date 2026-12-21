@@ -576,9 +576,9 @@ export function ServerBrowserSurface(props: {
         paused: getDocumentHidden(),
       },
       {
-        onFrame: (jpeg) => {
+        onFrame: (frame) => {
           unauthorizedRef.current = 0;
-          painter.paint(jpeg);
+          painter.paint(frame);
         },
         onProbe: (result) => {
           if (controlRef.current?.controller !== "you") return;

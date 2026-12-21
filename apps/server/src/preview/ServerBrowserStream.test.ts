@@ -13,6 +13,7 @@ import {
 } from "@supaterm/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -20,6 +21,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { HttpRouter, HttpServer } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -29,6 +31,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
+import { PreviewVideoEncoderError } from "./PreviewVideoEncoder.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import { routeLayer } from "./ServerBrowserStream.ts";
 
@@ -135,6 +138,7 @@ it.effect.each([
         profileReporter: Effect.succeed(() => Effect.void),
         openDownload: () => Effect.succeedNone,
         answerFileChooser: () => Effect.succeed(false),
+        openVideoEncoder: () => Effect.succeedNone,
         attachViewer: (input) =>
           Effect.sync(() => {
             attachments.push(input);
@@ -244,6 +248,7 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
+      openVideoEncoder: () => Effect.succeedNone,
       attachViewer: () =>
         Effect.succeed({
           output,
@@ -348,6 +353,112 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
   }),
 );
 
+it.effect("encodes only frames it sends, and sends images when encoding is slow or fails", () =>
+  Effect.gen(function* () {
+    const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
+    const frame = (
+      id: number,
+      motionLevel: number | null = null,
+    ): ServerBrowser.ServerBrowserViewerOutput => ({
+      _tag: "frame",
+      motionLevel,
+      data: new Uint8Array([0xff, id]),
+      ack: Effect.void,
+    });
+    const opened = yield* Deferred.make<string>();
+    const encoding = yield* Queue.unbounded<number>();
+    const encoded = yield* Queue.unbounded<void>();
+    const browser = ServerBrowser.ServerBrowser.of({
+      clearProfile: () => Effect.void,
+      profileReporter: Effect.succeed(() => Effect.void),
+      openDownload: () => Effect.succeedNone,
+      answerFileChooser: () => Effect.succeed(false),
+      openVideoEncoder: (codec) =>
+        Deferred.succeed(opened, codec).pipe(
+          Effect.as(
+            Option.some((jpeg: Uint8Array) =>
+              Queue.offer(encoding, jpeg[1]!).pipe(
+                Effect.andThen(Queue.take(encoded)),
+                Effect.andThen(
+                  jpeg[1] === 5
+                    ? new PreviewVideoEncoderError({ cause: "crashed" })
+                    : Effect.succeed(new Uint8Array([1, jpeg[1]!])),
+                ),
+              ),
+            ),
+          ),
+        ),
+      attachViewer: () =>
+        Effect.succeed({
+          output,
+          setPaused: () => Effect.void,
+          setFrameCap: () => Effect.void,
+          input: () => Effect.void,
+        }),
+    });
+    const services = yield* Layer.build(
+      HttpRouter.serve(
+        routeLayer.pipe(
+          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
+          Layer.provide(platformLayer),
+        ),
+        { disableListenLog: true },
+      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(makeRealAuthLayer())),
+    );
+    const server = Context.get(services, HttpServer.HttpServer);
+    const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+    const { ticket } = yield* issueMediaTicket(auth, [AuthOrchestrationReadScope]);
+    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    const received = yield* Queue.unbounded<ReadonlyArray<number>>();
+    const socket = yield* Effect.acquireRelease(
+      Effect.sync(
+        () =>
+          new WebSocket(
+            `${origin}/api/preview-stream/ws?threadId=thread&tabId=tab&codec=av1&wsTicket=${ticket}`,
+          ),
+      ),
+      (socket) => Effect.sync(() => socket.close()),
+    );
+    socket.binaryType = "arraybuffer";
+    socket.addEventListener("message", (event) => {
+      if (typeof event.data === "string") return;
+      socket.send(JSON.stringify({ type: "ack" }));
+      const data = new Uint8Array(event.data as ArrayBuffer);
+      if (data.byteLength > 0) Queue.offerUnsafe(received, [...data]);
+    });
+    expect(yield* Deferred.await(opened)).toBe("av1");
+
+    yield* Queue.offer(output, frame(1));
+    expect(yield* Queue.take(encoding)).toBe(1);
+    // Frames 2 and 3 arrive while 1 encodes, so 2 is dropped before it reaches the encoder.
+    yield* Queue.offerAll(output, [frame(2), frame(3)]);
+    yield* Queue.offer(encoded, undefined);
+    expect(yield* Queue.take(received)).toEqual([1, 1]);
+    expect(yield* Queue.take(encoding)).toBe(3);
+    yield* Queue.offer(encoded, undefined);
+    expect(yield* Queue.take(received)).toEqual([1, 3]);
+
+    // Motion that encodes slower than it arrives goes on as images until the page settles.
+    for (const id of [10, 11, 12]) {
+      yield* Queue.offer(output, frame(id, 0));
+      expect(yield* Queue.take(encoding)).toBe(id);
+      yield* TestClock.adjust("40 millis");
+      yield* Queue.offer(encoded, undefined);
+      expect(yield* Queue.take(received)).toEqual([1, id]);
+    }
+    yield* Queue.offer(output, frame(13, 0));
+    expect(yield* Queue.take(received)).toEqual([0xff, 13]);
+
+    yield* Queue.offer(output, frame(5));
+    expect(yield* Queue.take(encoding)).toBe(5);
+    yield* Queue.offer(encoded, undefined);
+    expect(yield* Queue.take(received)).toEqual([0xff, 5]);
+    yield* Queue.offer(output, frame(6));
+    expect(yield* Queue.take(received)).toEqual([0xff, 6]);
+    expect(yield* Queue.size(encoding)).toBe(0);
+  }),
+);
+
 it.effect.each([
   { authenticated: true, status: 403 },
   { authenticated: false, status: 401 },
@@ -359,6 +470,7 @@ it.effect.each([
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
+      openVideoEncoder: () => Effect.succeedNone,
       attachViewer: () => {
         attachments++;
         return Effect.die("unauthorized viewer must not attach");
@@ -400,6 +512,7 @@ it.effect("serves a tab's download only to an authorized session", () =>
             : Option.none();
         }),
       answerFileChooser: () => Effect.succeed(false),
+      openVideoEncoder: () => Effect.succeedNone,
       attachViewer: () => Effect.die("unused"),
     });
     const { auth, handler } = yield* makeWebHandler(browser);
@@ -433,6 +546,7 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
+      openVideoEncoder: () => Effect.succeedNone,
       answerFileChooser: (input) =>
         Effect.sync(() => {
           answers.push({
@@ -521,6 +635,7 @@ it.effect.each([
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
+      openVideoEncoder: () => Effect.succeedNone,
       attachViewer: () => Effect.fail(new ServerBrowser.ServerBrowserLaunchError({ cause: error })),
     });
     const services = yield* Layer.build(
@@ -582,6 +697,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
+      openVideoEncoder: () => Effect.succeedNone,
       attachViewer: (input) =>
         Effect.sync(() => {
           attachments.push(input);

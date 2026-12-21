@@ -114,6 +114,62 @@ describe("preview stream control", () => {
     }
   });
 
+  it("decodes video beside images and reconnects for images when decoding fails", async () => {
+    vi.useFakeTimers();
+    try {
+      const decoded: Array<{ type: string; data: Uint8Array }> = [];
+      let fail = () => {};
+      vi.stubGlobal("EncodedVideoChunk", function (this: object, init: object) {
+        Object.assign(this, init);
+      });
+      vi.stubGlobal(
+        "VideoDecoder",
+        class {
+          static isConfigSupported = async ({ codec }: { codec: string }) => ({
+            supported: codec.startsWith("avc1"),
+          });
+          state = "configured";
+          decodeQueueSize = 0;
+          constructor({ error }: { error: () => void }) {
+            fail = error;
+          }
+          configure() {}
+          decode(chunk: (typeof decoded)[number]) {
+            decoded.push(chunk);
+          }
+          close() {
+            this.state = "closed";
+          }
+        },
+      );
+      const { client, onFrame } = connect();
+      await vi.advanceTimersByTimeAsync(0);
+      const socket = FakeSocket.current;
+      expect(new URL(socket.url).searchParams.get("codec")).toBe("h264");
+
+      const jpeg = new Uint8Array([0xff, 0xd8]).buffer;
+      socket.message(jpeg);
+      expect(onFrame).toHaveBeenCalledExactlyOnceWith(jpeg);
+      // Video keeps decoding while paused, because each chunk builds on the last.
+      socket.message(new Uint8Array([1, 10]).buffer);
+      client.setPaused(true);
+      socket.message(new Uint8Array([0, 11]).buffer);
+      expect(decoded).toMatchObject([
+        { type: "key", data: new Uint8Array([10]) },
+        { type: "delta", data: new Uint8Array([11]) },
+      ]);
+
+      fail();
+      expect(socket.readyState).toBe(3);
+      socket.dispatchEvent(Object.assign(new Event("close"), { code: 1005 }));
+      vi.advanceTimersByTime(500);
+      expect(new URL(FakeSocket.current.url).searchParams.has("codec")).toBe(false);
+      client.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("changes the frame cap in place only on a server that supports it", () => {
     vi.useFakeTimers();
     try {

@@ -169,6 +169,17 @@ export const PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE = 4503;
 /** The server's browser cannot start (not installed, still installing, unsupported). Preceded by an `unavailable` message with its reason. */
 export const PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE = 4500;
 
+/** Video a viewer may ask a preview stream for, best first, as WebCodecs codec strings. */
+export const PREVIEW_STREAM_CODECS = { av1: "av01.0.12M.08", h264: "avc1.640033" } as const;
+export const PreviewStreamCodec = Schema.Literals(["av1", "h264"]);
+export type PreviewStreamCodec = typeof PreviewStreamCodec.Type;
+/**
+ * A binary preview stream message is a JPEG, or one of these bytes and then a video chunk.
+ * JPEGs start with 0xFF, and the server may send them at any time, whatever the viewer asked.
+ */
+export const PREVIEW_STREAM_VIDEO_DELTA = 0;
+export const PREVIEW_STREAM_VIDEO_KEY = 1;
+
 export const PreviewSessionSnapshot = Schema.Struct({
   threadId: TrimmedNonEmptyString,
   tabId: PreviewTabId,
