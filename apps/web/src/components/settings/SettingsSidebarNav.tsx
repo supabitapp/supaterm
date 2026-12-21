@@ -515,7 +515,14 @@ function SettingsNavGroup({
                     onClick={() => onNavigate(to)}
                   >
                     <Icon />
-                    <span className={cn("truncate", to === "/settings/tools" && "me-11 md:me-7")}>
+                    <span
+                      className={cn(
+                        "truncate",
+                        narrow
+                          ? "group-has-[[data-mcp-warning]]/menu-item:me-11"
+                          : "group-has-[[data-mcp-warning]]/menu-item:me-7",
+                      )}
+                    >
                       {messages(SETTINGS_SECTION_LABELS[to])}
                     </span>
                     {narrow ? (
@@ -523,9 +530,7 @@ function SettingsNavGroup({
                     ) : null}
                   </SidebarMenuButton>
                   {to === "/settings/tools" ? (
-                    <div className="absolute inset-y-0 end-7 flex items-center md:end-0">
-                      <McpWarnings narrow={narrow} onSelect={(id) => onNavigate(to, id)} />
-                    </div>
+                    <McpWarnings narrow={narrow} onSelect={(id) => onNavigate(to, id)} />
                   ) : null}
                 </SidebarMenuItem>
               );
@@ -566,39 +571,48 @@ function McpWarnings({
     },
   )}`;
   const single = machines.length === 1 ? machines[0] : undefined;
-  const title = single ? `${message} (${single.label})` : message;
   const trigger = (
     <Button
       type="button"
       variant="ghost"
       size={narrow ? "icon-xl" : "icon-sm"}
-      aria-label={title}
-      title={title}
+      aria-label={message}
+      aria-description={single?.label}
+      title={single ? `${message}\n${single.label}` : message}
       onClick={single ? () => onSelect(single.environmentId) : undefined}
     >
       <CircleAlertIcon aria-hidden className="size-4 text-warning" />
     </Button>
   );
-  if (single) return trigger;
-
   return (
-    <Menu>
-      <MenuTrigger render={trigger} />
-      <MenuPopup align="end">
-        <MenuGroup>
-          <MenuGroupLabel>{message}</MenuGroupLabel>
-          {machines.map(({ environmentId, label, count }) => (
-            <MenuItem
-              key={environmentId}
-              density={narrow ? "touch" : "default"}
-              onClick={() => onSelect(environmentId)}
-            >
-              <MenuItemLabel>{label}</MenuItemLabel>
-              <span className="ms-auto text-xs tabular-nums text-muted-foreground">{count}</span>
-            </MenuItem>
-          ))}
-        </MenuGroup>
-      </MenuPopup>
-    </Menu>
+    <div
+      data-mcp-warning=""
+      className={cn("absolute inset-y-0 flex items-center", narrow ? "end-7" : "end-0")}
+    >
+      {single ? (
+        trigger
+      ) : (
+        <Menu>
+          <MenuTrigger render={trigger} />
+          <MenuPopup align="end">
+            <MenuGroup>
+              <MenuGroupLabel>{message}</MenuGroupLabel>
+              {machines.map(({ environmentId, label, count }) => (
+                <MenuItem
+                  key={environmentId}
+                  density={narrow ? "touch" : "default"}
+                  onClick={() => onSelect(environmentId)}
+                >
+                  <MenuItemLabel>{label}</MenuItemLabel>
+                  <span className="ms-auto text-xs tabular-nums text-muted-foreground">
+                    {count}
+                  </span>
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          </MenuPopup>
+        </Menu>
+      )}
+    </div>
   );
 }
