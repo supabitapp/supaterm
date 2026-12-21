@@ -5677,10 +5677,9 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       const terminal = yield* h.awaitTerminal(1);
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
-      assert.include(terminal.failure.message, "run `claude auth login`");
-      assert.include(terminal.failure.message, configDir);
-      assert.include(terminal.failure.message, encodeJsonString(cwd));
-      assert.notInclude(terminal.failure.message, "repeated API errors");
+      assert.include(terminal.failure.message, "sign in to Claude Code");
+      assert.notInclude(terminal.failure.message, configDir);
+      assert.notInclude(terminal.failure.message, encodeJsonString(cwd));
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

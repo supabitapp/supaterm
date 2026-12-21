@@ -225,8 +225,8 @@ import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@supaterm/provider-core/server/snapshotProbe";
 import { signalProcessGroup } from "@supaterm/provider-core/server/processGroup";
 import {
+  CLAUDE_SIGNED_OUT_MESSAGE,
   claudeLocalSettingsDirectory,
-  claudeSignedOutMessage,
   hasClaudeTranscript,
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
@@ -12951,10 +12951,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
               }
               if (message.error === "authentication_failed") {
-                context.authenticationFailureMessage = claudeSignedOutMessage({
-                  configDir: adapterOptions.environment.CLAUDE_CONFIG_DIR,
-                  cwd: path.resolve(context.input.runtimePolicy.cwd ?? "."),
-                });
+                context.authenticationFailureMessage = `${CLAUDE_SIGNED_OUT_MESSAGE} Then start a new thread.`;
               }
             }
           }
