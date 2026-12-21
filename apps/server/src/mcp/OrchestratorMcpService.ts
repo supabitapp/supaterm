@@ -1893,12 +1893,16 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         );
 
-  const scanWorkspace = (instanceId: ServerProvider["instanceId"], cwd: string, fresh = false) =>
+  const scanWorkspace = (
+    instanceId: ServerProvider["instanceId"],
+    cwd: string,
+    options?: { readonly fresh?: boolean; readonly modelsOnly?: boolean },
+  ) =>
     projects
       .workspaceScanDirectory(cwd)
       .pipe(
         Effect.flatMap((scanCwd) =>
-          providerRegistry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd, fresh }),
+          providerRegistry.refreshWorkspaceSnapshot({ instanceId, cwd, scanCwd, ...options }),
         ),
       );
 
@@ -3199,10 +3203,15 @@ const make = Effect.gen(function* () {
             );
       if (cwd !== undefined && toScan.length > 0) {
         const fresh = input.refresh === true ? toScan[0] : undefined;
-        if (fresh !== undefined) yield* scanWorkspace(fresh.instanceId, cwd, true);
+        if (fresh !== undefined) yield* scanWorkspace(fresh.instanceId, cwd, { fresh: true });
         yield* Effect.forEach(
           fresh === undefined ? toScan : toScan.slice(1),
-          (provider) => scanWorkspace(provider.instanceId, cwd),
+          (provider) =>
+            scanWorkspace(
+              provider.instanceId,
+              cwd,
+              fresh === undefined ? { modelsOnly: true } : undefined,
+            ),
           { concurrency: "unbounded", discard: true },
         );
       }

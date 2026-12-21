@@ -16,7 +16,7 @@ import { useEffect, useRef } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useRemoveClonedProject } from "../hooks/useRemoveClonedProject";
-import { useEnvironments } from "../state/environments";
+import { useEnvironmentIdentities } from "../state/environments";
 import {
   isProjectCloneToastSilenced,
   silenceProjectCloneToasts,
@@ -32,12 +32,9 @@ import { stackedThreadToast } from "./ui/toastHelpers";
 import { msg, getMessages, useLocale, useMessages } from "gt-react";
 
 export function ProjectCloneToastCoordinator() {
-  const { environments } = useEnvironments();
-  return environments.map((environment) => (
-    <EnvironmentCloneToasts
-      key={environment.environmentId}
-      environmentId={environment.environmentId}
-    />
+  const environments = useEnvironmentIdentities();
+  return environments.map(({ environmentId }) => (
+    <EnvironmentCloneToasts key={environmentId} environmentId={environmentId} />
   ));
 }
 

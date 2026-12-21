@@ -1,4 +1,7 @@
-import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
+import {
+  providerSkillHasFile,
+  type ProviderMentionSkill,
+} from "@supaterm/client-runtime/providerSkills";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
@@ -83,7 +86,7 @@ export function skillInstructionsOpener(
   skill: Pick<ProviderMentionSkill, "path"> | undefined,
 ) {
   const path = skill?.path;
-  if (!threadRef || !path) return undefined;
+  if (!threadRef || !path || !providerSkillHasFile({ path })) return undefined;
   return () => useRightPanelStore.getState().openFile(threadRef, path);
 }
 

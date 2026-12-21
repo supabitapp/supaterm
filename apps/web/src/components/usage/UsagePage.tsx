@@ -1,4 +1,8 @@
-import { usageSourceMessages, formatUsageContractMismatch } from "@supaterm/shared/usageFormatCopy";
+import {
+  usageSourceMessages,
+  formatCacheSavings,
+  formatUsageContractMismatch,
+} from "@supaterm/shared/usageFormatCopy";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -945,7 +949,7 @@ function UsageOverview({
           <Metric
             loading={loadingPartial}
             label={gt`Cache savings`}
-            value={formatUsd(merged.costQuality.cacheSavingsUsd, locale)}
+            value={formatCacheSavings(merged.costQuality, m, locale)}
           />
         </dl>
       </section>

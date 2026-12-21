@@ -359,7 +359,7 @@ import {
 } from "@supaterm/client-runtime/providerSkills";
 import { chatGitStatusAtom, NO_CHAT_GIT_STATUS_ATOM, vcsEnvironment } from "../state/vcs";
 import {
-  useEnvironment,
+  useEnvironmentLabel,
   useEnvironmentProvidersIgnoringCheckedAt,
   useEnvironments,
   usePrimaryEnvironment,
@@ -1237,7 +1237,7 @@ export default function ChatView(props: ChatViewProps) {
         });
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = activeThread?.delegatedFrom ?? null;
-  const delegatedFromEnvironment = useEnvironment(delegatedFrom?.environmentId ?? null);
+  const delegatedFromLabel = useEnvironmentLabel(delegatedFrom?.environmentId ?? null);
   const delegatedFromRef =
     delegatedFrom === null
       ? null
@@ -1261,11 +1261,10 @@ export default function ChatView(props: ChatViewProps) {
               threadId: delegatedFrom.threadId,
               title: delegatedFromTitle ?? delegatedFrom.title,
               remote: {
-                environmentLabel:
-                  delegatedFromEnvironment?.label ?? activeThread?.linkOrigin?.label ?? "",
+                environmentLabel: delegatedFromLabel ?? activeThread?.linkOrigin?.label ?? "",
                 // Only an environment this client is connected to can open the parent.
                 open:
-                  delegatedFromEnvironment === null
+                  delegatedFromLabel === null
                     ? null
                     : () => {
                         void navigate({
@@ -4328,7 +4327,7 @@ export default function ChatView(props: ChatViewProps) {
                   activeThreadLinkOrigin={
                     activeThread.linkOrigin == null
                       ? null
-                      : (delegatedFromEnvironment?.label ?? activeThread.linkOrigin.label)
+                      : (delegatedFromLabel ?? activeThread.linkOrigin.label)
                   }
                   activeProject={activeProject ?? null}
                   parentThreadLink={headerParentThreadLink}

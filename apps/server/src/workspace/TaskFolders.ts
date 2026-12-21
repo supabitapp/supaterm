@@ -25,6 +25,7 @@ import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import {
   flattenTemporaryWorktreeBranchName,
   isTemporaryWorktreeBranch,
+  resolveBranchNameSuffix,
 } from "@supaterm/shared/git";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { windowsSystem32Path } from "@supaterm/shared/windowsSystem";
@@ -66,7 +67,6 @@ import { withWorkspaceLease } from "./workspaceLease.ts";
 // to leave Git's server-wide process slots to running threads.
 const REPOSITORY_CONCURRENCY = 4;
 const LAYOUT_COMMAND_TIMEOUT_MS = 600_000;
-const BRANCH_NAME_ATTEMPTS = 50;
 
 /** What a new task folder will hold, decided before anything is created. */
 export interface TaskFolderPlan {
@@ -188,6 +188,8 @@ export class TaskFolders extends Context.Service<
         readonly branch: string;
         /** The project's own command made the checkouts, from whatever start it chose. */
         readonly laidOutByProject: boolean;
+        /** Repositories that already had the branch before the layout command ran. */
+        readonly existingBranchIn?: ReadonlySet<string>;
         /** A repository's worktree starts from the commit just fetched from its remote. */
         readonly repositoriesStartedFromOrigin: boolean;
         /** Optional repositories of the plan that could not get a worktree, and why. */
@@ -230,6 +232,7 @@ export class TaskFolders extends Context.Service<
       readonly forget: boolean;
       readonly projectCommands: ProjectCommandsNow;
       readonly deleteBranch?: string | undefined;
+      readonly deleteBranchIn?: ReadonlySet<string> | undefined;
       readonly inspect?: (
         checkout: TaskFolderCheckout,
         phase: "teardown" | "remove",
@@ -261,7 +264,6 @@ export class TaskFolders extends Context.Service<
       readonly root: string;
       readonly oldBranch: string;
       readonly newBranch: string;
-      readonly exactName?: boolean;
     }) => Effect.Effect<{ readonly branch: string }, TaskFolderError>;
     /**
      * Puts back whatever is missing; `recreate` checks a branch out again at a path. When the
@@ -784,26 +786,12 @@ const make = Effect.gen(function* () {
     existing.startsWith(`${candidate}/`) ||
     candidate.startsWith(`${existing}/`);
 
-  const freeBranchName = (
-    operation: TaskFolderError["operation"],
-    branch: string,
-    names: ReadonlyArray<ReadonlyArray<string>>,
-  ) => {
+  const freeBranchName = (branch: string, names: ReadonlyArray<ReadonlyArray<string>>) => {
     // A branch named like a parent path blocks every suffix beneath it, so flatten to a sibling.
     const desired = names.some((list) => list.some((existing) => branch.startsWith(`${existing}/`)))
       ? branch.replaceAll("/", "-")
       : branch;
-    for (let attempt = 1; attempt <= BRANCH_NAME_ATTEMPTS; attempt++) {
-      const candidate = attempt === 1 ? desired : `${desired}-${attempt}`;
-      if (!names.some((list) => list.some((existing) => collides(existing, candidate))))
-        return Effect.succeed(candidate);
-    }
-    return Effect.fail(
-      new TaskFolderError({
-        operation,
-        detail: `No branch name based on "${branch}" is free in every repository.`,
-      }),
-    );
+    return resolveBranchNameSuffix(new Set(names.flat()), desired);
   };
 
   /**
@@ -998,17 +986,22 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const neverLaidOut = new Set<string>();
+  // A launch can retry an incomplete rollback. It must respect the same teardown and branch
+  // ownership decisions until the folder is forgotten.
+  const failedCreations = new Map<
+    string,
+    { readonly layoutStarted: boolean; readonly hadBranch: ReadonlySet<string> }
+  >();
 
   const removeLocked = Effect.fn("TaskFolders.remove")(function* (
     taskFolder: TaskFolder,
     input: Omit<Parameters<TaskFolders["Service"]["remove"]>[0], "root"> & {
       readonly checkUnused?: Effect.Effect<void, TaskFolderError>;
     },
-    /** Repositories whose `deleteBranch` is not this folder's to delete. */
-    keepBranchIn: ReadonlySet<string> = new Set(),
-    laidOut = !neverLaidOut.has(taskFolder.root),
   ) {
+    const failed = failedCreations.get(taskFolder.root);
+    const laidOut = failed?.layoutStarted ?? true;
+    const keepBranchIn = failed?.hadBranch ?? new Set<string>();
     const removed: string[] = [];
     const kept: Array<{ path: string; reason: string }> = [];
     let remaining = taskFolder.repositories;
@@ -1071,7 +1064,10 @@ const make = Effect.gen(function* () {
       return yield* removeCheckout(
         checkout,
         force,
-        keepBranchIn.has(checkout.repositoryPath) ? undefined : input.deleteBranch,
+        keepBranchIn.has(checkout.repositoryPath) ||
+          input.deleteBranchIn?.has(checkout.repositoryPath) === false
+          ? undefined
+          : input.deleteBranch,
         allowUntracked,
       ).pipe(
         Effect.as(true),
@@ -1158,7 +1154,7 @@ const make = Effect.gen(function* () {
         kept.push({ path: taskFolder.root, reason: "has files that exist only in this folder" });
       } else if (input.forget) {
         yield* store.remove(taskFolder.root);
-        neverLaidOut.delete(taskFolder.root);
+        failedCreations.delete(taskFolder.root);
       }
     }
     return { removed, kept } satisfies TaskFolderRemoval;
@@ -1266,8 +1262,10 @@ const make = Effect.gen(function* () {
       // A name the project folder already has is Git's to refuse, as for a single worktree.
       const branch = projectNames.some((existing) => collides(existing, requested))
         ? requested
-        : yield* freeBranchName("create", requested, [...names, projectNames]);
+        : freeBranchName(requested, [...names, projectNames]);
       const root = yield* allocateRoot(taskPlan, branch);
+      // A failed store removal can leave rollback state behind after the directory is gone.
+      failedCreations.delete(root);
       const empty: TaskFolder = {
         root,
         projectId: taskPlan.projectId,
@@ -1388,6 +1386,7 @@ const make = Effect.gen(function* () {
             taskFolder,
             branch,
             laidOutByProject: true,
+            existingBranchIn: hadBranch,
             repositoriesStartedFromOrigin: false,
             skippedRepositories: [],
           };
@@ -1525,23 +1524,16 @@ const make = Effect.gen(function* () {
       }).pipe(
         Effect.onError(() =>
           // Recorded first: a checkout the rollback cannot remove must still be known afterwards.
-          Effect.sync(() => {
-            if (!layoutStarted) neverLaidOut.add(root);
-          }).pipe(
+          Effect.sync(() => failedCreations.set(root, { layoutStarted, hadBranch })).pipe(
             Effect.andThen(store.put(current())),
             Effect.ignoreCause({ log: true }),
             Effect.andThen(
-              removeLocked(
-                current(),
-                {
-                  force: true,
-                  forget: true,
-                  deleteBranch: branch,
-                  projectCommands: input.projectCommands,
-                },
-                hadBranch,
-                layoutStarted,
-              ),
+              removeLocked(current(), {
+                force: true,
+                forget: true,
+                deleteBranch: branch,
+                projectCommands: input.projectCommands,
+              }),
             ),
             Effect.tap(({ kept }) =>
               kept.length === 0
@@ -1619,17 +1611,35 @@ const make = Effect.gen(function* () {
     const thread = yield* projections
       .getThreadShell(input.threadId)
       .pipe(Effect.mapError(fail("add-repository", "Could not read the thread")));
-    if (thread === null || thread.worktreePath === null || thread.branch === null)
+    if (
+      thread === null ||
+      thread.deletedAt !== null ||
+      thread.worktreePath === null ||
+      thread.branch === null
+    )
       return yield* refuse("This thread does not work in a worktree.");
-    const recordedBranch = thread.branch;
     const startFromOrigin =
       input.startFromOrigin ?? (yield* startsFromOrigin("add-repository", thread.projectId));
     const found = yield* requireTaskFolder("add-repository", thread.worktreePath);
     return yield* locked(
       found,
       Effect.gen(function* () {
+        // Read again under the lease: the thread may have been deleted or moved while waiting.
+        const currentThread = yield* projections
+          .getThreadShell(input.threadId)
+          .pipe(Effect.mapError(fail("add-repository", "Could not read the thread")));
+        if (
+          currentThread === null ||
+          currentThread.deletedAt !== null ||
+          currentThread.worktreePath === null ||
+          currentThread.branch === null
+        )
+          return yield* refuse("This thread does not work in a worktree.");
         // Read again under the lease: another add may have landed.
         const taskFolder = yield* requireTaskFolder("add-repository", found.root);
+        const currentFolder = yield* store.findContaining(currentThread.worktreePath);
+        if (currentFolder === null || currentFolder.root !== taskFolder.root)
+          return yield* refuse("This thread does not work in a worktree.");
         // The thread's record lags a rename of its branch, so a checkout says which one it is.
         const checkedOut = taskFolder.projectIsWorktree
           ? taskFolder.projectPath
@@ -1638,7 +1648,7 @@ const make = Effect.gen(function* () {
           (checkedOut === undefined
             ? null
             : yield* git.currentBranch(checkedOut).pipe(Effect.orElseSucceed(() => null))) ??
-          recordedBranch;
+          currentThread.branch;
         const project = yield* readProject("add-repository", taskFolder.projectId);
         const repositoryPath = path.resolve(input.repositoryPath);
         const folder = (yield* trackedFolders(project)).find(
@@ -1779,63 +1789,80 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const removeWorktreeLocked = Effect.fnUntraced(function* (
+    input: Parameters<TaskFolders["Service"]["removeWorktree"]>[0],
+    options: Parameters<TaskFolders["Service"]["removeWorktree"]>[1],
+    target: string,
+    initialFound: TaskFolder | null,
+  ) {
+    // Read again under the lease: another add or remove may have changed the folder.
+    const found = initialFound === null ? null : yield* store.findContaining(target);
+    const taskFolder =
+      found !== null && (target === found.root || target === found.projectPath) ? found : null;
+    if (initialFound !== null && found === null && !(yield* exists(target))) return;
+    // A project added through a symbolic link into the worktree only matches once resolved.
+    const removedPaths = (yield* Effect.forEach(
+      taskFolder === null
+        ? [target]
+        : [taskFolder.root, ...taskFolder.repositories.map((entry) => entry.worktreePath)],
+      withRealPath,
+    )).flat();
+    const shells = yield* projects
+      .listShells()
+      .pipe(Effect.mapError(fail("remove", "Could not check which projects use the worktree")));
+    for (const project of shells) {
+      const projectPaths = yield* withRealPath(path.resolve(project.workspaceRoot));
+      const inside = removedPaths.some((removedPath) =>
+        projectPaths.some((projectPath) => isSameOrInsideProjectPath(removedPath, projectPath)),
+      );
+      if (inside) {
+        return yield* new TaskFolderError({
+          operation: "remove",
+          detail: `The worktree is still used by the project "${project.title}".`,
+        });
+      }
+    }
+    // A client can attach a thread after the orphan check or before a forced retry.
+    const checkUnused = Effect.gen(function* () {
+      // A thread at the task folder root can use any checkout underneath it.
+      const threadIds = yield* worktreeThreadIds(found?.root ?? target);
+      if (threadIds.length > 0) {
+        return yield* new TaskFolderError({
+          operation: "remove",
+          detail: "The worktree is still used by a thread.",
+        });
+      }
+    });
+    if (taskFolder === null) {
+      yield* checkUnused;
+      return yield* git.removeWorktree(input);
+    }
+    const { kept } = yield* removeLocked(taskFolder, {
+      checkUnused,
+      force: input.force === true,
+      forget: true,
+      projectCommands: options.projectCommands,
+    });
+    if (kept.length > 0) {
+      return yield* new TaskFolderError({
+        operation: "remove",
+        detail: `Kept ${kept.map((entry) => `${entry.path} (${entry.reason})`).join(", ")}.`,
+      });
+    }
+  });
+
   const removeWorktree: TaskFolders["Service"]["removeWorktree"] = Effect.fn(
     "TaskFolders.removeWorktree",
   )(
     function* (input, options) {
       const target = path.resolve(input.cwd, input.path);
       const found = yield* store.findContaining(target);
-      const taskFolder =
-        found !== null && (target === found.root || target === found.projectPath) ? found : null;
-      // A project added through a symbolic link into the worktree only matches once resolved.
-      const removedPaths = (yield* Effect.forEach(
-        taskFolder === null
-          ? [target]
-          : [taskFolder.root, ...taskFolder.repositories.map((entry) => entry.worktreePath)],
-        withRealPath,
-      )).flat();
-      const shells = yield* projects
-        .listShells()
-        .pipe(Effect.mapError(fail("remove", "Could not check which projects use the worktree")));
-      for (const project of shells) {
-        const projectPaths = yield* withRealPath(path.resolve(project.workspaceRoot));
-        const inside = removedPaths.some((removedPath) =>
-          projectPaths.some((projectPath) => isSameOrInsideProjectPath(removedPath, projectPath)),
+      if (found === null)
+        return yield* withWorkspaceLease(
+          target,
+          removeWorktreeLocked(input, options, target, null),
         );
-        if (inside) {
-          return yield* new TaskFolderError({
-            operation: "remove",
-            detail: `The worktree is still used by the project "${project.title}".`,
-          });
-        }
-      }
-      // A client can attach a thread after the orphan check or before a forced retry.
-      const checkUnused = Effect.gen(function* () {
-        // A thread at the task folder root can use any checkout underneath it.
-        const threadIds = yield* worktreeThreadIds(found?.root ?? target);
-        if (threadIds.length > 0) {
-          return yield* new TaskFolderError({
-            operation: "remove",
-            detail: "The worktree is still used by a thread.",
-          });
-        }
-      });
-      if (taskFolder === null) {
-        yield* checkUnused;
-        return yield* git.removeWorktree(input);
-      }
-      const { kept } = yield* removeLocked(taskFolder, {
-        checkUnused,
-        force: input.force === true,
-        forget: true,
-        projectCommands: options.projectCommands,
-      });
-      if (kept.length > 0) {
-        return yield* new TaskFolderError({
-          operation: "remove",
-          detail: `Kept ${kept.map((entry) => `${entry.path} (${entry.reason})`).join(", ")}.`,
-        });
-      }
+      return yield* locked(found, removeWorktreeLocked(input, options, target, found));
     },
     (effect, input) =>
       effect.pipe(
@@ -1852,10 +1879,11 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  const renameBranch: TaskFolders["Service"]["renameBranch"] = Effect.fn(
-    "TaskFolders.renameBranch",
-  )(function* (input) {
-    const taskFolder = yield* requireTaskFolder("create", input.root);
+  const renameBranchLocked = Effect.fnUntraced(function* (
+    input: Parameters<TaskFolders["Service"]["renameBranch"]>[0],
+    found: TaskFolder,
+  ) {
+    const taskFolder = yield* requireTaskFolder("create", found.root);
     const cwds = [
       ...(taskFolder.projectIsWorktree ? [taskFolder.projectPath] : []),
       ...taskFolder.repositories.map((repository) => repository.worktreePath),
@@ -1863,16 +1891,12 @@ const make = Effect.gen(function* () {
     if (cwds.length === 0 || input.oldBranch === input.newBranch)
       return { branch: input.oldBranch };
     const renameFailed = fail("create", "Could not rename the branch");
-    const branch =
-      input.exactName === true
-        ? input.newBranch
-        : yield* freeBranchName(
-            "create",
-            input.newBranch,
-            (yield* branchNames(cwds).pipe(Effect.mapError(renameFailed))).map((list) =>
-              list.filter((existing) => existing !== input.oldBranch),
-            ),
-          );
+    const branch = freeBranchName(
+      input.newBranch,
+      (yield* branchNames(cwds).pipe(Effect.mapError(renameFailed))).map((list) =>
+        list.filter((existing) => existing !== input.oldBranch),
+      ),
+    );
     const renamed: string[] = [];
     yield* Effect.forEach(
       cwds,
@@ -1896,6 +1920,13 @@ const make = Effect.gen(function* () {
       Effect.mapError(renameFailed),
     );
     return { branch };
+  });
+
+  const renameBranch: TaskFolders["Service"]["renameBranch"] = Effect.fn(
+    "TaskFolders.renameBranch",
+  )(function* (input) {
+    const found = yield* requireTaskFolder("create", input.root);
+    return yield* locked(found, renameBranchLocked(input, found));
   });
 
   const restore: TaskFolders["Service"]["restore"] = Effect.fn("TaskFolders.restore")(function* ({

@@ -4,10 +4,15 @@ import type {
   AssetImageDimensions,
   AssetResource,
   EnvironmentId,
+  ScopedThreadRef,
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@supaterm/contracts";
 import { TriangleAlertIcon } from "@supaterm/icons";
-import { isWindowsAbsolutePath } from "@supaterm/shared/path";
+import {
+  isWindowsAbsolutePath,
+  normalizeProjectPathForComparison,
+  resolveWorkspaceFilePath,
+} from "@supaterm/shared/path";
 import {
   createContext,
   memo,
@@ -27,6 +32,7 @@ import {
 import { cn } from "../../lib/utils";
 import { DRIVE_COLON } from "@supaterm/shared/markdownClipboard";
 import { useRightPanelStore } from "../../rightPanelStore";
+import { readProject, readThreadShell } from "../../state/entities";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
@@ -404,6 +410,33 @@ type ChatMarkdownAssetResource = Extract<
   }
 >;
 
+export function threadPanelRoot(ref: ScopedThreadRef): string | undefined {
+  const shell = readThreadShell(ref);
+  if (!shell) return undefined;
+  return (
+    shell.worktreePath ??
+    (shell.projectId
+      ? readProject({ environmentId: ref.environmentId, projectId: shell.projectId })?.workspaceRoot
+      : undefined)
+  );
+}
+
+// The panel reads relative paths from the thread's folder. A pull request body's `cwd` is the
+// checkout of its repository, which can be another folder.
+export function resolvePanelFilePath(
+  threadRef: ScopedThreadRef,
+  path: string,
+  workspaceRoot: string | undefined,
+): string {
+  const panelRoot = threadPanelRoot(threadRef);
+  return workspaceRoot &&
+    panelRoot !== undefined &&
+    normalizeProjectPathForComparison(workspaceRoot) !==
+      normalizeProjectPathForComparison(panelRoot)
+    ? resolveWorkspaceFilePath(path, workspaceRoot)
+    : path;
+}
+
 export function assetMediaActionsSource(input: {
   readonly environmentId: EnvironmentId;
   readonly resource: ChatMarkdownAssetResource;
@@ -441,10 +474,12 @@ export function assetMediaActionsSource(input: {
     !input.pending &&
     (resource._tag === "media-file" || resource._tag === "workspace-file")
       ? {
-          onOpenFile: () =>
+          onOpenFile: () => {
+            const target = { environmentId, threadId: resource.threadId };
             useRightPanelStore
               .getState()
-              .openFile({ environmentId, threadId: resource.threadId }, relativePath),
+              .openFile(target, resolvePanelFilePath(target, relativePath, input.workspaceRoot));
+          },
         }
       : {}),
   };

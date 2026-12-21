@@ -42,7 +42,7 @@ import {
   useResourceTelemetryHistory,
 } from "../../lib/resourceTelemetryState";
 import { cn } from "../../lib/utils";
-import { formatBytes } from "../../lib/formatBytes";
+import { formatBytes, formatFixed } from "../../lib/formatBytes";
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -1106,7 +1106,11 @@ function ResourceTelemetryDiagnosticsBody({
             <StatBlock
               label={gt`CPU speed limit`}
               value={
-                snapshot ? (speedLimit === null ? gt`Unknown` : `${speedLimit.toFixed(0)}%`) : "..."
+                snapshot
+                  ? speedLimit === null
+                    ? gt`Unknown`
+                    : `${formatFixed(speedLimit, 0)}%`
+                  : "..."
               }
               detail={
                 snapshot

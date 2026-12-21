@@ -7,7 +7,7 @@ import { useGT } from "gt-react";
 
 import { textDirection } from "~/textDirection";
 import { linkedThreadSurface } from "../../linkedThreadSurface";
-import { useEnvironment } from "../../state/environments";
+import { useEnvironmentConnected, useEnvironmentLabel } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { LinkedThread } from "./LinkedThreadPane";
@@ -26,8 +26,8 @@ export function LinkedThreadPage(props: {
 }) {
   const { viaEnvironmentId, environmentId, threadId } = props;
   const gt = useGT();
-  const own = useEnvironment(environmentId);
-  const connected = own?.connection.phase === "connected";
+  const ownLabel = useEnvironmentLabel(environmentId);
+  const connected = useEnvironmentConnected(environmentId);
   const linkedLabel = useLinkedEnvironments(connected ? null : viaEnvironmentId).get(environmentId);
   const open = usePaneThreadNavigation();
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- replaces this pane's linked read when its environment connects directly
@@ -43,7 +43,7 @@ export function LinkedThreadPage(props: {
     viaEnvironmentId,
     environmentId,
     threadId,
-    label: own?.label ?? linkedLabel ?? props.label ?? gt`a linked environment`,
+    label: ownLabel ?? linkedLabel ?? props.label ?? gt`a linked environment`,
     title: props.title ?? null,
     autoConnect: props.autoConnect === true,
   });

@@ -94,7 +94,7 @@ export function invalidatesBackgroundCompaction(
     case "run.updated":
       return (
         event.payload.providerThreadId === source.providerThreadId &&
-        event.payload.status === "interrupted"
+        (event.payload.status === "interrupted" || event.payload.status === "rolled_back")
       );
     case "thread.archived":
     case "thread.deleted":

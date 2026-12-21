@@ -10814,6 +10814,7 @@
   "327bba2f0381e93b": "Wähle die Repositorys, an denen dieser Thread arbeitet.",
   "d8a076d180a42eeb": "Jedes erhält einen eigenen Worktree auf dem Branch des Threads.",
   "15166c1be00d83be": "Nicht verfügbar",
+  "9934be8a15d616f3": [["amount"], " (teilweise)"],
   "c06519791743846f": "Repositorys werden geladen…",
   "93d59b8f1587be26": "Dieses Projekt verfolgt keine Repositorys",
   "2c810fe24aa3cabc": "Branch suchen",

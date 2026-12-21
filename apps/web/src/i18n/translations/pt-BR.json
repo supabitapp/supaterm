@@ -8447,6 +8447,17 @@
   "3d0ca8ac1b8bfb69": "Falha ao desfazer a marcação como Concluída",
   "54604e3f4e62f601": ["Desafixar o grupo \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "As threads do grupo sairão da seção de fixadas.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Desafixar ", ["count"], " thread?"],
+        "other": ["Desafixar ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Essas threads sairão da seção de fixadas.",
   "d1b05dce314d9c1e": "Desafixar a thread \"esta thread\"?",
   "d76787f796274a3c": ["Desafixar a thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "A thread sairá da seção de fixadas.",
@@ -10378,6 +10389,7 @@
   "3ec2ebf930703fe7": "Uso",
   "0424f7ef1bbd30f8": "Limites",
   "15166c1be00d83be": "Indisponível",
+  "9934be8a15d616f3": [["amount"], " (parcial)"],
   "1d28859f957f9a4b": "Usado",
   "b542cf2e60ab1a0a": "Restante",
   "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
@@ -13376,6 +13388,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ arquivos"],
   "f192df1431dc553d": ["vistos no ", ["app"]],
   "b220feac2662ad6e": "vistos",
   "5ed25b84783d8069": "Estas marcações ficam aqui, não no host",

@@ -19,6 +19,7 @@ import {
   resolveServerConfig,
   sharedServerCommandFlags,
 } from "./config.ts";
+import { markServerRunning } from "./serverStop.ts";
 
 class IncompatibleDatabaseError extends Schema.TaggedError<IncompatibleDatabaseError>()(
   "IncompatibleDatabaseError",
@@ -52,6 +53,7 @@ const runServerCommand = Effect.fnUntraced(function* (
         "Project paths cannot end in whitespace. Rename the folder or start Supaterm from another directory.",
     });
   }
+  yield* markServerRunning;
   const run = Effect.raceFirst(
     DatabaseMaintenance.withReclaimOnExit(
       config,

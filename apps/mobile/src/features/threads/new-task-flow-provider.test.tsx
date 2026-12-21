@@ -633,13 +633,20 @@ it("keeps the draft on a project the screen picks as it mounts", async () => {
   });
 });
 
-it("does not send a saved draft to another project after its project is removed", async () => {
-  const draftId = createDraft({
-    environmentId: firstProject.environmentId,
-    projectId: firstProject.id,
+it.each(["new", "saved"])("blocks a %s draft after its project is removed", async (source) => {
+  const routeDraftId =
+    source === "saved"
+      ? createDraft({ environmentId: firstProject.environmentId, projectId: firstProject.id })
+      : undefined;
+  const route = draftRoute(routeDraftId === undefined ? undefined : { draftId: routeDraftId });
+  await act(() => {
+    renderer!.update(
+      draftStack([...stack, source === "new" ? { ...route, pickOnMount: firstProject } : route]),
+    );
   });
-  updateDraft(draftId, { text: "Update the billing logic in this repository" });
-  await act(() => pushDraftRoute({ draftId }));
+  const draftId = flow.draftKey!;
+  const text = "Update the billing logic in this repository";
+  await act(() => updateDraft(draftId, { text }));
   expect(flow.selectedProject).toEqual(firstProject);
   await act(() => flow.setProject(repositoryProject));
   expect(flow.selectedProject).toEqual(repositoryProject);
@@ -652,6 +659,19 @@ it("does not send a saved draft to another project after its project is removed"
     projectId: repositoryProject.id,
   });
   expect(flow.buildPendingTaskMessage(metadata)).toBeNull();
+  expect(flow.selectedProject).toBeNull();
+  expect(flow.unopenableRouteDraft).toEqual({ kind: "pickProject", draftId });
+  expect(flow.prompt).toBe(text);
+
+  await act(async () => flow.switchEnvironment(secondEnvironment!));
+  expect(flow.selectedProject).toBeNull();
+  await act(() => flow.setProject(firstProject));
+  expect(flow.draftKey).toBe(draftId);
+  expect(flow.unopenableRouteDraft).toBeNull();
+  expect(flow.buildPendingTaskMessage(metadata)).toMatchObject({
+    text,
+    creation: { projectId: firstProject.id },
+  });
 });
 
 it("keeps the first line's indentation in a multiline first message", async () => {

@@ -150,6 +150,7 @@ import {
   useRightPanelStore,
 } from "~/rightPanelStore";
 import { runCommand } from "~/shortcuts/dispatcher";
+import { IssueGlyph } from "./issuePresentation";
 import { IssuesPage } from "./IssuesPage";
 
 function setup(search: object = selectedIssue) {
@@ -280,6 +281,24 @@ describe("IssuesPage selection", () => {
     await expect.element(screen.getByText("Issue detail")).toBeInTheDocument();
     expect(state.listTargets).toEqual(["local"]);
     expect(state.detailReads).toContain("disabled");
+  });
+
+  it("names issues, not pull requests, when the issue list cannot load", async () => {
+    using setupState = setup({ who: "all", status: "open" });
+    state.error = "The server could not be reached.";
+    await using screen = await render(
+      <RegistryContext value={setupState.registry}>
+        <IssuesPage />
+        <div data-testid="issue-glyph">
+          <IssueGlyph.issue />
+        </div>
+      </RegistryContext>,
+    );
+    await expect.element(screen.getByText("Issues unavailable")).toBeVisible();
+    expect(screen.container.textContent).not.toContain("pull requests");
+    const glyph = (selector: string) =>
+      screen.container.querySelector(`${selector} svg`)?.innerHTML;
+    expect(glyph('[data-slot="empty-media"]')).toBe(glyph('[data-testid="issue-glyph"]'));
   });
 
   it("hides the issue panel when Back clears the selection and reopens it on Forward", async () => {

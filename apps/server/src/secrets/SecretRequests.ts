@@ -199,25 +199,42 @@ const make = Effect.gen(function* () {
             ? [[undefined, yield* readReference(input.answer.reference)] as const]
             : (answerValues(item, input.answer) ??
               (yield* new SecretRequestError({ reason: "fields_mismatch" })));
-      if (values !== undefined) {
+      const removeField = (field: FieldName) =>
+        keyFor(input.threadId, item.id, field).pipe(
+          Effect.flatMap((key) => store.remove(storeName(key))),
+          Effect.mapError(
+            (error) => new SecretRequestError({ reason: "store_failed", cause: error }),
+          ),
+        );
+      if (values === undefined) {
+        yield* Effect.forEach(fieldNames(item), removeField);
+      } else {
         const savedAt = yield* Clock.currentTimeMillis;
-        yield* Effect.forEach(values, ([field, value]) =>
-          Effect.gen(function* () {
-            const encoded = yield* encodeStored({ value, savedAt, threadId: input.threadId }).pipe(
-              Effect.orDie,
-            );
-            yield* store
-              .set(
-                storeName(yield* keyFor(input.threadId, item.id, field)),
-                new TextEncoder().encode(encoded),
-              )
-              .pipe(
-                Effect.mapError(
-                  (error) => new SecretRequestError({ reason: "store_failed", cause: error }),
-                ),
-              );
-          }),
-        ).pipe(Effect.tapError(() => removeAnswered(input.threadId, item)));
+        const answeredFields = new Set(values.map(([field]) => field));
+        const omittedFields = fieldNames(item).filter((field) => !answeredFields.has(field));
+        // Cleared when interrupted too, or a retry would keep these values beside its own.
+        yield* Effect.gen(function* () {
+          yield* Effect.forEach(values, ([field, value]) =>
+            Effect.gen(function* () {
+              const encoded = yield* encodeStored({
+                value,
+                savedAt,
+                threadId: input.threadId,
+              }).pipe(Effect.orDie);
+              yield* store
+                .set(
+                  storeName(yield* keyFor(input.threadId, item.id, field)),
+                  new TextEncoder().encode(encoded),
+                )
+                .pipe(
+                  Effect.mapError(
+                    (error) => new SecretRequestError({ reason: "store_failed", cause: error }),
+                  ),
+                );
+            }),
+          );
+          yield* Effect.forEach(omittedFields, removeField);
+        }).pipe(Effect.onError(() => removeAnswered(input.threadId, item)));
       }
       const secretStatus = values === undefined ? "declined" : "saved";
       yield* threadManagement
