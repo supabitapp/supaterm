@@ -38,6 +38,7 @@ const REOPEN_WINDOW_MS = 400;
 const CLOSE_GRACE_MS = 100;
 
 interface SharedTooltipContent {
+  readonly delay?: number;
   readonly render: () => ReactNode;
   /** Comparable key that changes whenever `render()` output changes while open. */
   readonly contentKey?: unknown;
@@ -205,7 +206,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
         pending.current = null;
         // A trigger that a layout shift moved out from under a resting pointer gets no pointerleave.
         if (next?.anchor.matches(":hover")) commit(next);
-      }, OPEN_DELAY_MS);
+      }, content.delay ?? OPEN_DELAY_MS);
     };
     const hover: SharedTooltipApi["hover"] = (anchor, content, onHover) => {
       hovered.current.set(anchor, { content, onHover });
@@ -503,7 +504,7 @@ export function useSharedTooltip(
     onFocus: (event) => {
       // A wrapper's handler sees focus bubble from the control inside it, so check the focused element.
       const focused = event.target instanceof Element ? event.target : event.currentTarget;
-      if (enabled && focused.matches(":focus-visible")) {
+      if (enabled && event.currentTarget.contains(focused) && focused.matches(":focus-visible")) {
         anchorRef.current = event.currentTarget;
         api.show(event.currentTarget, content, true);
       }
