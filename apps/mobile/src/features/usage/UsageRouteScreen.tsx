@@ -1,4 +1,8 @@
-import { usageSourceMessages, formatUsageContractMismatch } from "@supaterm/shared/usageFormatCopy";
+import {
+  usageSourceMessages,
+  formatUsageContractMismatch,
+  formatCacheSavings,
+} from "@supaterm/shared/usageFormatCopy";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -495,6 +499,7 @@ function TotalsSection(props: {
 }) {
   const gt = useGT();
   const { merged } = props;
+  const m = useMessages();
   const locale = useFormattingLocale();
   const activePeriods = (props.isPast24Hours ? merged.hourly : merged.daily).filter(
     (period) => period.totalTokens > 0,
@@ -520,9 +525,9 @@ function TotalsSection(props: {
         <MetricCell
           columns={props.columns}
           label={gt`Cache savings`}
-          value={formatUsd(merged.costQuality.cacheSavingsUsd, locale)}
+          value={formatCacheSavings(merged.costQuality, m, locale)}
           detail={
-            merged.costUsd > 0
+            merged.costQuality.cacheSavingsStatus === "complete" && merged.costUsd > 0
               ? gt`${{
                   ratio: new Intl.NumberFormat(locale, {
                     minimumFractionDigits: 1,

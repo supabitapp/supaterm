@@ -22,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it.live("keeps leading file filters in case-insensitive regex searches", () =>
+it.live("keeps file filters and whitespace in regex searches", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -31,10 +31,10 @@ it.live("keeps leading file filters in case-insensitive regex searches", () =>
     });
     yield* fileSystem.makeDirectory(path.join(cwd, "src"));
     yield* fileSystem.makeDirectory(path.join(cwd, "other"));
-    yield* fileSystem.writeFileString(path.join(cwd, "src/app.ts"), "HELLO\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "src/app.ts"), "  HELLO\n");
     yield* fileSystem.writeFileString(path.join(cwd, "src/api.ts"), "fetch('/API/Users')\n");
     yield* fileSystem.writeFileString(path.join(cwd, "other/app.ts"), "HELLO\n");
-    yield* fileSystem.writeFileString(path.join(cwd, "other/app.js"), "HELLO\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "other/app.js"), " HELLO\n");
 
     const searchIndex = yield* WorkspaceSearchIndex.make(cwd, "content");
     const search = (query: string) =>
@@ -50,6 +50,16 @@ it.live("keeps leading file filters in case-insensitive regex searches", () =>
         Effect.map((result) => result.matches.map((match) => match.path).toSorted()),
       );
 
+    expect(yield* paths("^  hello")).toEqual(["src/app.ts"]);
+    expect(yield* paths("(?x)^  hello")).toEqual(["other/app.ts"]);
+    const caseSensitive = yield* searchIndex.searchContents({
+      query: "^  HELLO",
+      limit: 10,
+      caseSensitive: true,
+      wholeWord: false,
+      useRegex: true,
+    });
+    expect(caseSensitive.matches.map((match) => match.path)).toEqual(["src/app.ts"]);
     expect(yield* paths("src/ hello")).toEqual(["src/app.ts"]);
     expect(yield* paths("!other/ hello")).toEqual(["src/app.ts"]);
     expect(yield* paths("*.js hel+o")).toEqual(["other/app.js"]);

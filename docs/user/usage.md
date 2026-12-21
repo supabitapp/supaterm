@@ -9,6 +9,7 @@ Track token usage, cache savings, estimated API-equivalent cost, and pooled subs
 
 Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Premium** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. Select a model under **Breakdown** for its trend, cache hit rate, and cost per million tokens.
 
+- **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Usage access**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
 - **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
 - **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Usage views show at most 90 days, and lowering the value prunes history for good.
@@ -29,7 +30,7 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 `limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
 
-`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. Check `unpricedRecords` for records with no known price.
+`tokens` and `cost` report daily totals by model. Each date defaults to today in UTC. Both dates are inclusive. Token totals count reasoning tokens once. Costs estimate what the same usage would cost at API rates. In `cost`, check `cacheSavingsStatus` before using `cacheSavingsUsd`. Check `unpricedRecords` for records with no known price.
 
 ## Custom model prices and filtering
 

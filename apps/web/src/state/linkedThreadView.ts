@@ -22,7 +22,7 @@ import { connectPairing, reachesEnvironment } from "../connection/onboarding";
 import { openLinkedThreadRead } from "../lib/sideThreadNavigation";
 import type { LinkedThreadSurface } from "../linkedThreadSurface";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { useEnvironment } from "./environments";
+import { useEnvironment, useEnvironmentConnected, useEnvironmentLabel } from "./environments";
 import {
   peerLinkEnvironment,
   useLinkedThreadLabel,
@@ -52,18 +52,18 @@ export function useLinkedThreadOpener(
 } | null {
   const navigate = useNavigate();
   const viaEnvironmentId = panelRef.environmentId;
-  const own = useEnvironment(thread?.environmentId ?? null);
-  const connected = own?.connection.phase === "connected";
+  const ownLabel = useEnvironmentLabel(thread?.environmentId ?? null);
+  const connected = useEnvironmentConnected(thread?.environmentId ?? null);
   const reads = useSupportsLinkedThreadReads(viaEnvironmentId);
   const linkedLabel = useLinkedThreadLabel(
     thread === undefined || connected ? null : viaEnvironmentId,
     thread?.environmentId ?? null,
   );
-  if (thread === undefined || (own === null && !reads)) return null;
+  if (thread === undefined || (ownLabel === null && !reads)) return null;
   const resolved = resolveLinkedThreadOpen({
     environmentId: thread.environmentId,
     viaEnvironmentId,
-    own: own === null ? undefined : { connected },
+    own: ownLabel === null ? undefined : { connected },
     linked: linkedLabel !== undefined,
   });
   const mode = resolved === "direct" ? "direct" : "linked";
@@ -77,7 +77,7 @@ export function useLinkedThreadOpener(
             viaEnvironmentId,
             environmentId: thread.environmentId,
             threadId: thread.threadId,
-            label: own?.label ?? thread.label,
+            label: ownLabel ?? thread.label,
             title,
           },
           intent,
