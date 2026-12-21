@@ -173,7 +173,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### mobile-microphone
 
-- paths: `apps/mobile/src/lib/microphonePriority*`
+- paths: `apps/mobile/src/lib/microphonePriority*`, `apps/mobile/src/lib/audioSession.ts`, `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`, `patches/expo-audio@*.patch`
 - reason: Mobile ranks the built-in microphone above Bluetooth. iOS records 16 kHz mono WAV in the `.default` session mode, the only one that allows high-quality Bluetooth recording. An earlier port silently replaced the mono recorder with upstream's stereo AAC preset.
 - revisit: never
 
