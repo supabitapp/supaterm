@@ -25,6 +25,7 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@supaterm/contracts";
 import {
+  CHANGE_REQUEST_MATH_REMARK_PLUGIN,
   CHAT_MARKDOWN_MATH_REMARK_PLUGIN,
   CHAT_MARKDOWN_REMARK_PLUGINS,
   CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
@@ -257,6 +258,8 @@ import {
   MarkdownLinkContext,
   markdownDestination,
   markdownImageCopy,
+  resolvePanelFilePath,
+  threadPanelRoot,
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent, markdownLinkIcon } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
@@ -324,6 +327,8 @@ interface ChatMarkdownProps {
   headingLevelOffset?: number | undefined;
   /** Set false for text a user wrote, which shows TeX as typed even with Render math on. */
   math?: boolean | undefined;
+  /** Set false for forge text, which reads `\(…\)` and `\[…\]` as escaped brackets. */
+  texDelimiters?: boolean | undefined;
 }
 
 export interface ChatMarkdownContextReference {
@@ -871,7 +876,10 @@ function useChatMarkdownState(
           environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
         createAssetUrl,
         onOpenFile: threadRef
-          ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
+          ? (path) =>
+              useRightPanelStore
+                .getState()
+                .openFile(threadRef, resolvePanelFilePath(threadRef, path, cwd))
           : undefined,
       });
     void resolvePreview().then(
@@ -1198,30 +1206,12 @@ function useChatMarkdownState(
       caseInsensitiveMatch()
     );
   };
-  const threadPanelRoot = (ref: ScopedThreadRef) => {
-    const shell = readThreadShell(ref);
-    return (
-      shell?.worktreePath ??
-      projects.find(
-        (project) => project.environmentId === environmentId && project.id === shell?.projectId,
-      )?.workspaceRoot
-    );
-  };
   const openFileInPanel = (fileLinkMeta: MarkdownFileLinkMeta, panelPath: string) => {
     if (!threadRef) return;
-    // The panel reads relative paths from the thread's folder. A pull request body's `cwd` is the
-    // checkout of its repository, which can be another folder.
-    const panelRoot = threadPanelRoot(threadRef);
     const openAt = (path: string) =>
       useRightPanelStore
         .getState()
-        .openFile(
-          threadRef,
-          cwd && panelRoot !== undefined && cwd !== panelRoot
-            ? resolveWorkspaceFilePath(path, cwd)
-            : path,
-          fileLinkMeta.line,
-        );
+        .openFile(threadRef, resolvePanelFilePath(threadRef, path, cwd), fileLinkMeta.line);
     if (
       fileLinkMeta.workspaceLookupPath === null ||
       !cwd ||
@@ -2422,6 +2412,11 @@ const CHAT_MARKDOWN_REMARK_PLUGIN_SETS = {
   breaks: CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
   math: [CHAT_MARKDOWN_MATH_REMARK_PLUGIN, ...CHAT_MARKDOWN_REMARK_PLUGINS],
   mathBreaks: [CHAT_MARKDOWN_MATH_REMARK_PLUGIN, ...CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS],
+  dollarMath: [CHANGE_REQUEST_MATH_REMARK_PLUGIN, ...CHAT_MARKDOWN_REMARK_PLUGINS],
+  dollarMathBreaks: [
+    CHANGE_REQUEST_MATH_REMARK_PLUGIN,
+    ...CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
+  ],
 } satisfies Record<string, PluggableList>;
 
 const INSIGHT_REMARK_PLUGINS: PluggableList = [remarkAssistantInsights];
@@ -2496,6 +2491,7 @@ function ChatMarkdown({
   className,
   inline = false,
   lineBreaks = false,
+  texDelimiters = true,
   parseRawHtml = true,
   extraRemarkPlugins = EMPTY_REMARK_PLUGINS,
   extraRehypePlugins = EMPTY_REHYPE_PLUGINS,
@@ -2551,9 +2547,13 @@ function ChatMarkdown({
   const sharedRemarkPlugins =
     CHAT_MARKDOWN_REMARK_PLUGIN_SETS[
       componentState.mathEnabled
-        ? lineBreaks
-          ? "mathBreaks"
-          : "math"
+        ? texDelimiters
+          ? lineBreaks
+            ? "mathBreaks"
+            : "math"
+          : lineBreaks
+            ? "dollarMathBreaks"
+            : "dollarMath"
         : lineBreaks
           ? "breaks"
           : "plain"

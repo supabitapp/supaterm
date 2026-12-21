@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { useEnvironment } from "../../state/environments";
+import { useEnvironmentLabel } from "../../state/environments";
 import {
   linkedThreadItemSource,
   useConnectLinkedEnvironment,
@@ -93,7 +93,7 @@ export function LinkedThread(props: {
   const messages = useMessages();
   const gt = useGT();
   const { surface, panelRef } = props;
-  const via = useEnvironment(surface.viaEnvironmentId)?.label ?? "this environment";
+  const via = useEnvironmentLabel(surface.viaEnvironmentId) ?? "this environment";
   const { view, error, retry } = useLinkedThreadView(panelRef, surface, props.visible);
   const [turnItemSource] = useState(() => linkedThreadItemSource(surface));
   const label = surface.label;

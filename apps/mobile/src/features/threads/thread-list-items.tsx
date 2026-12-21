@@ -2011,7 +2011,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           instance: providerInstance,
           iconUrl: providerIconUrl,
           nameLabel: providerNameLabel,
-          handoffCount: props.outline ? 0 : resolveThreadPreviousProviders(thread).length,
+          handoffCount: resolveThreadPreviousProviders(thread).length,
         }
       : null,
     subagents: thread.runningSubagentCount ?? 0,

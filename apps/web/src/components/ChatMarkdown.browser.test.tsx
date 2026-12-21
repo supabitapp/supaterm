@@ -882,6 +882,28 @@ describe("ChatMarkdown workspace file opens", () => {
     );
   });
 
+  it("opens media from markdown rendered in another checkout under that checkout", async () => {
+    setup();
+    const scratchThread = { ...threadRef, threadId: ThreadId.make("scratch-thread") };
+    threadWorktrees.set(scratchThread.threadId, "/scratch/thread");
+    using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
+    await using screen = await renderText("![shot](shot.png)", {
+      cwd: "/repo-a",
+      threadRef: scratchThread,
+    });
+
+    contextMenuChoice.value = "open-file";
+    await act(async () =>
+      screen.container
+        .querySelector('[data-markdown-copy="![shot](shot.png)"]')!
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+    );
+
+    await vi.waitFor(() =>
+      expect(openFile).toHaveBeenCalledExactlyOnceWith(scratchThread, "/repo-a/shot.png"),
+    );
+  });
+
   // regression: a reply cites a file its delegate wrote with a leading `./`
   it("opens a ./ path from the agent's folders without searching for it", async () => {
     setup();

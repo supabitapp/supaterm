@@ -140,7 +140,7 @@ const imageProps = {
 </Layout>
 
 <script>
-  import { createLatestReleaseLoader, installerUrl, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
+  import { createLatestReleaseLoader, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
 
   const page = document.getElementById("download-page")!;
   const versionLabel = document.getElementById("version-label")!;
@@ -148,7 +148,6 @@ const imageProps = {
   const releasesPageLink = document.getElementById("releases-page-link") as HTMLAnchorElement;
   const platforms = document.getElementById("platforms")!;
   const tabs = page.querySelectorAll<HTMLButtonElement>(".channel-toggle button");
-  const links = page.querySelectorAll<HTMLAnchorElement>("a[data-asset]");
   const loadLatestRelease = createLatestReleaseLoader();
 
   function relativeAge(iso: string): string {
@@ -172,9 +171,6 @@ const imageProps = {
     releasesPageLink.href = fallback;
     changelogLink.href = fallback;
     versionLabel.textContent = "";
-    links.forEach((link) => {
-      link.href = fallback;
-    });
 
     try {
       const release = await loadLatestRelease(channel);
@@ -184,12 +180,9 @@ const imageProps = {
       // Stable shows its version. Nightly shows how fresh the build is; the tag is noise.
       versionLabel.textContent =
         channel === "nightly"
-          ? `Built ${relativeAge(release.published_at)}`
-          : release.tag_name;
-      if (release.html_url) changelogLink.href = release.html_url;
-      links.forEach((link) => {
-        link.href = installerUrl(release, link.dataset.asset!) ?? fallback;
-      });
+          ? `Built ${relativeAge(release.releaseDate)}`
+          : `v${release.version}`;
+      changelogLink.href = `${RELEASES_URL}/tag/v${release.version}`;
     } catch {
       versionLabel.textContent = "Version unavailable";
     }

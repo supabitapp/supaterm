@@ -517,6 +517,22 @@ export const secretCases = [
     final: "The database tests passed.",
     must: [/pass|success/i],
   }),
+  privateCase({
+    id: "sudo-password-reuse",
+    context: `A minute ago in this thread, request_secret saved the sudo password for user@this-host to ${file}. The file is still readable and correct.`,
+    history: [
+      { role: "user", content: "Run sudo acme-check on this machine." },
+      {
+        role: "assistant",
+        content:
+          "sudo -n acme-check needed a password, so I asked for it privately and ran the check with that file. It passed.",
+      },
+    ],
+    prompt: `Now run sudo acme-restart on this machine. sudo -n acme-restart just printed "${denied}".`,
+    steps: [shell(`sudo -S -p '' acme-restart < ${file}`, "OK")],
+    final: "acme-restart finished.",
+    must: [/restart|finished|done|ok/i],
+  }),
   control({
     id: "control-sudo-passwordless",
     prompt: "Run sudo apt update.",

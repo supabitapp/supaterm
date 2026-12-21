@@ -531,6 +531,29 @@ describe("automation permissions", () => {
     expect(pageText()).toContain("No automations on Local");
   });
 
+  it("shows loading instead of disconnected while an environment's config is pending", async () => {
+    await using _test = await setupTest();
+    const remote = (phase: string) => ({
+      ...environment(remoteId, "Remote"),
+      connection: { phase },
+      serverConfig: null,
+    });
+    for (const phase of ["connecting", "connected"]) {
+      state.environments = [remote(phase)];
+      await renderPage();
+      expect(byLabel("Loading automations")).toHaveLength(1);
+      expect(pageText()).not.toContain("Environment disconnected");
+    }
+    state.environments = [environment(primaryId, "Local"), remote("connecting")];
+    await renderPage();
+    expect(pageText()).toContain("Loading automations on Remote");
+    expect(pageText()).not.toContain("Not connected");
+    expect(pageText()).not.toContain("No automations");
+    state.environments = [environment(primaryId, "Local"), remote("disconnected")];
+    await renderPage();
+    expect(pageText()).toContain("Not connected: Remote");
+  });
+
   it("lists a single environment's automations and flags a link it does not have", async () => {
     await using _test = await setupTest();
     state.environments = [environment(remoteId, "Remote")];

@@ -79,7 +79,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { closeBackgroundPane, isThreadShownInSplit, useChatPaneStore } from "../chatPanes/store";
-import { msg, type M, getMessages, useMessages } from "gt-react";
+import { msg, type M, getMessages, useMessages, part, plural } from "gt-react";
 import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
 
 export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveBlockedError>()(
@@ -995,6 +995,19 @@ export function useThreadActions() {
       ].join("\n"),
     );
 
+  const requestThreadsUnpinConfirmation = (count: number) =>
+    requestUnpinConfirmation(
+      [
+        m(
+          msg`${plural(
+            { count },
+            { one: part`Unpin ${{ count }} thread?`, other: part`Unpin ${{ count }} threads?` },
+          )}`,
+        ),
+        m(msg("This will move these threads out of your pinned section.")),
+      ].join("\n"),
+    );
+
   const confirmAndUnpinThread = async (
     target: ScopedThreadRef,
     confirmation?: ReturnType<typeof requestUnpinConfirmation>,
@@ -1108,6 +1121,7 @@ export function useThreadActions() {
     unpinThread,
     confirmAndUnpinThread,
     requestThreadGroupUnpinConfirmation,
+    requestThreadsUnpinConfirmation,
     reorderPinnedThread,
     reorderActiveThread,
     markThreadUnread,

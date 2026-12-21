@@ -26,6 +26,7 @@ jobs:
       test_mobile: ${{ steps.detect.outputs.test_mobile }}
       test_web: ${{ steps.detect.outputs.test_web }}
       test_server: ${{ steps.detect.outputs.test_server }}
+      test_macos_workers: ${{ steps.detect.outputs.test_server }}
       docs: ${{ steps.detect.outputs.docs }}
       rust: ${{ steps.detect.outputs.rust }}
       mobile_native_static_analysis: ${{ steps.detect.outputs.mobile_native_static_analysis }}
@@ -313,6 +314,23 @@ jobs:
       - name: Test
         run: vp run --filter @supaterm/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers 8
 
+  test_macos_workers:
+    name: Test macOS agent workers
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_macos_workers != 'false' }}
+    runs-on: depot-macos-27
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup_mise
+      - *install_dependencies
+      - name: Test worker cleanup and recovery
+        run: >-
+          vp test run
+          apps/server/src/orchestration-v2/Adapters/CodexAdapter.test.ts
+          apps/server/src/orchestration-v2/Adapters/ClaudeAgentSdkQueryRunner.test.ts
+          apps/server/src/process/providerProcesses.test.ts
+
   test_server:
     name: Test Server ${{ matrix.shard }}
     needs: changes
@@ -530,6 +548,7 @@ jobs:
         test_web,
         test_mobile,
         test_server,
+        test_macos_workers,
         docs,
         rust,
         mobile_native_static_analysis,

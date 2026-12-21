@@ -3023,89 +3023,109 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("a restart withdraws the queued question of a remote task already stopped there", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const thread = yield* makeBoxThread;
-      const b = yield* serveBox(thread);
-      const offers = yield* SubscriptionRef.make<
-        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
-      >([]);
-      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
-      const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
-      const { taskId, messageId, ordinaryId } = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const before = yield* makeLaptop(database, offers, linking, Effect.never);
-          yield* linkTo(before.links, b, "full-access");
-          yield* seedParent(before);
-          const { taskId } = yield* delegateToBox(before);
-          const messageId = MessageId.make(
-            `message:remote-question:${encodeURIComponent(taskId)}:request:node-version`,
-          );
-          const ordinaryId = MessageId.make("message:ordinary-queued");
-          yield* before.threads.dispatch({
-            type: "message.dispatch",
-            commandId: CommandId.make("command:seed:queued-remote-question"),
-            threadId: parentThreadId,
-            messageId,
-            text: "The remote task has a question.",
-            notification: {
-              source: { kind: "delegated_task", taskIds: [taskId] },
-              sourceRunId: parentRunId,
-              outcome: "updated",
-              summary: "Delegated task has a question",
-            },
-            attachments: [],
-            dispatchMode: { type: "queue_after_active" },
-            createdBy: "agent",
-            creationSource: "server",
-          });
-          yield* before.threads.dispatch({
-            type: "message.dispatch",
-            commandId: CommandId.make("command:seed:ordinary-queued"),
-            threadId: parentThreadId,
-            messageId: ordinaryId,
-            text: "Run the tests.",
-            attachments: [],
-            dispatchMode: { type: "queue_after_active" },
-            createdBy: "user",
-            creationSource: "web",
-          });
-          yield* before.call("task_cancel", { taskId });
-          expect(yield* taskResult(before, taskId)).toMatchObject({
-            status: "cancelled",
-            remoteChild: { stoppedThere: true },
-          });
-          expect(yield* before.projections.getOpenRemoteDelegatedTasks).toEqual([]);
-          const { runs } = yield* before.orchestrator.getThreadProjection(parentThreadId);
-          expect(runs.find((run) => run.userMessageId === messageId)?.status).toBe("queued");
-          return { taskId, messageId, ordinaryId };
-        }),
-      );
-
-      const after = yield* makeLaptop(database, offers, linking);
-      yield* after.remote.start();
-      yield* after.orchestrator
-        .streamStoredEventsFrom({
-          threadId: parentThreadId,
-          afterSequence: 0,
-          eventType: "run.updated",
-        })
-        .pipe(
-          Stream.filter(
-            ({ event }) =>
-              event.type === "run.updated" &&
-              event.payload.userMessageId === messageId &&
-              event.payload.status === "cancelled",
-          ),
-          Stream.runHead,
+it.effect(
+  "a stopped remote task withdraws its queued question, also one an older build left queued",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+        const { taskId, messageId, ordinaryId, leftAt } = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const before = yield* makeLaptop(database, offers, linking, Effect.never);
+            yield* linkTo(before.links, b, "full-access");
+            yield* seedParent(before);
+            const { taskId } = yield* delegateToBox(before);
+            const messageId = MessageId.make(
+              `message:remote-question:${encodeURIComponent(taskId)}:request:node-version`,
+            );
+            const ordinaryId = MessageId.make("message:ordinary-queued");
+            yield* before.threads.dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make("command:seed:queued-remote-question"),
+              threadId: parentThreadId,
+              messageId,
+              text: "The remote task has a question.",
+              notification: {
+                source: { kind: "delegated_task", taskIds: [taskId] },
+                sourceRunId: parentRunId,
+                outcome: "updated",
+                summary: "Delegated task has a question",
+              },
+              attachments: [],
+              dispatchMode: { type: "queue_after_active" },
+              createdBy: "agent",
+              creationSource: "server",
+            });
+            yield* before.threads.dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make("command:seed:ordinary-queued"),
+              threadId: parentThreadId,
+              messageId: ordinaryId,
+              text: "Run the tests.",
+              attachments: [],
+              dispatchMode: { type: "queue_after_active" },
+              createdBy: "user",
+              creationSource: "web",
+            });
+            yield* before.call("task_cancel", { taskId });
+            expect(yield* taskResult(before, taskId)).toMatchObject({
+              status: "cancelled",
+              remoteChild: { stoppedThere: true },
+            });
+            expect(yield* before.projections.getOpenRemoteDelegatedTasks).toEqual([]);
+            const { runs } = yield* before.orchestrator.getThreadProjection(parentThreadId);
+            const question = runs.find((run) => run.userMessageId === messageId)!;
+            expect(question.status).toBe("cancelled");
+            expect(runs.find((run) => run.userMessageId === ordinaryId)?.status).toBe("queued");
+            // An older build left the question queued after its task stopped.
+            const left = yield* before.sink.write({
+              commandId: CommandId.make("command:seed:legacy-queued-question"),
+              events: [
+                {
+                  id: EventId.make("event:seed:legacy-queued-question"),
+                  type: "run.updated",
+                  threadId: parentThreadId,
+                  runId: question.id,
+                  nodeId: question.rootNodeId ?? undefined,
+                  providerInstanceId: instanceId,
+                  occurredAt: yield* DateTime.now,
+                  payload: { ...question, status: "queued", completedAt: null },
+                },
+              ],
+            });
+            return { taskId, messageId, ordinaryId, leftAt: left.at(-1)!.sequence };
+          }),
         );
-      const { runs } = yield* after.orchestrator.getThreadProjection(parentThreadId);
-      expect(runs.find((run) => run.userMessageId === ordinaryId)?.status).toBe("queued");
-      expect(yield* taskResult(after, taskId)).toMatchObject({ status: "cancelled" });
-      expect(yield* Ref.get(thread.interrupted)).toBe(1);
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+
+        const after = yield* makeLaptop(database, offers, linking);
+        yield* after.remote.start();
+        yield* after.orchestrator
+          .streamStoredEventsFrom({
+            threadId: parentThreadId,
+            afterSequence: leftAt,
+            eventType: "run.updated",
+          })
+          .pipe(
+            Stream.filter(
+              ({ event }) =>
+                event.type === "run.updated" &&
+                event.payload.userMessageId === messageId &&
+                event.payload.status === "cancelled",
+            ),
+            Stream.runHead,
+          );
+        const { runs } = yield* after.orchestrator.getThreadProjection(parentThreadId);
+        expect(runs.find((run) => run.userMessageId === ordinaryId)?.status).toBe("queued");
+        expect(yield* taskResult(after, taskId)).toMatchObject({ status: "cancelled" });
+        expect(yield* Ref.get(thread.interrupted)).toBe(1);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 /** Ends the parent's own run, as its turn finishing does; only then can it be marked Done. */

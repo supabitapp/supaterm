@@ -16,6 +16,7 @@ import { PickerRowContent } from "./ui/picker-row-content";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { T, useGT, Var } from "gt-react";
+import { textDirection } from "~/textDirection";
 
 export function remoteProjectSourceIcon(
   source: AddProjectRemoteSource,
@@ -137,7 +138,11 @@ export function NewProjectSummary(props: {
         <PickerRowContent
           variant="palette"
           icon={<FolderGitIcon className={ITEM_ICON_CLASS} />}
-          title={<span className="truncate">{named ? props.name : gt`New project`}</span>}
+          title={
+            <span className="truncate" dir={textDirection(props.name)}>
+              {named ? props.name : gt`New project`}
+            </span>
+          }
           description={
             <span className="flex min-w-0 gap-1 text-muted-foreground/85 text-xs">
               <span className="shrink-0">

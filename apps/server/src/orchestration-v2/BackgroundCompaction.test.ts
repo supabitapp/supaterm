@@ -191,6 +191,8 @@ describe("invalidatesBackgroundCompaction", () => {
       event("provider-session.updated", { id: source.providerSessionId, status: "stopped" }),
       event("provider-session.updated", { id: source.providerSessionId, status: "error" }),
       event("run.updated", run(2, { status: "interrupted" })),
+      // Rollback discards runs the copy was built from, even with the same native session.
+      event("run.updated", run(2, { status: "rolled_back" })),
     ];
     for (const movedOn of moved) {
       expect(invalidatesBackgroundCompaction(source, movedOn), movedOn.type).toBe(true);
@@ -223,6 +225,10 @@ describe("invalidatesBackgroundCompaction", () => {
       event(
         "run.updated",
         run(2, { status: "interrupted", providerThreadId: ProviderThreadId.make("other") }),
+      ),
+      event(
+        "run.updated",
+        run(2, { status: "rolled_back", providerThreadId: ProviderThreadId.make("other") }),
       ),
     ];
     for (const kept of unchanged) {

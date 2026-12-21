@@ -19,6 +19,7 @@ import {
   applyShellStreamEvent,
   applyShellStreamEventsWithStatus,
   applyShellStreamThreadPatch,
+  getShellArrayReplacementIndex,
   type ShellStreamEvent,
   mergeShellSnapshotProjects,
   reuseUnchangedThreadShells,
@@ -373,6 +374,13 @@ describe("applyShellStreamEventsWithStatus", () => {
         patch: { archivedAt: later },
       },
     ];
+    const single = applyShellStreamEventsWithStatus(seed, [
+      ...mixed.slice(0, 2),
+      { kind: "cursor", sequence: 8 },
+    ]).snapshot;
+    expect(single.snapshotSequence).toBe(8);
+    expect(getShellArrayReplacementIndex(seed.threads, single.threads)).toBe(0);
+
     const batched = applyShellStreamEventsWithStatus(seed, mixed).snapshot;
     const sequential = mixed.reduce(applyShellStreamEvent, seed);
     expect(batched).toEqual(sequential);
