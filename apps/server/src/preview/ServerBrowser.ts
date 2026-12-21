@@ -137,6 +137,17 @@ const RENDER_SCALE = 2;
 const SCREENCAST_ACK_INTERVAL_MS = 33;
 const PASSIVE_RELAY_ACK_INTERVAL_MS = 67;
 const VIEWER_INTERACTION_MS = 1_000;
+const VIEWER_INTERACTIONS = new Set([
+  "mouse",
+  "wheel",
+  "key",
+  "text",
+  "navigate",
+  "history",
+  "reload",
+  "stopLoading",
+  "selectMenu",
+]);
 const DESKTOP_SCREENCAST_UNACKED_LIMIT = 3;
 // Chromium takes a frame's slot before encoding it, so a frame it captured before reading
 // an ack can arrive after that ack is answered, within its encode time.
@@ -3662,12 +3673,7 @@ const make = Effect.gen(function* () {
     const message = asRecord(raw);
     if (!message) return;
     const modifiers = modifiersOf(message);
-    if (
-      message.type === "mouse" ||
-      message.type === "wheel" ||
-      message.type === "key" ||
-      message.type === "text"
-    ) {
+    if (typeof message.type === "string" && VIEWER_INTERACTIONS.has(message.type)) {
       viewer.interactedAt = Date.now();
     }
     switch (message.type) {

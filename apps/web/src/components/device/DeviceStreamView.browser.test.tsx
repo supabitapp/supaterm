@@ -15,11 +15,14 @@ vi.mock(import("./DevicePhoneViewport"), () => ({
   DevicePhoneViewport: () => <></>,
 }));
 import { OwnerWindowContext } from "~/lib/ownerWindow";
+import { deviceStreamScreenAtom } from "./deviceStreamScreen";
 import { DeviceStreamView } from "./DeviceStreamView";
 
 const access = { httpBase: "http://test", wsBase: "ws://test", query: {}, credentials: true };
 function setup() {
   const registry = AtomRegistry.make();
+  const size = deviceStreamScreenAtom("test-view");
+  const unmount = registry.mount(size);
   const touches: unknown[] = [];
   const keys: unknown[] = [];
   const closed = vi.fn();
@@ -65,12 +68,14 @@ function setup() {
       </RegistryContext.Provider>
     ),
     [Symbol.dispose]() {
+      unmount();
       registry.dispose();
       image.mockRestore();
       socket[Symbol.dispose]();
       fetch[Symbol.dispose]();
       decoder[Symbol.dispose]();
     },
+    size: () => registry.get(size),
     touches,
     keys,
     connected,
@@ -92,6 +97,7 @@ function setup() {
 function view() {
   return (
     <DeviceStreamView
+      viewId="test-view"
       hostId="local"
       environmentId={EnvironmentId.make("test")}
       deviceId="test"
@@ -171,9 +177,23 @@ it("releases held input on hide and reconnects only after a sustained absence", 
     await act(() => vi.advanceTimersByTime(5_000));
   }
   await vi.waitFor(() => expect(input.closed).toHaveBeenCalledOnce());
+  expect(input.size()).toMatchObject({ width: 400, height: 800 });
   expect(input.connected).toHaveBeenCalledOnce();
   await hide(false);
   await vi.waitFor(() => expect(input.connected).toHaveBeenCalledTimes(2));
+});
+
+it("forwards key-up after the device accepts input again", async () => {
+  using input = setup();
+  await using screen = await render(input.view(), options);
+  await act(() => input.configure());
+  const device = screen.getByRole("application").element();
+  const shift = { bubbles: true, key: "Shift", code: "ShiftLeft" };
+  device.dispatchEvent(new KeyboardEvent("keydown", shift));
+  await act(() => input.configure(true));
+  await act(() => input.configure());
+  device.dispatchEvent(new KeyboardEvent("keyup", shift));
+  expect(input.keys).toEqual(["down", "up"]);
 });
 
 it.each(["pointerup"])(

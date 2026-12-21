@@ -401,7 +401,8 @@ export function DeviceStreamView(props: {
         }}
         onKeyUp={(event) => {
           if (event.target !== event.currentTarget) return;
-          if (heldKeys.current.delete(event.code)) client?.sendKey(event.nativeEvent, "up");
+          heldKeys.current.delete(event.code);
+          client?.sendKey(event.nativeEvent, "up");
         }}
       >
         <div

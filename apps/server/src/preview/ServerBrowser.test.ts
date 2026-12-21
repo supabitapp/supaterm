@@ -1151,6 +1151,9 @@ it.effect("paces passive relayed viewers and restores full speed on input or a d
       expect(yield* burst).toBe(3);
       yield* advance(1_000);
       expect(yield* burst).toBe(2);
+      yield* viewer.input({ type: "reload" });
+      expect(yield* burst).toBe(3);
+      yield* advance(1_000);
       relayed = false;
       expect(yield* burst).toBe(3);
     }),
