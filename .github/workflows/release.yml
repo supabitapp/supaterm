@@ -865,8 +865,7 @@ jobs:
         run: gh release edit "$RELEASE_TAG" --draft=false
 
   # Replaces the published body with a short model summary over GitHub's list.
-  # It runs after publish so that nothing waits on it: a failed or empty summary
-  # leaves GitHub's generated notes in place.
+  # A failed or empty summary leaves GitHub's generated notes in place.
   release_notes:
     name: Write release notes
     needs: [preflight, release]
@@ -928,7 +927,7 @@ jobs:
   # the feed's first nightly is not the newest one. See docs/operations/03_release.md#update-feed.
   update_feed:
     name: Check the update feed
-    needs: [preflight, release]
+    needs: [preflight, release, release_notes]
     if: ${{ !cancelled() && vars.MACOS_RELEASE_HOLD == '' && github.repository == 'supabitapp/supaterm' && (github.event_name == 'schedule' || needs.preflight.outputs.release_channel == 'nightly') }}
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5

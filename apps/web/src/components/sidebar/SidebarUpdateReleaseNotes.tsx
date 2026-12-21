@@ -95,7 +95,7 @@ export function SidebarUpdateReleaseNotes({
               ? gt`View release on GitHub`
               : gt`${plural({ count: omittedItemCount }, { one: part`${{ count: omittedItemCount }} more change on GitHub`, other: part`${{ count: omittedItemCount }} more changes on GitHub` })}`);
 
-          if (releaseNote.intro !== undefined) {
+          if (releaseNote.intro !== undefined || releaseNote.items.length === 0) {
             return (
               <section className={index > 0 ? "mt-4" : undefined} key={releaseNote.version}>
                 {releaseNote.version !== version ? (
@@ -105,9 +105,11 @@ export function SidebarUpdateReleaseNotes({
                       : releaseNote.version}
                   </h3>
                 ) : null}
-                <p className="break-words text-xs leading-5 text-popover-foreground">
-                  {releaseNote.intro}
-                </p>
+                {releaseNote.intro ? (
+                  <p className="break-words text-xs leading-5 text-popover-foreground">
+                    {releaseNote.intro}
+                  </p>
+                ) : null}
                 {releaseUrl ? (
                   <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
                     {releaseNote.stats ?? gt`View release on GitHub`}

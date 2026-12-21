@@ -1328,12 +1328,14 @@ export const make = Effect.gen(function* () {
             });
             return;
           }
+          const source = policy.feedUrl === undefined ? "github" : "mirror";
           const { releaseNotes, omittedReleaseCount } = normalizeDesktopUpdateReleaseNotes(
             // A mirror's notes come from the offered version's own manifest, not a GitHub feed entry.
-            policy.feedUrl !== undefined ? info.releaseNotes : releaseNotesOfOfferedVersion(info),
+            source === "mirror" ? info.releaseNotes : releaseNotesOfOfferedVersion(info),
             info.version,
             state.channel,
             info.releaseDate,
+            source,
           );
           yield* setState(
             reduceDesktopUpdateStateOnUpdateAvailable(

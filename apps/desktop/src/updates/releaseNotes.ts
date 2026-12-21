@@ -132,12 +132,17 @@ function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
   };
 }
 
-function extractReleaseNoteItems(note: string | null | undefined): ExtractedReleaseNoteItems {
-  if (!note) return { items: [], totalItems: 0 };
+type ReleaseNoteSource = "github" | "mirror";
 
+function extractReleaseNoteItems(
+  note: string,
+  source: ReleaseNoteSource,
+): ExtractedReleaseNoteItems {
   // Generated summaries fold GitHub's full list under this exact <details> block.
   const summaryEnd = note.search(/<details>\s*<summary>\s*Full changelog\s*<\/summary>/i);
   if (summaryEnd >= 0) return extractReleaseNoteSummary(note.slice(0, summaryEnd));
+  if (source === "github") return { items: [], totalItems: 0 };
+
   const items: string[] = [];
   let totalItems = 0;
   for (const rawLine of stripMarkup(note).split("\n")) {
@@ -193,6 +198,7 @@ export function normalizeDesktopUpdateReleaseNotes(
   fallbackVersion: string,
   channel: DesktopUpdateChannel,
   releaseDate?: string,
+  source: ReleaseNoteSource = "github",
 ): NormalizedDesktopUpdateReleaseNotes {
   const rawNotes = (
     typeof releaseNotes === "string"
@@ -203,8 +209,9 @@ export function normalizeDesktopUpdateReleaseNotes(
   ).filter((entry) => desktopUpdateChannelOf(entry.version) === channel);
 
   const normalizedNotes = rawNotes.flatMap((entry) => {
-    const { items, totalItems, intro, stats } = extractReleaseNoteItems(entry.note);
-    if (totalItems === 0) return [];
+    if (!entry.note) return [];
+    const { items, totalItems, intro, stats } = extractReleaseNoteItems(entry.note, source);
+    if (totalItems === 0 && entry.version !== fallbackVersion) return [];
     const releasedAt = resolveReleasedAt(entry.version, fallbackVersion, releaseDate);
     return [
       {

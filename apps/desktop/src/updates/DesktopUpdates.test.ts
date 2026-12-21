@@ -137,7 +137,7 @@ describe("DesktopUpdates", () => {
         assert.equal(unchangedState.status, "downloaded");
         assert.equal(unchangedState.downloadedVersion, "1.2.4");
         assert.deepEqual(unchangedState.releaseNotes, [
-          { version: "1.2.4", items: ["fix: queued update"], totalItems: 1 },
+          { version: "1.2.4", items: [], totalItems: 0 },
         ]);
         assert.equal(unchangedState.omittedReleaseCount, 0);
 
@@ -179,9 +179,7 @@ describe("DesktopUpdates", () => {
         assert.equal(state.status, "downloaded");
         assert.equal(state.availableVersion, "1.2.4");
         assert.equal(state.downloadedVersion, "1.2.4");
-        assert.deepEqual(state.releaseNotes, [
-          { version: "1.2.4", items: ["fix: queued update"], totalItems: 1 },
-        ]);
+        assert.deepEqual(state.releaseNotes, [{ version: "1.2.4", items: [], totalItems: 0 }]);
         assert.equal(state.omittedReleaseCount, 0);
         assert.equal(state.downloadPercent, 100);
       }),

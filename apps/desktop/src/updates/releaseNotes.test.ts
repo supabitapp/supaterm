@@ -8,6 +8,8 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
       "- Warn on Node < 24\n- Allow files > 1 MB\n- <b>Fix</b> flags",
       "1.2.3",
       "latest",
+      undefined,
+      "mirror",
     );
     expect(result.releaseNotes).toEqual([
       {
@@ -18,60 +20,40 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
     ]);
   });
 
-  it("shows the newest changes and counts all real changes", () => {
+  it("limits notes from a custom mirror to the newest changes", () => {
+    const changes = Array.from({ length: 10 }, (_, index) => `Change ${index + 1}`);
+    const result = normalizeDesktopUpdateReleaseNotes(
+      changes.map((change) => `- ${change}`).join("\n"),
+      "1.2.3",
+      "latest",
+      undefined,
+      "mirror",
+    );
+
+    expect(result.releaseNotes).toEqual([
+      { version: "1.2.3", items: changes.toReversed().slice(0, 8), totalItems: 10 },
+    ]);
+  });
+
+  it("keeps the release link and date without showing GitHub's raw PR list", () => {
+    const version = "26.12.4-nightly.20261221.428";
     const result = normalizeDesktopUpdateReleaseNotes(
       [
-        "- feat: first change",
-        "- fix: second change",
-        "- fix: third change",
-        "- fix: fourth change",
-        "- fix: fifth change",
-        "- fix: sixth change",
-        "- fix: seventh change",
-        "- fix: eighth change",
-        "- fix(web): keep long task drawers usable on small screens by @human in #8313",
-        "- fix(opencode): handle child approvals, stops, and model catalogs by @human in #8480",
-        "## New Contributors",
-        "- @human made their first contribution in #8435",
-        "**Full Changelog**: https://github.com/supabitapp/supacode-next/compare/old...new",
-      ].join("\n"),
-      "0.0.36-nightly.20260828.1213",
+        {
+          version,
+          note: "<h2>What's Changed</h2><ul><li>fix(web): dismissed message by @human in #123</li></ul>",
+        },
+        {
+          version: "26.12.3-nightly.20261220.426",
+          note: "## What's Changed\n* fix(ci): build by @human in https://github.com/acme/app/pull/122",
+        },
+      ],
+      version,
       "nightly",
     );
 
     expect(result).toEqual({
-      releaseNotes: [
-        {
-          version: "0.0.36-nightly.20260828.1213",
-          releasedAt: "2026-08-28",
-          items: [
-            "fix(opencode): handle child approvals, stops, and model catalogs by @human in #8480",
-            "fix(web): keep long task drawers usable on small screens by @human in #8313",
-            "fix: eighth change",
-            "fix: seventh change",
-            "fix: sixth change",
-            "fix: fifth change",
-            "fix: fourth change",
-            "fix: third change",
-          ],
-          totalItems: 10,
-        },
-      ],
-      omittedReleaseCount: 0,
-    });
-  });
-
-  it("excludes a GitHub HTML contributor section", () => {
-    const result = normalizeDesktopUpdateReleaseNotes(
-      "<h2>What's Changed</h2><ul><li>Older fix</li><li>Newer fix</li></ul>" +
-        "<h2>New Contributors</h2><ul><li>@human made their first contribution</li></ul>" +
-        "<h2>Full Changelog</h2>",
-      "1.2.3",
-      "latest",
-    );
-
-    expect(result).toEqual({
-      releaseNotes: [{ version: "1.2.3", items: ["Newer fix", "Older fix"], totalItems: 2 }],
+      releaseNotes: [{ version, releasedAt: "2026-12-21", items: [], totalItems: 0 }],
       omittedReleaseCount: 0,
     });
   });
