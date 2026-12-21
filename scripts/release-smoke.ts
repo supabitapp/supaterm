@@ -21,7 +21,6 @@ const workspaceFiles = [
   "apps/mobile/modules/supaterm-push/package.json",
   "apps/mobile/modules/supaterm-source-text/package.json",
   "apps/mobile/modules/supaterm-review-diff/package.json",
-  "apps/mobile/modules/supaterm-relay-tunnel/package.json",
   "apps/mobile/modules/supaterm-terminal/package.json",
   "apps/marketing/package.json",
   "oxlint-plugin-supaterm/package.json",

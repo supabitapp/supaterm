@@ -1,4 +1,4 @@
-import type { EnvironmentId, IrohRelayUrls } from "@supaterm/contracts";
+import type { EnvironmentId, IrohRelayUrls, IrohRoute } from "@supaterm/contracts";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import { leaseRelayOrigin, type RelayIrohRoute } from "../relay/gateway.ts";
+import { leaseRelayOrigin } from "../relay/gateway.ts";
 import { ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
 import { mapRemoteEnvironmentError } from "./errors.ts";
 import { ConnectionBlockedError, ConnectionTransientError } from "./model.ts";
@@ -26,16 +26,9 @@ const reachDescriptor = Effect.fnUntraced(
     httpBaseUrl: string,
     source: "linked" | "saved" | "hint",
     expectedEnvironmentId: EnvironmentId | undefined,
-    relayUrl?: string,
-    directTunnelUrls?: ReadonlyArray<string>,
-    iroh?: RelayIrohRoute,
+    iroh?: IrohRoute,
   ) {
-    const { origin, retain } = yield* leaseRelayOrigin(
-      httpBaseUrl,
-      relayUrl,
-      directTunnelUrls,
-      iroh,
-    );
+    const { origin, retain } = yield* leaseRelayOrigin(httpBaseUrl, iroh);
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({ httpBaseUrl: origin }).pipe(
       Effect.mapError(mapRemoteEnvironmentError),
     );
@@ -59,8 +52,7 @@ const reachDescriptor = Effect.fnUntraced(
 export const reachPairingServer = Effect.fn("clientRuntime.connection.pairing.reachPairingServer")(
   function* (input: {
     readonly httpBaseUrl: string;
-    readonly relayUrl?: string | undefined;
-    /** The link's own word on the new transport. Without it, what is already known about the address stands. */
+    /** The relays the link names. Without them, what is already known about the address stands. */
     readonly irohRelayUrls?: IrohRelayUrls | undefined;
     readonly expectedEnvironmentId: EnvironmentId | undefined;
     readonly fallback: PairingFallback | null;
@@ -92,8 +84,6 @@ export const reachPairingServer = Effect.fn("clientRuntime.connection.pairing.re
       input.httpBaseUrl,
       "linked",
       input.expectedEnvironmentId,
-      input.relayUrl,
-      undefined,
       input.irohRelayUrls === undefined ? undefined : { relayUrls: input.irohRelayUrls },
     );
     if (candidates.size === 0) return yield* linkedAddress;
@@ -105,15 +95,12 @@ export const reachPairingServer = Effect.fn("clientRuntime.connection.pairing.re
     if (Option.isSome(answered)) return answered.value;
     return yield* Effect.raceAll([
       Fiber.join(linked),
-      ...[...candidates.values()].map(({ httpBaseUrl, source, relayUrl, directTunnelUrls, iroh }) =>
+      ...[...candidates.values()].map(({ httpBaseUrl, source, iroh }) =>
         reachDescriptor(
           httpBaseUrl,
           source,
           input.expectedEnvironmentId ?? input.fallback?.environmentId,
-          relayUrl,
-          directTunnelUrls,
-          // A saved route says for certain; a plain address from the link says nothing.
-          source === "saved" ? (iroh ?? null) : undefined,
+          iroh,
         ),
       ),
     ]).pipe(Effect.catch(() => Fiber.join(linked)));

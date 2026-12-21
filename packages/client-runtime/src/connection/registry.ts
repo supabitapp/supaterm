@@ -1119,7 +1119,6 @@ export const make = Effect.gen(function* () {
           activeRoute: input.activeRoute,
           reported: input.reported,
           relayAdvertisement: input.relayAdvertisement,
-          tunnelEndpoints: input.tunnelEndpoints,
           irohEndpoints: input.irohEndpoints,
           allowRelay,
           allowInsecure:

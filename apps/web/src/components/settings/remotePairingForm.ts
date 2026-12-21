@@ -1,3 +1,4 @@
+import type { IrohRelayUrls } from "@supaterm/contracts";
 import {
   buildPairingUrl,
   getPairingTokenFromUrl,
@@ -61,12 +62,13 @@ export function updateRemotePairingCode(
   return { ...form, pairingCode, pairingUrl: "" };
 }
 
-export function resolveRemotePairingForm(form: RemotePairingForm, relayUrl?: string) {
+export function resolveRemotePairingForm(form: RemotePairingForm, irohRelayUrls?: IrohRelayUrls) {
   const host = form.host.trim();
   const pairingCode = form.pairingCode.trim();
   if (!host) throw new Error("Enter a backend host.");
   if (!pairingCode) throw new Error("Enter a pairing code.");
   const pairingUrl =
-    form.pairingUrl || (relayUrl ? buildPairingUrl(host, pairingCode, { relayUrl }) : undefined);
+    form.pairingUrl ||
+    (irohRelayUrls ? buildPairingUrl(host, pairingCode, { irohRelayUrls }) : undefined);
   return { host, pairingCode, ...(pairingUrl ? { pairingUrl } : {}) };
 }

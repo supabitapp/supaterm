@@ -3,12 +3,8 @@ import {
   RELAY_COMPANION_REQUEST_LIMIT,
   canonicalRelayAddress,
 } from "@supaterm/shared/relay/protocol";
-import { RelayCompanionReply, type RelayCompanionRequest } from "@supaterm/contracts";
-import {
-  relayPath,
-  type RelayReport,
-  type TransportChoice,
-} from "@supaterm/shared/relay/loopbackPool";
+import { type IrohRoute, RelayCompanionReply } from "@supaterm/contracts";
+import { relayPath, type RelayReport } from "@supaterm/shared/relay/loopbackPool";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Schema from "effect/Schema";
 
@@ -26,8 +22,6 @@ interface Pending {
   readonly report?: RelayReport | undefined;
   readonly action: "open" | "close";
   readonly address: string;
-  /** A try of the new transport, which leaves the origin in use valid until it answers. */
-  readonly upgrading?: boolean | undefined;
   settle?: ((error: Error | undefined, origin?: string) => void) | undefined;
 }
 
@@ -39,7 +33,7 @@ export function createRelayCompanionControl() {
     string,
     { id: string; origin: string; report: RelayReport | undefined }
   >();
-  const candidates = new Map<string, string>();
+  const routes = new Map<string, string>();
   const pending = new Map<string, Pending>();
   let sequence = 0;
 
@@ -59,7 +53,7 @@ export function createRelayCompanionControl() {
         connected = undefined;
         for (const active of origins.values()) active.report?.(undefined);
         origins.clear();
-        candidates.clear();
+        routes.clear();
         for (const request of pending.values())
           request.settle?.(request.action === "close" ? undefined : error);
         pending.clear();
@@ -94,7 +88,7 @@ export function createRelayCompanionControl() {
           if (reply.error) return request.settle?.(new Error(reply.error));
           if (request.action === "close") {
             origins.delete(request.address);
-            candidates.delete(request.address);
+            routes.delete(request.address);
           } else if (reply.origin)
             origins.set(request.address, {
               id: reply.id,
@@ -114,37 +108,32 @@ export function createRelayCompanionControl() {
     async request(
       action: "open" | "close",
       input: string,
-      relayUrl?: string,
-      directUrls?: ReadonlyArray<string>,
-      // The companion decides whether it can use the new transport, and which
-      // transport a connection that is about to open gets.
-      newTransport: Pick<typeof RelayCompanionRequest.Type, "iroh"> & {
-        readonly choosing?: TransportChoice;
-        readonly report?: RelayReport;
+      options: {
+        readonly iroh?: IrohRoute | undefined;
+        /** A connection is about to open, so a remembered origin is asked for again. */
+        readonly connecting?: boolean | undefined;
+        readonly report?: RelayReport | undefined;
       } = {},
     ) {
       if (disposed) throw new Error("The local relay companion is closed.");
       const address = canonicalRelayAddress(input);
       if (!address) throw new Error("Not a relay address");
-      const queued = [...pending.values()].some(
-        (request) => request.address === address && !request.upgrading,
-      );
-      const { choosing, report, ...route } = newTransport;
-      const upgrading = choosing === "upgrading";
-      const direct = JSON.stringify([directUrls ?? [], route]);
+      const queued = [...pending.values()].some((request) => request.address === address);
+      const { iroh, connecting, report } = options;
+      const route = JSON.stringify(iroh ?? null);
       if (
         action === "open" &&
         !queued &&
-        !choosing &&
+        !connecting &&
         origins.has(address) &&
-        (directUrls === undefined || candidates.get(address) === direct)
+        routes.get(address) === route
       )
         return origins.get(address)?.origin;
       if (action === "close" && !queued && !origins.has(address)) return undefined;
       const limit = RELAY_COMPANION_REQUEST_LIMIT * (action === "close" ? 2 : 1);
       if (pending.size >= limit) throw new Error("Too many companion requests.");
       const id = String(++sequence);
-      const request: Pending = { action, address, upgrading, report };
+      const request: Pending = { action, address, report };
       pending.set(id, request);
       const current = connect();
       return new Promise<string | undefined>((resolve, reject) => {
@@ -163,17 +152,14 @@ export function createRelayCompanionControl() {
         current.then(
           (opened) => {
             if (pending.get(id) !== request) return;
-            if (action === "open" && directUrls !== undefined) candidates.set(address, direct);
+            if (action === "open") routes.set(address, route);
             opened.send(
               JSON.stringify({
                 id,
                 action,
                 address,
-                relayUrl,
-                directUrls,
-                ...route,
+                iroh,
                 ...(report ? { watchVia: true } : {}),
-                ...(choosing ? { [choosing]: true } : {}),
               }),
             );
           },

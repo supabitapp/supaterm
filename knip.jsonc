@@ -63,8 +63,6 @@
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
-        "src/relay/testing/androidInterop.ts",
-        "src/relay/testing/nativeFixture.ts",
       ],
       // The generated operations export every selection's class.
       "ignoreIssues": { "**/*.graphql.ts": ["exports", "types", "namespaceMembers"] },
@@ -127,12 +125,9 @@
         "src/features/devices/device-stream.browser.ts!",
         "src/features/browser/preview-stream.browser.ts!",
         "modules/supaterm-push/index.ts!",
-        "modules/supaterm-relay-tunnel/index.ts!",
-        "modules/supaterm-relay-tunnel/android/jvm/fixtures/vectors.ts",
       ],
       // Fonts are configured as asset paths; Expo autolinks the native packages.
       "ignoreDependencies": [
-        "@supaterm/mobile-relay-tunnel",
         "@expo-google-fonts/dm-sans",
         "@expo-google-fonts/jetbrains-mono",
         "@supaterm/mobile-review-diff-native",

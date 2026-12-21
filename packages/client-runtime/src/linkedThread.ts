@@ -1,5 +1,6 @@
 import type {
   EnvironmentId,
+  IrohRelayUrls,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
@@ -87,7 +88,7 @@ export type LinkedEnvironmentConnection =
       readonly type: "manual";
       readonly label: string;
       readonly host: string | null;
-      readonly relayUrl?: string;
+      readonly irohRelayUrls?: IrohRelayUrls;
     };
 
 /**
@@ -100,21 +101,22 @@ export async function connectLinkedEnvironment(options: {
   /** Asks the linking environment for a pairing; null when it could not answer. */
   readonly requestPairing: () => Promise<PeerLinkClientPairingResult | null>;
   /** Whether an address answers this device as the linked environment. */
-  readonly reaches: (host: string, relayUrl?: string) => Promise<boolean>;
+  readonly reaches: (host: string, irohRelayUrls?: IrohRelayUrls) => Promise<boolean>;
   /** Pairs at `host` with the one-time credential and saves the environment. */
   readonly pair: (input: {
     readonly host: string;
     readonly pairingCode: string;
-    readonly relayUrl?: string;
+    readonly irohRelayUrls?: IrohRelayUrls;
   }) => Promise<boolean>;
 }): Promise<LinkedEnvironmentConnection> {
   const pairing = await options.requestPairing();
   if (pairing === null) return { type: "manual", label: options.label, host: null };
   const { label, urls } = pairing;
-  const relayHint = pairing.relayUrl === undefined ? {} : { relayUrl: pairing.relayUrl };
+  const relayHint =
+    pairing.irohRelayUrls === undefined ? {} : { irohRelayUrls: pairing.irohRelayUrls };
   // Asked together, taken in the linking environment's order of preference.
   const probes = urls.map((url) =>
-    options.reaches(url, pairing.relayUrl).then(
+    options.reaches(url, pairing.irohRelayUrls).then(
       (reached) => (reached ? url : null),
       () => null,
     ),

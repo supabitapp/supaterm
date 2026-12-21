@@ -1,5 +1,4 @@
 import * as RelayAccess from "./relay/RelayAccess.ts";
-import * as DirectTunnel from "./relay/DirectTunnel.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import { OrchestrationDispatchCommandError } from "@supaterm/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
@@ -112,7 +111,6 @@ import {
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
   type ServerIrohEndpoints,
-  type ServerTunnelEndpoints,
   type RelayConnectionInfo,
   relayAdvertisementFrom,
   withEnvironmentUptime,
@@ -406,7 +404,6 @@ export const withLateConfig = <E, R>(
   config: ClientServerConfig,
   liveUpdates: Stream.Stream<ServerConfigStreamEvent, E, R>,
   launcher: EditorDiscovery,
-  tunnelEndpoints: Stream.Stream<Option.Option<ServerTunnelEndpoints>>,
   remoteOpenTargets: Pick<RemoteOpenTargets.RemoteOpenTargets["Service"], "resolveTargets">,
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   environmentLabel: Effect.Effect<string>,
@@ -458,14 +455,10 @@ export const withLateConfig = <E, R>(
     ),
     Stream.map((editorConfig) => ({ type: "editorsResolved" as const, editorConfig })),
   );
-  // No config event carries these, so a change (Encrypted Relay creating the
-  // identity) goes out as a fresh snapshot.
-  const lateTunnelEndpoints = tunnelEndpoints.pipe(
-    Stream.map((endpoints) => ({ type: "tunnelEndpointsResolved" as const, endpoints })),
-  );
   const uptimeChanges = (options?.alwaysOnChanges ?? Stream.empty).pipe(
     Stream.map((alwaysOn) => ({ type: "uptimeResolved" as const, alwaysOn })),
   );
+  // No config event carries these, so a change goes out as a fresh snapshot.
   const lateIrohEndpoints = (options?.irohEndpoints ?? Stream.empty).pipe(
     Stream.map((endpoints) => ({ type: "irohEndpointsResolved" as const, endpoints })),
   );
@@ -497,7 +490,7 @@ export const withLateConfig = <E, R>(
     Stream.merge(
       lateEditorConfig,
       Stream.merge(
-        Stream.merge(lateTunnelEndpoints, lateIrohEndpoints),
+        lateIrohEndpoints,
         Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
       ),
     ),
@@ -522,16 +515,6 @@ export const withLateConfig = <E, R>(
                   : { version: 1, type: "snapshot", config: next },
               ],
             ];
-          }
-          case "tunnelEndpointsResolved": {
-            const { tunnelEndpoints: previous, ...rest } = current;
-            if (Equal.equals(Option.fromUndefinedOr(previous), event.endpoints))
-              return [current, []];
-            const next = Option.match(event.endpoints, {
-              onNone: () => rest,
-              onSome: (tunnelEndpoints) => ({ ...rest, tunnelEndpoints }),
-            });
-            return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "irohEndpointsResolved": {
             const { irohEndpoints: previous, ...rest } = current;
@@ -2219,7 +2202,6 @@ export const layerServerConfigWsRpc = (connection: {
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const relayAccess = yield* RelayAccess.RelayAccess;
-      const directTunnel = yield* DirectTunnel.DirectTunnel;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const hostResources = yield* HostResources.HostResources;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
@@ -2323,10 +2305,6 @@ export const layerServerConfigWsRpc = (connection: {
           issues: keybindingsConfig.issues,
           providers,
           ...discovery,
-          ...Option.match(yield* directTunnel.advertisement, {
-            onNone: () => ({}),
-            onSome: (tunnelEndpoints) => ({ tunnelEndpoints }),
-          }),
           ...Option.match(Option.fromNullishOr(yield* relayAccess.irohEndpoint), {
             onNone: () => ({}),
             onSome: (irohEndpoints) => ({ irohEndpoints }),
@@ -2588,7 +2566,6 @@ export const layerServerConfigWsRpc = (connection: {
                   resolveFileManagerRevealKind: () =>
                     externalLauncher.resolveSettledFileManagerRevealKind(),
                 },
-                directTunnel.advertisements,
                 { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
                 { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),

@@ -151,16 +151,6 @@ const relayTunnelFailures = {
     ),
     hop: "tunnel",
   },
-  "relay-busy": {
-    reason: "remote-unavailable",
-    ...translatableDetail(msg("The relay is busy right now.")),
-    hop: "relay",
-  },
-  "relay-timeout": {
-    reason: "timeout",
-    ...translatableDetail(msg("The relay did not respond in time.")),
-    hop: "relay",
-  },
   "relay-unreachable": {
     reason: "network",
     ...translatableDetail(msg("The relay could not be reached.")),

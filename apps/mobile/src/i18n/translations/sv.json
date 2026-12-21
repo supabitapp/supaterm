@@ -2609,8 +2609,6 @@
   "061db4286660c980": "Den här enheten är offline",
   "f4c52469aee42b9e": [["host"], " kör en äldre Supaterm"],
   "d5202d5078c3018c": [["host"], " är offline"],
-  "46520d65764ec600": "Reläet är upptaget",
-  "0f96a5b11378640f": "Reläet svarade inte i tid",
   "4daad919d0e4dd10": "Den här enheten når inte reläet",
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
@@ -2645,8 +2643,6 @@
     ["host"],
     "."
   ],
-  "9304efddd2dee13f": "Vänta en stund. Supaterm försöker igen av sig själv.",
-  "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
   "3841cf51b62e1583": "Kontrollera den här enhetens internetanslutning eller prova ett annat nätverk.",
   "95bb3e29e45279b6": "Starta om Supaterm på den här enheten.",
   "a06bdd94d9a766d7": [
@@ -2686,8 +2682,6 @@
   "db50d2b507e02eee": "Miljöns slutpunkt hittades inte.",
   "c168c9fffdde7ad8": "Miljön kunde inte auktorisera anslutningen.",
   "f9f0e054f62dd354": "Miljön är offline. Se till att Supaterm körs på den datorn.",
-  "0eba7637e45da928": "Reläet är upptaget just nu.",
-  "97c8cb97e966b882": "Reläet svarade inte i tid.",
   "c8d642996d94228e": "Det gick inte att nå reläet.",
   "306dc7a7b3d1ea18": [["host"], " frös i ", ["seconds"], " s"],
   "3fefb8cc98706b0e": [

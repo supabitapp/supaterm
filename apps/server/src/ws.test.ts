@@ -82,7 +82,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -169,7 +168,7 @@ const relayEnvironment: ServerConfig["environment"] = {
 
 const relayAdvertisement = {
   relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-  relayUrl: "wss://relay.example.test",
+  irohRelayUrls: ["https://relay.example.test/"] as const,
 };
 
 it.effect("sends relay changes without a duplicate initial advertisement", () =>
@@ -177,7 +176,10 @@ it.effect("sends relay changes without a duplicate initial advertisement", () =>
     const config = snapshotConfig({
       environment: { ...relayEnvironment, ...relayAdvertisement },
     });
-    const changed = { ...relayAdvertisement, relayUrl: "wss://next.example.test" };
+    const changed = {
+      ...relayAdvertisement,
+      irohRelayUrls: ["https://next.example.test/"] as const,
+    };
     const events = yield* relayAdvertisementUpdates(
       config,
       Stream.make(relayAdvertisement, changed, changed, null),
@@ -206,7 +208,6 @@ it.effect("sends only changed uptime classifications and carries them into late 
         resolveAvailableEditors: () => Deferred.await(changed).pipe(Effect.as(["file-manager"])),
         resolveFileManagerRevealKind: () => Effect.undefined,
       },
-      Stream.empty,
       { resolveTargets: () => Effect.succeed([]) },
       { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),
@@ -229,17 +230,10 @@ it.effect("sends only changed uptime classifications and carries them into late 
   }),
 );
 
-it.effect("resends the snapshot only when the tunnel or direct-path endpoints change", () =>
+it.effect("resends the snapshot only when the endpoints a client saves change", () =>
   Effect.gen(function* () {
-    const endpoints = {
-      address: relayAdvertisement.relayEndpoint,
-      urls: ["ws://192.168.1.20:3773"],
-    };
     const paths = { address: relayAdvertisement.relayEndpoint, addrs: ["192.168.1.20:7843"] };
-    const late = (
-      tunnel: Parameters<typeof withLateConfig>[3],
-      irohEndpoints: Stream.Stream<typeof paths | null>,
-    ) =>
+    const late = (irohEndpoints: Stream.Stream<typeof paths | null>) =>
       withLateConfig(
         snapshotConfig({}),
         Stream.empty,
@@ -247,7 +241,6 @@ it.effect("resends the snapshot only when the tunnel or direct-path endpoints ch
           resolveAvailableEditors: () => Effect.succeed([]),
           resolveFileManagerRevealKind: () => Effect.undefined,
         },
-        tunnel,
         { resolveTargets: () => Effect.succeed([]) },
         { resolve: () => Effect.succeed([]) },
         Effect.succeed("Test"),
@@ -262,14 +255,7 @@ it.effect("resends the snapshot only when the tunnel or direct-path endpoints ch
         ),
       );
     assert.deepEqual(
-      (yield* late(
-        Stream.make(Option.none(), Option.some(endpoints), Option.some(endpoints), Option.none()),
-        Stream.empty,
-      )).map((config) => (typeof config === "string" ? config : config.tunnelEndpoints)),
-      [endpoints, undefined],
-    );
-    assert.deepEqual(
-      (yield* late(Stream.empty, Stream.make(null, paths, { ...paths }, null))).map((config) =>
+      (yield* late(Stream.make(null, paths, { ...paths }, null))).map((config) =>
         typeof config === "string" ? config : config.irohEndpoints,
       ),
       [paths, undefined],
@@ -291,7 +277,6 @@ it.effect.each([relayAdvertisement, null])(
           resolveAvailableEditors: () => Deferred.await(sent).pipe(Effect.as(["file-manager"])),
           resolveFileManagerRevealKind: () => Effect.undefined,
         },
-        Stream.empty,
         { resolveTargets: () => Effect.succeed([]) },
         { resolve: () => Effect.succeed([]) },
         Effect.succeed("Test"),
@@ -2045,7 +2030,6 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
         resolveAvailableEditors: () => Effect.succeed([]),
         resolveFileManagerRevealKind: () => Effect.undefined,
       },
-      Stream.empty,
       { resolveTargets: () => Effect.succeed([]) },
       { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),

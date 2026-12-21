@@ -258,6 +258,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         readonly relayUrls: ReadonlyArray<string>;
         readonly directAddrs?: ReadonlyArray<string>;
         readonly byId?: boolean;
+        readonly homeRelayUrl?: string;
         readonly port?: number;
       },
       onVia: (via?: IrohVia, peerIp?: string) => void = () => {},
@@ -270,6 +271,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         relayUrls: target.relayUrls,
         ...(target.directAddrs?.length ? { directAddrs: target.directAddrs } : {}),
         ...(target.byId ? { byId: true } : {}),
+        ...(target.homeRelayUrl === undefined ? {} : { homeRelayUrl: target.homeRelayUrl }),
         ...(target.port === undefined ? {} : { port: target.port }),
       });
     },

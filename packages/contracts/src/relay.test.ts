@@ -1,13 +1,13 @@
 import { expect, it } from "vite-plus/test";
 import {
   DEFAULT_IROH_RELAY_URLS,
-  DEFAULT_PUBLIC_RELAY_URL,
   effectiveIrohRelayUrls,
   MAX_IROH_RELAY_URLS,
   normalizeIrohRelayUrl,
   normalizeIrohRelayUrls,
   relayAdvertisementFrom,
   publishesIrohHomeRelay,
+  RETIRED_RELAY_URL,
   withRelayAdvertisement,
 } from "./relay.ts";
 
@@ -40,36 +40,14 @@ it.each([
 });
 
 it.each([
-  {
-    name: "a host on the default legacy relay uses the default new relays",
-    settings: { publicRelayUrl: DEFAULT_PUBLIC_RELAY_URL },
-    expected: DEFAULT_IROH_RELAY_URLS,
-  },
-  {
-    name: "a host that names its own legacy relay is not moved",
-    settings: { publicRelayUrl: "wss://relay.example" },
-    expected: null,
-  },
-  {
-    name: "a host that names its own new relays uses them, whatever its legacy relay",
-    settings: {
-      publicRelayUrl: "wss://relay.example",
-      irohRelayUrls: ["https://iroh.example", "https://other.example"],
-    },
-    expected: ["https://iroh.example/", "https://other.example/"],
-  },
-  {
-    name: "an empty list of new relays means the host has not named any",
-    settings: { publicRelayUrl: "wss://relay.example", irohRelayUrls: [] },
-    expected: null,
-  },
-  {
-    name: "a new relay URL that does not parse turns the transport off",
-    settings: { publicRelayUrl: DEFAULT_PUBLIC_RELAY_URL, irohRelayUrls: ["nope"] },
-    expected: null,
-  },
-])("$name", ({ settings, expected }) => {
-  expect(effectiveIrohRelayUrls(settings)).toEqual(expected);
+  [[], DEFAULT_IROH_RELAY_URLS],
+  [
+    ["https://iroh.example", "https://other.example"],
+    ["https://iroh.example/", "https://other.example/"],
+  ],
+  [["nope"], null],
+])("a host whose settings name the relays %j uses %j", (irohRelayUrls, expected) => {
+  expect(effectiveIrohRelayUrls({ irohRelayUrls })).toEqual(expected);
 });
 
 it.each([
@@ -79,11 +57,10 @@ it.each([
   expect(publishesIrohHomeRelay(relayUrls)).toBe(expected);
 });
 
-it("carries the new relay in an advertisement only while the host answers on it", () => {
-  const legacy = { relayEndpoint: "https://a.b.relay.supaterm.alt/", relayUrl: "wss://r" };
-  expect(relayAdvertisementFrom(legacy)).toEqual(legacy);
-  const both = { ...legacy, irohRelayUrls: DEFAULT_IROH_RELAY_URLS };
-  expect(relayAdvertisementFrom(both)).toEqual(both);
-  expect(withRelayAdvertisement({ id: "env", ...both }, legacy)).toEqual({ id: "env", ...legacy });
-  expect(withRelayAdvertisement({ id: "env", ...both }, null)).toEqual({ id: "env" });
+it("replaces the whole relay advertisement, or drops it", () => {
+  const before = { relayEndpoint: "https://a.b.relay.supaterm.alt/", relayUrl: RETIRED_RELAY_URL };
+  const after = { ...before, irohRelayUrls: DEFAULT_IROH_RELAY_URLS };
+  expect(relayAdvertisementFrom(after)).toEqual(after);
+  expect(withRelayAdvertisement({ id: "env", ...after }, before)).toEqual({ id: "env", ...before });
+  expect(withRelayAdvertisement({ id: "env", ...after }, null)).toEqual({ id: "env" });
 });

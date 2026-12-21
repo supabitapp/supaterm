@@ -107,16 +107,16 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (bina
 
 - Omitting `remote` revokes paired devices, refuses relay pairing, turns off the Encrypted Relay, and keeps the server on this machine. The desktop app turns off **Network access** and **Tailscale HTTPS** and brings back each user's choice once the policy allows it. At startup the server turns off Tailscale Serve routes that forward to it, and it refuses to start on a network address, with `--tailscale-serve`, or while such a route remains.
 - Set `"relay": false` to disable the Encrypted Relay while allowing network and Tailscale access.
-- To keep everyone on your own relay, lock `publicRelayUrl` (and `publicRelayEnabled`) in `settings`:
+- To keep everyone on your own relay, run an iroh relay and lock `irohRelayUrls` (and `publicRelayEnabled`) in `settings`:
 
 ```json
 "settings": {
-  "publicRelayUrl": { "value": "wss://relay.example.com", "locked": true },
+  "irohRelayUrls": { "value": ["https://relay.example.com/"], "locked": true },
   "publicRelayEnabled": { "value": true, "locked": true }
 }
 ```
 
-A server with its own `publicRelayUrl` stays on that relay service alone and is never moved to Supaterm's relay. To move it to the newer iroh relay transport, run your own iroh relay and lock `irohRelayUrls` to a list of `https://` relay addresses the same way.
+The older `ws://` and `wss://` relays are gone. A policy that locks `publicRelayUrl` to its own relay and sets no `irohRelayUrls` still loads, but the Encrypted Relay stays off, so its machines never move to Supaterm's relays.
 
 Built-in Tailscale is gone. A policy that still manages `tailnet.*` settings loads, those entries are skipped, and the rest of the policy applies.
 

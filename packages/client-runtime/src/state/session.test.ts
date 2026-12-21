@@ -191,9 +191,9 @@ describe("route latency state", () => {
       const reports: Array<RelayReport> = [];
       const relay = layerRelayGateway({
         fetch,
-        open: async (_address, _relayUrl, _directUrls, report) => {
+        open: async (_address, report) => {
           reports.push(report);
-          if (reports.length < 5) report({ via: "iroh-relay" });
+          if (reports.length < 5) report({ via: "relay" });
           return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
         },
       });
@@ -218,10 +218,10 @@ describe("route latency state", () => {
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       const baseline = requests.length;
       expect(baseline).toBeGreaterThan(0);
-      reports[0]!({ via: "iroh-direct", peerIp: "192.168.1.8" });
+      reports[0]!({ via: "direct", peerIp: "192.168.1.8" });
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       expect(requests).toHaveLength(baseline * 2);
-      reports[0]!({ via: "iroh-direct", peerIp: "100.88.14.7" });
+      reports[0]!({ via: "direct", peerIp: "100.88.14.7" });
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       expect(requests).toHaveLength(baseline * 3);
       yield* Effect.promise(() => gateway.release(address));
@@ -517,7 +517,7 @@ describe("relay transport", () => {
         yield* Layer.build(
           layerRelayGateway({
             fetch,
-            open: async (_address, _relayUrl, _directUrls, report) => {
+            open: async (_address, report) => {
               reports.push(report);
               return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
             },

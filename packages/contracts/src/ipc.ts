@@ -985,8 +985,7 @@ export interface DesktopRelayViaChange {
   readonly endpointKey?: string;
   readonly peerIp?: string;
   readonly address: string;
-  /** The `iroh-` paths are the new transport's; the bare ones are the legacy relay's. */
-  readonly via: "relay" | "direct" | "iroh-relay" | "iroh-direct" | null;
+  readonly via: "relay" | "direct" | null;
 }
 
 /**
@@ -1004,16 +1003,6 @@ export const DesktopPairingWordsResult = Schema.Union([
   Schema.TaggedStruct("Failed", { reason: DesktopPairingWordsFailure }),
 ]);
 export type DesktopPairingWordsResult = typeof DesktopPairingWordsResult.Type;
-
-/** What a relay doorway may use beyond the legacy relay. */
-export interface DesktopRelayStartOptions {
-  /** How the host is reached on the new transport. Only set for a host known to speak it. */
-  readonly iroh?: IrohRoute;
-  /** A new connection is about to open, so the doorway chooses its transport again. */
-  readonly connecting?: boolean;
-  /** The host just said it answers on the new transport, so a doorway on the legacy one tries it again. */
-  readonly upgrading?: boolean;
-}
 
 const agentCount = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2_147_483_647 }));
 const activityLabel = Schema.String.check(Schema.isMaxLength(128));
@@ -1077,12 +1066,7 @@ export interface DesktopBridge {
   setClientSettings: (settings: ClientSettings) => Promise<void>;
   getConnectionCatalog: () => Promise<string | null>;
   setConnectionCatalog: (catalog: string, sshTunnelClaim?: string) => Promise<boolean>;
-  startRelay: (
-    address: string,
-    relayUrl: string,
-    directUrls?: ReadonlyArray<string>,
-    options?: DesktopRelayStartOptions,
-  ) => Promise<string>;
+  startRelay: (address: string, iroh?: IrohRoute) => Promise<string>;
   onRelayViaChanged: (listener: (change: DesktopRelayViaChange) => void) => () => void;
   stopRelay: (address: string) => Promise<void>;
   /** Finds the host showing these pairing words and returns the pairing link they unlock. */

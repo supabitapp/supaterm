@@ -110,7 +110,7 @@ describe("remote environment authorization", () => {
         new Response(null, { status, headers: { "X-Supaterm-Relay-Error": code } });
       const fetch = recordedFetch(
         relayAnswer("host-offline", 503),
-        relayAnswer("relay-timeout", 504),
+        relayAnswer("relay-unreachable", 502),
         relayAnswer("unknown", 503),
       );
       const fetchDescriptor = fetchRemoteEnvironmentDescriptor({
@@ -128,8 +128,8 @@ describe("remote environment authorization", () => {
       });
       expect(yield* fetchDescriptor).toMatchObject({
         _tag: "ConnectionTransientError",
-        reason: "timeout",
-        detail: "The relay did not respond in time.",
+        reason: "network",
+        detail: "The relay could not be reached.",
       });
       expect(yield* fetchDescriptor).toMatchObject({
         _tag: "ConnectionTransientError",

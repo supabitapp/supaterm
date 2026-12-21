@@ -179,8 +179,6 @@ import { trackUptime } from "./environment/alwaysOn.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as RelayAccess from "./relay/RelayAccess.ts";
-import * as DirectTunnel from "./relay/DirectTunnel.ts";
-import * as DirectTunnelHttp from "./relay/DirectTunnelHttp.ts";
 import * as PairingWords from "./relay/PairingWords.ts";
 import * as RelayHttp from "./relay/RelayHttp.ts";
 import * as IrohHelper from "./iroh/IrohHelper.ts";
@@ -401,7 +399,6 @@ const layerHttpServer = Layer.unwrap(
         )
       : layerListen;
     return layerServe.pipe(
-      Layer.provideMerge(RelayIngress.layerFromServer(server)),
       Layer.provideMerge(IrohIngress.layerFromServer(server)),
       Layer.merge(layerSpawner),
       Layer.merge(layerFileSystem),
@@ -584,9 +581,7 @@ const layerProjectFaviconResolver = ProjectFaviconResolver.layer.pipe(
   Layer.provide(SupatermProjectFileLoader.layer),
 );
 
-// One identity instance, so a direct tunnel advertisement sees the identity that
-// Encrypted Relay creates when it is first turned on.
-const layerRelayAccess = Layer.merge(RelayAccess.layer, DirectTunnel.layer).pipe(
+const layerRelayAccess = RelayAccess.layer.pipe(
   Layer.provideMerge(IrohHost.layer),
   Layer.provideMerge(RelayIdentity.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provide(layerServerSettings),
@@ -641,7 +636,7 @@ const layerTaskFolders = TaskFolders.layer.pipe(
   Layer.provide(layerGitWorkflow),
 );
 
-const layerRelayCompanion = RelayCompanion.layer();
+const layerRelayCompanion = RelayCompanion.layer;
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(layerRelayCompanion),
   Layer.provide(ManagedPolicy.layer),
@@ -941,7 +936,6 @@ const layerMakeRoutes = Layer.mergeAll(
     LinkThreadHttp.layer,
     speechStreamRouteLayer,
     DeviceHubProxy.layer,
-    DirectTunnelHttp.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,

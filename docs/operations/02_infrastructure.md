@@ -1,6 +1,6 @@
 # Infrastructure
 
-The Pulumi stack in `apps/infra` manages one iroh relay per region in [relays.json](../../apps/infra/relays.json). Each relay has a Lightsail instance, a static IPv4 address, a firewall and DNS-only Cloudflare A and AAAA records. The legacy relay at `relay.supaterm.com` deploys separately.
+The Pulumi stack in `apps/infra` manages one iroh relay per region in [relays.json](../../apps/infra/relays.json). Each relay has a Lightsail instance, a static IPv4 address, a firewall and DNS-only Cloudflare A and AAAA records.
 
 ## How it runs
 
@@ -39,6 +39,6 @@ To retire a region, remove its URL from the client defaults and allow time for o
 - The instance is a 512 MB nano. dnf runs out of memory without the 1 GB swap file that `apply.sh` creates.
 - nftables caps open connections per IPv4 address and per IPv6 /64 on ports 80 and 443. The cap needs connection tracking, so only TCP 80 and 443 are tracked. A full tracking table slows new relay connections and leaves SSH and UDP untouched.
 - dnf tracks the latest Amazon Linux 2023 release (`/etc/dnf/vars/releasever`), so dnf-automatic sees new security fixes. It applies them daily and never reboots. Reboot by hand when a kernel update needs it.
-- Supaterm and Deside each use a separate [public token](../internals/06_encrypted-relay.md#relay-hosts-answer-on-two-transports). The relay accepts any token in `access.shared_token` in [config.toml](../../apps/infra/box/files/etc/iroh-relay/config.toml). To rotate Supaterm's token, add the new value and deploy before changing [`RELAY_TOKEN`](../../native/iroh/src/node.rs) in the clients. Remove only Supaterm's old value once builds using it are out of service.
+- Supaterm and Deside each use a separate [public token](../internals/06_encrypted-relay.md#hosts-and-their-relays). The relay accepts any token in `access.shared_token` in [config.toml](../../apps/infra/box/files/etc/iroh-relay/config.toml). To rotate Supaterm's token, add the new value and deploy before changing [`RELAY_TOKEN`](../../native/iroh/src/node.rs) in the clients. Remove only Supaterm's old value once builds using it are out of service.
 - `relay-stats` is an account with no privileges. Each key in its [authorized_keys](../../apps/infra/box/files/var/lib/relay-stats/.ssh/authorized_keys) can only run [the stats script](../../apps/infra/box/files/usr/local/libexec/relay-stats), so `ssh relay-stats@iroh.supaterm.com` prints that relay's metrics and box stats. Keep the `restrict,command=` prefix on every line. Without `command=` a key gets a shell, and without `restrict` it can forward ports.
 - The relay keeps its Let's Encrypt certificate under `/var/lib/private/iroh-relay/certs`. Replacing the instance issues a new one, and Let's Encrypt allows five duplicates a week.

@@ -243,7 +243,7 @@ export const makeMcpTestBaseLayer = (options?: {
   );
   const layerPeerLinks = PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),
-    Layer.provide(RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer))),
+    Layer.provide(RelayCompanion.layer.pipe(Layer.provide(IrohHelper.layer))),
     Layer.provide(FetchHttpClient.layer),
   );
   const layerBase = layerMcpToolkitSupport.pipe(

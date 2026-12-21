@@ -129,14 +129,14 @@ it.effect("links, calls and forgets a peer through its relay tunnel", () => {
       const pairing = yield* b.auth.issuePairingCredential();
       const linked = yield* a.links.link({
         url: relay.address,
-        relayUrl: relay.url,
+        irohRelayUrls: relay.irohRelayUrls,
         pairingCode: pairing.credential,
         access: "auto",
         expectedEnvironmentId: box.environmentId,
       });
       // The stored route is the relay address, never the tunnel's loopback port.
       expect(linked.urls).toEqual([new URL(relay.address).origin]);
-      expect(linked.relayUrl).toBe(relay.url);
+      expect(linked.irohRelayUrls).toEqual(relay.irohRelayUrls);
 
       const answered = yield* probe(a);
       expect(answered).toEqual({ caller: "Supaterm · Laptop", modes: "auto" });
@@ -185,7 +185,7 @@ it.effect("links through the relay are refused where the policy turns it off", (
       const refused = yield* links
         .link({
           url: b.relay.address,
-          relayUrl: b.relay.url,
+          irohRelayUrls: b.relay.irohRelayUrls,
           pairingCode: pairing.credential,
           access: "auto",
         })
@@ -224,7 +224,7 @@ it.effect("a link made again by another address closes the relay tunnel it no lo
       const { relay } = b;
       yield* a.links.link({
         url: relay.address,
-        relayUrl: relay.url,
+        irohRelayUrls: relay.irohRelayUrls,
         pairingCode: (yield* b.auth.issuePairingCredential()).credential,
         access: "auto",
         expectedEnvironmentId: box.environmentId,
@@ -521,10 +521,10 @@ const underName = (peer: ServedPeer, host: string) => peer.url.replace("127.0.0.
 const linkAlso = (a: Effect.Success<ReturnType<typeof makeA>>, url: string, label: string) => a.sql`
   INSERT INTO peer_environment_links (
     environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
-    last_reached_at, last_error, relay_url
+    last_reached_at, last_error, iroh_relay_urls_json
   )
   SELECT ${`environment-${label}`}, secret_name, ${label}, ${JSON.stringify([url])}, access,
-    linked_at, expires_at, last_reached_at, last_error, relay_url
+    linked_at, expires_at, last_reached_at, last_error, iroh_relay_urls_json
   FROM peer_environment_links WHERE environment_id = ${box.environmentId}
 `;
 

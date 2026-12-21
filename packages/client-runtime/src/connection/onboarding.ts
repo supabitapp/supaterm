@@ -1,4 +1,8 @@
-import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@supaterm/contracts";
+import type {
+  DesktopSshEnvironmentTarget,
+  EnvironmentId,
+  IrohRelayUrls,
+} from "@supaterm/contracts";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -63,7 +67,7 @@ export interface PairingConnectionInput {
 export interface EnvironmentReachabilityInput {
   readonly host: string;
   readonly environmentId: EnvironmentId;
-  readonly relayUrl?: string;
+  readonly irohRelayUrls?: IrohRelayUrls;
 }
 
 export interface SshConnectionInput {
@@ -157,7 +161,6 @@ export const preparePairingRegistration = Effect.fn(
     const expected = input.expectedEnvironmentId ?? target.environmentId;
     const reached = yield* reachPairingServer({
       httpBaseUrl: target.httpBaseUrl,
-      relayUrl: target.relayUrl,
       irohRelayUrls: target.irohRelayUrls,
       expectedEnvironmentId: expected,
       fallback: pairingFallbackRoutes(entries, target.httpBaseUrl, expected),
@@ -172,7 +175,9 @@ export const preparePairingRegistration = Effect.fn(
       registrationHttpBaseUrl,
     );
     // The host just answered, so its descriptor outranks the hint the link was made with.
-    const irohRelayUrls = advertisedIrohRelayUrls(registrationHttpBaseUrl, descriptor);
+    const irohRelayUrls =
+      advertisedIrohRelayUrls(registrationHttpBaseUrl, descriptor) ??
+      (registrationHttpBaseUrl === target.httpBaseUrl ? target.irohRelayUrls : undefined);
     const route = {
       target: new BearerConnectionTarget({
         environmentId: descriptor.environmentId,
@@ -185,9 +190,6 @@ export const preparePairingRegistration = Effect.fn(
         label: descriptor.label,
         httpBaseUrl: registrationHttpBaseUrl,
         wsBaseUrl: deriveWsBaseUrl(registrationHttpBaseUrl),
-        ...(target.relayUrl !== undefined && registrationHttpBaseUrl === target.httpBaseUrl
-          ? { relayUrl: target.relayUrl }
-          : {}),
         ...(irohRelayUrls === undefined ? {} : { iroh: { relayUrls: irohRelayUrls } }),
       }),
     };
@@ -296,7 +298,10 @@ const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reache
           ...translatableDetail(msg("The environment URL is invalid.")),
         }),
     });
-    const { origin } = yield* leaseRelayOrigin(httpBaseUrl, input.relayUrl);
+    const { origin } = yield* leaseRelayOrigin(
+      httpBaseUrl,
+      input.irohRelayUrls && { relayUrls: input.irohRelayUrls },
+    );
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({ httpBaseUrl: origin });
     return descriptor.environmentId === input.environmentId;
   },
@@ -385,7 +390,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     });
   }
   const connectionId = entry.target.connectionId;
-  const { relayUrl, directTunnelUrls, iroh } = entry.profile.value;
+  const { iroh } = entry.profile.value;
   const sameAddress = httpBaseUrl === entry.profile.value.httpBaseUrl;
   return new BearerConnectionRegistration({
     target: new BearerConnectionTarget({
@@ -399,8 +404,6 @@ export const prepareBearerConnectionUpdate = Effect.fn(
       label,
       httpBaseUrl,
       wsBaseUrl: deriveWsBaseUrl(httpBaseUrl),
-      ...(relayUrl !== undefined && sameAddress ? { relayUrl } : {}),
-      ...(directTunnelUrls !== undefined && sameAddress ? { directTunnelUrls } : {}),
       ...(iroh !== undefined && sameAddress ? { iroh } : {}),
     }),
     credential: credential.value,

@@ -297,7 +297,6 @@
   "src/pullRequest/linkedThreads.test.ts": 0.6,
   "src/push/MobilePush.test.ts": 1.7,
   "src/push/liveUpdates.test.ts": 0.5,
-  "src/relay/DirectTunnel.test.ts": 1.3,
   "src/relay/PairingWords.test.ts": 0.6,
   "src/relay/RelayAccess.test.ts": 0.7,
   "src/relay/RelayCompanionHttp.test.ts": 0.5,

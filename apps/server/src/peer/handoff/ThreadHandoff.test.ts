@@ -576,7 +576,7 @@ it.live.each([
           const pairing = yield* b.auth.issuePairingCredential();
           const link = yield* a.links.link({
             url: b.relay.address,
-            relayUrl: b.relay.url,
+            irohRelayUrls: b.relay.irohRelayUrls,
             pairingCode: pairing.credential,
             access: "full-access",
             expectedEnvironmentId: box.environmentId,

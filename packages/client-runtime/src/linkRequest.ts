@@ -2,17 +2,19 @@ import {
   type AuthMcpClientAccess,
   type EnvironmentId,
   type EnvironmentMachineKind,
-  normalizeRelayServerUrl,
+  type IrohRelayUrls,
   type OrchestrationV2TurnItem,
   type PeerLinkCreateInput,
   type PeerLinkRequestAnswerInput,
   type PeerLinkName,
   type PeerLinkStatus,
   type PeerLinkSummary,
+  publishesIrohHomeRelay,
   resolveEnvironmentMachineKind,
   type ServerConfig,
 } from "@supaterm/contracts";
 import { isLocalLoopbackHost, isTailnetHost } from "@supaterm/shared/hostClassification";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 
 import {
@@ -127,8 +129,8 @@ export interface LinkableMachine {
    * over SSH, loopback or plain http off the tailnet.
    */
   readonly urls: ReadonlyArray<string>;
-  /** The relay server its relay address goes through, when the client saved one. */
-  readonly relayUrl?: string;
+  /** The relays its relay address goes through, when they are not Supaterm's. */
+  readonly irohRelayUrls?: IrohRelayUrls;
 }
 
 /**
@@ -173,18 +175,21 @@ export function linkableMachine(
   );
   const routes = connectionRoutes(environment.entry);
   const isRelay = (route: (typeof routes)[number]) => connectionRouteKind(route) === "relay";
-  // The relay server a route was saved with; undefined is the default one.
-  const relayServerOf = (route: (typeof routes)[number]) => {
+  const ownRelaysOf = (route: (typeof routes)[number]) => {
     const profile = Option.getOrNull(route.profile);
-    return profile?._tag === "BearerConnectionProfile" && profile.relayUrl !== undefined
-      ? (normalizeRelayServerUrl(profile.relayUrl) ?? undefined)
-      : undefined;
+    const irohRelayUrls =
+      profile?._tag === "BearerConnectionProfile" ? profile.iroh?.relayUrls : undefined;
+    return irohRelayUrls === undefined || publishesIrohHomeRelay(irohRelayUrls)
+      ? undefined
+      : irohRelayUrls;
   };
   const firstRelay = routes.find(isRelay);
-  const relayUrl = firstRelay === undefined ? undefined : relayServerOf(firstRelay);
-  // A link holds one relay server, so a relay route saved with another is left out.
+  const irohRelayUrls = firstRelay === undefined ? undefined : ownRelaysOf(firstRelay);
+  // A link holds one list of relays, so a relay route saved with another is left out.
   const saved = routes.flatMap((route) =>
-    isRelay(route) && relayServerOf(route) !== relayUrl ? [] : (routeHttpBaseUrl(route) ?? []),
+    isRelay(route) && !Equal.equals(ownRelaysOf(route), irohRelayUrls)
+      ? []
+      : (routeHttpBaseUrl(route) ?? []),
   );
   return {
     environmentId: environment.environmentId,
@@ -194,7 +199,7 @@ export function linkableMachine(
     linked,
     saved: { enabled: environment.entry.enabled, connection: environment.connection },
     urls: [...new Set([...reported, ...saved])].filter(isLinkableUrl),
-    ...(relayUrl === undefined ? {} : { relayUrl }),
+    ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
   };
 }
 
@@ -204,7 +209,7 @@ export function linkableMachine(
  * keeps those that answer as it.
  */
 export function machineLinkInput(
-  machine: Pick<LinkableMachine, "environmentId" | "label" | "urls" | "relayUrl">,
+  machine: Pick<LinkableMachine, "environmentId" | "label" | "urls" | "irohRelayUrls">,
   pairingCode: string,
   access: AuthMcpClientAccess,
 ): PeerLinkCreateInput | null {
@@ -213,7 +218,7 @@ export function machineLinkInput(
   return {
     url,
     ...(alternateUrls.length > 0 ? { alternateUrls } : {}),
-    ...(machine.relayUrl === undefined ? {} : { relayUrl: machine.relayUrl }),
+    ...(machine.irohRelayUrls === undefined ? {} : { irohRelayUrls: machine.irohRelayUrls }),
     expectedEnvironmentId: machine.environmentId,
     expectedLabel: machine.label,
     pairingCode,
@@ -287,7 +292,7 @@ export type LinkRequestTarget =
       readonly environmentId: EnvironmentId;
       readonly label: string;
       readonly urls: ReadonlyArray<string>;
-      readonly relayUrl?: string;
+      readonly irohRelayUrls?: IrohRelayUrls;
       readonly linked: boolean;
     }
   | { readonly kind: "address" };
@@ -323,7 +328,7 @@ export function linkRequestTarget(
     environmentId: machine?.environmentId ?? (chosen as EnvironmentId),
     label: machine?.label ?? linkRequestTargetName(item, resolve),
     urls: machine?.urls ?? [],
-    ...(machine?.relayUrl === undefined ? {} : { relayUrl: machine.relayUrl }),
+    ...(machine?.irohRelayUrls === undefined ? {} : { irohRelayUrls: machine.irohRelayUrls }),
     linked: machine?.linked ?? false,
   };
 }
@@ -555,7 +560,7 @@ export function linkRequestAnswerInput(
         readonly type: "link";
         /** The machine picked, or an address typed in its place. */
         readonly target:
-          | Pick<LinkableMachine, "environmentId" | "label" | "urls" | "relayUrl">
+          | Pick<LinkableMachine, "environmentId" | "label" | "urls" | "irohRelayUrls">
           | { readonly url: string };
         readonly access: AuthMcpClientAccess;
         readonly pairingCode: string;
@@ -582,7 +587,7 @@ export function linkRequestAnswerInput(
       environmentId: target.environmentId,
       label: target.label,
       urls: [first, ...rest],
-      ...(target.relayUrl === undefined ? {} : { relayUrl: target.relayUrl }),
+      ...(target.irohRelayUrls === undefined ? {} : { irohRelayUrls: target.irohRelayUrls }),
       access: answer.access,
       pairingCode,
     },

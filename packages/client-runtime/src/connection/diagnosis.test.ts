@@ -55,13 +55,9 @@ it("locates an offline host beyond the reachable relay", () => {
   expect(diagnosis?.steps.join(" ")).toContain("Mac mini is awake");
 });
 
-it.each([
-  ["relay-busy", "The relay is busy"],
-  ["relay-timeout", "The relay did not answer in time"],
-  ["relay-unreachable", "This device can't reach the relay"],
-] as const)("reports %s at the relay", (failure, headline) => {
-  const diagnosis = diagnose(backoff(relayFailure(failure)), "direct");
-  expect(diagnosis?.headline).toBe(headline);
+it("reports an unreachable relay at the relay", () => {
+  const diagnosis = diagnose(backoff(relayFailure("relay-unreachable")), "direct");
+  expect(diagnosis?.headline).toBe("This device can't reach the relay");
   expect(diagnosis?.hops[1]).toMatchObject({ hop: "relay", result: "failed" });
   expect(diagnosis?.hops[2]?.result).toBe("unchecked");
 });

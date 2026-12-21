@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { IrohRelayUrls, EnvironmentId } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
 
 /**
@@ -9,5 +9,5 @@ export const linkedEnvironmentPrefillAtom = Atom.make<{
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly host: string | null;
-  readonly relayUrl?: string;
+  readonly irohRelayUrls?: IrohRelayUrls;
 } | null>(null).pipe(Atom.withLabel("linked-environment-prefill"));

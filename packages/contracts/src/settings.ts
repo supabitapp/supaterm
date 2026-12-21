@@ -63,12 +63,7 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
-import {
-  DEFAULT_PUBLIC_RELAY_URL,
-  IrohRelayUrl,
-  MAX_IROH_RELAY_URLS,
-  RelayServerUrl,
-} from "./relay.ts";
+import { IrohRelayUrl, MAX_IROH_RELAY_URLS } from "./relay.ts";
 import {
   CloudSpeechModelId,
   SpeechAcceleration,
@@ -1390,10 +1385,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("onReturn" as const)),
   ),
   publicRelayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  publicRelayUrl: Schema.String.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PUBLIC_RELAY_URL)),
-  ),
-  /** The relays for the new transport. None means the default ones, unless the legacy relay is custom. */
+  /** The relays the Encrypted Relay uses. None means Supaterm's. */
   irohRelayUrls: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   favorites: ModelFavorites.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   providerModelPreferences: ProviderModelPreferences.pipe(
@@ -1993,7 +1985,6 @@ const ModelSelectionPatch = Schema.Struct({
 export const ServerSettingsPatch = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   publicRelayEnabled: Schema.optionalKey(Schema.Boolean),
-  publicRelayUrl: Schema.optionalKey(RelayServerUrl),
   irohRelayUrls: Schema.optionalKey(
     Schema.Array(IrohRelayUrl).check(Schema.isMaxLength(MAX_IROH_RELAY_URLS)),
   ),

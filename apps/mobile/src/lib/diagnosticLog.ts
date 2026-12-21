@@ -142,7 +142,7 @@ const DiagnosticFields = Schema.Struct({
   reason: Schema.optional(Schema.Union([ConnectionBlockedReason, ConnectionTransientReason])),
   cause: Schema.optional(ConnectionFailureCause),
   hop: Schema.optional(ConnectionHop),
-  route: Schema.optional(Schema.Literals(["relay", "direct", "iroh-relay", "iroh-direct"])),
+  route: Schema.optional(Schema.Literals(["relay", "direct"])),
   method: Schema.optional(DiagnosticMethod),
   threshold: Schema.optional(DiagnosticLevel),
 });

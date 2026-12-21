@@ -149,15 +149,13 @@ describe("connection presentation", () => {
         entry: { ...relay, enabled: true },
         connectedTarget: relayTarget,
         connectionState: "connected",
-        relayPath: () => ({ via: "iroh-direct", peerIp }),
+        relayPath: () => ({ via: "direct", peerIp }),
         tailscaleIps: ["100.88.14.7"],
       }),
     ).toBe(expected);
   });
 
   it.each([
-    ["iroh-direct", "Direct"],
-    ["iroh-relay", "Relayed"],
     ["direct", "Direct"],
     ["relay", "Relayed"],
   ] as const)("shows %s only while the relay route is in use", (via, path) => {

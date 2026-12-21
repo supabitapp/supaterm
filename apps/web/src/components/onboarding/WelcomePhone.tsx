@@ -20,7 +20,6 @@ import { PairingLinkCreatedDialog } from "../settings/PairingLinkCreatedDialog";
 import { isPublicRelayActive, usePublicRelayStatus } from "../settings/PublicRelaySettings";
 import {
   invitationDetails,
-  pairingMode,
   resolvePairingShareValue,
   type DeviceInvitation,
 } from "../settings/pairingUrls";
@@ -118,7 +117,7 @@ function PhonePairing({
 }) {
   const enabled = isPublicRelayActive(config.settings, config.managedPolicy);
   const status = usePublicRelayStatus(enabled ? environmentId : null);
-  const mode = pairingMode(enabled, status);
+  const mode = enabled ? "words" : "direct";
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [invitation, setInvitation] = useState<DeviceInvitation | null>(null);
   const access = useEnvironmentQuery(
@@ -156,7 +155,6 @@ function PhonePairing({
           {...invitationDetails(invitation, access, ({ credential, relay }) =>
             resolvePairingShareValue(credential, relay?.relayEndpoint, {
               environmentId,
-              relayUrl: relay?.relayUrl,
               irohRelayUrls: relay?.irohRelayUrls,
               routes: config.directEndpoints?.map((endpoint) => endpoint.httpBaseUrl),
             }),

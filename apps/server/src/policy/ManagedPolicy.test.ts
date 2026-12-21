@@ -71,6 +71,29 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
     }),
   );
 
+  it.effect("turns the relay off when a policy names only a relay that is gone", () =>
+    Effect.gen(function* () {
+      const own = { value: "wss://relay.example.com", locked: true };
+      for (const [settings, limits] of [
+        [{ publicRelayUrl: own }, { relay: false }],
+        [
+          {
+            publicRelayUrl: own,
+            irohRelayUrls: { value: ["https://relay.example.com/"], locked: true },
+          },
+          undefined,
+        ],
+        [{ publicRelayUrl: { value: "wss://relay.supaterm.com", locked: true } }, undefined],
+      ] as const) {
+        const policy = yield* loadFrom(
+          JSON.stringify({ schemaVersion: 1, organization: "Example Corp", settings }),
+        );
+        assert.deepEqual(policy.document?.limits, limits);
+        assert.notInclude(policy.summary?.lockedSettings ?? [], "publicRelayUrl");
+      }
+    }),
+  );
+
   it.effect("keeps sibling locks when a policy includes the retired idle timeout", () =>
     Effect.gen(function* () {
       const overrides = { idleClientTtl: 120_000, pauseWhenOnBattery: true };

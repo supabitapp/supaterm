@@ -14,34 +14,25 @@ import {
   togglePairingScopeSelection,
   resolvePairingLinkRoutes,
   resolveTailscaleHttpsRow,
-  createRelayPairingEndpoint,
 } from "./ConnectionsSettings.logic";
 
 it("shares the confirmed relay route before its status subscription arrives", () => {
   const relay = {
     relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-    relayUrl: "wss://custom-relay.invalid",
-  };
-  const settings = { publicRelayEnabled: true, publicRelayUrl: relay.relayUrl };
+    irohRelayUrls: ["https://iroh.invalid/", "https://b.invalid/"],
+  } as const;
+  const settings = { publicRelayEnabled: true };
   const { endpoints, pairingHints } = resolvePairingLinkRoutes([], {}, relay, settings);
   const endpoint = endpoints[0];
   if (!endpoint) throw new Error("The prepared relay must be shareable.");
-  const url = new URL(buildPairingUrl(endpoint.httpBaseUrl, "test-credential", pairingHints));
-  expect(url.origin).toBe(new URL(relay.relayEndpoint).origin);
-  expect(new URLSearchParams(url.hash.slice(1)).get("relay")).toBe(relay.relayUrl);
-  expect(new URLSearchParams(url.hash.slice(1)).has("iroh")).toBe(false);
-  const speaksIroh = {
-    ...relay,
-    irohRelayUrls: ["https://iroh.invalid/", "https://b.invalid/"],
-  } as const;
-  const marked = resolvePairingLinkRoutes([], {}, speaksIroh, settings).pairingHints;
-  expect(
-    resolveRemotePairingTarget({
-      pairingUrl: buildPairingUrl(endpoint.httpBaseUrl, "test-credential", marked),
-    }).irohRelayUrls,
-  ).toEqual(speaksIroh.irohRelayUrls);
+  const pairingUrl = buildPairingUrl(endpoint.httpBaseUrl, "test-credential", pairingHints);
+  expect(new URL(pairingUrl).origin).toBe(new URL(relay.relayEndpoint).origin);
+  expect(resolveRemotePairingTarget({ pairingUrl }).irohRelayUrls).toEqual(relay.irohRelayUrls);
   expect(resolvePairingLinkRoutes(endpoints, {}, relay, settings).endpoints).toHaveLength(1);
   expect(resolvePairingLinkRoutes([], {}, undefined, settings).endpoints).toEqual([]);
+  expect(resolvePairingLinkRoutes([], {}, relay, { publicRelayEnabled: false }).endpoints).toEqual(
+    [],
+  );
 });
 
 describe("togglePairingScopeSelection", () => {
@@ -155,24 +146,6 @@ describe("selectQrEndpointOption", () => {
       "tailscale-ip:http://100.84.12.7:4780",
     );
   });
-});
-
-it("uses current routing when the relay server changes after link creation", () => {
-  const prepared = {
-    relayEndpoint: "https://relay.supaterm.alt/",
-    relayUrl: "wss://old-relay.invalid",
-  };
-  const settings = { publicRelayEnabled: true, publicRelayUrl: "wss://new-relay.invalid" };
-  const currentHints = { relayUrl: settings.publicRelayUrl };
-  const live = [createRelayPairingEndpoint(prepared.relayEndpoint)];
-  expect(
-    resolvePairingLinkRoutes(live, currentHints, prepared, settings).pairingHints.relayUrl,
-  ).toBe(settings.publicRelayUrl);
-  expect(resolvePairingLinkRoutes([], currentHints, prepared, settings).endpoints).toEqual([]);
-  expect(
-    resolvePairingLinkRoutes([], {}, prepared, { ...settings, publicRelayEnabled: false })
-      .endpoints,
-  ).toEqual([]);
 });
 
 describe("resolveTailscaleHttpsRow", () => {

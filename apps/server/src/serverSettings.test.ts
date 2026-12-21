@@ -2018,7 +2018,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
 
         const settings = yield* service.getSettings;
         assert.isTrue(settings.publicRelayEnabled);
-        assert.equal(settings.publicRelayUrl, "wss://relay.example.com");
+        assert.deepEqual(settings.irohRelayUrls, ["https://relay.example.com/"]);
       }).pipe(
         Effect.provide(
           layerServerSettings({
@@ -2026,7 +2026,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
             organization: "Example Corp",
             settings: {
               publicRelayEnabled: { value: true, locked: true },
-              publicRelayUrl: { value: "wss://relay.example.com", locked: true },
+              irohRelayUrls: { value: ["https://relay.example.com/"], locked: true },
             },
           }),
         ),

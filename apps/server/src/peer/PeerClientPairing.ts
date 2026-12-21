@@ -185,7 +185,7 @@ const make = Effect.gen(function* () {
         message: "This environment is no longer linked to that one.",
       });
     }
-    const { environmentId, label, urls, access, expiresAt, relayUrl } = stored.value;
+    const { environmentId, label, urls, access, expiresAt, irohRelayUrls } = stored.value;
     if (DateTime.isLessThanOrEqualTo(expiresAt, yield* DateTime.now)) {
       return yield* new PeerLinkError({
         reason: "expired",
@@ -200,7 +200,7 @@ const make = Effect.gen(function* () {
       environmentId,
       label: name,
       urls,
-      ...(relayUrl === undefined ? {} : { relayUrl }),
+      ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
       reason,
     });
     // The linked environment refuses this too; asking would only spend a round trip.
@@ -231,7 +231,7 @@ const make = Effect.gen(function* () {
           environmentId,
           label: peer.link.label,
           urls,
-          ...(relayUrl === undefined ? {} : { relayUrl }),
+          ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
           credential: issued.credential,
           expiresAt: issued.expiresAt,
         })),
