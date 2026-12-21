@@ -160,7 +160,6 @@ describe("preview stream control", () => {
 
       // Video keeps decoding while paused, because each chunk builds on the last.
       client.setPaused(true);
-      vi.advanceTimersByTime(10);
       socket.message(new Uint8Array([0, 11]).buffer);
       expect(decoded).toMatchObject([
         { type: "key", data: new Uint8Array([10]) },
@@ -168,8 +167,7 @@ describe("preview stream control", () => {
       ]);
       client.setPaused(false);
 
-      // The image is newer than the chunk still decoding, which must not paint over it.
-      vi.advanceTimersByTime(10);
+      // The image is newer than the chunk still decoding, even within one clock tick.
       const image = new Uint8Array([0xff, 0xd8]).buffer;
       socket.message(image);
       expect(outputFrame(decoded[1]!).close).toHaveBeenCalled();

@@ -293,8 +293,6 @@ const ACK_MESSAGE = JSON.stringify({ type: "ack" });
 const PAUSE_MESSAGE = JSON.stringify({ type: "pause" });
 const RESUME_MESSAGE = JSON.stringify({ type: "resume" });
 
-const nowMicros = () => Math.round(performance.now() * 1000);
-
 let decodableCodec: Promise<PreviewStreamCodec | null> | null = null;
 const detectCodec = () =>
   (decodableCodec ??= (async () => {
@@ -340,7 +338,9 @@ export function createPreviewStreamClient(
   // Older servers ignore pause; their latest frame paints on resume so an idle page is not stale.
   let pausedFrame: ArrayBuffer | null = null;
   let decoder: VideoDecoder | null = null;
-  let imageReceivedAt = 0;
+  // Counts messages, since two can arrive in one tick of the browser's coarse clock.
+  let received = 0;
+  let newestImage = 0;
   let owedAcks = 0;
 
   const closeDecoder = () => {
@@ -353,7 +353,7 @@ export function createPreviewStreamClient(
       decoder ??= new VideoDecoder({
         output: (frame) => {
           // Images skip the decoder, so one that came later may already be painted.
-          if (frame.timestamp < imageReceivedAt) return frame.close();
+          if (frame.timestamp < newestImage) return frame.close();
           pausedFrame = null;
           events.onFrame(frame);
         },
@@ -364,7 +364,7 @@ export function createPreviewStreamClient(
       decoder.decode(
         new EncodedVideoChunk({
           type: isKey ? "key" : "delta",
-          timestamp: nowMicros(),
+          timestamp: received,
           data: message.subarray(1),
         }),
       );
@@ -419,10 +419,11 @@ export function createPreviewStreamClient(
         failures = 0;
         // An empty message is the server timing the link by its ack.
         if (event.data.byteLength > 0) {
+          received++;
           const message = new Uint8Array(event.data);
           if (codec && message[0] !== 0xff) decode(ws, codec, message);
           else {
-            imageReceivedAt = nowMicros();
+            newestImage = received;
             if (paused) pausedFrame = event.data;
             else events.onFrame(event.data);
           }
