@@ -532,6 +532,7 @@ interface ServerTab {
   copyReads: Promise<void>;
   /** When the last copy or cut key was acknowledged; the next one starts after it. */
   copyKeyedUntil: number;
+  typedAt: number;
   readonly createdAt: number;
   usedAt: number;
   readonly viewers: Set<ViewerState>;
@@ -1496,6 +1497,7 @@ const make = Effect.gen(function* () {
       frameSessions: new Map(),
       copyReads: Promise.resolve(),
       copyKeyedUntil: 0,
+      typedAt: -Infinity,
       createdAt: Date.now(),
       usedAt: Date.now(),
       viewers: new Set(),
@@ -3742,6 +3744,7 @@ const make = Effect.gen(function* () {
         if (copying)
           while (Date.now() <= tab.copyKeyedUntil) await sleepUntil(tab.copyKeyedUntil + 1);
         const since = Date.now();
+        if (text || key === "Backspace" || key === "Delete") tab.typedAt = since;
         await session.send("Input.dispatchKeyEvent", {
           type: text ? "keyDown" : "rawKeyDown",
           key,
@@ -3768,6 +3771,7 @@ const make = Effect.gen(function* () {
       }
       case "text":
         if (typeof message.text === "string" && message.text.length > 0) {
+          tab.typedAt = Date.now();
           await session.send("Input.insertText", { text: cutText(message.text, 10_000) });
         }
         return;
@@ -4149,7 +4153,10 @@ const make = Effect.gen(function* () {
       while (recentFrames[0]! < arrivedAt - SCREENCAST_MOTION_WINDOW_MS) recentFrames.shift();
       const capturedMotion = motion;
       if (recentFrames.length >= SCREENCAST_MOTION_FRAMES) {
-        const profile = input.motionProfile?.() ?? defaultMotionProfile;
+        const typing = arrivedAt - tab.typedAt <= SCREENCAST_MOTION_WINDOW_MS;
+        const profile = typing
+          ? defaultMotionProfile
+          : (input.motionProfile?.() ?? defaultMotionProfile);
         if (motion !== profile) {
           stillNeeded = true;
           void startScreencast(profile);

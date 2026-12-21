@@ -1231,12 +1231,17 @@ it.effect("caps oversized viewer stills to the viewer's negotiated bounds withou
 );
 
 it.effect(
-  "downscales sustained non-scroll high-FPS motion and restores crisp quality on settle",
+  "downscales sustained motion, keeps typing legible and restores full quality on settle",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
         const { browser, tabId } = yield* ready;
-        const viewer = yield* browser.attachViewer(viewerInput(tabId, false));
+        const reduced = { scale: 0.25, quality: 35 } as const;
+        const viewer = yield* browser.attachViewer({
+          ...viewerInput(tabId, true),
+          motionProfile: () => reduced,
+        });
+        yield* viewer.input({ type: "takeControl" });
         const session = contexts[0]!.sessions.at(-1)!;
         yield* Stream.fromQueue(viewer.output).pipe(
           Stream.filter((item) => item._tag === "frame"),
@@ -1259,7 +1264,19 @@ it.effect(
           session.send.mock.calls
             .filter(([method]) => method === "Page.startScreencast")
             .map(([, params]) => params);
-        expect(screencastCalls()).toContainEqual({
+        expect(screencastCalls().at(-1)).toMatchObject({
+          quality: reduced.quality,
+          maxWidth: 320,
+          maxHeight: 200,
+        });
+        yield* viewer.input({ type: "text", text: "hello" });
+        session.emit("Page.screencastFrame", {
+          data: Buffer.from("typed").toString("base64"),
+          sessionId: 5,
+          metadata: {},
+        });
+        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
+        expect(screencastCalls().at(-1)).toEqual({
           format: "jpeg",
           sendLastFrame: true,
           quality: 50,
