@@ -400,6 +400,42 @@ async fn abandoning_idle_guest_streams_releases_their_ingress_slots() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_answer_to_an_unread_guest_upload_still_arrives() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut helper = Helper::spawn();
+    helper.send(json!({
+        "type": "guest.open", "id": "share", "secretKey": hex(&[39; 32]),
+        "relayUrl": relay.to_string(),
+        "ingress": { "address": listener.local_addr().unwrap().to_string(), "secret": INGRESS_SECRET },
+    }));
+    let ready = helper.next("guest.ready").await;
+    let target = iroh::EndpointAddr::new(ready["endpointId"].as_str().unwrap().parse().unwrap())
+        .with_relay_url(relay.clone());
+    let guest = crate::node::bind_guest(relay, SecretKey::from_bytes(&[40; 32]))
+        .await
+        .unwrap();
+    let conn = guest
+        .connect(target, crate::node::GUEST_ALPN)
+        .await
+        .unwrap();
+    let (mut request, mut reply) = conn.open_bi().await.unwrap();
+    let upload = tokio::spawn(async move { request.write_all(&vec![7; 16 << 20]).await });
+    tokio::time::timeout(WAIT, async {
+        let mut socket = listener.accept().await.unwrap().0;
+        socket.write_all(b"refused\n").await.unwrap();
+        socket.shutdown().await.unwrap();
+        assert_eq!(reply.read_to_end(64).await.unwrap(), b"refused\n");
+        assert!(matches!(
+            upload.await.unwrap(),
+            Err(iroh::endpoint::WriteError::Stopped(_))
+        ));
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let mut ingress = ingress().await;

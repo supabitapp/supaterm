@@ -99,6 +99,8 @@ export function makeGuestLinks({
     return { url: yield* linkUrl(share), share };
   });
   const reset = Effect.fn("GuestShareService.reset")(function* (target: GuestShareTarget) {
+    const reason = yield* refusal;
+    if (reason !== null) return yield* new GuestShareCreateError({ reason });
     const { relayUrl } = yield* sharedLink(target);
     yield* open(target.threadId, relayUrl !== undefined, { replaces: target.shareId });
   });

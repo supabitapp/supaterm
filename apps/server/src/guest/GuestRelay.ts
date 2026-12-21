@@ -22,7 +22,7 @@ import { type GuestOperations, serveGuestStream } from "./guestRelayWire.ts";
 import { endsShareFor } from "./guestView.ts";
 
 const END_DELIVERY_MS = 1000;
-/** New relay links a host makes. The helper allows some more, so a link can always be replaced. */
+/** Threads a host shares over the relay, paused ones too. The helper allows some more, for resets. */
 const RELAY_LINK_LIMIT = 50;
 const unavailable = new GuestShareCreateError({ reason: "relay_unavailable" });
 
@@ -102,8 +102,11 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
     shareId: GuestShareId,
     replacing: boolean,
   ) {
-    if (!replacing && active.size >= RELAY_LINK_LIMIT) {
-      return yield* new GuestShareCreateError({ reason: "relay_limit" });
+    if (!replacing) {
+      const shared = yield* orchestrator.relayGuestThreads.pipe(Effect.mapError(() => unavailable));
+      if (shared.length >= RELAY_LINK_LIMIT) {
+        return yield* new GuestShareCreateError({ reason: "relay_limit" });
+      }
     }
     const { relayUrl, online, close, page } = yield* start(threadId, shareId);
     return { relayUrl, endpoint: yield* online, close, page };

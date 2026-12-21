@@ -210,7 +210,14 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
     Effect.scoped,
     Effect.matchCauseEffect({
       onFailure: () => Effect.sync(() => socket.destroy()),
-      onSuccess: () => Effect.sync(() => socket.destroySoon()),
+      // Closing with part of an upload unread would drop the reply on its way out, so the helper
+      // closes once it has the reply. The timeout covers one that never does.
+      onSuccess: () =>
+        Effect.sync(() => {
+          socket.setTimeout(15000);
+          socket.end();
+          socket.resume();
+        }),
     }),
     Effect.asVoid,
   );

@@ -4,7 +4,7 @@ use futures_util::{
 };
 use iroh::{
     Endpoint, EndpointAddr, RelayConfig, RelayMode, RelayUrl, SecretKey,
-    endpoint::{Connection, presets},
+    endpoint::{Connection, WriteError, presets},
 };
 use wasm_bindgen::prelude::*;
 
@@ -37,8 +37,12 @@ pub async fn connect(relay: String, host: String, key: Vec<u8>) -> Result<Guest,
 impl Guest {
     pub async fn request(&self, data: Vec<u8>) -> Result<Reply, JsError> {
         let (mut send, recv) = self.connection.open_bi().await?;
-        send.write_all(&data).await?;
-        send.finish()?;
+        match send.write_all(&data).await {
+            Ok(()) => send.finish()?,
+            // The host answered without reading the rest.
+            Err(WriteError::Stopped(_)) => {}
+            Err(error) => return Err(error.into()),
+        }
         let (handle, registration) = AbortHandle::new_pair();
         let chunks = stream::try_unfold(recv, |mut recv| async move {
             let bytes = recv.read_chunk(65536).await.map_err(JsError::from)?;

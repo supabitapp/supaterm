@@ -87,19 +87,22 @@ async fn serve_streams(
 async fn guest_exchange(mut tcp: TcpStream, mut send: SendStream, mut recv: RecvStream) {
     let (mut response, mut request) = tcp.split();
     let stopped = send.stopped();
+    // The server can answer without reading the whole request, as when it refuses an upload.
+    // Its answer ends the exchange, and a request it stopped reading does not cut that answer off.
+    let upload = async {
+        let _ = tokio::io::copy(&mut recv, &mut request).await;
+        std::future::pending::<()>().await;
+    };
     let copied = tokio::select! {
         _ = stopped => return,
-        result = async {
-            tokio::try_join!(
-                tokio::io::copy(&mut recv, &mut request),
-                tokio::io::copy(&mut response, &mut send),
-            )
-        } => result,
+        _ = upload => return,
+        result = tokio::io::copy(&mut response, &mut send) => result,
     };
     if copied.is_err() {
         reset(send, recv);
     } else {
         let _ = send.finish();
+        let _ = recv.stop(VarInt::from_u32(0));
     }
 }
 
