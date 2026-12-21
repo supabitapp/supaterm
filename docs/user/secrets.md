@@ -38,7 +38,7 @@ Type `/secret`, or choose **Secret…** (**Add Secret** on mobile) from the atta
 
 ## When you paste API keys
 
-On mobile, pasting a recognized key takes it out of the draft and asks what to do. **Save privately** keeps it in a private file; **Paste as text** puts it back in the message.
+On mobile, pasting a recognized key takes it out of the draft and asks what to do. **Save privately** keeps it in a private file; **Paste as text** puts it back in the message. On Android, closing the question without choosing leaves the key out.
 
 On web and desktop, paste one key per line, on its own or as `NAME=value`. Recognized keys appear as chips. Other lines stay in the draft, so check them before sending. Detection covers common key formats, including OpenRouter, Anthropic, OpenAI and GitHub. It can miss unfamiliar formats and keys embedded in prose. Public variables such as `VITE_*` are skipped. Older servers paste everything as text.
 

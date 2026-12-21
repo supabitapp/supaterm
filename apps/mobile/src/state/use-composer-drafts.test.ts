@@ -205,6 +205,7 @@ import {
   findLocalComposerClipboardAttachment,
   flushComposerDrafts,
   getComposerDraftSnapshot,
+  holdSavedComposerDraftText,
   mergeComposerDraftContent,
   mergeComposerDraftContentState,
   modelOptionMemoryAtom,
@@ -2051,6 +2052,21 @@ describe("mobile composer drafts", () => {
 
     expect(JSON.parse(composerDraftFileMocks.getDocument())).toMatchObject({
       drafts: { [draftKey]: { text: "typed right before the restart" } },
+    });
+  });
+
+  it("keeps a held paste out of saved drafts until it is released", async () => {
+    const draftKey = "environment-1:thread-1";
+    setComposerDraftText(draftKey, "Deploy with sk-pasted-key");
+    const release = holdSavedComposerDraftText(draftKey, "Deploy with ");
+    await flushComposerDrafts();
+    expect(composerDraftFileMocks.getDocument()).not.toContain("sk-pasted-key");
+
+    setComposerDraftText(draftKey, "Deploy with a saved key");
+    release();
+    await flushComposerDrafts();
+    expect(JSON.parse(composerDraftFileMocks.getDocument())).toMatchObject({
+      drafts: { [draftKey]: { text: "Deploy with a saved key" } },
     });
   });
 

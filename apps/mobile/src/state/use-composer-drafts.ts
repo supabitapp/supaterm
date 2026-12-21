@@ -641,6 +641,27 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let dirtyGeneration = 0;
 let persistedGeneration = 0;
 const persistenceQueue = new SerializedAsyncQueue();
+const heldDraftTexts = new Map<string, string>();
+
+/** Saves `text` to the device in place of the draft's own text until the returned function runs. */
+export function holdSavedComposerDraftText(draftKey: string, text: string): () => void {
+  heldDraftTexts.set(draftKey, text);
+  return () => {
+    heldDraftTexts.delete(draftKey);
+    schedulePersistComposerState();
+  };
+}
+
+function savableComposerDrafts(): Record<string, ComposerDraft> {
+  const drafts = appAtomRegistry.get(composerDraftsAtom);
+  if (heldDraftTexts.size === 0) return drafts;
+  return Object.fromEntries(
+    Object.entries(drafts).map(([key, draft]) => {
+      const text = heldDraftTexts.get(key);
+      return [key, text === undefined ? draft : { ...draft, text }];
+    }),
+  );
+}
 
 function cancelPersistDebounce(): void {
   if (persistTimer === null) return;
@@ -889,7 +910,7 @@ function persistDirtyComposerState(): Promise<void> {
     const generation = dirtyGeneration;
     if (generation === persistedGeneration) return;
     await writePersistedComposerState(
-      appAtomRegistry.get(composerDraftsAtom),
+      savableComposerDrafts(),
       appAtomRegistry.get(stickyComposerModelSelectionAtom),
     );
     persistedGeneration = generation;

@@ -13,6 +13,7 @@ import { serverEnvironment } from "../../state/server";
 import { startComposerDraftOperation } from "../../state/composerDraftOperations";
 import {
   getComposerDraftSnapshot,
+  holdSavedComposerDraftText,
   insertComposerDraftText,
   setComposerContextImporting,
 } from "../../state/use-composer-drafts";
@@ -94,23 +95,28 @@ export function useSecurePastedKeys(input: {
   };
 
   /**
-   * Takes the paste out of the draft before the drafts are next written to the device. The native
-   * editor drops an edit made inside its own change event, so this waits a frame and finds the
-   * paste again if another edit moved it first.
+   * Takes the paste out of the draft. The native editor drops an edit made inside its own change
+   * event, so this waits a frame, keeps the paste out of saved drafts meanwhile, and finds it again
+   * if another edit moved it first.
    */
   const takeOut = (
     paste: Paste,
+    previous: string,
     next: string,
     then: (removed: string, caret: number, pasted: string) => void,
     otherwise: () => void,
   ) => {
     const { draftKey } = input;
     const pasted = next.slice(paste.start, paste.end);
+    const releaseSaved = holdSavedComposerDraftText(draftKey, previous);
     requestAnimationFrame(() => {
       const { text } = getComposerDraftSnapshot(draftKey);
       const start = text === next ? paste.start : text.indexOf(pasted);
+      if (start >= 0) {
+        insertComposerDraftText(draftKey, paste.text, { text, start, end: start + pasted.length });
+      }
+      releaseSaved();
       if (start < 0) return otherwise();
-      insertComposerDraftText(draftKey, paste.text, { text, start, end: start + pasted.length });
       then(getComposerDraftSnapshot(draftKey).text, start + paste.text.length, pasted);
     });
   };
@@ -129,7 +135,7 @@ export function useSecurePastedKeys(input: {
       paste.text === "" &&
       fillPendingSecretRequest(input.environmentId, input.threadId, only.value)
     ) {
-      takeOut(paste, next, noop, noop);
+      takeOut(paste, previous, next, noop, noop);
       return;
     }
     if (!input.canStore) return;
@@ -141,27 +147,35 @@ export function useSecurePastedKeys(input: {
     const single = paste.secrets.length === 1;
     takeOut(
       paste,
+      previous,
       next,
-      (removed, caret, pasted) =>
-        void Dialog.confirm({
-          title: single ? gt`Save this key privately?` : gt`Save these keys privately?`,
-          message: single
+      (removed, caret, pasted) => {
+        const pasteAsText = () => {
+          if (getComposerDraftSnapshot(input.draftKey).text === removed) {
+            insertComposerDraftText(input.draftKey, pasted, {
+              text: removed,
+              start: caret - paste.text.length,
+              end: caret,
+            });
+          }
+          done();
+        };
+        Dialog.alert(
+          single ? gt`Save this key privately?` : gt`Save these keys privately?`,
+          single
             ? gt`${{ names }} looks like an API key. Save it to a private file and the chat shows only its name. The agent's commands can read it for 24 hours.`
             : gt`${{ names }} look like API keys. Save them to private files and the chat shows only their names. The agent's commands can read them for 24 hours.`,
-          cancelText: gt`Paste as text`,
-          confirmText: gt`Save privately`,
-          onCancel: () => {
-            if (getComposerDraftSnapshot(input.draftKey).text === removed) {
-              insertComposerDraftText(input.draftKey, pasted, {
-                text: removed,
-                start: caret - paste.text.length,
-                end: caret,
-              });
-            }
-            done();
-          },
-          onConfirm: () => void secure(paste, removed, caret).finally(done),
-        }),
+          [
+            { text: gt`Paste as text`, style: "cancel", onPress: pasteAsText },
+            {
+              text: gt`Save privately`,
+              onPress: () => void secure(paste, removed, caret).finally(done),
+            },
+          ],
+          // Leaving the dialog without an answer keeps the key out of the draft.
+          { cancelable: true, onDismiss: done },
+        );
+      },
       done,
     );
   };
