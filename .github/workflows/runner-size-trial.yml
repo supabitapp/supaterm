@@ -1,0 +1,298 @@
+name: Runner size trial
+
+on:
+  push:
+    branches: [khoi/depot-gha-size-probe]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-size-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        runner:
+          [
+            depot-ubuntu-24.04-8,
+            depot-ubuntu-24.04-16,
+            depot-ubuntu-24.04-32,
+            depot-ubuntu-24.04-64,
+          ]
+    steps:
+      - &capacity
+        name: Capacity
+        shell: bash
+        run: |
+          node -e 'const os=require("node:os"); console.log("machine",os.platform(),os.arch(),os.cpus()[0].model,os.cpus().length,Math.round(os.totalmem()/2**30))'
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Reject repository-owned PR assets
+        run: |
+          files="$(git ls-files .github/pr-assets)"
+          if test -n "$files"; then
+            printf 'PR evidence must be uploaded to GitHub, not committed:\n%s\n' "$files" >&2
+            exit 1
+          fi
+
+      - &setup_mise
+        name: Setup Mise
+        uses: ./.github/actions/setup-mise
+      - name: Lint GitHub Actions
+        run: mise exec -- jactionlint --format github --shellcheck=shellcheck
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-electron
+
+      - name: Check unused code
+        background: true
+        run: vp run knip:check
+
+      - name: Check generated GitHub GraphQL operations
+        run: vp run --filter @supaterm/source-control-github generate --check
+
+      - name: Check generated Linear GraphQL operations
+        run: vp run --filter @supaterm/issue-tracker-linear generate --check
+
+      - name: Check generated HTML preview assets
+        run: vp run html-render:generate --check
+
+      - name: Check i18n catalogs
+        run: vp run i18n:check
+
+      - name: Check rendered icons match their sources
+        run: vp run icons:check-inputs
+
+      - name: Check
+        run: time vp run check
+
+  desktop:
+    name: desktop / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        runner:
+          [
+            depot-ubuntu-24.04-8,
+            depot-ubuntu-24.04-16,
+            depot-ubuntu-24.04-32,
+            depot-ubuntu-24.04-64,
+          ]
+    steps:
+      - *capacity
+      - *checkout
+
+      - uses: ./.github/actions/setup-apt-mirrors
+
+      - name: Install desktop build and launch check packages
+        background: true
+        timeout-minutes: 5
+        run: |
+          sudo sed -i -e 's|http://|https://|g' -e 's/^Components: .*/Components: main universe/' \
+            /etc/apt/ci-ubuntu-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -o Acquire::Languages=none \
+            -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+            -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false &&
+            sudo apt-get install -y libsecret-1-dev pkg-config xvfb
+
+      - *setup_mise
+      - &install_dependencies
+        name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+      - uses: ./.github/actions/setup-electron
+
+      - wait-all:
+
+      - name: Build desktop pipeline
+        run: time vp run build:desktop
+
+      - name: Verify preload bundle output
+        run: node apps/desktop/scripts/verify-preload-bundle.mjs
+
+      - uses: ./.github/actions/setup-chromium
+        with:
+          playwright: apps/web/node_modules/playwright
+      - name: Boot the built web client
+        background: true
+        run: node apps/web/scripts/verify-built-boot.ts
+
+      - name: Check the web app's startup chunk budget
+        run: node apps/web/scripts/verify-eager-chunks.ts
+
+      - name: Capture the marketing hero
+        background: true
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node scripts/marketing-hero.ts --skip-build --out "$RUNNER_TEMP/marketing-hero.webp"
+
+      - name: Open the seeded thread in the built desktop app
+        id: desktop_launch
+        timeout-minutes: 4
+        run: |
+          electron=$(node -p "require('./apps/desktop/node_modules/electron')")
+          xvfb-run -a node scripts/smoke-desktop-app.ts --executable "$electron" --app apps/desktop \
+            --artifacts-dir "$RUNNER_TEMP/desktop-launch-check"
+
+      - wait-all:
+
+  test_server:
+    name: server${{ matrix.shard }} / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        shard: [1, 2]
+        runner:
+          [
+            depot-ubuntu-24.04-8,
+            depot-ubuntu-24.04-16,
+            depot-ubuntu-24.04-32,
+            depot-ubuntu-24.04-64,
+          ]
+    steps:
+      - *capacity
+      - *checkout
+
+      - *setup_mise
+      - *install_dependencies
+      - uses: ./.github/actions/setup-chromium
+        with:
+          playwright: apps/server/node_modules/playwright-core
+
+      - name: Test
+        env:
+          SUPATERM_TRANSFER_BUDGET_REPORT_PATH: ${{ runner.temp }}/supaterm-transfer-budget.md
+          SUPATERM_TRANSFER_BUDGET_RESULT_PATH: ${{ runner.temp }}/thread-transfer-result.json
+          SUPATERM_TRANSFER_BUDGET_SCENARIOS_PATH: ${{ runner.temp }}/thread-transfer-scenarios.json
+          SUPATERM_WIRE_BENCHMARK_REPORT_PATH: ${{ runner.temp }}/wire-transfer-benchmark.md
+          SUPATERM_WIRE_BENCHMARK_RESULT_PATH: ${{ runner.temp }}/wire-transfer-benchmark.json
+        run: time vp run --filter supaterm test --shard ${{ matrix.shard }}/24
+
+  test_web:
+    name: test_web / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        runner: [depot-ubuntu-24.04-16, depot-ubuntu-24.04-32, depot-ubuntu-24.04-64]
+    steps:
+      - *capacity
+      - *checkout
+
+      - *setup_mise
+      - *install_dependencies
+
+      - uses: ./.github/actions/setup-chromium
+        with:
+          playwright: apps/web/node_modules/playwright
+
+      - name: Test
+        run: time vp run --filter @supaterm/web test --shard 1/8 --maxWorkers 8
+
+  mac:
+    name: mac / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        runner: [depot-macos-27, depot-macos-26]
+    steps:
+      - *capacity
+      - *checkout
+
+      - name: Install mobile native static analysis tools
+        background: true
+        timeout-minutes: 5
+        run: brew bundle install --file apps/mobile/Brewfile
+
+      - *setup_mise
+      - name: Install workspace dependencies
+        run: mise exec -- vp install --filter=@supaterm/scripts...
+
+      - wait-all:
+
+      - name: Lint mobile native sources
+        run: vp run lint:mobile
+
+  iroh:
+    name: iroh / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        runner:
+          [
+            depot-ubuntu-24.04-32,
+            depot-ubuntu-24.04-64,
+            depot-ubuntu-24.04-arm-32,
+            depot-ubuntu-24.04-arm-64,
+          ]
+    steps:
+      - *capacity
+      - *checkout
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: stable
+      - name: Build transport helper
+        run: |
+          time cargo build --locked --release --manifest-path native/iroh/Cargo.toml --bin supaterm-iroh --target "$(rustc -vV | sed -n 's/^host: //p')"
+
+  windows:
+    name: windows / ${{ matrix.runner }} / ${{ matrix.sample }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3]
+        runner: [depot-windows-2025-16, depot-windows-2025-32, depot-windows-2025-64, windows-2025]
+    steps:
+      - *capacity
+      - *checkout
+      - *setup_mise
+      - name: Show runner capacity
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
+          node -p "JSON.stringify({cpus: require('node:os').availableParallelism(), memoryGiB: require('node:os').totalmem() / 2 ** 30})"
+
+      - name: Resolve package cache path
+        id: package_cache_path
+        shell: pwsh
+        run: '"path=$(vp pm cache dir)" >> $env:GITHUB_OUTPUT'
+
+      - name: Cache packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.package_cache_path.outputs.path }}
+          key: windows-tests-packages-v1-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install
+        run: vp install
+
+      - name: Test shared
+        run: vp run --filter "./packages/shared" test
