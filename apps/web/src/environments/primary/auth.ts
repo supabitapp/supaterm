@@ -20,7 +20,10 @@ import {
 
 import { PrimaryEnvironmentHttpClient } from "./httpClient";
 import { runPrimaryHttp } from "../../lib/runtime";
-import { readRememberedPrimaryEnvironment } from "./remembered";
+import {
+  __resetRememberedPrimaryEnvironmentForTests,
+  readRememberedPrimaryEnvironment,
+} from "./remembered";
 import { getMessages, msg } from "gt-react";
 import {
   markedTextEnglish,
@@ -496,4 +499,5 @@ export function __resetServerAuthBootstrapForTests() {
   explicitPairingRequested = false;
   cachedOpenAllowed = true;
   onCachedOpenRejected = () => {};
+  __resetRememberedPrimaryEnvironmentForTests();
 }

@@ -15,10 +15,12 @@ import { HttpClientError, HttpClientRequest } from "effect/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { installEnvironmentHttpTest } from "../test/environmentHttpTest";
+import { APP_VERSION } from "./branding";
 import { __setPrimaryHttpRunnerForTests } from "./lib/runtime";
 
 type TestWindow = {
   location: URL;
+  localStorage?: Pick<Storage, "getItem">;
   history: {
     state: unknown;
     replaceState: (_data: unknown, _unused: string, url?: string) => void;
@@ -262,6 +264,39 @@ describe("resolveInitialServerAuthGateState", () => {
       vi.advanceTimersByTimeAsync(1_000),
     ]);
     expect(testApi.calls.browserSession).toEqual([{ credential: "desktop-bootstrap-token" }]);
+  });
+
+  it("opens cached threads before the desktop server answers, until it refuses the session", async () => {
+    const testApi = await installAuthApi({
+      session: () => unauthenticatedSession(DESKTOP_AUTH),
+    });
+    const serverStarted = createSignal();
+    __setPrimaryHttpRunnerForTests((effect) =>
+      serverStarted.promise.then(() => testApi.run(effect)),
+    );
+
+    const testWindow = installTestBrowser("http://localhost/");
+    testWindow.localStorage = {
+      getItem: () =>
+        JSON.stringify({ environmentId: "machine", label: "Machine", serverVersion: APP_VERSION }),
+    };
+    testWindow.desktopBridge = {
+      getHostEnvironmentId: () => Promise.resolve("machine"),
+      getLocalEnvironmentBootstraps: () => [],
+    } as unknown as DesktopBridge;
+
+    const { resolveInitialServerAuthGateState, setCachedOpenRejectedHandler } =
+      await import("./environments/primary");
+    const rejected = createSignal();
+    setCachedOpenRejectedHandler(rejected.resolve);
+
+    await expect(resolveInitialServerAuthGateState()).resolves.toEqual({ status: "authenticated" });
+    serverStarted.resolve();
+    await rejected.promise;
+    await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
+      status: "requires-auth",
+      auth: DESKTOP_AUTH,
+    });
   });
 
   it("takes a pairing token from the location hash and strips it immediately", async () => {
