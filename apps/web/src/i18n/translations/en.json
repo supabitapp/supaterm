@@ -16216,7 +16216,6 @@
   "22886a90466863c0": ["Retrying from ", ["environment"]],
   "e9555b02539ef095": ["Retry from ", ["environment"]],
   "044b2cc9f591b198": "Test connection",
-  "613ad09677b05c45": "Environment-wide setting. Select All projects to change it.",
   "529500320ba4fe1c": "Add host",
   "f39ffa7f7eb5564a": "Connect a selected environment to manage device hosts.",
   "7658a5e1c49b6a43": "No device hosts.",
