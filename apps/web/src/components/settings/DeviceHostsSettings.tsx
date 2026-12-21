@@ -143,9 +143,6 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
       serverScoped
       settingKeys={["deviceHosts"]}
       description={gt`Remote machines with simulators or emulators, reached over SSH.`}
-      status={
-        projectScope ? <T>Environment-wide setting. Select All projects to change it.</T> : null
-      }
       control={
         <Button
           size="sm"

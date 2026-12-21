@@ -4291,6 +4291,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     skills: props.skills,
     workflowOpening,
     pins: props.pins,
+    annotationDraftKey: props.annotationDraftKey,
+    canAnnotate: props.onAnnotateAssistantText !== undefined,
+    repositoryIdentity: props.repositoryIdentity ?? null,
   };
   const reportHeaderMaterialVisibility = (visible: boolean) => {
     if (headerMaterialVisibleRef.current === visible) {

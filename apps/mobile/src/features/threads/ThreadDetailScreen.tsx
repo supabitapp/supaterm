@@ -1842,14 +1842,20 @@ function ThreadDetailBody(
     isProviderSubagent || props.draftMode || props.isSavingQueuedEdit
       ? null
       : props.composerDraftKey;
-  const handleAnnotateAssistantText = (messageId: MessageId, selection: MarkdownTextSelection) => {
-    if (annotationDraftKey === null) return;
-    annotateAssistantText({
-      source: { environmentId: props.environmentId, threadId: props.selectedThread.id, messageId },
-      draftKey: annotationDraftKey,
-      selection,
-    });
-  };
+  const handleAnnotateAssistantText = useStableCallback(
+    (messageId: MessageId, selection: MarkdownTextSelection) => {
+      if (annotationDraftKey === null) return;
+      annotateAssistantText({
+        source: {
+          environmentId: props.environmentId,
+          threadId: props.selectedThread.id,
+          messageId,
+        },
+        draftKey: annotationDraftKey,
+        selection,
+      });
+    },
+  );
 
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
