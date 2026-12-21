@@ -33,7 +33,11 @@ import { LogSettings } from "../lib/diagnosticLog";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { ThreadSwipePreferences } from "../lib/threadSwipePreferences";
-import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
+import {
+  isMicrophoneKind,
+  type MicrophoneEntry,
+  rankBuiltInAboveBluetooth,
+} from "../lib/microphonePriority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
@@ -182,7 +186,7 @@ export interface Preferences {
   readonly resizeImageAttachments?: boolean;
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
-  readonly microphones?: ReadonlyArray<MicrophoneEntry>;
+  readonly microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Unset means off; on, a thread opens at its last user message instead of its end. */
@@ -276,7 +280,17 @@ const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
 const isLogSettings = Schema.is(LogSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 
-function sanitizePreferences(parsed: Preferences): Preferences {
+function readMicrophoneEntry(entry: MicrophoneEntry): MicrophoneEntry[] {
+  if (typeof entry !== "object" || entry === null || !isMicrophoneKind(entry.kind)) return [];
+  if (!("uid" in entry)) return [{ kind: entry.kind }];
+  return typeof entry.uid === "string" && typeof entry.name === "string"
+    ? [{ kind: entry.kind, uid: entry.uid, name: entry.name }]
+    : [];
+}
+
+function sanitizePreferences(
+  parsed: Preferences & { readonly microphones?: ReadonlyArray<MicrophoneEntry> },
+): Preferences {
   const preferences: {
     navigationTabOrder?: readonly string[];
     hiddenNavigationTabs?: readonly string[];
@@ -308,7 +322,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     streamingHapticsEnabled?: boolean;
     resizeImageAttachments?: boolean;
     language?: string;
-    microphones?: ReadonlyArray<MicrophoneEntry>;
+    microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
     toolCallVisibility?: ToolCallVisibility;
     openThreadsAtLastUserMessage?: boolean;
@@ -450,14 +464,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
   }
-  if (Array.isArray(parsed.microphones)) {
-    preferences.microphones = parsed.microphones.flatMap((entry): MicrophoneEntry[] => {
-      if (typeof entry !== "object" || entry === null || !isMicrophoneKind(entry.kind)) return [];
-      if (!("uid" in entry)) return [{ kind: entry.kind }];
-      return typeof entry.uid === "string" && typeof entry.name === "string"
-        ? [{ kind: entry.kind, uid: entry.uid, name: entry.name }]
-        : [];
-    });
+  if (Array.isArray(parsed.microphoneOrder)) {
+    preferences.microphoneOrder = parsed.microphoneOrder.flatMap(readMicrophoneEntry);
+  } else if (Array.isArray(parsed.microphones)) {
+    preferences.microphoneOrder = rankBuiltInAboveBluetooth(
+      parsed.microphones.flatMap(readMicrophoneEntry),
+    );
   }
   if (isToolCallVisibility(parsed.toolCallVisibility)) {
     preferences.toolCallVisibility = parsed.toolCallVisibility;

@@ -401,7 +401,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a312b8fcdaf728220db3d6c04d92fd78
       * Replaces the current audio source with a new one.
       */
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..80bdae5179c67975623f7e2a4b0ba991ff4cf575 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..ebc1003f45987414f4e42f7543e53f6ab10084aa 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -6,6 +6,7 @@ public class AudioModule: Module {
@@ -457,7 +457,7 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..80bdae5179c67975623f7e2a4b0ba991
            deactivateSessionOnFailure: deactivateSessionOnFailure
          )
          recordSessionActive(true)
-@@ -895,11 +907,15 @@ public class AudioModule: Module {
+@@ -895,22 +907,29 @@ public class AudioModule: Module {
          if !mode.shouldRouteThroughEarpiece {
            categoryOptions.insert(.defaultToSpeaker)
          }
@@ -465,6 +465,10 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..80bdae5179c67975623f7e2a4b0ba991
  #if compiler(>=6.2) // Xcode 26
 -        categoryOptions.insert(.allowBluetoothHFP)
 +          categoryOptions.insert(.allowBluetoothHFP)
++          if #available(iOS 26.0, *) {
++            // Honored only in the .default session mode; unsupported headsets fall back to HFP.
++            categoryOptions.insert(.bluetoothHighQualityRecording)
++          }
  #else
 -        categoryOptions.insert(.allowBluetooth)
 +          categoryOptions.insert(.allowBluetooth)
@@ -475,10 +479,15 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..80bdae5179c67975623f7e2a4b0ba991
        }
  #endif
  
-@@ -911,6 +927,9 @@ public class AudioModule: Module {
-     } else {
-       try session.setCategory(category, options: sessionOptions)
+       sessionOptions = categoryOptions
      }
+ 
+-    if sessionOptions.isEmpty {
+-      try session.setCategory(category, mode: .default)
+-    } else {
+-      try session.setCategory(category, options: sessionOptions)
+-    }
++    try session.setCategory(category, mode: .default, options: sessionOptions)
 +    #if os(iOS)
 +    try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
 +    #endif

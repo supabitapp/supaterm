@@ -3,20 +3,26 @@ import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { useFocusEffect } from "@react-navigation/native";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";
-import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
+import {
+  AudioModule,
+  AudioQuality,
+  IOSOutputFormat,
+  RecordingPresets,
+  type RecordingStatus,
+} from "expo-audio";
 import { File } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import * as Effect from "effect/Effect";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 import { makeMutable } from "react-native-reanimated";
 
 import {
   type MicrophoneEntry,
   microphoneOrder,
   preferredMicrophoneInput,
+  ranksBluetoothAboveBuiltIn,
   rememberMicrophones,
 } from "../../lib/microphonePriority";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
@@ -52,15 +58,22 @@ import {
 import { useMessages } from "gt-react-native";
 
 // The native constructor expects platform-flattened options, as built by useAudioRecorder.
-const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
-  RecordingPresets.HIGH_QUALITY;
+const { extension, sampleRate, numberOfChannels, bitRate, android } = RecordingPresets.HIGH_QUALITY;
 const VOICE_RECORDING_OPTIONS = {
-  extension: RecordingPresets.HIGH_QUALITY.extension,
-  sampleRate: RecordingPresets.HIGH_QUALITY.sampleRate,
-  numberOfChannels: RecordingPresets.HIGH_QUALITY.numberOfChannels,
-  bitRate: RecordingPresets.HIGH_QUALITY.bitRate,
   isMeteringEnabled: true,
-  ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
+  ...(Platform.OS === "ios"
+    ? {
+        extension: ".wav",
+        sampleRate: 16_000,
+        numberOfChannels: 1,
+        bitRate: 256_000,
+        outputFormat: IOSOutputFormat.LINEARPCM,
+        audioQuality: AudioQuality.MAX,
+        linearPCMBitDepth: 16,
+        linearPCMIsBigEndian: false,
+        linearPCMIsFloat: false,
+      }
+    : { extension, sampleRate, numberOfChannels, bitRate, ...android }),
 };
 
 function keepScreenAwake(tag: string): () => void {
@@ -118,7 +131,7 @@ export const voiceInputAtom = Atom.make((get) => {
   let keepAwakeSequence = 0;
   let audioToken: ReturnType<typeof acquireAudioSession> | null = null;
   let cueAfterRecording: VoiceInputCue | null = null;
-  let recordingMicrophoneOrder: ReadonlyArray<MicrophoneEntry> | null = null;
+  let recordingMicrophoneOrder = deviceMicrophoneOrder();
   const permission = createVoiceRecordingPermission(() => {
     void session.controller.appMovedToBackground();
   });
@@ -137,13 +150,14 @@ export const voiceInputAtom = Atom.make((get) => {
       });
     },
     selectInput: (inputs) => {
-      const known = recordingMicrophoneOrder;
-      if (!known) return null;
-      const order = rememberMicrophones(known, inputs);
-      if (order !== known) {
+      const order = rememberMicrophones(recordingMicrophoneOrder, inputs);
+      if (order !== recordingMicrophoneOrder) {
         void runAtomCommand(registry, saveMobilePreferences, {
           transform: (current) => ({
-            microphones: rememberMicrophones(deviceMicrophoneOrder(current.microphones), inputs),
+            microphoneOrder: rememberMicrophones(
+              deviceMicrophoneOrder(current.microphoneOrder),
+              inputs,
+            ),
           }),
         });
       }
@@ -164,22 +178,12 @@ export const voiceInputAtom = Atom.make((get) => {
       const token = acquireAudioSession("recording");
       audioToken = token;
       try {
-        const current = registry.get(mobilePreferencesAtom);
-        const preferences = AsyncResult.isSuccess(current)
-          ? current.value
-          : await Effect.runPromise(
-              AtomRegistry.getResult(registry, mobilePreferencesAtom).pipe(
-                Effect.orElseSucceed(() => null),
-              ),
-            );
-        recordingMicrophoneOrder = preferences
-          ? deviceMicrophoneOrder(preferences.microphones)
-          : null;
-        const builtInMicFirst =
-          Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
+        const preferences = AsyncResult.getOrElse(registry.get(mobilePreferencesAtom), () => null);
+        recordingMicrophoneOrder = deviceMicrophoneOrder(preferences?.microphoneOrder);
         // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
         await activateAudioSession(token, {
-          allowBluetoothRecording: !builtInMicFirst,
+          allowBluetoothRecording:
+            Platform.OS !== "ios" || ranksBluetoothAboveBuiltIn(recordingMicrophoneOrder),
           mixWithOthers: Platform.OS === "ios",
         });
       } catch (error) {
