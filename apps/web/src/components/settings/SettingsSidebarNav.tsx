@@ -10,7 +10,6 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
-  CircleAlertIcon,
   ArchiveIcon,
   BotIcon,
   ControlPadIcon,
@@ -581,7 +580,7 @@ function McpWarnings({
       title={single ? `${message}\n${single.label}` : message}
       onClick={single ? () => onSelect(single.environmentId) : undefined}
     >
-      <CircleAlertIcon aria-hidden className="size-4 text-warning" />
+      <span aria-hidden className="size-2 rounded-full bg-warning" />
     </Button>
   );
   return (
