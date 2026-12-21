@@ -237,7 +237,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           Effect.zip(Clock.currentTimeMillis),
           Effect.flatMap(([data, sentAt]) => {
             slowEncodes = sentAt - now > FRAME_INTERVAL_MS ? slowEncodes + 1 : 0;
-            return data ? writeFrame(frame, data, sentAt) : Effect.forkScoped(frame.ack);
+            return writeFrame(frame, data, sentAt);
           }),
           Effect.andThen(() => {
             encoding = false;

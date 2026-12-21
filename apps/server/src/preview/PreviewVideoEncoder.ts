@@ -18,13 +18,13 @@ export class PreviewVideoEncoderError extends Schema.TaggedError<PreviewVideoEnc
   }
 }
 
-/** Turns the next JPEG into a preview stream message, or null when the encoder skips it. */
+/** Turns the next JPEG into a video message for the preview stream. */
 export type PreviewVideoEncode = (
   jpeg: Uint8Array,
-) => Effect.Effect<Uint8Array | null, PreviewVideoEncoderError>;
+) => Effect.Effect<Uint8Array, PreviewVideoEncoderError>;
 
 interface EncoderWindow {
-  __supatermVideo(jpeg: string): Promise<string | null>;
+  __supatermVideo(jpeg: string): Promise<string>;
 }
 
 // Chrome offers VideoEncoder only to secure origins. `.invalid` never resolves; the route answers.
@@ -36,10 +36,10 @@ const encoderScript = (codec: PreviewStreamCodec) => `(() => {
   let size = "";
   let timestamp = 0;
   let chunk = null;
-  let failure = null;
   const encoder = new VideoEncoder({
     output: (output) => { chunk = output; },
-    error: (error) => { failure = error; },
+    // A failed encoder also rejects the flush below.
+    error: () => {},
   });
   window.__supatermVideo = async (jpeg) => {
     const image = await createImageBitmap(
@@ -66,13 +66,10 @@ const encoderScript = (codec: PreviewStreamCodec) => `(() => {
     // A steady clock gives every frame the same budget however rarely a slow viewer takes one.
     timestamp += ${FRAME_US};
     const frame = new VideoFrame(image, { timestamp, visibleRect: { x: 0, y: 0, width, height } });
-    chunk = null;
     encoder.encode(frame, { keyFrame });
     frame.close();
     image.close();
     await encoder.flush();
-    if (failure) throw failure;
-    if (!chunk) return null;
     const message = new Uint8Array(chunk.byteLength + 1);
     message[0] = chunk.type === "key" ? ${PREVIEW_STREAM_VIDEO_KEY} : ${PREVIEW_STREAM_VIDEO_DELTA};
     chunk.copyTo(message.subarray(1));
@@ -101,7 +98,7 @@ export const startVideoEncoder = Effect.fn("PreviewVideoEncoder.start")(function
         (data) => (globalThis as unknown as EncoderWindow).__supatermVideo(data),
         Buffer.from(jpeg).toString("base64"),
       );
-      return message === null ? null : Buffer.from(message, "base64");
+      return Buffer.from(message, "base64");
     });
   return encode;
 });

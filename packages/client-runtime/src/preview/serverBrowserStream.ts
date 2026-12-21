@@ -293,8 +293,6 @@ const ACK_MESSAGE = JSON.stringify({ type: "ack" });
 const PAUSE_MESSAGE = JSON.stringify({ type: "pause" });
 const RESUME_MESSAGE = JSON.stringify({ type: "resume" });
 
-const isJpeg = (data: ArrayBuffer) => new Uint8Array(data, 0, 1)[0] === 0xff;
-
 let decodableCodec: Promise<PreviewStreamCodec | null> | null = null;
 const detectCodec = () =>
   (decodableCodec ??= (async () => {
@@ -345,8 +343,8 @@ export function createPreviewStreamClient(
     if (decoder && decoder.state !== "closed") decoder.close();
     decoder = null;
   };
-  const decode = (ws: WebSocket, videoCodec: PreviewStreamCodec, data: ArrayBuffer) => {
-    const isKey = new Uint8Array(data, 0, 1)[0] === PREVIEW_STREAM_VIDEO_KEY;
+  const decode = (ws: WebSocket, videoCodec: PreviewStreamCodec, message: Uint8Array) => {
+    const isKey = message[0] === PREVIEW_STREAM_VIDEO_KEY;
     try {
       decoder ??= new VideoDecoder({
         output: events.onFrame,
@@ -357,7 +355,7 @@ export function createPreviewStreamClient(
         new EncodedVideoChunk({
           type: isKey ? "key" : "delta",
           timestamp: performance.now() * 1000,
-          data: new Uint8Array(data, 1),
+          data: message.subarray(1),
         }),
       );
     } catch {
@@ -406,7 +404,8 @@ export function createPreviewStreamClient(
         failures = 0;
         // An empty message is the server timing the link by its ack.
         if (event.data.byteLength > 0) {
-          if (codec && !isJpeg(event.data)) decode(ws, codec, event.data);
+          const message = new Uint8Array(event.data);
+          if (codec && message[0] !== 0xff) decode(ws, codec, message);
           else if (paused) pausedFrame = event.data;
           else events.onFrame(event.data);
         }
