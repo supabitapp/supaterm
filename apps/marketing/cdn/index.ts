@@ -31,16 +31,18 @@ export default {
     }
 
     const { pathname, searchParams } = new URL(request.url);
-    if (pathname.startsWith("/updates/")) {
+    const installer = parseInstaller(pathname, searchParams.get("sha256"));
+    if (!installer) {
       try {
         return await updateManifest(pathname, INSTALLERS);
       } catch (error) {
         console.error("Update feed failed", pathname, error);
-        return new Response(null, { status: 502, headers: { "Cache-Control": "no-store" } });
+        return new Response("Release temporarily unavailable. Please try again.", {
+          status: 502,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
     }
-    const installer = parseInstaller(pathname, searchParams.get("sha256"));
-    if (!installer) return new Response(null, { status: 404 });
 
     const { origin, name } = installer;
     try {

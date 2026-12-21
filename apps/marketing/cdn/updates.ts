@@ -1,18 +1,33 @@
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { XMLParser } from "fast-xml-parser";
 import { parse, stringify } from "yaml";
-import { INSTALLER_HOST, parseInstaller, RELEASES_URL } from "./installer.ts";
+import {
+  INSTALLER_HOST,
+  parseInstaller,
+  RELEASES_URL,
+  websiteFeed,
+  type ReleaseInfo,
+} from "./installer.ts";
 import { publishedRelease } from "./release.ts";
 
-const feedPath = /^\/updates\/((latest|nightly)(?:-mac|-linux(?:-arm64)?)?\.yml)$/;
+interface UpdateManifest extends ReleaseInfo {
+  files: { url: string; sha512: string }[];
+  path?: string;
+  releaseNotes?: string | { version: string; note: string }[];
+}
+
+const feedPath = /^\/updates\/((?:latest|nightly)(?:-mac|-linux(?:-arm64)?)?\.yml)$/;
 
 export async function updateManifest(path: string, bucket: R2Bucket) {
-  const [, file, channel] = feedPath.exec(path) ?? [];
+  const website = websiteFeed(path);
+  const file = website?.file ?? feedPath.exec(path)?.[1];
   if (!file) return new Response(null, { status: 404 });
 
-  const key = `https://${INSTALLER_HOST}/feed-cache${path}`;
+  const key = `https://${INSTALLER_HOST}/feed-cache/updates/${file}`;
   const cached = await caches.default.match(key);
-  const body = cached ? cached.body : await buildManifest(file, channel === "nightly", bucket);
+  const body = cached
+    ? await cached.text()
+    : await buildManifest(file, file.startsWith("nightly"), bucket);
   if (!cached) {
     await caches.default.put(
       key,
@@ -21,8 +36,26 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
       }),
     );
   }
-  return new Response(body, {
-    headers: { "Content-Type": "application/yaml", "Cache-Control": "no-store" },
+  if (!website) {
+    return new Response(body, {
+      headers: { "Content-Type": "application/yaml", "Cache-Control": "no-store" },
+    });
+  }
+
+  const { version, releaseDate, files } = parse(body) as UpdateManifest;
+  if (website.asset === "release.json") {
+    return Response.json(
+      { version, releaseDate },
+      {
+        headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" },
+      },
+    );
+  }
+  const installer = files.find(({ url }) => url.endsWith(`-${website.asset}`));
+  if (!installer) return new Response("Installer unavailable", { status: 404 });
+  return new Response(null, {
+    status: 302,
+    headers: { Location: installer.url, "Cache-Control": "no-store" },
   });
 }
 
@@ -59,12 +92,7 @@ async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
   const source = tag ? `download/${tag}` : "latest/download";
   const response = await fetch(`${RELEASES_URL}/${source}/${file}`);
   if (!response.ok) throw new Error(`Release manifest returned ${response.status}`);
-  const manifest = parse(await response.text()) as {
-    version: string;
-    files?: { url: string; sha512: string }[];
-    path?: string;
-    releaseNotes?: string | { version: string; note: string }[];
-  };
+  const manifest = parse(await response.text()) as UpdateManifest;
   if (tag ? tag !== `v${manifest.version}` : !/^\d+\.\d+\.\d+$/.test(manifest.version)) {
     throw new Error("Release version does not match the requested channel");
   }
