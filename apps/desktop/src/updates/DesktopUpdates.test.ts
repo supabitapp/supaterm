@@ -125,6 +125,9 @@ describe("DesktopUpdates", () => {
         harness.emit("update-downloaded", { version: "1.2.4" });
         yield* flushCallbacks;
         const downloadedStates = harness.sentStates.length;
+        harness.emit("download-progress", { percent: 99 });
+        yield* flushCallbacks;
+        assert.equal((yield* updates.getState).status, "downloaded");
 
         const result = yield* updates.check("poll");
         assert.isTrue(result.checked);
