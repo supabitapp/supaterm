@@ -123,7 +123,7 @@ Pin messages you want to return to, such as an agreed plan. Pins are saved with 
 
 On web and desktop, hover over a message and select the pin button. Select the preview below the thread title to jump to that message. Select it again to cycle through older pins. Use the arrow beside the preview to see all pins, jump to a specific message, or unpin it.
 
-On mobile, long-press the copy button under your message or tap the pin under an agent response. Open **Pinned messages** in the thread menu to jump to a message.
+On mobile, long-press the copy button under your message or tap the pin under an agent response. In the thread header, open **Pinned messages** and select a message to jump to it.
 
 ## Usage limits, subagents, and thread details
 
