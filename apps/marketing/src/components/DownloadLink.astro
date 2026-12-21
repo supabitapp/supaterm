@@ -1,0 +1,62 @@
+---
+import { Download, iconSvgElements } from "@supaterm/icons/nodes";
+import { RELEASES_URL } from "../lib/releases";
+
+interface Props {
+  label: string;
+  asset: string;
+}
+
+const { label, asset } = Astro.props;
+const format = asset.endsWith(".AppImage") ? "AppImage" : asset.slice(asset.lastIndexOf("."));
+---
+
+<a data-asset={asset} href={RELEASES_URL} aria-label={`Download ${label} ${format}`}>
+  {label}
+  <span>{format}</span>
+  <svg fill="currentColor" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Download)}></svg>
+</a>
+
+<style>
+  a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out;
+  }
+
+  span {
+    margin-left: auto;
+    color: var(--fg-muted);
+    font: 13px var(--font-mono);
+  }
+
+  svg {
+    flex: none;
+    color: var(--accent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+    }
+  }
+
+  a:active {
+    transform: scale(0.98);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a { transition: none; }
+    a:active { transform: none; }
+  }
+</style>

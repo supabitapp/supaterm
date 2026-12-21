@@ -1,6 +1,5 @@
 ---
 import { ArrowRight, ArrowUpRight, Check, EyeOff, iconSvgElements, Lock, LockOpen, Monitor, Smartphone } from "@supaterm/icons/nodes";
-import { SUPATERM_DARK_THEME_COLORS as theme } from "@supaterm/shared/themePalettes";
 // Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
 import desktopScreenshot from "../assets/app-desktop.webp";
 import CommandLine from "../components/CommandLine.astro";
@@ -8,28 +7,12 @@ import Hardware from "../components/Hardware.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
-import { GITHUB_REPOSITORY_URL, TAGLINE, TELEMETRY_DOCS_URL } from "../lib/site";
+import { GITHUB_REPOSITORY_URL, SITE_COLORS, TAGLINE, TELEMETRY_DOCS_URL } from "../lib/site";
 
 const description = "An open-source agentic development environment for desktop, web, and mobile. No signup. No telemetry.";
-
-const colors = {
-  "--bg": theme.canvas,
-  "--fg": theme.text,
-  "--fg-muted": theme.sidebarForeground,
-  "--fg-dim": theme.textMuted,
-  "--border": theme.border,
-  "--border-strong": theme.input,
-  "--surface": theme.surface,
-  "--sidebar": theme.sidebar,
-  "--accent": theme.updateForeground,
-  "--accent-surface": theme.updateSurface,
-  "--warn": theme.warningForeground,
-  "--action-fg": theme.messageActionForeground,
-  "--action-hover": theme.messageActionHover,
-};
 ---
 
-<Layout colors={colors} description={description}>
+<Layout colors={SITE_COLORS} description={description}>
   <!-- ── Hero ──────────────────────────────────────────────────── -->
   <section class="hero">
     <script is:inline>
@@ -342,8 +325,6 @@ const colors = {
 
   .hero-actions .hero-brew {
     align-self: center;
-    background: var(--surface);
-    border-color: var(--border-strong);
   }
 
   .hero-mobile {

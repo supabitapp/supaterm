@@ -700,4 +700,10 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       font-size: 12px;
     }
   }
+
+  @media (max-width: 359px) {
+    .nav-stars span {
+      display: none;
+    }
+  }
 </style>
