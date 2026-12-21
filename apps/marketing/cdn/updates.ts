@@ -8,12 +8,14 @@ import {
   websiteFeed,
   type ReleaseInfo,
 } from "./installer.ts";
-import { publishedRelease } from "./release.ts";
+import { fetchPublished, publishedRelease } from "./release.ts";
+
+type NightlyRelease = { version: string; note: string };
 
 interface UpdateManifest extends ReleaseInfo {
   files: { url: string; sha512: string }[];
   path?: string;
-  releaseNotes?: string | { version: string; note: string }[];
+  releaseNotes?: string | NightlyRelease[];
 }
 
 const feedPath = /^\/updates\/((?:latest|nightly)(?:-mac|-linux(?:-arm64)?)?\.yml)$/;
@@ -23,19 +25,7 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
   const file = website?.file ?? feedPath.exec(path)?.[1];
   if (!file) return new Response(null, { status: 404 });
 
-  const key = `https://${INSTALLER_HOST}/feed-cache/updates/${file}`;
-  const cached = await caches.default.match(key);
-  const body = cached
-    ? await cached.text()
-    : await buildManifest(file, file.startsWith("nightly"), bucket);
-  if (!cached) {
-    await caches.default.put(
-      key,
-      new Response(body, {
-        headers: { "Cache-Control": "public, max-age=60" },
-      }),
-    );
-  }
+  const body = await loadManifest(file, bucket);
   if (!website) {
     return new Response(body, {
       headers: { "Content-Type": "application/yaml", "Cache-Control": "no-store" },
@@ -62,8 +52,8 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
 const nightlyTag = /^v\d+\.\d+\.\d+-nightly\.\d+\.\d+$/;
 
 async function recentNotes() {
-  const response = await fetch(`${RELEASES_URL}.atom`);
-  if (!response.ok) throw new Error(`Release feed returned ${response.status}`);
+  const response = await fetchPublished(`${RELEASES_URL}.atom`);
+  if (!response) throw new Error("Release feed unavailable");
   const parser = new XMLParser({ isArray: (name) => name === "entry", parseTagValue: false });
   const { feed } = parser.parse(await response.text()) as {
     feed: { entry: { id: string; content: string }[] };
@@ -71,29 +61,87 @@ async function recentNotes() {
   return new Map(feed.entry.map(({ id, content }) => [id.slice(id.lastIndexOf("/") + 1), content]));
 }
 
-async function nightlyReleases() {
-  const [pointer, notes] = await Promise.all([
-    fetch(`${RELEASES_URL}/download/update-feed/nightly.json`),
-    recentNotes().catch(() => new Map<string, string>()),
-  ]);
-  if (!pointer.ok) throw new Error(`Nightly pointer returned ${pointer.status}`);
-  const release = await pointer.json<{ tag_name: string; body: string }>();
+async function nightlyPointer() {
+  const response = await fetchPublished(`${RELEASES_URL}/download/update-feed/nightly.json`);
+  if (!response) return;
+  const release = await response.json<{ tag_name: string; body: string }>();
   if (!nightlyTag.test(release.tag_name)) throw new Error("Invalid nightly release tag");
-  notes.set(release.tag_name, release.body);
+  return release;
+}
+
+async function nightlyReleases(lastServed: string | null | undefined) {
+  const [pointer, notes] = await Promise.all([
+    nightlyPointer().catch(() => undefined),
+    recentNotes().catch(() => new Map<string, string>(lastServed ? [[`v${lastServed}`, ""]] : [])),
+  ]);
+  if (pointer) notes.set(pointer.tag_name, pointer.body);
   return [...notes]
     .filter(([tag]) => nightlyTag.test(tag))
     .sort(([a], [b]) => compareSemverVersions(b, a))
     .map(([tag, note]) => ({ version: tag.slice(1), note }));
 }
 
-async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
-  const releases = nightly ? await nightlyReleases() : undefined;
-  const tag = releases ? `v${releases[0]!.version}` : undefined;
-  const source = tag ? `download/${tag}` : "latest/download";
-  const response = await fetch(`${RELEASES_URL}/${source}/${file}`);
-  if (!response.ok) throw new Error(`Release manifest returned ${response.status}`);
-  const manifest = parse(await response.text()) as UpdateManifest;
-  if (tag ? tag !== `v${manifest.version}` : !/^\d+\.\d+\.\d+$/.test(manifest.version)) {
+async function fetchManifest(file: string, releases: NightlyRelease[] | undefined) {
+  if (!releases) return fetchPublished(`${RELEASES_URL}/latest/download/${file}`);
+  while (releases.length) {
+    const url = `${RELEASES_URL}/download/v${releases[0]!.version}/${file}`;
+    const response = await fetchPublished(url);
+    if (response) return response;
+    releases.shift();
+  }
+}
+
+async function loadManifest(file: string, bucket: R2Bucket) {
+  const key = `https://${INSTALLER_HOST}/feed-cache/updates/${file}`;
+  const cache = caches.default;
+  const cached = await cache.match(key).catch(() => undefined);
+  if (cached && Date.now() - Number(cached.headers.get("X-Refreshed-At")) < 60_000) {
+    return cached.text();
+  }
+
+  const version = cached?.headers.get("X-Nightly-Version");
+  const releases = file.startsWith("nightly") ? await nightlyReleases(version) : undefined;
+  let body;
+  try {
+    const response = await fetchManifest(file, releases);
+    if (response) body = await buildManifest(await response.text(), releases, bucket);
+  } catch (error) {
+    if (!cached) throw error;
+    if (!releases || releases.some((release) => release.version === version)) {
+      console.warn("Serving cached update feed after refresh failed", file, error);
+      return cached.text();
+    }
+  }
+  if (!body) {
+    if (cached) await cache.delete(key).catch(() => {});
+    throw new Error("No published release manifest");
+  }
+  try {
+    await cache.put(
+      key,
+      new Response(body, {
+        headers: {
+          "Cache-Control": "public, max-age=3600",
+          "X-Refreshed-At": String(Date.now()),
+          ...(releases && { "X-Nightly-Version": releases[0]!.version }),
+        },
+      }),
+    );
+  } catch (error) {
+    console.warn("Update cache write failed", file, error);
+  }
+  return body;
+}
+
+async function buildManifest(
+  yaml: string,
+  releases: NightlyRelease[] | undefined,
+  bucket: R2Bucket,
+) {
+  const manifest = parse(yaml) as UpdateManifest;
+  if (
+    releases ? releases[0]!.version !== manifest.version : !/^\d+\.\d+\.\d+$/.test(manifest.version)
+  ) {
     throw new Error("Release version does not match the requested channel");
   }
   const assetUrl = (name: string) => {
@@ -107,9 +155,11 @@ async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
     entry.url = assetUrl(entry.url);
   }
   if (manifest.path) manifest.path = assetUrl(manifest.path);
-  if (!tag && !manifest.releaseNotes) {
+  if (!releases && !manifest.releaseNotes) {
     const stableTag = `v${manifest.version}`;
-    const release = await publishedRelease(bucket, stableTag, `stable/${stableTag}`);
+    const release = await publishedRelease(bucket, stableTag, `stable/${stableTag}`).catch(
+      () => undefined,
+    );
     const notes =
       release?.notes ??
       (await recentNotes()
