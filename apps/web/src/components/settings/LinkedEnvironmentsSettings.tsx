@@ -143,7 +143,7 @@ export function LinkedEnvironmentsSections() {
       return (
         <SettingsRow
           key={environmentId}
-          title={gt`This app may not read the links ${{ label }} holds.`}
+          title={gt`You don’t have permission to view links on ${{ label }}.`}
         />
       );
     return list?.state === "error" ? (
@@ -162,7 +162,7 @@ export function LinkedEnvironmentsSections() {
       id={search.id}
       title={search.title}
       variant={empty ? "plain" : "grouped"}
-      description={empty ? gt`Choose which machines your agents can work on.` : undefined}
+      description={empty ? gt`Link a computer to let your agents work there.` : undefined}
       headerAction={
         sources.length > 0 ? (
           <LinkActions sources={sources} showSeveral={presentationById.size > 2} />

@@ -17,17 +17,17 @@ export function useConnectEnvironment() {
     if (outcome === "linked" || outcome === "skipped") return;
     toastManager.add({
       type: "warning",
-      title: gt`Agent access`,
+      title: gt`Couldn’t grant agent access`,
       description:
         outcome === "no-address"
-          ? gt`Agents need an HTTPS, Tailscale, or Encrypted Relay address for this environment.`
-          : gt`Could not set up agent access. Try again in the environment’s Permissions.`,
+          ? gt`Add an HTTPS, Tailscale, or Encrypted Relay address.`
+          : gt`Open Permissions for this environment and try again.`,
     });
   };
 
   return {
     agentAccessNotice: (source: string) =>
-      gt`Full access lets agents on ${{ source }} use the new environment even when the app is closed. Manage access in Permissions.`,
+      gt`With full access, agents on ${{ source }} can use this environment even after you close the app. Change this in Permissions.`,
     connectPairing: async ({
       linkFrom,
       ...input
@@ -48,7 +48,6 @@ export function useConnectEnvironment() {
       toastManager.add({
         type: "success",
         title: gt`Environment connected`,
-        description: gt`The environment is saved and will reconnect on app startup.`,
       }),
   };
 }

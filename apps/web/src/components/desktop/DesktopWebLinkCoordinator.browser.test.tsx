@@ -252,15 +252,13 @@ it("starts a webpage's browser thread on the backend of the thread on screen", a
   expect(state.openScratchProject).toHaveBeenCalledExactlyOnceWith("vps", expect.any(String));
 });
 
-it("adds the backend from a pairing link after the user confirms its host", async () => {
+it("connects to the environment after the user confirms its address", async () => {
   setup();
   await using _coordinator = await mount(pairLink);
   await vi.waitFor(() =>
     expect(state.connectPairing).toHaveBeenCalledExactlyOnceWith({ pairingUrl }),
   );
-  expect(state.confirm).toHaveBeenCalledExactlyOnceWith(
-    "Add the backend at https://vps.example.com?",
-  );
+  expect(state.confirm).toHaveBeenCalledExactlyOnceWith("Connect to https://vps.example.com?");
   expect(state.navigate).not.toHaveBeenCalled();
 });
 

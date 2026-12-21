@@ -120,8 +120,11 @@ export function DesktopWebLinkCoordinator() {
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Could not add backend`,
-        description: error instanceof Error ? error.message : gt`Failed to add backend.`,
+        title: gt`Couldn’t connect to the environment`,
+        description:
+          error instanceof Error
+            ? error.message
+            : gt`Check the address or invitation and try again.`,
       }),
     );
 
@@ -140,7 +143,7 @@ export function DesktopWebLinkCoordinator() {
       return;
     }
     const source = appAtomRegistry.get(localLinkSourceAtom);
-    const question = gt`Add the backend at ${{ origin }}?`;
+    const question = gt`Connect to ${{ origin }}?`;
     const confirmed = await requestConfirmDialog(
       source ? `${question}\n\n${agentAccessNotice(source.label)}` : question,
     );

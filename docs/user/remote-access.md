@@ -116,22 +116,29 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 ## Link another environment
 
-When you choose **Connect an environment** on desktop or in a local browser, Supaterm also lets agents on your computer work on the new machine by default. This needs a full-access connection over HTTPS, Tailscale, or Encrypted Relay. SSH connections only connect the app. The link works in one direction and stays active when you close the app. To change or revoke access, open the environment’s **Permissions**. Reconnecting or adding a route leaves agent access unchanged.
+When you connect your laptop to a server with full access, agents on your laptop can start threads on the server. They can keep working after you close the app. Agents on the server don't get access to your laptop.
 
-Check **Settings → Environments → Agent access** to see which agents can work where. If you connected with limited permissions or want to link machines manually, use the steps below.
+Supaterm sets up this one-way link when you add a new environment on desktop or in a local browser. It needs an HTTPS, Tailscale, or Encrypted Relay address. If you connect over SSH or with limited access, agents need a separate link.
 
-Link two machines, such as your laptop and a VPS, so agents on one can launch, message, wait on, and stop threads on the other, answer their questions, and manage its queues, projects, and scheduled tasks.
+Open **Settings → Environments → Agent access** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. Reconnecting or adding a route keeps the same permissions.
 
-- On **web and desktop**, open **Settings → Environments**. Choose **Link** under **Agent access** in the list, or switch to **Map** and drag from one machine's **+** to another. If prompted, pick the machine whose agents will send the work. Pick the access level and choose **Also link back** for access in both directions. Use **Link several…** for multiple destinations. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there.
-- On **mobile**, open **Settings → Environments** and tap **Link** beside **Linked environments**. If prompted, choose the machine whose agents will send the work. Select one or more destinations, pick the access level, then confirm. For access in both directions, repeat with the other machine as the source.
-- From a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`, or `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
+### Link machines manually
 
-Update both machines first: older versions refuse links unless **Labs → Linked environments** is on. The pairing code is the target machine's consent. Links go one way and expire after 30 days unused.
+- On **web and desktop**, go to **Settings → Environments → Agent access → Link**. Choose where the agents run, where they can work, and how much access they get. Select **Also link back** for access in both directions. To link several computers at once, choose **Link several…**. In **Map**, drag from one computer's **+** to another.
+- On **mobile**, go to **Settings → Environments** and tap **Link** beside **Linked environments**. Choose the computer running the agents, select one or more destinations, then pick an access level. For two-way access, repeat with the computers reversed.
+- In a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`. For multiple destinations, use `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
 
-- **Access boundary**: Agents never get more on the target than the link's access level or their own thread mode. Below full access, linked agents can change only threads they started and skip project setup scripts. Threads a link starts are marked **From** with the source machine's name.
-- **Revoke**: The link appears in the target's **Settings → Sharing & access → Authorized clients** like any outside agent. **Forget** on the source also ends it there when the target confirms.
-- **Delegation**: Agents can hand a task to a linked machine with `delegate_task`, or ask you to link a machine through a card in the thread. Marking the thread Done marks the delegated thread Done too, unless it is in use there.
-- **Run a project elsewhere**: Choose **Add to another machine** from a project's **Run on** menu, then pick the destination and any ignored files to copy to its checkout.
+If you need a pairing code, get it from the destination. On older versions, turn on **Labs → Linked environments** on both computers first. Links expire after 30 days without use.
+
+### What linked agents can do
+
+Agents can start and stop threads, send messages, wait for replies, answer questions, and manage queues, projects, and scheduled tasks. Both the link's access level and the agent's thread mode limit what it can do. Below full access, agents can change only threads they started through the link. They also skip project setup scripts. Look for **From** and the source computer's name on those threads.
+
+Agents can hand off work with `delegate_task` or ask you to link a computer in the thread. Marking the thread Done also marks the delegated thread Done unless someone is using it.
+
+To run a project elsewhere, choose **Add to another machine** from the project's **Run on** menu. Pick the destination and any ignored files to copy to its checkout.
+
+To revoke a link on the destination, go to **Settings → Sharing & access → Authorized clients**. Choosing **Forget** on the source also ends the session on the destination once it confirms.
 
 ### Read a linked machine's threads
 

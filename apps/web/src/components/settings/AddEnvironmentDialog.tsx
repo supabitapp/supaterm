@@ -180,7 +180,6 @@ export function AddEnvironmentDialog({
       toastManager.add({
         type: "success",
         title: gt`Route added`,
-        description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
       });
     } else {
       notifyConnected();
@@ -234,7 +233,7 @@ export function AddEnvironmentDialog({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not add backend`,
+          title: gt`Couldn’t connect to the environment`,
           description: message,
         }),
       );
@@ -265,7 +264,7 @@ export function AddEnvironmentDialog({
         reportFailure(
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`,
+            : gt`Check the address or invitation and try again.`,
         );
         return;
       }
@@ -283,7 +282,7 @@ export function AddEnvironmentDialog({
         reportFailure(
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`,
+            : gt`Check the address or invitation and try again.`,
         );
       }
       setIsAddingSavedBackend(false);
@@ -568,11 +567,11 @@ export function AddEnvironmentDialog({
           </DialogTitle>
           <DialogDescription>
             {routeTarget
-              ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
+              ? gt`Pair again using another address for this environment, such as its Tailscale name.`
               : prefill && mode === "manual"
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
+                ? gt`On ${{ environment: prefill.label }}, get a code in Settings → Sharing & access or run \`supaterm auth pairing create\`.`
                 : mode === "ssh"
-                  ? gt`Use local SSH config, agent, and tunnels for the backend.`
+                  ? gt`Enter a host or choose one from your SSH config.`
                   : gt`On the other computer, open Settings → Sharing & access → Pair a device.`}
           </DialogDescription>
         </DialogHeader>
@@ -644,11 +643,7 @@ export function AddEnvironmentDialog({
             </Button>
           ) : null}
           <Button disabled={submitDisabled} onClick={() => void handleAddSavedBackend()}>
-            {isAddingSavedBackend
-              ? gt`Connecting…`
-              : routeTarget
-                ? gt`Add route`
-                : gt`Connect an environment`}
+            {isAddingSavedBackend ? gt`Connecting…` : routeTarget ? gt`Add route` : gt`Connect`}
           </Button>
         </DialogFooter>
       </DialogPopup>

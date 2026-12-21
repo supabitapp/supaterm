@@ -8369,6 +8369,14 @@
   "5c08b15651d839e7": [["shortcut"], " para desfazer"],
   "c9d86f68f5e2e61f": "Desfazer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
+  "656fc5e1a2d8abe0": "Não foi possível dar acesso aos agentes",
+  "b516abe97047e616": "Adicione um endereço HTTPS, Tailscale ou Encrypted Relay.",
+  "1734907d4b72ca4d": "Abra as permissões deste ambiente e tente novamente.",
+  "25484df8dc36ac5d": [
+    "Com acesso total, os agentes em ",
+    ["source"],
+    " podem trabalhar nesse ambiente mesmo depois que você fechar o aplicativo. Altere o acesso em Permissões."
+  ],
   "1cb8a5dbdef2d085": [
     "A API da área de transferência não está disponível ao copiar ",
     ["target"],
@@ -11670,10 +11678,9 @@
   ],
   "0583db8dba6da79c": "Instalando a atualização. O app será reaberto automaticamente.",
   "98d972592024c01a": "Não foi possível abrir o link",
-  "66c2203e8ec53f5e": "Não foi possível adicionar o backend",
-  "54012076139dd46f": "Falha ao adicionar o backend.",
-  "aed00530c8bb0c82": ["Adicionar o backend em ", ["origin"], "?"],
-  "7a8dae29148e27a5": "O ambiente foi salvo e vai se reconectar quando o app iniciar.",
+  "0ba44a681f1efda3": "Não foi possível conectar ao ambiente",
+  "6b2a521f90278b85": "Confira o endereço ou o convite e tente novamente.",
+  "08e16e26b0d93915": ["Conectar a ", ["origin"], "?"],
   "0926a12d90f0a91a": "Todos ociosos",
   "33db9717f03232b4": "Não lidas",
   "524b8d47e6a3323b": [
@@ -11806,7 +11813,6 @@
   "66dffd5ccc368fb8": "Revise o que roda neste ambiente antes de usar simuladores e emuladores.",
   "8c17dca2ebf5a65a": "Simuladores",
   "fe07417ad744e88c": "Acesso dos agentes",
-  "14ff9a56b939fcb0": "Os agentes precisam de um endereço HTTPS, Tailscale ou Encrypted Relay para este ambiente.",
   "aef0117743a4cfda": "Ativar o device hub",
   "3e49cb6102c735e1": "Permitir que os agentes controlem dispositivos",
   "bb13948928f4ce11": "Instalando…",
@@ -15314,24 +15320,17 @@
   "dcd0fc3afe1b15d5": "Concluir depois",
   "05c20e07375e8110": "Rota adicionada",
   "ecf6d25bd856417f": "Ambiente conectado",
-  "c786ff3d965c64af": "Não foi possível configurar o acesso dos agentes. Tente novamente nas permissões do ambiente.",
-  "b3fd7bc8eee6beff": [
-    "Com acesso total, os agentes em ",
-    ["source"],
-    " podem usar o novo ambiente mesmo com o aplicativo fechado. Gerencie o acesso em Permissões."
-  ],
-  "1ccb63be368ad475": [["environment"], " agora tem outra forma de conexão."],
   "51b74d20061e5f02": "CODIGO",
   "f4a7346fa861118f": "Pesquise hosts ou digite devbox",
   "c1870c996d00a8f9": ["Adicionar uma rota para ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
-  "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
-  "992762e796535e13": [
-    "Crie um código de pareamento em ",
+  "f59232b5e5cb6188": "Pareie este ambiente de novo usando outro endereço, como o nome dele no Tailscale.",
+  "6b1c733524e028fb": [
+    "Em ",
     ["environment"],
-    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", obtenha um código em Configurações → Compartilhamento e acesso ou execute `supaterm auth pairing create`."
   ],
-  "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
+  "7be64f96250de5b9": "Digite um host ou escolha um na configuração do SSH.",
   "3982ffff0001552f": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
   "60adb9ac8a8e147c": "Método de conexão",
   "b1e9f89276e44442": "Endereço ou SSH",
@@ -17320,8 +17319,9 @@
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
   "18b1d4d42b945b34": "Máquinas",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
+  "c0ded87ff9358bc2": ["Você não tem permissão para ver os vínculos em ", ["label"], "."],
   "a038d8260417dab9": ["Não foi possível carregar os vínculos de ", ["source"]],
-  "c3c63f766973c4bc": "Escolha em quais máquinas seus agentes podem trabalhar.",
+  "38491da9418c618d": "Vincule um computador para que seus agentes possam trabalhar nele.",
   "9426460c8884b2c5": ["Esquecer vínculo de ", ["source"], " para ", ["target"]],
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",
