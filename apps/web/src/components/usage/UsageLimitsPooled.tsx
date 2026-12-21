@@ -4,14 +4,18 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  hasLimitBalances,
 } from "@supaterm/shared/usageLimits";
 import { collectExternalUsageLinks, collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
 import { ExternalLinkIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
+import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { environmentPresentations } from "../../state/presentation";
 import { ensureLocalApi } from "../../localApi";
 import { Button } from "../ui/button";
+import { Label } from "../ui/label";
+import { Switch } from "../ui/switch";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
@@ -52,6 +56,7 @@ export function UsageLimitsSection({
   readonly accessPrompts: readonly UsageAccessPrompt[];
 }) {
   const now = Math.max(refreshedAt, useNowMinuteMs());
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const gt = useGT();
   const m = useMessages();
@@ -59,15 +64,24 @@ export function UsageLimitsSection({
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   const quotaSources = collectHttpQuotaSources(presentations);
   const externalLinks = collectExternalUsageLinks(presentations, m);
-  const hasBalances =
-    pools.length > 0 ||
-    quotaSources.some((source) =>
-      source.quotaAccounts?.some((account) => account.windows.length > 0),
-    );
+  const hasBalances = hasLimitBalances(pools, quotaSources);
   const prompts = hasBalances ? [] : accessPrompts;
   const notices = collectLimitNotices(presentations, m, prompts);
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {hasBalances && (
+        <Label className="self-end">
+          {gt`Show usage consumed`}
+          <Switch
+            size="sm"
+            hitArea="comfortable"
+            checked={showUsed}
+            onCheckedChange={(usageLimitsShowUsed) =>
+              void updateClientSettings({ usageLimitsShowUsed })
+            }
+          />
+        </Label>
+      )}
       {pools.map((pool) => (
         <UsageLimitLedger
           key={pool.driver}

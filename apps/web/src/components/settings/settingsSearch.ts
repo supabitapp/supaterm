@@ -792,12 +792,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "usage-limits-show-used",
-    title: msg("Show usage consumed"),
-    to: "/settings/appearance",
-    searchTerms: [msg("usage limits bars direction used remaining quota percent")],
-  },
-  {
     id: "language",
     title: msg("Language"),
     to: "/settings/general",
