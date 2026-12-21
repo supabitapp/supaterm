@@ -79,7 +79,6 @@ vi.mock("../../state/workspace", () => ({
 vi.mock("../../state/project-has-threads", () => ({ useProjectHasThreads: () => false }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => useAtomValue(projectsAtom),
-  useThreadShells: () => [],
   useEnvironmentServerConfig: (id: EnvironmentId | null) => configs.get(id!) ?? null,
   useServerConfigs: () => configs,
 }));
@@ -93,7 +92,15 @@ vi.mock("../../lib/appState", () => ({
     return () => transport.appActive.delete(onActive);
   },
 }));
+vi.mock("../../state/threads", () => ({
+  environmentThreadShells: { threadShellsAtom: Atom.make([]) },
+}));
 vi.mock("../../state/projects", () => ({
+  environmentProjects: {
+    get projectsAtom() {
+      return projectsAtom;
+    },
+  },
   projectEnvironment: { openScratch: transport.openScratchCommand, readFile: () => null },
 }));
 vi.mock("../../state/use-atom-command", () => ({

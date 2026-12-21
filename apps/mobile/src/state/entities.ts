@@ -114,10 +114,6 @@ export function useProjects(): ReadonlyArray<EnvironmentProject> {
   return useAtomValue(environmentProjects.projectsAtom);
 }
 
-export function useThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(environmentThreadShells.threadShellsAtom);
-}
-
 /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
 export function useVisibleThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(
@@ -155,12 +151,6 @@ export function useNavigationThreadShells(): ReadonlyArray<EnvironmentThreadShel
 
 export function useProject(ref: ScopedProjectRef | null): EnvironmentProject | null {
   return useAtomValue(ref === null ? EMPTY_PROJECT_ATOM : environmentProjects.projectAtom(ref));
-}
-
-export function useThreadShell(ref: ScopedThreadRef | null): EnvironmentThreadShell | null {
-  return useAtomValue(
-    ref === null ? EMPTY_THREAD_SHELL_ATOM : environmentThreadShells.threadShellAtom(ref),
-  );
 }
 
 export function useQuietThreadShell(ref: ScopedThreadRef | null): EnvironmentThreadShell | null {

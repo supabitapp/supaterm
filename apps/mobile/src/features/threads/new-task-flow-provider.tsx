@@ -27,7 +27,7 @@ import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/tria
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
 
-import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
+import { useProjects, useServerConfigs } from "../../state/entities";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
@@ -101,11 +101,8 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { readRefExists, type VcsRef } from "@supaterm/client-runtime/state/vcs";
-import {
-  buildHomeProjectScopes,
-  sortHomeProjectScopes,
-  type HomeProjectScope,
-} from "../home/homeThreadList";
+import { buildHomeProjectScopes, type HomeProjectScope } from "../home/homeThreadList";
+import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
   resolveNewTaskBranchWorktreePath,
@@ -350,23 +347,18 @@ function useNewTaskFlowValue(
   const gt = useGT();
   const messages = useMessages();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const { savedConnectionsById } = useSavedRemoteConnections();
   const groupingSettings = useMobileProjectGroupingSettings();
 
-  const projectScopes = sortHomeProjectScopes({
-    scopes: buildHomeProjectScopes(
-      {
-        projects,
-        environmentId: null,
-        projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
-      },
-      messages,
-    ),
-    threads,
-    pendingTasks: [],
-    projectSortOrder: "updated_at",
-  });
+  const projectScopes = buildHomeProjectScopes(
+    {
+      projects: sidebarOrderedProjects,
+      environmentId: null,
+      projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
+    },
+    messages,
+  );
 
   const flowKey = route?.flowKey ?? INACTIVE_FLOW_KEY;
   const routePendingTaskId = route?.pendingTaskId;

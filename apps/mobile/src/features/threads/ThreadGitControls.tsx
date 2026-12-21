@@ -27,7 +27,7 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { useThreadShell } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
 import { useEnvironmentScope } from "../../state/session";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
@@ -90,7 +90,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
     props.hasThread !== false && resolvedEnvironmentId !== null && String(threadId).length > 0
       ? { environmentId: resolvedEnvironmentId, threadId: ThreadId.make(String(threadId)) }
       : null;
-  const thread = useThreadShell(threadRef);
+  const thread = useQuietThreadShell(threadRef);
   const runtime = useRemoteEnvironmentRuntime(resolvedEnvironmentId);
   const supportsPullRequestLinks = (runtime?.serverConfig ?? null) !== null;
   const reconciledPullRequests = useReconciledThreadPullRequests(
