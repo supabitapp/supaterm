@@ -204,7 +204,6 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       const write = (data: Uint8Array | string) => writeAll([data]);
       // Clients older servers never told this keep reconnecting to change the cap.
       yield* write(FRAME_CAP_SUPPORTED);
-      const canSend = (now: number) => !encoding && window.canSend(now);
       // Frames are frequent and share the session span.
       const writeFrame = Effect.fnUntraced(function* (frame: Frame, data: Uint8Array, now: number) {
         // Viewers ack every binary message and cannot decode an empty one, so it paints
@@ -249,14 +248,14 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       };
       const sendPending = Clock.currentTimeMillis.pipe(
         Effect.flatMap((now) => {
-          if (pending === null || streamPaused || !canSend(now)) return Effect.void;
+          if (pending === null || encoding || !window.canSend(now)) return Effect.void;
           const next = pending;
           pending = null;
           return sendFrame(next, now);
         }),
       );
-      const sendOutput = Effect.zip(Queue.take(viewer.output), Clock.currentTimeMillis).pipe(
-        Effect.flatMap(([output, now]) => {
+      const sendOutput = Queue.take(viewer.output).pipe(
+        Effect.flatMap((output) => {
           switch (output._tag) {
             case "frame": {
               if (streamPaused) {
@@ -264,12 +263,11 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
               }
               // A waiting frame is older, so a newer one replaces it and never follows it.
               const superseded = pending;
-              const sending = canSend(now);
-              pending = sending ? null : output;
+              pending = output;
               // Never sent, but Chromium still waits for its ack.
               return Effect.andThen(
                 superseded ? Effect.forkScoped(superseded.ack) : Effect.void,
-                sending ? sendFrame(output, now) : Effect.void,
+                sendPending,
               );
             }
             case "viewport":

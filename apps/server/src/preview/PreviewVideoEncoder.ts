@@ -31,6 +31,8 @@ interface EncoderWindow {
 const ENCODER_URL = "https://supaterm.invalid/";
 const FRAME_US = 33_333;
 const BITRATE = 4_000_000;
+// A stuck page never answers, and frames wait for the encode in progress.
+const ENCODE_TIMEOUT = "2 seconds";
 
 const encoderScript = (codec: PreviewStreamCodec) => `(() => {
   let size = "";
@@ -45,7 +47,7 @@ const encoderScript = (codec: PreviewStreamCodec) => `(() => {
     const image = await createImageBitmap(
       new Blob([Uint8Array.fromBase64(jpeg)], { type: "image/jpeg" }),
     );
-    // 4:2:0 video needs even sides.
+    // H.264 needs even sides.
     const width = image.width & ~1;
     const height = image.height & ~1;
     const keyFrame = size !== width + "x" + height;
@@ -58,7 +60,7 @@ const encoderScript = (codec: PreviewStreamCodec) => `(() => {
         bitrate: ${BITRATE},
         framerate: 30,
         latencyMode: "realtime",
-        // Without this Chrome tunes for camera video: larger chunks and softer text.
+        // Chrome tunes for camera video otherwise. On text pages H.264 measured softer and larger.
         contentHint: "text",
         ${codec === "h264" ? 'avc: { format: "annexb" },' : ""}
       });
@@ -78,28 +80,37 @@ const encoderScript = (codec: PreviewStreamCodec) => `(() => {
   };
 })()`;
 
-const attempt = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({ try: run, catch: (cause) => new PreviewVideoEncoderError({ cause }) });
-
 export const startVideoEncoder = Effect.fn("PreviewVideoEncoder.start")(function* (
   openPage: () => Promise<Page>,
   codec: PreviewStreamCodec,
 ) {
-  const page = yield* Effect.acquireRelease(attempt(openPage), (page) =>
-    Effect.promise(() => page.close().catch(constVoid)),
-  );
-  yield* attempt(async () => {
+  const opening = openPage();
+  // Not awaited: a viewer that leaves must not wait for a page still opening or stuck.
+  const close = Effect.sync(() => void opening.then((page) => page.close()).catch(constVoid));
+  yield* Effect.addFinalizer(() => close);
+  const attempt = <A>(run: (page: Page) => Promise<A>) =>
+    Effect.tryPromise({
+      try: () => opening.then(run),
+      catch: (cause) => new PreviewVideoEncoderError({ cause }),
+    });
+  yield* attempt(async (page) => {
     await page.route(ENCODER_URL, (route) => route.fulfill({ contentType: "text/html", body: "" }));
     await page.goto(ENCODER_URL);
     await page.evaluate(encoderScript(codec));
-  });
+  }).pipe(Effect.tapError(() => close));
   const encode: PreviewVideoEncode = (jpeg) =>
-    attempt(async () => {
-      const message = await page.evaluate(
+    attempt((page) =>
+      page.evaluate(
         (data) => (globalThis as unknown as EncoderWindow).__supatermVideo(data),
         Buffer.from(jpeg).toString("base64"),
-      );
-      return Buffer.from(message, "base64");
-    });
+      ),
+    ).pipe(
+      Effect.map((message) => Buffer.from(message, "base64")),
+      Effect.timeoutOrElse({
+        duration: ENCODE_TIMEOUT,
+        orElse: () => Effect.fail(new PreviewVideoEncoderError({ cause: "timed out" })),
+      }),
+      Effect.tapError(() => close),
+    );
   return encode;
 });

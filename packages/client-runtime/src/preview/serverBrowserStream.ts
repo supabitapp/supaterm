@@ -293,6 +293,8 @@ const ACK_MESSAGE = JSON.stringify({ type: "ack" });
 const PAUSE_MESSAGE = JSON.stringify({ type: "pause" });
 const RESUME_MESSAGE = JSON.stringify({ type: "resume" });
 
+const nowMicros = () => Math.round(performance.now() * 1000);
+
 let decodableCodec: Promise<PreviewStreamCodec | null> | null = null;
 const detectCodec = () =>
   (decodableCodec ??= (async () => {
@@ -338,6 +340,8 @@ export function createPreviewStreamClient(
   // Older servers ignore pause; their latest frame paints on resume so an idle page is not stale.
   let pausedFrame: ArrayBuffer | null = null;
   let decoder: VideoDecoder | null = null;
+  let imageReceivedAt = 0;
+  let owedAcks = 0;
 
   const closeDecoder = () => {
     if (decoder && decoder.state !== "closed") decoder.close();
@@ -347,14 +351,20 @@ export function createPreviewStreamClient(
     const isKey = message[0] === PREVIEW_STREAM_VIDEO_KEY;
     try {
       decoder ??= new VideoDecoder({
-        output: events.onFrame,
+        output: (frame) => {
+          // Images skip the decoder, so one that came later may already be painted.
+          if (frame.timestamp < imageReceivedAt) return frame.close();
+          pausedFrame = null;
+          events.onFrame(frame);
+        },
         error: () => stopVideo(ws),
       });
+      decoder.ondequeue = () => acknowledge(ws);
       if (isKey) decoder.configure(decoderConfig(videoCodec));
       decoder.decode(
         new EncodedVideoChunk({
           type: isKey ? "key" : "delta",
-          timestamp: performance.now() * 1000,
+          timestamp: nowMicros(),
           data: message.subarray(1),
         }),
       );
@@ -365,8 +375,12 @@ export function createPreviewStreamClient(
   // Each chunk builds on the last, so a viewer that cannot decode one reconnects for JPEGs.
   const stopVideo = (ws: WebSocket) => {
     codec = null;
-    decodableCodec = Promise.resolve(null);
     ws.close();
+  };
+  // Chunks cannot be skipped, so a decoder that falls behind holds the server back.
+  const acknowledge = (ws: WebSocket) => {
+    if (decoder && decoder.decodeQueueSize > 1) return;
+    for (; owedAcks > 0; owedAcks--) ws.send(ACK_MESSAGE);
   };
 
   // The server re-offers a picker still open, under a new id, when this viewer reattaches.
@@ -386,6 +400,7 @@ export function createPreviewStreamClient(
     if (stopped) return;
     const connectedPaused = paused;
     frameCapSupported = false;
+    owedAcks = 0;
     const ws = new WebSocket(streamUrl());
     ws.binaryType = "arraybuffer";
     socket = ws;
@@ -406,14 +421,14 @@ export function createPreviewStreamClient(
         if (event.data.byteLength > 0) {
           const message = new Uint8Array(event.data);
           if (codec && message[0] !== 0xff) decode(ws, codec, message);
-          else if (paused) pausedFrame = event.data;
-          else events.onFrame(event.data);
+          else {
+            imageReceivedAt = nowMicros();
+            if (paused) pausedFrame = event.data;
+            else events.onFrame(event.data);
+          }
         }
-        const acknowledge = () => ws.send(ACK_MESSAGE);
-        // Chunks cannot be skipped, so a decoder that falls behind holds the server back.
-        if (decoder && decoder.decodeQueueSize > 1)
-          decoder.addEventListener("dequeue", acknowledge, { once: true });
-        else acknowledge();
+        owedAcks++;
+        acknowledge(ws);
         return;
       }
       if (typeof event.data !== "string") return;

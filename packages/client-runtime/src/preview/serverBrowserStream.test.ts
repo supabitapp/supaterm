@@ -117,49 +117,78 @@ describe("preview stream control", () => {
   it("decodes video beside images and reconnects for images when decoding fails", async () => {
     vi.useFakeTimers();
     try {
-      const decoded: Array<{ type: string; data: Uint8Array }> = [];
-      let fail = () => {};
+      const decoded: Array<{ type: string; timestamp: number; data: Uint8Array }> = [];
+      let decoder!: FakeDecoder;
+      class FakeDecoder {
+        static isConfigSupported = async ({ codec }: { codec: string }) => ({
+          supported: codec.startsWith("avc1"),
+        });
+        state = "configured";
+        decodeQueueSize = 0;
+        ondequeue = () => {};
+        readonly output: (frame: object) => void;
+        readonly error: () => void;
+        constructor(init: { output: (frame: object) => void; error: () => void }) {
+          this.output = init.output;
+          this.error = init.error;
+          decoder = this;
+        }
+        configure() {}
+        decode(chunk: (typeof decoded)[number]) {
+          decoded.push(chunk);
+        }
+        close() {
+          this.state = "closed";
+        }
+      }
+      vi.stubGlobal("VideoDecoder", FakeDecoder);
       vi.stubGlobal("EncodedVideoChunk", function (this: object, init: object) {
         Object.assign(this, init);
       });
-      vi.stubGlobal(
-        "VideoDecoder",
-        class {
-          static isConfigSupported = async ({ codec }: { codec: string }) => ({
-            supported: codec.startsWith("avc1"),
-          });
-          state = "configured";
-          decodeQueueSize = 0;
-          constructor({ error }: { error: () => void }) {
-            fail = error;
-          }
-          configure() {}
-          decode(chunk: (typeof decoded)[number]) {
-            decoded.push(chunk);
-          }
-          close() {
-            this.state = "closed";
-          }
-        },
-      );
       const { client, onFrame } = connect();
       await vi.advanceTimersByTimeAsync(0);
       const socket = FakeSocket.current;
       expect(new URL(socket.url).searchParams.get("codec")).toBe("h264");
+      const outputFrame = (chunk: (typeof decoded)[number]) => {
+        const frame = { timestamp: chunk.timestamp, close: vi.fn() };
+        decoder.output(frame);
+        return frame;
+      };
 
-      const jpeg = new Uint8Array([0xff, 0xd8]).buffer;
-      socket.message(jpeg);
-      expect(onFrame).toHaveBeenCalledExactlyOnceWith(jpeg);
-      // Video keeps decoding while paused, because each chunk builds on the last.
       socket.message(new Uint8Array([1, 10]).buffer);
+      expect(onFrame).toHaveBeenLastCalledWith(outputFrame(decoded[0]!));
+
+      // Video keeps decoding while paused, because each chunk builds on the last.
       client.setPaused(true);
+      vi.advanceTimersByTime(10);
       socket.message(new Uint8Array([0, 11]).buffer);
       expect(decoded).toMatchObject([
         { type: "key", data: new Uint8Array([10]) },
         { type: "delta", data: new Uint8Array([11]) },
       ]);
+      client.setPaused(false);
 
-      fail();
+      // The image is newer than the chunk still decoding, which must not paint over it.
+      vi.advanceTimersByTime(10);
+      const image = new Uint8Array([0xff, 0xd8]).buffer;
+      socket.message(image);
+      expect(outputFrame(decoded[1]!).close).toHaveBeenCalled();
+      expect(onFrame).toHaveBeenLastCalledWith(image);
+
+      // A decoder that falls behind holds back every ack until it has caught up.
+      const acks = () => socket.sent.filter((sent) => sent === '{"type":"ack"}').length;
+      expect(acks()).toBe(3);
+      decoder.decodeQueueSize = 3;
+      socket.message(new Uint8Array([0, 12]).buffer);
+      socket.message(new Uint8Array([0, 13]).buffer);
+      decoder.decodeQueueSize = 2;
+      decoder.ondequeue();
+      expect(acks()).toBe(3);
+      decoder.decodeQueueSize = 1;
+      decoder.ondequeue();
+      expect(acks()).toBe(5);
+
+      decoder.error();
       expect(socket.readyState).toBe(3);
       socket.dispatchEvent(Object.assign(new Event("close"), { code: 1005 }));
       vi.advanceTimersByTime(500);
