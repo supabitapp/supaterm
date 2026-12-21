@@ -287,7 +287,7 @@ describe("ProviderContinuationService", () => {
             payload: {
               id: parentRunId,
               threadId,
-              ordinal: 1,
+              ordinal: 2,
               providerInstanceId: instanceId,
               modelSelection,
               providerThreadId: null,
@@ -323,7 +323,7 @@ describe("ProviderContinuationService", () => {
             payload: {
               id: interruptedRunId,
               threadId,
-              ordinal: 2,
+              ordinal: 3,
               providerInstanceId: instanceId,
               modelSelection,
               providerThreadId: null,
@@ -363,6 +363,27 @@ describe("ProviderContinuationService", () => {
         ],
       });
 
+      const { delegatedCompletion: _delivery, ...parent } =
+        (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+      const laterId = RunId.make("run:steer-recovery-newer");
+      yield* sink.write({
+        events: [
+          {
+            id: EventId.make("evt:steer-later-run"),
+            type: "run.created",
+            threadId,
+            runId: laterId,
+            occurredAt: now,
+            payload: {
+              ...parent,
+              id: laterId,
+              ordinal: 4,
+              userMessageId: MessageId.make("message:newer"),
+              workStartedAt: DateTime.subtract(now, { minutes: 5 }),
+            },
+          },
+        ],
+      });
       const redelivered = yield* awaitEvent(
         (event) =>
           event.type === "run.created" &&
@@ -384,6 +405,7 @@ describe("ProviderContinuationService", () => {
       const message = after.messages.find((candidate) => candidate.id === delegatedMessageId);
       assert.equal(message?.delegatedCompletion?.generation, 1);
       assert.lengthOf(message?.delegatedCompletion?.taskIds ?? [], 2);
+      assert.deepEqual(after.runs.at(-1)?.workStartedAt, now);
     }).pipe(Effect.provide(harnessLayer("continuation-unaccepted-steer")), Effect.scoped),
   );
 

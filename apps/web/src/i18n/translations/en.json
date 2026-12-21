@@ -8299,6 +8299,17 @@
   "3d0ca8ac1b8bfb69": "Failed to undo marking as Done",
   "54604e3f4e62f601": ["Unpin group \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "This will move the group's threads out of your pinned section.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unpin ", ["count"], " thread?"],
+        "other": ["Unpin ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "This will move these threads out of your pinned section.",
   "d1b05dce314d9c1e": "Unpin thread \"this thread\"?",
   "d76787f796274a3c": ["Unpin thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "This will move the thread out of your pinned section.",
@@ -10225,6 +10236,7 @@
   "3ec2ebf930703fe7": "Usage",
   "0424f7ef1bbd30f8": "Limits",
   "15166c1be00d83be": "Unavailable",
+  "9934be8a15d616f3": [["amount"], " (partial)"],
   "1d28859f957f9a4b": "Used",
   "b542cf2e60ab1a0a": "Left",
   "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
@@ -12350,6 +12362,7 @@
   "ee07a37a7d4fa36f": "The next page failed.",
   "d1e2a4e443e39c86": "Select an issue first",
   "8077d6efcae6cf94": "Loading issues",
+  "cd87cdd348f8dc82": "Could not load issues",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -13200,6 +13213,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ files"],
   "f192df1431dc553d": ["viewed in ", ["app"]],
   "b220feac2662ad6e": "viewed",
   "5ed25b84783d8069": "These ticks are kept here, not on the host",

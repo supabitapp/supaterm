@@ -1,5 +1,6 @@
 import { resolveComposerChipRange } from "@supaterm/shared/composerInlineTokens";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { providerSkillHasFile } from "@supaterm/client-runtime/providerSkills";
 import * as Dialog from "./ui/Dialog";
 import { ComposerContextId } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -218,6 +219,10 @@ export function ComposerEditor({
   const selectedSkill = selectedSkillName
     ? props.skills?.find((skill) => skill.name === selectedSkillName)
     : undefined;
+  const selectedSkillPath =
+    selectedSkill?.path && providerSkillHasFile({ path: selectedSkill.path })
+      ? selectedSkill.path
+      : undefined;
   const record = draft.context?.records.find(
     (entry) => entry.contextId === selectedReference?.contextId,
   );
@@ -299,11 +304,11 @@ export function ComposerEditor({
               : undefined)
           }
           {...(selectedSkill?.description ? { skillDescription: selectedSkill.description } : {})}
-          {...(selectedSkill?.path && onOpenMention
+          {...(selectedSkillPath && onOpenMention
             ? {
                 onOpenSkill: () => {
                   setSelected(null);
-                  onOpenMention(selectedSkill.path!);
+                  onOpenMention(selectedSkillPath);
                 },
               }
             : {})}

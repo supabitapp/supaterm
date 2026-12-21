@@ -388,6 +388,24 @@ export const CHAT_MARKDOWN_MATH_REMARK_PLUGIN: Pluggable = [
   { singleDollarTextMath: true },
 ];
 
+const DOLLAR_SIGN = "$".charCodeAt(0);
+
+/** Forges read llm-math's `\(…\)` and `\[…\]` as escaped brackets, so this keeps only `$` math. */
+function remarkDollarMath(this: Processor, options: Parameters<typeof remarkMath>[0]) {
+  remarkMath.call(this, options);
+  const extensions = this.data().micromarkExtensions ?? [];
+  const { flow, text } = extensions.pop() ?? {};
+  extensions.push({
+    flow: { [DOLLAR_SIGN]: flow?.[DOLLAR_SIGN] },
+    text: { [DOLLAR_SIGN]: text?.[DOLLAR_SIGN] },
+  });
+}
+
+export const CHANGE_REQUEST_MATH_REMARK_PLUGIN: Pluggable = [
+  remarkDollarMath,
+  { singleDollarTextMath: true },
+];
+
 export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   remarkGfm,
   remarkCjkFriendly,

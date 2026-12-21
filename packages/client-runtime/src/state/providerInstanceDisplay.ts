@@ -27,16 +27,18 @@ export function resolveProviderInstanceDisplayName(
   return trimmedSnapshotName || kindLabel;
 }
 
+// Stripping punctuation from "#️⃣ Work" leaves marks that cannot supply an initial.
+const hasVisibleGlyph = (text: string) => /[^\p{M}\u200d]/u.test(text);
+
 /** Whole user-perceived characters: a flag, a joined or skin-toned emoji, or a letter with its marks. */
 function providerInstanceGlyphs(text: string): string[] {
   const characters = Array.from(text);
   const ends = [...characters.keys(), characters.length].filter(
     (end) => end > 0 && (end === characters.length || graphemeCutIndex(characters, end) === end),
   );
-  // Marks left behind by stripped punctuation, as in "#️⃣ Work", have no letter to show.
   return ends.flatMap((end, index) => {
     const glyph = characters.slice(ends[index - 1] ?? 0, end).join("");
-    return /^[\p{M}\u200d]+$/u.test(glyph) ? [] : [glyph];
+    return hasVisibleGlyph(glyph) ? [glyph] : [];
   });
 }
 
@@ -49,7 +51,7 @@ function providerInstanceWords(label: string): string[] {
     text
       .split(/\s+/u)
       .map((word) => word.replace(/^['’]+|['’]+$/gu, ""))
-      .filter(Boolean);
+      .filter(hasVisibleGlyph);
   let words = toWords(label.normalize("NFC").replace(/[^\P{P}'’]+/gu, " "));
   if (words.length === 1) words = toWords(words[0]!.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"));
   return words;

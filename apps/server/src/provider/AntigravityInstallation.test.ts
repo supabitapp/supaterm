@@ -1478,7 +1478,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const removalFailed = yield* Deferred.make<void>();
-      let failRemovalOf: string | null = null;
+      let failDetachedRemoval = false;
       const { installation } = yield* makeHarness({
         platform: "win32",
         previous: true,
@@ -1486,15 +1486,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
           ...fs,
           remove: (target, options) =>
             Effect.suspend(() => {
-              if (target !== failRemovalOf) return fs.remove(target, options);
-              failRemovalOf = null;
+              if (!failDetachedRemoval || !target.includes(".remove-")) {
+                return fs.remove(target, options);
+              }
+              failDetachedRemoval = false;
               return fs
                 .remove(target)
                 .pipe(Effect.tapError(() => Deferred.succeed(removalFailed, undefined)));
             }),
         }),
       });
-      failRemovalOf = installation.managedDirectory;
+      failDetachedRemoval = true;
 
       const removing = yield* installation.remove().pipe(Effect.forkChild);
       yield* Deferred.await(removalFailed);

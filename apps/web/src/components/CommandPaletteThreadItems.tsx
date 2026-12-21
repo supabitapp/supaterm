@@ -152,7 +152,6 @@ function useThreadActionItems(input: {
   const { activeThread, runThread } = input;
   const gt = useGT();
   const threads = usePaletteThreadShells();
-  const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useAtomValue(
     providerEntryByEnvironmentAndInstanceIdAtom,
@@ -160,7 +159,7 @@ function useThreadActionItems(input: {
   const { projectByKey, projectIconFallbacksByKey } = useProjectLookups();
   return buildThreadActionItems({
     threads,
-    ...(environments.length > 1
+    ...(projectEnvironmentLocationById.size > 1
       ? {
           environmentLabelOf: (thread: (typeof threads)[number]) =>
             projectEnvironmentLocationById.get(thread.environmentId)?.label ?? null,

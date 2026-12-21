@@ -1,11 +1,9 @@
 import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeNet from "node:net";
 import type { DeviceHostConfig, SshDeviceHostConfig } from "@supaterm/contracts";
-import * as NodeOS from "node:os";
-import * as Context from "effect/Context";
 import { runSshCommand } from "@supaterm/ssh/command";
 import * as Effect from "effect/Effect";
-import { HostnameLookupError } from "@supaterm/shared/HostProcess";
+import { HostnameLookupError, NetworkInterfaces } from "@supaterm/shared/HostProcess";
 
 /** Canonicalizes IPv6 addresses to RFC 5952 form and unwraps IPv4-mapped IPv6 to plain IPv4. */
 const normalizeIpAddress = (address: string) => {
@@ -21,18 +19,6 @@ const normalizeIpAddress = (address: string) => {
   const [high, low] = [parseInt(match[1]!, 16), parseInt(match[2]!, 16)];
   return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
 };
-
-export const LocalDeviceHostAddresses = Context.Reference<ReadonlySet<string>>(
-  "LocalDeviceHostAddresses",
-  {
-    defaultValue: () =>
-      new Set(
-        Object.values(NodeOS.networkInterfaces()).flatMap(
-          (entries) => entries?.map((entry) => normalizeIpAddress(entry.address)) ?? [],
-        ),
-      ),
-  },
-);
 
 export const isLocalSshDeviceHost = Effect.fn("isLocalSshDeviceHost")(function* (
   host: SshDeviceHostConfig,
@@ -69,7 +55,11 @@ export const isLocalSshDeviceHost = Effect.fn("isLocalSshDeviceHost")(function* 
         Effect.timeout("2 seconds"),
         Effect.orElseSucceed(() => [] as string[]),
       );
-  const localAddresses = yield* LocalDeviceHostAddresses;
+  const localAddresses = new Set(
+    Object.values((yield* NetworkInterfaces)()).flatMap(
+      (entries) => entries?.map((entry) => normalizeIpAddress(entry.address)) ?? [],
+    ),
+  );
   return (
     addresses.length > 0 &&
     addresses

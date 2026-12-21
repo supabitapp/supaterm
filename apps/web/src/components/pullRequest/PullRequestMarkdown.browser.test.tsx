@@ -1,7 +1,9 @@
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { type AssetResource, EnvironmentId } from "@supaterm/contracts";
-import { expect, it, vi } from "vite-plus/test";
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
+import { expect, it, onTestFinished, vi } from "vite-plus/test";
 
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { render } from "../../../test/render";
 import { PullRequestMarkdown, PullRequestMarkdownContext } from "./PullRequestMarkdown";
 
@@ -97,4 +99,16 @@ it("decodes a media link label's character references as the host does", async (
     text: "[Fix &amp; demo](https://example.com/shot.png)",
   });
   await expect.element(screen.getByRole("img", { name: "Fix & demo" })).toBeInTheDocument();
+});
+
+it("keeps a body's backslash-escaped brackets as text, as its forge does, and renders dollar math", async () => {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, mathRenderingEnabled: true });
+  onTestFinished(() => __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS));
+  await using screen = await renderBody("github", {
+    text: "- [T-1](https://x.dev/T-1) - \\[Endpoint MFE\\] text, \\(foo bar\\)\n\n$x^2$",
+  });
+  await expect
+    .element(screen.getByText("[Endpoint MFE] text, (foo bar)", { exact: false }))
+    .toBeInTheDocument();
+  expect(screen.container.querySelectorAll("[data-markdown-math]")).toHaveLength(1);
 });

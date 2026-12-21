@@ -8415,6 +8415,17 @@
   "3d0ca8ac1b8bfb69": "No se pudo deshacer la marca de terminado",
   "54604e3f4e62f601": ["¿Desfijar el grupo \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "Esto sacará los hilos del grupo de tu sección de fijados.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Desfijar ", ["count"], " hilo?"],
+        "other": ["¿Desfijar ", ["count"], " hilos?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Esto sacará estos hilos de tu sección de fijados.",
   "d1b05dce314d9c1e": "¿Desfijar el hilo \"este hilo\"?",
   "d76787f796274a3c": ["¿Desfijar el hilo \"", ["title"], "\"?"],
   "6695b76e97426e7a": "Esto sacará el hilo de tu sección de fijados.",
@@ -10343,6 +10354,7 @@
   "3ec2ebf930703fe7": "Uso",
   "0424f7ef1bbd30f8": "Límites",
   "15166c1be00d83be": "No disponible",
+  "9934be8a15d616f3": [["amount"], " (parcial)"],
   "1d28859f957f9a4b": "Usado",
   "b542cf2e60ab1a0a": "Restante",
   "95937b8d260b6a03": ["Queda un ", ["timeLeft"], "% de la ventana"],
@@ -12503,6 +12515,7 @@
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
   "d1e2a4e443e39c86": "Selecciona primero una issue",
   "8077d6efcae6cf94": "Cargando issues",
+  "cd87cdd348f8dc82": "No se pudieron cargar las issues",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -13345,6 +13358,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ archivos"],
   "f192df1431dc553d": ["visto en ", ["app"]],
   "b220feac2662ad6e": "vistos",
   "5ed25b84783d8069": "Estas marcas se guardan aquí, no en el host",

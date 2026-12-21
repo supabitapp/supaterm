@@ -13,7 +13,7 @@ import type {
 } from "@supaterm/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { CircleAlertIcon, MicIcon, RefreshCwIcon } from "@supaterm/icons";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import {
@@ -24,7 +24,7 @@ import {
   preferMicrophone,
   preferredMicrophone,
 } from "../../speech/microphoneOrder";
-import { useEnvironment } from "../../state/environments";
+import { useEnvironmentLabel } from "../../state/environments";
 import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
 import { useEnvironmentScope } from "../../state/session";
@@ -35,7 +35,7 @@ import { Dialog } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 
-export function VoiceInputSetup(props: {
+export const VoiceInputSetup = memo(function VoiceInputSetup(props: {
   environmentId: EnvironmentId | null;
   open: boolean;
   step: number;
@@ -55,7 +55,7 @@ export function VoiceInputSetup(props: {
   const gt = useGT();
   const locale = useLocale();
   const navigate = useNavigate();
-  const environment = useEnvironment(props.environmentId);
+  const environmentLabel = useEnvironmentLabel(props.environmentId);
   const languageName = props.language ? languageLabel(props.language, locale) : null;
   const canManage = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const order = useClientSettings(microphoneOrder);
@@ -122,8 +122,8 @@ export function VoiceInputSetup(props: {
           title={props.step === 0 ? gt`Set up voice input` : gt`Voice input is ready`}
           description={
             props.step === 0
-              ? environment?.label != null
-                ? gt`Download a speech model once. Your audio is transcribed on ${{ destination: environment.label }}.`
+              ? environmentLabel !== null
+                ? gt`Download a speech model once. Your audio is transcribed on ${{ destination: environmentLabel }}.`
                 : gt`Download a speech model once. Your audio is transcribed on your transcription environment.`
               : gt`Pick a microphone, then start talking.`
           }
@@ -306,4 +306,4 @@ export function VoiceInputSetup(props: {
       </WizardPopup>
     </Dialog>
   );
-}
+});
