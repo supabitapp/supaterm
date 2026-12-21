@@ -162,6 +162,7 @@ import {
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import {
   getUserQueuedThreadRuns,
+  resolvePendingMergeBackSourceId,
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
@@ -4667,6 +4668,9 @@ export default function ChatView(props: ChatViewProps) {
                                   activeThread={activeThread}
                                   activeThreadShell={activeThreadShell}
                                   activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
+                                  pendingMergeBackSourceId={resolvePendingMergeBackSourceId(
+                                    serverProjection,
+                                  )}
                                   readPromptHistory={readPromptHistoryStable}
                                   isLocalDraftThread={isLocalDraftThread}
                                   forceExpandedOnMobile={

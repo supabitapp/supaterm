@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "@supaterm/icons";
 
 import { useOpenSideThread } from "~/lib/sideThreadNavigation";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { sideThreadKindOf, sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
 import {
@@ -38,6 +39,7 @@ export function ThreadContextChip(props: {
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
+  hint?: (title: string | null) => string;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
@@ -48,6 +50,7 @@ export function ThreadContextChip(props: {
   const sideThreadKind = useAtomValue(shellAtom, sideThreadKindOf);
   const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
+  const panelAvailable = useOwnerWindow() === window;
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
     shellTitle === null && props.projectId === undefined && canLookUp
@@ -67,7 +70,9 @@ export function ThreadContextChip(props: {
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
-  const title = shellTitle || metadata?.title.trim() || props.record.title;
+  const resolvedTitle = shellTitle || metadata?.title.trim() || null;
+  const title = resolvedTitle ?? props.record.title;
+  const hint = props.hint?.(resolvedTitle);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -79,14 +84,17 @@ export function ThreadContextChip(props: {
               sideThreadKind ? (
                 <button
                   type="button"
-                  {...trigger((intent) => {
-                    const ref = scopeThreadRef(environmentId, threadId);
-                    openSideThread({
-                      threadRef: ref,
-                      intent,
-                      pair: sideThreadPairOf(ref, readThreadShell(ref)),
-                    });
-                  })}
+                  {...trigger(
+                    (intent) => {
+                      const ref = scopeThreadRef(environmentId, threadId);
+                      openSideThread({
+                        threadRef: ref,
+                        intent,
+                        pair: sideThreadPairOf(ref, readThreadShell(ref)),
+                      });
+                    },
+                    { panel: panelAvailable },
+                  )}
                 />
               ) : (
                 <Link
@@ -96,9 +104,9 @@ export function ThreadContextChip(props: {
                 />
               )
             }
-            aria-label={gt`Thread, ${{ title }}`}
+            aria-label={hint ?? gt`Thread, ${{ title }}`}
             data-markdown-copy={props.copyMarkdown}
-            className="no-underline"
+            className={hint ? "me-1 max-w-[min(100%,16em)] no-underline" : "no-underline"}
           >
             {project ? (
               <ProjectFavicon
@@ -114,14 +122,16 @@ export function ThreadContextChip(props: {
         }
       />
       <ThreadHoverCardPopup side="top">
-        <ThreadChipHoverCard
-          threadRef={threadRef}
-          title={title}
-          project={project}
-          available={available}
-          iconFallbacks={iconFallbacks}
-          unreadable={props.unreadable === true}
-        />
+        {hint ?? (
+          <ThreadChipHoverCard
+            threadRef={threadRef}
+            title={title}
+            project={project}
+            available={available}
+            iconFallbacks={iconFallbacks}
+            unreadable={props.unreadable === true}
+          />
+        )}
       </ThreadHoverCardPopup>
     </Tooltip>
   );

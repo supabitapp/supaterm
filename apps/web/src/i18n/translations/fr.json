@@ -3534,6 +3534,8 @@
   "82e06f1c9780e8ed": [["days"], " j"],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "5b853cb8f48ee8b4": ["Le prochain message inclura « ", ["title"], " »"],
+  "f864e9247ecd48fb": "Votre prochain message inclura le contexte d’un autre fil",
   "e45dcf348dd8213e": "Cette connexion ne peut pas modifier les fils.",
   "5469a6d5a9a022fa": "Disponible quand le fil principal est inactif.",
   "b5693089aafc77a2": "Disponible après une réponse terminée.",

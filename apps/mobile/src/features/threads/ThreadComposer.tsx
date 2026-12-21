@@ -7,7 +7,9 @@ import { rememberComposerDraftSelection } from "../../state/use-composer-drafts"
 import { perfProbe } from "../development/perf-probe-hooks";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveSideChatCommand } from "@supaterm/client-runtime/state/side-chats";
+import { PendingMergeBackChip } from "./PendingMergeBackChip";
 import { useSideChat } from "./useSideChat";
 import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -1081,6 +1083,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               className={isExpanded ? "min-w-0 flex-1" : "min-w-0 flex-1 px-[4px]"}
               layout={COMPOSER_LAYOUT_TRANSITION}
             >
+              {!props.isDraft && queuedEdit === null ? (
+                <PendingMergeBackChip
+                  threadRef={scopeThreadRef(props.environmentId, props.selectedThread.id)}
+                  style={isExpanded ? { marginBottom: 4 } : { marginTop: 8 }}
+                />
+              ) : null}
               <ComposerEditor
                 hidden={props.hidden}
                 draftKey={composerDraftKey}

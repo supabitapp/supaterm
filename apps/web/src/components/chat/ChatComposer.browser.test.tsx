@@ -50,6 +50,7 @@ function composerProps(
     activeThread: undefined,
     activeThreadShell: null,
     activeThreadRuns: [],
+    pendingMergeBackSourceId: null,
     readPromptHistory: () => ({ entries: [], earlier: null }),
     isLocalDraftThread: false,
     forceExpandedOnMobile: false,
