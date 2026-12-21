@@ -25,6 +25,7 @@ export const THREAD_LIST_GROUP_INSETS = {
   headingClassName: "pl-3",
   railClassName: "left-3",
   marginLeft: THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE.marginHorizontal,
+  menuMarginRight: { sidebar: 3.5, screen: 3.5 },
 };
 
 export const THREAD_LIST_GROUP_RAIL_LIGHT_OPACITY = { idle: 0.3, active: 0.5 };
