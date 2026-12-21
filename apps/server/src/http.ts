@@ -633,6 +633,9 @@ function withVaryOrigin(
   );
 }
 
+// Chromium's cap. An expired entry costs every reconnect a round trip before its socket ticket.
+const CORS_PREFLIGHT_MAX_AGE_SECONDS = 7_200;
+
 export const layerBrowserApiCors = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
@@ -643,7 +646,7 @@ export const layerBrowserApiCors = Layer.unwrap(
       allowedMethods: browserApiCorsAllowedMethods,
       allowedHeaders: browserApiCorsAllowedHeaders,
       exposedHeaders: browserApiCorsExposedHeaders,
-      maxAge: 600,
+      maxAge: CORS_PREFLIGHT_MAX_AGE_SECONDS,
     });
     const devCors = devOrigin
       ? HttpMiddleware.cors({
@@ -652,7 +655,7 @@ export const layerBrowserApiCors = Layer.unwrap(
           allowedMethods: browserApiCorsAllowedMethods,
           allowedHeaders: browserApiCorsAllowedHeaders,
           exposedHeaders: browserApiCorsExposedHeaders,
-          maxAge: 600,
+          maxAge: CORS_PREFLIGHT_MAX_AGE_SECONDS,
         })
       : undefined;
     return HttpRouter.middleware(

@@ -1179,7 +1179,7 @@ describe("EnvironmentSupervisor", () => {
           probe: unansweredFirstProbe,
         });
         const supervisor = yield* EnvironmentSupervisor.make(
-          { ...LAN_ROUTE, enabled: true, alternateRoutes: [TAILNET_ROUTE] },
+          { ...RELAY_ENTRY, alternateRoutes: [TAILNET_ROUTE] },
           { initiallyDesired: true },
         ).pipe(Effect.provide(harness.dependencies));
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
@@ -1899,7 +1899,7 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
-  it.effect("checks the tailnet host when the network changes during a foreground probe", () =>
+  it.effect("replaces a silent tailnet socket as soon as the network changes mid-probe", () =>
     Effect.gen(function* () {
       const diagnostics: RpcSession.SocketDiagnostic[] = [];
       const harness = yield* makeSilentSocketHarness({
@@ -1915,17 +1915,16 @@ describe("EnvironmentSupervisor", () => {
       yield* harness.wake("application-active");
       yield* TestClock.adjust("1 second");
       yield* harness.wake("network-changed");
-      yield* TestClock.adjust("2499 millis");
-      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
-
-      yield* TestClock.adjust("1 millis");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
       expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+      expect(yield* Ref.get(harness.hostChecks)).toEqual([]);
       expect(diagnostics).toMatchObject([
         { type: "probe", trigger: "application-active", checksHost: false },
         { type: "escalation", trigger: "network-changed", checksHost: true, budgetMs: 14000 },
-        { type: "host-check" },
-        { type: "host-result", result: "answered" },
-        { type: "finished", outcome: "silent" },
+        { type: "finished", outcome: "replaced" },
       ]);
     }).pipe(Effect.provide(TestClock.layer())),
   );

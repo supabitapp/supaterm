@@ -310,6 +310,8 @@ interface SubscriptionOptions<TTag extends EnvironmentSubscriptionRpcTag> {
   readonly resubscribe?: Stream.Stream<unknown, never, never>;
   /** Start subscribing while the socket is synchronizing initial config, before `session` publishes. */
   readonly includeOpeningSession?: boolean;
+  /** With `includeOpeningSession`, holds values until the supervisor has verified the session. */
+  readonly holdUntilVerified?: boolean;
 }
 
 function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
@@ -372,6 +374,10 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
               let expectedFailureRetries = 0;
               // Not reset by a first value: a stream can emit before every chunk failure.
               let streamFailureRetries = 0;
+              const verified = SubscriptionRef.changes(supervisor.session).pipe(
+                Stream.filter((active) => Option.getOrNull(active) === session),
+                Stream.runHead,
+              );
               const subscribeToSession = (): Stream.Stream<A, EnvironmentRpcStreamFailure<TTag>> =>
                 Stream.suspend(() =>
                   Stream.unwrap(
@@ -390,7 +396,11 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
                         Stream.onFirst(() =>
                           Effect.sync(() => {
                             expectedFailureRetries = 0;
-                          }),
+                          }).pipe(
+                            Effect.andThen(
+                              options?.holdUntilVerified === true ? verified : Effect.void,
+                            ),
+                          ),
                         ),
                       );
                       return stream.pipe(Stream.ensuring(completeObservation));

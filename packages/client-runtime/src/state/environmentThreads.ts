@@ -1763,7 +1763,13 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         // for an event-confirmed deletion, distinct from a cold open that got a 404.
         const recheckDeletion = current.status === "deleted" && httpMisses === 0;
 
-        const config = yield* Effect.option(session.initialConfig);
+        // Only a cold open reads the config, so a resume goes out with the socket's first frames.
+        const opening =
+          Option.getOrNull(yield* SubscriptionRef.get(supervisor.session)) !== session;
+        const config =
+          opening && Option.isSome(current.data)
+            ? Option.none()
+            : yield* Effect.option(session.initialConfig);
         yield* Ref.set(awaitingCompletion, true);
         yield* markSynchronizing;
         yield* Ref.set(resumingLive, false);
@@ -1901,6 +1907,8 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         }),
         retryExpectedFailureAfter: THREAD_SUBSCRIPTION_RETRY_DELAY,
         resubscribe: Stream.merge(foregroundResubscriptions, Stream.fromQueue(resubscribes)),
+        includeOpeningSession: true,
+        holdUntilVerified: true,
       },
     ).pipe(
       Stream.runForEachArray((items) =>
