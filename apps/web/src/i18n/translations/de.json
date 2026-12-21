@@ -19881,7 +19881,7 @@
   "e69e34d4f44d4136": "Integriert",
   "f679a90b37c71003": "Erstellung",
   "c7dc5fc7033b8b8f": "Branches",
-  "ca593312d09235b7": "Auf einem Mac neue Worktrees aus einem im Supaterm-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
+  "2c403d96567f55cf": "Auf dem Mac werden neue Worktrees aus einem Cache auf demselben Volume geklont. Bei Bedarf verwendet Supaterm Git. Beim Deaktivieren wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "91cc78b8513ee55c": [["domains"], " und ", ["last"]],
   "ef7f1a8e77e6e07d": [

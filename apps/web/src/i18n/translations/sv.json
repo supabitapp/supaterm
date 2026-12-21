@@ -19742,7 +19742,7 @@
   "e69e34d4f44d4136": "Inbyggd",
   "f679a90b37c71003": "Skapande",
   "c7dc5fc7033b8b8f": "Grenar",
-  "ca593312d09235b7": "På en Mac klonas nya worktrees från en utcheckning som cachas i Supaterm-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
+  "2c403d96567f55cf": "På Mac klonas nya arbetsträd från en cache på samma volym. Supaterm använder Git vid behov. Om du stänger av funktionen raderas cachen.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "91cc78b8513ee55c": [["domains"], " och ", ["last"]],
   "ef7f1a8e77e6e07d": [

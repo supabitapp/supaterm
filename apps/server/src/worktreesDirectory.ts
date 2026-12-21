@@ -8,6 +8,8 @@ import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import * as ServerConfig from "./config.ts";
 import * as ServerSettings from "./serverSettings.ts";
 
+export const WORKTREE_CHECKOUT_CACHE_PREFIX = ".supaterm-checkouts-";
+
 /** Null for filesystem roots or settings not absolute on this host, including synced foreign-platform paths. */
 export function resolveWorktreesDirectory(
   setting: string,

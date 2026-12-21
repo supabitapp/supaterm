@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Fixtures drive git and cp directly and read raw stat data.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -44,9 +45,12 @@ const sh = (cwd: string, args: ReadonlyArray<string>) =>
     env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
   }).replace(/\r?\n$/u, "");
 
-const setup = Effect.gen(function* () {
+const setup = Effect.fn("setup")(function* (directory?: string) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "worktree-checkout-cache-" });
+  const root = yield* fileSystem.makeTempDirectoryScoped({
+    prefix: "worktree-checkout-cache-",
+    ...(directory ? { directory } : {}),
+  });
   const repo = NodePath.join(root, "repo");
   NodeFS.mkdirSync(repo);
   sh(repo, ["init", "-q", "-b", "main"]);
@@ -92,7 +96,7 @@ const setup = Effect.gen(function* () {
     provide(
       driver.createWorktree(
         { cwd: repo, refName, newRefName: name, path: NodePath.join(root, name) },
-        { fastCheckout },
+        { fastCheckout, worktreesDirectory: root },
       ),
     ).pipe(Effect.map(({ worktree }) => worktree.path));
   // Whether the last creation of `name` checked out with Git rather than cloning.
@@ -109,7 +113,11 @@ const setup = Effect.gen(function* () {
     create,
     checkedOutWithGit,
     cacheDir: worktreeCheckoutCacheDir,
-    build: (worktreePath: string) => provide(cache.build(worktreePath, 0, "0")),
+    clear: driver.clearWorktreeCheckoutCache({
+      worktreesDirectory: "",
+      previousWorktreesDirectories: [root],
+    }),
+    build: (worktreePath: string) => provide(cache.build(worktreePath, 0, "0", root)),
   };
 });
 
@@ -143,11 +151,35 @@ const indexMatchesFiles = (worktreePath: string) => {
 
 // The feature is macOS-only; the fixtures need symlinks.
 describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
+  const otherVolume = [
+    NodePath.resolve(import.meta.dirname, "../../node_modules"),
+    "/dev/shm",
+  ].find(
+    (dir) =>
+      NodeFS.existsSync(dir) && NodeFS.statSync(dir).dev !== NodeFS.statSync(NodeOS.tmpdir()).dev,
+  );
+  describe.runIf(otherVolume)("worktrees on another volume", () => {
+    it.effect("clones on the worktrees volume and clears the cache after a directory change", () =>
+      Effect.gen(function* () {
+        const fixture = yield* setup(otherVolume);
+        const stock = yield* fixture.create("stock", "main", false);
+        const before = NodeFS.readdirSync(fixture.root);
+        yield* fixture.build(stock);
+        const fast = yield* fixture.create("fast");
+        assert.isFalse(fixture.checkedOutWithGit("fast"));
+        yield* fixture.clear;
+        assert.deepStrictEqual(NodeFS.readdirSync(fixture.root).sort(), [...before, "fast"].sort());
+        assert.deepStrictEqual(snapshot(fast), snapshot(stock));
+        assert.equal(sh(fast, ["status", "--porcelain"]), "");
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
+    );
+  });
+
   it.effect.each(["fast"])(
     "clones a cached checkout that matches what git worktree add writes (%s)",
     (branch) =>
       Effect.gen(function* () {
-        const fixture = yield* setup;
+        const fixture = yield* setup();
         const stock = yield* fixture.create("stock", "main", false);
         yield* fixture.build(stock);
 
@@ -165,7 +197,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
 
   it.effect("moves an older cached checkout to the requested commit", () =>
     Effect.gen(function* () {
-      const fixture = yield* setup;
+      const fixture = yield* setup();
       yield* fixture.build(yield* fixture.create("base", "main", false));
       NodeFS.writeFileSync(NodePath.join(fixture.repo, "README.md"), "# newer\n");
       NodeFS.writeFileSync(NodePath.join(fixture.repo, "added.txt"), "new file\n");
@@ -183,7 +215,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
 
   it.effect("caches a far newer commit by moving the older cached checkout", () =>
     Effect.gen(function* () {
-      const fixture = yield* setup;
+      const fixture = yield* setup();
       yield* fixture.build(yield* fixture.create("base", "main", false));
       NodeFS.mkdirSync(NodePath.join(fixture.repo, "many"));
       for (let index = 0; index < 600; index++) {
@@ -205,7 +237,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
 
   it.effect("moves the cached checkout when the list of changes is larger than 1 MB", () =>
     Effect.gen(function* () {
-      const fixture = yield* setup;
+      const fixture = yield* setup();
       yield* fixture.build(yield* fixture.create("base", "main", false));
       const folder = NodePath.join(fixture.repo, "f".repeat(200));
       NodeFS.mkdirSync(folder);
@@ -226,7 +258,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
 
   it.effect("runs the post-checkout hook as git worktree add would", () =>
     Effect.gen(function* () {
-      const fixture = yield* setup;
+      const fixture = yield* setup();
       yield* fixture.build(yield* fixture.create("base", "main", false));
       const marker = NodePath.join(fixture.root, "hook-args");
       const hook = NodePath.join(fixture.repo, ".git", "hooks", "post-checkout");
@@ -241,7 +273,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
 
   it.effect("does not cache checkouts whose attributes name a filter", () =>
     Effect.gen(function* () {
-      const fixture = yield* setup;
+      const fixture = yield* setup();
       NodeFS.writeFileSync(NodePath.join(fixture.repo, ".gitattributes"), "*.bin filter=lfs\n");
       NodeFS.writeFileSync(NodePath.join(fixture.repo, "asset.bin"), "pointer\n");
       sh(fixture.repo, ["add", "-A"]);
@@ -296,7 +328,7 @@ describe.skipIf(!symlinksSupported)("worktree checkout cache", () => {
     },
   ])("checks out with Git when $name", ({ change }) =>
     Effect.gen(function* () {
-      const fixture = yield* setup;
+      const fixture = yield* setup();
       yield* fixture.build(yield* fixture.create("base", "main", false));
       change(fixture);
 

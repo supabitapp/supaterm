@@ -10014,7 +10014,7 @@
   "1e665270ce85b8a5": "Iniciar desde el remoto",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
-  "ca593312d09235b7": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de Supaterm en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
+  "2c403d96567f55cf": "En Mac, clona nuevos worktrees desde una caché en el mismo volumen. Supaterm usa Git cuando es necesario. Al desactivar esta opción se elimina la caché.",
   "c6cf90f7bf8cd51f": "Submódulos de worktrees",
   "ce7cbc4e256df670": "Actualizaciones del servidor y los proveedores",
   "474db3fce8eb73f9": "Actualizaciones",

@@ -1132,10 +1132,9 @@ export const make = Effect.gen(function* () {
   );
   // Turning fast checkout off deletes its cache right away, not at the next worktree.
   yield* serverSettingsService.streamChanges.pipe(
-    Stream.map((settings) => settings.fastWorktreeCheckout),
-    Stream.changes,
-    Stream.filter((enabled) => !enabled),
-    Stream.runForEach(() => gitCore.clearWorktreeCheckoutCache),
+    Stream.changesWith((left, right) => left.fastWorktreeCheckout === right.fastWorktreeCheckout),
+    Stream.filter((settings) => !settings.fastWorktreeCheckout),
+    Stream.runForEach(gitCore.clearWorktreeCheckoutCache),
     Effect.forkScoped,
   );
   const createWorktree: GitManager["Service"]["createWorktree"] = Effect.fn(

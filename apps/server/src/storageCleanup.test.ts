@@ -2767,6 +2767,9 @@ describe("orphan worktree reports", () => {
         const orphan = `${fixture.config.worktreesDir}/repository/orphan`;
         yield* fixture.fs.makeDirectory(orphan, { recursive: true });
         yield* fixture.fs.utimes(orphan, 1, 1);
+        const bucket = `${fixture.config.worktreesDir}/.supaterm-checkouts-33c60060-c955-4268-a505-50b3a98339f0/1a2b3c4d5e6f7890`;
+        yield* fixture.fs.makeDirectory(bucket, { recursive: true });
+        yield* fixture.fs.utimes(bucket, 1, 1);
         const report = yield* fixture.service.runNow;
         expect(report.counts.failed).toBe(0);
         expect(
