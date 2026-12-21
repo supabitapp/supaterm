@@ -11,6 +11,18 @@ Remote updates replace only the server child, not the launcher, so every existin
 lags behind after a launcher-protocol bump. Keep new server runtimes compatible with the previous
 launcher protocol unless impossible, and validate protocol compatibility during preflight.
 
+Only the running launcher can confirm that it extends the trial deadline during migrations.
+The protocol stayed the same, and a committed update can repoint the service definition while
+the old launcher keeps running. Without that confirmation, the staged build checks for a
+previous timeout, a two-minute launcher, or a large database with an expensive migration pending.
+The size check uses live SQLite pages because a database can retain space it no longer uses.
+Revisit the migration cutoff when a migration rebuilds indexes over all turn items, events, or messages.
+
+A local `supaterm update` can recover a service that would time out. It clears the inherited launcher
+context for preflight because it starts a new launcher. Older CLIs pass the context through, so
+preflight also recognizes shells with a thread ID. A terminal outside Supaterm works even when
+an agent shell has no thread ID.
+
 Installations use exact versions and stage/preflight before publishing an immutable runtime so
 restarts never depend on npm cache eviction or a moving tag.
 

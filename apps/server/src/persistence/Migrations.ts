@@ -214,6 +214,10 @@ const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161, 163, 165, 168,
 ]);
 
+export const LATEST_DEADLINE_BREAKING_MIGRATION_ID = 139;
+
+export const migrationPrefetchBytes = (availableBytes: number) => Math.floor(availableBytes * 0.75);
+
 // SQLite skips overflow pages during index builds, defeating filesystem read-ahead.
 // Closing another descriptor here would drop SQLite's POSIX locks. Only a child opens the file.
 const migrationPrefetch = Effect.fn("migrationPrefetch")(
@@ -252,7 +256,7 @@ const migrationPrefetch = Effect.fn("migrationPrefetch")(
     const available = yield* HostProcess.AvailableMemoryBytes;
     const count = Math.min(
       Math.ceil(db.bytes / (4 * MiB)),
-      Math.floor((available() * 0.75) / (4 * MiB)),
+      Math.floor(migrationPrefetchBytes(available()) / (4 * MiB)),
     );
     if (count < 1) return;
     // exitCode scopes each child to its read so a failure stops the other readers before migrations run.

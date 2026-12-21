@@ -55,5 +55,9 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
 - **Failed update**: Retry once, confirm you updated the host machine (not just the client), and check that only one server owns the Supaterm home directory.
+- **The app asks you to update on the server machine.** An older background service can roll back an update while the database is still upgrading. Supaterm leaves the server running if it detects that risk. Use a terminal outside Supaterm on the server machine for this update. The server will be offline during the upgrade.
+  1. Stop the background service. On Linux, run `systemctl --user stop supaterm`.
+  2. Back up the database named in the message and any matching `-wal` and `-shm` files. The local update does not make a backup.
+  3. Run `supaterm update --yes` with the `--base-dir` option if the message includes one. You can follow progress in `userdata/logs/boot-service.log` under your Supaterm home. Once the upgrade finishes, you can use the app for future updates.
 - **Desktop restarted on the old version**: Supaterm tells you the update did not apply and won't retry on its own. Use the update button on that machine.
 - **Desktop won't start**: If the recovery window reports an incompatible migration history, open the build that last wrote to the database or install a compatible update. Select **Update** if available. Use **Copy details** for a bug report.
