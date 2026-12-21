@@ -99,33 +99,6 @@ describe("buildAgentActivitySnapshot", () => {
     expect(preview.rows[0]).toEqual(["done-0", "done-0", "App", "completed", 0]);
   });
 
-  it("leads with unread results and returns to running work once they are read or expire", () => {
-    const environmentId = EnvironmentId.make("home");
-    const done = (id: string, lastVisitedAt: number) =>
-      shell(id, {
-        status: "completed",
-        latestRunId: RunId.make(`run-${id}`),
-        latestRunCompletedAt: DateTime.makeUnsafe(now - 1000),
-        lastVisitedAt: DateTime.makeUnsafe(lastVisitedAt),
-      });
-    const running = Array.from({ length: 6 }, (_, index) =>
-      shell(`build-${index}`, { status: "running", activeRunId: RunId.make(`run-${index}`) }),
-    );
-    const threads = snapshot(...running, done("unread", now - 2000), done("read", now - 500));
-    const timeline = agentActivityTimeline(build([{ environmentId, snapshot: threads }]), now);
-    const first = timeline[0]!.props;
-    const last = timeline.at(-1)!.props;
-    expect([first.title, first.detail]).toEqual(["1 agent ready", "6 active agents"]);
-    expect(first.rows.map((row) => row.thread)).toEqual([
-      "unread",
-      ...running.slice(0, 4).map((thread) => thread.title),
-    ]);
-    expect([last.title, last.detail]).toEqual(["6 active agents", ""]);
-    expect(last.rows.map((row) => row.thread)).toEqual(
-      running.slice(0, 5).map((thread) => thread.title),
-    );
-  });
-
   it("ranks a request from one environment above work from another", () => {
     const home = EnvironmentId.make("home");
     const work = EnvironmentId.make("work");

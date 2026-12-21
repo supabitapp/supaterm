@@ -267,7 +267,8 @@ function cardSnapshot(
         ...liveRow(hero),
         ...counts,
         model: hero.model,
-        run: hero.runId,
+        // Android keeps a dismissed card hidden until `run` changes, so a finished run must not mask a new one.
+        run: (shown.find((row) => row.status !== "completed") ?? hero).runId,
         others: others.slice(0, 4).map(liveRow),
         ...(!counts.working && !counts.waiting && Number.isFinite(resultUntil)
           ? { resultUntil }

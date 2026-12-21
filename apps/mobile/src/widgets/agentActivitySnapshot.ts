@@ -102,7 +102,7 @@ function statusLabel(status: ActivityStatus, resolve: MessageResolver) {
   }
 }
 
-const resultExpiry = (row: AgentActivityRow) =>
+export const resultExpiry = (row: AgentActivityRow) =>
   isActivityResult(row.status) ? row.at + activityResultRetentionMs : Infinity;
 
 function headline(rows: AgentActivityRow[], resolve: MessageResolver): AgentActivityHeadline {
