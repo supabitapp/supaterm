@@ -13,7 +13,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { hostShellWord } from "../cli/invocation.ts";
-import { servicePreflightCommand, trialUnderLauncher } from "../cli/servicePreflight.ts";
+import { servicePreflightCommand } from "../cli/servicePreflight.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
 import {
   BUILD_MIGRATION_HEAD,
@@ -121,14 +121,13 @@ const makeDatabase = Effect.fn("makeDatabase")(function* () {
 });
 
 const askPreflight = (
-  databasePath: string,
+  databasePath: string | undefined,
   context: string | undefined,
   env: Record<string, string>,
 ) =>
   Effect.gen(function* () {
     yield* Command.runWith(servicePreflightCommand, { version: "9.8.7" })([
-      "--database-path",
-      databasePath,
+      ...(databasePath === undefined ? [] : ["--database-path", databasePath]),
       "--launcher-protocol",
       String(SERVICE_LAUNCHER_PROTOCOL),
     ]);
@@ -174,18 +173,20 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
   );
 
   it.effect.each([
-    ["an older launcher's context", true, JSON.stringify(launcher)],
-    ["a blank context", false, ""],
-    ["a malformed context", false, '{"protocol":4'],
-  ] as const)("a caller with %s asks for a trial: %s", ([, expected, context]) =>
+    ["a managed service", JSON.stringify({ ...launcher, update: timedOut }), "blocked"],
+    ["a blank context", "", "ready"],
+    ["a malformed context", '{"protocol":4', "ready"],
+  ] as const)("preflight without a database flag under %s", ([, context, expected]) =>
     Effect.gen(function* () {
-      const trial = yield* trialUnderLauncher("/missing/statev2.sqlite", SERVICE_LAUNCHER_PROTOCOL);
-      expect(trial !== undefined).toBe(expected);
-    }).pipe(
-      Effect.provideService(HostProcess.Environment, {
-        SUPATERM_SERVICE_LAUNCHER_CONTEXT: context,
-      }),
-    ),
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const result = yield* askPreflight(undefined, context, { SUPATERM_HOME: home });
+      expect(result.status).toBe(expected);
+      if (expected === "blocked") {
+        expect(result.reason).toContain(path.join(home, "userdata", "statev2.sqlite"));
+      }
+    }),
   );
 
   it.effect.each([

@@ -60,7 +60,6 @@ interface ServicePreflightTrial {
 const LARGE_DATABASE_BYTES = 32 * 1024 ** 3;
 
 export function runServicePreflight(input: {
-  /** Absent when an older server runs this build's preflight; it then skips the database check. */
   readonly databasePath?: string | undefined;
   readonly launcherProtocol: number;
   readonly trial?: ServicePreflightTrial | undefined;

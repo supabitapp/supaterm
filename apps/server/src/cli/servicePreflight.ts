@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import { Command, Flag } from "effect/cli";
 
 import packageJson from "../../package.json" with { type: "json" };
+import * as ServerConfig from "../config.ts";
 import { installedLauncherVersion, runServicePreflight } from "../service/servicePreflight.ts";
 import {
   decodeServiceLauncherContext,
@@ -23,29 +24,41 @@ import { hostShellWord } from "./invocation.ts";
 
 const encodePreflight = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-export const trialUnderLauncher = Effect.fn("cli.service_preflight.trial")(function* (
-  databasePath: string,
+const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
+  providedPath: string | undefined,
   launcherProtocol: number,
 ) {
   const environment = yield* HostProcess.Environment;
   const launcher = decodeServiceLauncherContext(environment[SERVICE_LAUNCHER_CONTEXT_ENV] ?? "");
-  if (launcher === undefined || environment[AGENT_THREAD_ENV]) return undefined;
-  if (launcher.waitsForMigrations) return undefined;
+  if (launcher === undefined || environment[AGENT_THREAD_ENV]) {
+    return { databasePath: providedPath, launcherProtocol };
+  }
+  const home = environment.SUPATERM_HOME?.trim();
+  const databasePath =
+    providedPath ??
+    (home ? (yield* ServerConfig.deriveServerPaths(home, undefined)).dbPath : undefined);
+  if (databasePath === undefined || launcher.waitsForMigrations) {
+    return { databasePath, launcherProtocol };
+  }
   const available = yield* HostProcess.AvailableMemoryBytes;
   const path = yield* Path.Path;
   const baseDir = path.dirname(path.dirname(databasePath));
   return {
-    updateCommand:
-      baseDir === (yield* resolveBaseDir(undefined))
-        ? "supaterm update --yes"
-        : `supaterm update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
-    launcherVersion:
-      launcherProtocol === 3
-        ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))
-        : undefined,
-    lastUpdate: launcher.update,
-    liveBytes: databaseLiveBytes(databasePath),
-    cacheBytes: migrationPrefetchBytes(available()),
+    databasePath,
+    launcherProtocol,
+    trial: {
+      updateCommand:
+        baseDir === (yield* resolveBaseDir(undefined))
+          ? "supaterm update --yes"
+          : `supaterm update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
+      launcherVersion:
+        launcherProtocol === 3
+          ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))
+          : undefined,
+      lastUpdate: launcher.update,
+      liveBytes: databaseLiveBytes(databasePath),
+      cacheBytes: migrationPrefetchBytes(available()),
+    },
   };
 });
 
@@ -56,11 +69,8 @@ export const servicePreflightCommand = Command.make("__service-preflight", {
   Command.unlisted,
   Command.withHandler(({ databasePath, launcherProtocol }) =>
     Effect.gen(function* () {
-      const path = Option.getOrUndefined(databasePath);
-      const trial =
-        path === undefined ? undefined : yield* trialUnderLauncher(path, launcherProtocol);
-      const result = runServicePreflight({ databasePath: path, launcherProtocol, trial });
-      yield* Console.log(yield* encodePreflight(result));
+      const input = yield* preflightInput(Option.getOrUndefined(databasePath), launcherProtocol);
+      yield* Console.log(yield* encodePreflight(runServicePreflight(input)));
     }),
   ),
 );
