@@ -8,11 +8,23 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
   const [, file, channel] = feedPath.exec(path) ?? [];
   if (!file) return new Response(null, { status: 404 });
 
-  const key = `https://${INSTALLER_HOST}${path}`;
+  const key = `https://${INSTALLER_HOST}/feed-cache${path}`;
   const cached = await caches.default.match(key);
-  if (cached) return cached;
+  const body = cached ? cached.body : await buildManifest(file, channel === "nightly", bucket);
+  if (!cached) {
+    await caches.default.put(
+      key,
+      new Response(body, {
+        headers: { "Cache-Control": "public, max-age=60" },
+      }),
+    );
+  }
+  return new Response(body, {
+    headers: { "Content-Type": "application/yaml", "Cache-Control": "no-store" },
+  });
+}
 
-  const nightly = channel === "nightly";
+async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
   let tag: string | undefined;
   let notes: string | undefined;
   if (nightly) {
@@ -31,7 +43,7 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
   if (!response.ok) throw new Error(`Release manifest returned ${response.status}`);
   const manifest = parse(await response.text()) as {
     version: string;
-    files: { url: string; sha512: string }[];
+    files?: { url: string; sha512: string }[];
     path?: string;
     releaseNotes?: string;
   };
@@ -55,9 +67,5 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
     notes = release?.notes;
   }
   if (notes) manifest.releaseNotes ??= notes;
-  const result = new Response(stringify(manifest, { lineWidth: 0, compat: "yaml-1.1" }), {
-    headers: { "Content-Type": "application/yaml", "Cache-Control": "public, max-age=60" },
-  });
-  await caches.default.put(key, result.clone());
-  return result;
+  return stringify(manifest, { lineWidth: 0, compat: "yaml-1.1" });
 }
