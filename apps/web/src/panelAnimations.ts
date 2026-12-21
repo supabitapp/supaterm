@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useMediaQuery } from "./hooks/useMediaQuery";
 
-const PANEL_ANIMATION_DURATION_MS = 200;
+export const PANEL_ANIMATION_DURATION_MS = 200;
 
 const PanelAnimationSuppressionContext = createContext(false);
 

@@ -235,8 +235,7 @@ function splitTrack(
 
 /**
  * Opens `target` beside `paneId` on `edge`, as a new pane with `newPaneId`.
- * The split pane keeps its id; panes crossing the new boundary widen to keep
- * their size. Returns null when the layout is full or the target is on screen.
+ * The split pane keeps its id. Returns null when full or the target is on screen.
  */
 export function splitPane(
   layout: PaneLayout,
@@ -290,11 +289,12 @@ function insertPane(
     leading ? boundary : start,
     leading ? secondSpan : firstSpan,
   );
-  return {
+  const inserted = {
     ...next,
     cells: [...next.cells.map((cell) => (cell.id === paneId ? keptCell : cell)), newCell],
     focusedPaneId: newPaneId,
   };
+  return cellSpan(pane, axis) === 1 ? equalizeAxis(inserted, axis) : inserted;
 }
 
 const CLOSE_FILL_ORDER: ReadonlyArray<PaneEdge> = ["left", "top", "right", "bottom"];
@@ -391,8 +391,13 @@ export function closePane(layout: PaneLayout, paneId: string): ClosePaneResult |
         (other) => cell.parent && paneTargetKey(other.target) === paneTargetKey(cell.parent),
       ) ?? neighbours[0]!;
     const survivorId = layout.focusedPaneId === paneId ? neighbour.id : layout.focusedPaneId;
+    const remaining = normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId });
+    const equal = equalTrackSizes(layout, axis);
+    const even = axisTracks(layout, axis).every(
+      (track, i) => Math.abs(track.size - equal[i]!) < 0.01,
+    );
     return {
-      layout: normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId }),
+      layout: even ? equalizeAxis(remaining, axis) : remaining,
       survivorId,
       reopenBeside: { paneId: neighbour.id, edge: OPPOSITE_EDGE[edge] },
     };
@@ -474,18 +479,34 @@ export function setTrackSizes(
   return columns === layout.columns && rows === layout.rows ? layout : { ...layout, columns, rows };
 }
 
+function hasSingleTrackPane(layout: PaneLayout, axis: PaneAxis, index: number) {
+  return layout.cells.some((cell) => cellStart(cell, axis) === index && cellSpan(cell, axis) === 1);
+}
+
+function equalTrackSizes(layout: PaneLayout, axis: PaneAxis) {
+  const tracks = axisTracks(layout, axis);
+  const visible = tracks.map((_, index) => hasSingleTrackPane(layout, axis, index));
+  const count = visible.filter(Boolean).length;
+  return visible.map((standalone) => (standalone ? 100 / count : 0));
+}
+
+function equalizeAxis(layout: PaneLayout, axis: PaneAxis): PaneLayout {
+  const sizes = equalTrackSizes(layout, axis);
+  return withTracks(
+    layout,
+    axis,
+    axisTracks(layout, axis).map((track, i) => ({ ...track, size: sizes[i]! })),
+  );
+}
+
 export function equalizePaneLayout(layout: PaneLayout): PaneLayout {
-  const equal = (tracks: ReadonlyArray<PaneTrack>) =>
-    tracks.map((track) => ({ ...track, size: 100 / tracks.length }));
-  return { ...layout, columns: equal(layout.columns), rows: equal(layout.rows) };
+  return equalizeAxis(equalizeAxis(normalizePaneLayout(layout), "column"), "row");
 }
 
 /** Pixel floor per track: a track holding a pane by itself must fit that pane's minimum. */
 export function trackMinimumSize(layout: PaneLayout, axis: PaneAxis, index: number): number {
   const minimum = axis === "column" ? CHAT_PANE_MIN_WIDTH : CHAT_PANE_MIN_HEIGHT;
-  return layout.cells.some((cell) => cellStart(cell, axis) === index && cellSpan(cell, axis) === 1)
-    ? minimum
-    : 0;
+  return hasSingleTrackPane(layout, axis, index) ? minimum : 0;
 }
 
 function minimumExtent(layout: PaneLayout, axis: PaneAxis): number {
