@@ -226,6 +226,7 @@ function QuestionText(props: {
   readonly workspaceRoot: string | null;
   readonly setDirection: TextDirection | undefined;
   readonly preserveSoftBreaks?: boolean;
+  readonly editingAnswer: boolean;
 }) {
   const styles = useMarkdownPreviewStyles();
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
@@ -259,6 +260,8 @@ function QuestionText(props: {
   return (
     <SelectableMarkdownText
       markdown={markdown}
+      // Tapping selectable text on Android takes focus from the answer field.
+      selectable={Platform.OS !== "android" || !props.editingAnswer}
       textStyle={textStyle}
       writingDirection={markdownProseDirection(markdown)}
       // Android's renderer aligns relative to each paragraph's direction.
@@ -495,7 +498,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           bounces={false}
           className="min-h-0"
           contentContainerClassName="gap-2 pb-1"
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
           nestedScrollEnabled
           showsVerticalScrollIndicator
           style={{ flexShrink: 1 }}
@@ -570,6 +573,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   workspaceRoot={props.workspaceRoot}
                   setDirection={setDirection}
                   preserveSoftBreaks
+                  editingAnswer={editingAnswer}
                 />
               </View>
               {question.multiSelect ? (
@@ -637,6 +641,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                               workspaceRoot={props.workspaceRoot}
                               setDirection={setDirection}
                               preserveSoftBreaks
+                              editingAnswer={editingAnswer}
                             />
                           </View>
                         ) : null}
@@ -653,7 +658,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           <Animated.ScrollView
             style={answerStyle}
             className="grow-0 shrink-0"
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
             bounces={false}
             nestedScrollEnabled
           >
