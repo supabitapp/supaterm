@@ -118,10 +118,7 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
       },
       state,
     };
-    get.addFinalizer(() => {
-      client.stop();
-      get.registry.set(screenAtom, null);
-    });
+    get.addFinalizer(() => client.stop());
     client.start();
     return session;
   }).pipe(Atom.withLabel(`device-stream:${key.platform}:${key.deviceId}`)),

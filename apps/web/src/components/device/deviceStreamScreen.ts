@@ -6,9 +6,7 @@ export const deviceScreenKey = (environmentId: EnvironmentId, hostId: string, de
   `${environmentId}\u0000${hostId}\u0000${deviceId}`;
 
 /**
- * The screen one view's stream last reported, null while that view streams nothing.
- * Keyed by view, not device: two views of one device stream independently, and one
- * ending must not clear the other's size. The mini player lays out its frame from it.
+ * A mounted mini player retains its last reported size while its stream reconnects.
  */
 export const deviceStreamScreenAtom = Atom.family((viewId: string) =>
   Atom.make<DeviceScreenSize | null>(null).pipe(Atom.withLabel(`device-stream-screen:${viewId}`)),

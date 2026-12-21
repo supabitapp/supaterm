@@ -5,7 +5,7 @@ import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";
 
-import { tunnelPeerOfSocket } from "../relay/tunnelPeer.ts";
+import { tunnelTransportOfSocket, tunnelPeerOfSocket } from "../relay/tunnelPeer.ts";
 import { openIngress } from "./IrohIngress.ts";
 
 const exchange = (address: string, chunks: ReadonlyArray<string>) =>
@@ -67,6 +67,38 @@ it.live("hands a stream to the HTTP server as its remote peer, never as a loopba
         ]),
       ),
     ).toEqual({ url: "/probe", remoteAddress: "relay", peer: { transport: "relay" } });
+  }).pipe(Effect.scoped),
+);
+
+it.live("tracks path changes for the matching connection without changing its original peer", () =>
+  Effect.gen(function* () {
+    const server = NodeHttp.createServer((incoming, response) => {
+      const { socket } = incoming;
+      const initial = tunnelTransportOfSocket(socket);
+      ingress.onPath(2, "direct");
+      const unrelated = tunnelTransportOfSocket(socket);
+      ingress.onPath(1, "direct");
+      const upgraded = tunnelTransportOfSocket(socket);
+      ingress.onPath(1, "relay");
+      response.end(
+        JSON.stringify([
+          initial,
+          unrelated,
+          upgraded,
+          socket.remoteAddress,
+          tunnelTransportOfSocket(socket),
+        ]),
+      );
+    });
+    const ingress = yield* openIngress(server);
+    const header = preamble(ingress.secret, { connectionId: 1 });
+    expect(body(yield* exchange(ingress.address, [header + request]))).toEqual([
+      "relay",
+      "relay",
+      "direct",
+      "relay",
+      "relay",
+    ]);
   }).pipe(Effect.scoped),
 );
 

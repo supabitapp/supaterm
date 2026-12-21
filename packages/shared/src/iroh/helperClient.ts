@@ -47,6 +47,7 @@ export interface IrohDial {
 
 export interface IrohHostHandlers {
   readonly onRelay?: (state: "connecting" | "connected", url: string) => void;
+  readonly onPath?: (id: number, via: IrohVia | null) => void;
   readonly onAddrs?: (direct: ReadonlyArray<string>) => void;
   readonly onDuplicate?: () => void;
 }
@@ -138,6 +139,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         return;
       case "host.relay":
         return hostHandlers.onRelay?.(event.state, event.url);
+      case "host.path":
+        return hostHandlers.onPath?.(event.id, event.via);
       case "host.addrs":
         return hostHandlers.onAddrs?.(event.direct);
       case "host.duplicate":
