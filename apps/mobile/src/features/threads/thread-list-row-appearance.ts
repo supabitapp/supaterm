@@ -24,6 +24,7 @@ export const THREAD_LIST_GROUP_INSETS = {
   headingClassName: "pl-[20px]",
   railClassName: "left-[20px]",
   marginLeft: 0,
+  menuMarginRight: { sidebar: -3, screen: 5 },
 };
 
 export const THREAD_LIST_GROUP_RAIL_LIGHT_OPACITY = { idle: 0.2, active: 0.4 };

@@ -3,6 +3,7 @@ import { requireNativeView } from "expo";
 import { View, useWindowDimensions, type NativeSyntheticEvent, type ViewProps } from "react-native";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import { nativeSidebarColumnWidth } from "../../../lib/layout";
+import { themeColorWithAlpha } from "../../../lib/mobileTheme";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
@@ -45,6 +46,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
   const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
   const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
+  const surface = colors[sidebarCompose ? "--color-drawer" : "--color-screen"];
   const onCompose =
     (compact || sidebarCompose) &&
     !workspace.settingsOpen &&
@@ -72,6 +74,17 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         ...(width === undefined ? { right: 0 } : { width }),
       }}
     >
+      {props.placement === "column" ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            inset: 0,
+            top: 16,
+            experimental_backgroundImage: `linear-gradient(to bottom, ${themeColorWithAlpha(surface, 0)} 0%, ${themeColorWithAlpha(surface, 0.9)} 45%, ${surface} 100%)`,
+          }}
+        />
+      ) : null}
       <NativeSidebarTabBar
         key={tabBarKey}
         tabs={tabs}

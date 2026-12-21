@@ -578,6 +578,7 @@ function ThreadGroupRail(props: {
   readonly end: boolean;
   readonly active: boolean;
   readonly sidebarPane: boolean;
+  readonly projectIconSize: number;
 }) {
   const color = props.sidebarPane ? "border-drawer-foreground" : "border-foreground";
   const opacity =
@@ -593,7 +594,7 @@ function ThreadGroupRail(props: {
       style={{
         position: "absolute",
         ...(props.sidebarPane ? { left: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
-        marginLeft: 6,
+        marginLeft: (props.projectIconSize - 1) / 2,
         top: 0,
         bottom: 0,
         width: GROUP_RAIL_ELBOW_WIDTH,
@@ -693,7 +694,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   return (
     <View
       className={cn(
-        "mt-1 flex-row items-center pr-1",
+        "mt-1 flex-row items-center",
         !sidebarPane && THREAD_LIST_GROUP_INSETS.headingClassName,
       )}
       style={{
@@ -726,7 +727,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           onPress={() => props.onToggle(heading)}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
-          <View style={{ width: projectIconSize, alignItems: "flex-start" }}>
+          <View style={{ width: projectIconSize, alignItems: "center" }}>
             <SymbolView
               name="chevron.down"
               size={12}
@@ -782,6 +783,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
         accessibilityLabel={gt`Group actions for ${{ name: heading.group.name }}`}
         accessibilityRole="button"
         actions={menuActions}
+        style={{ marginRight: THREAD_LIST_GROUP_INSETS.menuMarginRight[props.pane ?? "screen"] }}
         onPressAction={onMenuAction}
       >
         <View
@@ -1991,7 +1993,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     title: thread.title,
     titleClassName: cn(
       "text-base",
-      !backgroundRun && "font-supaterm-medium",
+      !running && "font-supaterm-medium",
       titleColor,
       isRegeneratingTitle && "opacity-55",
     ),
@@ -2077,6 +2079,28 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       </View>
     </View>
   ) : null;
+  const badges = [
+    hasUnsentDraft && <UnsentDraftIcon key="draft" />,
+    props.hasQueuedMessages && <QueuedMessageIcon key="queued" selected={selected} />,
+    pinnedRow && (
+      <SymbolView
+        key="pin"
+        name="pin"
+        size={11}
+        tintColorClassName={rowAppearance.mutedIconTintClassName}
+        type="monochrome"
+      />
+    ),
+    hostPressure && (
+      <ThreadHostPressureIcon
+        key="pressure"
+        note={hostPressure}
+        tintColorClassName={
+          selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
+        }
+      />
+    ),
+  ].filter(Boolean);
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
@@ -2094,28 +2118,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             }
           : null
       }
-      topTrailing={
-        <>
-          {hasUnsentDraft ? <UnsentDraftIcon /> : null}
-          {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          {pinnedRow ? (
-            <SymbolView
-              name="pin"
-              size={11}
-              tintColorClassName={rowAppearance.mutedIconTintClassName}
-              type="monochrome"
-            />
-          ) : null}
-          {hostPressure ? (
-            <ThreadHostPressureIcon
-              note={hostPressure}
-              tintColorClassName={
-                selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
-              }
-            />
-          ) : null}
-        </>
-      }
+      topTrailing={badges.length > 0 ? badges : null}
       status={
         showsWoke ? (
           <ThreadRowStatus
@@ -2132,7 +2135,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               label: statusLabel,
               timerStartedAt: durationStartedAt,
               durationOnly:
-                props.inWorkingShelf && status === "working" && thread.goal?.status !== "active",
+                props.inWorkingShelf && (status === "waiting" || thread.goal?.status !== "active"),
             }}
           />
         ) : undefined
@@ -2244,6 +2247,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             end={props.groupEnd === true}
             active={props.groupActive === true}
             sidebarPane={sidebarPane}
+            projectIconSize={projectIconSize}
           />
         ) : null}
         {sidebarPane ? (
@@ -2785,7 +2789,7 @@ export function ThreadRowLines(props: {
               ) : (
                 renderItems(shown, isTitleLine)
               )}
-              {line === "top" ? (
+              {line === "top" && (props.topTrailing || trailing) ? (
                 <View
                   className={cn(
                     "ml-auto flex-row items-center gap-1.5",
