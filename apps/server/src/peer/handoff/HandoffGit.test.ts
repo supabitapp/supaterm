@@ -958,6 +958,27 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
           );
           assert.match(refusedUrlChange.message, /requires a full-access link/);
           assert.isFalse(yield* fileSystem.exists(path.join(root, "wt-fenced-url-change")));
+
+          // Marking the changed submodule `update = none` must not carry its URL past the refusal.
+          yield* sh(laptop, ["config", "-f", ".gitmodules", "submodule.outer.update", "none"]);
+          const packedUrlHidden = yield* handoff.pack({
+            cwd: laptop,
+            handoffId: "fenced-url-hidden",
+            outDir,
+          });
+          const refusedUrlHidden = yield* Effect.flip(
+            handoff.apply({
+              repoRoot: box,
+              worktreePath: path.join(root, "wt-fenced-url-hidden"),
+              handoffId: "fenced-url-hidden",
+              bundlePath: packedUrlHidden.bundlePath,
+              branch: packedUrlHidden.branch,
+              tip: packedUrlHidden.tip,
+              snapshot: packedUrlHidden.snapshot,
+              fenced: true,
+            }),
+          );
+          assert.match(refusedUrlHidden.message, /requires a full-access link/);
           yield* sh(laptop, ["checkout", "--quiet", "--", ".gitmodules"]);
 
           // Renaming a submodule while keeping the trusted URL must not redirect the clone to

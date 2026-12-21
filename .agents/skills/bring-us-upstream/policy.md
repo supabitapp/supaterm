@@ -235,3 +235,10 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Pasting a recognized key on mobile takes it out of the draft before asking, because drafts are saved to the device. Upstream leaves it in the draft while it asks.
 - decided: sweep through a18bb574b5
 - revisit: Upstream keeps the key out of saved drafts.
+
+### handoff-submodules
+
+- paths: `apps/server/src/peer/handoff/HandoffGit.ts`
+- reason: Over a link without full access, a move skips a submodule marked `update = none` only when this machine already declares it with the same name and URL. Upstream skips it before the URL check, so a later update or move can fetch from a URL the sender chose.
+- decided: sweep through a18bb574b5
+- revisit: Upstream checks the URL first.

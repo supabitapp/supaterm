@@ -1841,7 +1841,7 @@ const make = Effect.gen(function* () {
             if (decl === undefined) continue;
             const nestedDisplay = `${displayPath}/${nestedPath}`;
             const valid = yield* requireValidDeclaration(decl, nestedDisplay);
-            if (decl.updateNone === true) continue;
+            if (decl.updateNone === true && (!fenced || sub.trustedParent)) continue;
             if (fenced && !sub.trustedParent) {
               return yield* new HandoffGitStepError({
                 step: "submodule",
@@ -2062,10 +2062,13 @@ const make = Effect.gen(function* () {
               localConfiguredUpdate = localUpdateResult.stdout.trim();
             }
           }
+          // A skipped declaration still reaches the new checkout, where a later update or move would
+          // fetch its URL. Over a fenced link only one this machine already has may skip the check.
+          const declaredHere = nameMatchesTrustedHead && headDecl.url === valid.url;
           const skipByUpdateNone =
             localConfiguredUpdate !== null
               ? localConfiguredUpdate === "none"
-              : decl.updateNone === true;
+              : decl.updateNone === true && (!fenced || declaredHere);
           if (skipByUpdateNone) {
             if (tipGitlinks.get(subPath) !== snapshotSha) {
               updateNoneUncommittedChanges.push(subPath);
