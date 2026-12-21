@@ -45,12 +45,13 @@ export function saveAssistantAnnotation(
   annotation: AssistantAnnotation,
   comment: string,
   m: M = mSource,
+  locale?: string,
 ): AnnotationRejection | null {
   if (comment.trim().length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH) {
     return {
       title: m(msg("Comment is too long")),
       message: m(
-        msg`Comments can contain up to ${{ count: ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString() }} characters.`,
+        msg`Comments can contain up to ${{ count: ASSISTANT_CITATION_MAX_COMMENT_LENGTH.toLocaleString(locale) }} characters.`,
       ),
       retryable: true,
     };
@@ -69,6 +70,7 @@ export function annotateAssistantText(input: {
   };
   readonly draftKey: string;
   readonly selection: MarkdownTextSelection;
+  readonly locale?: string;
 }): void {
   const citation = assistantCitationFromSelection(input.source, input.selection);
   if (citation === "empty") return;
@@ -77,7 +79,7 @@ export function annotateAssistantText(input: {
       Dialog.alert(
         m(msg("Selection is too long")),
         m(
-          msg`Annotate up to ${{ count: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters at a time.`,
+          msg`Annotate up to ${{ count: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString(input.locale) }} characters at a time.`,
         ),
       ),
     );
@@ -95,7 +97,11 @@ export interface HtmlRenderAnnotation {
 }
 
 /** A render is cited by its turn item id in the message slot, as web does. */
-export function annotateHtmlRenderText(render: HtmlRenderAnnotation, text: string): void {
+export function annotateHtmlRenderText(
+  render: HtmlRenderAnnotation,
+  text: string,
+  locale: string,
+): void {
   annotateAssistantText({
     source: {
       environmentId: render.environmentId,
@@ -104,5 +110,6 @@ export function annotateHtmlRenderText(render: HtmlRenderAnnotation, text: strin
     },
     draftKey: render.draftKey,
     selection: { text, start: 0 },
+    locale,
   });
 }

@@ -2,14 +2,11 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
+import { isLocalLoopbackHost, isWildcardHost } from "@supaterm/shared/hostClassification";
 import { setPairingTokenOnUrl } from "@supaterm/shared/remote";
 import type { PairingRouteHints } from "@supaterm/shared/remote";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
-import {
-  isLoopbackHostname,
-  type ServerClientSessionRecord,
-  type ServerPairingLinkRecord,
-} from "~/environments/primary";
+import type { ServerClientSessionRecord, ServerPairingLinkRecord } from "~/environments/primary";
 import {
   type AdvertisedEndpoint,
   type AuthClientSession,
@@ -479,19 +476,33 @@ export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): stri
   return `${endpoint.provider.id}:${endpoint.reachability}:${scheme}:${endpoint.label}`;
 }
 
+/** The page's own origin, or null when another device cannot open it. */
+export function resolveShareableOrigin(currentHref: string = window.location.href): string | null {
+  const url = new URL(currentHref);
+  // The packaged desktop window loads from supaterm://app, which no other device can open.
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    isLocalLoopbackHost(url.hostname) ||
+    isWildcardHost(url.hostname)
+  ) {
+    return null;
+  }
+  // Every `.localhost` name resolves to loopback (RFC 6761), so it names the scanning device.
+  if (/(?:^|\.)localhost\.?$/u.test(url.hostname)) return null;
+  // WHATWG URL serializes IPv4-mapped IPv6 loopback (127.0.0.0/8) and wildcard (0.0.0.0) in hex.
+  if (/^\[::ffff:(?:7f[\da-f]{2}:|0:0\]$)/u.test(url.hostname)) return null;
+  return url.origin;
+}
+
 export function resolveCurrentOriginPairingUrl(
   credential: string,
   hints: PairingRouteHints,
   currentHref: string = window.location.href,
 ): string | null {
-  const url = new URL("/pair", currentHref);
-  // The packaged desktop window loads from supaterm://app, which no other device can open.
-  if ((url.protocol !== "http:" && url.protocol !== "https:") || isLoopbackHostname(url.hostname)) {
-    return null;
-  }
-  // Every `.localhost` name resolves to loopback (RFC 6761), so it names the scanning device.
-  if (/(?:^|\.)localhost\.?$/u.test(url.hostname)) return null;
-  return setPairingTokenOnUrl(url, credential, hints).toString();
+  const origin = resolveShareableOrigin(currentHref);
+  return origin === null
+    ? null
+    : setPairingTokenOnUrl(new URL("/pair", origin), credential, hints).toString();
 }
 
 export function endpointShareHint(

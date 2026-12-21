@@ -3,6 +3,7 @@ import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "@supaterm
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
+import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { type TaskListPlan } from "../../session-logic";
@@ -44,6 +45,7 @@ export function ThreadDetailsTasks({
   );
 
   if (compact) {
+    const label = current?.text ?? gt`All done`;
     return (
       <ThreadDetailsSection
         headingId="thread-details-tasks-heading"
@@ -58,8 +60,11 @@ export function ThreadDetailsTasks({
           )}
         >
           <span className="shrink-0 text-muted-foreground">{gt`Tasks`}</span>
-          <span className="min-w-0 flex-1 truncate text-foreground/80">
-            {current?.text ?? gt`All done`}
+          <span
+            className="min-w-0 flex-1 truncate text-left text-foreground/80"
+            dir={textDirection(label)}
+          >
+            {label}
           </span>
           {count}
         </div>

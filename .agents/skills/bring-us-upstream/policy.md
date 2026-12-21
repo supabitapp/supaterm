@@ -222,3 +222,23 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Guest links reach the host over Tailscale HTTPS, not the hosted tunnel. `GuestAddress` answers where upstream asks its tunnel for a hostname, and guest routes answer only requests that came through that address. A share carries an access level: `suggest` is upstream's behavior, `send` runs guest messages at once and lets the guest stop the run and answer one-time approvals and questions. Supaterm also adds voice input and the owner's message length for guests. A dismissed message leaves the guest's page, where upstream keeps it marked "Not sent". Hosted feature analytics are left out.
 - decided: selective port at d1fdac1c23, brought to 62ee54c88f. Migration 152 (the guest share lookup index) stays the empty entry the sweep registered, so the lookup reads every thread row.
 - revisit: Supaterm gains a public guest address.
+
+### handoff-release
+
+- paths: `apps/server/src/peer/handoff/ThreadHandoff.ts`
+- reason: A move whose import result stays unknown keeps its thread locked and retries, as upstream does. Supaterm also records why the last retry failed (`lastError` on the departing state) and lets the user choose **Release anyway** on web and mobile. Releasing stops the running attempt first and needs the move's id, so older clients cannot trigger it.
+- decided: sweep through a18bb574b5
+- revisit: Upstream offers a way out of a move it cannot confirm.
+
+### mobile-pasted-secrets
+
+- reason: Pasting a recognized key on mobile takes it out of the draft before asking, because drafts are saved to the device. Upstream leaves it in the draft while it asks.
+- decided: sweep through a18bb574b5
+- revisit: Upstream keeps the key out of saved drafts.
+
+### handoff-submodules
+
+- paths: `apps/server/src/peer/handoff/HandoffGit.ts`
+- reason: Over a link without full access, a move skips a submodule marked `update = none` only after its URL passes the same check as any other submodule. Upstream skips it before the URL check, so a later update or move can fetch from a URL the sender chose.
+- decided: sweep through a18bb574b5
+- revisit: Upstream checks the URL first.

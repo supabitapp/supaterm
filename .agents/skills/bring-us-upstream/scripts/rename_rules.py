@@ -14,7 +14,8 @@ T3_RULES = [
     (rb"t3tools", b"supaterm"),
     (rb"t3\.codes", b"supaterm.com"),
     (rb"(?<![A-Za-z0-9])t3dev(?![A-Za-z0-9])", b"supatermDev"),
-    (rb"(?<![A-Z0-9])T3(?=[A-Z][a-z])", b"Supaterm"),
+    # T3BlbkFJ is the marker inside every OpenAI API key.
+    (rb"(?<![A-Z0-9])T3(?!BlbkFJ)(?=[A-Z][a-z])", b"Supaterm"),
     (rb"(?<![A-Za-z0-9])T3_", b"SUPATERM_"),
     (rb"(?<![A-Za-z0-9])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<=[a-z])T3(?![A-Za-z0-9])", b"Supaterm"),
@@ -108,6 +109,7 @@ SELF_TEST = [
     (rename_content, b"import { x } from '@t3tools/contracts'", b"import { x } from '@supaterm/contracts'"),
     (rename_content, b"Open T3 Code", b"Open Supaterm"),
     (rename_content, b"T3Logo", b"SupatermLogo"),
+    (rename_content, b"{74}T3BlbkFJ[A-Za", b"{74}T3BlbkFJ[A-Za"),
     (rename_content, b"t3 serve --tailscale", b"supaterm serve --tailscale"),
     (rename_content, b'"Apples\\t3\\t"', b'"Apples\\t3\\t"'),
     (rename_content, b'"C:\\\\Users\\\\t3\\\\bin\\\\t3.cmd"', b'"C:\\\\Users\\\\supaterm\\\\bin\\\\supaterm.cmd"'),

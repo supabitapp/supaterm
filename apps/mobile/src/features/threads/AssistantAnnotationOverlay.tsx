@@ -2,6 +2,7 @@ import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigati
 import * as Haptics from "expo-haptics";
 import { assistantCitationExcerpt } from "@supaterm/shared/assistantCitations";
 import { useGT, useMessages } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -29,6 +30,7 @@ type AssistantAnnotationOverlayProps = StaticScreenProps<AssistantAnnotation>;
 export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProps) {
   const gt = useGT();
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const navigation = useNavigation();
   const annotation = props.route.params;
   const [comment, setComment] = useState(annotation.citation.comment ?? "");
@@ -70,7 +72,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
   };
   const submit = () => {
     if (voice.blocksSubmission || closed.current) return;
-    const next = saveAssistantAnnotation(annotation, commentRef.current);
+    const next = saveAssistantAnnotation(annotation, commentRef.current, messages, locale);
     if (next === null) {
       if (annotation.kind === "add") void Haptics.selectionAsync();
       close();

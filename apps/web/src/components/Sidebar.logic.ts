@@ -591,7 +591,7 @@ export function resolveSidebarReorderableThreadKeys(input: {
   readonly threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId" | "id">>;
   /** Threads the server holds; optimistic rows have nothing to write to yet. */
   readonly serverThreadKeys: ReadonlySet<string>;
-  readonly serverConfigs: ReadonlyMap<EnvironmentId, unknown>;
+  readonly serverConfigs: ReadonlySet<EnvironmentId>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
 }) {
   const connectedEnvironmentIds = new Set(input.connectedEnvironmentIds);

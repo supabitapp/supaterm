@@ -582,6 +582,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("EnvironmentAuth.
       ),
   );
 
+  it.effect("leaves no pairing link behind for a caller revoked after it was authenticated", () =>
+    Effect.gen(function* () {
+      const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const sessions = yield* SessionStore.SessionStore;
+      const exchange = yield* serverAuth.createBrowserSession(
+        (yield* serverAuth.issuePairingCredential()).credential,
+        requestMetadata,
+      );
+      const caller = yield* serverAuth.authenticateHttpRequest(
+        makeCookieRequest(sessions.cookieName, exchange.sessionToken),
+      );
+      const live = yield* serverAuth.issuePairingCredential({}, caller.sessionId);
+      yield* serverAuth.revokeSession(caller.sessionId);
+
+      const refused = yield* serverAuth
+        .issuePairingCredential({}, caller.sessionId)
+        .pipe(Effect.flip);
+      expect(EnvironmentAuth.isServerAuthCredentialError(refused)).toBe(true);
+      expect((yield* serverAuth.listPairingLinks()).map((link) => link.id)).toEqual([live.id]);
+    }).pipe(Effect.provide(layerEnvironmentAuth())),
+  );
+
   it.effect("issues no session to an exchange that revoking all others overtook", () =>
     Effect.gen(function* () {
       const pairingLinks = yield* PairingGrantStore.PairingGrantStore;

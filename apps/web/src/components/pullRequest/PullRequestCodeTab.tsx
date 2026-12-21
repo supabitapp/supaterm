@@ -85,6 +85,7 @@ import {
 import { fileDiffRows } from "@supaterm/client-runtime/review-guide-tour";
 import { isTestChangedFile } from "@supaterm/shared/changedFileKind";
 import { orderDiffFilesForReview } from "@supaterm/client-runtime/diff-file-order";
+import { orderByTime } from "@supaterm/client-runtime/time-order";
 import { isWorkspaceImagePreviewPath } from "@supaterm/shared/mediaPreview";
 import {
   buildFileDiffContentVersion,
@@ -444,17 +445,6 @@ function isRemovedLine(fileDiff: FileDiffMetadata, oldLine: number): boolean {
       return removed;
     });
   });
-}
-
-function newestCommitsFirst({ commits, provider }: PullRequestDetailView) {
-  // GitHub already lists a PR's commits oldest first, even ones that share a timestamp.
-  if (provider === "github") return commits.toReversed();
-  // By instant, not by the text: GitLab keeps a commit's own UTC offset, so two commits
-  // from different zones would sort by how they were written rather than when they landed.
-  return commits
-    .map((commit) => ({ commit, at: Date.parse(commit.committedDate) }))
-    .sort((a, b) => b.at - a.at)
-    .map(({ commit }) => commit);
 }
 
 // Session-only: switching threads unmounts the panel, and the Code tab comes back as it was left.
@@ -1168,7 +1158,11 @@ function PullRequestCodeTab({
     );
   };
 
-  const orderedCommits = newestCommitsFirst(detail);
+  const orderedCommits =
+    // GitHub lists a PR's commits oldest first in topological order; committer dates can disagree.
+    detail.provider === "github"
+      ? detail.commits.toReversed()
+      : orderByTime(detail.commits, (commit) => commit.committedDate, true);
 
   const beginComment = (
     range: SelectedLineRange | null,

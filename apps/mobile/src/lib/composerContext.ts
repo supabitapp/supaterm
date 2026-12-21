@@ -1,4 +1,5 @@
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { filePreviewKind } from "@supaterm/shared/filePreview";
 import { videoMimeType } from "@supaterm/shared/video";
@@ -160,10 +161,27 @@ export function composerContextEditorTokens(
   tokens: readonly ComposerInlineToken[],
   knownSkills: { has(name: string): boolean },
 ) {
+  const secrets = pastedSecretReferenceFiles(text).map((ref) => ({
+    type: "secret" as const,
+    value: ref.name,
+    source: text.slice(ref.start, ref.end),
+    start: ref.start,
+    end: ref.end,
+  }));
+  const inlineTokens =
+    secrets.length === 0
+      ? tokens
+      : [
+          ...tokens.filter(
+            (token) => !secrets.some((ref) => token.start < ref.end && token.end > ref.start),
+          ),
+          ...secrets,
+        ].sort((left, right) => left.start - right.start);
   // `$HOME` and other `$name` text that is not one of the provider's skills stays prose.
-  return withComposerLinkTokens(text, tokens).filter(
-    (token) => token.type !== "skill" || knownSkills.has(token.value),
-  );
+  return withComposerLinkTokens<ComposerInlineToken | (typeof secrets)[number]>(
+    text,
+    inlineTokens,
+  ).filter((token) => token.type !== "skill" || knownSkills.has(token.value));
 }
 
 export function referencedComposerContext(text: string, context?: OrchestrationMessageContext) {

@@ -48,6 +48,7 @@ import {
   resolveLocalVersionStatusLabel,
   createRelayPairingEndpoint,
   resolvePairingLinkRoutes,
+  resolveShareableOrigin,
   resolveTailscaleHttpsRow,
   sortDesktopPairingLinks,
   summarizeAuthorizedClients,
@@ -106,7 +107,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { isLoopbackHostname, type ServerClientSessionRecord } from "~/environments/primary";
+import type { ServerClientSessionRecord } from "~/environments/primary";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { useUiStateStore } from "~/uiStateStore";
 import {
@@ -824,11 +825,7 @@ function AccessSettingsContent({
       const endpointUrl =
         endpoint?.httpBaseUrl ??
         desktopServerExposureState?.endpointUrl ??
-        (isPrimaryAccess &&
-        (window.location.protocol === "http:" || window.location.protocol === "https:") &&
-        !isLoopbackHostname(window.location.hostname)
-          ? window.location.origin
-          : null);
+        (isPrimaryAccess ? resolveShareableOrigin() : null);
       return resolvePairingShareValue(credential, endpointUrl, routes.pairingHints);
     });
   const handleSetDefaultAdvertisedEndpoint = (endpoint: AdvertisedEndpoint) => {

@@ -432,7 +432,7 @@ export function NewTaskRouteScreen({
         onSearchTextChange={setSearchText}
       />
 
-      <ScreenContent>
+      <ScreenContent avoidsKeyboard>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}

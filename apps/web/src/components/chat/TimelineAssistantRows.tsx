@@ -289,9 +289,12 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   const { threadRef, onReplyToResponse } = ctx;
   if (!threadRef || !onReplyToResponse || !message.text.trim()) return null;
 
-  const reply = () => {
+  const reply = (ownerDocument: Document) => {
     // The meta row can sit below trailing tool rows, so the message may be virtualized away.
-    const source = findAssistantCitationSource(document, { ...threadRef, messageId: message.id });
+    const source = findAssistantCitationSource(ownerDocument, {
+      ...threadRef,
+      messageId: message.id,
+    });
     const opening = captureAssistantMessageOpening(source ?? null, message.text);
     if (!opening) return;
     onReplyToResponse(
@@ -310,7 +313,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
           type="button"
           size="xs"
           variant="ghost"
-          onClick={reply}
+          onClick={(event) => reply(event.currentTarget.ownerDocument)}
           aria-label={gt`Reply to this response`}
         />
       }

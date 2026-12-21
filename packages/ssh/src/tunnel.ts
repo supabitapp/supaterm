@@ -493,6 +493,183 @@ ensure_remote_node_path() {
 }
 `;
 
+const REMOTE_LOCK_SCRIPT = `supaterm_claim_guard() {
+  if command -v flock >/dev/null 2>&1; then
+    flock -n 9
+  elif command -v perl >/dev/null 2>&1; then
+    # macOS ships Perl but no flock command.
+    perl -MFcntl=:flock -e 'flock(STDOUT, LOCK_EX | LOCK_NB) or do {
+      exit 1 if $!{EWOULDBLOCK};
+      die "Failed to lock $ARGV[0]: $!\\n";
+    }' "$1" >&9
+  else
+    SUPATERM_GUARDED=0
+  fi
+}
+SUPATERM_LOCK_HELD=0
+SUPATERM_BREAK_HELD=0
+supaterm_release_lock() {
+  if [ "$SUPATERM_LOCK_HELD" = 1 ] && [ "$(cat "$1" 2>/dev/null || true)" = "$$" ]; then
+    if [ "$SUPATERM_GUARDED" = 1 ]; then
+      rm -f "$1"
+    else
+      # A waiter with a different PATH may have flock. Keep it from
+      # reclaiming our PID while this unguarded unlink is pending.
+      : >> "$1.releasing.$$"
+      rm -f "$1"
+      rm -f "$1.releasing.$$"
+    fi
+  fi
+  SUPATERM_LOCK_HELD=0
+  if [ "$SUPATERM_BREAK_HELD" = 1 ]; then
+    rm -f "$1.break"
+    SUPATERM_BREAK_HELD=0
+  fi
+  exec 9>&-
+}
+supaterm_pid_alive() {
+  case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
+  kill -0 "$1" 2>/dev/null
+}
+supaterm_acquire_lock() {
+  # Keep the guard inode in place. Even if the shell dies mid-release, its
+  # rm inherits fd 9 and excludes the next owner until the unlink completes.
+  exec 9>>"$1.guard"
+  SUPATERM_GUARDED=1
+  SUPATERM_LOCK_WAITED=0
+  SUPATERM_LOCK_UNOWNED=0
+  SUPATERM_BREAK_UNOWNED=0
+  SUPATERM_WRITE_FAILURES=0
+  while true; do
+    SUPATERM_RC=0
+    supaterm_claim_guard "$1" || SUPATERM_RC=$?
+    if [ "$SUPATERM_RC" -gt 1 ]; then exit 1; fi
+    # Older launchers serialize stale removal only on .break. Claim it
+    # before reading the PID, or leave an abandoned marker in place.
+    if [ "$SUPATERM_RC" = 0 ] && [ "$SUPATERM_BREAK_HELD" = 0 ]; then
+      if (umask 077; set -C; { printf '%s\\n' "$$" || { rm -f "$1.break"; exit 3; }; } >"$1.break") 2>/dev/null; then
+        SUPATERM_BREAK_HELD=1
+      elif [ "$?" = 3 ] || ! SUPATERM_BREAK_OWNER="$(cat "$1.break" 2>/dev/null)"; then
+        SUPATERM_RC=3
+        SUPATERM_WRITE_PATH="$1.break"
+      elif [ -z "$SUPATERM_BREAK_OWNER" ]; then
+        SUPATERM_BREAK_UNOWNED=$((SUPATERM_BREAK_UNOWNED + 1))
+        if [ "$SUPATERM_BREAK_UNOWNED" -lt 5 ]; then SUPATERM_RC=1; fi
+      else
+        SUPATERM_BREAK_UNOWNED=0
+        if supaterm_pid_alive "$SUPATERM_BREAK_OWNER"; then SUPATERM_RC=1; fi
+      fi
+    fi
+    if [ "$SUPATERM_RC" = 0 ]; then
+      if [ "$SUPATERM_GUARDED" = 0 ] && [ "$SUPATERM_BREAK_HELD" = 0 ]; then
+        printf 'Cannot safely recover %s.break. If no %s is running, remove %s.break and retry.\\n' "$1" "$4" "$1" >&2
+        exit 1
+      fi
+      SUPATERM_UNSAFE=0
+      if [ -d "$1" ] && [ ! -L "$1" ] && [ "$4" = installation ]; then
+        # Older installers rename pid.tmp to pid and never take the guard.
+        SUPATERM_ENTRY=
+        if [ -e "$1/pid" ]; then SUPATERM_ENTRY=pid
+        elif [ -e "$1/pid.tmp" ]; then SUPATERM_ENTRY=pid.tmp
+        fi
+        SUPATERM_OWNER=
+        SUPATERM_STALE=0
+        if [ -n "$SUPATERM_ENTRY" ] && { [ ! -f "$1/$SUPATERM_ENTRY" ] ||
+          ! SUPATERM_OWNER="$(cat "$1/$SUPATERM_ENTRY" 2>/dev/null)" || supaterm_pid_alive "$SUPATERM_OWNER"; }; then
+          SUPATERM_LOCK_UNOWNED=0
+        elif [ "$SUPATERM_ENTRY" != pid ]; then
+          SUPATERM_LOCK_UNOWNED=$((SUPATERM_LOCK_UNOWNED + 1))
+          if [ "$SUPATERM_LOCK_UNOWNED" -ge 5 ]; then SUPATERM_STALE=1; fi
+        else
+          SUPATERM_LOCK_UNOWNED=0
+          case "$SUPATERM_OWNER" in "" | 0* | *[!0-9]*) ;; *) SUPATERM_STALE=1 ;; esac
+        fi
+        if [ "$SUPATERM_STALE" = 1 ]; then
+          if [ "$SUPATERM_GUARDED" = 0 ]; then
+            SUPATERM_UNSAFE=1
+          else
+            # Pin the directory across the reread and unlink. A replacement
+            # directory keeps its own pid, and rmdir refuses a late publication.
+            (
+              cd "$1" 2>/dev/null || exit 0
+              if [ "$SUPATERM_ENTRY" != pid ] && [ -e pid ]; then exit 0; fi
+              if [ -f "$SUPATERM_ENTRY" ] && SUPATERM_CURRENT_OWNER="$(cat "$SUPATERM_ENTRY" 2>/dev/null)" &&
+                [ "$SUPATERM_CURRENT_OWNER" = "$SUPATERM_OWNER" ] && ! supaterm_pid_alive "$SUPATERM_CURRENT_OWNER"; then
+                rm -f "$SUPATERM_ENTRY"
+              fi
+              if [ . -ef "$1" ]; then rmdir "$1" 2>/dev/null || true; fi
+            )
+          fi
+        fi
+      elif [ -f "$1" ] && SUPATERM_OWNER="$(cat "$1" 2>/dev/null)"; then
+        if [ -z "$SUPATERM_OWNER" ]; then
+          SUPATERM_LOCK_UNOWNED=$((SUPATERM_LOCK_UNOWNED + 1))
+        else
+          SUPATERM_LOCK_UNOWNED=0
+        fi
+        if { [ -n "$SUPATERM_OWNER" ] || [ "$SUPATERM_LOCK_UNOWNED" -ge 5 ]; } && ! supaterm_pid_alive "$SUPATERM_OWNER"; then
+          if [ "$SUPATERM_GUARDED" = 0 ] || [ -e "$1.releasing.$SUPATERM_OWNER" ]; then SUPATERM_UNSAFE=1; fi
+          if ! SUPATERM_CURRENT_OWNER="$(cat "$1" 2>/dev/null)" || [ "$SUPATERM_CURRENT_OWNER" != "$SUPATERM_OWNER" ]; then
+            SUPATERM_UNSAFE=0
+          elif [ "$SUPATERM_UNSAFE" = 0 ] && [ "$4" = installation ]; then
+            # Old installers can replace the file without taking either guard.
+            # Update the opened inode only. Trailing newlines cover a longer old PID.
+            if [ ! -L "$1" ] && (
+              [ "$(cat "$1" 2>/dev/null)" = "$SUPATERM_OWNER" ] || exit 1
+              printf '%s\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n' "$$" >&8 || exit 3
+            ) 8<>"$1"; then
+              if [ "$(cat "$1" 2>/dev/null)" = "$$" ]; then
+                SUPATERM_LOCK_HELD=1
+                return 0
+              fi
+            elif [ "$?" = 3 ]; then
+              SUPATERM_RC=3
+              SUPATERM_WRITE_PATH="$1"
+            fi
+          elif [ "$SUPATERM_UNSAFE" = 0 ]; then
+            rm -f "$1"
+          fi
+        fi
+      else
+        SUPATERM_LOCK_UNOWNED=0
+      fi
+      if [ "$SUPATERM_UNSAFE" = 1 ]; then
+        printf 'Cannot safely recover %s. If no %s is running, remove %s and retry.\\n' "$1" "$4" "$1" >&2
+        exit 1
+      fi
+      # Desktop also claims the PID file with exclusive create.
+      if [ ! -e "$1" ]; then
+        if (umask 077; set -C; { printf '%s\\n' "$$" || exit 3; } >"$1") 2>/dev/null; then
+          SUPATERM_LOCK_HELD=1
+          return 0
+        elif [ "$?" = 3 ]; then
+          if [ "$SUPATERM_GUARDED" = 0 ]; then
+            printf 'Failed to write lock %s. If no %s is running, remove %s and retry.\\n' "$1" "$4" "$1" >&2
+            exit 1
+          fi
+          rm -f "$1"
+          SUPATERM_RC=3
+        elif [ ! -e "$1" ]; then
+          SUPATERM_RC=3
+        fi
+        SUPATERM_WRITE_PATH="$1"
+      fi
+    fi
+    if [ "$SUPATERM_RC" = 3 ]; then
+      SUPATERM_WRITE_FAILURES=$((SUPATERM_WRITE_FAILURES + 1))
+      if [ "$SUPATERM_WRITE_FAILURES" -gt 5 ] || [ "$SUPATERM_LOCK_WAITED" -ge "$2" ]; then
+        printf 'Failed to write lock %s.\\n' "$SUPATERM_WRITE_PATH" >&2
+        exit 1
+      fi
+    fi
+    if [ "$SUPATERM_LOCK_WAITED" -ge "$2" ]; then break; fi
+    sleep 1
+    SUPATERM_LOCK_WAITED=$((SUPATERM_LOCK_WAITED + 1))
+  done
+  printf 'Another %s %s has held %s for too long.\\n' "$3" "$4" "$1" >&2
+  exit 1
+}`;
+
 const REMOTE_RUNNER_SCRIPT = `#!/bin/sh
 set -eu
 @@SUPATERM_NODE_ENV_SCRIPT@@
@@ -526,35 +703,18 @@ SUPATERM_RUNTIME_DIR="$HOME/.supaterm/runtime/versions/$SUPATERM_ARCHIVE_VERSION
 supaterm_runtime_ready() {
   [ -x "$SUPATERM_RUNTIME_DIR/supaterm" ] && [ "$(cat "$SUPATERM_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$SUPATERM_ARCHIVE_VERSION" ]
 }
-if ! supaterm_runtime_ready; then
-  mkdir -p "$HOME/.supaterm/runtime/versions"
-  SUPATERM_LOCK="$HOME/.supaterm/runtime/versions/.$SUPATERM_ARCHIVE_VERSION.install.lock"
-  SUPATERM_LOCK_WAITED=0
-  SUPATERM_LOCK_UNOWNED=0
-  while ! (set -C; printf '%s\\n' "$$" > "$SUPATERM_LOCK") 2>/dev/null; do
-    SUPATERM_LOCK_OWNER="$(cat "$SUPATERM_LOCK" 2>/dev/null || true)"
-    if [ -n "$SUPATERM_LOCK_OWNER" ]; then
-      SUPATERM_LOCK_UNOWNED=0
-      if ! kill -0 "$SUPATERM_LOCK_OWNER" 2>/dev/null; then
-        rm -rf "$SUPATERM_LOCK"
-        continue
-      fi
-    else
-      SUPATERM_LOCK_UNOWNED=$((SUPATERM_LOCK_UNOWNED + 1))
-      if [ "$SUPATERM_LOCK_UNOWNED" -ge 5 ]; then
-        rm -rf "$SUPATERM_LOCK"
-        continue
-      fi
-    fi
-    if [ "$SUPATERM_LOCK_WAITED" -ge @@SUPATERM_ARCHIVE_LOCK_WAIT_SECONDS@@ ]; then
-      printf 'Another Supaterm %s installation has held %s for too long.\\n' "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_LOCK" >&2
-      exit 1
-    fi
-    sleep 1
-    SUPATERM_LOCK_WAITED=$((SUPATERM_LOCK_WAITED + 1))
-  done
-  trap 'rm -rf "$SUPATERM_LOCK"' EXIT
-fi
+if supaterm_runtime_ready; then exec "$SUPATERM_RUNTIME_DIR/supaterm" "$@"; fi
+mkdir -p "$HOME/.supaterm/runtime/versions"
+SUPATERM_LOCK="$HOME/.supaterm/runtime/versions/.$SUPATERM_ARCHIVE_VERSION.install.lock"
+SUPATERM_STAGING=
+${REMOTE_LOCK_SCRIPT}
+supaterm_cleanup_install() {
+  if [ -n "$SUPATERM_STAGING" ]; then rm -rf "$SUPATERM_STAGING"; fi
+  supaterm_release_lock "$SUPATERM_LOCK"
+}
+trap supaterm_cleanup_install EXIT
+trap 'exit 1' HUP INT PIPE TERM
+supaterm_acquire_lock "$SUPATERM_LOCK" @@SUPATERM_ARCHIVE_LOCK_WAIT_SECONDS@@ "Supaterm $SUPATERM_ARCHIVE_VERSION" installation
 if ! supaterm_runtime_ready; then
   # Keep aligned with CLI_ARCHIVE_PLATFORM_KEYS in packages/shared/src/cliRelease.ts.
   case "$(uname -s) $(uname -m)" in
@@ -569,7 +729,6 @@ if ! supaterm_runtime_ready; then
     exit 1
   fi
   SUPATERM_STAGING="$(mktemp -d "$HOME/.supaterm/runtime/versions/.staging-XXXXXX")"
-  trap 'rm -rf "$SUPATERM_STAGING" "$SUPATERM_LOCK"' EXIT
   supaterm_fetch() {
     if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 30 --max-time "$3" "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
@@ -614,10 +773,8 @@ if ! supaterm_runtime_ready; then
   rm -rf "$SUPATERM_RUNTIME_DIR"
   mv "$SUPATERM_STAGING" "$SUPATERM_RUNTIME_DIR"
 fi
-if [ -n "\${SUPATERM_LOCK:-}" ]; then
-  rm -rf "$SUPATERM_LOCK"
-  trap - EXIT
-fi
+supaterm_release_lock "$SUPATERM_LOCK"
+trap - EXIT HUP INT PIPE TERM
 exec "$SUPATERM_RUNTIME_DIR/supaterm" "$@"
 `;
 
@@ -681,18 +838,14 @@ LOG_FILE="$STATE_DIR/server.log"
 RUNNER_FILE="$STATE_DIR/run-supaterm.sh"
 RUNNER_NEXT="$STATE_DIR/run-supaterm.next.$$"
 LAUNCH_LOCK="$DEFAULT_SERVER_HOME/ssh-launch/.launch.lock"
-LAUNCH_BREAK_LOCK="$LAUNCH_LOCK.break"
+${REMOTE_LOCK_SCRIPT}
 @@SUPATERM_ENSURE_SUPATERM_HOME_SCRIPT@@
 mkdir -p "$STATE_DIR"
 # The state directory and log are for their owner only. A umask set here would reach the server.
 chmod 700 "$STATE_DIR"
 cleanup_launch() {
   rm -f "$RUNNER_NEXT"
-  for OWNED_LOCK in "$LAUNCH_LOCK" "$LAUNCH_BREAK_LOCK"; do
-    if [ "$(cat "$OWNED_LOCK" 2>/dev/null || true)" = "$$" ]; then
-      rm -f "$OWNED_LOCK"
-    fi
-  done
+  supaterm_release_lock "$LAUNCH_LOCK"
 }
 trap cleanup_launch EXIT
 # A dropped SSH session signals the launch (PIPE on its next write); exit so
@@ -714,76 +867,8 @@ elif ! ensure_remote_node_path; then
   fi
   exit 1
 fi
-# Writing the owner runs only once noclobber has created the file, so a failed
-# write (a full disk) removes this launch's own empty lock and never another's.
-claim_launch_lock() {
-  (set -C; { printf '%s\\n' "$$" || { rm -f "$1"; exit 1; }; } >"$1") 2>/dev/null
-}
-# Recovery runs under its own lock and re-reads the owner there, so a waiter
-# that judged an earlier lock stale cannot remove its successor's lock. No
-# launch removes another's recovery lock: only SIGKILL inside these lines
-# leaves one behind, and the wait below then fails naming it.
-discard_stale_launch_lock() {
-  claim_launch_lock "$LAUNCH_BREAK_LOCK" || return 1
-  if [ "$(cat "$LAUNCH_LOCK" 2>/dev/null || true)" = "$1" ]; then
-    rm -f "$LAUNCH_LOCK"
-  fi
-  rm -f "$LAUNCH_BREAK_LOCK"
-}
-launch_pid_alive() {
-  case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
-  kill -0 "$1" 2>/dev/null
-}
-# Concurrent launches share this home's owner lock and may share this record.
-# Hold the lock from comparing the runner until the server is recorded and
-# ready, so a waiting launch reuses that server instead of starting or
-# replacing one.
-LAUNCH_BREAK_UNOWNED=0
-LAUNCH_LOCK_WAITED=0
-LAUNCH_LOCK_UNOWNED=0
-while ! claim_launch_lock "$LAUNCH_LOCK"; do
-  LAUNCH_LOCK_OWNER="$(cat "$LAUNCH_LOCK" 2>/dev/null || true)"
-  if [ -n "$LAUNCH_LOCK_OWNER" ]; then
-    LAUNCH_LOCK_UNOWNED=0
-  else
-    LAUNCH_LOCK_UNOWNED=$((LAUNCH_LOCK_UNOWNED + 1))
-  fi
-  LAUNCH_BREAK_ABANDONED=0
-  if { [ -n "$LAUNCH_LOCK_OWNER" ] && ! launch_pid_alive "$LAUNCH_LOCK_OWNER"; } || [ "$LAUNCH_LOCK_UNOWNED" -ge 5 ]; then
-    if discard_stale_launch_lock "$LAUNCH_LOCK_OWNER"; then
-      LAUNCH_LOCK_UNOWNED=0
-      LAUNCH_BREAK_UNOWNED=0
-      continue
-    fi
-    if LAUNCH_BREAK_OWNER="$(cat "$LAUNCH_BREAK_LOCK" 2>/dev/null)"; then
-      if [ -n "$LAUNCH_BREAK_OWNER" ]; then
-        LAUNCH_BREAK_UNOWNED=0
-        if ! launch_pid_alive "$LAUNCH_BREAK_OWNER" && [ "$(cat "$LAUNCH_BREAK_LOCK" 2>/dev/null || true)" = "$LAUNCH_BREAK_OWNER" ]; then
-          LAUNCH_BREAK_ABANDONED=1
-        fi
-      else
-        LAUNCH_BREAK_UNOWNED=$((LAUNCH_BREAK_UNOWNED + 1))
-        if [ "$LAUNCH_BREAK_UNOWNED" -ge 5 ]; then
-          LAUNCH_BREAK_ABANDONED=1
-        fi
-      fi
-    else
-      LAUNCH_BREAK_UNOWNED=0
-    fi
-  else
-    LAUNCH_BREAK_UNOWNED=0
-  fi
-  if [ "$LAUNCH_BREAK_ABANDONED" = "1" ] || [ "$LAUNCH_LOCK_WAITED" -ge @@SUPATERM_LAUNCH_LOCK_WAIT_SECONDS@@ ]; then
-    if [ "$LAUNCH_BREAK_ABANDONED" = "1" ] || [ -e "$LAUNCH_BREAK_LOCK" ]; then
-      printf 'A Supaterm server launch stopped while recovering %s. If no launch is running, delete %s.\\n' "$LAUNCH_LOCK" "$LAUNCH_BREAK_LOCK" >&2
-    else
-      printf 'Another Supaterm server launch has held %s for too long.\\n' "$LAUNCH_LOCK" >&2
-    fi
-    exit 1
-  fi
-  sleep 1
-  LAUNCH_LOCK_WAITED=$((LAUNCH_LOCK_WAITED + 1))
-done
+# Hold the home lock until the server is recorded and ready for other launches to reuse.
+supaterm_acquire_lock "$LAUNCH_LOCK" @@SUPATERM_LAUNCH_LOCK_WAIT_SECONDS@@ "Supaterm server" launch
 RUNNER_CHANGED=0
 if [ ! -f "$RUNNER_FILE" ] || ! cmp -s "$RUNNER_NEXT" "$RUNNER_FILE"; then
   RUNNER_CHANGED=1
@@ -1199,7 +1284,7 @@ if [ -z "$REMOTE_PORT" ]; then
   # earlier launch can still hold the old log open and keep writing to it.
   rm -f "$LOG_FILE"
   (umask 077 && : >"$LOG_FILE")
-  nohup env SUPATERM_NO_BROWSER=1 "$RUNNER_FILE" serve --host 127.0.0.1 --port "$REMOTE_PORT" --base-dir "$DEFAULT_SERVER_HOME" >>"$LOG_FILE" 2>&1 < /dev/null &
+  nohup env SUPATERM_NO_BROWSER=1 "$RUNNER_FILE" serve --host 127.0.0.1 --port "$REMOTE_PORT" --base-dir "$DEFAULT_SERVER_HOME" 9>&- >>"$LOG_FILE" 2>&1 < /dev/null &
   REMOTE_PID="$!"
   printf '%s\\n' "$REMOTE_PID" >"$PID_FILE"
   printf '%s\\n' "$REMOTE_PORT" >"$PORT_FILE"

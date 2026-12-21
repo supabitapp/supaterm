@@ -54,7 +54,12 @@ import {
 } from "~/state/pullRequests";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
 import { cn } from "~/lib/utils";
-import { useProjects, useServerConfigs, useQuietThreadShell } from "~/state/entities";
+import {
+  useProjects,
+  useServerConfigEnvironmentIds,
+  useServerConfigs,
+  useQuietThreadShell,
+} from "~/state/entities";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import { threadEnvironment } from "~/state/threads";
@@ -569,7 +574,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
   const openLinkDialog = () => openLinkPullRequestDialog(threadRef);
   const unlink = useAtomCommand(threadEnvironment.unlinkPullRequest, { reportFailure: true });
   const watch = useAtomCommand(threadEnvironment.watchPullRequest, { reportFailure: true });
-  const loaded = useServerConfigs().has(threadRef.environmentId);
+  const loaded = useServerConfigEnvironmentIds().has(threadRef.environmentId);
   const references = new Map(
     links.map((link) => [
       link,

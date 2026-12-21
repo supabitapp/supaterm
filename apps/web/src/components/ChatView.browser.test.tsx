@@ -17,6 +17,11 @@ import {
 } from "@supaterm/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import {
+  COMPOSER_CONTEXT_CLIPBOARD_MIME,
+  decodeComposerContextFragment,
+} from "@supaterm/shared/composerContextClipboard";
+import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";
+import {
   compileResolvedKeybindingsConfig,
   mergeWithDefaultKeybindings,
 } from "@supaterm/shared/keybindings";
@@ -33,6 +38,7 @@ import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import appCss from "~/index.css?inline";
+import { buildMessageContext } from "~/lib/composerContextRecords";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -462,8 +468,36 @@ it("returns focus to the pop-out composer when one of its menus closes", async (
   );
 });
 
-it("copies the Markdown selected in a thread pop-out", async () => {
-  const thread = threadWithHistory("copy-popout", 1);
+it("copies selected Markdown and user context chips in a thread pop-out", async () => {
+  const baseThread = threadWithHistory("copy-popout", 1);
+  const messageContext = buildMessageContext({
+    terminalContexts: [
+      {
+        id: "term-popout-1",
+        threadId: baseThread.id,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        terminalId: "default",
+        terminalLabel: "Terminal 1",
+        lineStart: 1,
+        lineEnd: 2,
+        text: "echo popout-context-ok",
+      },
+    ],
+    reviewComments: [],
+    previewAnnotations: [],
+  })!;
+  const terminalRecord = messageContext.records[0]!;
+  const userMessageText = `Check ${formatComposerContextReference(terminalRecord)} please`;
+  const firstUserItem = baseThread.items[0]!;
+  const thread = {
+    ...baseThread,
+    items: [
+      firstUserItem.type === "user_message"
+        ? { ...firstUserItem, text: userMessageText, context: messageContext }
+        : firstUserItem,
+      ...baseThread.items.slice(1),
+    ],
+  };
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   using _environment = installFakeEnvironment([thread]);
   __setClientSettingsForTests({
@@ -499,6 +533,34 @@ it("copies the Markdown selected in a thread pop-out", async () => {
 
   // The handler once read the main window's selection and left the copy to the browser.
   expect(clipboardData.getData("text/plain")).toBe(answer);
+
+  // Context chips were dropped because the handler read the main window's empty selection.
+  window.getSelection()?.removeAllRanges();
+  const userParagraph = await vi.waitFor(() => {
+    const match = [...popout.querySelectorAll("p")].find(
+      (p) => p.textContent?.includes("Check") && p.textContent?.includes("please"),
+    );
+    expect(match).toBeDefined();
+    return match!;
+  });
+  const userRange = popout.createRange();
+  userRange.selectNodeContents(userParagraph);
+  selection.removeAllRanges();
+  selection.addRange(userRange);
+  const userClipboardData = new DataTransfer();
+  userParagraph.dispatchEvent(
+    new ClipboardEvent("copy", {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: userClipboardData,
+    }),
+  );
+
+  expect(userClipboardData.getData("text/plain")).toBe(userMessageText);
+  expect(
+    decodeComposerContextFragment(userClipboardData.getData(COMPOSER_CONTEXT_CLIPBOARD_MIME))
+      ?.records,
+  ).toEqual([terminalRecord]);
 });
 
 it("accepts a suggested prompt when clicking the Tab hint", async () => {

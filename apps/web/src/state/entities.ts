@@ -1,5 +1,6 @@
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 import type * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import {
   delegatedChildIsWorking,
   threadRuntimeBlocksDone,
@@ -153,6 +154,63 @@ export function useProjects(): ReadonlyArray<EnvironmentProject> {
  */
 export function useServerConfigs() {
   return useAtomValue(environmentPresentations.serverConfigsAtom);
+}
+
+function sameEnvironmentIdSet(
+  previous: ReadonlySet<EnvironmentId>,
+  next: ReadonlySet<EnvironmentId>,
+): boolean {
+  if (previous.size !== next.size) return false;
+  const previousValues = previous.values();
+  for (const id of next) {
+    if (previousValues.next().value !== id) return false;
+  }
+  return true;
+}
+
+const serverConfigEnvironmentIdsAtom = Atom.make((get) => {
+  const next = new Set<EnvironmentId>(get(environmentPresentations.serverConfigsAtom).keys());
+  const previous = Option.getOrNull(get.self<ReadonlySet<EnvironmentId>>());
+  return previous !== null && sameEnvironmentIdSet(previous, next) ? previous : next;
+}).pipe(Atom.withLabel("web-server-config-environment-ids"));
+
+const projectOrganizationEnvironmentIdsAtom = Atom.make((get) => {
+  const next = new Set<EnvironmentId>();
+  for (const [environmentId, config] of get(environmentPresentations.serverConfigsAtom)) {
+    if (config.environment.capabilities.projectOrganization === true) {
+      next.add(environmentId);
+    }
+  }
+  const previous = Option.getOrNull(get.self<ReadonlySet<EnvironmentId>>());
+  return previous !== null && sameEnvironmentIdSet(previous, next) ? previous : next;
+}).pipe(Atom.withLabel("web-project-organization-environment-ids"));
+
+const scratchWorkspaceRootsAtom = Atom.make((get) => {
+  const next = new Map<EnvironmentId, string>();
+  for (const [environmentId, config] of get(environmentPresentations.serverConfigsAtom)) {
+    if (config.scratchWorkspaceRoot != null) next.set(environmentId, config.scratchWorkspaceRoot);
+  }
+  const previous = Option.getOrNull(get.self<ReadonlyMap<EnvironmentId, string>>());
+  return previous !== null &&
+    previous.size === next.size &&
+    [...next].every(([environmentId, root]) => previous.get(environmentId) === root)
+    ? previous
+    : next;
+}).pipe(Atom.withLabel("web-scratch-workspace-roots"));
+
+/** Enabled environments whose server config has loaded; skips unrelated config pushes. */
+export function useServerConfigEnvironmentIds(): ReadonlySet<EnvironmentId> {
+  return useAtomValue(serverConfigEnvironmentIdsAtom);
+}
+
+/** Enabled environments whose server supports pinning and archiving projects. */
+export function useProjectOrganizationEnvironmentIds(): ReadonlySet<EnvironmentId> {
+  return useAtomValue(projectOrganizationEnvironmentIdsAtom);
+}
+
+/** Where each enabled environment keeps its scratch project; skips unrelated config pushes. */
+export function useScratchWorkspaceRoots(): ReadonlyMap<EnvironmentId, string> {
+  return useAtomValue(scratchWorkspaceRootsAtom);
 }
 
 export function useThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {

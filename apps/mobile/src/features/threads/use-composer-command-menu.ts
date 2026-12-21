@@ -141,6 +141,7 @@ export function buildComposerSlashCommandItems(
     readonly hasCompactableConversation?: boolean;
     readonly offersUsageLimits?: boolean;
     readonly offersSideChat?: boolean;
+    readonly offersSecret?: boolean;
     /** Supaterm's `/clear` replaces the provider's, which would clear a session Supaterm still treats as live. */
     readonly offersFreshSession?: boolean;
     /** Supaterm's `/fork` replaces the provider's, which would fork a session Supaterm does not track. */
@@ -158,6 +159,17 @@ export function buildComposerSlashCommandItems(
       label: "/model",
       description: resolve(msg("Switch model")),
     },
+    ...(input.offersSecret
+      ? [
+          {
+            id: "cmd:secret",
+            type: "slash-command" as const,
+            command: "secret",
+            label: "/secret",
+            description: resolve(msg("Add a key or password, kept out of chat")),
+          },
+        ]
+      : []),
     ...(input.offersSideChat
       ? [
           {
@@ -302,6 +314,7 @@ export function useComposerCommandMenu({
   onOpenModelPicker,
   onFreshSession,
   onForkLatest,
+  onAddSecret,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -332,6 +345,8 @@ export function useComposerCommandMenu({
   readonly onFreshSession?: () => void;
   /** Forks the thread; absent where `/fork` is unavailable. */
   readonly onForkLatest?: ForkLatest;
+  /** `/secret` opens the add-secret sheet, which inserts where the command was typed. */
+  readonly onAddSecret?: (target: ComposerDraftInsertion) => void;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -442,6 +457,7 @@ export function useComposerCommandMenu({
           offersSideChat,
           offersFreshSession: onFreshSession !== undefined,
           offersFork: onForkLatest !== undefined,
+          offersSecret: onAddSecret !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -675,7 +691,9 @@ export function useComposerCommandMenu({
       active = mapped;
       if (
         (item.type === "provider-slash-command" ||
-          (item.type === "slash-command" && item.command !== "model")) &&
+          (item.type === "slash-command" &&
+            item.command !== "model" &&
+            item.command !== "secret")) &&
         text.slice(0, active.rangeStart).trim() !== ""
       )
         return;
@@ -787,6 +805,13 @@ export function useComposerCommandMenu({
     };
     if (item.type === "slash-command" && item.command === "model") {
       clearTriggerThen(onOpenModelPicker);
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "secret" && onAddSecret) {
+      const cleared = replaceTextRange(text, active.rangeStart, active.rangeEnd, "");
+      setSelection({ start: cleared.cursor, end: cleared.cursor });
+      onChangeDraftMessage(cleared.text);
+      onAddSecret({ text: cleared.text, start: cleared.cursor, end: cleared.cursor });
       return;
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {

@@ -261,6 +261,7 @@ import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { VoiceMessageRecording } from "../voice-input/voiceInputSession";
 import type { OrchestrationV2ProviderSession } from "@supaterm/contracts";
 import { useGT, useMessages, useLocale, plural, part } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { threadOpens } from "../../state/threadOpens";
 
 export interface ThreadDetailScreenProps {
@@ -1837,6 +1838,7 @@ function ThreadDetailBody(
     });
   });
 
+  const formattingLocale = useFormattingLocale();
   // A queued edit's save has already read its draft, so a quote added now is lost.
   const annotationDraftKey =
     isProviderSubagent || props.draftMode || props.isSavingQueuedEdit
@@ -1853,6 +1855,7 @@ function ThreadDetailBody(
         },
         draftKey: annotationDraftKey,
         selection,
+        locale: formattingLocale,
       });
     },
   );

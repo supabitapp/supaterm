@@ -30,7 +30,7 @@ const outbox = vi.hoisted(() => ({
     draftTarget: null as ScopedThreadRef | null,
     editingAttachments: null,
     beginEdit: vi.fn(),
-    cancelEdit: vi.fn(),
+    cancelEdit: vi.fn(() => true),
     removeEditingAttachment: vi.fn(),
     saveEdit: vi.fn(),
   },
@@ -166,6 +166,15 @@ describe("queued-run editing with the outbox", () => {
     expect(edit.draftTarget).toBe(`outbox-edit:${scopedThreadKey(routeThreadRef)}:${entry.id}`);
     expect(edit.editingAttachments).toEqual([]);
     expect(edit.removeEditingAttachment).not.toBe(outbox.queued.removeEditingAttachment);
+  });
+
+  it("leaves the composer with a queued-run edit that is still saving", async () => {
+    await using _test = await setupTest();
+    outbox.queued.cancelEdit.mockReturnValueOnce(false);
+
+    await act(() => edit.outbox.beginEdit(entry));
+
+    expect(edit.outbox.isEditing).toBe(false);
   });
 
   it("closes the outbox edit and hands the composer back when a queued-run edit starts", async () => {

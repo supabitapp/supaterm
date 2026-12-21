@@ -1329,7 +1329,7 @@ function ThreadSettingsModelsScreen() {
         ]}
         hideBottomBorder
       />
-      <ScreenContent>
+      <ScreenContent avoidsKeyboard>
         <ThreadSettingsMainContent />
       </ScreenContent>
     </>

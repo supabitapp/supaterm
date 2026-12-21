@@ -28,7 +28,7 @@ import {
   type SecretProviderId,
   type ServerSettings,
 } from "@supaterm/contracts";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View, type ColorValue } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -46,6 +46,19 @@ import { useGT, useMessages } from "gt-react-native";
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
 const EXPIRED_SYMBOL: AppSymbolName = "clock";
+type FillSecret = (value: string) => boolean;
+const pendingRequests = new Map<string, Set<FillSecret>>();
+
+/** Web's paste fill: the newest pending card in the thread with an empty secret field takes the key. */
+export function fillPendingSecretRequest(
+  environmentId: EnvironmentId,
+  threadId: string,
+  value: string,
+) {
+  const requests = pendingRequests.get(`${environmentId}\u0000${threadId}`);
+  return requests ? [...requests].reverse().some((fill) => fill(value)) : false;
+}
+
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
 const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
@@ -152,6 +165,27 @@ function PendingSecretRequestForm(props: {
     releasePosition.current?.();
     releasePosition.current = undefined;
   };
+  const fill = useEffectEvent((value: string) => {
+    if (inFlight.current || !canAnswer || source !== null) return false;
+    const input = inputs.find(
+      (candidate) => candidate.masked && !secretRequestValue(values, candidate.key).trim(),
+    );
+    if (!input) return false;
+    setError(null);
+    setValues((current) => ({ ...current, [input.key]: value }));
+    return true;
+  });
+  const requestKey = `${props.environmentId}\u0000${item.threadId}`;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
+  useEffect(() => {
+    const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
+    const take = (value: string) => fill(value);
+    pendingRequests.set(requestKey, requests.add(take));
+    return () => {
+      requests.delete(take);
+      if (!requests.size) pendingRequests.delete(requestKey);
+    };
+  }, [requestKey]);
 
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);

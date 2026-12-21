@@ -185,6 +185,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "needle",
         skills: [],
         start: { entryId: "message:2", occurrence: 0 },
@@ -214,6 +215,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "bottom", occurrence: 0 },
@@ -232,6 +234,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "new-bottom", occurrence: 0 },
@@ -331,6 +334,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "first", occurrence: 1 },
@@ -371,6 +375,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "second", occurrence: 0 },
@@ -414,6 +419,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:2", occurrence: 0 },
@@ -437,6 +443,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 1 },
@@ -450,6 +457,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 0 },
@@ -465,6 +473,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:7", occurrence: 0 },
@@ -488,6 +497,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 0 },
@@ -519,6 +529,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 0 },
@@ -539,6 +550,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 0 },
@@ -566,6 +578,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 0 },
@@ -618,6 +631,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
         start: { entryId: "message:6", occurrence: 1 },

@@ -10,6 +10,7 @@ import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
 import { markdownScriptNumber } from "~/lib/markdownScriptNumber";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
+import { orderByTime } from "@supaterm/client-runtime/time-order";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { rawHtmlExcerpt } from "./pullRequestMarkdown.logic";
 import type { Nodes as MdastNodes } from "mdast";
@@ -870,6 +871,12 @@ function markdownExcerpt(
       append(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
     }
     if (node.type === "inlineCode") append(node.value, true);
+    // A task list item keeps its tick, as the comment shows it. The x is no word, so it does not
+    // vote on the direction.
+    if (node.type === "listItem" && typeof node.checked === "boolean") {
+      words.push(node.checked ? "[x] " : "[ ] ");
+      prose.push(node.checked ? "[·] " : "[ ] ");
+    }
     if (node.type === "html") append(rawHtmlExcerpt(node.value, githubEmoji));
     if (node.type === "break" || node.type === "image" || node.type === "imageReference") {
       append(" ");
@@ -985,7 +992,7 @@ export function buildPullRequestTimeline(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<PullRequestTimelineEvent> {
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
-  return [
+  const events = [
     {
       id: "created",
       at: detail.createdAt,
@@ -1106,10 +1113,8 @@ export function buildPullRequestTimeline(
           },
         ]
       : []),
-  ]
-    .map((event) => ({ event, timestamp: instant(event.at) || 0 }))
-    .sort((left, right) => right.timestamp - left.timestamp)
-    .map(({ event }) => event);
+  ];
+  return orderByTime(events, (event) => event.at, true);
 }
 
 const FINDING_LIMIT = 20;

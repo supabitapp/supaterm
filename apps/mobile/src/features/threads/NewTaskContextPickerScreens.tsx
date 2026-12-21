@@ -717,7 +717,7 @@ export function BranchPickerScreen(props: {
         {...(props.sheet ? { onClose: dismiss } : { onBack: dismiss })}
         search={search}
       />
-      <ScreenContent>{branchContent}</ScreenContent>
+      <ScreenContent avoidsKeyboard>{branchContent}</ScreenContent>
     </View>
   );
 }

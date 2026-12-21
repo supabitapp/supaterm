@@ -9,7 +9,7 @@ import type {
 } from "@supaterm/contracts";
 import {
   resolveSubagentMetadata,
-  subagentDetailPreview,
+  subagentCardPreview,
 } from "@supaterm/client-runtime/state/subagent-display";
 import { formatSelectedEffort } from "@supaterm/client-runtime/state/thread-execution";
 import { resolveSelectableModel } from "@supaterm/shared/model";
@@ -60,7 +60,7 @@ export function SubagentTooltipContent(props: {
     modelSlug,
     workspace: metadata,
   } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
-  const preview = subagentDetailPreview(props);
+  const preview = subagentCardPreview(props);
   const providerModel = props.provider?.models.find((candidate) => candidate.slug === modelSlug);
   const childModel = props.provider
     ? (resolveSelectableModel(

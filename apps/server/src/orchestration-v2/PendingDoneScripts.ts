@@ -96,6 +96,7 @@ const make = Effect.gen(function* () {
         DELETE FROM pending_done_scripts
         WHERE thread_id = ${threadId} AND done_at = ${iso}
       `.pipe(
+        Effect.retry({ times: 2 }),
         // Keep protecting the worktree if the durable dequeue fails.
         Effect.tap(() =>
           Effect.sync(() => {

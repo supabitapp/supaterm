@@ -51,6 +51,8 @@ const CONTEXT_CHIP_PRESENTATIONS = {
     icon: "messages-square",
   },
   model: { accent: "#8b8c14", icon: "bot" },
+  // A key saved out of chat; the reference names its file, never the value.
+  secret: { accent: "#009f6e", icon: "lock" },
   // A machine: the record carries only its identity, so every machine wears one glyph.
   environment: { accent: "#3f9a4f", icon: "server" },
   response: { accent: "#7f8793", icon: null },

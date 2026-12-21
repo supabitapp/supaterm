@@ -26,6 +26,7 @@ import {
   type OrchestrationV2LimitRecovery,
   type OrchestrationV2ThreadProjection,
   orchestrationV2RunWorkStartedAt,
+  WORKSPACE_MISSING_ERROR_CODE,
   type RunId,
   type ThreadId,
   isOrchestrationV2RunInProgress,
@@ -451,9 +452,11 @@ export function deriveResumableRunId(
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
   if (run?.status === "interrupted") return run.id;
+  const failure = latestRootProviderFailure(run, projection.turnItems);
   return run?.status === "failed" &&
-    runtime?.lastErrorClass === "usage_limit" &&
-    latestRootProviderFailure(run, projection.turnItems)?.class === "usage_limit"
+    ((runtime?.lastErrorClass === "usage_limit" && failure?.class === "usage_limit") ||
+      // The provider never saw the message; once the folder is restored or moved, resend it.
+      failure?.code === WORKSPACE_MISSING_ERROR_CODE)
     ? run.id
     : null;
 }

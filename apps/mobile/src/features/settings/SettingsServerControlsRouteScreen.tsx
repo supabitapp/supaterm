@@ -470,6 +470,25 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       }
                       onValueChange={(value) => write({ guestSharingEnabled: value })}
                     />
+                    {displayTargets.every(
+                      (target) =>
+                        target.environment.serverConfig.environment.capabilities
+                          .agentMcpServerUpdates === true,
+                    ) && (
+                      <>
+                        <ListRowSeparator />
+                        <SettingsSwitchRow
+                          label={gt`MCP gateway`}
+                          subtitle={managedSubtitle(
+                            "mcpGatewayEnabled",
+                            gt`Share each HTTP server’s sign-in across agents. Supaterm keeps credentials out of agent configs. Manage MCP servers on web or desktop.`,
+                          )}
+                          value={uniform("mcpGatewayEnabled")}
+                          disabled={disabledFor("mcpGatewayEnabled")}
+                          onValueChange={(value) => write({ mcpGatewayEnabled: value })}
+                        />
+                      </>
+                    )}
                   </SettingsSection>
                 )}
                 {!projectSelected && (

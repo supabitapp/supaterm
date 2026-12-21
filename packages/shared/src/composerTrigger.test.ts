@@ -153,6 +153,24 @@ describe("detectComposerTrigger", () => {
     },
   );
 
+  it("detects a pull request right after full-width punctuation", () => {
+    for (const [text, query] of [
+      ["请看，#", ""],
+      ["请看，#123", "123"],
+      ["请看，#123，#456", "456"],
+    ] as const) {
+      expect(detectComposerTrigger(text, text.length)).toEqual({
+        kind: "pull-request",
+        query,
+        rangeStart: text.lastIndexOf("#"),
+        rangeEnd: text.length,
+      });
+    }
+    for (const text of ["请看，#123，再看", "color:#fff", "foo#123"]) {
+      expect(detectComposerTrigger(text, text.length)).toBeNull();
+    }
+  });
+
   it.each(["$", ":"])("detects %sskill trigger at cursor", (prefix) => {
     const text = `Use ${prefix}gh-fi`;
     const trigger = detectComposerTrigger(text, text.length);
@@ -249,6 +267,14 @@ describe("detectComposerTrigger", () => {
       rangeEnd: text.length,
     });
     expect(detectComposerTrigger("价格，$5", "价格，$5".length)).toBeNull();
+    const colon = "请用，:review";
+    expect(detectComposerTrigger(colon, colon.length)).toEqual({
+      kind: "skill",
+      query: "review",
+      rangeStart: "请用，".length,
+      rangeEnd: colon.length,
+    });
+    expect(detectComposerTrigger("请用，:review，再看", "请用，:review，再看".length)).toBeNull();
   });
 
   it("detects a path right after full-width punctuation", () => {
@@ -282,6 +308,7 @@ describe("detectComposerTrigger", () => {
 
   it.each([
     "budget $9.99",
+    "[budget $50]",
     "It costs $5",
     "raise $10k",
     "$20/month",
@@ -368,6 +395,8 @@ describe("parseSideChatCommand", () => {
       prompt: "why does this fail?\nline two",
     });
     expect(parseSideChatCommand("/btw check @src/a.ts")).toEqual({ prompt: "check @src/a.ts" });
+    expect(parseSideChatCommand("/btw /BTW why?")).toEqual({ prompt: "why?" });
+    expect(parseSideChatCommand("/side /btw returns 404")).toEqual({ prompt: "/btw returns 404" });
   });
 
   it("keeps the first line's indentation of a fragment on the lines after /side", () => {

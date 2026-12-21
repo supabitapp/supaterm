@@ -4,7 +4,7 @@ import type {
   PullRequestListResult,
 } from "@supaterm/contracts";
 import {
-  comparePullRequestsByRecency,
+  sortPullRequestsByRecency,
   type EnvironmentPullRequestEntry,
 } from "@supaterm/client-runtime/pull-request-list-merge";
 
@@ -74,7 +74,7 @@ export function pullRequestGroups({
   const entries = (() => {
     const narrowedEntries = narrowRows(known);
     if (text.length === 0) {
-      return narrowedEntries.toSorted(comparePullRequestsByRecency);
+      return sortPullRequestsByRecency(narrowedEntries);
     }
     // Host text searches cover fields absent from rows, so do not narrow their matches locally.
     // Filter text locally while results are pending or when the host has no text search.

@@ -96,6 +96,16 @@ function stripGithubAlertMarker(blockquote: Blockquote): void {
   }
 }
 
+function isInlineImage(node: Nodes): boolean {
+  if (node.type === "image" || node.type === "imageReference") return true;
+  if (node.type !== "link" && node.type !== "linkReference") return false;
+  const children = node.children.filter(
+    (child) => child.type !== "text" || child.value.trim() !== "",
+  );
+  const child = children[0];
+  return children.length === 1 && (child?.type === "image" || child?.type === "imageReference");
+}
+
 function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): string {
   if (node.type === "html") {
     if (options?.escapeHtml) return node.value;
@@ -116,21 +126,31 @@ function markdownNodeText(node: Nodes, options?: { escapeHtml?: boolean }): stri
   // Footnote markers and the footnote list are not part of the message's prose.
   if (node.type === "footnoteDefinition") return "";
   if (node.type === "blockquote") stripGithubAlertMarker(node);
-  const separator = INLINE_PARENT_TYPES.has(node.type) ? "" : " ";
+  const inline = INLINE_PARENT_TYPES.has(node.type);
   const parts: string[] = [];
+  if (node.type === "listItem" && typeof node.checked === "boolean") {
+    parts.push(node.checked ? "[x]" : "[ ]");
+  }
+  let afterLabeledImage = false;
   for (let index = 0; index < node.children.length; index++) {
     const child = node.children[index]!;
     if (!options?.escapeHtml && child.type === "html") {
       const scripted = markdownScriptNumber(node.children, index);
       if (scripted !== null) {
         parts.push(scripted);
+        afterLabeledImage = false;
         index += 2;
         continue;
       }
     }
-    parts.push(markdownNodeText(child, options));
+    const value = markdownNodeText(child, options);
+    const image = inline && isInlineImage(child);
+    // Labels of neighbouring badge images get a space; an empty image neither adds nor breaks one.
+    if (image && value === "") continue;
+    parts.push(image && afterLabeledImage ? ` ${value}` : value);
+    afterLabeledImage = image;
   }
-  const text = parts.join(separator);
+  const text = parts.join(inline ? "" : " ");
   // A thread autolink's only text is its URL.
   return node.type === "link" && parseThreadLinkHref(text) !== null ? "a thread" : text;
 }

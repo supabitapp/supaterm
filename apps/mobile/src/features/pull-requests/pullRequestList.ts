@@ -17,7 +17,6 @@ import {
 import type { PullRequestListControls } from "../../persistence/mobile-preferences";
 import { foldPullRequestCompletionSearch } from "@supaterm/shared/pullRequestComposerTrigger";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
-import { compareTimestamps } from "../../lib/time";
 import { msg, plural, part, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 
@@ -252,6 +251,16 @@ export function mergeEnvironmentPullRequestPages(
   };
 }
 
+/** Newest update first, parsing each row's time once; an unreadable time sorts as 0. */
+function sortByUpdatedAtDesc<T extends Pick<PullRequestListEntry, "updatedAt">>(
+  entries: ReadonlyArray<T>,
+): Array<T> {
+  return entries
+    .map((entry) => ({ entry, updatedAtMs: Date.parse(entry.updatedAt) || 0 }))
+    .sort((left, right) => right.updatedAtMs - left.updatedAtMs)
+    .map(({ entry }) => entry);
+}
+
 export function mergePullRequestListEntries(
   previous: readonly PullRequestListEntry[],
   incoming: readonly PullRequestListEntry[],
@@ -262,7 +271,7 @@ export function mergePullRequestListEntries(
     const held = entries.get(key);
     if (!held || (entry.observedAt ?? 0) >= (held.observedAt ?? 0)) entries.set(key, entry);
   }
-  return [...entries.values()].sort((a, b) => compareTimestamps(b.updatedAt, a.updatedAt));
+  return sortByUpdatedAtDesc([...entries.values()]);
 }
 
 export interface PullRequestListPages {

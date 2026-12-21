@@ -24,7 +24,6 @@ import { SidebarPendingThreadRow } from "./SidebarPendingThreadRow";
 import { publishThreadJumpTargets } from "./sidebar/threadJumpTargets";
 import { useThreadOutbox } from "../state/threadOutbox";
 import { type EnvironmentId, type ScopedProjectRef } from "@supaterm/contracts";
-import type { EnvironmentServerConfig } from "@supaterm/client-runtime/connection";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -182,7 +181,8 @@ import {
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
   useProjects,
-  useServerConfigs,
+  useScratchWorkspaceRoots,
+  useServerConfigEnvironmentIds,
   useDelegatedUnderParent,
   useQuietSidebarThreadShells,
   useThreadRefs,
@@ -416,7 +416,7 @@ interface SidebarThreadPartitionInput {
   /** Tasks linked environments run for a listed thread; they show under it. */
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly serverThreadKeys: ReadonlySet<string>;
-  readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
+  readonly serverConfigs: ReadonlySet<EnvironmentId>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly hiddenEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -507,7 +507,7 @@ function routeThreadOnly(
 function useSidebarThreads(input: {
   readonly scopeKey: string | null;
   readonly scope: SidebarScope;
-  readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
+  readonly serverConfigs: ReadonlySet<EnvironmentId>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly hiddenEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -601,7 +601,7 @@ function useSidebarThreads(input: {
   // Older done threads load in pages; the shelf lists them only as far as they are loaded.
   const olderDoneShelf = useOlderDoneShelf({
     scopes: olderDoneScopes(
-      [...serverConfigs.keys()].filter((environmentId) => !hiddenEnvironmentIds.has(environmentId)),
+      [...serverConfigs].filter((environmentId) => !hiddenEnvironmentIds.has(environmentId)),
       scope,
     ),
     expanded: doneShelfExpanded,
@@ -961,11 +961,12 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const gt = useGT();
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
-  const allServerConfigs = useServerConfigs();
+  const allServerConfigs = useServerConfigEnvironmentIds();
   const serverConfigs =
     excludedEnvironmentIds.size === 0
       ? allServerConfigs
-      : new Map([...allServerConfigs].filter(([id]) => !excludedEnvironmentIds.has(id)));
+      : new Set([...allServerConfigs].filter((id) => !excludedEnvironmentIds.has(id)));
+  const scratchWorkspaceRoots = useScratchWorkspaceRoots();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -1011,6 +1012,7 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   return {
     projects,
     serverConfigs,
+    scratchWorkspaceRoots,
     projectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
@@ -1091,6 +1093,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     projects,
     serverConfigs,
+    scratchWorkspaceRoots,
     projectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
@@ -1466,10 +1469,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   ) => {
     if (!showProjectEnvironments) return null;
     const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
-    if (
-      !project ||
-      !isScratchProject(project, serverConfigs.get(thread.environmentId)?.scratchWorkspaceRoot)
-    ) {
+    if (!project || !isScratchProject(project, scratchWorkspaceRoots.get(thread.environmentId))) {
       return null;
     }
     return environmentLabelById.get(thread.environmentId) ?? null;

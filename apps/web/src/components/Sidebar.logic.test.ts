@@ -1096,10 +1096,7 @@ describe("Working shelf", () => {
     describe("reordering with cached offline configuration", () => {
       const onlineEnvironmentId = EnvironmentId.make("online");
       const offlineEnvironmentId = EnvironmentId.make("offline");
-      const serverConfigs = new Map([
-        [onlineEnvironmentId, {}],
-        [offlineEnvironmentId, {}],
-      ]);
+      const serverConfigs = new Set([onlineEnvironmentId, offlineEnvironmentId]);
       const thread = (
         id: string,
         environmentId = onlineEnvironmentId,
@@ -1115,7 +1112,7 @@ describe("Working shelf", () => {
       const writableKeys = (
         threads: ReturnType<typeof thread>[],
         connectedEnvironmentIds = [onlineEnvironmentId],
-        configs: ReadonlyMap<EnvironmentId, unknown> = serverConfigs,
+        configs: ReadonlySet<EnvironmentId> = serverConfigs,
       ) =>
         resolveSidebarReorderableThreadKeys({
           threads,

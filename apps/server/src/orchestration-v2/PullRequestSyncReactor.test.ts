@@ -299,7 +299,7 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
           }
           return Effect.die(new Error(`Unexpected command: ${command.type}`));
         },
-        streamDomainEvents: Stream.fromQueue(domainEvents),
+        streamReactorEvents: () => Stream.fromQueue(domainEvents),
       });
     }),
   ).pipe(Layer.provide(baseRuntime));

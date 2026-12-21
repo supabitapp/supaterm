@@ -47,6 +47,9 @@ export const layer = HttpApiBuilder.group(
           ),
         );
         return yield* issuer.issue(caller, args.payload).pipe(
+          Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
+            failEnvironmentAuthInvalid(EnvironmentAuth.serverAuthCredentialReason(error)),
+          ),
           Effect.catchTags({
             PeerClientPairingRefused: (refused) =>
               refused.reason === "policy"

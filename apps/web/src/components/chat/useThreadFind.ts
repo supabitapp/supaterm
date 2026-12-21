@@ -5,6 +5,8 @@ import type {
   ScopedThreadRef,
 } from "@supaterm/contracts";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { noneSelectedLabel } from "@supaterm/client-runtime/work-log/user-input";
+import { useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useRenderedAppearance } from "~/hooks/useTheme";
@@ -338,6 +340,7 @@ function useServerResults(
   progressive: boolean,
   theme: ThemeAppearance,
 ) {
+  const answerLabel = noneSelectedLabel(useMessages());
   const skillLabels = serverSkills
     ? null
     : skills.map(({ name, displayName }) => ({ name, displayName }));
@@ -358,6 +361,7 @@ function useServerResults(
             skills: skillLabels ?? EMPTY_SKILLS,
             serverSkills,
             providerInstanceId,
+            noneSelectedLabel: answerLabel,
           }),
         }
       : null;
@@ -379,6 +383,7 @@ function useServerResults(
         normalizedQuery,
         serverSkills ? providerInstanceId : skillLabels,
         theme,
+        answerLabel,
       ])
     : null;
   const [previous, setPrevious] = useState({

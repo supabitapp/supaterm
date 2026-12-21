@@ -46,6 +46,7 @@ import { readComposerImageBytes } from "../chat/composerAttachmentFiles";
 import { ensureLocalApi } from "~/localApi";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { getClientSettings } from "~/hooks/useSettings";
+import { textDirection } from "~/textDirection";
 import {
   previewNavStatus,
   rememberPreviewUrl,
@@ -1108,7 +1109,9 @@ export function PreviewView({
               render={<Badge variant="outline" className="max-w-[min(7rem,16cqw)] shrink-0" />}
               label={activeProfileName}
             >
-              <span className="truncate">{activeProfileName}</span>
+              <span className="truncate" dir={textDirection(activeProfileName)}>
+                {activeProfileName}
+              </span>
             </SharedTooltipTrigger>
           ) : null
         }

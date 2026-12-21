@@ -14,6 +14,7 @@ import {
   inlineCodeFilePathCandidate,
   parseMarkdownSandboxFileLink,
   markdownImageSizeKey,
+  safeDecodeURIComponent,
 } from "@supaterm/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";
 import { taskListMarkerOffset } from "@supaterm/shared/markdownTaskList";
@@ -2067,8 +2068,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const mediaKind = mediaKindFromPath(classifiedSrc);
     if (mediaKind === "audio") {
       const filePath = imageSource._tag === "WorkspaceFile" ? imageSource.path : null;
+      const segment = (filePath ?? classifiedSrc.split(/[?#]/, 1)[0] ?? "").split(/[\\/]/).at(-1);
       const name =
-        (filePath ?? classifiedSrc.split(/[?#]/, 1)[0] ?? "").split(/[\\/]/).at(-1) ||
+        (segment && filePath === null ? safeDecodeURIComponent(segment) : segment) ||
         altText ||
         gt({ context: "fallback name for an audio file" })`Audio`;
       if (imageSource._tag !== "Direct" && !(filePath && threadRef)) {

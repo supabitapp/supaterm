@@ -111,6 +111,7 @@ export function QueuedRunsControl({
   /** The server advertises `deferredSteering`, so a queued message can steer a turn in setup. */
   readonly deferredSteering: boolean;
   readonly editingRunId: RunId | null;
+  readonly isSavingEdit?: boolean;
   readonly workspaceMissing?: boolean;
   /** Set while something else holds the composer, such as an open question. */
   readonly editBlockedReason: string | null;
@@ -250,7 +251,7 @@ export function QueuedRunsControl({
     editLatest(repeat) {
       const latest = actionable.at(-1);
       if (!latest || !latest.editable || props.editBlockedReason !== null) return false;
-      if (!repeat && busyRunId === null) {
+      if (!repeat && busyRunId === null && props.isSavingEdit !== true) {
         setShowAll(true);
         props.onEditQueuedRun({
           runId: latest.runId,
@@ -439,6 +440,7 @@ export function QueuedRunsControl({
                         size="xs"
                         variant="ghost"
                         aria-label={gt`Cancel editing queued message`}
+                        disabled={props.isSavingEdit === true}
                         onClick={props.onCancelEdit}
                       >
                         <T>Cancel</T>
@@ -466,7 +468,10 @@ export function QueuedRunsControl({
                           variant="ghost-muted"
                           aria-label={gt`Edit queued message`}
                           disabled={
-                            !item.editable || busyRunId !== null || props.editBlockedReason !== null
+                            !item.editable ||
+                            busyRunId !== null ||
+                            props.isSavingEdit === true ||
+                            props.editBlockedReason !== null
                           }
                           onClick={() =>
                             props.onEditQueuedRun({

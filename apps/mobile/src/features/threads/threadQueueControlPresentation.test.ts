@@ -80,6 +80,28 @@ describe("threadQueueControlPresentation", () => {
     expect(editing.canDismiss).toBe(true);
   });
 
+  it("opens only the edited row while its edit saves", () => {
+    const [other, edited] = [false, true].map((isEditing) =>
+      resolveThreadQueueRowControls({
+        canOperate: true,
+        busy: false,
+        canPromoteToSteer: true,
+        canSendNow: false,
+        isEditing,
+        isSavingEdit: true,
+        text: "Queued message",
+      }),
+    );
+
+    expect(other).toMatchObject({
+      canEdit: false,
+      canOpen: false,
+      canMove: true,
+      canDismiss: true,
+    });
+    expect(edited).toMatchObject({ canEdit: false, canOpen: true });
+  });
+
   it("lets the owner cancel a guest's queued message but not rewrite it", () => {
     const guest = resolveThreadQueueRowControls({
       canOperate: true,

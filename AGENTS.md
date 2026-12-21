@@ -40,13 +40,13 @@ Supaterm has 3 key app surfaces: **web**, **desktop**, and **mobile**.
 
 ## Hit every surface
 
-The most common defect in this repo is a change that works on the path you tested and is missing everywhere else. Before calling frontend work done, walk this list and say which entries applied:
+The most common defect here is a change that works on the path you tested but is missing elsewhere. Before calling frontend work done, walk this list and say which entries applied:
 
 - **Entry points.** Chat view, Settings, command palette, and keybindings. Fixing one is not fixing the feature.
-- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native). Shared logic lives in `packages/client-runtime`.
-- **Providers.** Every provider adapter needs a decision, even if the decision is "not supported here".
-- **Agents.** Capabilities a user triggers should be service methods reachable by MCP tools and scheduled tasks, not inline handler code.
-- **Contracts.** Wire changes go in `packages/contracts` so server, web, mobile, and desktop follow.
+- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native). Non-rendering logic goes in `packages/client-runtime`; fix every copy.
+- **Providers.** Every provider adapter needs a decision, even if it is "not supported here".
+- **Agents.** User-triggered capabilities are service methods reachable by MCP tools (new command fields too) and scheduled tasks, not inline handlers.
+- **Contracts.** Wire changes go in `packages/contracts` so server and clients follow.
 - **Reverse states.** Every way in needs a way out and a way to see it (snooze/unsnooze, close/reopen). A one-way door is a bug.
 - **Connection modes.** Local, remote/direct, remote/relay, and SSH; multi-device and multi-environment.
 - **Languages.** Translate user-facing copy in `apps/{web,mobile,desktop}/src/i18n/translations` (`vp run i18n:generate` / `vp run i18n:check`). See [14_i18n.md](docs/internals/14_i18n.md).

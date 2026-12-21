@@ -101,6 +101,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   keyboard: IconNodes.Keyboard,
   laptopcomputer: IconNodes.Laptop,
   link: IconNodes.Link,
+  lock: IconNodes.Lock,
   "list.number": IconNodes.ListOrdered,
   "list.bullet.indent": IconNodes.ListTree,
   "line.3.horizontal": IconNodes.Menu,
