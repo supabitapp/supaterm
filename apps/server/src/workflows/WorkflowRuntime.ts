@@ -390,7 +390,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const told = (problem: WorkflowDefinitionProblem) =>
     problem.file === undefined ? problem.message : `${problem.file}: ${problem.message}`;
   const report = Effect.suspend(() => {
-    const problems = [...broken.values(), ...[...held.values()].flat(), ...misnamed, ...between];
+    const heldProblems = [...held].flatMap(([name, problems]) => (seen.has(name) ? problems : []));
+    const problems = [...broken.values(), ...heldProblems, ...misnamed, ...between];
     return SubscriptionRef.update(state, (current) => ({
       revision: current.revision + 1,
       problem: problems.length === 0 ? null : problems.map(told).join("\n"),
@@ -599,14 +600,16 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       });
     }
     // What is left was so before any of these changes, so it holds none of them back.
-    const standing = problems.map((entry) => entry.problem);
-    if (standing.length > 0) {
-      yield* Effect.logWarning("Workflow definitions have problems", { problems: standing });
+    if (problems.length > 0) {
+      yield* Effect.logWarning("Workflow definitions have problems", {
+        problems: problems.map((entry) => entry.problem),
+      });
     }
+    const clashes = problems.filter((entry) => entry.clash).map((entry) => entry.problem);
     const taking = [...pending.keys()].filter((name) => !held.has(name));
     // An engine that did not start is tried again, as the runs it tripped on may have ended.
     if (taking.length === 0 && !unstarted) {
-      between = standing;
+      between = clashes;
       yield* report;
       return true;
     }
@@ -619,7 +622,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       for (const [name, definitions] of next) good.set(name, definitions);
       for (const name of taking) pending.delete(name);
     }
-    between = failed === null ? standing : [...standing, { message: failed }];
+    between = failed === null ? clashes : [...clashes, { message: failed }];
     yield* report;
     return true;
   });
@@ -876,11 +879,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
               ),
           );
           const at = yield* SubscriptionRef.get(state);
-          // A file held back after it was deleted has no entry of its own to say so.
-          const gone = [...held]
-            .filter(([name]) => !files.some((file) => file.name === name))
-            .flatMap(([, problems]) => problems);
-          return { directory, single, files, problems: [...misnamed, ...between, ...gone], ...at };
+          return { directory, single, files, problems: [...misnamed, ...between], ...at };
         }),
         save: Effect.fn("WorkflowDefinitions.save")(function* (name, source) {
           return yield* lock.withPermits(1)(save(name, source));

@@ -247,7 +247,11 @@ it.effect(
 
         // A new file that passes is there from now on, and what it defines can be started.
         const saved = { changed: true, problems: [] };
+        yield* fileSystem.remove(at("hold.ts"));
         assert.deepStrictEqual(yield* definitions.save("greet.ts", greet("hello")), saved);
+        const afterRemoval = yield* definitions.read;
+        assert.deepStrictEqual(afterRemoval.problems, []);
+        assert.isNull(afterRemoval.problem);
         assert.equal(yield* fileSystem.readFileString(at("greet.ts")), greet("hello"));
         const greeted = yield* workflows.start("greet", {}, { idempotencyKey: "g" });
         const done = yield* workflows.waitFor(greeted.runId, (run) => run.status === "completed");
@@ -256,6 +260,7 @@ it.effect(
         yield* workflows.signal({ runId: held.runId, wait: "go" }, "go on", { id: "s1" });
         const freed = yield* workflows.waitFor(held.runId, (run) => run.status === "completed");
         assert.equal(freed.result, "go on");
+        yield* fileSystem.writeFileString(at("hold.ts"), hold);
 
         // Someone breaks a file outside the app: its last good version keeps running, and the
         // other files go on changing.
