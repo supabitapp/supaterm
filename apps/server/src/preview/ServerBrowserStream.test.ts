@@ -127,8 +127,8 @@ it.effect.each([
       const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
       yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
       yield* Queue.offerAll(output, [
-        { _tag: "frame", data: frame, ack: Effect.void },
-        { _tag: "frame", data: frame, ack: Effect.void },
+        { _tag: "frame", data: frame, ack: Effect.void, motion: null },
+        { _tag: "frame", data: frame, ack: Effect.void, motion: null },
       ]);
       const browser = ServerBrowser.ServerBrowser.of({
         clearProfile: () => Effect.void,
@@ -207,6 +207,7 @@ it.effect.each([
           maxHeight: 800,
           quality: 70,
           canOperate,
+          motionProfile: expect.any(Function),
         },
       ]);
     }),
@@ -218,6 +219,7 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
     const released: number[] = [];
     const frame = (id: number): ServerBrowser.ServerBrowserViewerOutput => ({
       _tag: "frame",
+      motion: null,
       data: new Uint8Array([id]),
       ack: Effect.sync(() => {
         released.push(id);
@@ -570,6 +572,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
     const ackedFrames = yield* Queue.unbounded<number>();
     const frame = (id: number): ServerBrowser.ServerBrowserViewerOutput => ({
       _tag: "frame",
+      motion: null,
       data: new Uint8Array([id]),
       ack: Queue.offer(ackedFrames, id).pipe(Effect.asVoid),
     });
@@ -646,6 +649,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
         maxHeight: 800,
         quality: 70,
         canOperate: false,
+        motionProfile: expect.any(Function),
         paused: true,
       },
     ]);

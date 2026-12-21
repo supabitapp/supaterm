@@ -522,7 +522,8 @@ const stallViewer = (viewer: ServerBrowser.ServerBrowserViewer) => {
   const ack = Effect.sync(() => {
     if (--unacked === 0) acked.resolve();
   });
-  while (Queue.offerUnsafe(output, { _tag: "frame", data: Buffer.alloc(0), ack })) unacked++;
+  while (Queue.offerUnsafe(output, { _tag: "frame", data: Buffer.alloc(0), ack, motion: null }))
+    unacked++;
   return Effect.promise(() => acked.promise);
 };
 const viewportSizes = (items: ReadonlyArray<ServerBrowser.ServerBrowserViewerOutput>) =>

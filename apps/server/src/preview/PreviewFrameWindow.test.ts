@@ -23,7 +23,6 @@ const makeLink = (link: Link) => {
   let sent = 0;
   let acked = 0;
   const write = (probe: boolean) => {
-    window.sent(now, probe);
     linkFreeAt = Math.max(linkFreeAt, now) + (probe ? 0 : link.transferMs);
     acked += 1;
     const late = link.lateAck && acked % link.lateAck.every === 0 ? link.lateAck.ms : 0;
@@ -34,7 +33,7 @@ const makeLink = (link: Link) => {
   };
   const send = () => {
     sent += 1;
-    if (window.idle()) write(true);
+    if (window.sent(now, window.motionProfile())) write(true);
     write(false);
   };
   const deliverAcks = () => {
@@ -103,4 +102,40 @@ it("a link that gets slower goes back to one frame at a time once its acks say s
   // Frames already sent queue; their late acks end it.
   link.stream(3_000);
   expect(link.stream(120_000).mostInFlight).toBe(1);
+});
+
+it("reduces motion only for sustained transfer delays and recovers when bandwidth returns", () => {
+  const window = makePreviewFrameWindow();
+  const original = window.motionProfile();
+  let now = 0;
+  const sample = (transfer: number, motion: typeof original | null = window.motionProfile()) => {
+    window.sent(now, motion);
+    now += 180;
+    window.acked(now);
+    now += transfer;
+    window.acked(now);
+  };
+  sample(200, null);
+  sample(200, null);
+  sample(5);
+  sample(100);
+  sample(5);
+  expect(window.motionProfile()).toEqual(original);
+
+  sample(100);
+  sample(100);
+  const reduced = window.motionProfile();
+  expect(reduced.scale).toBeLessThan(original.scale);
+  expect(reduced.quality).toBeLessThan(original.quality);
+  sample(100, original);
+  sample(100, original);
+  expect(window.motionProfile()).toEqual(reduced);
+
+  for (let i = 0; i < 10; i++) sample(5);
+  expect(window.motionProfile()).toEqual(original);
+  sample(100);
+  sample(100);
+  expect(window.motionProfile()).toEqual(reduced);
+  window.canSend(now + 3_000);
+  expect(window.motionProfile()).toEqual(original);
 });
