@@ -10,7 +10,7 @@ import type { EnvironmentId, ThreadIssueKey } from "@supaterm/contracts";
 import { issueStatePresentation } from "../issue/issuePresentation";
 import { useMessages } from "gt-react";
 import { type InlinePullRequestTarget, useInlinePullRequestState } from "../../state/pullRequests";
-import { PULL_REQUEST_STATE_PRESENTATION, PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
 import { sourceControlIcon } from "../../sourceControlPresentation";
 
@@ -113,7 +113,6 @@ export function markdownLinkIcon({
   href,
   environmentId,
   ambiguous,
-  isPullRequest,
   pullRequest,
   issue,
 }: {
@@ -121,7 +120,6 @@ export function markdownLinkIcon({
   href: string;
   environmentId: EnvironmentId | null;
   ambiguous: boolean;
-  isPullRequest: boolean;
   pullRequest: InlinePullRequestTarget | null;
   issue: ThreadIssueKey | undefined;
 }) {
@@ -135,10 +133,11 @@ export function markdownLinkIcon({
       />
     );
   } else if (!ambiguous) {
-    if (isPullRequest)
-      fallback = <PullRequestGlyph.pullRequest aria-hidden className={unknownClass} />;
-    else if (issue) fallback = <CircleIcon aria-hidden className={unknownClass} />;
-    else fallback = <MarkdownLinkFavicon host={host} />;
+    fallback = issue ? (
+      <CircleIcon aria-hidden className={unknownClass} />
+    ) : (
+      <MarkdownLinkFavicon host={host} />
+    );
   }
   return pullRequest ? (
     <MarkdownPullRequestIcon target={pullRequest} fallback={fallback} />

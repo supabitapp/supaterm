@@ -130,15 +130,12 @@ const PULL_REQUEST_CHIP_PRESENTATIONS = {
 } as const satisfies Record<string, ContextChipPresentation>;
 
 export type InlineLinkState =
-  | { readonly kind: "pull-request"; readonly state: PullRequestState | "draft" | null }
+  | { readonly kind: "pull-request"; readonly state: PullRequestState | "draft" }
   | { readonly kind: "issue"; readonly state: IssueState | null };
 
 export function inlineLinkIcon(link: InlineLinkState): { icon: ContextChipIcon; accent?: string } {
   const { open, merged } = PULL_REQUEST_CHIP_PRESENTATIONS;
-  if (link.kind === "pull-request") {
-    if (!link.state) return { icon: open.icon };
-    return PULL_REQUEST_CHIP_PRESENTATIONS[link.state];
-  }
+  if (link.kind === "pull-request") return PULL_REQUEST_CHIP_PRESENTATIONS[link.state];
   const state = link.state;
   if (!state) return { icon: "circle" };
   const kind = issueStateKind(state);
