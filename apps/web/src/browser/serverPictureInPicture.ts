@@ -119,9 +119,9 @@ async function openServerPictureInPicture(input: {
         interactive: false,
       },
       {
-        onFrame: (jpeg) => {
+        onFrame: (frame) => {
           refusals = 0;
-          painter.paint(jpeg);
+          painter.paint(frame);
         },
         onViewport: () => undefined,
         onConnectedChange: () => undefined,

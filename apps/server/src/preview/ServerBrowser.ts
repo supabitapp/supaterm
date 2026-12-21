@@ -42,6 +42,7 @@ import {
   type PreviewAutomationWaitForInput,
   PreviewClearProfileError,
   type PreviewBrowserBacking,
+  type PreviewStreamCodec,
   type PreviewEvent,
   type PreviewNavStatus,
   type PreviewSessionSnapshot,
@@ -95,6 +96,7 @@ import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import { MOTION_PROFILES } from "./PreviewFrameWindow.ts";
+import { type PreviewVideoEncode, startVideoEncoder } from "./PreviewVideoEncoder.ts";
 import * as PreviewManager from "./Manager.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
@@ -447,6 +449,11 @@ export class ServerBrowser extends Context.Service<
       ServerBrowserTabNotFoundError | ServerBrowserLaunchError,
       Scope.Scope
     >;
+
+    /** None when video cannot be encoded here; the viewer keeps its JPEGs. */
+    readonly openVideoEncoder: (
+      codec: PreviewStreamCodec,
+    ) => Effect.Effect<Option.Option<PreviewVideoEncode>, never, Scope.Scope>;
 
     readonly answerFileChooser: (input: {
       readonly threadId: string;
@@ -4428,6 +4435,21 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  const openVideoEncoder: ServerBrowser["Service"]["openVideoEncoder"] = Effect.fn(
+    "ServerBrowser.openVideoEncoder",
+  )(
+    function* (codec) {
+      // Watching a desktop tab must not download the headless browser.
+      if (Option.isNone(yield* previewBrowser.installed)) return Option.none();
+      return Option.some(yield* startVideoEncoder(() => contexts.scratchPage(), codec));
+    },
+    Effect.catch((cause) =>
+      Effect.logWarning("preview video encoder failed to start", { cause }).pipe(
+        Effect.as(Option.none()),
+      ),
+    ),
+  );
+
   const clearProfile = (profileId: string) =>
     Effect.tryPromise({
       try: () => contexts.clearProfile(profileId),
@@ -4436,6 +4458,7 @@ const make = Effect.gen(function* () {
 
   return ServerBrowser.of({
     attachViewer,
+    openVideoEncoder,
     clearProfile,
     profileReporter,
     openDownload,
