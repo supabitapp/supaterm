@@ -511,6 +511,26 @@ export const make = Effect.gen(function* () {
     appUpdateYmlConfig,
     (feed) => feed.provider === "github" && feed.owner === "supabitapp" && feed.repo === "supaterm",
   );
+  const useCdn =
+    officialFeed &&
+    !mockUpdates &&
+    policy.feedUrl === undefined &&
+    Option.exists(
+      appUpdateYmlConfig,
+      (feed) =>
+        (!feed.host || feed.host === "github.com") && feed.private !== "true" && !feed.token,
+    );
+  const cdnFeed = {
+    provider: "generic",
+    url: "https://cdn.supaterm.com/updates/",
+    useMultipleRangeRequest: false,
+    requestHeaders: {
+      "X-Supaterm-Version": environment.appVersion,
+      "X-Supaterm-Platform": `${environment.platform}-${environment.processArch}`,
+    },
+  } as const;
+  const githubFeed = { provider: "github", owner: "supabitapp", repo: "supaterm" } as const;
+  let cdnOffer = false;
   // AUR also unpacks AppImages. Leave system-owned copies to their package manager.
   const userId = yield* HostProcess.UserId;
   const manualInstall =
@@ -648,17 +668,29 @@ export const make = Effect.gen(function* () {
     });
   });
 
+  const checkOfficialFeed = Effect.fn("desktop.updates.checkOfficialFeed")(function* (
+    feed: typeof cdnFeed | typeof githubFeed,
+  ) {
+    yield* electronUpdater.setFeedURL(feed);
+    yield* electronUpdater.checkForUpdates(manualInstall);
+    cdnOffer = feed === cdnFeed;
+  });
+
   // The flag is shared updater state, so callers flip it only while holding a reservation.
   const runUpdaterCheck = Effect.fn("desktop.updates.runUpdaterCheck")(function* (
     allowDowngrade: boolean,
+    direct = false,
   ) {
     const restoreDowngrade = yield* electronUpdater.allowDowngrade;
     if (allowDowngrade && !manualInstall) yield* electronUpdater.setAllowDowngrade(true);
-    return yield* electronUpdater
-      .checkForUpdates(manualInstall)
-      .pipe(
-        Effect.ensuring(electronUpdater.setAllowDowngrade(restoreDowngrade).pipe(Effect.ignore)),
-      );
+    const selected = !useCdn
+      ? electronUpdater.checkForUpdates(manualInstall)
+      : direct
+        ? checkOfficialFeed(githubFeed)
+        : checkOfficialFeed(cdnFeed).pipe(Effect.catch(() => checkOfficialFeed(githubFeed)));
+    return yield* selected.pipe(
+      Effect.ensuring(electronUpdater.setAllowDowngrade(restoreDowngrade).pipe(Effect.ignore)),
+    );
   });
 
   const checkForUpdates = Effect.fn("desktop.updates.checkForUpdates")(function* (
@@ -862,7 +894,22 @@ export const make = Effect.gen(function* () {
         isArm64HostRunningIntelBuild(environment.runtimeInfo),
       );
       yield* logUpdaterInfo("downloading update");
-      yield* electronUpdater.downloadUpdate;
+      yield* electronUpdater.downloadUpdate.pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            if (!cdnOffer) return yield* error;
+            yield* runUpdaterCheck(
+              state.channel !== desktopUpdateChannelOf(environment.appVersion),
+              true,
+            ).pipe(Effect.mapError(() => error));
+            const retry = yield* Ref.get(updateStateRef);
+            if (retry.status !== "available" || retry.availableVersion !== state.availableVersion)
+              return yield* error;
+            yield* setState(reduceDesktopUpdateStateOnDownloadStart(retry));
+            yield* electronUpdater.downloadUpdate;
+          }),
+        ),
+      );
       // A later launch can let electron-updater validate and reuse its completed cache entry.
       yield* updateDownloadAttempts(attemptPath, state.availableVersion, "complete");
       return { accepted: true, completed: true };

@@ -1,23 +1,12 @@
-import { parseInstaller, RELEASES_API_URL } from "./installer.ts";
+import { parseInstaller } from "./installer.ts";
+import { publishedRelease } from "./release.ts";
+import { updateManifest } from "./updates.ts";
 
 type Installer = NonNullable<ReturnType<typeof parseInstaller>>;
 
 async function publishedDigest(bucket: R2Bucket, { tag, name, releaseKey }: Installer) {
-  const key = `${releaseKey}/digests.json`;
-  const cached = await bucket.get(key);
-  let digests = await cached?.json<Record<string, string | null>>();
-  if (!cached || Date.now() - cached.uploaded.getTime() > 300_000) {
-    const metadata = await fetch(`${RELEASES_API_URL}/tags/${tag}`, {
-      headers: { "User-Agent": "supaterm-cdn" },
-    });
-    if (metadata.status === 404) return;
-    if (metadata.ok) {
-      const release = await metadata.json<{ assets: { name: string; digest: string | null }[] }>();
-      digests = Object.fromEntries(release.assets.map((asset) => [asset.name, asset.digest]));
-      await bucket.put(key, JSON.stringify(digests));
-    }
-  }
-  return /^sha256:([a-f0-9]{64})$/.exec(digests?.[name] ?? "")?.[1];
+  const release = await publishedRelease(bucket, tag, releaseKey);
+  return /^sha256:([a-f0-9]{64})$/.exec(release?.digests[name] ?? "")?.[1];
 }
 
 async function cachedAsset(bucket: R2Bucket, installer: Installer) {
@@ -42,6 +31,14 @@ export default {
     }
 
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname.startsWith("/updates/")) {
+      try {
+        return await updateManifest(pathname, INSTALLERS);
+      } catch (error) {
+        console.error("Update feed failed", pathname, error);
+        return new Response(null, { status: 502, headers: { "Cache-Control": "no-store" } });
+      }
+    }
     const installer = parseInstaller(pathname, searchParams.get("sha256"));
     if (!installer) return new Response(null, { status: 404 });
 
