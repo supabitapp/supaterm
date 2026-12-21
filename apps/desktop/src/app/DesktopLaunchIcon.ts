@@ -130,7 +130,6 @@ export const make = Effect.gen(function* () {
     yield* show(t, 1);
   });
 
-  // Forked so decoding the icons overlaps the backend's boot instead of delaying it.
   const start = Effect.gen(function* () {
     if (!(yield* animates)) return;
     const paths = yield* assets.launchIconLayers;
