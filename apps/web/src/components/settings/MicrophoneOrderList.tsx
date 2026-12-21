@@ -17,10 +17,13 @@ import { type BrowserMicrophone, updateMicrophoneOrder } from "../../speech/brow
 import {
   type MicrophoneEntry,
   forgetMicrophone,
+  isBluetoothMicrophone,
+  microphoneDevice,
   microphoneEntryKey,
   moveMicrophone,
   preferredMicrophone,
 } from "../../speech/microphoneOrder";
+import { MicrophoneLabel, MicrophoneTip } from "../MicrophoneLabel";
 import { Button } from "../ui/button";
 
 /** The saved microphone order. Keyboard users reorder with the step buttons. */
@@ -31,7 +34,8 @@ export function MicrophoneOrderList(props: {
   const gt = useGT();
   const { order, devices } = props;
   const keys = order.map(microphoneEntryKey);
-  const inUse = microphoneEntryKey(preferredMicrophone(order, devices));
+  const preferred = preferredMicrophone(order, devices);
+  const inUse = microphoneEntryKey(preferred);
   // Device ids stay hidden until microphone permission, so connection is unknown before it.
   const devicesKnown = devices.some((device) => device.deviceId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -58,10 +62,7 @@ export function MicrophoneOrderList(props: {
         >
           {order.map((entry, index) => {
             const key = microphoneEntryKey(entry);
-            const device =
-              entry.kind === "device"
-                ? devices.find((candidate) => candidate.deviceId === entry.deviceId)
-                : undefined;
+            const device = microphoneDevice(entry, devices);
             return (
               <MicrophoneRow
                 key={key}
@@ -71,6 +72,9 @@ export function MicrophoneOrderList(props: {
                     ? gt`System default`
                     : entry.label || device?.label || gt`Saved microphone`
                 }
+                bluetooth={isBluetoothMicrophone(
+                  device?.label || (entry.kind === "device" ? entry.label : undefined),
+                )}
                 position={index + 1}
                 count={order.length}
                 inUse={key === inUse}
@@ -85,6 +89,7 @@ export function MicrophoneOrderList(props: {
             );
           })}
         </ol>
+        {isBluetoothMicrophone(microphoneDevice(preferred, devices)?.label) && <MicrophoneTip />}
       </SortableContext>
     </DndContext>
   );
@@ -93,6 +98,7 @@ export function MicrophoneOrderList(props: {
 function MicrophoneRow(props: {
   readonly id: string;
   readonly name: string;
+  readonly bluetooth: boolean;
   readonly position: number;
   readonly count: number;
   readonly inUse: boolean;
@@ -121,7 +127,7 @@ function MicrophoneRow(props: {
         <span className="text-xs tabular-nums text-muted-foreground">{props.position}</span>
       )}
       <span className="col-span-2 text-sm leading-5 wrap-anywhere @min-[32rem]/settings-row:col-span-1">
-        {name}
+        <MicrophoneLabel name={name} bluetooth={props.bluetooth} />
       </span>
       <span className="col-start-2 flex @min-[32rem]/settings-row:col-start-auto">
         {props.inUse ? (

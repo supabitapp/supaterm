@@ -7062,6 +7062,8 @@
     "."
   ],
   "d71a78d5a0b8045d": "Obter ajuda",
+  "078394a48c3a39e6": "Bluetooth",
+  "1ec5d119e92fc0bc": "Microfones Bluetooth podem perder as primeiras palavras. Experimente o microfone integrado ou um com fio.",
   "da406ce9e1f4229e": ["Modelo, ", ["label"]],
   "b9e49ec03efc8383": "Nenhuma thread ativa",
   "fc7b51a6f2a86236": "Escolha uma thread para continuar",
@@ -11167,7 +11169,6 @@
   "8f66127ac7b35a99": "Inclui um detector de silêncio de 1,2 MB.",
   "98ed8f506364a87f": "Carregando modelos de transcrição…",
   "a4e595301b3341ed": "Microfone",
-  "81c5624fe6591187": "Padrão do sistema",
   "afe1cc07ca4f38b9": "Tentar carregar os modelos novamente",
   "877cb42d60a049ac": "Cancelar download",
   "664e063ad59d3538": "Configurações de voz",

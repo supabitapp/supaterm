@@ -7065,6 +7065,8 @@
     "."
   ],
   "d71a78d5a0b8045d": "Obtener ayuda",
+  "078394a48c3a39e6": "Bluetooth",
+  "1ec5d119e92fc0bc": "Los micrófonos Bluetooth pueden omitir las primeras palabras. Prueba con el micrófono integrado o uno con cable.",
   "da406ce9e1f4229e": ["Modelo, ", ["label"]],
   "b9e49ec03efc8383": "No hay ningún hilo activo",
   "fc7b51a6f2a86236": "Elige un hilo para continuar",
@@ -11126,7 +11128,6 @@
   "8f66127ac7b35a99": "Incluye un detector de silencio de 1,2 MB.",
   "98ed8f506364a87f": "Cargando modelos de transcripción…",
   "a4e595301b3341ed": "Micrófono",
-  "81c5624fe6591187": "Del sistema",
   "afe1cc07ca4f38b9": "Reintentar la carga de modelos",
   "877cb42d60a049ac": "Cancelar descarga",
   "664e063ad59d3538": "Ajustes de voz",

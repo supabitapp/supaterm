@@ -14,6 +14,18 @@ export function isSystemDefaultDeviceId(deviceId: string): boolean {
   return ALIAS_DEVICE_IDS.has(deviceId);
 }
 
+export function microphoneDevice(
+  entry: MicrophoneEntry,
+  devices: ReadonlyArray<BrowserMicrophone>,
+) {
+  const id = entry.kind === "default" ? "default" : entry.deviceId;
+  return devices.find((device) => device.deviceId === id);
+}
+
+export function isBluetoothMicrophone(label: string | undefined) {
+  return /\b(?:bluetooth|airpods|hands[- ]free (?:ag audio|hf audio))\b/i.test(label ?? "");
+}
+
 export function microphoneEntryKey(entry: MicrophoneEntry): string {
   return entry.kind === "default" ? "default" : `device:${entry.deviceId}`;
 }

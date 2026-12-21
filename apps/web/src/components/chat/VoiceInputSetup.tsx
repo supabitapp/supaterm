@@ -17,6 +17,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import {
+  isBluetoothMicrophone,
+  microphoneDevice,
   isSystemDefaultDeviceId,
   microphoneOrder,
   preferMicrophone,
@@ -27,6 +29,7 @@ import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
 import { useEnvironmentScope } from "../../state/session";
 import { languageLabel } from "../settings/SpeechLanguageSelect";
+import { MicrophoneLabel, MicrophoneTip } from "../MicrophoneLabel";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -85,13 +88,22 @@ export function VoiceInputSetup(props: {
     mediaDevices?.addEventListener?.("devicechange", refreshMicrophones);
     return () => mediaDevices?.removeEventListener?.("devicechange", refreshMicrophones);
   }, [props.open, props.step, refreshMicrophones]);
-  const selectedDevice = selectedMicrophone
-    ? microphones.find((device) => device.deviceId === selectedMicrophone)
-    : undefined;
-  const selectedMicrophoneLabel =
-    selectedEntry.kind === "device" && selectedMicrophone
-      ? selectedDevice?.label || selectedEntry.label || gt`Saved microphone`
-      : gt`System default`;
+  const selectedDevice = microphoneDevice(selectedEntry, microphones);
+  const systemDefault = (
+    <MicrophoneLabel
+      name={gt`System default`}
+      bluetooth={isBluetoothMicrophone(microphoneDevice({ kind: "default" }, microphones)?.label)}
+    />
+  );
+  const selectedLabel =
+    selectedEntry.kind === "device" && selectedMicrophone ? (
+      <MicrophoneLabel
+        name={selectedDevice?.label || selectedEntry.label || gt`Saved microphone`}
+        bluetooth={isBluetoothMicrophone(selectedDevice?.label || selectedEntry.label)}
+      />
+    ) : (
+      systemDefault
+    );
   const status = props.status?.supported ? props.status : null;
   const model = props.model;
   const progress =
@@ -205,20 +217,21 @@ export function VoiceInputSetup(props: {
                     className="min-w-0 flex-1"
                   >
                     <MicIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                    <SelectValue>{selectedMicrophoneLabel}</SelectValue>
+                    <SelectValue>{selectedLabel}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="system-default">
-                      <T>System default</T>
-                    </SelectItem>
+                    <SelectItem value="system-default">{systemDefault}</SelectItem>
                     {selectedMicrophone && !selectedDevice ? (
                       <SelectItem value={`device:${selectedMicrophone}`}>
-                        {selectedMicrophoneLabel}
+                        {selectedLabel}
                       </SelectItem>
                     ) : null}
                     {microphones.map((device) => (
                       <SelectItem key={device.deviceId} value={`device:${device.deviceId}`}>
-                        {device.label}
+                        <MicrophoneLabel
+                          name={device.label}
+                          bluetooth={isBluetoothMicrophone(device.label)}
+                        />
                       </SelectItem>
                     ))}
                   </SelectPopup>
@@ -234,6 +247,7 @@ export function VoiceInputSetup(props: {
                   <RefreshCwIcon className="size-3.5" />
                 </Button>
               </div>
+              {isBluetoothMicrophone(selectedDevice?.label) && <MicrophoneTip />}
               {microphoneError ? (
                 <p role="alert" className="text-xs text-muted-foreground">
                   {microphoneError}
