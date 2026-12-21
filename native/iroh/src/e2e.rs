@@ -517,6 +517,70 @@ async fn a_dial_by_id_finds_the_host_through_lookup_and_leaves_its_other_relays_
         !seen.0.lock().unwrap().contains(&client_id),
         "the client reached a relay the host is not on"
     );
+
+    lookup.url = "http://127.0.0.1:1/pkarr".to_owned();
+    let (_again, _, origin) = lookup
+        .dial(&home, &host_id, &[&home, &elsewhere], true)
+        .await;
+    let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+    assert!(
+        response.starts_with("HTTP/1.1 200 OK\r\n"),
+        "a host found before needs the lookup service again: {response}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_vanished_and_came_back_is_reached_before_its_old_connection_times_out() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let port = std::net::UdpSocket::bind("0.0.0.0:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let start = json!({
+        "type": "host.start",
+        "secretKey": hex(&[22; 32]),
+        "relayUrls": urls(&[&relay]),
+        "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
+        "bindPort": port,
+    });
+    // Its runtime ends without the host saying goodbye, as when a machine loses power.
+    let machine = tokio::runtime::Runtime::new().unwrap();
+    let (host_id, vanishing) = machine
+        .spawn({
+            let start = start.clone();
+            async move {
+                let mut host = Helper::spawn();
+                host.send(start);
+                let id = host.next("host.ready").await["endpointId"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned();
+                host.next("host.relay").await;
+                (id, host)
+            }
+        })
+        .await
+        .unwrap();
+    let (mut client, _) = client(&relay).await;
+    let origin = dial(&mut client, &[&relay], &host_id).await;
+    let request = "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n";
+    let response = exchange(&origin, request).await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+
+    tokio::task::spawn_blocking(move || machine.shutdown_timeout(Duration::from_secs(5)))
+        .await
+        .unwrap();
+    let mut returned = Helper::spawn();
+    returned.send(start);
+    returned.next("host.relay").await;
+    client.send(json!({ "type": "network.change" }));
+    client.send(json!({ "type": "dial.close", "id": "handled" }));
+    client.next("dial.closed").await;
+    let response = exchange(&origin, request).await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    drop(vanishing);
 }
 
 #[tokio::test(flavor = "multi_thread")]

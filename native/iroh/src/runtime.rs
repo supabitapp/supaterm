@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use iroh::{Endpoint, Watcher};
+use iroh::{Endpoint, Watcher, endpoint::IncomingAddr};
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{
@@ -293,6 +293,9 @@ impl Runtime {
                 if let Some(dialer) = &self.client {
                     dialer.endpoint.network_change().await;
                 }
+                for doorway in self.dials.values() {
+                    doorway.network_changed();
+                }
                 if let Some(host) = &self.host {
                     host.endpoint.network_change().await;
                 }
@@ -391,8 +394,11 @@ async fn accept(
     let streams = Arc::new(tokio::sync::Semaphore::new(MAX_INGRESS_STREAMS));
     while let Some(incoming) = endpoint.accept().await {
         // A sender must prove it receives at its source address before it can
-        // hold a handshake slot, so spoofed packets cannot fill them.
-        if !incoming.remote_addr_validated() {
+        // hold a handshake slot, so spoofed packets cannot fill them. A relay
+        // already vouches for its senders, so there the proof only adds a round trip.
+        if !incoming.remote_addr_validated()
+            && !matches!(incoming.remote_addr(), IncomingAddr::Relay { .. })
+        {
             if let Err(error) = incoming.retry() {
                 error.into_incoming().refuse();
             }

@@ -70,6 +70,12 @@ else cannot reach a relay host.
   A direct tunnel pins the host key from pairing, so its candidate addresses only need to be
   reachable. The host advertises them as `tunnelEndpoints`, apart from `directEndpoints`, because
   older clients turn every direct endpoint into a plain HTTP route.
+- **A quiet connection is not trusted with new requests.** QUIC takes 45 seconds to notice that a
+  host vanished, and requests sent meanwhile hang until the client falls back to the legacy relay. After a
+  network change, or once sent data goes unacknowledged, the doorway races a fresh dial against the
+  old connection. It never closes the old one, whose open streams may still recover. iroh sends the
+  new dial along the old connection's path, so if that path is what died, the dial waits for iroh
+  to drop it.
 - **Tunnels never retry on their own.** The
   [supervisor](./09_connection-runtime.md#one-transport-retry-owner) does. A tunnel cannot see a
   client abandon a loopback request, so a retry loop there would keep dialing an offline host long
@@ -114,8 +120,9 @@ identity.
   client dials it by ID alone
   ([`publishesIrohHomeRelay`](../../packages/contracts/src/relay.ts)). A host on custom relays does
   not publish, so its clients name every relay in its list and never ask the lookup service.
-  A dial by ID fails when the lookup does, such as for an older host that publishes nothing, and
-  the client takes the legacy relay. Once the legacy relay is gone, the lookup service is on every
+  A first dial by ID fails when the lookup does, such as for an older host that publishes nothing,
+  and the client takes the legacy relay. Later dials start at the relay the host was last found on
+  and look it up alongside. Once the legacy relay is gone, the lookup service is on every
   first dial to a host on Supaterm's relays.
 - **The relay token is public.** Every endpoint sends [`RELAY_TOKEN`](../../native/iroh/src/node.rs)
   to each relay it uses. Supaterm's relays require it to keep unrelated apps off them. Anyone can

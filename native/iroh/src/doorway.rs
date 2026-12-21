@@ -4,6 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use bytes::Bytes;
 use iroh::{
     Endpoint, EndpointAddr,
     endpoint::{Connection, RecvStream, SendStream},
@@ -31,6 +32,9 @@ const FAILURE_MEMORY: Duration = Duration::from_secs(2);
 const ONLINE_GRACE: Duration = Duration::from_secs(3);
 const UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
+const ANSWER_WITHIN: Duration = Duration::from_secs(2);
+const ANSWER_CHECK: Duration = Duration::from_millis(20);
+const ANSWER_HEAD_START: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -52,9 +56,58 @@ impl Failure {
     }
 }
 
+struct Unanswered {
+    received: u64,
+    doubted_from: Instant,
+}
+
+/// QUIC keeps a connection to a host that vanished for 45 seconds, and every stream
+/// opened on it meanwhile hangs. The host acknowledges whatever it is sent, so while
+/// it stays quiet a new stream waits for its answer or for a fresh dial, whichever is
+/// first. Streams already open keep the old connection, which may still recover.
+struct Live {
+    conn: Connection,
+    unanswered: StdMutex<Option<Unanswered>>,
+}
+
+impl Live {
+    fn received(&self) -> u64 {
+        self.conn.stats().udp_rx.datagrams
+    }
+
+    fn sent(&self, patience: Duration) {
+        let received = self.received();
+        let doubted_from = Instant::now() + patience;
+        if let Ok(mut unanswered) = self.unanswered.lock()
+            && unanswered.as_ref().is_none_or(|earlier| {
+                earlier.received != received || earlier.doubted_from > doubted_from
+            })
+        {
+            *unanswered = Some(Unanswered {
+                received,
+                doubted_from,
+            });
+        }
+    }
+
+    fn quiet(&self) -> bool {
+        self.unanswered.lock().is_ok_and(|unanswered| {
+            unanswered.as_ref().is_some_and(|sent| {
+                Instant::now() >= sent.doubted_from && sent.received == self.received()
+            })
+        })
+    }
+
+    async fn answered(&self) {
+        while self.quiet() {
+            tokio::time::sleep(ANSWER_CHECK).await;
+        }
+    }
+}
+
 #[derive(Default)]
 struct Session {
-    conn: Option<(Connection, JoinHandle<()>)>,
+    live: Option<(Arc<Live>, JoinHandle<()>)>,
     failed: Option<(Failure, Instant)>,
 }
 
@@ -78,9 +131,22 @@ impl Drop for Doorway {
     fn drop(&mut self) {
         self.accept.abort();
         if let Ok(mut session) = self.shared.session.try_lock()
-            && let Some((conn, _)) = session.conn.take()
+            && let Some((live, _)) = session.live.take()
         {
-            crate::node::close(&conn, crate::node::CLOSE_OK, b"closed");
+            crate::node::close(&live.conn, crate::node::CLOSE_OK, b"closed");
+        }
+    }
+}
+
+impl Doorway {
+    /// The connection may have died with the old network or while the app was suspended,
+    /// so it is doubted until the host acknowledges a datagram. The host reads none.
+    pub fn network_changed(&self) {
+        if let Ok(session) = self.shared.session.try_lock()
+            && let Some((live, _)) = &session.live
+            && live.conn.send_datagram(Bytes::from_static(&[0])).is_ok()
+        {
+            live.sent(Duration::ZERO);
         }
     }
 }
@@ -134,14 +200,15 @@ pub async fn open(
 impl Shared {
     /// One dial serves every request waiting on it. A failed dial is remembered
     /// briefly, so a burst of requests to an offline host does not dial once each.
-    async fn connection(&self) -> Result<Connection, Failure> {
+    async fn connection(&self) -> Result<Arc<Live>, Failure> {
         let mut session = self.session.lock().await;
-        if let Some((conn, watcher)) = &mut session.conn {
-            if conn.close_reason().is_none() {
-                return Ok(conn.clone());
+        if let Some((live, watcher)) = &mut session.live {
+            if live.conn.close_reason().is_some() {
+                let _ = watcher.await;
+                session.live = None;
+            } else if !live.quiet() {
+                return Ok(live.clone());
             }
-            let _ = watcher.await;
-            session.conn = None;
         }
         if let Some((failure, at)) = session.failed {
             if at.elapsed() < FAILURE_MEMORY {
@@ -150,11 +217,29 @@ impl Shared {
             session.failed = None;
         }
         let dial = self.endpoint.connect(self.target.clone(), TUNNEL_ALPN);
-        match tokio::time::timeout(CONNECT_TIMEOUT, dial).await {
+        let dial = tokio::time::timeout(CONNECT_TIMEOUT, dial);
+        let dialed = match &session.live {
+            Some((quiet, _)) => tokio::select! {
+                dialed = async {
+                    tokio::time::sleep(ANSWER_HEAD_START).await;
+                    dial.await
+                } => dialed,
+                () = quiet.answered() => return Ok(quiet.clone()),
+            },
+            None => dial.await,
+        };
+        match dialed {
             Ok(Ok(conn)) => {
+                if let Some((_, watcher)) = session.live.take() {
+                    watcher.abort();
+                }
                 let watcher = tokio::spawn(watch_path(conn.clone(), self.on_path.clone()));
-                session.conn = Some((conn.clone(), watcher));
-                Ok(conn)
+                let live = Arc::new(Live {
+                    conn,
+                    unanswered: StdMutex::default(),
+                });
+                session.live = Some((live.clone(), watcher));
+                Ok(live)
             }
             _ => {
                 // A fresh endpoint may still be choosing its relay, so give it a
@@ -171,13 +256,18 @@ impl Shared {
         }
     }
 
-    async fn stream(&self) -> Result<(SendStream, RecvStream), Failure> {
-        let conn = self.connection().await?;
-        if let Ok(streams) = conn.open_bi().await {
-            return Ok(streams);
+    async fn stream(&self) -> Result<(Arc<Live>, SendStream, RecvStream), Failure> {
+        let live = self.connection().await?;
+        if let Ok((send, recv)) = live.conn.open_bi().await {
+            return Ok((live, send, recv));
         }
-        let conn = self.connection().await?;
-        conn.open_bi().await.map_err(|_| Failure::HostOffline)
+        let live = self.connection().await?;
+        let (send, recv) = live
+            .conn
+            .open_bi()
+            .await
+            .map_err(|_| Failure::HostOffline)?;
+        Ok((live, send, recv))
     }
 }
 
@@ -198,7 +288,7 @@ async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {
             }
         }
     };
-    let (mut send, recv) = match shared.stream().await {
+    let (live, mut send, recv) = match shared.stream().await {
         Ok(streams) => streams,
         Err(failure) => {
             let _ = socket.write_all(&failure.response()).await;
@@ -206,6 +296,7 @@ async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {
             return;
         }
     };
+    live.sent(ANSWER_WITHIN);
     if send.write_all(&head).await.is_err() {
         reset(send, recv);
         return;
@@ -213,7 +304,7 @@ async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {
     let (tcp_read, tcp_write) = socket.into_split();
     let guard = Arc::new(StdMutex::new(guard));
     let resolved = Arc::new(Notify::new());
-    let requests = forward_requests(tcp_read, &mut send, guard.clone(), resolved.clone());
+    let requests = forward_requests(tcp_read, &mut send, &live, guard.clone(), resolved.clone());
     let responses = forward_responses(recv, tcp_write, guard, resolved);
     let requests = async { requests.await.then_some(()).ok_or(()) };
     let responses = async { responses.await.then_some(()).ok_or(()) };
@@ -226,6 +317,7 @@ async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {
 async fn forward_requests(
     mut tcp: OwnedReadHalf,
     send: &mut SendStream,
+    live: &Live,
     guard: Arc<StdMutex<HostGuard>>,
     resolved: Arc<Notify>,
 ) -> bool {
@@ -262,8 +354,11 @@ async fn forward_requests(
             }
             Err(_) => return false,
         };
-        if !output.is_empty() && send.write_all(&output).await.is_err() {
-            return false;
+        if !output.is_empty() {
+            live.sent(ANSWER_WITHIN);
+            if send.write_all(&output).await.is_err() {
+                return false;
+            }
         }
     }
 }
