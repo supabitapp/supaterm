@@ -66,6 +66,7 @@ const encoderScript = (codec: PreviewStreamCodec) => `(() => {
     // A steady clock gives every frame the same budget however rarely a slow viewer takes one.
     timestamp += ${FRAME_US};
     const frame = new VideoFrame(image, { timestamp, visibleRect: { x: 0, y: 0, width, height } });
+    chunk = null;
     encoder.encode(frame, { keyFrame });
     frame.close();
     image.close();
