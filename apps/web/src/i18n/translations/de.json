@@ -7109,6 +7109,8 @@
     " verwaltet."
   ],
   "d71a78d5a0b8045d": "Hilfe erhalten",
+  "078394a48c3a39e6": "Bluetooth",
+  "1ec5d119e92fc0bc": "Bluetooth-Mikrofone können die ersten Wörter verpassen. Probiere ein eingebautes oder kabelgebundenes Mikrofon aus.",
   "da406ce9e1f4229e": ["Modell, ", ["label"]],
   "b9e49ec03efc8383": "Kein aktiver Thread",
   "fc7b51a6f2a86236": "Wähle einen Thread, um weiterzumachen",
@@ -11226,7 +11228,6 @@
   "8f66127ac7b35a99": "Enthält einen 1,2 MB großen Stilleerkenner.",
   "98ed8f506364a87f": "Transkriptionsmodelle werden geladen…",
   "a4e595301b3341ed": "Mikrofon",
-  "81c5624fe6591187": "Systemstandard",
   "afe1cc07ca4f38b9": "Laden der Modelle wiederholen",
   "877cb42d60a049ac": "Download abbrechen",
   "664e063ad59d3538": "Spracheinstellungen",

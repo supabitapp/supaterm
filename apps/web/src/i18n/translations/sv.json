@@ -7025,6 +7025,8 @@
     "."
   ],
   "d71a78d5a0b8045d": "Få hjälp",
+  "078394a48c3a39e6": "Bluetooth",
+  "1ec5d119e92fc0bc": "Bluetooth-mikrofoner kan missa dina första ord. Prova en inbyggd eller trådbunden mikrofon.",
   "da406ce9e1f4229e": ["Modell, ", ["label"]],
   "b9e49ec03efc8383": "Ingen aktiv tråd",
   "fc7b51a6f2a86236": "Välj en tråd att fortsätta i",
@@ -11101,7 +11103,6 @@
   "8f66127ac7b35a99": "Innehåller en tystnadsdetektor på 1,2 MB.",
   "98ed8f506364a87f": "Läser in transkriberingsmodeller…",
   "a4e595301b3341ed": "Mikrofon",
-  "81c5624fe6591187": "Systemstandard",
   "afe1cc07ca4f38b9": "Försök läsa in modellerna igen",
   "877cb42d60a049ac": "Avbryt nedladdning",
   "664e063ad59d3538": "Röstinställningar",

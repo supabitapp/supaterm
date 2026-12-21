@@ -6964,6 +6964,8 @@
     "."
   ],
   "d71a78d5a0b8045d": "Get help",
+  "078394a48c3a39e6": "Bluetooth",
+  "1ec5d119e92fc0bc": "Bluetooth microphones can miss your first words. Try a built-in or wired microphone.",
   "da406ce9e1f4229e": ["Model, ", ["label"]],
   "b9e49ec03efc8383": "No active thread",
   "fc7b51a6f2a86236": "Pick a thread to continue",
@@ -11005,7 +11007,6 @@
   "8f66127ac7b35a99": "Includes a 1.2 MB silence detector.",
   "98ed8f506364a87f": "Loading transcription models…",
   "a4e595301b3341ed": "Microphone",
-  "81c5624fe6591187": "System default",
   "afe1cc07ca4f38b9": "Retry loading models",
   "877cb42d60a049ac": "Cancel download",
   "664e063ad59d3538": "Voice settings",

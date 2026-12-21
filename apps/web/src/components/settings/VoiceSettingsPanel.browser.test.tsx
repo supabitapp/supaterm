@@ -446,6 +446,7 @@ it("records from the first connected microphone in the saved order", async () =>
   await expect.poll(saved).toEqual(["Blue Yeti", "System default", "AirPods Pro"]);
   const row = (index: number) => list.getByRole("listitem").nth(index);
   await expect.element(row(0)).toHaveTextContent("1Blue YetiIn use");
+  await expect.element(row(2).getByText("Bluetooth")).toBeVisible();
   expect(await chooseRecordingMicrophone()).toBe("yeti");
 
   devices.mockResolvedValue([airpods]);

@@ -100,7 +100,7 @@ const KINDS: Record<
   builtIn: {
     label: msg({ context: "microphone connection type" })`Built-in`,
     row: msg("Built-in microphone"),
-    rowDescription: msg("The microphone on this device"),
+    rowDescription: msg("Built-in and wired microphones work best for dictation"),
     icon: "iphone",
   },
   carPlay: {
@@ -455,6 +455,7 @@ function MicrophoneRow(props: {
       <View
         accessible
         accessibilityLabel={gt`${{ title }}, ${{ kind: m(kind.label) }}, ${{ position: props.position }} of ${{ count: props.count }}`}
+        accessibilityHint={isMicrophoneDevice(entry) ? undefined : m(kind.rowDescription)}
         accessibilityActions={
           onForget
             ? [{ name: "forget", label: gt({ context: "verb, forget a microphone" })`Forget` }]

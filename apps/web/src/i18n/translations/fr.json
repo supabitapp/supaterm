@@ -7090,6 +7090,8 @@
     "."
   ],
   "d71a78d5a0b8045d": "Obtenir de l’aide",
+  "078394a48c3a39e6": "Bluetooth",
+  "1ec5d119e92fc0bc": "Les micros Bluetooth peuvent manquer vos premiers mots. Essayez le micro intégré ou un micro filaire.",
   "da406ce9e1f4229e": ["Modèle, ", ["label"]],
   "b9e49ec03efc8383": "Aucun fil actif",
   "fc7b51a6f2a86236": "Choisissez un fil pour continuer",
@@ -11187,7 +11189,6 @@
   "8f66127ac7b35a99": "Inclut un détecteur de silence de 1,2 Mo.",
   "98ed8f506364a87f": "Chargement des modèles de transcription…",
   "a4e595301b3341ed": "Micro",
-  "81c5624fe6591187": "Par défaut du système",
   "afe1cc07ca4f38b9": "Réessayer de charger les modèles",
   "877cb42d60a049ac": "Annuler le téléchargement",
   "664e063ad59d3538": "Paramètres vocaux",
