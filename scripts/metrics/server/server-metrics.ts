@@ -1500,7 +1500,7 @@ const openWorktreeThreads = Effect.fn("serverMetrics.openWorktreeThreads")(funct
  * thread's worktree through the agent's Write tool, and ends in a checkpoint of that change. The
  * window is measured while every thread is working; turns finished inside it are timed.
  */
-const workingWindow = Effect.fn("serverMetrics.workingWindow")(function* (
+const workingWindow = Effect.fn("serverMetrics.workingWindow")(function* <E, R>(
   environment: Environment,
   server: Server,
   token: string,
@@ -1508,6 +1508,8 @@ const workingWindow = Effect.fn("serverMetrics.workingWindow")(function* (
   timing: { readonly warmupSeconds: number; readonly windowSeconds: number },
   /** The first turn's marker number; each window needs its own range, as ids never repeat. */
   firstMarker: number,
+  /** Runs after the window is measured, while every thread is still working. */
+  whileWorking: Effect.Effect<void, E, R>,
 ) {
   // One pending turn per thread: its message id and when the run's end reached the client.
   const pending = new Map<string, { messageId: string; done: Deferred.Deferred<string> }>();
@@ -1571,6 +1573,7 @@ const workingWindow = Effect.fn("serverMetrics.workingWindow")(function* (
       const from = yield* nowMs;
       const window = yield* server.measure(timing.windowSeconds);
       const to = yield* nowMs;
+      yield* whileWorking;
       // Every thread finishes the turn it is on, so the next window starts from idle threads.
       stopping = true;
       yield* Effect.forEach(workers, Fiber.join, { discard: true });
@@ -1796,6 +1799,9 @@ const runOnce = Effect.fn("serverMetrics.runOnce")(function* (options: RunOption
               windowSeconds: options.profile.workingSeconds,
             },
             30_000 + index * 10_000,
+            options.profileDir !== undefined && index === counts.length - 1
+              ? profile(server, "working")
+              : Effect.void,
           );
         }
         const fit = (pick: (point: WorkingPoint) => number) =>

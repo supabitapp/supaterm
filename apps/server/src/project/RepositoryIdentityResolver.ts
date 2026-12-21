@@ -44,6 +44,13 @@ const GIT_PROCESS_CONCURRENCY = 4;
 // keeps the positive TTL until one of them changes, so sweeps stop re-running Git for it.
 class Unresolved extends Data.Class<{ readonly stamp: string | undefined }> {}
 
+/** What Git's config said, reusable while the files behind `stamp` are unchanged. */
+interface ConfiguredIdentity {
+  readonly identity: RepositoryIdentity | null;
+  /** Undefined when something the stamp cannot see also decided the answer. */
+  readonly stamp: string | undefined;
+}
+
 const REMOTE_CONFIG_PATTERN = "^(remote\\..*\\.url|include(if\\..*)?\\.path)$";
 const INCLUDE_CONFIG_LINE = /^include(?:if\..*)?\.path(?: |$)/u;
 
@@ -119,15 +126,20 @@ const SSH_REMOTE = /^((?:ssh:\/\/)?)((?:[^-@/:][^@/:]*@)?)([A-Za-z0-9][A-Za-z0-9
 const SSH_HOST_NAME = /^[a-z0-9][a-z0-9.-]*$/u;
 const IPV4 = /^[\d.]+$/u;
 
+const sshConfigRemote = (remoteUrl: string) => {
+  const match = isSshRemoteUrl(remoteUrl) ? SSH_REMOTE.exec(remoteUrl.trim()) : null;
+  return match === null || sourceControlDefinitions.findByPublicHost(match[3] ?? "") ? null : match;
+};
+const needsSshConfig = (remoteUrl: string) => sshConfigRemote(remoteUrl) !== null;
+
 // Keys an SSH remote by the host its ssh config alias (`Host github.com-personal`) points at.
 // A dotted host may be a forge whose SSH endpoint has another name, so only a public forge
 // replaces it. `ssh -G` prints the configuration it would use and opens no connection.
 const sshResolvedRemoteUrl = Effect.fn("RepositoryIdentityResolver.sshResolvedRemoteUrl")(
   function* (remoteUrl: string) {
-    const match = isSshRemoteUrl(remoteUrl) ? SSH_REMOTE.exec(remoteUrl.trim()) : null;
+    const match = sshConfigRemote(remoteUrl);
     if (!match) return remoteUrl;
     const [, scheme = "", user = "", host = "", rest = ""] = match;
-    if (sourceControlDefinitions.findByPublicHost(host)) return remoteUrl;
     const processRunner = yield* ProcessRunner.ProcessRunner;
     const result = yield* processRunner
       .run({
@@ -206,6 +218,12 @@ function buildRepositoryIdentity(input: {
 class RepositoryIdentityCacheKey extends Data.Class<{
   readonly rootPath: string;
   readonly isBare: boolean;
+}> {}
+
+class RepositoryRoot extends Data.Class<{
+  readonly key: RepositoryIdentityCacheKey | null;
+  /** Set only for a cwd that is itself the checkout's root. */
+  readonly stamp: string | undefined;
 }> {}
 
 const gitEnv = (platform: NodeJS.Platform): NodeJS.ProcessEnv => ({
@@ -389,7 +407,7 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   cacheKey: RepositoryIdentityCacheKey,
   configStamp: string | undefined,
 ): Effect.fn.Return<
-  RepositoryIdentity | Unresolved,
+  ConfiguredIdentity,
   RepositoryIdentityUnavailableError,
   ProcessRunner.ProcessRunner
 > {
@@ -410,7 +428,7 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
     { concurrency: "unbounded" },
   );
   if (remoteResult.code !== 0) {
-    return new Unresolved({ stamp: undefined });
+    return { identity: null, stamp: undefined };
   }
 
   // Exits 1 when no key matches.
@@ -438,27 +456,33 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
   );
   const remote =
     (yield* readGhBaseRemote(cacheKey.rootPath, remotes, env)) ?? pickPrimaryRemote(remotes);
-  if (!remote) {
-    // The stamp cannot see a file that an include pulls in, so a config with one keeps retrying.
-    const stampCoversConfig =
-      configResult._tag === "Some" &&
-      (configResult.value.code === 0 || configResult.value.code === 1) &&
-      !resolved.split("\n").some((line) => INCLUDE_CONFIG_LINE.test(line));
-    return new Unresolved({ stamp: stampCoversConfig ? configStamp : undefined });
-  }
+  // The stamp cannot see a file that an include pulls in, so a config with one keeps retrying.
+  const stampCoversConfig =
+    configResult._tag === "Some" &&
+    (configResult.value.code === 0 || configResult.value.code === 1) &&
+    !resolved.split("\n").some((line) => INCLUDE_CONFIG_LINE.test(line));
+  const stamp = stampCoversConfig ? configStamp : undefined;
+  if (!remote) return { identity: null, stamp };
   const originUrl = remotes.get("origin");
   const keyUrl = yield* sshResolvedRemoteUrl(remote.remoteUrl);
   const originKeyUrl =
     originUrl === undefined || originUrl === remote.remoteUrl
       ? keyUrl
       : yield* sshResolvedRemoteUrl(originUrl);
-  return buildRepositoryIdentity({
-    ...remote,
-    keyUrl,
-    originUrl,
-    originKeyUrl,
-    rootPath: cacheKey.rootPath,
-  });
+  // An SSH host also resolves through ~/.ssh/config, which the stamp leaves out.
+  const usedSshConfig = [remote.remoteUrl, originUrl].some(
+    (url) => url !== undefined && needsSshConfig(url),
+  );
+  return {
+    identity: buildRepositoryIdentity({
+      ...remote,
+      keyUrl,
+      originUrl,
+      originKeyUrl,
+      rootPath: cacheKey.rootPath,
+    }),
+    stamp: usedSshConfig ? undefined : stamp,
+  };
 });
 
 export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
@@ -476,25 +500,12 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
   const timeToLive = (exit: Exit.Exit<unknown, unknown>) =>
     Exit.match(exit, {
       onSuccess: (value) =>
-        value === null || (value instanceof Unresolved && value.stamp === undefined)
+        (value instanceof RepositoryRoot && value.key === null) ||
+        (value instanceof Unresolved && value.stamp === undefined)
           ? DEFAULT_NEGATIVE_CACHE_TTL
           : DEFAULT_POSITIVE_CACHE_TTL,
       onFailure: () => Duration.zero,
     });
-
-  const repositoryRootCache = yield* Cache.makeWith<
-    string,
-    RepositoryIdentityCacheKey | null,
-    RepositoryIdentityUnavailableError
-  >(
-    (cwd) =>
-      resolveRepositoryIdentityCacheKey(cwd).pipe(
-        Effect.provideService(ProcessRunner.ProcessRunner, processRunner),
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provideService(Path.Path, path),
-      ),
-    { capacity: cacheCapacity, timeToLive },
-  );
 
   // Global and system config can add a remote or an include to every repository. Git names
   // those files whether or not they exist yet; when it cannot, misses keep the short TTL.
@@ -528,7 +539,7 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
   const configStamp = Effect.fnUntraced(function* ({
     rootPath,
     isBare,
-  }: RepositoryIdentityCacheKey) {
+  }: Pick<RepositoryIdentityCacheKey, "rootPath" | "isBare">) {
     const gitDir = isBare ? rootPath : path.join(rootPath, ".git");
     const config = yield* statStamp(fileSystem, path.join(gitDir, "config"));
     if (!config?.startsWith("File:")) return undefined;
@@ -541,24 +552,67 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
     return stamps.includes(undefined) ? undefined : [config, ...stamps].join("|");
   });
 
+  const repositoryRootCache = yield* Cache.makeWith(
+    (cwd: string) =>
+      Effect.gen(function* () {
+        const stamp = yield* configStamp({ rootPath: cwd, isBare: false });
+        const key = yield* resolveRepositoryIdentityCacheKey(cwd);
+        return new RepositoryRoot({
+          key,
+          stamp: key !== null && !key.isBare && key.rootPath === cwd ? stamp : undefined,
+        });
+      }).pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, processRunner),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      ),
+    { capacity: cacheCapacity, timeToLive },
+  );
+
+  const configuredIdentities = new Map<string, ConfiguredIdentity>();
+  // Stamped before Git reads the files, so a write in between changes the next comparison.
+  const readConfiguredIdentity = Effect.fnUntraced(function* (key: RepositoryIdentityCacheKey) {
+    const stamp = yield* configStamp(key);
+    const last = configuredIdentities.get(key.rootPath);
+    if (last !== undefined && last.stamp === stamp) return last;
+    configuredIdentities.delete(key.rootPath);
+    const configured = yield* resolveRepositoryIdentityFromCacheKey(key, stamp);
+    if (configured.stamp !== undefined) {
+      if (configuredIdentities.size >= cacheCapacity) configuredIdentities.clear();
+      configuredIdentities.set(key.rootPath, configured);
+    }
+    return configured;
+  });
+
   const repositoryIdentityCache = yield* Cache.makeWith(
     (cacheKey: RepositoryIdentityCacheKey) =>
-      // Stamped before Git reads the files, so a write in between changes the next comparison.
-      configStamp(cacheKey).pipe(
-        Effect.flatMap((stamp) => resolveRepositoryIdentityFromCacheKey(cacheKey, stamp)),
+      readConfiguredIdentity(cacheKey).pipe(
         Effect.provideService(ProcessRunner.ProcessRunner, processRunner),
-        Effect.filterOrElse(
-          (identity): identity is Unresolved => identity instanceof Unresolved,
-          (identity) => refine(identity).pipe(Effect.orElseSucceed(() => identity)),
+        Effect.flatMap(({ identity, stamp }): Effect.Effect<RepositoryIdentity | Unresolved> =>
+          identity === null
+            ? Effect.succeed(new Unresolved({ stamp }))
+            : refine(identity).pipe(Effect.orElseSucceed(() => identity)),
         ),
       ),
     { capacity: cacheCapacity, timeToLive },
   );
 
+  // A checkout root stays one while its own config file and the shared ones are unchanged.
+  const refreshRoot = Effect.fnUntraced(function* (cwd: string) {
+    const root = Option.getOrUndefined(yield* Cache.getOption(repositoryRootCache, cwd));
+    if (
+      root?.stamp !== undefined &&
+      root.stamp === (yield* configStamp({ rootPath: cwd, isBare: false }))
+    ) {
+      return;
+    }
+    yield* Cache.invalidate(repositoryRootCache, cwd);
+  });
+
   const resolve: RepositoryIdentityResolver["Service"]["resolve"] = Effect.fnUntraced(
     function* (cwd, options) {
-      if (options?.refresh) yield* Cache.invalidate(repositoryRootCache, cwd);
-      const cacheKey = yield* Cache.get(repositoryRootCache, cwd);
+      if (options?.refresh) yield* refreshRoot(cwd);
+      const { key: cacheKey } = yield* Cache.get(repositoryRootCache, cwd);
       if (cacheKey === null) return null;
       if (options?.refresh) yield* Cache.invalidate(repositoryIdentityCache, cacheKey);
       const cached = Option.getOrUndefined(

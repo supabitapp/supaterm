@@ -49,10 +49,25 @@ const shebangInterpreter = async (path: string | Buffer) => {
   }
 };
 
+const MAX_REMEMBERED = 256;
+const remember = (memo: Map<string, string>, key: string, value: string) => {
+  if (memo.size >= MAX_REMEMBERED && !memo.has(key)) memo.clear();
+  memo.set(key, value);
+};
+
+// Binaries that passed, by inode and change time. A chmod, rewrite or replacement changes the
+// stamp, so one stat answers what the full check would.
+const runnable = new Map<string, string>();
+const stampOf = (stats: NodeFS.Stats) => `${stats.dev}:${stats.ino}:${stats.ctimeMs}:${stats.size}`;
+
 const access = async (path: string, mode: number, cwd: string | undefined) => {
   if (running < CHECK_LIMIT) running++;
   else await new Promise<void>((resume) => waiting.push(resume));
   try {
+    if (mode === NodeFS.constants.X_OK) {
+      const stamp = runnable.get(path);
+      if (stamp !== undefined && stamp === stampOf(await NodeFSP.stat(path))) return undefined;
+    }
     // Follows `#!` interpreters, each of which execve fails on as it would on the script itself.
     for (let depth = 0, target: string | Buffer = path; ; depth++) {
       await NodeFSP.access(target, mode);
@@ -69,7 +84,10 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
         return Object.assign(new Error(`access '${target.toString()}'`), { code: "ELOOP" });
       }
       const interpreter = await shebangInterpreter(target);
-      if (interpreter === undefined) return undefined;
+      if (interpreter === undefined) {
+        if (depth === 0) remember(runnable, path, stampOf(stats));
+        return undefined;
+      }
       target =
         cwd === undefined || interpreter[0] === 0x2f
           ? interpreter
@@ -157,6 +175,10 @@ const cwdFailure = (cwd: string, cause: NodeJS.ErrnoException) =>
     cause,
   });
 
+// The candidate each PATH search last found. `env` repeats the search itself, so while that file
+// still passes the command exists and no other directory needs asking.
+const foundCandidates = new Map<string, string>();
+
 /**
  * Fails as a native spawn does when the command is missing or not executable: callers read
  * that error to tell a CLI that is not installed from one that failed. When PATH is exhausted,
@@ -174,15 +196,21 @@ const findExecutable = Effect.fnUntraced(function* (
     : (childPath(command.options) ?? DEFAULT_PATH)
         .split(":")
         .map((entry) => `${fromCwd(entry || ".")}/${command.command}`);
-  let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
-  for (const candidate of candidates) {
-    const error = yield* check(
+  const checkCandidate = (candidate: string) =>
+    check(
       candidate.slice(0, candidate.lastIndexOf("/")) || "/",
       candidate,
       NodeFS.constants.X_OK,
       cwd,
     );
-    const code = error?.code;
+  const search = candidates.join("\0");
+  const known = foundCandidates.get(search);
+  if (known !== undefined && (yield* checkCandidate(known)) === undefined) return;
+  let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
+  for (const candidate of candidates) {
+    const error = yield* checkCandidate(candidate);
+    if (error === undefined) return remember(foundCandidates, search, candidate);
+    const code = error.code;
     if (code === "ELOOP") return yield* thrownSpawnFailure(command, "ELOOP");
     // Any other errno is left for `env` to report through its exit code.
     if (code !== "ENOENT" && code !== "EACCES" && code !== "ENOTDIR") return;
@@ -219,10 +247,13 @@ const make = Effect.gen(function* () {
     const trampoline = envTrampoline(command.command, command.args, cwd);
     if (trampoline === undefined) return input;
     if (givenCwd !== undefined && cwd !== undefined) {
-      const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
-      if (error !== undefined) return yield* cwdFailure(givenCwd, error);
       // Resolving `.` fails as the child's chdir would: ENOTDIR on a file, EACCES unsearchable.
       const chdirError = yield* check(cwd, `${cwd}/.`, NodeFS.constants.F_OK);
+      // Entering the folder proves it exists, unless resolving it dropped a `missing/..`.
+      if (chdirError !== undefined || givenCwd !== cwd) {
+        const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
+        if (error !== undefined) return yield* cwdFailure(givenCwd, error);
+      }
       if (chdirError?.code === "ENOTDIR") return yield* thrownSpawnFailure(command, "ENOTDIR");
       if (chdirError?.code === "EACCES") return yield* spawnFailure(command, "EACCES");
     }

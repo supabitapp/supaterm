@@ -38,6 +38,7 @@ const FLUSH_THRESHOLD_BYTES = MEBIBYTE;
 const FLUSH_THRESHOLD_RECORDS = 512;
 // Leave room for arrivals while the scheduled flush waits for the writer.
 const MAX_BUFFERED_BYTES = 2 * FLUSH_THRESHOLD_BYTES;
+const MAX_REMEMBERED_SEGMENTS = 1_024;
 const MAX_BUFFERED_RECORDS = 2 * FLUSH_THRESHOLD_RECORDS;
 const MAX_RECORD_CHARACTERS = 64 * 1024;
 const MAX_RECORD_FIELDS = 1_024;
@@ -810,6 +811,17 @@ export const makeEventNdjsonLogStore = Effect.fnUntraced(function* (
     ).pipe(Effect.ensuring(Scope.close(timerScope, Exit.void)), Effect.uninterruptible),
   );
 
+  // Every streamed token logs, and deriving a segment runs several regexes and a hash.
+  const segments = new Map<ThreadId, string>();
+  const threadSegmentOf = (threadId: ThreadId | null) => {
+    if (threadId === null) return GLOBAL_THREAD_SEGMENT;
+    const known = segments.get(threadId);
+    if (known !== undefined) return known;
+    if (segments.size >= MAX_REMEMBERED_SEGMENTS) segments.clear();
+    const segment = resolveThreadSegment(threadId);
+    segments.set(threadId, segment);
+    return segment;
+  };
   const loggerViews = new Map<EventNdjsonStream, ProviderEventLoggers.EventNdjsonLogger>();
   const logger = (stream: EventNdjsonStream): ProviderEventLoggers.EventNdjsonLogger => {
     const existing = loggerViews.get(stream);
@@ -828,7 +840,7 @@ export const makeEventNdjsonLogStore = Effect.fnUntraced(function* (
       const observedAt = yield* DateTime.now.pipe(Effect.map(DateTime.formatIso));
       const line = `[${observedAt}] ${resolveStreamLabel(stream)}: ${payload}\n`;
       const bytes = Buffer.byteLength(line);
-      const threadSegment = resolveThreadSegment(threadId);
+      const threadSegment = threadSegmentOf(threadId);
       yield* enqueue({ stream, threadSegment, line, bytes });
     });
 
