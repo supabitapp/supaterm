@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig } from "@cloudflare/config/public";
 import { INSTALLER_HOST } from "./installer.ts";
 
 export default defineConfig({

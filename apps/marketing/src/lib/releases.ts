@@ -3,7 +3,7 @@ import {
   parseInstaller,
   RELEASES_API_URL,
   RELEASES_URL,
-} from "@supaterm/cdn/installer";
+} from "../../cdn/installer";
 
 export { RELEASES_URL };
 export const NIGHTLY_RELEASES_URL = `${RELEASES_URL}?q=nightly&expanded=true`;

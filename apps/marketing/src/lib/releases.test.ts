@@ -1,4 +1,4 @@
-import { parseInstaller } from "@supaterm/cdn/installer";
+import { parseInstaller } from "../../cdn/installer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createLatestReleaseLoader, fetchLatestRelease, installerUrl } from "./releases";
