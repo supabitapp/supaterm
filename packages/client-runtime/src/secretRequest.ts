@@ -397,12 +397,12 @@ const PASTED_KEY_SHAPES: ReadonlyArray<PastedKeyShape> = [
   {
     name: "OPENAI_API_KEY",
     pattern:
-      /^(sk-(?:proj|svcacct|admin)-)(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})SupatermBlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})$/,
+      /^(sk-(?:proj|svcacct|admin)-)(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})$/,
     body: "alnum",
   },
   {
     name: "OPENAI_API_KEY",
-    pattern: /^(sk-)[A-Za-z0-9]{20}SupatermBlbkFJ[A-Za-z0-9]{20}$/,
+    pattern: /^(sk-)[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}$/,
     body: "alnum",
   },
   { name: "GITHUB_TOKEN", pattern: /^(gh[pousr]_)[A-Za-z0-9]{36}$/, body: "alnum" },

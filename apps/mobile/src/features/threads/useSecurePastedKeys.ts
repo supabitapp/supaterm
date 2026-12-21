@@ -48,9 +48,8 @@ export function useSecurePastedKeys(input: {
 
   const secure = async (paste: Paste, removed: string, caret: number) => {
     const { draftKey } = input;
-    // The dialog is modal, so a changed draft means the user has left this one.
-    if (getComposerDraftSnapshot(draftKey).text !== removed) return;
-    const taken = new Set(pastedSecretReferenceFiles(removed).map((ref) => ref.name));
+    const { text } = getComposerDraftSnapshot(draftKey);
+    const taken = new Set(pastedSecretReferenceFiles(text).map((ref) => ref.name));
     const references: string[] = [];
     let failed = false;
     // Holds sends and edits until the references are in, as a context import does; leaving or
@@ -151,13 +150,11 @@ export function useSecurePastedKeys(input: {
       next,
       (removed, caret, pasted) => {
         const pasteAsText = () => {
-          if (getComposerDraftSnapshot(input.draftKey).text === removed) {
-            insertComposerDraftText(input.draftKey, pasted, {
-              text: removed,
-              start: caret - paste.text.length,
-              end: caret,
-            });
-          }
+          insertComposerDraftText(input.draftKey, pasted, {
+            text: removed,
+            start: caret - paste.text.length,
+            end: caret,
+          });
           done();
         };
         Dialog.alert(
