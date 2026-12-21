@@ -1649,17 +1649,15 @@ export const makeClaudeQueryRunner = (
           startPolling();
         };
         work();
-        const refresh = Effect.sync(workers.refresh);
+        const refresh = Effect.sync(workers.prepareClose);
         const settle = Effect.sync(() => {
           macScans.delete(workers.refresh);
           workers.refresh();
         });
-        const stop = Effect.gen(function* () {
+        const stop = Effect.suspend(() => {
           exited = true;
           macScans.delete(workers.refresh);
-          const rows = yield* readProcessTable;
-          workers.registerDetached(rows.filter((row) => row.ppid === 1).map((row) => row.pid));
-          yield* workers.close;
+          return workers.close;
         });
         return { work, refresh, settle, stop };
       }

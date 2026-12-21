@@ -1,5 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- real child processes exercise the macOS worker lifecycle.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import type { CodexWorkers } from "@supaterm/shared/AgentScope";
 import * as MacAgentWorkers from "../../process/macAgentWorkers.ts";
@@ -7951,8 +7954,59 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
       assert.throws(() => process.kill(interpreter, 0), /ESRCH/);
     }).pipe(Effect.scoped),
   );
-  it.live.each(["stop", "unload", "already unloaded", "archive"] as const)(
-    "reaps a separate-group worker on %s and preserves a sibling with the same tool id",
+  it.live.each(["attached to", "released by"] as const)(
+    "closing the CLI stops an app attached to its launcher and spares one released by it (%s)",
+    (state) =>
+      Effect.gen(function* () {
+        const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-worker-app-"));
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
+        );
+        const app = NodePath.join(dir, "Editor.app/Contents/MacOS/Editor");
+        NodeFS.mkdirSync(NodePath.dirname(app), { recursive: true });
+        NodeFS.copyFileSync("/usr/bin/perl", app);
+        NodeChildProcess.execFileSync("codesign", ["--force", "--sign", "-", app], {
+          stdio: "ignore",
+        });
+        const {
+          cli,
+          workers,
+          pids: [editor],
+          nextMessage,
+        } = yield* openRunner(`
+          const {spawn} = require("node:child_process");
+          const launcher = spawn("/bin/sh", ["-c", '"$0" -e "$1" & wait', ${JSON.stringify(app)}, '$| = 1; print $$; sleep 15'], {
+            detached: true, stdio: ["ignore", "pipe", "ignore"],
+            env: {CODEX_THREAD_ID: "test", CODEX_TOOL_CALL_ID: "open", SUPATERM_CODEX_CLI: "fixture"}
+          });
+          launcher.stdout.once("data", chunk => process.send([Number(chunk), launcher.pid]));
+          launcher.once("exit", () => process.connected && process.send("released"));
+          process.on("message", () => launcher.kill("SIGKILL"));
+          process.on("disconnect", () => process.exit());
+        `);
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            try {
+              process.kill(editor, "SIGKILL");
+            } catch {}
+          }),
+        );
+        workers.refresh();
+        if (state === "released by") {
+          const released = nextMessage();
+          cli.send("release");
+          yield* Effect.promise(() => released);
+        } else workers.prepareClose();
+        const exited = new Promise<void>((resolve) => cli.once("exit", () => resolve()));
+        cli.kill("SIGKILL");
+        yield* Effect.promise(() => exited);
+        yield* workers.close;
+        if (state === "released by") assert.isTrue(process.kill(editor, 0));
+        else assert.throws(() => process.kill(editor, 0), /ESRCH/);
+      }).pipe(Effect.scoped),
+  );
+  it.live.each(["stop", "failed stop", "unload", "already unloaded", "archive"] as const)(
+    "reaps a detached worker on %s and preserves a sibling with the same tool id",
     (action) =>
       Effect.gen(function* () {
         const {
@@ -7962,17 +8016,23 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
           nextMessage,
         } = yield* openRunner(`
               const {spawn} = require("node:child_process");
+              const {once} = require("node:events");
               const workers = [];
-              function start(thread) {
-                const worker = spawn(process.execPath, ["-e", "require('node:fs').watch('.')"], {
-                  detached: true, stdio: "ignore", env: { CODEX_THREAD_ID: thread, CODEX_TOOL_CALL_ID: "same-id" }
+              async function start(thread) {
+                const shell = spawn("/bin/sh", ["-c", '"$0" -e "$1" &', process.execPath, "console.log(process.pid); require('node:fs').watch('.')"], {
+                  detached: true, stdio: ["ignore", "pipe", "ignore"],
+                  env: { CODEX_THREAD_ID: thread, CODEX_TOOL_CALL_ID: "same-id", SUPATERM_CODEX_CLI: "fixture" }
                 });
-                workers.push(worker);
-                return worker.pid;
+                const [[chunk]] = await Promise.all([once(shell.stdout, "data"), once(shell, "exit")]);
+                workers.push(Number(chunk));
+                return Number(chunk);
               }
-              process.on("disconnect", () => workers.forEach(worker => worker.kill("SIGKILL")));
-              process.on("message", thread => process.send(start(thread)));
-              process.send([start("fake-codex-thread-1"), start("sibling")]);
+              process.on("disconnect", () => {
+                for (const pid of workers) try { process.kill(pid, "SIGKILL"); } catch {}
+                process.exit();
+              });
+              process.on("message", async thread => process.send(await start(thread)));
+              Promise.all([start("fake-codex-thread-1"), start("sibling")]).then(pids => process.send(pids));
             `);
         let replacement: number | undefined;
         const launchDuringRequest = Effect.promise(async () => {
@@ -8001,7 +8061,9 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
               if (method === "thread/backgroundTerminals/list")
                 return Effect.succeed({ data: [{ processId: "4242" }], nextCursor: null });
               if (method === "thread/backgroundTerminals/terminate")
-                return launchDuringRequest.pipe(Effect.as({ terminated: true }));
+                return action === "failed stop"
+                  ? Effect.succeed({ terminated: false })
+                  : launchDuringRequest.pipe(Effect.as({ terminated: true }));
               if (action === "unload" && method === "thread/unsubscribe") {
                 return launchDuringRequest.pipe(
                   Effect.andThen(
@@ -8022,13 +8084,16 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
         const { terminal } = yield* thread.turn("Run a background job");
         assert.isTrue(process.kill(target, 0));
         const providerThread = thread.currentProviderThread();
-        if (action === "stop")
-          yield* harness.session.interruptTurn({
-            providerThread,
-            providerTurnId: terminal.providerTurnId,
-            requestRuntimeRestart: true,
-          });
-        else
+        if (action === "stop" || action === "failed stop") {
+          const stopped = yield* harness.session
+            .interruptTurn({
+              providerThread,
+              providerTurnId: terminal.providerTurnId,
+              requestRuntimeRestart: true,
+            })
+            .pipe(Effect.exit);
+          assert.equal(Exit.isSuccess(stopped), action === "stop");
+        } else
           yield* harness.session.unloadThread!({
             providerThread,
             archive: action === "archive",

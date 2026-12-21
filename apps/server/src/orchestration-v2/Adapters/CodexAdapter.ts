@@ -2303,7 +2303,7 @@ export const openCodexAppServerClient: (
   const workers = launchId && agentScope.watchWorkers?.codex(handle.pid, launchId);
   if (workers) {
     finishWorkers = workers.close;
-    yield* Scope.addFinalizer(scope, Effect.sync(workers.refresh));
+    yield* Scope.addFinalizer(scope, Effect.sync(workers.prepareClose));
     yield* handle.exitCode.pipe(Effect.andThen(workers.close), Effect.ignore, Effect.forkIn(scope));
     return { ...client, workers };
   }
@@ -3322,11 +3322,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           yield* Effect.gen(function* () {
             while (true) {
               yield* Effect.sleep("1 second");
+              workers.refresh();
               if (!(yield* Ref.get(runningCommandItemsByTurn)).size) {
                 observingCommands = false;
                 return;
               }
-              workers.refresh();
             }
           }).pipe(Effect.forkIn(scope));
         });
@@ -10196,6 +10196,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 readonly completion: Deferred.Deferred<void, never>;
               }> = [];
               const workerCleanup: Effect.Effect<void>[] = [];
+              const cleanupWorkers = Effect.suspend(() =>
+                Effect.all(workerCleanup, { discard: true, concurrency: "unbounded" }),
+              );
               const trackedInterruptNativeTurnIds = new Set<string>();
               let joinedPendingStop = false;
               // Untraced: runs once per lineage turn inside the interruptTurn span.
@@ -10418,14 +10421,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 yield* finalizeRemainingInterruptLineage;
 
                 const terminationResults = yield* terminateTrackedTerminals(interruptTargets);
+                yield* cleanupWorkers;
                 const failedTermination = terminationResults.find((result) => !result.success);
                 if (failedTermination !== undefined && !failedTermination.success) {
                   return yield* failedTermination.error;
                 }
-                yield* Effect.all(workerCleanup, {
-                  discard: true,
-                  concurrency: "unbounded",
-                });
                 yield* turnTerminalizationPermit.withPermits(1)(
                   Effect.gen(function* () {
                     const completedAt = yield* DateTime.now;
@@ -10574,6 +10574,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   ],
                   { concurrency: "unbounded" },
                 );
+                yield* cleanupWorkers;
                 if (Option.isSome(completed) || !(yield* deferToActiveRoots)) {
                   yield* settleInterruptedLineage;
                   return false;
@@ -10583,6 +10584,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 Effect.onExit((exit) => {
                   if (Exit.isSuccess(exit)) return exit.value ? Effect.void : cleanupInterruptState;
                   const abandon = finalizeRemainingInterruptLineage.pipe(
+                    Effect.ensuring(cleanupWorkers),
                     Effect.ensuring(cleanupInterruptState),
                   );
                   // A rejected delayed interrupt can outlive its caller. The native turn
