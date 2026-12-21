@@ -76,12 +76,14 @@ const REMOTE_LAUNCH_BASE_TIMEOUT_MS = 90_000;
 const SSH_TUNNEL_CONNECT_TIMEOUT_MS = REMOTE_LAUNCH_BASE_TIMEOUT_MS;
 const SSH_TUNNEL_FORWARD_PROBE_INTERVAL_MS = 100;
 // Cold archive launches download and extract ~70 MB and may wait on an install lock.
-// Lock waits must outlast both downloads and extraction; SSH must outlast install or wait plus readiness.
+// Lock waits must outlast the checksums, CDN, origin and extraction; SSH must outlast install or wait plus readiness.
 // Leave slack for verification and extraction, which have no timeout.
 const REMOTE_ARCHIVE_CHECKSUMS_SECONDS = 30;
 const REMOTE_ARCHIVE_DOWNLOAD_SECONDS = 240;
-const REMOTE_ARCHIVE_LOCK_WAIT_SECONDS = 360;
-const REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS = 900_000;
+const REMOTE_ARCHIVE_LOCK_WAIT_SECONDS =
+  REMOTE_ARCHIVE_CHECKSUMS_SECONDS + 2 * REMOTE_ARCHIVE_DOWNLOAD_SECONDS + 90;
+const REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS =
+  2 * REMOTE_ARCHIVE_LOCK_WAIT_SECONDS * 1000 + 2 * REMOTE_LAUNCH_BASE_TIMEOUT_MS;
 const REMOTE_REUSE_READY_TIMEOUT_MS = 2_000;
 const REMOTE_PID_EXIT_WAIT_MS = 2_000;
 // The server answers HTTP before it writes server-runtime.json, which is how

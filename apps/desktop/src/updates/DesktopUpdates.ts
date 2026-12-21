@@ -1393,7 +1393,9 @@ export const make = Effect.gen(function* () {
           }
           const { releaseNotes, omittedReleaseCount } = normalizeDesktopUpdateReleaseNotes(
             // A mirror's notes come from the offered version's own manifest, not a GitHub feed entry.
-            policy.feedUrl !== undefined ? info.releaseNotes : releaseNotesOfOfferedVersion(info),
+            policy.feedUrl !== undefined
+              ? info.releaseNotes
+              : releaseNotesOfOfferedVersion(info, environment.appVersion),
             info.version,
             state.channel,
             info.releaseDate,

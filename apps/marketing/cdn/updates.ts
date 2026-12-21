@@ -1,3 +1,5 @@
+import { compareSemverVersions } from "@supaterm/shared/semver";
+import { XMLParser } from "fast-xml-parser";
 import { parse, stringify } from "yaml";
 import { INSTALLER_HOST, parseInstaller, RELEASES_URL } from "./installer.ts";
 import { publishedRelease } from "./release.ts";
@@ -24,20 +26,36 @@ export async function updateManifest(path: string, bucket: R2Bucket) {
   });
 }
 
-async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
-  let tag: string | undefined;
-  let notes: string | undefined;
-  if (nightly) {
-    const pointer = await fetch(`${RELEASES_URL}/download/update-feed/nightly.json`);
-    if (!pointer.ok) throw new Error(`Nightly pointer returned ${pointer.status}`);
-    const release = await pointer.json<{ tag_name: string; body: string }>();
-    if (!/^v\d+\.\d+\.\d+-nightly\.\d+\.\d+$/.test(release.tag_name)) {
-      throw new Error("Invalid nightly release tag");
-    }
-    tag = release.tag_name;
-    notes = release.body;
-  }
+const nightlyTag = /^v\d+\.\d+\.\d+-nightly\.\d+\.\d+$/;
 
+async function recentNotes() {
+  const response = await fetch(`${RELEASES_URL}.atom`);
+  if (!response.ok) throw new Error(`Release feed returned ${response.status}`);
+  const parser = new XMLParser({ isArray: (name) => name === "entry", parseTagValue: false });
+  const { feed } = parser.parse(await response.text()) as {
+    feed: { entry: { id: string; content: string }[] };
+  };
+  return new Map(feed.entry.map(({ id, content }) => [id.slice(id.lastIndexOf("/") + 1), content]));
+}
+
+async function nightlyReleases() {
+  const [pointer, notes] = await Promise.all([
+    fetch(`${RELEASES_URL}/download/update-feed/nightly.json`),
+    recentNotes().catch(() => new Map<string, string>()),
+  ]);
+  if (!pointer.ok) throw new Error(`Nightly pointer returned ${pointer.status}`);
+  const release = await pointer.json<{ tag_name: string; body: string }>();
+  if (!nightlyTag.test(release.tag_name)) throw new Error("Invalid nightly release tag");
+  notes.set(release.tag_name, release.body);
+  return [...notes]
+    .filter(([tag]) => nightlyTag.test(tag))
+    .sort(([a], [b]) => compareSemverVersions(b, a))
+    .map(([tag, note]) => ({ version: tag.slice(1), note }));
+}
+
+async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
+  const releases = nightly ? await nightlyReleases() : undefined;
+  const tag = releases ? `v${releases[0]!.version}` : undefined;
   const source = tag ? `download/${tag}` : "latest/download";
   const response = await fetch(`${RELEASES_URL}/${source}/${file}`);
   if (!response.ok) throw new Error(`Release manifest returned ${response.status}`);
@@ -45,7 +63,7 @@ async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
     version: string;
     files?: { url: string; sha512: string }[];
     path?: string;
-    releaseNotes?: string;
+    releaseNotes?: string | { version: string; note: string }[];
   };
   if (tag ? tag !== `v${manifest.version}` : !/^\d+\.\d+\.\d+$/.test(manifest.version)) {
     throw new Error("Release version does not match the requested channel");
@@ -64,8 +82,13 @@ async function buildManifest(file: string, nightly: boolean, bucket: R2Bucket) {
   if (!tag && !manifest.releaseNotes) {
     const stableTag = `v${manifest.version}`;
     const release = await publishedRelease(bucket, stableTag, `stable/${stableTag}`);
-    notes = release?.notes;
+    const notes =
+      release?.notes ??
+      (await recentNotes()
+        .then((entries) => entries.get(stableTag))
+        .catch(() => undefined));
+    if (notes) manifest.releaseNotes = notes;
   }
-  if (notes) manifest.releaseNotes ??= notes;
+  if (releases) manifest.releaseNotes ??= releases;
   return stringify(manifest, { lineWidth: 0, compat: "yaml-1.1" });
 }
