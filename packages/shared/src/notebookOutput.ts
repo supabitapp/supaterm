@@ -25,7 +25,10 @@ function withoutStrayOpeners(text: string): string {
   return text
     .split("\n")
     .map((line) => {
-      const end = Math.max(line.lastIndexOf("\u009c"), line.lastIndexOf("\u001b\\"), 0);
+      const end = Math.max(
+        0,
+        ...["\u009c", "\u001b\\", "\u0018", "\u001a"].map((end) => line.lastIndexOf(end)),
+      );
       return line.slice(0, end) + line.slice(end).replace(/[\u0090\u0098\u009e\u009f]/gu, "");
     })
     .join("\n");
