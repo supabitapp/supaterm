@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
+import * as NodeZlib from "node:zlib";
 
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
 import { wslClientTar } from "../../../../scripts/lib/wsl-client.ts";
@@ -96,7 +97,7 @@ describe("WSL runtime cache", () => {
   it("treats a runtime whose executable no longer runs as a cache miss", () => {
     const script = buildWslRuntimeInstallScript(
       {
-        archivePath: "/mnt/c/Program Files/supaterm/wsl-runtime.tar.gz",
+        archivePath: "/tmp/runtime.tar",
         clientPath: "/tmp/client.tar",
       },
       { runtimeId: "1.2.3-x64", sha256: "b".repeat(64), clientSha256: "c".repeat(64) },
@@ -140,16 +141,16 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         'echo linux > "$stage/client/icon.png"',
         `printf '%s' ${sh(Buffer.concat(shared).toString("base64"))} | base64 -d > "$work/client.tar"`,
         `printf 'clientSha:%s\\n' "$(sha256sum "$work/client.tar" | cut -d ' ' -f 1)"`,
-        `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" supaterm-0.0.0-linux-x64`,
+        `tar -cf "$work/runtime.tar" -C "$work/stage" supaterm-0.0.0-linux-x64`,
         `printf 'work:%s\\n' "$work"`,
-        `printf 'archiveSha:%s\\n' "$(sha256sum "$work/wsl-runtime.tar.gz" | cut -d ' ' -f 1)"`,
+        `printf 'archiveSha:%s\\n' "$(sha256sum "$work/runtime.tar" | cut -d ' ' -f 1)"`,
       ].join("\n"),
     );
     expect(result.status, result.stderr).toBe(0);
 
     const work = readField(result.stdout, "work");
     fixtures.push(work);
-    const archivePath = `${work}/wsl-runtime.tar.gz`;
+    const archivePath = `${work}/runtime.tar`;
     const archiveSha = readField(result.stdout, "archiveSha");
     const clientSha256 = readField(result.stdout, "clientSha");
     const clientPath = `${work}/client.tar`;
@@ -185,7 +186,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     };
   };
 
-  it.live.each(["mounted", "unmounted", "missing client asset"] as const)(
+  it.live.each(["complete", "corrupt frame", "missing client asset"] as const)(
     "prepares the runtime and removes staging files (%s)",
     (mode) =>
       Effect.gen(function* () {
@@ -195,12 +196,15 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const clientAssetsDir = yield* fs.makeTempDirectoryScoped();
-        const windowsPath = path.join(clientAssetsDir, "runtime.tar.gz");
-        if (mode === "unmounted") {
-          const archive = runShell(`base64 < ${sh(fixture.archivePath)}`);
-          assert.strictEqual(archive.status, 0, archive.stderr);
-          yield* fs.writeFile(windowsPath, Buffer.from(archive.stdout, "base64"));
-        }
+        const windowsPath = path.join(clientAssetsDir, "runtime.tar.zst");
+        const archive = runShell(`base64 < ${sh(fixture.archivePath)}`);
+        assert.strictEqual(archive.status, 0, archive.stderr);
+        const tar = Buffer.from(archive.stdout, "base64");
+        const frames = [tar.subarray(0, 1000), tar.subarray(1000)].map((part) =>
+          NodeZlib.zstdCompressSync(part),
+        );
+        if (mode === "corrupt frame") frames[1]!.fill(0);
+        yield* fs.writeFile(windowsPath, Buffer.concat(frames));
         yield* fs.writeFileString(path.join(clientAssetsDir, "index.html"), "web\n");
         if (mode !== "missing client asset") {
           yield* fs.makeDirectory(path.join(clientAssetsDir, "assets"));
@@ -225,17 +229,16 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
             runtimeId: fixture.runtimeId,
             files: ["index.html", "assets/bundle.js"],
             sha256: fixture.archiveSha,
+            frames: [frames[0]!.length, frames[1]!.length],
             clientSha256: fixture.clientSha256,
           },
           `${fixture.work}/home/.supaterm`,
-          () =>
-            Effect.succeed(mode === "unmounted" ? Option.none() : Option.some(fixture.archivePath)),
           { path, clientAssetsDir },
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, distro));
 
-        if (mode === "missing client asset") {
+        if (mode !== "complete") {
           assert(!result.ok);
-          assert.include(result.reason, "bundle.js");
+          assert.include(result.reason, mode === "corrupt frame" ? "part 2" : "bundle.js");
           assert.strictEqual(runShell(`test ! -e ${sh(fixture.runtimeRoot)}`).status, 0);
         } else {
           assert.deepEqual(result, { ok: true, linuxAppRoot: fixture.runtimeRoot });

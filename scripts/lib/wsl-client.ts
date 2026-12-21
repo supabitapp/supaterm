@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Header } from "tar/header";
 
-export const WSL_RUNTIME_ARCHIVE_NAME = "wsl-runtime.tar.gz";
+export const WSL_RUNTIME_ARCHIVE_NAME = "wsl-runtime.tar.zst";
 export const WSL_RUNTIME_MANIFEST_NAME = "wsl-runtime.json";
 
 const Sha256 = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
@@ -13,7 +13,13 @@ const ClientPath = Schema.String.check(
 export const isSharedClientPath = Schema.is(ClientPath);
 
 const Manifest = Schema.Struct({
+  /** Of the decompressed tar, which is what WSL receives. */
   sha256: Sha256,
+  /**
+   * Compressed bytes of each Zstandard frame, in file order. Decode them one by one: Node 26 stops
+   * after the first frame of a concatenated stream without an error.
+   */
+  frames: Schema.NonEmptyArray(Schema.Int.check(Schema.isGreaterThan(0))),
   clientSha256: Sha256,
   files: Schema.Array(ClientPath),
 });

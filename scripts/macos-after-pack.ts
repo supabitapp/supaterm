@@ -1,9 +1,14 @@
+// oxlint-disable effecttsgo/node-builtin-import -- @electron/asar reads the header synchronously and the hook hashes it as Electron does.
+import * as NodeCrypto from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeModule from "node:module";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import { getRawHeader } from "@electron/asar";
+import plist from "plist";
+import { layoutAsarFileForUpdates } from "./lib/asar-layout.ts";
 
 interface AfterPackContext {
   readonly appOutDir: string;
@@ -64,7 +69,47 @@ const pinUnpackedAssetTimes = Effect.fn("pinUnpackedAssetTimes")(function* (
   }
 });
 
+class AsarLayoutError extends Schema.TaggedError<AsarLayoutError>()("AsarLayoutError", {
+  cause: Schema.Defect(),
+}) {
+  override get message() {
+    return "Laying out app.asar for updates failed";
+  }
+}
+
+const layoutAppAsar = Effect.fn("layoutAppAsar")(function* (context: AfterPackContext) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const contents = path.join(
+    context.appOutDir,
+    `${context.packager.appInfo.productFilename}.app`,
+    "Contents",
+  );
+  const asar = path.join(contents, "Resources/app.asar");
+  yield* Effect.tryPromise({
+    try: () => layoutAsarFileForUpdates(asar),
+    catch: (cause) => new AsarLayoutError({ cause }),
+  });
+  // electron-builder recorded the hash of the header it wrote before this hook.
+  const infoPath = path.join(contents, "Info.plist");
+  const source = yield* fs.readFileString(infoPath);
+  const updated = yield* Effect.try({
+    try: () => {
+      const hash = NodeCrypto.createHash("sha256")
+        .update(getRawHeader(asar).headerString)
+        .digest("hex");
+      return plist.build({
+        ...(plist.parse(source) as plist.PlistObject),
+        ElectronAsarIntegrity: { "Resources/app.asar": { algorithm: "SHA256", hash } },
+      });
+    },
+    catch: (cause) => new AsarLayoutError({ cause }),
+  });
+  yield* fs.writeFileString(infoPath, updated);
+});
+
 const afterPackEffect = Effect.fn("macosAfterPack")(function* (context: AfterPackContext) {
+  yield* layoutAppAsar(context);
   yield* pinUnpackedAssetTimes(context);
   yield* Effect.tryPromise({
     try: () => prepareServerCompileCache(context),

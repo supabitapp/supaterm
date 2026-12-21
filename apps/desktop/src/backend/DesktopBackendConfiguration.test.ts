@@ -136,7 +136,7 @@ const withHarness = <A, E, R>(
 
 const clientHash = "c".repeat(64);
 const runtimeManifest = (sha256: string, clientSha256 = clientHash) =>
-  JSON.stringify({ sha256, clientSha256, files: ["index.html"] });
+  JSON.stringify({ sha256, frames: [1], clientSha256, files: ["index.html"] });
 
 interface PackagedWslHarnessContext {
   readonly baseDir: string;
@@ -171,7 +171,7 @@ const withPackagedWslHarness = <A, E, R>(
     const baseDir = yield* fileSystem.makeTempDirectoryScoped({
       prefix: "supaterm-desktop-backend-config-test-",
     });
-    const archivePath = path.join(baseDir, "wsl-runtime.tar.gz");
+    const archivePath = path.join(baseDir, "wsl-runtime.tar.zst");
     const manifestPath = path.join(baseDir, "wsl-runtime.json");
     const mountedAppRoot = "/mnt/c/app.asar.unpacked";
     const mountedEntryPath = path.join(baseDir, "app.asar.unpacked/apps/server/dist/bin.mjs");

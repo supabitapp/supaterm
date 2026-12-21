@@ -3,6 +3,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
+import { layoutAsarFileForUpdates } from "./lib/asar-layout.ts";
 import { scanGlibcNeeds } from "./linux-glibc.ts";
 
 const prepareServerCompileCache: (context: AfterPackContext) => Promise<void> =
@@ -20,6 +21,7 @@ interface AfterPackContext {
 // Electron's Linux zips can ship world-writable files (44.10.0 has 0777 binaries), and
 // electron-builder copies zip modes verbatim into the .deb and AppImage.
 export default async function afterPack(context: AfterPackContext): Promise<void> {
+  await layoutAsarFileForUpdates(NodePath.join(context.appOutDir, "resources/app.asar"));
   await prepareServerCompileCache(context);
   await removeSharedWriteAccess(context.appOutDir);
   const { minimum } = await scanGlibcNeeds(context.appOutDir);

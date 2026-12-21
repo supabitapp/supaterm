@@ -1,8 +1,58 @@
+diff --git a/out/targets/archive.js b/out/targets/archive.js
+index 467df9df676b1173e7b46c5d49f13c2a6d41840b..642ec346ee3a41cdde0f39e00fd6c90d16d85540 100644
+--- a/out/targets/archive.js
++++ b/out/targets/archive.js
+@@ -176,6 +176,14 @@ async function archive(format, outFile, dirToArchive, options = {}) {
+             storedMembers.push(path.normalize(options.withoutDir ? storedPath : path.join(path.basename(dirToArchive), storedPath)));
+         }
+     }
++    // Members that another release will change in small places. LZMA2 restarts every 256 KiB in them, so
++    // a differential update pays for the changed blocks; the rest of the payload keeps larger blocks.
++    const blockMembers = [];
++    for (const blockPath of options.blockPaths ?? []) {
++        if (await (0, builder_util_1.exists)(path.join(dirToArchive, blockPath))) {
++            blockMembers.push(path.normalize(blockPath));
++        }
++    }
+     if (storedMembers.length > 0 && !use7z) {
+         throw new Error("storedPaths is not supported with the native zip fallback");
+     }
+@@ -192,7 +200,7 @@ async function archive(format, outFile, dirToArchive, options = {}) {
+         args.push(outFile, options.withoutDir ? "." : path.basename(dirToArchive));
+         args.push(...buildExcludeArgs(options.excluded, "-xr!"));
+         // `-x!` (exact, non-recursive) so only the member itself is skipped, never a same-named sibling
+-        args.push(...storedMembers.map(member => `-x!${member}`));
++        args.push(...[...storedMembers, ...blockMembers].map(member => `-x!${member}`));
+         const cwd = options.withoutDir ? dirToArchive : path.dirname(dirToArchive);
+         try {
+             await (0, builder_util_1.exec)(await (0, _7zip_1.getPath7za)(), args, { cwd }, builder_util_1.debug7z.enabled);
+@@ -205,6 +213,11 @@ async function archive(format, outFile, dirToArchive, options = {}) {
+                 throw e;
+             }
+         }
++        if (blockMembers.length > 0) {
++            const blockArgs = compute7zCompressArgs(format, options);
++            blockArgs.push("-m0=LZMA2:d=1m:c=256k", outFile, ...blockMembers);
++            await (0, builder_util_1.exec)(await (0, _7zip_1.getPath7za)(), blockArgs, { cwd }, builder_util_1.debug7z.enabled);
++        }
+         if (storedMembers.length > 0) {
+             // Second pass: append the stored members with no compression. -mx=0 unconditionally — the
+             // compression-level env override must not reach these members (see storedPaths docs). The
 diff --git a/out/targets/nsis/NsisTarget.js b/out/targets/nsis/NsisTarget.js
-index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7f22148a0 100644
+index 2eea3d627af1937d09aad77503b4bddf4b65b708..8c8ff5caa4467a202a60ac7f13ccec7530d33a9d 100644
 --- a/out/targets/nsis/NsisTarget.js
 +++ b/out/targets/nsis/NsisTarget.js
-@@ -366,7 +366,7 @@ class NsisTarget extends core_1.Target {
+@@ -92,6 +92,9 @@ class NsisTarget extends core_1.Target {
+             // recompressed asar (see nsisOptions docs).
+             storedPaths: isBuildDifferentialAware && options.differentialPackage === "store-asar" ? ["resources/app.asar"] : null,
+         };
++        if (isBuildDifferentialAware) {
++            archiveOptions.blockPaths = ["resources/server.asar"];
++        }
+         const timer = (0, timer_1.time)(`nsis package, ${builder_util_1.Arch[arch]}`);
+         await (0, archive_1.archive)(format, archiveFile, appOutDir, isBuildDifferentialAware ? (0, differentialUpdateInfoBuilder_1.configureDifferentialAwareArchiveOptions)(archiveOptions) : archiveOptions);
+         timer.end();
+@@ -370,7 +373,7 @@ class NsisTarget extends core_1.Target {
          await this.executeMakensis(defines, commands, sharedHeader + (await this.computeFinalScript(script, false, archs)));
          // http://forums.winamp.com/showthread.php?p=3078545
          // TODO: remove workaround when wine is fully upgraded to 11
@@ -11,8 +61,22 @@ index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7
              try {
                  await nsisUtil_1.UninstallerReader.exec(installerPath, uninstallerPath);
              }
+diff --git a/scheme.json b/scheme.json
+index a637bab2668ef88e7382dd4aa5db62b74fdde898..ebcafac58971bdd7c69b78ceddcd401a75ffaa35 100644
+--- a/scheme.json
++++ b/scheme.json
+@@ -979,7 +979,8 @@
+             "UDRO",
+             "UDRW",
+             "UDZO",
+-            "ULFO"
++            "ULFO",
++            "ULMO"
+           ],
+           "type": "string"
+         },
 diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
-index 7d08e55f5ddf70e51ebd965803d001561bca6d71..d26a9ddd9e3496f60f44d466aab7385872aa65d2 100644
+index 7d08e55f5ddf70e51ebd965803d001561bca6d71..3430c7fced04a0935167fac5f6a9d81f8ab7aa3e 100644
 --- a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
 +++ b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
 @@ -2,6 +2,9 @@

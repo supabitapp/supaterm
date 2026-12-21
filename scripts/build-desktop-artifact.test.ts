@@ -60,6 +60,7 @@ import {
   WSL_RUNTIME_MANIFEST_NAME,
   WSL_RUNTIME_ARCHIVE_NAME,
 } from "./lib/wsl-client.ts";
+import { readWslRuntimeTar, WSL_RUNTIME_ROOT } from "./lib/wsl-runtime.ts";
 import { RUST_HELPERS } from "./lib/rust-helpers.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
@@ -193,6 +194,8 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
       archivePath,
       manifestPath,
       asarPath: generatedAsarPath,
+      version: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+      arch: input.targetArch ?? "x64",
     });
   }
 
@@ -462,9 +465,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       ]);
       assert.deepStrictEqual(win.nsis, {
         differentialPackage: true,
+        preCompressedFileExtensions: [".zst"],
         include: "apps/desktop/resources/installer.nsh",
       });
       assert.deepStrictEqual(mac.dmg, {
+        format: "ULMO",
         title: "Supaterm",
         background: "dmg/dmg-background-latest.png",
         window: { width: 640, height: 432 },
@@ -895,8 +900,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.instanceOf(error, WindowsPackagedPayloadValidationError);
         assert.equal(error.reason, "wsl-runtime-invalid");
         assert.deepStrictEqual(error.missingFiles, [
-          `${wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64")}/node_modules/node-pty/build/Release/pty.node`,
-          `${wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64")}/node_modules/node-pty/prebuilds/linux-x64/pty.node`,
+          `${WSL_RUNTIME_ROOT}/node_modules/node-pty/build/Release/pty.node`,
+          `${WSL_RUNTIME_ROOT}/node_modules/node-pty/prebuilds/linux-x64/pty.node`,
         ]);
       }),
     ),
@@ -1063,10 +1068,13 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(manifest.files, ["index.html"]);
         const stem = wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64");
         const root = yield* fs.makeTempDirectoryScoped();
-        yield* Effect.promise(() =>
-          Tar.extract({ file: path.join(resources, WSL_RUNTIME_ARCHIVE_NAME), cwd: root }),
+        const runtime = path.join(root, "runtime.tar");
+        yield* fs.writeFile(
+          runtime,
+          yield* readWslRuntimeTar(path.join(resources, WSL_RUNTIME_ARCHIVE_NAME), manifest.frames),
         );
-        const client = path.join(root, stem, "client");
+        yield* Effect.promise(() => Tar.extract({ file: runtime, cwd: root }));
+        const client = path.join(root, WSL_RUNTIME_ROOT, "client");
         assert.isFalse(yield* fs.exists(path.join(client, "index.html")));
         const shared = path.join(root, "client.tar");
         yield* wslClientTar(manifest.files, (file) =>

@@ -4,14 +4,24 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
+import { ASAR_BLOCK_BYTES, layoutAsarFileForUpdates } from "./lib/asar-layout.ts";
 import { macOfficeUnpackPatterns } from "./lib/mac-update-assets.ts";
+import { parseUpdateManifest, serializeUpdateManifest } from "./lib/update-manifest.ts";
+import { compressZipEntryInBlocks } from "./lib/zip-blocks.ts";
 import {
   decodeWslRuntimeManifest,
   encodeWslRuntimeManifest,
   WSL_RUNTIME_ARCHIVE_NAME,
   WSL_RUNTIME_MANIFEST_NAME,
 } from "./lib/wsl-client.ts";
-import { packWslRuntime, sharedClientDigest } from "./lib/wsl-runtime.ts";
+import {
+  listTarMembers,
+  packWslRuntime,
+  readWslRuntimeTar,
+  sharedClientDigest,
+  WSL_RUNTIME_ROOT,
+} from "./lib/wsl-runtime.ts";
 import { prepareMacTouchIdSigning } from "./lib/mac-touch-id-signing.ts";
 
 import {
@@ -1016,8 +1026,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   // staging inputs out of app.asar; they are emitted once at resources/.
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
-  "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
-  "!apps/desktop/prod-resources/wsl-runtime.json",
+  `!apps/desktop/prod-resources/${WSL_RUNTIME_ARCHIVE_NAME}`,
+  `!apps/desktop/prod-resources/${WSL_RUNTIME_MANIFEST_NAME}`,
 ] as const;
 // Windows terminal helpers cannot run on macOS and slow signing and notarization.
 const NODE_PTY_WINDOWS_EXCLUSIONS = [
@@ -1363,6 +1373,10 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
       if (!cpu.includes(machine)) {
         yield* fs.remove(machineDir, { recursive: true });
         continue;
+      }
+      // Delay-loaded for the DirectML and WebGPU providers. Our only session asks for "cpu".
+      for (const file of ["DirectML.dll", "dxcompiler.dll", "dxil.dll"]) {
+        yield* fs.remove(path.join(machineDir, file), { force: true });
       }
       // npm flattens the macOS runtime's symlink into a second copy; the binding links only
       // @rpath/libonnxruntime.1.dylib, so drop the copy only while that file is beside it.
@@ -2684,6 +2698,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
 
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
+      // LZMA. Only the first download uses the DMG; updates use the ZIP. Needs macOS 10.15.
+      format: "ULMO",
       title: resolveDesktopProductName(version),
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
@@ -2766,6 +2782,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.npmRebuild = false;
     buildConfig.nsis = {
       differentialPackage: true,
+      // Already compressed. Stored as is, its unchanged frames keep the same bytes in every installer.
+      preCompressedFileExtensions: [NodePath.extname(WSL_RUNTIME_ARCHIVE_NAME)],
       include: "apps/desktop/resources/installer.nsh",
     };
     const winConfig: Record<string, unknown> = {
@@ -2828,6 +2846,8 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
   readonly archivePath: string;
   readonly manifestPath: string;
   readonly asarPath: string;
+  readonly version: string;
+  readonly arch: typeof BuildArch.Type;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -2838,19 +2858,26 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
     return yield* new WslRuntimeArchiveMissingError({ archivePath: input.sourceArchivePath });
   }
   yield* fs.makeDirectory(path.dirname(input.archivePath), { recursive: true });
-  const files = yield* packWslRuntime(input.sourceArchivePath, input.archivePath, input.asarPath);
+  // The top-level folder of a release archive names its version and target, so this also rejects a
+  // Linux archive built for another version or architecture.
+  const { files, frames, sha256 } = yield* packWslRuntime({
+    source: input.sourceArchivePath,
+    sourceRoot: wslRuntimeArchiveStem(input.version, input.arch),
+    destination: input.archivePath,
+    asarPath: input.asarPath,
+  });
   const clientSha256 = yield* sharedClientDigest(input.asarPath, files);
-  const hash = NodeCrypto.createHash("sha256");
-  yield* fs
-    .stream(input.archivePath)
-    .pipe(Stream.runForEach((chunk) => Effect.sync(() => hash.update(chunk))));
-  const digest = hash.digest("hex");
   yield* fs.writeFileString(
     input.manifestPath,
-    yield* encodeWslRuntimeManifest({ sha256: digest, clientSha256, files }),
+    yield* encodeWslRuntimeManifest({
+      sha256,
+      frames: [frames[0]!, ...frames.slice(1)],
+      clientSha256,
+      files,
+    }),
   );
   yield* Effect.log(
-    `[desktop-artifact] Staged WSL runtime archive at ${input.archivePath} (${digest}, ${String(files.length)} shared files).`,
+    `[desktop-artifact] Staged WSL runtime archive at ${input.archivePath} (${sha256}, ${String(files.length)} shared files).`,
   );
 });
 
@@ -2859,12 +2886,6 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
 // the Windows host.
 export const wslRuntimeArchiveStem = (version: string, arch: typeof BuildArch.Type): string =>
   `supaterm-${version}-linux-${arch}`;
-
-export const parseWslRuntimeArchiveMembers = (listing: string): ReadonlyArray<string> =>
-  listing
-    .split(/\r?\n/)
-    .map((member) => member.replace(/^\.\//, "").replace(/\/$/, ""))
-    .filter((member) => member.length > 0);
 
 export const packWindowsServerAsar = Effect.fn("packWindowsServerAsar")(function* (input: {
   readonly sourceDir: string;
@@ -2906,6 +2927,10 @@ export const packWindowsServerAsar = Effect.fn("packWindowsServerAsar")(function
           ignore: resolveWindowsServerAsarIgnoreGlobs(input.arch),
         },
       }),
+    catch: (cause) => new WindowsServerSidecarPackError({ asarPath: input.asarPath, cause }),
+  });
+  yield* Effect.tryPromise({
+    try: () => layoutAsarFileForUpdates(input.asarPath),
     catch: (cause) => new WindowsServerSidecarPackError({ asarPath: input.asarPath, cause }),
   });
   const unpackedDirPath = `${input.asarPath}.unpacked`;
@@ -3306,43 +3331,20 @@ export const validateWindowsPackagedPayload = Effect.fn(
     if (clientHash !== manifest.clientSha256) {
       return yield* invalidWslRuntime(new Error("WSL client SHA-256 mismatch"));
     }
-    const archiveHash = NodeCrypto.createHash("sha256");
-    yield* fs.stream(wslArchivePath).pipe(
-      Stream.runForEach((chunk) => Effect.sync(() => archiveHash.update(chunk))),
+    const tar = yield* readWslRuntimeTar(wslArchivePath, manifest.frames).pipe(
       Effect.mapError(invalidWslRuntime),
     );
-    const actualHash = archiveHash.digest("hex");
+    const actualHash = NodeCrypto.createHash("sha256").update(tar).digest("hex");
     if (actualHash !== expectedHash) {
       return yield* invalidWslRuntime(
         new Error(`WSL runtime SHA-256 mismatch: expected ${expectedHash}, got ${actualHash}`),
       );
     }
-
-    const listing = yield* spawnAndCollectOutput(
-      ChildProcess.make("tar", ["-tzf", WSL_RUNTIME_ARCHIVE_NAME], {
-        cwd: resourcesDir,
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-      }),
-    ).pipe(Effect.mapError(invalidWslRuntime));
-    if (listing.exitCode !== 0) {
-      return yield* invalidWslRuntime(
-        new Error(`tar could not list WSL runtime archive: ${listing.stderr.trim()}`),
-      );
-    }
-    const members = parseWslRuntimeArchiveMembers(listing.stdout);
-    // A release archive unpacks to one directory named after its stem; the
-    // desktop app's WSL install script relies on that layout to find `supaterm`.
-    const stem = wslRuntimeArchiveStem(input.appVersion, input.targetArch);
-    const topLevel = new Set(members.map((member) => member.split("/")[0]));
-    if (topLevel.size !== 1 || !topLevel.has(stem)) {
-      return yield* invalidWslRuntime(
-        new Error(
-          `WSL runtime archive must contain a single top-level directory ${stem}, found ${[...topLevel].join(", ") || "nothing"}`,
-        ),
-      );
-    }
+    const members = yield* Effect.try({
+      try: () => listTarMembers(tar),
+      catch: invalidWslRuntime,
+    });
+    const stem = WSL_RUNTIME_ROOT;
     const requiredMembers = [`${stem}/supaterm`, `${stem}/client`, `${stem}/node_modules`];
     const missingMembers = requiredMembers.filter((member) => !members.includes(member));
     if (!manifest.files.includes("index.html") && !members.includes(`${stem}/client/index.html`)) {
@@ -3440,6 +3442,73 @@ export const validateMacPackagedPayload = Effect.fn("desktopArtifact.validateMac
     );
   },
 );
+
+class MacUpdateArchiveError extends Schema.TaggedError<MacUpdateArchiveError>()(
+  "MacUpdateArchiveError",
+  { archivePath: Schema.String, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `Could not prepare ${this.archivePath} for differential updates.`;
+  }
+}
+
+type BuildBlockMap = (
+  file: string,
+  format: "gzip",
+  output: string,
+) => Promise<{ readonly size: number; readonly sha512: string }>;
+
+/**
+ * electron-builder deflates `app.asar` as one stream, so the first changed byte replaces the rest of
+ * it in every update. Recompress it in the blocks its layout is aligned to, then rebuild the block
+ * map and the feed entry, which describe the old bytes.
+ */
+const prepareMacUpdateArchives = Effect.fn("desktopArtifact.prepareMacUpdateArchives")(function* (
+  repoRoot: string,
+  stageDistDir: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const entries = yield* fs.readDirectory(stageDistDir);
+  for (const name of entries.filter((entry) => entries.includes(`${entry}.blockmap`))) {
+    if (!name.endsWith(".zip")) continue;
+    const archivePath = path.join(stageDistDir, name);
+    const updated = yield* Effect.tryPromise({
+      try: async () => {
+        const archive = compressZipEntryInBlocks(
+          await NodeFSP.readFile(archivePath),
+          (entry) => entry.endsWith(".app/Contents/Resources/app.asar"),
+          ASAR_BLOCK_BYTES,
+        );
+        await NodeFSP.writeFile(archivePath, archive);
+        const fromDesktop = NodeModule.createRequire(
+          path.join(repoRoot, "apps/desktop/package.json"),
+        );
+        const { buildBlockMap } = NodeModule.createRequire(
+          fromDesktop.resolve("electron-builder/package.json"),
+        )("app-builder-lib/out/targets/blockmap/blockmap.js") as {
+          readonly buildBlockMap: BuildBlockMap;
+        };
+        return await buildBlockMap(archivePath, "gzip", `${archivePath}.blockmap`);
+      },
+      catch: (cause) => new MacUpdateArchiveError({ archivePath, cause }),
+    });
+    for (const feed of entries.filter((entry) => entry.endsWith("-mac.yml"))) {
+      const feedPath = path.join(stageDistDir, feed);
+      const manifest = parseUpdateManifest(yield* fs.readFileString(feedPath), feedPath, "macOS");
+      const files = manifest.files.map((file) =>
+        file.url === name ? { ...file, size: updated.size, sha512: updated.sha512 } : file,
+      );
+      yield* fs.writeFileString(
+        feedPath,
+        serializeUpdateManifest({ ...manifest, files }, { platformLabel: "macOS" }),
+      );
+    }
+    yield* Effect.log(
+      `[desktop-artifact] Prepared ${name} for differential updates (${String(updated.size)} bytes).`,
+    );
+  }
+});
 
 export class LinuxPackagedAppMissingError extends Schema.TaggedError<LinuxPackagedAppMissingError>()(
   "LinuxPackagedAppMissingError",
@@ -3953,6 +4022,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       archivePath: path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from),
       manifestPath: path.join(stageAppDir, WSL_RUNTIME_MANIFEST_EXTRA_RESOURCE.from),
       asarPath: windowsServerAsarPath,
+      version: appVersion,
+      arch: options.arch,
     });
   }
 
@@ -4067,6 +4138,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform === "mac" && options.arch === "arm64" && hostPlatform === "darwin") {
     yield* validateMacPackagedPayload({ stageDistDir, verbose: options.verbose });
   }
+  if (options.platform === "mac") yield* prepareMacUpdateArchives(repoRoot, stageDistDir);
 
   const copiedArtifacts = yield* copyDesktopBuildArtifacts(
     stageDistDir,

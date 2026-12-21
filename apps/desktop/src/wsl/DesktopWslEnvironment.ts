@@ -1,3 +1,4 @@
+import * as NodeZlib from "node:zlib";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -356,7 +357,9 @@ export const buildWslRuntimeInstallScript = (
     `runtime_tmp=$(mktemp -d "$runtime_parent/.${safeRuntimeId}.tmp.XXXXXX")`,
     'cleanup_runtime_install() { rm -rf "$runtime_tmp"; }',
     "trap cleanup_runtime_install EXIT",
-    `tar -xzf ${shellQuote(staged.archivePath)} -C "$runtime_tmp" --strip-components=1`,
+    `tar -xf ${shellQuote(staged.archivePath)} -C "$runtime_tmp" --strip-components=1`,
+    // The decompressed tar is as large as the runtime; free it before the client lands beside it.
+    `rm -f ${shellQuote(staged.archivePath)}`,
     `tar -xmf ${shellQuote(staged.clientPath)} -C "$runtime_tmp/client"`,
     'test -f "$runtime_tmp/client/index.html"',
     'if ! runtime_entry_runs "$runtime_tmp"; then',
@@ -864,12 +867,51 @@ const toPrepareWslRuntimeResult = (outcome: WslRuntimeInstallOutcome): PrepareWs
     : { ok: true, linuxAppRoot };
 };
 
+class WslRuntimeFrameError extends Schema.TaggedError<WslRuntimeFrameError>()(
+  "WslRuntimeFrameError",
+  { frame: Schema.Int, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `Could not decompress part ${this.frame + 1} of the bundled WSL runtime.`;
+  }
+}
+
+/** Decompresses on Windows because a distro may lack zstd. */
+const runtimeTar = (fs: FileSystem.FileSystem, archive: WslRuntimeArchive) => {
+  let next = 0;
+  const frames = archive.frames.map((bytesToRead, frame) => {
+    const offset = next;
+    next += bytesToRead;
+    return { frame, offset, bytesToRead };
+  });
+  return Stream.fromIterable(frames).pipe(
+    Stream.mapEffect(({ frame, offset, bytesToRead }) =>
+      fs.stream(archive.windowsPath, { offset, bytesToRead }).pipe(
+        Stream.runCollect,
+        Effect.flatMap((chunks) =>
+          Effect.callback<Uint8Array, WslRuntimeFrameError>((resume) => {
+            NodeZlib.zstdDecompress(Buffer.concat(chunks), (cause, bytes) =>
+              resume(
+                cause
+                  ? Effect.fail(new WslRuntimeFrameError({ frame, cause }))
+                  : Effect.succeed(bytes),
+              ),
+            );
+          }),
+        ),
+      ),
+    ),
+  );
+};
+
 const copyRuntimeFile = Effect.fn("desktop.wsl.copyRuntimeFile")(function* (
   distro: string | null,
   destination: string,
-  bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
+  bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError | WslRuntimeFrameError>,
 ) {
-  const readError = yield* Ref.make(Option.none<PlatformError.PlatformError>());
+  const readError = yield* Ref.make(
+    Option.none<PlatformError.PlatformError | WslRuntimeFrameError>(),
+  );
   // dd reads fd 0 itself; reopening /dev/stdin fails when WSL relays stdin as a socket.
   const copy = yield* runWslProcess(
     [...buildDistroArgs(distro), "--exec", "dd", `of=${destination}`, "bs=65536"],
@@ -893,7 +935,6 @@ export const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")
   distro: string | null,
   archive: WslRuntimeArchive,
   supatermHome: string | null,
-  windowsToWslPath: DesktopWslEnvironment["Service"]["windowsToWslPath"],
   environment: Pick<DesktopEnvironment.DesktopEnvironment["Service"], "path" | "clientAssetsDir">,
 ): Effect.fn.Return<
   PrepareWslRuntimeResult,
@@ -913,11 +954,8 @@ export const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")
   }
   const fs = yield* FileSystem.FileSystem;
   return yield* Effect.gen(function* () {
-    const mounted = yield* windowsToWslPath(distro, archive.windowsPath);
-    const archivePath = Option.getOrElse(mounted, () => `${stage}/runtime.tar.gz`);
-    if (Option.isNone(mounted)) {
-      yield* copyRuntimeFile(distro, archivePath, fs.stream(archive.windowsPath));
-    }
+    const archivePath = `${stage}/runtime.tar`;
+    yield* copyRuntimeFile(distro, archivePath, runtimeTar(fs, archive));
     const clientPath = `${stage}/client.tar`;
     const client = wslClientTar(archive.files, (file) =>
       fs.readFile(environment.path.join(environment.clientAssetsDir, file)),
@@ -1455,13 +1493,9 @@ export const layer = Layer.effect(
       prepareRuntime: Effect.fn("desktop.wsl.prepareRuntime")(
         function (distro, archive, supatermHome) {
           return provideSpawner(
-            prepareWslRuntimeImpl(
-              distro,
-              archive,
-              supatermHome,
-              windowsToWslPath,
-              environment,
-            ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem)),
+            prepareWslRuntimeImpl(distro, archive, supatermHome, environment).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+            ),
           );
         },
       ),
