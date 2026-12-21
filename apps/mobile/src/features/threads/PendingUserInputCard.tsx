@@ -495,7 +495,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           bounces={false}
           className="min-h-0"
           contentContainerClassName="gap-2 pb-1"
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
           nestedScrollEnabled
           showsVerticalScrollIndicator
           style={{ flexShrink: 1 }}
@@ -653,7 +653,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           <Animated.ScrollView
             style={answerStyle}
             className="grow-0 shrink-0"
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
             bounces={false}
             nestedScrollEnabled
           >
