@@ -88,14 +88,14 @@ export function PinnedMessagesBar({
       <div className="chat-content-lane flex items-center rounded-xl bg-muted/60 p-1">
         <button
           type="button"
-          className="flex min-h-8 min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-2.5 rounded-lg px-2 text-start text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring active:bg-accent pointer-coarse:min-h-11"
+          className="flex min-h-8 min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring active:bg-accent pointer-coarse:min-h-11"
           aria-label={gt`Jump to pinned message: ${{ preview }}`}
           onClick={() => {
             onJump(current);
             setNextId(newestFirst[index + 1]?.itemId ?? null);
           }}
         >
-          <PinIcon aria-hidden weight="fill" className="size-4 shrink-0 text-muted-foreground" />
+          <PinIcon aria-hidden weight="fill" className="size-3.5 shrink-0 text-muted-foreground" />
           <span dir="auto" className="truncate">
             {preview}
           </span>
