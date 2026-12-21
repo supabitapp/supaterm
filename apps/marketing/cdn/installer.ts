@@ -19,3 +19,29 @@ export function parseInstaller(path: string, sha256: string | null) {
     origin: `${RELEASES_URL}/download${path}`,
   };
 }
+
+export interface ReleaseInfo {
+  version: string;
+  releaseDate: string;
+}
+
+const platformFeeds = {
+  "arm64.dmg": "-mac",
+  "x64.dmg": "-mac",
+  "x64.exe": "",
+  "arm64.exe": "",
+  "amd64.deb": "-linux",
+  "x86_64.AppImage": "-linux",
+  "arm64.deb": "-linux-arm64",
+  "arm64.AppImage": "-linux-arm64",
+};
+
+export type InstallerAsset = keyof typeof platformFeeds;
+
+export function websiteFeed(path: string) {
+  const [, channel, asset] = /^\/(latest|nightly)\/([^/]+)$/.exec(path) ?? [];
+  if (!asset) return;
+  if (asset === "release.json") return { file: `${channel}.yml`, asset };
+  if (!Object.hasOwn(platformFeeds, asset)) return;
+  return { file: `${channel}${platformFeeds[asset as InstallerAsset]}.yml`, asset };
+}
