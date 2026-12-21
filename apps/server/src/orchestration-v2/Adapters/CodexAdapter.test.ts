@@ -7719,15 +7719,60 @@ describe("CodexAdapter file-change approval paths", () => {
 
 describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker cleanup", () => {
   const decodeWorkers = Schema.decodeUnknownEffect(Schema.Tuple([Schema.Int, Schema.Int]));
+  const openRunner = (script: string) =>
+    Effect.gen(function* () {
+      const cli = NodeChildProcess.spawn(process.execPath, ["-e", script], {
+        stdio: ["ignore", "ignore", "inherit", "ipc"],
+      });
+      const ended = new Promise<void>((resolve) => cli.once("exit", () => resolve()));
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(async () => {
+          if (cli.connected) cli.disconnect();
+          await ended;
+        }),
+      );
+      const nextMessage = () =>
+        Promise.race([new Promise<unknown>((resolve) => cli.once("message", resolve)), ended]);
+      const pids = yield* decodeWorkers(yield* Effect.promise(nextMessage));
+      const watch = yield* MacAgentWorkers.make;
+      assert(cli.pid !== undefined);
+      const workers = watch(cli.pid, "codex");
+      assert(workers);
+      return { cli, workers, pids, nextMessage };
+    });
+  it.live(
+    "stops untagged workers under a bundled Python interpreter without signalling the interpreter",
+    () =>
+      Effect.gen(function* () {
+        const {
+          workers,
+          pids: [interpreter, runner],
+        } = yield* openRunner(`
+        const {spawn}=require("node:child_process");
+        const script = "import subprocess,sys; subprocess.run([sys.argv[1], '-e', sys.argv[2]]); input()";
+        const wrapper = "const job = require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], {env:{}}); console.log(job.pid); process.stdin.on('end',()=>job.stdin.end()).resume()";
+        const python = spawn("/usr/bin/python3", ["-c", script, process.execPath, wrapper], {
+          detached: true, stdio:["pipe","pipe","inherit"], env:{CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"integration"}
+        });
+        python.stdout.once("data", chunk => process.send([python.pid,Number(chunk)]));
+        process.on("disconnect",()=>python.stdin.end("done\\n"));
+      `);
+        assert.isTrue(process.kill(runner, 0));
+        yield* workers.capture("test", new Set(["integration"]));
+        assert.throws(() => process.kill(runner, 0), /ESRCH/);
+        assert.isTrue(process.kill(interpreter, 0));
+      }).pipe(Effect.scoped),
+  );
   it.live.each(["stop", "unload", "already unloaded", "archive"] as const)(
     "reaps a separate-group worker on %s and preserves a sibling with the same tool id",
     (action) =>
       Effect.gen(function* () {
-        const cli = NodeChildProcess.spawn(
-          process.execPath,
-          [
-            "-e",
-            `
+        const {
+          cli,
+          workers,
+          pids: [target, sibling],
+          nextMessage,
+        } = yield* openRunner(`
               const {spawn} = require("node:child_process");
               const workers = [];
               function start(thread) {
@@ -7740,27 +7785,11 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
               process.on("disconnect", () => workers.forEach(worker => worker.kill("SIGKILL")));
               process.on("message", thread => process.send(start(thread)));
               process.send([start("fake-codex-thread-1"), start("sibling")]);
-            `,
-          ],
-          { stdio: ["ignore", "ignore", "ignore", "ipc"] },
-        );
-        const ended = new Promise<void>((resolve) => cli.once("exit", () => resolve()));
-        yield* Effect.addFinalizer(() =>
-          Effect.promise(async () => {
-            if (cli.connected) cli.disconnect();
-            await ended;
-          }),
-        );
-        const nextMessage = () =>
-          Promise.race([new Promise<unknown>((resolve) => cli.once("message", resolve)), ended]);
-        const [target, sibling] = yield* decodeWorkers(yield* Effect.promise(nextMessage));
+            `);
         let replacement: number | undefined;
 
-        const watch = yield* MacAgentWorkers.make;
-        const workers = watch(cli.pid!, "codex");
-        assert.isDefined(workers);
         const { thread, harness } = yield* openCodexHarness({
-          workers: workers!,
+          workers,
           client: {
             onTurnStart: ({ threadId, turnId, controller }) =>
               Effect.gen(function* () {
@@ -7822,7 +7851,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
           assert.isTrue(process.kill(replacement!, 0));
         }
         assert.isTrue(process.kill(cli.pid!, 0));
-        yield* workers!.close;
+        yield* workers.close;
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 });

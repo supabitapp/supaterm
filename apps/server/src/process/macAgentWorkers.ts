@@ -217,7 +217,17 @@ function watch(
         const row = native.identity(child);
         if (!row || row.parent !== parent.pid || row.birth < parent.birth) continue;
         const executable = native.executable(child);
-        if (!executable || appBundle.test(executable)) continue;
+        if (!executable) continue;
+        if (appBundle.test(executable)) {
+          if (
+            provider === "codex" &&
+            parent === root &&
+            native.session(child) === child &&
+            native.state(root) === "live"
+          )
+            pending.push(row);
+          continue;
+        }
         const owner = provider === "codex" ? native.command(child) : undefined;
         if (native.state(parent) !== "live" || native.state(row) !== "live") continue;
         const worker: Worker = {
@@ -293,10 +303,13 @@ function recoveryFor(native: Native) {
   };
 }
 
-export const recover = Effect.fn("MacAgentWorkers.recover")(function* (file: string) {
+export const recover = Effect.fn("MacAgentWorkers.recover")(function* (
+  file: string,
+  published?: string,
+) {
   const native = yield* nativeBinding;
   const recovery = native && recoveryFor(native);
-  if (recovery) yield* MacWorkerRecovery.recover(recovery, file);
+  if (recovery) yield* MacWorkerRecovery.recover(recovery, file, published);
 });
 
 export const makeWithRecovery = Effect.fn("MacAgentWorkers.make")(function* (stateDir?: string) {

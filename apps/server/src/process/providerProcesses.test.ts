@@ -181,7 +181,7 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
 
 describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("macOS worker recovery", () => {
   it.live(
-    "requires a dead owner, the same boot, a matching worker birth time and the launch marker",
+    "requires a dead owner, matching boot and birth, and the owner snapshot or live marker",
     () =>
       Effect.gen(function* () {
         const { stateDir } = yield* ServerConfig.ServerConfig;
@@ -211,28 +211,36 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("macOS worker r
         const reboot = record("earlier", 206, [eligible]);
         const pending = record("current", 206, [eligible, reused, unmarked, unknown]);
         const signalled: number[] = [];
-        yield* MacWorkerRecovery.make(
-          {
-            boot: "current",
-            owner,
-            state: ({ pid, birth }) =>
-              pid === unknown.pid
-                ? "unknown"
-                : pid === 206 || (pid === reused.pid && birth === reused.birth)
-                  ? "gone"
-                  : "live",
-            marked: (pid, value) => pid !== unmarked.pid && value === marker,
-            drain: (workers) =>
-              Effect.sync(() => {
-                signalled.push(...workers.map((worker) => worker.pid));
-              }),
-          },
-          stateDir,
-        );
+        const recovery: Parameters<typeof MacWorkerRecovery.recover>[0] = {
+          boot: "current",
+          owner,
+          state: ({ pid, birth }) =>
+            pid === unknown.pid
+              ? "unknown"
+              : pid === 206 || (pid === reused.pid && birth === reused.birth)
+                ? "gone"
+                : "live",
+          marked: (pid, value) => pid !== unmarked.pid && value === marker,
+          drain: (workers) =>
+            Effect.sync(() => {
+              signalled.push(...workers.map((worker) => worker.pid));
+            }),
+        };
+        yield* MacWorkerRecovery.make(recovery, stateDir);
         assert.deepEqual(signalled, [eligible.pid]);
         assert.isTrue(NodeFS.existsSync(live));
         assert.isTrue(NodeFS.existsSync(pending));
         assert.isTrue(NodeFS.existsSync(reboot));
+        const published = NodeCrypto.createHash("sha256")
+          .update(NodeFS.readFileSync(pending))
+          .digest("hex");
+        signalled.length = 0;
+        yield* MacWorkerRecovery.recover(recovery, pending, published);
+        assert.deepEqual(signalled, [eligible.pid, unmarked.pid]);
+        NodeFS.appendFileSync(pending, "\n");
+        signalled.length = 0;
+        yield* MacWorkerRecovery.recover(recovery, pending, published);
+        assert.deepEqual(signalled, [eligible.pid]);
       }).pipe(
         Effect.provide(
           ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-mac-recovery-" }).pipe(

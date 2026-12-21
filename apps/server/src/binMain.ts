@@ -60,7 +60,7 @@ export async function runCliCommand() {
       import("effect/Effect"),
       import("./process/macAgentWorkers.ts"),
     ]);
-    await Effect.runPromise(recover(process.argv[3]!));
+    await Effect.runPromise(recover(process.argv[3]!, process.argv[4]));
   } else if (command === "__cursor-sdk-worker") {
     const [NodeServices, { runCursorSdkWorker }] = await Promise.all([
       import("@effect/platform-node/NodeServices"),

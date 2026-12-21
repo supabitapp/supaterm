@@ -37,7 +37,9 @@ interface Recovery {
   readonly drain: (workers: readonly Identity[]) => Effect.Effect<void>;
 }
 
-function read(file: string) {
+const fingerprint = (data: string) => NodeCrypto.createHash("sha256").update(data).digest("hex");
+
+function read(file: string, published?: string) {
   try {
     const stat = NodeFS.lstatSync(file);
     if (
@@ -47,7 +49,11 @@ function read(file: string) {
       stat.size > 4 * 1024 * 1024
     )
       return;
-    return decode(NodeFS.readFileSync(file, "utf8"));
+    const data = NodeFS.readFileSync(file, "utf8");
+    return {
+      record: decode(data),
+      fromOwner: published !== undefined && fingerprint(data) === published,
+    };
   } catch {
     return;
   }
@@ -62,21 +68,23 @@ const remove = (file: string) => {
 export const recover = Effect.fn("MacWorkerRecovery.reconcile")(function* (
   recovery: Recovery,
   file: string,
+  published?: string,
 ) {
   if (
     NodePath.basename(NodePath.dirname(file)) !== "mac-agent-workers" ||
     !/^[0-9a-f-]{36}\.json$/.test(NodePath.basename(file))
   )
     return;
-  const record = read(file);
-  if (!record || !recovery.boot) return;
+  const snapshot = read(file, published);
+  if (!snapshot || !recovery.boot) return;
+  const { record, fromOwner } = snapshot;
   if (record.boot !== recovery.boot) return;
   if (recovery.state(record.owner) !== "gone") return;
   const eligible: Identity[] = [];
   for (const { marker, workers } of record.launches) {
     for (const worker of workers) {
       if (worker.pid === process.pid || worker.birth < record.owner.birth) continue;
-      if (recovery.state(worker) === "live" && recovery.marked(worker.pid, marker))
+      if (recovery.state(worker) === "live" && (fromOwner || recovery.marked(worker.pid, marker)))
         eligible.push(worker);
     }
   }
@@ -115,15 +123,18 @@ export const make = Effect.fn("MacWorkerRecovery.make")(function* (
   const environment = yield* HostProcess.Environment;
   const records = new Map<string, readonly Identity[]>();
   let watcher: NodeChildProcess.ChildProcess | undefined;
-  const arm = () => {
-    if (watcher) return;
+  const arm = (digest: string) => {
+    if (watcher) {
+      watcher.stdin?.write(digest + "\n");
+      return;
+    }
     const child = NodeChildProcess.spawn(
       "/bin/sh",
       [
         "-c",
-        'read -r _ || { [ ! -f "$1" ] || { shift; exec "$@"; }; }',
+        'last=$1; shift; while read -r line; do [ "$line" = done ] && exit 0; last=$line; done; exec "$@" "$last"',
         "supaterm-worker-recovery",
-        file,
+        digest,
         executable,
         ...entry,
         "__recover-agent-workers",
@@ -168,17 +179,17 @@ export const make = Effect.fn("MacWorkerRecovery.make")(function* (
       return;
     }
     try {
-      arm();
       const data = JSON.stringify({
         version: 1,
         boot: recovery.boot,
         owner: recovery.owner,
         launches: Array.from(records, ([marker, workers]) => ({ marker, workers })),
       } satisfies typeof OwnershipRecord.Type);
-      if (previous === data) return;
+      if (previous === data && watcher) return;
       const temporary = file + ".pending";
       NodeFS.writeFileSync(temporary, data, { mode: 0o600, flag: "wx" });
       NodeFS.renameSync(temporary, file);
+      arm(fingerprint(data));
       previous = data;
     } catch {
       remove(file + ".pending");
