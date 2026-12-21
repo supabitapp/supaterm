@@ -7,6 +7,7 @@
 @property(nonatomic, strong) CALayer *pulse;
 @property(nonatomic, strong) NSArray *frames;
 @property(nonatomic) CFTimeInterval duration;
+@property(nonatomic) NSUInteger fadeGeneration;
 @property(nonatomic) int working;
 @property(nonatomic) int waiting;
 @property(nonatomic) BOOL hasApproval;
@@ -61,6 +62,22 @@ static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
 
 - (NSView *)hitTest:(NSPoint)point {
     return nil;
+}
+
+- (void)fadeOut {
+    if (!self.superview || self.alphaValue == 0) return;
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        [self removeFromSuperview];
+        return;
+    }
+    NSUInteger generation = ++self.fadeGeneration;
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = 0.15;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        self.animator.alphaValue = 0;
+    } completionHandler:^{
+        if (self.fadeGeneration == generation && self.alphaValue == 0) [self removeFromSuperview];
+    }];
 }
 
 - (void)syncPulse {
@@ -230,9 +247,10 @@ static BOOL updatePanel(BOOL active) {
     if (!active || !window.isVisible || window.isMiniaturized ||
         windowTransform(connection, (CGWindowID)window.windowNumber, &transform) != kCGErrorSuccess ||
         transform.a <= minimumScale || transform.d <= minimumScale) {
-        if (panel.superview) [panel removeFromSuperview];
+        [panel fadeOut];
         return NO;
     }
+    if (panel.alphaValue != 1) panel.alphaValue = 1;
     if (!panel.superview) {
         panel.frame = window.contentView.bounds;
         panel.needsDisplay = YES;
