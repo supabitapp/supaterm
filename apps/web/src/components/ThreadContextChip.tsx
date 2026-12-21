@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "@supaterm/icons";
 
 import { useOpenSideThread } from "~/lib/sideThreadNavigation";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { sideThreadKindOf, sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
 import {
@@ -49,6 +50,7 @@ export function ThreadContextChip(props: {
   const sideThreadKind = useAtomValue(shellAtom, sideThreadKindOf);
   const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
+  const panelAvailable = useOwnerWindow() === window;
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
     shellTitle === null && props.projectId === undefined && canLookUp
@@ -82,14 +84,17 @@ export function ThreadContextChip(props: {
               sideThreadKind ? (
                 <button
                   type="button"
-                  {...trigger((intent) => {
-                    const ref = scopeThreadRef(environmentId, threadId);
-                    openSideThread({
-                      threadRef: ref,
-                      intent,
-                      pair: sideThreadPairOf(ref, readThreadShell(ref)),
-                    });
-                  })}
+                  {...trigger(
+                    (intent) => {
+                      const ref = scopeThreadRef(environmentId, threadId);
+                      openSideThread({
+                        threadRef: ref,
+                        intent,
+                        pair: sideThreadPairOf(ref, readThreadShell(ref)),
+                      });
+                    },
+                    { panel: panelAvailable },
+                  )}
                 />
               ) : (
                 <Link
