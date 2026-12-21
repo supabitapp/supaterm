@@ -7,6 +7,7 @@ One benchmark per surface, a CI gate on wire size, and a startup profiler:
 | Server process         | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                                   |
 | Web client             | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                                         |
 | Mobile client          | `vp run mobile:metrics`           | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                                   |
+| Connect and reconnect  | `vp run report:connect`           | [`scripts/metrics/connect`](../../scripts/metrics/connect)                                 |
 | Wire transfer (RX+TX)  | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                                       |
 | Thread payload budgets | CI (`thread-transfer-report.yml`) | [`apps/server/benchmarks`](../../apps/server/benchmarks) `TransferBudget*`                 |
 | Web startup chunks     | CI (`ci.yml` Build job)           | [`apps/web/scripts/verify-eager-chunks.ts`](../../apps/web/scripts/verify-eager-chunks.ts) |
@@ -82,6 +83,21 @@ Anthropic API and the real `claude` CLI:
   and full runs. `--help` says which scenario to trust for what.
 - Run it on macOS and Windows too, and on Linux with `--no-agent-scope`: Linux systemd agent
   scopes hide per-process polling paths that other platforms run.
+
+## Connect metrics
+
+`report:connect` times how long a client takes to show current data: until the sidebar and the open
+thread both hold a change made while the client was cut off. The checkout's real client runtime
+talks to its real server through [`link.ts`](../../scripts/metrics/connect/link.ts), a proxy process
+that adds latency, bandwidth, loss and handshake round trips. `--timeline` prints each request.
+
+- Node sends no CORS preflights, but every desktop and browser client is a different origin from a
+  remote host, so the harness sends the ones Chromium does. A header added to a cross-origin request
+  can cost a round trip that no unit test shows.
+- `wake`, `path` and `switch` silence the socket without closing it, which is what makes them slow.
+  Check `healthy` with them: it wakes a live socket, and a `GET /ws` there is a needless reconnect.
+- The relay and SSH routes model a tunnel's free handshakes, not its transport, so they say nothing
+  about how iroh or `ssh` recovers.
 
 ## Client switch metrics
 

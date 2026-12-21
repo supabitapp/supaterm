@@ -16,14 +16,19 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
-  one exception: a socket that died during suspension can give no close event. After a mobile
-  resume from a long stay in the background, a direct route races a replacement connection
-  against the probe. A relay route races one only after the quick probe deadline, because relay
+  one exception: a socket that died during suspension or a network change can give no close event.
+  After a system wake, a network change, or a mobile resume from a long stay in the background, a
+  direct route races a replacement connection against the probe. A live socket answers in one round
+  trip and a replacement needs several, so a healthy session keeps its socket and the race costs it
+  a request or two. A relay route races one only after the quick probe deadline of a long resume, because relay
   sockets close when iOS suspends the native tunnel, and an SSH route never does, because its
   tunnel costs too much to open on speculation. A successful probe keeps the existing
   subscriptions because the socket has delivered all earlier updates. Desktop takes system wake
   from Electron's power monitor because the window can stay visible across sleep. Ordinary
   visibility changes still give a busy host time to answer.
+- A reconnect dials the route that last worked first, and checks better-ranked routes once it is
+  connected. Waiting on them first would cost every reconnect away from home the time its LAN takes
+  to not answer.
 - On an [Encrypted Relay](./06_encrypted-relay.md) route, probes after an unanswered request, a mobile
   resume or a network path change wait for the WebSocket itself. The
   tunnel carries HTTP and WebSocket replies on separate streams, so it can answer HTTP while
@@ -104,5 +109,7 @@ A workspace may stop waiting for a sleeping machine only when another eligible m
   Invalidate it only after a newer page is saved and only if the same reader still owns that
   idle snapshot. The store checks the sequence at write time because another tab can save in
   between.
+- The shell and a cached thread subscribe while the socket's first config is still on its way, and
+  hold what arrives until that config proves the environment. Waiting for it first adds a round trip.
 - Durable subscriptions follow replacement sessions automatically. Reconnection never auto-replays
   mutations: retry and idempotency belong to each operation.
