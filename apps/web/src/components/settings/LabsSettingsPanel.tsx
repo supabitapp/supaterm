@@ -176,18 +176,20 @@ function McpGatewayRow() {
             </T>
           </span>
           {settings.mcpGatewayEnabled && (
-            <span>
-              <T>Sign in through Tools, then restart any open agent sessions.</T>
-            </span>
+            <>
+              <span>
+                <T>Sign in through Tools, then restart any open agent sessions.</T>
+              </span>
+              <Link
+                to="/settings/tools"
+                search={environment ? { machine: environment.environmentId } : {}}
+                className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <T>Manage MCP servers</T>
+                <ArrowRightIcon aria-hidden className="size-3.5" />
+              </Link>
+            </>
           )}
-          <Link
-            to="/settings/tools"
-            search={environment ? { machine: environment.environmentId } : {}}
-            className="inline-flex w-fit items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <T>Manage MCP servers</T>
-            <ArrowRightIcon aria-hidden className="size-3.5" />
-          </Link>
         </span>
       }
       control={

@@ -4,6 +4,7 @@ import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import { hasMcpGateway } from "~/state/presentation";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
@@ -20,14 +21,6 @@ export function useHasSecretProvidersEnvironment() {
   const { environments } = useEnvironments();
   return environments.some(
     (environment) => environment.serverConfig?.secretProviderSettings === true,
-  );
-}
-
-/** Keep Tools reachable after removal so the user can turn an agent's server back on. */
-export function useHasAgentMcpServerUpdates() {
-  const { environments } = useEnvironments();
-  return environments.some(
-    ({ serverConfig }) => serverConfig?.environment.capabilities.agentMcpServerUpdates === true,
   );
 }
 
@@ -52,7 +45,6 @@ export function useAvailableSettingsSearchItems() {
     ) === true;
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
-  const hasAgentMcpServerUpdates = useHasAgentMcpServerUpdates();
   const hasThreadAutoMarkDone =
     getThreadAutoMarkDoneSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -80,6 +72,9 @@ export function useAvailableSettingsSearchItems() {
     ),
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
-    hasAgentMcpServerUpdates,
+    hasAgentMcpServerUpdates: environments.some(
+      ({ serverConfig }) => serverConfig?.environment.capabilities.agentMcpServerUpdates === true,
+    ),
+    hasMcpGateway: environments.some(hasMcpGateway),
   });
 }
