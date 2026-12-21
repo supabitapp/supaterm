@@ -292,7 +292,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
   const documents = yield* DocumentText.DocumentText;
-  const { signInvite, signSession, verifySession, verifyInvite, keyFor } =
+  const { signInvite, signSession, sessionIdentity, verifyInvite, keyFor } =
     yield* makeGuestCredentials;
   const settings = serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
   const allowed = (value: ServerSettingsType) =>
@@ -305,9 +305,8 @@ const make = Effect.gen(function* () {
     host,
   }: ThreadGuestShare) {
     const current = yield* settings;
-    if (!current) return false;
-    if (relayUrl) return allowed(current).includes(relayUrl);
-    return current.guestSharingEnabled && policyAllows() && (yield* guestAddress.serves(host));
+    if (!current?.guestSharingEnabled || !policyAllows()) return false;
+    return relayUrl ? allowed(current).includes(relayUrl) : yield* guestAddress.serves(host);
   });
 
   const dispatchGuestCommand = (
@@ -355,7 +354,7 @@ const make = Effect.gen(function* () {
   });
 
   const authorize = Effect.fn("GuestShareService.authorize")(function* (session: GuestSession) {
-    const identity = yield* verifySession(session);
+    const identity = yield* sessionIdentity(session);
     if (!identity) return yield* invalid;
     const access = yield* activeShare(identity);
     if (access.share.guestName === null || identity.endpointId !== access.share.guestEndpointId)

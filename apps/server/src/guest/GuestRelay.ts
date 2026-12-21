@@ -77,7 +77,8 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
         catch: () => unavailable,
       }).pipe(Effect.timeout("15 seconds"));
       if (endpoint === null) {
-        return yield* Deferred.fail(ready, new GuestShareCreateError({ reason: "relay_limit" }));
+        yield* Deferred.fail(ready, new GuestShareCreateError({ reason: "relay_limit" }));
+        return;
       }
       yield* Deferred.succeed(ready, endpoint);
       yield* Effect.promise(() => process.exited);

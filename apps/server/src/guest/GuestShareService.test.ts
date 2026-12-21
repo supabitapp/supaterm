@@ -243,10 +243,12 @@ it.effect("a relay invite binds to the first browser, including a retry after a 
     assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("b"))));
     yield* guestShares.check(browser("a"));
     const settings = yield* ServerSettings.ServerSettingsService;
-    yield* settings.updateSettings({ publicRelayEnabled: false });
-    assert.equal((yield* Effect.flip(guestShares.check(browser("a")))).reason, "inactive");
-    yield* settings.updateSettings({ publicRelayEnabled: true });
-    yield* guestShares.check(browser("a"));
+    for (const key of ["publicRelayEnabled", "guestSharingEnabled"] as const) {
+      yield* settings.updateSettings({ [key]: false });
+      assert.equal((yield* Effect.flip(guestShares.check(browser("a")))).reason, "inactive");
+      yield* settings.updateSettings({ [key]: true });
+      yield* guestShares.check(browser("a"));
+    }
     yield* TestClock.adjust(GUEST_SHARE_TTL_MS);
     assert.deepEqual(yield* orchestrator.relayGuestThreads, []);
     assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("a"))));

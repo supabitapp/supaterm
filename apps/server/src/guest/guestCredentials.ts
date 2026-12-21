@@ -67,7 +67,7 @@ export const makeGuestCredentials = Effect.gen(function* () {
     return threadId === null ? null : { threadId, shareId };
   });
   // Untraced: runs on every guest request, like the Effect.map it replaced.
-  const verifySession = Effect.fnUntraced(function* (
+  const sessionIdentity = Effect.fnUntraced(function* (
     session: GuestSession,
   ): Effect.fn.Return<GuestIdentity | null> {
     if (typeof session !== "string") return session;
@@ -84,5 +84,5 @@ export const makeGuestCredentials = Effect.gen(function* () {
       Effect.orDie,
       Effect.map((value) => Buffer.from(value, "base64url").toString("hex")),
     );
-  return { signInvite, signSession, verifySession, verifyInvite, keyFor };
+  return { signInvite, signSession, sessionIdentity, verifyInvite, keyFor };
 });
