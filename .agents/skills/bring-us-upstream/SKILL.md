@@ -1,6 +1,6 @@
 ---
 name: bring-us-upstream
-description: Port upstream t3code changes into Supaterm in consecutive sweeps tracked by sync.json, defaulting to upstream's implementation and asking only about real divergences.
+description: Review upstream t3code changes and get explicit maintainer approval before porting them into Supaterm.
 ---
 
 # Bring upstream changes
@@ -31,25 +31,27 @@ Fill every ledger row with `Bring`, `Adapt` or `Skip` and a note. Read each diff
 - Note commits that gate features behind Labs or flags, or remove such a gate.
 - Never link, comment on, or open issues or PRs against upstream without the maintainer's explicit approval.
 
-## 3. Propose
+## 3. Propose and wait for approval
 
 Send one self-contained message the maintainer can act on from a phone. Do not link local files.
 
-- Range, commit count, and a few lines of what users get.
+- Pinned commit range, commit count, what you propose to port or adapt, and what users get.
 - Skips grouped by reason.
 - At most five decisions, numbered. Each says in plain words what the user would see, the options, and your recommendation. Explain any project name the maintainer may not know.
 - When screenshots would clarify a decision or headline change, attach upstream's result next to Supaterm's current UI so the maintainer can compare at a glance.
 
-Ask only about these:
+Only these choices need a numbered decision.
 
 - A new divergence from upstream.
 - Removing or changing a Supaterm-only feature.
 - A persisted or wire shape that older clients or servers cannot read.
 - A security posture change.
 
-Everything else proceeds on your recommendation. If you have no decisions, say so and start. If a decision goes unanswered, apply upstream and list it in the report. The exception is a security regression or an irreversible compatibility break: those wait.
+End by asking the maintainer to approve or revise the proposed scope and recommendations. Stop before making any edits. Wait for the maintainer's explicit approval in reply to this proposal, even when there are no open decisions.
 
-## 4. Port
+## 4. Port the approved scope
+
+Port only what the maintainer approved in the pinned range. Treat partial approval as a selective port. Leave unresolved items pending and never advance `sync.json` past them. If the scope expands or a new decision arises, propose it and wait for approval before proceeding with the affected work.
 
 - Bring the sweep in as one import commit. Its message ends with the block from `upstream.py attribution --ledger <ledger>`.
 - Put Supaterm repairs and adaptations in separate commits on top.
