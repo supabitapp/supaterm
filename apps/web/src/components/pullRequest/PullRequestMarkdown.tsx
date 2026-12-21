@@ -174,6 +174,7 @@ function PullRequestBodySegmentView({
             ? { extraRemarkPlugins: plugins }
             : {})}
         lineBreaks={lineBreaks}
+        texDelimiters={false}
         sourceControlMedia
         sourceControlMediaRepository={repository}
         onTaskListChange={

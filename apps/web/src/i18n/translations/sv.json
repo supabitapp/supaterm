@@ -8383,6 +8383,17 @@
   "3d0ca8ac1b8bfb69": "Det gick inte att ångra klarmarkeringen",
   "54604e3f4e62f601": ["Lossa gruppen ”", ["name"], "”?"],
   "a7c968e6e1d16e87": "Det här flyttar gruppens trådar från dina fästa trådar.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Lossa ", ["count"], " tråd?"],
+        "other": ["Lossa ", ["count"], " trådar?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Det här flyttar dessa trådar från dina fästa trådar.",
   "d1b05dce314d9c1e": "Lossa tråden ”den här tråden”?",
   "d76787f796274a3c": ["Lossa tråden ”", ["title"], "”?"],
   "6695b76e97426e7a": "Det här flyttar tråden från dina fästa trådar.",
@@ -10315,6 +10326,7 @@
   "3ec2ebf930703fe7": "Användning",
   "0424f7ef1bbd30f8": "Gränser",
   "15166c1be00d83be": "Inte tillgänglig",
+  "9934be8a15d616f3": [["amount"], " (delvis)"],
   "1d28859f957f9a4b": "Använt",
   "b542cf2e60ab1a0a": "Kvar",
   "95937b8d260b6a03": [["timeLeft"], " % av fönstret kvar"],
@@ -12467,6 +12479,7 @@
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
   "d1e2a4e443e39c86": "Välj ett ärende först",
   "8077d6efcae6cf94": "Läser in ärenden",
+  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -13302,6 +13315,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ filer"],
   "f192df1431dc553d": ["visade i ", ["app"]],
   "b220feac2662ad6e": "visade",
   "5ed25b84783d8069": "De här bockarna sparas här, inte på värden",
@@ -16305,6 +16319,7 @@
   "22886a90466863c0": ["Försöker igen från ", ["environment"]],
   "e9555b02539ef095": ["Försök igen från ", ["environment"]],
   "044b2cc9f591b198": "Testa anslutning",
+  "613ad09677b05c45": "Inställning för hela miljön. Välj Alla projekt för att ändra den.",
   "529500320ba4fe1c": "Lägg till värd",
   "f39ffa7f7eb5564a": "Anslut en vald miljö för att hantera enhetsvärdar.",
   "7658a5e1c49b6a43": "Inga enhetsvärdar.",

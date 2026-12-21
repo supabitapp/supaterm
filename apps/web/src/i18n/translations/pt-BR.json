@@ -8451,6 +8451,17 @@
   "3d0ca8ac1b8bfb69": "Falha ao desfazer a marcação como Concluída",
   "54604e3f4e62f601": ["Desafixar o grupo \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "As threads do grupo sairão da seção de fixadas.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Desafixar ", ["count"], " thread?"],
+        "other": ["Desafixar ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Essas threads sairão da seção de fixadas.",
   "d1b05dce314d9c1e": "Desafixar a thread \"esta thread\"?",
   "d76787f796274a3c": ["Desafixar a thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "A thread sairá da seção de fixadas.",
@@ -10382,6 +10393,7 @@
   "3ec2ebf930703fe7": "Uso",
   "0424f7ef1bbd30f8": "Limites",
   "15166c1be00d83be": "Indisponível",
+  "9934be8a15d616f3": [["amount"], " (parcial)"],
   "1d28859f957f9a4b": "Usado",
   "b542cf2e60ab1a0a": "Restante",
   "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
@@ -12542,6 +12554,7 @@
   "ee07a37a7d4fa36f": "Falha ao carregar a próxima página.",
   "d1e2a4e443e39c86": "Selecione uma issue primeiro",
   "8077d6efcae6cf94": "Carregando issues",
+  "cd87cdd348f8dc82": "Não foi possível carregar as issues",
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -13380,6 +13393,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ arquivos"],
   "f192df1431dc553d": ["vistos no ", ["app"]],
   "b220feac2662ad6e": "vistos",
   "5ed25b84783d8069": "Estas marcações ficam aqui, não no host",
@@ -16398,6 +16412,7 @@
   "22886a90466863c0": ["Tentando novamente a partir de ", ["environment"]],
   "e9555b02539ef095": ["Tentar novamente a partir de ", ["environment"]],
   "044b2cc9f591b198": "Testar conexão",
+  "613ad09677b05c45": "Configuração do ambiente inteiro. Selecione Todos os projetos para alterá-la.",
   "529500320ba4fe1c": "Adicionar host",
   "f39ffa7f7eb5564a": "Conecte um ambiente selecionado para gerenciar hosts de dispositivos.",
   "7658a5e1c49b6a43": "Nenhum host de dispositivos.",
