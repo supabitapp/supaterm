@@ -69,9 +69,10 @@ once it has one.
    link's level (a "Can suggest" guest running anything, or any guest changing
    the model or permission mode, giving a request a lasting grant, answering a
    subagent's request, or reaching files, diffs or the terminal); a guest route
-   answering a request that did not arrive through the guest address; or a
-   token that still works after its share closed, was replaced or expired, or
-   after the thread's permission mode rose under a "Can send" link.
+   answering a request outside the Tailscale guest front or the share’s authenticated
+   guest endpoint, or a token that still works after its share closed, was
+   replaced or expired, or after the thread's permission mode rose under a
+   "Can send" link.
 
 ## Intended, not vulnerabilities
 

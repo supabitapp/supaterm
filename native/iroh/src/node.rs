@@ -22,6 +22,7 @@ use url::Url;
 use crate::protocol::Via;
 
 pub const TUNNEL_ALPN: &[u8] = b"supaterm/tunnel/1";
+pub const GUEST_ALPN: &[u8] = b"supaterm/guest/1";
 pub const PAIR_ALPN: &[u8] = b"supaterm/pair/1";
 pub const PROBE_ALPN: &[u8] = b"supaterm/probe/1";
 
@@ -268,6 +269,16 @@ pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer,
 pub async fn bind_relay_only(relay: RelayUrl) -> Result<Endpoint, NodeError> {
     builder([relay])
         .clear_ip_transports()
+        .bind()
+        .await
+        .map_err(|e| NodeError::Bind(e.to_string()))
+}
+
+pub async fn bind_guest(relay: RelayUrl, secret: SecretKey) -> Result<Endpoint, NodeError> {
+    builder([relay])
+        .clear_ip_transports()
+        .secret_key(secret)
+        .alpns(vec![GUEST_ALPN.to_vec()])
         .bind()
         .await
         .map_err(|e| NodeError::Bind(e.to_string()))

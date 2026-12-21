@@ -1,3 +1,4 @@
+import { managedCapabilityDenial, type ManagedPolicySummary } from "./managedPolicy.ts";
 import * as Schema from "effect/Schema";
 
 import { ForwardCompatibleOptional } from "./baseSchemas.ts";
@@ -111,6 +112,31 @@ export function effectiveIrohRelayUrls(settings: {
   return normalizeRelayServerUrl(settings.publicRelayUrl) === DEFAULT_PUBLIC_RELAY_URL
     ? DEFAULT_IROH_RELAY_URLS
     : null;
+}
+
+export function isGuestRelayUrl(url: string, development: boolean) {
+  return (
+    DEFAULT_IROH_RELAY_URLS.includes(url) ||
+    (development && /^http:\/\/127\.0\.0\.1:\d+\/$/.test(url))
+  );
+}
+
+export function guestRelayUrls(
+  settings: Parameters<typeof effectiveIrohRelayUrls>[0] & {
+    readonly guestSharingEnabled: boolean;
+    readonly publicRelayEnabled: boolean;
+  },
+  policy: ManagedPolicySummary | undefined,
+  development: boolean,
+) {
+  if (
+    !settings.guestSharingEnabled ||
+    !settings.publicRelayEnabled ||
+    managedCapabilityDenial(policy, "relay") !== undefined ||
+    managedCapabilityDenial(policy, "remoteClients") !== undefined
+  )
+    return [];
+  return effectiveIrohRelayUrls(settings)?.filter((url) => isGuestRelayUrl(url, development)) ?? [];
 }
 
 export const RelayHostState = Schema.Literals([

@@ -5,6 +5,8 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import {
+  GUEST_ROUTE_COPY,
+  canShareOverRelay,
   GUEST_ACCESS_COPY,
   guestMessagePreview,
   guestShareLevels,
@@ -109,6 +111,12 @@ function GuestShareDialog({
   );
   const accessLabelId = useId();
   const [access, setAccess] = useState<GuestShareAccess>("suggest");
+  const relayAvailable = useAtomValue(
+    serverEnvironment.configValueAtom(threadRef.environmentId),
+    canShareOverRelay,
+  );
+  const [route, setRoute] = useState<"relay" | "tailnet">("tailnet");
+  const viaRelay = relayAvailable && route === "relay";
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -127,7 +135,11 @@ function GuestShareDialog({
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, ...(access === "send" ? { access } : {}) },
+      input: {
+        threadId: threadRef.threadId,
+        ...(access === "send" ? { access } : {}),
+        ...(viaRelay ? { viaRelay: true } : {}),
+      },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url });
@@ -173,6 +185,26 @@ function GuestShareDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
+            {relayAvailable && state.status !== "created" ? (
+              <RadioGroup
+                aria-label={gt`Connection`}
+                value={route}
+                disabled={state.status === "creating"}
+                onValueChange={setRoute}
+              >
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Radio value="relay" />
+                    {gt`Encrypted Relay`}
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Radio value="tailnet" />
+                    {gt`Tailscale HTTPS`}
+                  </label>
+                </div>
+                <p className="text-xs text-muted-foreground">{m(GUEST_ROUTE_COPY[route])}</p>
+              </RadioGroup>
+            ) : null}
             {choosing ? (
               <RadioGroup
                 aria-labelledby={accessLabelId}

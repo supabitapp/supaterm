@@ -2363,6 +2363,7 @@ export const layerServerConfigWsRpc = (connection: {
           ...(serverSettings.managedPolicy === undefined
             ? {}
             : { managedPolicy: serverSettings.managedPolicy }),
+          guestRelay: config.devUrl ? ("development" as const) : ("public" as const),
           mobilePush: true,
           mobilePushActivity: true,
           mobilePushActivityFormat: "grouped-v2" as const,

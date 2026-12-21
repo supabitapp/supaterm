@@ -5,7 +5,13 @@ Share one thread with another person in their browser. They need no Supaterm acc
 ## Before you share
 
 - Turn on **Settings → Labs → Guest links** on the host. Turning it off pauses every guest link on that host until you turn it back on.
-- Turn on [Tailscale HTTPS](./remote-access.md#tailscale-https) on the host. The link uses the host's Tailscale address, so the guest's device must be able to reach your tailnet, and the host must stay online while they use the link.
+- Keep the host online while the guest uses the link. Choose how they connect when you share the thread.
+  - **Tailscale HTTPS** is selected by default. Turn on [Tailscale HTTPS](./remote-access.md#tailscale-https) and make sure your guest can reach your tailnet.
+  - **Encrypted Relay** lets a guest join from a browser over the internet without installing anything. This option needs the Encrypted Relay enabled on the host and a supported Supaterm relay. Send the link privately. The first browser to join claims it.
+
+A relay link opens the viewer at `guest.supaterm.com`. The viewer and your host exchange end-to-end encrypted data through the relay. The invitation stays in the part of the link after `#`, which the browser does not send to the website. As with any hosted web app, you trust the code the site delivers. The viewer can read the thread and the relay can observe connection metadata. Interactive HTML previews are unavailable over this connection.
+
+To reconnect, reopen the original link in the same browser profile. Clearing site data or closing a private browsing session loses the key. Ask the owner for a new link if that happens.
 
 ## Share a thread
 
@@ -25,7 +31,7 @@ Choose **Stop sharing** on the thread to end the link at once. Archiving the thr
 
 When a **Can send** link ends or expires, messages the guest sent that have not started are cancelled. A turn that is already running keeps running.
 
-Turning Tailscale HTTPS off pauses the link. It resumes if the same address returns before the link expires.
+Turning off the connection you chose pauses the link. It resumes if the same relay or Tailscale address returns before the link expires.
 
 ## What a guest can see and do
 

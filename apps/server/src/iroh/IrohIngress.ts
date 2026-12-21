@@ -49,7 +49,7 @@ function acceptConnection(input: {
   readonly socket: NodeNet.Socket;
   readonly secret: Buffer;
   readonly paths: ReadonlyMap<number, IrohVia>;
-  readonly deliver: (socket: NodeNet.Socket) => void;
+  readonly deliver: (socket: NodeNet.Socket, endpointId: string) => void;
 }): void {
   const { socket, paths } = input;
   let buffered: Buffer = Buffer.alloc(0);
@@ -82,7 +82,7 @@ function acceptConnection(input: {
         : { transport: "relay" },
       connectionId === undefined ? undefined : () => paths.get(connectionId),
     );
-    input.deliver(socket);
+    input.deliver(socket, preamble.value.endpointId);
   };
   const cleanup = () => {
     cancelTimer();
@@ -93,7 +93,10 @@ function acceptConnection(input: {
   socket.on("error", reject);
 }
 
-export const openIngress = (server: NodeHttp.Server) =>
+export const openIrohListener = (
+  deliver: (socket: NodeNet.Socket, endpointId: string) => void,
+  { allowHalfOpen = false }: { readonly allowHalfOpen?: boolean } = {},
+) =>
   Effect.acquireRelease(
     Effect.callback<
       {
@@ -109,14 +112,14 @@ export const openIngress = (server: NodeHttp.Server) =>
       const expected = Buffer.from(secret, "utf8");
       const paths = new Map<number, IrohVia>();
       const sockets = new Set<NodeNet.Socket>();
-      const listener = NodeNet.createServer((socket) => {
+      const listener = NodeNet.createServer({ allowHalfOpen }, (socket) => {
         sockets.add(socket);
         socket.once("close", () => sockets.delete(socket));
         acceptConnection({
           socket,
           secret: expected,
           paths,
-          deliver: (accepted) => server.emit("connection", accepted),
+          deliver,
         });
       });
       listener.once("error", (cause) => resume(Effect.fail(new IrohIngressError({ cause }))));
@@ -148,6 +151,9 @@ export const openIngress = (server: NodeHttp.Server) =>
       },
     })),
   );
+
+export const openIngress = (server: NodeHttp.Server) =>
+  openIrohListener((accepted) => server.emit("connection", accepted));
 
 export const layerFromServer = (server: NodeHttp.Server) =>
   Layer.succeed(IrohIngress, IrohIngress.of({ open: openIngress(server) }));

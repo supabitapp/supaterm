@@ -140,9 +140,20 @@ server key, so closing, replacing or archiving the share revokes every token for
 returns a credential, so it needs `access:write` and what the link hands out: `orchestration:read`,
 plus `orchestration:operate` for a link that lets its guest send.
 
-Guests reach the host only through its Tailscale HTTPS address. The [Encrypted
-Relay](./06_encrypted-relay.md) cannot carry them: it is end to end encrypted to a paired client and
-a plain browser is not one. [guestFront](../../apps/server/src/guest/guestFront.ts) answers a guest
+A relay link opens a static viewer at `guest.supaterm.com/v1/`. Each share has its own relay-only
+iroh endpoint derived from the server key and share id. The browser learns the endpoint, relay
+and invite from the fragment. Its WebAssembly client authenticates the endpoint and speaks only
+`supaterm/guest/1`. The helper forwards these streams to a separate listener that handles only guest
+operations. The authenticated peer id comes from the helper, never the request body. The browser
+persists a fresh identity before redeeming. The first redemption binds its public id under the
+thread lock. Retries from the same peer use the same command id, even after a lost reply.
+
+A static host sees page requests and a relay sees connection metadata. Neither needs thread data
+or invite credentials. The delivered JavaScript can see both. Treat control of the viewer deployment
+as access to future guest sessions. Keep the viewer on its own origin without analytics or third-party
+scripts. Its browser identity grants access only while the host still serves that share.
+
+For Tailscale HTTPS, [guestFront](../../apps/server/src/guest/guestFront.ts) answers a guest
 route only for a request from loopback that carries the `Host` the guest dialed and
 `X-Forwarded-Proto: https`, which is how the HTTPS front on the machine forwards. A request from the
 relay tunnel or straight from the network gets a 404, and so does every guest if the front stops

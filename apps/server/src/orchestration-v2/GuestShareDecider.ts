@@ -135,6 +135,7 @@ export function decideGuestShareCommand(input: {
       return withShare({
         id: command.shareId,
         host: command.host,
+        ...(command.relayUrl ? { relayUrl: command.relayUrl } : {}),
         createdAt: DateTime.formatIso(now),
         expiresAt: command.expiresAt,
         guestName: null,
@@ -154,8 +155,14 @@ export function decideGuestShareCommand(input: {
       ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
+      if (Boolean(share.relayUrl) !== Boolean(command.guestEndpointId))
+        return Result.fail(GUEST_FAILURE.inactive);
       if (share.guestName !== null) return Result.fail(GUEST_FAILURE.used);
-      return withShare({ ...share, guestName: command.guestName });
+      return withShare({
+        ...share,
+        guestName: command.guestName,
+        ...(command.guestEndpointId ? { guestEndpointId: command.guestEndpointId } : {}),
+      });
     }
     case "thread.guest-message.submit": {
       if (

@@ -18,6 +18,11 @@ export const IrohEvent = Schema.Union([
     version: Schema.String,
   }),
   Schema.Struct({ type: Schema.Literal("ready"), endpointId: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("guest.ready"),
+    id: Schema.String,
+    endpointId: Schema.String,
+  }),
   Schema.Struct({ type: Schema.Literal("host.ready"), endpointId: Schema.String }),
   Schema.Struct({
     type: Schema.Literal("host.relay"),
@@ -80,6 +85,14 @@ export type IrohCommand =
       readonly bindPort?: number;
       readonly lookupUrl?: string;
     }
+  | {
+      readonly type: "guest.open";
+      readonly id: string;
+      readonly relayUrl: string;
+      readonly secretKey: string;
+      readonly ingress: { readonly address: string; readonly secret: string };
+    }
+  | { readonly type: "guest.close"; readonly id: string }
   | { readonly type: "host.stop" }
   | {
       readonly type: "dial.open";

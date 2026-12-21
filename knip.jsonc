@@ -101,7 +101,7 @@
     },
     "apps/web": {
       // The first dev start (scripts/dev-runner.ts) runs this directly.
-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts"],
+      "entry": ["src/epubPreviewMain.tsx!", "src/guestMain.tsx!", "scripts/warm-dep-cache.ts"],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.

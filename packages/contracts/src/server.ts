@@ -1181,6 +1181,7 @@ export const ServerConfig = Schema.Struct({
   settings: ServerConfigSettings,
   /** Present when an administrator's policy file manages this environment. */
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
+  guestRelay: Schema.optionalKey(Schema.Literals(["public", "development"])),
   mobilePush: Schema.optionalKey(Schema.Boolean),
   mobilePushActivity: Schema.optionalKey(Schema.Boolean),
   mobilePushActivityFormat: Schema.optionalKey(Schema.Literal("grouped-v2")),

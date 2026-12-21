@@ -4304,6 +4304,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     shareId: GuestShareId,
     host: TrimmedNonEmptyString,
+    relayUrl: Schema.optional(TrimmedNonEmptyString),
     expiresAt: IsoDateTime,
     access: Schema.optional(GuestShareAccess),
   }),
@@ -4313,6 +4314,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     shareId: GuestShareId,
     guestName: TrimmedNonEmptyString,
+    guestEndpointId: Schema.optional(TrimmedNonEmptyString),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-message.submit"),

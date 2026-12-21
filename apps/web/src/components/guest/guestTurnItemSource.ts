@@ -3,9 +3,6 @@ import {
   EMPTY_COMMAND_OUTPUT,
 } from "@supaterm/client-runtime/state/command-output";
 import {
-  GUEST_COMMAND_OUTPUT_ROUTE,
-  GUEST_ITEM_ROUTE,
-  GUEST_SHARE_PARAM,
   OrchestrationV2CommandOutputFrame,
   OrchestrationV2GetTurnItemResult,
 } from "@supaterm/contracts";
@@ -18,6 +15,7 @@ import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
+import { guestTransport } from "./guestTransport";
 import { MarkedText, translatableMessage } from "@supaterm/client-runtime/errors";
 
 import type { TurnItemSource } from "../chat/timelineRowContext";
@@ -33,15 +31,12 @@ const decodeFrame = Schema.decodeUnknownOption(
   Schema.fromJsonString(OrchestrationV2CommandOutputFrame),
 );
 
-const itemUrl = (route: string, shareId: string, itemId: string) =>
-  `${route}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&item=${encodeURIComponent(itemId)}`;
-
 /** `item` is null when the thread no longer has the item, or the share ended. */
 async function fetchGuestItemDetail(
   shareId: string,
   itemId: string,
 ): Promise<OrchestrationV2GetTurnItemResult> {
-  const response = await fetch(itemUrl(GUEST_ITEM_ROUTE, shareId, itemId));
+  const response = await guestTransport.request({ op: "item", shareId, id: itemId });
   if (response.status === 403) return { item: null };
   if (!response.ok) throw new Error(`Guest item request failed with ${response.status}.`);
   return decodeDetail(await response.json());
@@ -64,30 +59,34 @@ const guestCommandOutputAtom = Atom.family((key: string) => {
   const frames = Stream.callback<OrchestrationV2CommandOutputFrame, GuestItemReadError>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
-        const source = new EventSource(itemUrl(GUEST_COMMAND_OUTPUT_ROUTE, shareId, itemId));
-        source.addEventListener("message", (message) => {
-          const frame = decodeFrame(message.data);
-          if (Option.isNone(frame)) return;
-          Queue.offerUnsafe(queue, frame.value);
-          if (!frame.value.running) {
-            source.close();
-            Queue.endUnsafe(queue);
-          }
-        });
-        // A non-200 response closes the source for good: the share ended or the item is gone.
-        source.addEventListener("error", () => {
-          if (source.readyState === EventSource.CLOSED) {
-            Queue.failCauseUnsafe(
-              queue,
-              Cause.fail(
-                new GuestItemReadError(translatableMessage(msg("Output is no longer available."))),
-              ),
-            );
-          }
-        });
-        return source;
+        const close = guestTransport.subscribe(
+          shareId,
+          { op: "command-output", id: itemId },
+          {
+            message: (message) => {
+              const frame = decodeFrame(message);
+              if (Option.isNone(frame)) return;
+              Queue.offerUnsafe(queue, frame.value);
+              if (!frame.value.running) {
+                close();
+                Queue.endUnsafe(queue);
+              }
+            },
+            closed: () => {
+              Queue.failCauseUnsafe(
+                queue,
+                Cause.fail(
+                  new GuestItemReadError(
+                    translatableMessage(msg("Output is no longer available.")),
+                  ),
+                ),
+              );
+            },
+          },
+        );
+        return close;
       }),
-      (source) => Effect.sync(() => source.close()),
+      (close) => Effect.sync(close),
     ),
   );
   // `scan` emits its seed first; skipping it keeps the row "loading" until the first frame.

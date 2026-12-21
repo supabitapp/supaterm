@@ -1,5 +1,6 @@
 import {
   managedCapabilityDenial,
+  guestRelayUrls,
   type GuestShareAccess,
   type ServerConfig,
 } from "@supaterm/contracts";
@@ -50,6 +51,19 @@ export const GUEST_ACCESS_COPY = {
     ),
   },
 } as const satisfies Record<GuestShareAccess, unknown>;
+
+export function canShareOverRelay(config: ServerConfig | null | undefined) {
+  return (
+    config?.guestRelay !== undefined &&
+    guestRelayUrls(config.settings, config.managedPolicy, config.guestRelay === "development")
+      .length > 0
+  );
+}
+
+export const GUEST_ROUTE_COPY = {
+  relay: msg("Anyone with the link can join first. The connection is end-to-end encrypted."),
+  tailnet: msg("Only people on your Tailscale network can join."),
+};
 
 const PREVIEW_LINES = 12;
 const PREVIEW_CHARS = 1_200;

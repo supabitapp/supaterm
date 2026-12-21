@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 
 import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
 import type * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import type { GuestSession } from "./guestCredentials.ts";
 import type { GuestShareAccessError } from "./GuestShareService.ts";
 import type { GuestVoice } from "./GuestVoice.ts";
 
@@ -38,7 +39,7 @@ export function makeGuestActions({
   readonly orchestrator: Orchestrator.OrchestratorV2["Service"];
   readonly voice: GuestVoice["Service"];
   readonly authorize: (
-    session: string,
+    session: GuestSession,
   ) => Effect.Effect<
     { readonly thread: { readonly id: ThreadId }; readonly share: ThreadGuestShare },
     GuestShareAccessError
@@ -72,7 +73,7 @@ export function makeGuestActions({
   });
 
   const transcribe = Effect.fn("GuestShareService.transcribe")(function* (
-    session: string,
+    session: GuestSession,
     audio: Uint8Array,
   ) {
     const { share } = yield* authorize(session);
@@ -87,7 +88,7 @@ export function makeGuestActions({
    * Each such action spends the link's allowance.
    */
   const authorizeSender = Effect.fn("GuestShareService.authorizeSender")(function* (
-    session: string,
+    session: GuestSession,
     shareId: GuestShareId,
   ) {
     const { thread, share } = yield* authorize(session);
@@ -100,7 +101,7 @@ export function makeGuestActions({
   });
 
   const stop = Effect.fn("GuestShareService.stop")(function* (
-    session: string,
+    session: GuestSession,
     request: GuestStopRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);
@@ -152,7 +153,7 @@ export function makeGuestActions({
   });
 
   const respond = Effect.fn("GuestShareService.respond")(function* (
-    session: string,
+    session: GuestSession,
     request: GuestRespondRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);
@@ -174,7 +175,7 @@ export function makeGuestActions({
   });
 
   const holdQuestion = Effect.fn("GuestShareService.holdQuestion")(function* (
-    session: string,
+    session: GuestSession,
     request: GuestHoldRequest,
   ) {
     const { thread, share } = yield* authorizeSender(session, request.shareId);

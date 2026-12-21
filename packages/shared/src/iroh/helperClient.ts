@@ -101,6 +101,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
       readonly outcome: ReturnType<typeof deferred<IrohOfferOutcome>>;
     }
   >();
+  const guests = new Map<string, Pending<string>>();
   const joins = new Map<string, Pending<string>>();
   const exit = deferred<void>();
 
@@ -119,6 +120,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
     openDials.clear();
     offers.clear();
     joins.clear();
+    for (const guest of guests.values()) guest.reject(error);
+    guests.clear();
   };
 
   const onEvent = (event: IrohEvent) => {
@@ -132,6 +135,10 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
       case "ready":
         startPending?.resolve(event.endpointId);
         startPending = undefined;
+        return;
+      case "guest.ready":
+        guests.get(event.id)?.resolve(event.endpointId);
+        guests.delete(event.id);
         return;
       case "host.ready":
         hostPending?.resolve(event.endpointId);
@@ -206,6 +213,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
           hostPending?.reject(error);
           hostPending = undefined;
         } else if (event.id !== undefined) {
+          guests.get(event.id)?.reject(error);
+          guests.delete(event.id);
           const dial = dials.get(event.id);
           dials.delete(event.id);
           dial?.reject(error);
@@ -272,6 +281,20 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         ...(target.byId ? { byId: true } : {}),
         ...(target.port === undefined ? {} : { port: target.port }),
       });
+    },
+    openGuest: (config: Omit<Extract<IrohCommand, { type: "guest.open" }>, "type" | "id">) => {
+      const id = newId();
+      return {
+        ready: call<string>((pending) => guests.set(id, pending), {
+          type: "guest.open",
+          id,
+          ...config,
+        }),
+        close: () => {
+          guests.delete(id);
+          if (!exited) transport.send({ type: "guest.close", id });
+        },
+      };
     },
     startHost: (
       config: {

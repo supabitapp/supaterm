@@ -1,3 +1,4 @@
+import { inlineGuestAttachment } from "./guestView.ts";
 import {
   GUEST_ATTACHMENT_ROUTE,
   GUEST_COMMAND_OUTPUT_ROUTE,
@@ -20,7 +21,6 @@ import {
   GuestStreamEvent,
   GuestSubmitRequest,
   guestSessionCookieName,
-  isProviderSendTurnSupportedImageMimeType,
   OrchestrationV2CommandOutputFrame,
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
@@ -376,15 +376,17 @@ const historyRoute = HttpRouter.add(
     const compactIds = params.get("compactIds") === "1";
     const compactItemBodies = params.get("compactItemBodies") === "1";
     const guestShares = yield* GuestShareService;
-    return yield* guestShares.history(yield* sessionToken, cursor, { compactItemBodies }).pipe(
-      Effect.flatMap((page) =>
-        encodeHistoryPage(compactIds ? { ...page, idTable: true as const } : page).pipe(
-          Effect.mapError((cause) => new GuestShareAccessError({ reason: "unavailable", cause })),
+    return yield* guestShares
+      .history(yield* sessionToken, cursor, { compactItemBodies, compactIds })
+      .pipe(
+        Effect.flatMap((page) =>
+          encodeHistoryPage(page).pipe(
+            Effect.mapError((cause) => new GuestShareAccessError({ reason: "unavailable", cause })),
+          ),
         ),
-      ),
-      Effect.map((body) => HttpServerResponse.jsonUnsafe(body, { headers: NO_STORE })),
-      Effect.catchTags({ GuestShareAccessError: errorResponse }),
-    );
+        Effect.map((body) => HttpServerResponse.jsonUnsafe(body, { headers: NO_STORE })),
+        Effect.catchTags({ GuestShareAccessError: errorResponse }),
+      );
   }),
 );
 
@@ -419,8 +421,7 @@ const attachmentRoute = HttpRouter.add(
         HttpServerResponse.file(path, {
           headers: {
             ...FILE_HEADERS,
-            ...(attachment.type === "image" &&
-            isProviderSendTurnSupportedImageMimeType(attachment.mimeType)
+            ...(inlineGuestAttachment(attachment)
               ? { "content-type": attachment.mimeType }
               : {
                   "content-type": "application/octet-stream",

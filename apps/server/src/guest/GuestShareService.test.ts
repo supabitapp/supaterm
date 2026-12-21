@@ -6,6 +6,7 @@ import {
   CommandId,
   EventId,
   GuestMessageId,
+  DEFAULT_IROH_RELAY_URLS,
   GUEST_RESOLVED_TEXT_LENGTH,
   GUEST_SHARE_TTL_MS,
   type GuestStreamEvent,
@@ -156,6 +157,43 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
   return { orchestrator, guestShares, credential };
 });
 const shareThread = shareThreadFor(threadId);
+
+it.effect("a relay invite binds to the first browser, including a retry after a lost reply", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, credential } = yield* shareThread;
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    const share = thread.guestShare!;
+    const shareId = share.id;
+    assert.deepEqual(yield* orchestrator.relayGuestThreads, []);
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.open",
+      commandId: CommandId.make("relay-open"),
+      threadId,
+      shareId,
+      host: "guest.supaterm.com",
+      relayUrl: DEFAULT_IROH_RELAY_URLS[0],
+      expiresAt: share.expiresAt,
+    });
+    assert.deepEqual(yield* orchestrator.relayGuestThreads, [threadId]);
+    const browser = (id: string) => ({ threadId, shareId, endpointId: id.repeat(64) });
+    const join = (name: string, id: string) =>
+      guestShares.redeemRelay({ credential, name }, browser(id));
+    assert.isTrue(yield* Effect.isFailure(guestShares.redeem({ credential, name: "HTTP" })));
+    assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("a"))));
+    yield* join("Sam", "a");
+    yield* join("Retry", "a");
+    assert.equal(
+      (yield* orchestrator.getThreadRecords(threadId, [])).thread.guestShare?.guestName,
+      "Sam",
+    );
+    assert.equal((yield* Effect.flip(join("Eve", "b"))).reason, "used");
+    assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("b"))));
+    yield* guestShares.check(browser("a"));
+    yield* TestClock.adjust(GUEST_SHARE_TTL_MS);
+    assert.deepEqual(yield* orchestrator.relayGuestThreads, []);
+    assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("a"))));
+  }).pipe(Effect.provide(layerTest)),
+);
 
 it.effect("spends an invite once and ends the guest stream when the owner stops sharing", () =>
   Effect.gen(function* () {

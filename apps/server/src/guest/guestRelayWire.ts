@@ -1,0 +1,188 @@
+import type * as NodeNet from "node:net";
+import {
+  GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
+  GUEST_MESSAGE_MAX_LENGTH,
+  GuestRelayRequest,
+  GuestStreamEvent,
+  OrchestrationV2GetTurnItemResult,
+  OrchestrationV2ThreadHistoryPage,
+} from "@supaterm/contracts";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import type { GuestPeer } from "./guestCredentials.ts";
+import type { GuestOperations } from "./GuestRelay.ts";
+import { inlineGuestAttachment } from "./guestView.ts";
+const decodeHeader = Schema.decodeUnknownEffect(Schema.fromJsonString(GuestRelayRequest));
+const encodeEvent = Schema.encodeEffect(Schema.toCodecJson(GuestStreamEvent));
+const encodeDetail = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
+const encodeHistory = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
+
+class GuestIoError extends Schema.TaggedError<GuestIoError>()("GuestIoError", {
+  cause: Schema.Defect(),
+}) {}
+const io = <T>(work: () => Promise<T>) =>
+  Effect.tryPromise({ try: work, catch: (cause) => new GuestIoError({ cause }) });
+function readRequest(socket: NodeNet.Socket) {
+  const chunks = socket.iterator({ destroyOnReturn: false });
+  let pending: Buffer = Buffer.alloc(0);
+  const next = async () => {
+    const chunk = await chunks.next();
+    if (chunk.done || !Buffer.isBuffer(chunk.value)) throw new Error("Incomplete guest request");
+    return chunk.value;
+  };
+  const header = io(async () => {
+    const parts: Buffer[] = [];
+    let size = 0;
+    while (true) {
+      const chunk = await next();
+      const end = chunk.indexOf(10);
+      const part = end < 0 ? chunk : chunk.subarray(0, end);
+      size += part.length;
+      if (size > GUEST_MESSAGE_MAX_LENGTH * 6 + 65536) throw new Error("Guest request too large");
+      parts.push(part);
+      if (end >= 0) {
+        pending = chunk.subarray(end + 1);
+        return Buffer.concat(parts).toString("utf8");
+      }
+    }
+  }).pipe(Effect.flatMap(decodeHeader));
+  const read = (size: number) =>
+    io(async () => {
+      const bytes = Buffer.alloc(size);
+      let offset = 0;
+      while (offset < size) {
+        if (!pending.length) pending = await next();
+        const n = pending.copy(bytes, offset);
+        pending = pending.subarray(n);
+        offset += n;
+      }
+      return bytes;
+    });
+  return { header, read };
+}
+
+export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
+  service: GuestOperations,
+  socket: NodeNet.Socket,
+  peer: GuestPeer,
+) {
+  socket.setTimeout(15000, () => socket.destroy());
+  const fs = yield* FileSystem.FileSystem;
+  const { header, read } = readRequest(socket);
+  const write = (data: Uint8Array | string) =>
+    io(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          socket.write(data, (error) => (error ? reject(error) : resolve()));
+        }),
+    );
+  const line = (value: unknown) => write(JSON.stringify(value) + "\n");
+  const ok = (data: unknown = null) => line({ ok: true, data });
+  const respond = Effect.gen(function* () {
+    const req = yield* header;
+    if (req.op === "redeem") {
+      yield* service.redeemRelay(req.body, peer);
+      return yield* ok();
+    }
+    if (req.op === "session" || req.op === "messages" || req.op === "transcribe")
+      yield* service.check(peer);
+    socket.setTimeout(0);
+    switch (req.op) {
+      case "session":
+        return yield* ok();
+      case "stream": {
+        const events = yield* service.stream(peer, {
+          compactTurnItems: true,
+          dedupeBodies: true,
+          compactIds: true,
+          textDeltas: true,
+          compactItemBodies: true,
+          pruneOffWindowMessages: true,
+        });
+        yield* ok();
+        return yield* Stream.runForEach(events, (event) =>
+          encodeEvent(event).pipe(Effect.flatMap(line)),
+        );
+      }
+      case "command-output": {
+        const frames = yield* service.commandOutput(peer, req.id);
+        yield* ok();
+        return yield* Stream.runForEach(frames, line);
+      }
+      case "history":
+        return yield* ok(
+          yield* encodeHistory(
+            yield* service.history(peer, req.cursor, { compactItemBodies: true, compactIds: true }),
+          ),
+        );
+      case "item":
+        return yield* ok(yield* encodeDetail(yield* service.item(peer, req.id)));
+      case "stop":
+        yield* service.stop(peer, req.body);
+        break;
+      case "respond":
+        yield* service.respond(peer, req.body);
+        break;
+      case "hold":
+        yield* service.holdQuestion(peer, req.body);
+        break;
+      case "messages": {
+        if (
+          req.files.reduce((sum, file) => sum + file.size, 0) > GUEST_MESSAGE_MAX_ATTACHMENT_BYTES
+        )
+          return yield* line({ ok: false, reason: "too_large" });
+        const uploads = yield* Effect.forEach(req.files, (file) =>
+          Effect.gen(function* () {
+            const path = yield* fs.makeTempFileScoped();
+            yield* fs.writeFile(path, yield* read(file.size).pipe(Effect.timeout("60 seconds")));
+            return { path, name: file.name, contentType: file.contentType };
+          }),
+        );
+        yield* service.submit(peer, req.body, uploads);
+        break;
+      }
+      case "transcribe":
+        return yield* ok({
+          text: yield* service.transcribe(
+            peer,
+            yield* read(req.size).pipe(Effect.timeout("60 seconds")),
+          ),
+        });
+      case "attachment":
+      case "media": {
+        const file =
+          req.op === "media"
+            ? yield* service.media(peer, req.path)
+            : yield* service.attachment(peer, req.id);
+        const mime =
+          "attachment" in file
+            ? inlineGuestAttachment(file.attachment)
+              ? file.attachment.mimeType
+              : "application/octet-stream"
+            : file.mimeType;
+        const stat = yield* fs.stat(file.path);
+        yield* ok({
+          size: Number(stat.size),
+          mime,
+        });
+        return yield* Stream.runForEach(fs.stream(file.path), write);
+      }
+    }
+    return yield* ok();
+  });
+  yield* respond.pipe(
+    Effect.catchTags({
+      GuestShareAccessError: (error) =>
+        line({ ok: false, reason: error.reason, message: error.message }),
+    }),
+    Effect.scoped,
+    Effect.matchCauseEffect({
+      onFailure: () => Effect.sync(() => socket.destroy()),
+      onSuccess: () => Effect.sync(() => socket.end()),
+    }),
+    Effect.asVoid,
+  );
+});

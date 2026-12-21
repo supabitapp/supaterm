@@ -21,6 +21,15 @@ pub enum Command {
         #[serde(default)]
         lookup_url: Option<String>,
     },
+    #[serde(rename = "guest.open")]
+    GuestOpen {
+        id: String,
+        secret_key: String,
+        relay_url: String,
+        ingress: Ingress,
+    },
+    #[serde(rename = "guest.close")]
+    GuestClose { id: String },
     #[serde(rename = "host.stop")]
     HostStop,
     #[serde(rename = "dial.open")]
@@ -110,6 +119,8 @@ pub enum Event {
     Hello { protocol: u32, version: String },
     #[serde(rename = "ready")]
     Ready { endpoint_id: String },
+    #[serde(rename = "guest.ready")]
+    GuestReady { id: String, endpoint_id: String },
     #[serde(rename = "host.ready")]
     HostReady { endpoint_id: String },
     #[serde(rename = "host.relay")]

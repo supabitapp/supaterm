@@ -2198,21 +2198,23 @@ const CHAT_MARKDOWN_COMPONENTS = {
     }
     const hostImageUrl = use(HostImageUrlContext);
     if (imageSource._tag === "WorkspaceFile" && kind === "image" && hostImageUrl !== null) {
-      const hostSrc = hostImageUrl(imageSource.path);
-      return (
+      const source = hostImageUrl(imageSource.path);
+      const render = (hostSrc: string | null, failed: boolean) => (
         <ChatMarkdownImage
-          key={hostSrc}
+          key={imageSource.path}
           src={hostSrc}
+          sourceFailed={failed}
           alt={altText}
           copyMarkdown={copyMarkdown}
           standalone={standalone}
           className={className}
           style={authoredSizeStyle}
           imageProps={imageProps}
-          actionsSource={{ kind, name: altText || kind, src: hostSrc }}
+          actionsSource={{ kind, name: altText || kind, src: hostSrc ?? "" }}
           onImageExpand={imageExpand}
         />
       );
+      return typeof source === "string" ? render(source, false) : source(render);
     }
     if (imageSource._tag === "WorkspaceFile" && threadRef) {
       return (

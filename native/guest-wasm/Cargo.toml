@@ -1,0 +1,20 @@
+[package]
+name = "supaterm-guest"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring-ml-kem"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4.80"
+futures-util = "0.3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"

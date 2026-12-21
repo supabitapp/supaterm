@@ -8,6 +8,7 @@
     "dev": "vp dev",
     "dev:built": "vp build --watch",
     "build": "vp build",
+    "build:guest": "bash scripts/build-guest.sh",
     "preview": "vp preview",
     "render:voice-cues": "node scripts/render-voice-input-cues.ts",
     "test": "vp test run --passWithNoTests --project unit --project browser",

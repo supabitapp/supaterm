@@ -13,7 +13,7 @@ import {
 } from "./baseSchemas.ts";
 
 /**
- * A guest share lets one unauthenticated browser watch a thread over Tailscale HTTPS and propose
+ * A guest share lets one unauthenticated browser watch a thread and propose
  * messages the owner must send or dismiss. The thread projection holds this public state; the
  * credentials are derived from the share id with a server key and never stored.
  */
@@ -60,6 +60,8 @@ export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
   /** The guest address (`host[:port]`) the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
+  relayUrl: Schema.optional(TrimmedNonEmptyString),
+  guestEndpointId: Schema.optional(TrimmedNonEmptyString),
   createdAt: IsoDateTime,
   expiresAt: IsoDateTime,
   /** Set once, when the guest redeems the link. */
@@ -79,7 +81,10 @@ export const guestShareAccess = (
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
 
+export const GUEST_PAGE_ORIGIN = "https://guest.supaterm.com";
+
 export const GuestShareCreateInput = Schema.Struct({
+  viaRelay: Schema.optional(Schema.Boolean),
   threadId: ThreadId,
   access: Schema.optional(GuestShareAccess),
 });
@@ -94,6 +99,8 @@ export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 const GUEST_SHARE_CREATE_MESSAGES = {
   disabled: "Guest links are off. Turn them on in Settings > Labs.",
   policy: "Your organization does not allow this guest link.",
+  relay_unavailable:
+    "Could not reach the guest relay. Check Encrypted Relay in Settings > Connections.",
   connect_unavailable: "Guest links need Tailscale HTTPS. Turn it on in Settings > Connections.",
   thread_unavailable: "This thread cannot be shared.",
   read_failed: "Failed to read the shared thread.",
@@ -106,6 +113,7 @@ export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateEr
     reason: Schema.Literals([
       "disabled",
       "policy",
+      "relay_unavailable",
       "connect_unavailable",
       "thread_unavailable",
       "read_failed",
@@ -210,3 +218,35 @@ export const GUEST_ATTACHMENT_ROUTE = `${GUEST_ROUTE_PREFIX}/attachment`;
  * `?share=<share id>&path=<absolute path>`.
  */
 export const GUEST_MEDIA_ROUTE = `${GUEST_ROUTE_PREFIX}/media`;
+
+const GuestRelayFile = Schema.Struct({
+  name: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
+  contentType: Schema.String.check(Schema.isMaxLength(256)),
+  size: Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: GUEST_MESSAGE_MAX_ATTACHMENT_BYTES }),
+  ),
+});
+
+export const GuestRelayRequest = Schema.Union([
+  Schema.Struct({ op: Schema.Literal("redeem"), body: GuestRedeemRequest }),
+  Schema.Struct({ op: Schema.Literals(["session", "stream"]) }),
+  Schema.Struct({ op: Schema.Literal("history"), cursor: Schema.NonEmptyString }),
+  Schema.Struct({
+    op: Schema.Literals(["item", "command-output", "attachment"]),
+    id: Schema.NonEmptyString,
+  }),
+  Schema.Struct({
+    op: Schema.Literal("messages"),
+    body: GuestSubmitRequest,
+    files: Schema.Array(GuestRelayFile).check(Schema.isMaxLength(GUEST_MESSAGE_MAX_ATTACHMENTS)),
+  }),
+  Schema.Struct({ op: Schema.Literal("stop"), body: GuestStopRequest }),
+  Schema.Struct({ op: Schema.Literal("respond"), body: GuestRespondRequest }),
+  Schema.Struct({ op: Schema.Literal("hold"), body: GuestHoldRequest }),
+  Schema.Struct({
+    op: Schema.Literal("transcribe"),
+    size: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: GUEST_VOICE_MAX_BYTES })),
+  }),
+  Schema.Struct({ op: Schema.Literal("media"), path: Schema.NonEmptyString }),
+]);
+export type GuestRelayRequest = typeof GuestRelayRequest.Type;

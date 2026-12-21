@@ -1,7 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { GUEST_ACCESS_COPY, guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import {
+  GUEST_ROUTE_COPY,
+  canShareOverRelay,
+  GUEST_ACCESS_COPY,
+  guestShareLevels,
+} from "@supaterm/client-runtime/state/guest-share";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -84,6 +89,11 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     guestShareLevels(canCreate, mayOperate, configs.get(environmentId)).includes("send"),
   );
   const [access, setAccess] = useState<GuestShareAccess>("suggest");
+  const relayAvailable = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    canShareOverRelay(configs.get(environmentId)),
+  );
+  const [guestRoute, setRoute] = useState<"relay" | "tailnet">("tailnet");
+  const viaRelay = relayAvailable && guestRoute === "relay";
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
     reportFailure: false,
   });
@@ -106,7 +116,11 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, ...(access === "send" ? { access } : {}) },
+      input: {
+        threadId,
+        ...(access === "send" ? { access } : {}),
+        ...(viaRelay ? { viaRelay: true } : {}),
+      },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -176,6 +190,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
           <View className="flex-row gap-3">
             <View className="flex-1">
               <Button
+                size="large"
                 label={copied ? gt`Copied` : gt`Copy`}
                 icon={copied ? "checkmark" : "doc.on.doc"}
                 fullWidth
@@ -184,6 +199,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <View className="flex-1">
               <Button
+                size="large"
                 label={gt`Share`}
                 icon="square.and.arrow.up"
                 tone="primary"
@@ -211,6 +227,27 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               {canGrantSend ? null : ` ${m(GUEST_ACCESS_COPY.suggest.description)}`}
             </Text>
           </View>
+          {relayAvailable ? (
+            <View accessibilityRole="radiogroup" accessibilityLabel={gt`Connection`}>
+              <ListSection>
+                <ListChoiceRow
+                  label={gt`Encrypted Relay`}
+                  description={m(GUEST_ROUTE_COPY.relay)}
+                  selected={viaRelay}
+                  disabled={creating}
+                  onPress={() => setRoute("relay")}
+                />
+                <ListChoiceRow
+                  label={gt`Tailscale HTTPS`}
+                  description={m(GUEST_ROUTE_COPY.tailnet)}
+                  selected={!viaRelay}
+                  disabled={creating}
+                  separated
+                  onPress={() => setRoute("tailnet")}
+                />
+              </ListSection>
+            </View>
+          ) : null}
           {canGrantSend ? (
             <View accessibilityRole="radiogroup" accessibilityLabel={gt`What the guest can do`}>
               <ListSection>
@@ -258,6 +295,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             ) : null}
           </View>
           <Button
+            size="large"
             label={
               creating
                 ? gt`Creating link…`

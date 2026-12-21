@@ -25,6 +25,9 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_HANDSHAKES: usize = 64;
 const MAX_TUNNELS: usize = 256;
 const MAX_INGRESS_STREAMS: usize = 1024;
+const MAX_GUEST_SHARES: usize = 12;
+const MAX_GUEST_CONNECTIONS: usize = 8;
+const MAX_GUEST_STREAMS: usize = 32;
 #[cfg(not(test))]
 const PROBE_EVERY: Duration = Duration::from_secs(5 * 60);
 #[cfg(test)]
@@ -118,10 +121,23 @@ impl Host {
     }
 }
 
+struct Guest {
+    endpoint: Endpoint,
+    task: JoinHandle<()>,
+}
+
+impl Guest {
+    async fn stop(self) {
+        self.task.abort();
+        self.endpoint.close().await;
+    }
+}
+
 struct Runtime {
     emit: Emit,
     client: Option<Dialer>,
     host: Option<Host>,
+    guests: HashMap<String, Guest>,
     dials: HashMap<String, Doorway>,
     joins: HashMap<String, JoinHandle<()>>,
 }
@@ -137,6 +153,7 @@ pub async fn run(mut commands: mpsc::UnboundedReceiver<Command>, emit: Emit) {
         emit,
         client: None,
         host: None,
+        guests: HashMap::new(),
         dials: HashMap::new(),
         joins: HashMap::new(),
     };
@@ -160,6 +177,8 @@ fn describe(command: &Command) -> (&'static str, Option<String>) {
     match command {
         Command::Start { .. } => ("start", None),
         Command::HostStart { .. } => ("host.start", None),
+        Command::GuestOpen { id, .. } => ("guest.open", Some(id.clone())),
+        Command::GuestClose { id } => ("guest.close", Some(id.clone())),
         Command::HostStop => ("host.stop", None),
         Command::DialOpen { id, .. } => ("dial.open", Some(id.clone())),
         Command::DialClose { id } => ("dial.close", Some(id.clone())),
@@ -202,6 +221,17 @@ impl Runtime {
             } => {
                 self.start_host(secret_key, relay_urls, ingress, bind_port, lookup_url)
                     .await?
+            }
+            Command::GuestOpen {
+                id,
+                secret_key,
+                relay_url,
+                ingress,
+            } => self.start_guest(id, secret_key, relay_url, ingress).await?,
+            Command::GuestClose { id } => {
+                if let Some(guest) = self.guests.remove(&id) {
+                    tokio::spawn(guest.stop());
+                }
             }
             Command::HostStop => {
                 if let Some(host) = self.host.take() {
@@ -290,6 +320,9 @@ impl Runtime {
                 }
             }
             Command::NetworkChange => {
+                for guest in self.guests.values() {
+                    guest.endpoint.network_change().await;
+                }
                 if let Some(dialer) = &self.client {
                     dialer.endpoint.network_change().await;
                 }
@@ -299,6 +332,42 @@ impl Runtime {
             }
             Command::Stop => {}
         }
+        Ok(())
+    }
+
+    fn ingress_target(&self, ingress: Ingress) -> Result<Arc<IngressTarget>, Failure> {
+        let address: SocketAddr = ingress
+            .address
+            .parse()
+            .map_err(|_| "invalid ingress address")?;
+        if !address.ip().is_loopback() {
+            return Err("the ingress must be a loopback address".into());
+        }
+        Ok(Arc::new(IngressTarget {
+            address,
+            secret: ingress.secret,
+            emit: self.emit.clone(),
+        }))
+    }
+
+    async fn start_guest(
+        &mut self,
+        id: String,
+        secret_key: String,
+        relay_url: String,
+        ingress: Ingress,
+    ) -> Result<(), Failure> {
+        if self.guests.contains_key(&id) {
+            return Err("guest endpoint already running".into());
+        }
+        if self.guests.len() >= MAX_GUEST_SHARES {
+            return Err("guest endpoint limit reached".into());
+        }
+        let target = self.ingress_target(ingress)?;
+        let endpoint =
+            node::bind_guest(relay_url.parse()?, node::parse_secret_key(&secret_key)?).await?;
+        let task = tokio::spawn(accept_guest(id.clone(), endpoint.clone(), target));
+        self.guests.insert(id, Guest { endpoint, task });
         Ok(())
     }
 
@@ -316,24 +385,13 @@ impl Runtime {
             .as_deref()
             .map(node::parse_lookup_url)
             .transpose()?;
-        let address: SocketAddr = ingress
-            .address
-            .parse()
-            .map_err(|_| "invalid ingress address")?;
-        if !address.ip().is_loopback() {
-            return Err("the ingress must be a loopback address".into());
-        }
+        let target = self.ingress_target(ingress)?;
         let stamp = probe::stamp().ok_or("no system clock or randomness")?;
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
         let endpoint =
             node::bind_host(&relays, secret, host_alpns(false), bind_port, lookup).await?;
-        let target = Arc::new(IngressTarget {
-            address,
-            secret: ingress.secret,
-            emit: self.emit.clone(),
-        });
         let offer: OfferSlot = Arc::default();
         let tasks = vec![
             tokio::spawn(accept(endpoint.clone(), target, offer.clone(), stamp)),
@@ -360,6 +418,9 @@ impl Runtime {
 
     async fn shutdown(mut self) {
         self.dials.clear();
+        for (_, guest) in self.guests.drain() {
+            guest.stop().await;
+        }
         for (_, task) in self.joins.drain() {
             task.abort();
         }
@@ -378,6 +439,32 @@ fn host_alpns(pairing: bool) -> Vec<Vec<u8>> {
         alpns.push(PAIR_ALPN.to_vec());
     }
     alpns
+}
+
+async fn accept_guest(id: String, endpoint: Endpoint, target: Arc<IngressTarget>) {
+    endpoint.online().await;
+    (target.emit)(Event::GuestReady {
+        id,
+        endpoint_id: endpoint.id().to_string(),
+    });
+    let slots = Arc::new(tokio::sync::Semaphore::new(MAX_GUEST_CONNECTIONS));
+    let streams = Arc::new(tokio::sync::Semaphore::new(MAX_GUEST_STREAMS));
+    while let Some(incoming) = endpoint.accept().await {
+        let Ok(permit) = slots.clone().try_acquire_owned() else {
+            incoming.refuse();
+            continue;
+        };
+        let target = target.clone();
+        let streams = streams.clone();
+        tokio::spawn(async move {
+            let _permit = permit;
+            if let Ok(Ok(conn)) = tokio::time::timeout(HANDSHAKE_TIMEOUT, incoming).await
+                && conn.alpn() == node::GUEST_ALPN
+            {
+                tunnel::serve(conn, target, streams).await;
+            }
+        });
+    }
 }
 
 async fn accept(

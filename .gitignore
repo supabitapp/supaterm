@@ -54,3 +54,7 @@ native/**/target/
 .cloudflare/
 apps/docs/.blume/
 __pycache__/
+
+/native/guest-wasm/target/
+/apps/web/guest-wasm/
+/apps/web/dist-guest/

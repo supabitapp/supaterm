@@ -350,7 +350,6 @@ function GuestLinksRow() {
   const gt = useGT();
   const messages = useMessages();
   const { connectedEnvironments } = useSettingsScope();
-  // Guests arrive through Tailscale HTTPS, so a policy that turns remote clients off turns this off too.
   const remoteClientsDenial = firstManagedDenial(
     connectedEnvironments.map((environment) => environment.serverConfig?.managedPolicy),
     (policy) => managedCapabilityDenial(policy, "remoteClients", messages),
@@ -362,7 +361,7 @@ function GuestLinksRow() {
       settingKeys={["guestSharingEnabled"]}
       // Turning guest links off still works without remote clients.
       managed={settings.guestSharingEnabled ? undefined : remoteClientsDenial}
-      description={gt`Share a thread with a guest who watches it live in a browser. Their messages wait for you or go straight to the agent, as you choose. Needs Tailscale HTTPS, which you turn on in Settings → Connections. Turning it off pauses every guest link.`}
+      description={gt`Share one thread in a browser over the Encrypted Relay or Tailscale HTTPS. Turning this off pauses all guest links.`}
       control={
         <ScopedSwitch
           settingKeys={["guestSharingEnabled"]}

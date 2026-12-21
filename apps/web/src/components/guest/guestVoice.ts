@@ -5,7 +5,7 @@ import { msg, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { createBrowserPcmCapture } from "~/speech/browserPcmCapture";
-import { guestActionPath, postGuestRoute } from "./guestHttp";
+import { postGuestRoute } from "./guestHttp";
 
 const decodeTranscription = Schema.decodeUnknownOption(GuestTranscription);
 const SAMPLE_RATE = 16_000;
@@ -64,11 +64,10 @@ export function useGuestVoice(input: {
       const uri = current.capture.recorder.uri;
       const audio = uri === null ? null : await recordedPcm16(uri);
       if (audio !== null && audio.byteLength > 0) {
-        const outcome = await postGuestRoute(guestActionPath("transcribe", input.shareId), {
-          headers: { "content-type": "application/octet-stream" },
-          body: audio,
-          signal: current.abort.signal,
-        });
+        const outcome = await postGuestRoute(
+          { op: "transcribe", shareId: input.shareId, audio },
+          current.abort.signal,
+        );
         if (outcome.status !== "done") input.onError(outcome.message);
         else {
           const json: unknown = await outcome.response.json().catch(() => null);

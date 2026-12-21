@@ -2,5 +2,8 @@
 export const GUEST_PAGE_PATH = "/guest";
 
 export function isGuestPage(): boolean {
-  return window.location.pathname === GUEST_PAGE_PATH;
+  return (
+    window.location.pathname === GUEST_PAGE_PATH ||
+    document.documentElement.hasAttribute("data-guest-viewer")
+  );
 }

@@ -361,6 +361,7 @@ export default defineConfig(({ command, mode }) => {
     (command === "build" && !builtDev
       ? resolveTaggedSourceVersion(`${import.meta.dirname}/../..`, pkg.version)
       : pkg.version);
+  const guestViewer = mode === "guest";
   return {
     assetsInclude: ["**/*.wasm"],
     plugins: [
@@ -476,13 +477,13 @@ export default defineConfig(({ command, mode }) => {
     },
     worker: { format: "es" },
     build: {
-      outDir: "dist",
+      outDir: guestViewer ? "dist-guest" : "dist",
       emptyOutDir: true,
-      manifest: true,
-      sourcemap: buildSourcemap,
+      manifest: !guestViewer,
+      sourcemap: guestViewer ? false : buildSourcemap,
       ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
       rolldownOptions: {
-        input: ["index.html", "epub-preview.html"],
+        input: guestViewer ? ["v1/index.html"] : ["index.html", "epub-preview.html"],
         output: {
           // PDF.js resolves decoder modules and ICC data relative to wasmUrl.
           assetFileNames: (asset) =>
