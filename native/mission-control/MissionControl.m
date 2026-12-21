@@ -9,10 +9,10 @@
 @property(nonatomic) CFTimeInterval duration;
 @property(nonatomic) NSUInteger fadeGeneration;
 @property(nonatomic) int working;
-@property(nonatomic) int waiting;
-@property(nonatomic) BOOL hasApproval;
+@property(nonatomic) int secondaryCount;
+@property(nonatomic, strong) NSColor *secondaryColor;
 @property(nonatomic, copy) NSString *workingLabel;
-@property(nonatomic, copy) NSString *waitingLabel;
+@property(nonatomic, copy) NSString *secondaryLabel;
 @end
 
 static NSImage *artwork;
@@ -110,11 +110,11 @@ static CGError (*windowTransform)(int, CGWindowID, CGAffineTransform *);
 }
 
 - (BOOL)hasActivity {
-    return self.working || self.waiting;
+    return self.working || self.secondaryCount;
 }
 
 - (BOOL)hasBothStatuses {
-    return self.working && self.waiting;
+    return self.working && self.secondaryCount;
 }
 
 - (CGFloat)gridPitch {
@@ -216,11 +216,11 @@ static void drawStatus(int count, NSString *label, NSColor *color, StatusPositio
             for (NSInteger x = -20; x < 60; x += 2) NSRectFill(NSMakeRect(x - 0.32, -0.32, 0.64, 0.64));
         }
         NSColor *working = [NSColor colorWithSRGBRed:0.49 green:0.83 blue:0.99 alpha:1];
-        NSColor *waiting = self.hasApproval
-            ? [NSColor colorWithSRGBRed:0.99 green:0.83 blue:0.30 alpha:1]
-            : [NSColor colorWithSRGBRed:0.65 green:0.71 blue:0.99 alpha:1];
         if (self.working) drawStatus(self.working, self.workingLabel, working, both ? StatusTop : StatusOnly);
-        if (self.waiting) drawStatus(self.waiting, self.waitingLabel, waiting, both ? StatusBottom : StatusOnly);
+        if (self.secondaryCount) {
+            drawStatus(self.secondaryCount, self.secondaryLabel, self.secondaryColor,
+                       both ? StatusBottom : StatusOnly);
+        }
     } else {
         drawGridText(self.workingLabel.uppercaseString,
             [NSFont monospacedSystemFontOfSize:64 weight:NSFontWeightSemibold],
@@ -308,10 +308,10 @@ bool SupatermInstallMissionControl(const char *directory) {
 
 typedef struct {
     int working;
-    int waiting;
-    bool hasApproval;
+    int secondaryCount;
+    const char *secondaryKind;
     const char *workingLabel;
-    const char *waitingLabel;
+    const char *secondaryLabel;
 } MissionControlActivity;
 
 void SupatermSetMissionControlActivity(int windowNumber, const MissionControlActivity *activity) {
@@ -330,10 +330,16 @@ void SupatermSetMissionControlActivity(int windowNumber, const MissionControlAct
     if (attaching) [panel removeFromSuperview];
     mainWindow = window;
     panel.working = activity->working;
-    panel.waiting = activity->waiting;
-    panel.hasApproval = activity->hasApproval;
+    panel.secondaryCount = activity->secondaryCount;
+    if (strcmp(activity->secondaryKind, "unread") == 0) {
+        panel.secondaryColor = [NSColor colorWithSRGBRed:0.43 green:0.91 blue:0.66 alpha:1];
+    } else if (strcmp(activity->secondaryKind, "approval") == 0) {
+        panel.secondaryColor = [NSColor colorWithSRGBRed:0.99 green:0.83 blue:0.30 alpha:1];
+    } else {
+        panel.secondaryColor = [NSColor colorWithSRGBRed:0.65 green:0.71 blue:0.99 alpha:1];
+    }
     panel.workingLabel = @(activity->workingLabel);
-    panel.waitingLabel = @(activity->waitingLabel);
+    panel.secondaryLabel = @(activity->secondaryLabel);
     [panel syncPulse];
     panel.needsLayout = YES;
     panel.needsDisplay = YES;

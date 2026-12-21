@@ -845,11 +845,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
         pinOrderKey: optimisticDrop.assignedKeys.get(threadKey)!,
       });
     } else {
-      const section = resolveSidebarThreadSection({
-        snoozed: effectiveSnoozed(thread, { now: preciseNow }),
-        done: thread.doneOverride === "done",
-        pinned: thread.pinnedAt != null,
-      });
+      const section = resolveSidebarThreadSection(thread, preciseNow);
       (section === "snoozed"
         ? snoozed
         : section === "done"
@@ -906,13 +902,7 @@ function isOptimisticDropReleased(input: {
   const canonicalByKey = new Map(threads.map((thread) => [threadShellKey(thread), thread]));
   const thread = canonicalByKey.get(optimisticDrop.key);
   if (thread === undefined || thread.archivedAt !== null) return true;
-  const canonicalSection = effectiveSnoozed(thread, { now })
-    ? "snoozed"
-    : thread.doneOverride === "done"
-      ? "done"
-      : thread.pinnedAt != null
-        ? "pinned"
-        : "active";
+  const canonicalSection = resolveSidebarThreadSection(thread, now);
   if (
     canonicalSection !== optimisticDrop.sourceSection &&
     canonicalSection !== optimisticDrop.section
