@@ -116,9 +116,11 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 ## Link another environment
 
-When you connect your laptop to a server with full access, agents on your laptop can start threads on the server. They can keep working after you close the app. Agents on the server don't get access to your laptop.
+When you pair a new server with full access in the desktop app or a local browser, Supaterm links it automatically. The server needs an HTTPS, Tailscale, or Encrypted Relay address.
 
-Supaterm sets up this one-way link when you add a new environment on desktop or in a local browser. It needs an HTTPS, Tailscale, or Encrypted Relay address. If you connect over SSH or with limited access, agents need a separate link.
+Agents on your computer can start threads on the server and keep working after you close the app. Agents on the server don't get access to your computer.
+
+If you connect over SSH, with limited access, or through `supaterm app connection add`, [link the machines manually](#link-machines-manually) to give agents access.
 
 Open **Settings → Environments → Linked environments** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. Reconnecting or adding a route keeps the same permissions.
 
