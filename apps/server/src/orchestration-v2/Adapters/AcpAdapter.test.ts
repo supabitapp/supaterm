@@ -3067,7 +3067,7 @@ describe("AcpAdapter", () => {
       const prompt = `${"x".repeat(79_997)}END`;
       const envelope = supatermAcpPromptWithInstructions({ prompt, state });
       const runtimeBlock = `\n${buildRuntimeInstructions({ harness: "acp", model: "default" })}`;
-      const replayed = (chunks: ReadonlyArray<string>) =>
+      const replayed = (chunks: ReadonlyArray<string>, whole = false) =>
         Effect.gen(function* () {
           const acp = yield* openAcpHarness({
             initialNativeThreadId: "persisted-session",
@@ -3076,9 +3076,17 @@ describe("AcpAdapter", () => {
               onStart: Effect.fn("splitReplay.onStart")(function* (ctrl) {
                 const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
                 for (const chunk of chunks) {
-                  yield* ctrl.emitSessionUpdate(u.user(chunk, "user-1"), target, {
-                    isReplay: true,
-                  });
+                  yield* ctrl.emitSessionUpdate(
+                    whole
+                      ? {
+                          sessionUpdate: "user_message",
+                          messageId: "user-1",
+                          content: [{ type: "text", text: chunk }],
+                        }
+                      : u.user(chunk, "user-1"),
+                    target,
+                    { isReplay: true },
+                  );
                 }
                 return acpStartResult(target);
               }),
@@ -3108,6 +3116,7 @@ describe("AcpAdapter", () => {
       const block = runtimeBlock.trimStart();
       const quoted = `${"z".repeat(65_536 - block.length)}${block} Why?`;
       assert.deepEqual(yield* replayed([quoted]), [quoted.slice(0, 65_536)]);
+      assert.deepEqual(yield* replayed([quoted], true), [quoted.slice(0, 65_536)]);
 
       // The cut only removes trailing runtime instructions: the whole request stays.
       const tailSplit = envelope.length - 65_000;

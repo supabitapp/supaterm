@@ -16,6 +16,7 @@ import {
   parseOriginUrlFromGitConfig,
   refSearchMatches,
   resolveAutoFeatureBranchName,
+  resolveBranchNameSuffix,
   sanitizeFeatureBranchName,
   WORKTREE_BRANCH_PREFIX,
 } from "./git.ts";
@@ -411,6 +412,17 @@ describe("resolveAutoFeatureBranchName", () => {
     ["fix/name", ["fix", "fix-2/name/sub"], "fix-2/name-2"],
   ])("resolves %s against namespace blockers %j", (preferredBranch, existingNames, expected) => {
     expect(resolveAutoFeatureBranchName(existingNames, preferredBranch)).toBe(expected);
+  });
+});
+
+describe("resolveBranchNameSuffix", () => {
+  it.each([
+    [["Feat"], "feat", "feat-2"],
+    [["Feat/topic"], "feat", "feat-2"],
+    [["feat", "FEAT-2"], "feat", "feat-3"],
+    [["feat/topic"], "Feat-topic", "Feat-topic"],
+  ])("ignores case when %j hold %s", (existing, base, expected) => {
+    expect(resolveBranchNameSuffix(new Set(existing), base)).toBe(expected);
   });
 });
 

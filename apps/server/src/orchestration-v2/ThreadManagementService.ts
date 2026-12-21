@@ -88,6 +88,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import { projectTurnItemForDetail } from "./WireProjection.ts";
 import { contextBoundaryOrdinal } from "./contextBoundary.ts";
+import { isUnreadSteer } from "./NotificationMailbox.ts";
 import {
   cancelledBeforeStart,
   latestRestartContinuation,
@@ -1312,6 +1313,12 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(loadError));
         return { resultRun: pending ? undefined : resultRun, runs: records.runs };
       }
+      const { turnItems } = yield* getProjectThreadRecords(input, ["turnItems"], {
+        turnItemRunIds: [resultRun.id],
+        turnItemTypes: ["user_message", "notification"],
+        turnItemStatuses: ["pending"],
+      });
+      if (turnItems.some(isUnreadSteer)) return { resultRun: undefined, runs: records.runs };
       const pending = yield* Effect.findFirst(
         records.runs.filter((run) => run.id === resultRun.id || runRanAfter(run, resultRun)),
         orchestrator.restartContinuationPending,

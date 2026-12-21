@@ -788,7 +788,10 @@ const make = Effect.gen(function* () {
 
   const freeBranchName = (branch: string, names: ReadonlyArray<ReadonlyArray<string>>) => {
     // A branch named like a parent path blocks every suffix beneath it, so flatten to a sibling.
-    const desired = names.some((list) => list.some((existing) => branch.startsWith(`${existing}/`)))
+    const lowered = branch.toLowerCase();
+    const desired = names.some((list) =>
+      list.some((existing) => lowered.startsWith(`${existing.toLowerCase()}/`)),
+    )
       ? branch.replaceAll("/", "-")
       : branch;
     return resolveBranchNameSuffix(new Set(names.flat()), desired);

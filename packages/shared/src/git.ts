@@ -102,9 +102,14 @@ export function resolveBranchNameSuffix(
   base: string,
   isLeaf = true,
 ): string {
-  const nestedParents = isLeaf ? nestedRefParentsUnder(existingRefs, base) : undefined;
+  const taken = new Set(Array.from(existingRefs, (refName) => refName.toLowerCase()));
+  const nestedParents = isLeaf ? nestedRefParentsUnder(taken, base.toLowerCase()) : undefined;
   let candidate = base;
-  for (let suffix = 2; existingRefs.has(candidate) || nestedParents?.has(candidate); suffix++) {
+  for (
+    let suffix = 2;
+    taken.has(candidate.toLowerCase()) || nestedParents?.has(candidate.toLowerCase());
+    suffix++
+  ) {
     candidate = `${base}-${suffix}`;
   }
   return candidate;

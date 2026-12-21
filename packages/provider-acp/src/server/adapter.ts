@@ -2709,21 +2709,25 @@ const unwrapLoadedUserText = (text: string, uncut: UncutUserText | undefined): s
   return recovered === uncut.text ? shown : boundedContentText(recovered);
 };
 
-const acpMessageText = (
+const acpMessageBlocks = (
   blocks: ReadonlyArray<EffectAcpSchema.ContentBlock>,
   user: boolean,
-): string =>
-  blocks
-    .flatMap((content) => {
-      if (user && content.type === "text") {
-        const shown = boundedContentText(stripSupatermPromptInstructions(content.text));
-        return shown.length === 0 ? [] : [shown];
-      }
-      const display = acpContentBlockDisplayText(content);
-      if (display === undefined) return [];
-      const shown = user ? stripSupatermPromptInstructions(display) : display;
-      return user && !shown ? [] : [shown];
-    })
+): ReadonlyArray<{ readonly display: string; readonly uncut: string }> =>
+  blocks.flatMap((content) => {
+    if (user && content.type === "text") {
+      const uncut = stripSupatermPromptInstructions(content.text);
+      const display = boundedContentText(uncut);
+      return display.length === 0 ? [] : [{ display, uncut }];
+    }
+    const display = acpContentBlockDisplayText(content);
+    if (display === undefined) return [];
+    const shown = user ? stripSupatermPromptInstructions(display) : display;
+    return user && !shown ? [] : [{ display: shown, uncut: shown }];
+  });
+
+const acpMessageText = (blocks: ReadonlyArray<EffectAcpSchema.ContentBlock>, user: boolean) =>
+  acpMessageBlocks(blocks, user)
+    .map((block) => block.display)
     .join("\n");
 
 const emptySnapshotState = (): SnapshotMessageState => ({
@@ -8177,10 +8181,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             update.sessionUpdate === "agent_thought"
           ) {
             if (update.content === undefined) return;
-            const text = acpMessageText(
-              update.content ?? [],
-              update.sessionUpdate === "user_message",
-            );
             yield* appendLoadedHistory(
               notification,
               update.sessionUpdate === "user_message"
@@ -8188,7 +8188,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 : update.sessionUpdate === "agent_thought"
                   ? "thought"
                   : "assistant",
-              [{ display: text, uncut: text }],
+              acpMessageBlocks(update.content ?? [], update.sessionUpdate === "user_message"),
               true,
             );
           } else if (
