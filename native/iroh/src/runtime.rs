@@ -223,18 +223,26 @@ impl Runtime {
                 let relays = Relays::parse(&relay_urls)?;
                 let target = if by_id {
                     let home = home_relay_url.and_then(|url| url.parse().ok());
+                    let (addr, moved) = dialer.addr_by_id(host, &relays, home).await;
                     Target {
-                        addr: dialer.addr_by_id(host, &relays, home).await,
+                        addr,
                         nearby: node::nearby(host, &direct_addrs),
-                        moved: dialer.moved.clone(),
+                        moved,
                     }
                 } else {
                     Target {
                         addr: dialer.addr(host, &relays, &direct_addrs).await,
                         nearby: None,
-                        moved: dialer.moved.clone(),
+                        moved: Arc::default(),
                     }
                 };
+                // Asked again for one that is open, the host only moved.
+                if let Some(doorway) = self.dials.get(&id) {
+                    doorway.retarget(target);
+                    let origin = doorway.origin.clone();
+                    (self.emit)(Event::DialReady { id, origin });
+                    return Ok(());
+                }
                 let emit = self.emit.clone();
                 let dial = id.clone();
                 let doorway = doorway::open(dialer.endpoint, target, port, move |via, peer_ip| {

@@ -578,17 +578,22 @@ async fn a_dial_by_id_reaches_a_nearby_host_without_lookup_or_relay() {
         "lookupUrl": "http://127.0.0.1:1/pkarr",
     }));
     client.next("ready").await;
-    client.send(json!({
-        "type": "dial.open",
-        "id": "dial",
-        "endpointId": host_id,
-        "relayUrls": [unreachable],
-        "byId": true,
-        "homeRelayUrl": unreachable,
-        "directAddrs": addrs,
-    }));
-    let ready = client.next("dial.ready").await;
-    let origin = ready["origin"].as_str().unwrap();
+    // The client learns the addresses only once the doorway is open.
+    let mut origins = Vec::new();
+    for addrs in [json!([]), addrs] {
+        client.send(json!({
+            "type": "dial.open",
+            "id": "dial",
+            "endpointId": host_id,
+            "relayUrls": [unreachable],
+            "byId": true,
+            "homeRelayUrl": unreachable,
+            "directAddrs": addrs,
+        }));
+        origins.push(client.next("dial.ready").await["origin"].clone());
+    }
+    assert_eq!(origins[0], origins[1]);
+    let origin = origins[0].as_str().unwrap();
     let response = exchange(origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
     assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
 }

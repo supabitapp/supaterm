@@ -83,7 +83,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           },
           undefined,
         ],
-        [{ publicRelayUrl: { value: "wss://relay.supaterm.com", locked: true } }, undefined],
+        [{ publicRelayUrl: { value: "wss://relay.supaterm.com/", locked: true } }, undefined],
       ] as const) {
         const policy = yield* loadFrom(
           JSON.stringify({ schemaVersion: 1, organization: "Example Corp", settings }),

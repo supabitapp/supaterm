@@ -49,7 +49,7 @@ function helpers() {
   };
 }
 
-it("dials a host nobody described on Supaterm's relays, and again once its helper dies", async () => {
+it("follows what it learns about a host, and dials again once its helper dies", async () => {
   const { helper, sent, die } = helpers();
   const homeRelayUrl = DEFAULT_IROH_RELAY_URLS[1]!;
   let route: Parameters<typeof openIrohDoorway>[0]["route"] = () => undefined;
@@ -62,6 +62,8 @@ it("dials a host nobody described on Supaterm's relays, and again once its helpe
   expect(await doorway.prepare()).toBe("http://127.0.0.1:40000");
   expect(await doorway.prepare()).toBe("http://127.0.0.1:40000");
   route = () => ({ relayUrls: DEFAULT_IROH_RELAY_URLS, homeRelayUrl });
+  expect(await doorway.prepare()).toBe("http://127.0.0.1:40000");
+  expect(await doorway.prepare()).toBe("http://127.0.0.1:40000");
   die();
   await Promise.resolve();
   const reopened = await Promise.all([doorway.prepare(), doorway.prepare()]);
@@ -78,7 +80,12 @@ it("dials a host nobody described on Supaterm's relays, and again once its helpe
     relayUrls: DEFAULT_IROH_RELAY_URLS,
     byId: true,
   };
-  expect(sent).toEqual([start, dial, start, { ...dial, homeRelayUrl }]);
+  const moved = { ...dial, homeRelayUrl };
+  expect(sent).toEqual([start, dial, moved, start, moved]);
+  die();
+  await Promise.resolve();
+  const reopening = expect(doorway.prepare()).rejects.toThrow("Relay doorway closed");
   await doorway.close();
-  await expect(doorway.prepare()).rejects.toThrow("Relay doorway closed");
+  await reopening;
+  expect(sent).toHaveLength(5);
 });

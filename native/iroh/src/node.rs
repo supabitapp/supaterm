@@ -107,7 +107,8 @@ fn relay_config(relay: RelayUrl) -> RelayConfig {
 }
 
 type Listed = Arc<Mutex<HashSet<RelayUrl>>>;
-type DialedById = Arc<std::sync::Mutex<HashSet<EndpointId>>>;
+/// The hosts to look up, each with who to tell when a lookup finds it elsewhere.
+type DialedById = Arc<std::sync::Mutex<HashMap<EndpointId, Arc<Notify>>>>;
 
 /// The relay each host was last found on. A phone ends its transport while it is in
 /// the background, so this outlives the endpoint that asked.
@@ -120,7 +121,6 @@ static FOUND: LazyLock<std::sync::Mutex<HashMap<EndpointId, EndpointInfo>>> =
 #[derive(Clone)]
 pub struct Dialer {
     pub endpoint: Endpoint,
-    pub moved: Arc<Notify>,
     listed: Listed,
     by_id: DialedById,
 }
@@ -132,7 +132,6 @@ pub struct Dialer {
 #[derive(Debug)]
 struct HostLookup {
     url: Url,
-    moved: Arc<Notify>,
     listed: Listed,
     by_id: DialedById,
 }
@@ -140,7 +139,6 @@ struct HostLookup {
 #[derive(Debug)]
 struct HostResolver {
     client: PkarrRelayClient,
-    moved: Arc<Notify>,
     listed: Listed,
     by_id: DialedById,
 }
@@ -153,7 +151,6 @@ impl AddressLookupBuilder for HostLookup {
         let dns = endpoint.dns_resolver()?.clone();
         Ok(HostResolver {
             client: PkarrRelayClient::new(self.url, endpoint.tls_config().clone(), dns),
-            moved: self.moved,
             listed: self.listed,
             by_id: self.by_id,
         })
@@ -199,14 +196,12 @@ async fn look_up(
 
 impl AddressLookup for HostResolver {
     fn resolve(&self, id: EndpointId) -> Option<BoxStream<Result<Item, LookupError>>> {
-        if !self.by_id.lock().ok()?.contains(&id) {
-            return None;
-        }
+        let moved = self.by_id.lock().ok()?.get(&id)?.clone();
         let looked_up = n0_future::stream::once_future(look_up(
             self.client.clone(),
             id,
             self.listed.clone(),
-            self.moved.clone(),
+            moved,
         ));
         Some(match FOUND.lock().ok()?.get(&id).cloned() {
             Some(info) => {
@@ -245,23 +240,24 @@ impl Dialer {
     /// answers holds the relay path back by about a second.
     ///
     /// `home` is where the host last said it was, which outranks an older lookup and is
-    /// all there is after a restart.
+    /// all there is after a restart. The notice comes when a lookup finds the host elsewhere.
     pub async fn addr_by_id(
         &self,
         id: EndpointId,
         relays: &Relays,
         home: Option<RelayUrl>,
-    ) -> EndpointAddr {
+    ) -> (EndpointAddr, Arc<Notify>) {
         self.list(relays).await;
         if let Some(home) = home
             && let Ok(mut found) = FOUND.lock()
         {
             found.insert(id, EndpointInfo::new(id).with_relay_url(home));
         }
-        if let Ok(mut dialed) = self.by_id.lock() {
-            dialed.insert(id);
-        }
-        EndpointAddr::new(id)
+        let moved = match self.by_id.lock() {
+            Ok(mut dialed) => dialed.entry(id).or_default().clone(),
+            Err(_) => Arc::default(),
+        };
+        (EndpointAddr::new(id), moved)
     }
 }
 
@@ -303,12 +299,10 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
 pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer, NodeError> {
     let listed: Listed = Arc::new(Mutex::new(relays.iter().cloned().collect()));
     let by_id = DialedById::default();
-    let moved = Arc::new(Notify::new());
     let client = builder(relays.iter().cloned());
     let client = match lookup {
         Some(url) => client.address_lookup(HostLookup {
             url,
-            moved: moved.clone(),
             listed: listed.clone(),
             by_id: by_id.clone(),
         }),
@@ -320,7 +314,6 @@ pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer,
         .map_err(|e| NodeError::Bind(e.to_string()))?;
     Ok(Dialer {
         endpoint,
-        moved,
         listed,
         by_id,
     })

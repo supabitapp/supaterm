@@ -116,6 +116,7 @@ struct Session {
 /// Where a host is dialed. `nearby` holds its saved addresses, for when neither the lookup
 /// nor a relay leads to it, as on a network without internet. They wait, because one that
 /// no longer answers holds the relay path back.
+#[derive(Clone)]
 pub struct Target {
     pub addr: EndpointAddr,
     pub nearby: Option<EndpointAddr>,
@@ -125,7 +126,7 @@ pub struct Target {
 
 struct Shared {
     endpoint: Endpoint,
-    target: Target,
+    target: StdMutex<Target>,
     authority: String,
     session: Mutex<Session>,
     on_path: PathListener,
@@ -139,18 +140,30 @@ pub struct Doorway {
     shared: Arc<Shared>,
 }
 
-impl Drop for Doorway {
+/// The last request to end drops the session, after the doorway aborts them all. The
+/// path watcher holds the connection too, so nothing else would close it.
+impl Drop for Session {
     fn drop(&mut self) {
-        self.accept.abort();
-        if let Ok(mut session) = self.shared.session.try_lock()
-            && let Some((live, _)) = session.live.take()
-        {
+        if let Some((live, _)) = &self.live {
             crate::node::close(&live.conn, crate::node::CLOSE_OK, b"closed");
         }
     }
 }
 
+impl Drop for Doorway {
+    fn drop(&mut self) {
+        self.accept.abort();
+    }
+}
+
 impl Doorway {
+    /// Changes where the next dial goes. A connection in use stays.
+    pub fn retarget(&self, target: Target) {
+        if let Ok(mut current) = self.shared.target.lock() {
+            *current = target;
+        }
+    }
+
     /// The connection may have died with the old network or while the app was suspended,
     /// so it is doubted until the host acknowledges a datagram. The host reads none.
     pub fn network_changed(&self) {
@@ -177,7 +190,7 @@ pub async fn open(
     let authority = format!("127.0.0.1:{}", listener.local_addr()?.port());
     let shared = Arc::new(Shared {
         endpoint,
-        target,
+        target: StdMutex::new(target),
         authority: authority.clone(),
         session: Mutex::new(Session::default()),
         on_path: Arc::new(on_path),
@@ -210,13 +223,13 @@ pub async fn open(
 }
 
 impl Shared {
-    async fn dial(&self) -> Result<Connection, ConnectError> {
+    async fn dial(&self, target: Target) -> Result<Connection, ConnectError> {
         let connect = |addr: &EndpointAddr| self.endpoint.connect(addr.clone(), TUNNEL_ALPN);
         let mut attempts = FuturesUnordered::new();
-        attempts.push(connect(&self.target.addr));
-        let mut nearby = self.target.nearby.as_ref();
+        attempts.push(connect(&target.addr));
+        let mut nearby = target.nearby.as_ref();
         let wait = tokio::time::sleep(NEARBY_AFTER);
-        let moved = self.target.moved.notified();
+        let moved = target.moved.notified();
         tokio::pin!(wait, moved);
         let mut following = true;
         loop {
@@ -237,7 +250,7 @@ impl Shared {
                 // QUIC waits a second before it resends to where the host is now.
                 () = &mut moved, if following => {
                     following = false;
-                    attempts.push(connect(&self.target.addr));
+                    attempts.push(connect(&target.addr));
                 }
             }
         }
@@ -261,7 +274,10 @@ impl Shared {
             }
             session.failed = None;
         }
-        let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial());
+        let Ok(target) = self.target.lock().map(|target| target.clone()) else {
+            return Err(Failure::HostOffline);
+        };
+        let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial(target));
         let dialed = match &session.live {
             Some((quiet, _)) => tokio::select! {
                 dialed = async {

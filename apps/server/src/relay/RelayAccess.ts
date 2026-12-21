@@ -34,13 +34,15 @@ interface Reach {
 
 type HostState =
   | { readonly _tag: "Off"; readonly state: "off" | "idle" | "invalid-url" }
-  | ({ readonly _tag: "Superseded" } & Reach)
-  | ({
+  | { readonly _tag: "Superseded"; readonly reach: Reach }
+  | {
       readonly _tag: "Running";
+      /** Also tells one run from the next. */
+      readonly reach: Reach;
       /** `unavailable` when this install cannot run the transport at all. */
       readonly relay: "connecting" | "connected" | "unavailable";
       readonly endpoints: ServerIrohEndpoints | null;
-    } & Reach);
+    };
 
 const OFF: HostState = { _tag: "Off", state: "off" };
 
@@ -56,9 +58,9 @@ const advertisementOf = (host: HostState) =>
   host._tag === "Off"
     ? null
     : {
-        relayEndpoint: host.address,
+        relayEndpoint: host.reach.address,
         relayUrl: RETIRED_RELAY_URL,
-        irohRelayUrls: host.relayUrls,
+        irohRelayUrls: host.reach.relayUrls,
       };
 
 const statusOf = (host: HostState): RelayHostStatus => ({
@@ -77,7 +79,8 @@ const hostAfter = (
   host: Extract<HostState, { readonly _tag: "Running" }>,
   event: Exclude<IrohHost.IrohHostEvent, { readonly _tag: "Duplicate" }>,
 ): HostState => {
-  const endpoints = host.endpoints ?? { address: host.address, addrs: [] };
+  const { address, relayUrls } = host.reach;
+  const endpoints = host.endpoints ?? { address, addrs: [] };
   switch (event._tag) {
     case "Stopped":
       return { ...host, relay: "connecting", endpoints: null };
@@ -87,7 +90,7 @@ const hostAfter = (
       return {
         ...host,
         endpoints: {
-          address: host.address,
+          address,
           addrs: event.addrs,
           ...(event.tailscaleIps?.length ? { tailscaleIps: event.tailscaleIps } : {}),
           ...(endpoints.homeRelayUrl === undefined ? {} : { homeRelayUrl: endpoints.homeRelayUrl }),
@@ -98,7 +101,7 @@ const hostAfter = (
         ? {
             ...host,
             relay: "connected",
-            endpoints: host.relayUrls.includes(event.url)
+            endpoints: relayUrls.includes(event.url)
               ? { ...endpoints, homeRelayUrl: event.url }
               : host.endpoints,
           }
@@ -158,12 +161,12 @@ const make = Effect.gen(function* () {
   ) {
     const current = yield* SubscriptionRef.get(state);
     // Nothing an ended run still reports counts.
-    if (current._tag !== "Running" || current.relayUrls !== reach.relayUrls) return;
+    if (current._tag !== "Running" || current.reach !== reach) return;
     if (event._tag === "Duplicate") {
       yield* Effect.logWarning(
         "Encrypted Relay identity is active on another host; reconnect is stopped.",
       );
-      return yield* SubscriptionRef.set(state, { _tag: "Superseded", ...reach });
+      return yield* SubscriptionRef.set(state, { _tag: "Superseded", reach });
     }
     const next = hostAfter(current, event);
     if (event._tag === "Relay" && event.connected && current.relay !== "connected")
@@ -185,22 +188,21 @@ const make = Effect.gen(function* () {
       const existing = yield* identity.existing;
       if (!activate && Option.isNone(existing)) return yield* off("idle");
       const { secret, address } = Option.isSome(existing) ? existing.value : yield* identity.get;
-      // A copy, so that each run is told apart by the list it was given.
-      const reach: Reach = { address, relayUrls: [...relayUrls] };
+      const reach: Reach = { address, relayUrls };
       yield* SubscriptionRef.set(state, {
         _tag: "Running",
         relay: "connecting",
         endpoints: null,
-        ...reach,
+        reach,
       });
       const run = runFork(
         irohHost.run({
           secret,
-          relayUrls: reach.relayUrls,
+          relayUrls,
           report: (event) => report(event, reach),
         }),
       );
-      running = { relayUrls: reach.relayUrls, stop: Fiber.interrupt(run) };
+      running = { relayUrls, stop: Fiber.interrupt(run) };
     },
     lock.withPermit,
     Effect.mapError((cause) =>

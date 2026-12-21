@@ -117,10 +117,11 @@ const withRetiredRelayUrl = (document: ManagedPolicyDocument): ManagedPolicyDocu
   const { publicRelayUrl: _retired, ...settings } = document.settings ?? {};
   const relays = settings.irohRelayUrls?.value;
   const movedToOwn = Array.isArray(relays) && relays.length > 0;
+  const wasDefault = String(retired.value).trim().replace(/\/+$/, "") === RETIRED_RELAY_URL;
   return {
     ...document,
     settings,
-    ...(retired.locked && retired.value !== RETIRED_RELAY_URL && !movedToOwn
+    ...(retired.locked && !wasDefault && !movedToOwn
       ? { limits: { ...document.limits, relay: false } }
       : {}),
   };
