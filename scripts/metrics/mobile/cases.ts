@@ -190,6 +190,8 @@ const openThread = Effect.fn("metrics.openThread")(function* (
   yield* Effect.sleep("1 second");
 });
 
+const BESIDE_STREAM_MS = 8_000;
+
 const TYPED = "check the helpers";
 export const SCROLL_HOME_THREAD_COUNT = 60;
 
@@ -410,7 +412,7 @@ export const CASES = {
     yield* toHome(ctx);
     return yield* Effect.forEach(
       [
-        ["pulls", "Pulls"],
+        ["pulls", "Pull requests"],
         ["usage", "Usage"],
         ["threads", "Threads"],
       ] as const,
@@ -430,7 +432,7 @@ export const CASES = {
       yield* measure(
         ctx,
         { case: "pull-request", step: "list", visit: "step" },
-        ctx.device.press('role=button label="Pulls"'),
+        ctx.device.press('role=button label="Pull requests"'),
       ),
     );
     const row = yield* findNode(ctx, "pull request row", (label) =>
@@ -451,7 +453,7 @@ export const CASES = {
 
   issues: Effect.fn("metrics.issues")(function* (ctx: CaseContext) {
     yield* toHome(ctx);
-    yield* ctx.device.press('role=button label="Pulls"');
+    yield* ctx.device.press('role=button label="Pull requests"');
     yield* pressSwitcher(ctx, "Pull requests, switch list");
     const target = yield* findNode(ctx, "Issues menu item", (label) => label === "Issues");
     const step = yield* measure(
@@ -529,6 +531,50 @@ export const CASES = {
         yield* ctx.device.swipe(x, Math.round(root.height * 0.3), Math.round(root.height * 0.8));
     });
     return [yield* measure(ctx, { case: "scroll-long", step: "drag-up", visit: "step" }, drag)];
+  }),
+
+  // What a thread streaming elsewhere costs the screen in front, which nobody touches.
+  "beside-stream": Effect.fn("metrics.besideStream")(function* (ctx: CaseContext) {
+    const { device, session } = ctx;
+    const id = yield* session.env.launch(
+      `Bench beside ${ctx.round}`,
+      "Write the report. [[eval:stream:3000:120]]",
+    );
+    const watch = Effect.fn("metrics.besideStream.watch")(function* (step: string) {
+      yield* Effect.sleep("3 seconds");
+      yield* device.waitFor("the scripted reply", (state) => state.threads[id] === "working");
+      yield* device.evaluate("__supatermBehavior.perfStart()");
+      yield* Effect.sleep(BESIDE_STREAM_MS);
+      const window = JSON.parse(
+        String(yield* device.evaluate("__supatermBehavior.perfStop()")),
+      ) as PerfWindow;
+      return stepOf(window, { case: "beside-stream", step, visit: "step", round: ctx.round }, null);
+    });
+    return yield* Effect.gen(function* () {
+      const steps: Step[] = [];
+      yield* toHome(ctx);
+      steps.push(yield* watch("home"));
+      yield* device.press('role=button label="Pull requests"');
+      steps.push(yield* watch("pulls"));
+      yield* device.press('role=button label="Usage"');
+      steps.push(yield* watch("usage"));
+      yield* device.press('role=button label="Threads"');
+      yield* openThread(ctx, ctx.fixtures.short);
+      steps.push(yield* watch("other-thread"));
+      yield* toHome(ctx);
+      yield* device.open("new");
+      yield* device.press(
+        yield* findNode(ctx, "project to start in", (label) => label.startsWith("acme-app")),
+      );
+      yield* device.waitFor("a new draft", (state) => state.route?.name === "Thread", 10_000);
+      steps.push(yield* watch("new-task"));
+      yield* toHome(ctx);
+      yield* device.press(yield* waitForRow(ctx, `Bench beside ${ctx.round}`));
+      yield* device.waitFor("the streaming thread", (state) => isThread(state, id), 10_000);
+      steps.push(yield* watch("streaming-thread"));
+      yield* toHome(ctx);
+      return steps;
+    }).pipe(Effect.ensuring(session.env.interruptAll().pipe(Effect.ignore)));
   }),
 
   "scroll-home": scrollHome("scroll-home"),
