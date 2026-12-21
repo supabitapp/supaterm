@@ -835,7 +835,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadGuestShare: createNativeStackScreen({
       screen: ThreadGuestShareSheet,
-      options: sheetRoute({ detent: 0.82 }),
+      options: sheetRoute({ detent: 0.9 }),
     }),
     ThreadWorkspaceFolder: createNativeStackScreen({
       screen: ThreadWorkspaceFolderRoute,

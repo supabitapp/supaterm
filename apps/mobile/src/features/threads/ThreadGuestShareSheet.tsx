@@ -339,6 +339,7 @@ function LiveLink({
       <View className="flex-row gap-3">
         <View className="flex-1">
           <Button
+            size="large"
             label={gt`Reset link`}
             tone="secondary"
             fullWidth
@@ -348,6 +349,7 @@ function LiveLink({
         </View>
         <View className="flex-1">
           <Button
+            size="large"
             label={gt`Stop sharing`}
             tone="danger"
             fullWidth
