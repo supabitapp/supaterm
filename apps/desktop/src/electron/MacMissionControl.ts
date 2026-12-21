@@ -13,10 +13,10 @@ async function install(environment: DesktopEnvironment["Service"]) {
   if (!initialize(directory)) return;
   const activity = koffi.struct({
     working: "int",
-    waiting: "int",
-    hasApproval: "bool",
+    secondaryCount: "int",
+    secondaryKind: "const char *",
     workingLabel: "const char *",
-    waitingLabel: "const char *",
+    secondaryLabel: "const char *",
   });
   return library.func("SupatermSetMissionControlActivity", "void", [
     "int",

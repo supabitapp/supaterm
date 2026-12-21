@@ -217,14 +217,13 @@ export type SidebarSection = ThreadGroupSection;
 
 /** Resolve the shelf a visible thread belongs to. Snooze is temporary and
  * wins until its wake boundary; completion then wins over a stale pin. */
-export function resolveSidebarThreadSection(input: {
-  readonly snoozed: boolean;
-  readonly done: boolean;
-  readonly pinned: boolean;
-}): SidebarSection {
-  if (input.snoozed) return "snoozed";
-  if (input.done) return "done";
-  if (input.pinned) return "pinned";
+export function resolveSidebarThreadSection(
+  thread: SidebarThreadSummary,
+  now: string,
+): SidebarSection {
+  if (effectiveSnoozed(thread, { now })) return "snoozed";
+  if (thread.doneOverride === "done") return "done";
+  if (thread.pinnedAt != null) return "pinned";
   return "active";
 }
 

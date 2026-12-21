@@ -1,17 +1,59 @@
 import { useAtomValue } from "@effect/atom-react";
 import { deadlineStore } from "@supaterm/client-runtime/clock";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import { placePinnedGroups } from "@supaterm/client-runtime/state/thread-groups";
+import {
+  hasUnseenCompletion,
+  resolveThreadRowShownStatus,
+} from "@supaterm/client-runtime/state/thread-row-status";
+import type { EnvironmentId, MissionControlActivity as Activity } from "@supaterm/contracts";
 import { activityCounts, activityRows, threadActivity } from "@supaterm/shared/mobileActivity";
+import { monitorHoldsWakeCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { msg, plural, useMessages } from "gt-react";
 import { useEffect } from "react";
 
+import { environmentProjects } from "../../state/projects";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
   environmentSnapshotAtom,
   liveShellEnvironmentIdsAtom,
 } from "../../state/shell";
+import { environmentThreadShells } from "../../state/threads";
+import { resolveSidebarThreadSection } from "../Sidebar.logic";
+
+const activeUnread = Atom.make((get) => {
+  const environments = get(liveShellEnvironmentIdsAtom);
+  const now = new Date().toISOString();
+  let nextWake = Infinity;
+  const pinned: EnvironmentThreadShell[] = [];
+  const unread: EnvironmentThreadShell[] = [];
+  for (const thread of get(environmentThreadShells.navigationThreadShellsAtom)) {
+    if (!environments.has(thread.environmentId)) continue;
+    const section = resolveSidebarThreadSection(thread, now);
+    if (section === "snoozed" && thread.snoozedUntil) {
+      nextWake = Math.min(nextWake, Date.parse(thread.snoozedUntil));
+      continue;
+    }
+    if (section === "pinned" && thread.group) pinned.push(thread);
+    if (
+      section !== "active" ||
+      resolveThreadRowShownStatus(thread) !== "ready" ||
+      !hasUnseenCompletion(thread) ||
+      monitorHoldsWakeCompletion(thread.source)
+    )
+      continue;
+    const projects = get(environmentProjects.environmentProjectIndexAtom(thread.environmentId));
+    const project = projects.get(thread.projectId);
+    if (project && !project.archivedAt) unread.push(thread);
+  }
+  if (Number.isFinite(nextWake)) {
+    get.addFinalizer(deadlineStore(nextWake).subscribe(() => get.refreshSelf()));
+  }
+  placePinnedGroups(pinned, unread);
+  return unread.length;
+});
 
 const idle = { working: 0, waiting: 0, hasApproval: false };
 
@@ -65,25 +107,36 @@ const activity = Atom.withEquality(
       waiting += counts.waiting;
       hasApproval ||= counts.hasApproval;
     }
-    if (!working && !waiting && !get(allEnvironmentProjectSnapshotsReadyAtom)) return null;
-    return { working, waiting, hasApproval };
+    const secondaryCount = waiting || get(activeUnread);
+    if (!working && !secondaryCount && !get(allEnvironmentProjectSnapshotsReadyAtom)) return null;
+    const secondaryKind: Activity["secondaryKind"] = hasApproval
+      ? "approval"
+      : waiting
+        ? "input"
+        : "unread";
+    return { working, secondaryCount, secondaryKind };
   }),
   (a, b) =>
-    a?.working === b?.working && a?.waiting === b?.waiting && a?.hasApproval === b?.hasApproval,
+    a?.working === b?.working &&
+    a?.secondaryCount === b?.secondaryCount &&
+    a?.secondaryKind === b?.secondaryKind,
 );
 
 export function MissionControlActivity() {
   const counts = useAtomValue(activity);
   const m = useMessages();
-  const workingLabel = counts?.working || counts?.waiting ? m(msg("Working")) : m(msg("All idle"));
-  const waitingLabel = m(
-    msg`${plural({ count: counts?.waiting ?? 0 }, { one: "Needs you", other: "Need you" })}`,
-  );
+  const workingLabel = counts?.working ? m(msg("Working")) : m(msg("All idle"));
+  const secondaryLabel =
+    counts?.secondaryKind === "unread"
+      ? m(msg("Unread"))
+      : m(
+          msg`${plural({ count: counts?.secondaryCount ?? 0 }, { one: "Needs you", other: "Need you" })}`,
+        );
   const publish = window.desktopBridge?.setMissionControlActivity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes live counts to the native Mission Control thumbnail
   useEffect(() => {
-    void publish?.(counts && { ...counts, workingLabel, waitingLabel }).catch(() => undefined);
-  }, [publish, counts, workingLabel, waitingLabel]);
+    void publish?.(counts && { ...counts, workingLabel, secondaryLabel }).catch(() => undefined);
+  }, [publish, counts, workingLabel, secondaryLabel]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears the thumbnail when the authenticated shell unmounts
   useEffect(
     () => () => {

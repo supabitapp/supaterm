@@ -1019,10 +1019,10 @@ const agentCount = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2_14
 const activityLabel = Schema.String.check(Schema.isMaxLength(128));
 export const MissionControlActivitySchema = Schema.Struct({
   working: agentCount,
-  waiting: agentCount,
-  hasApproval: Schema.Boolean,
+  secondaryCount: agentCount,
+  secondaryKind: Schema.Literals(["approval", "input", "unread"]),
   workingLabel: activityLabel,
-  waitingLabel: activityLabel,
+  secondaryLabel: activityLabel,
 });
 export type MissionControlActivity = typeof MissionControlActivitySchema.Type;
 
