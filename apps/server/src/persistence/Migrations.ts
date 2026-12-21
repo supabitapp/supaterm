@@ -216,6 +216,7 @@ const migrationEntries = [
     () => import("./Migrations/172_PullRequestWatchCandidateIndex.ts"),
   ],
   [173, "PeerLinkIrohRelays", () => import("./Migrations/173_PeerLinkIrohRelays.ts")],
+  [174, "DropPeerLinkRelayUrl", () => import("./Migrations/174_DropPeerLinkRelayUrl.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
