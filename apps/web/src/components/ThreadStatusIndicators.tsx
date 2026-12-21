@@ -55,7 +55,7 @@ import { Button } from "./ui/button";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 import { preloadThreadTerminalDrawer } from "./PersistentThreadTerminals";
 
-import { useEnvironmentQuery } from "../state/query";
+import { useEnvironmentQuery, useEnvironmentQuerySelector } from "../state/query";
 import {
   linkedPullRequestDetailAtom,
   useLinkedThreadPullRequestSummary,
@@ -118,6 +118,8 @@ export interface LinkedThreadPullRequestStatus {
   readonly sourceControlProvider: NonNullable<VcsStatusResult["sourceControlProvider"]>;
 }
 
+const ignoreResult = () => null;
+
 export function useLinkedThreadPullRequest(
   environmentId: EnvironmentId | null,
   pullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined,
@@ -132,10 +134,11 @@ export function useLinkedThreadPullRequest(
   // must not touch the summary cache on every render.
   const reference = fallback == null ? null : linkedPullRequestReference(fallback);
   // Mounted for its answers, which land in the shared summary read below.
-  useEnvironmentQuery(
+  useEnvironmentQuerySelector(
     !enabled || environmentId === null || reference === null
       ? null
       : linkedPullRequestDetailAtom({ environmentId, input: reference }),
+    ignoreResult,
   );
   const detail = useSharedPullRequestSummary(environmentId, reference);
   return currentStatus ?? (detail === null ? null : summaryStatus(detail));

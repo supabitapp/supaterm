@@ -40,6 +40,7 @@ const INTERACTION_CASES = [
   "surfaces",
   "terminal",
   "settings",
+  "pages",
 ] as const;
 /** Every case the benchmark can run, in the order it runs them. */
 export const CASES = [...SWITCH_CASES, ...INTERACTION_CASES] as const;
@@ -55,7 +56,8 @@ const Renders = Schema.Struct({
   /** Component renders, a bailed-out subtree not counted. */
   renders: Schema.Number,
   top: Schema.Array(Count),
-  /** `Component cause`: mount, state#<hook slot>, props:<changed keys>, parent-same-props<-Parent or context. */
+  /** `Component cause`: mount, state#<hook slot>, props:<changed keys>, parent-same-props<-Parent or
+   * context:<changed keys>. */
   causes: Schema.Array(Count),
 });
 export type Renders = typeof Renders.Type;

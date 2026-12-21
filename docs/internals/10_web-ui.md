@@ -142,15 +142,19 @@ Every file under `apps/web/src` must compile. Lint makes those rules errors ther
 no built-in oxlint rule bans them outright. It also rejects `"use memo"`. The compiler withholds a
 cache scope when a value reaches plain function calls on both sides of a hook call. A `"use memo"`
 helper forces one, but hides the ordering problem. Fix the order instead: plain uses of a value go
-before the hook, or the helper is inlined. Even a boolean counts when it comes from a method call
-on a value the compiler cannot type, such as state, props or a reassigned `let`. Once it reaches a
-method on a ref, every closure using that ref can lose its scope too, with no diagnostic. Compute
-such flags with operators, like `items.length > 0`. A `use*` helper that calls no hook is compiled
-as a plain function and caches nothing, so a derived-value helper reads its source hook itself
-instead of taking the value as an argument. `supaterm/no-hookless-use-function` rejects a `use*`
-function that calls no hook. Lint misses some bailouts, notably `try` with `finally` and `throw`
-inside `try`, so [`reactCompilerCoverage.test.ts`](../../apps/web/src/reactCompilerCoverage.test.ts)
-compiles every file and fails on any skip. Async handlers rarely need `try`: an atom command
-settles into a result, so cleanup can follow the `await`, and `settlePromise` does the same for a
+before the hook, or the helper is inlined. Calling a function the component defines while it
+renders, as in `{rowControls(id)}`, uncaches everything that function captures; make it a component.
+Even a boolean counts when it comes from a method call on a value the compiler cannot type, such as
+state, props or a reassigned `let`. Once it reaches a method on a ref, every closure using that ref
+can lose its scope too, with no diagnostic. Compute such flags with operators, like `items.length >
+0`. A `use*` helper that calls no hook is compiled as a plain function and caches nothing, so a
+derived-value helper reads its source hook itself instead of taking the value as an argument.
+`supaterm/no-hookless-use-function` rejects a `use*` function that calls no hook. Lint misses some
+bailouts, notably `try` with `finally` and `throw` inside `try`, so
+[`reactCompilerCoverage.test.ts`](../../apps/web/src/reactCompilerCoverage.test.ts) compiles every
+file and fails on any skip. It also checks that the values every row of the timeline and the pull
+request diff reads stay cached; add a list's shared values there. Async handlers rarely need `try`:
+an atom command settles into a result, so cleanup can follow the `await`, and `settlePromise` does
+the same for a
 promise that may reject. `useStableCallback` still marks handlers that leave a large component, as
 described above.

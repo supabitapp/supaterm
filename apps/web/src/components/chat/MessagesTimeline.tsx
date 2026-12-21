@@ -91,6 +91,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { resolveChatListAnchoredEndSpace } from "@supaterm/shared/chatList";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
+  createContext,
   type ReactNode,
   type Ref,
   type SyntheticEvent,
@@ -259,6 +260,12 @@ export type MessagesTimelineHistoryControls = Omit<ThreadHistoryControls, "onLoa
   readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam>;
   readonly onLoadGap?: (seamItemId: string) => Promise<unknown>;
 };
+
+const NO_HISTORY_GAPS: ReadonlyMap<string | null, ReadonlyArray<string>> = new Map();
+const TimelineHistoryGapsCtx = createContext<{
+  readonly seamsByRow: ReadonlyMap<string | null, ReadonlyArray<string>>;
+  readonly onLoadGap: MessagesTimelineHistoryControls["onLoadGap"];
+}>({ seamsByRow: NO_HISTORY_GAPS, onLoadGap: undefined });
 
 interface MessagesTimelineProps {
   pendingApprovals?: ReadonlyArray<PendingApproval>;
@@ -1634,17 +1641,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     timelineRowHistoryEndOrdinal,
     (row) => (row.kind === "turn-fold" && !row.expanded ? row.runId : undefined),
   );
-  const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
-  const onLoadGap = historyControls?.onLoadGap;
-  const gapControls = (rowId: string | null) =>
-    onLoadGap
-      ? gapSeamsByRow
-          .get(rowId)
-          ?.map((seam) => <TimelineHistoryGap key={seam} onLoad={() => onLoadGap(seam)} />)
-      : null;
+  const historyGaps = {
+    seamsByRow: gapSeamsByRow.size === 0 ? NO_HISTORY_GAPS : gapSeamsByRow,
+    onLoadGap: historyControls?.onLoadGap,
+  };
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
-      {gapControls(item.id)}
+      <TimelineHistoryGaps rowId={item.id} />
       <div
         className="messages-timeline-row-frame"
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
@@ -1670,7 +1673,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     identity: listIdentityKey,
     rowCount: rows.length,
     sharedState,
-    gapRowsKey,
   };
   const timelineListFooter = (
     <TimelineListFooter
@@ -1678,7 +1680,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onGrow={onFooterGrow}
       status={footerStatus}
     >
-      {gapControls(null)}
+      <TimelineHistoryGaps rowId={null} />
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>
@@ -1802,56 +1804,58 @@ const ConversationTimeline = memo(function ConversationTimeline({
                     : {})}
                 />
               ) : null}
-              <LegendList<MessagesTimelineRow>
-                ref={setTimelineList}
-                data={rows}
-                extraData={listExtraData}
-                keyExtractor={keyExtractor}
-                getItemType={getItemType}
-                renderItem={renderItem}
-                recycleItems={false}
-                estimatedItemSize={90}
-                initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
-                // Legend needs a data refresh to mount new pins without a scroll event.
-                dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
-                {...(alwaysRender ? { alwaysRender } : {})}
-                onLoad={handleListLoad}
-                {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
-                contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
-                maintainScrollAtEnd={resizePin.maintainScrollAtEnd}
-                onLayout={resizePin.onViewportResize}
-                // A restore owns the scroll position until it lands. Anchoring would
-                // move it for the previous thread's header as the list swaps threads.
-                maintainVisibleContentPosition={
-                  findActive || citationPositioning || restoringThreadPosition
-                    ? false
-                    : maintainVisibleContentPosition
-                }
-                maintainScrollAtEndThreshold={1}
-                onScroll={handleScroll}
-                onStartReached={handleHistoryPrefetch}
-                onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
-                onItemSizeChanged={handleItemSizeChanged}
-                onMetricsChange={scheduleMinimapRefresh}
-                // Keyboard scrolling only moves the focused element; F6 and clicks land here.
-                tabIndex={-1}
-                data-workspace-focus-default
-                // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
-                showsHorizontalScrollIndicator={false}
-                style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
-                className={cn(
-                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
-                  topFadeEnabled && "topbar-scroll-fade",
-                  // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
-                  restoringThreadPosition &&
-                    anchorLastUserMessage &&
-                    restoreRowIndex >= 0 &&
-                    alignedThreadKey !== listIdentityKey &&
-                    "invisible",
-                )}
-                ListHeaderComponent={listHeader}
-                ListFooterComponent={timelineListFooter}
-              />
+              <TimelineHistoryGapsCtx value={historyGaps}>
+                <LegendList<MessagesTimelineRow>
+                  ref={setTimelineList}
+                  data={rows}
+                  extraData={listExtraData}
+                  keyExtractor={keyExtractor}
+                  getItemType={getItemType}
+                  renderItem={renderItem}
+                  recycleItems={false}
+                  estimatedItemSize={90}
+                  initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
+                  // Legend needs a data refresh to mount new pins without a scroll event.
+                  dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
+                  {...(alwaysRender ? { alwaysRender } : {})}
+                  onLoad={handleListLoad}
+                  {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
+                  contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
+                  maintainScrollAtEnd={resizePin.maintainScrollAtEnd}
+                  onLayout={resizePin.onViewportResize}
+                  // A restore owns the scroll position until it lands. Anchoring would
+                  // move it for the previous thread's header as the list swaps threads.
+                  maintainVisibleContentPosition={
+                    findActive || citationPositioning || restoringThreadPosition
+                      ? false
+                      : maintainVisibleContentPosition
+                  }
+                  maintainScrollAtEndThreshold={1}
+                  onScroll={handleScroll}
+                  onStartReached={handleHistoryPrefetch}
+                  onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
+                  onItemSizeChanged={handleItemSizeChanged}
+                  onMetricsChange={scheduleMinimapRefresh}
+                  // Keyboard scrolling only moves the focused element; F6 and clicks land here.
+                  tabIndex={-1}
+                  data-workspace-focus-default
+                  // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
+                  showsHorizontalScrollIndicator={false}
+                  style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
+                  className={cn(
+                    "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
+                    topFadeEnabled && "topbar-scroll-fade",
+                    // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
+                    restoringThreadPosition &&
+                      anchorLastUserMessage &&
+                      restoreRowIndex >= 0 &&
+                      alignedThreadKey !== listIdentityKey &&
+                      "invisible",
+                  )}
+                  ListHeaderComponent={listHeader}
+                  ListFooterComponent={timelineListFooter}
+                />
+              </TimelineHistoryGapsCtx>
               {loadingTimeline ? (
                 <div className="absolute inset-0">
                   <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />
@@ -1906,6 +1910,15 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
       </div>
     </div>
   );
+}
+
+/** The gaps above a row, or after the last one for null. */
+function TimelineHistoryGaps({ rowId }: { rowId: string | null }) {
+  const { seamsByRow, onLoadGap } = use(TimelineHistoryGapsCtx);
+  if (!onLoadGap) return null;
+  return seamsByRow
+    .get(rowId)
+    ?.map((seam) => <TimelineHistoryGap key={seam} onLoad={() => onLoadGap(seam)} />);
 }
 
 function TimelineHistoryGap({ onLoad }: { onLoad: () => Promise<unknown> }) {
