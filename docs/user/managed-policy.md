@@ -99,7 +99,7 @@ Limits are restrictions users cannot change anywhere. Each is optional.
 
 `maxRuntimeMode` caps all threads (`approval-required`, `auto-accept-edits`, `auto`, or `full-access`; see [Permission modes](./permission-modes.md)). Threads above the cap cannot run until lowered; side chats, scheduled tasks, and agent-started threads stay within the same cap.
 
-When `maxRuntimeMode` is set, users cannot modify provider launch settings (binary path, launch arguments, home and command paths, server URL, or environment variables)—pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`. Leave `acpRegistry` out of `allowedDrivers` if you don't want users adding arbitrary ACP Registry agents.
+When `maxRuntimeMode` is set, users cannot modify provider launch settings (binary path, launch arguments, home, plugin and command paths, server URL, or environment variables)—pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`. Leave `acpRegistry` out of `allowedDrivers` if you don't want users adding arbitrary ACP Registry agents.
 
 ### Clients and the Encrypted Relay
 

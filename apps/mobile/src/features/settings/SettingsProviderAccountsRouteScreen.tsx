@@ -33,7 +33,7 @@ import { ListRowSeparator } from "../../components/ui/ListSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
-import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
+import { ClaudeAccount, ClaudeAccountEditor } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { useGT, T, Var, useMessages } from "gt-react-native";
@@ -144,7 +144,9 @@ function EnvironmentProviders({
           provider={provider}
         />
       ))}
-      <AddClaudeAccount environment={environment} />
+      <View className="border-t border-border-subtle">
+        <ClaudeAccountEditor environment={environment} instanceId={null} />
+      </View>
     </>
   );
 }
@@ -601,6 +603,9 @@ function ProviderAccount({
             );
           }}
         />
+      ) : null}
+      {provider.driver === CLAUDE_DRIVER && !active && !choosingMethod ? (
+        <ClaudeAccountEditor environment={environment} instanceId={instanceId} />
       ) : null}
       {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
         <SettingsActionRow

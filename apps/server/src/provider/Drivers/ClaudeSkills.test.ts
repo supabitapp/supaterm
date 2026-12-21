@@ -139,6 +139,19 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
           userInvocable: false,
         },
       ]);
+      const otherHome = path.join(tempDir, "other-home");
+      yield* fs.makeDirectory(otherHome);
+      yield* fs.copyFile(
+        path.join(configDir, "settings.json"),
+        path.join(otherHome, "settings.json"),
+      );
+      assert.deepEqual(
+        yield* discoverClaudeSkills({
+          homePath: otherHome,
+          pluginCachePath: path.join(configDir, "plugins"),
+        }),
+        skills,
+      );
     }),
   );
 

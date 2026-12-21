@@ -17919,6 +17919,8 @@
   "b6ad307ba765d6f4": "Editar nombre y opciones",
   "6dd647ab5f06aad0": "Argumentos de inicio",
   "1133859d617c8eea": "Ruta de CLAUDE_CONFIG_DIR",
+  "a41bee1e3b53d98e": "Ruta de CLAUDE_CODE_PLUGIN_CACHE_DIR",
+  "0c568bceeae2baeb": "Comparte los plugins instalados y los mercados entre cuentas de Claude. Elige qué plugins activar en cada cuenta.",
   "edc61db5a86061b3": "Compactar automáticamente tras",
   "7fd508716da071e1": "Compactar hilos inactivos",
   "d6eaae39684bd18d": "Omitir preguntas sin respuesta",

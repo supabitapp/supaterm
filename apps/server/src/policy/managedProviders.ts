@@ -94,6 +94,7 @@ const LAUNCH_CONFIG_FIELDS = [
   "binaryPath",
   "launchArgs",
   "homePath",
+  "pluginCachePath",
   "shadowHomePath",
   "commandPath",
   "commandArgs",
@@ -190,17 +191,11 @@ export const providerHostEnvironment = (
   return next;
 };
 
-/** Each driver's home variable, and the settings that rewrite it at launch. */
-const HOME_VARIABLES: ReadonlyMap<
-  ProviderDriverKind,
-  { readonly variable: string; readonly fields: ReadonlyArray<string> }
-> = new Map([
-  [ProviderDriverKind.make("claudeAgent"), { variable: "CLAUDE_CONFIG_DIR", fields: ["homePath"] }],
-  [
-    ProviderDriverKind.make("codex"),
-    { variable: "CODEX_HOME", fields: ["homePath", "shadowHomePath"] },
-  ],
-]);
+const PATH_VARIABLES = [
+  { driver: "claudeAgent", variable: "CLAUDE_CONFIG_DIR", fields: ["homePath"] },
+  { driver: "claudeAgent", variable: "CLAUDE_CODE_PLUGIN_CACHE_DIR", fields: ["pluginCachePath"] },
+  { driver: "codex", variable: "CODEX_HOME", fields: ["homePath", "shadowHomePath"] },
+] as const;
 
 const configRecord = (instance: ProviderInstanceConfig | undefined): Record<string, unknown> =>
   instance?.config !== null &&
@@ -353,19 +348,14 @@ export function makeManagedProviders(
         environment: "all",
       });
     } else if (pin !== undefined) {
-      // A home path setting rewrites the provider's home variable at launch, so a lock on that
-      // variable owns the setting too.
-      const home = HOME_VARIABLES.get(driver);
-      const homeLocked =
-        home !== undefined &&
-        (pin.environment ?? []).some(
-          (variable) => variableKey(variable.name) === variableKey(home.variable),
-        );
+      const lockedPaths = PATH_VARIABLES.filter(
+        (path) =>
+          path.driver === driver &&
+          pin.environment?.some(({ name }) => variableKey(name) === variableKey(path.variable)),
+      ).flatMap((path) => path.fields);
       rules.set(driver, {
         pin,
-        config: pin.locked
-          ? [...pinnedFields(pin), ...bypasses, ...(homeLocked ? home.fields : [])]
-          : [],
+        config: pin.locked ? [...pinnedFields(pin), ...bypasses, ...lockedPaths] : [],
         fill: pin.locked ? [] : pinnedFields(pin),
         environment: pin.locked ? "locked" : "fill",
       });

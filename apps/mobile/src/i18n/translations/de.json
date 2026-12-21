@@ -9328,6 +9328,7 @@
     ["provider"],
     "-Konfigurationsordner verwenden, der auf diesem Server bereits angemeldet ist."
   ],
+  "39155bf763f55aca": "Konfigurations- und Plugin-Ordner",
   "f86c9de8d9bae612": [
     "Gib einen ",
     ["variable"],
@@ -9343,6 +9344,7 @@
   "a68b246164e32833": "Name, z. B. Arbeit",
   "58e26374ba52ebca": [["provider"], "-Konfigurationsordner"],
   "4453bd64f3953ed4": ["Konfigurationsordner, z. B. ", ["path"]],
+  "904cba047554b90d": "Gemeinsamer Plugin-Ordner (optional)",
   "200b118f02777c45": "Hinzufügen",
   "7fd64dbb5d3ef423": "Cloud-Anbieter",
   "bd9f90b23eb90dc2": "Eigenen API-Schlüssel verwenden",

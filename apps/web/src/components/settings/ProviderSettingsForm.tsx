@@ -110,6 +110,13 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Shadow home path", msg("Shadow home path")],
   ["Launch arguments", msg("Launch arguments")],
   ["CLAUDE_CONFIG_DIR path", msg("CLAUDE_CONFIG_DIR path")],
+  ["CLAUDE_CODE_PLUGIN_CACHE_DIR path", msg("CLAUDE_CODE_PLUGIN_CACHE_DIR path")],
+  [
+    "Share installed plugins and marketplaces across Claude accounts. Each account chooses which plugins to enable.",
+    msg(
+      "Share installed plugins and marketplaces across Claude accounts. Each account chooses which plugins to enable.",
+    ),
+  ],
   ["Auto-compact after", msg("Auto-compact after")],
   ["Compact idle threads", msg("Compact idle threads")],
   ["Skip unanswered questions", msg("Skip unanswered questions")],

@@ -11,7 +11,7 @@ import { tokenizeCliArgs } from "@supaterm/shared/cliArgs";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
 
-import { resolveClaudeHomePath } from "./ClaudeHome.ts";
+import { resolveClaudeHomePath, resolveClaudePluginCachePath } from "./ClaudeHome.ts";
 
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
@@ -588,15 +588,10 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
   enabledPlugins: ReadonlyMap<string, boolean>,
   inlinePluginNames: ReadonlySet<string>,
   syncedBucket: string | undefined,
-  environment: NodeJS.ProcessEnv,
+  pluginsPath: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = yield* HostProcess.HomeDirectory;
-  const pluginDirectory = environment.CLAUDE_CODE_PLUGIN_CACHE_DIR;
-  const pluginsPath = pluginDirectory
-    ? path.resolve(cwd ?? ".", expandHomePath(pluginDirectory, home))
-    : path.join(configDirPath, "plugins");
   const installed = yield* fileSystem
     .readFileString(path.join(pluginsPath, "installed_plugins.json"))
     .pipe(
@@ -901,7 +896,8 @@ export function claudeLaunchArgPluginDirectories(launchArgs?: string): ReadonlyA
 
 /** First name wins: managed skills, then user skills, then project skills. */
 export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* (
-  config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "launchArgs">>,
+  config: Pick<ClaudeSettings, "homePath" | "pluginCachePath"> &
+    Partial<Pick<ClaudeSettings, "launchArgs">>,
   cwd?: string,
   environment?: NodeJS.ProcessEnv,
 ): Effect.fn.Return<ReadonlyArray<ServerProviderSkill>, never, FileSystem.FileSystem | Path.Path> {
@@ -959,7 +955,8 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
       enabledPlugins,
       inlinePlugins.names,
       syncedBucket,
-      env,
+      (yield* resolveClaudePluginCachePath(config, env, cwd)) ??
+        path.join(configDirPath, "plugins"),
     )),
   ];
 

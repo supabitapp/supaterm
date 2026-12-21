@@ -17994,6 +17994,8 @@
   "b6ad307ba765d6f4": "Modifier le nom et les options",
   "6dd647ab5f06aad0": "Arguments de lancement",
   "1133859d617c8eea": "Chemin CLAUDE_CONFIG_DIR",
+  "a41bee1e3b53d98e": "Chemin CLAUDE_CODE_PLUGIN_CACHE_DIR",
+  "0c568bceeae2baeb": "Partagez les plugins installés et les places de marché entre vos comptes Claude. Choisissez les plugins à activer pour chaque compte.",
   "edc61db5a86061b3": "Compactage automatique après",
   "7fd508716da071e1": "Compacter les fils inactifs",
   "d6eaae39684bd18d": "Passer les questions sans réponse",

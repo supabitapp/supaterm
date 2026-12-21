@@ -301,6 +301,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         "config.binaryPath",
         "config.launchArgs",
         "config.homePath",
+        "config.pluginCachePath",
         "environment",
       ]);
       assert.deepEqual(providers?.lockedInstanceFields?.[ProviderDriverKind.make("acpRegistry")], [
@@ -400,7 +401,10 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
               instances: {
                 [claude]: {
                   locked: true,
-                  environment: [{ name: "CLAUDE_CONFIG_DIR", value: "/opt/claude-home" }],
+                  environment: [
+                    { name: "CLAUDE_CONFIG_DIR", value: "/opt/claude-home" },
+                    { name: "CLAUDE_CODE_PLUGIN_CACHE_DIR", value: "/opt/plugins" },
+                  ],
                 },
               },
             },
@@ -410,7 +414,10 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         const claudeConfig = homeLocked.providers.applyLimits({
           ...DEFAULT_SERVER_SETTINGS,
           providerInstances: {
-            [claudeId]: { driver: claude, config: { homePath: "/home/me/.other-claude" } },
+            [claudeId]: {
+              driver: claude,
+              config: { homePath: "/home/me/.other-claude", pluginCachePath: "/home/me/plugins" },
+            },
           },
         }).providerInstances[claudeId]?.config;
         assert.deepEqual(claudeConfig, {});

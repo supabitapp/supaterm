@@ -757,6 +757,14 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         providerSettingsForm: { placeholder: "~/.claude", clearWhenEmpty: "omit" },
       }),
     ),
+    pluginCachePath: Schema.optionalKey(TrimmedString).pipe(
+      Schema.annotateKey({
+        title: "CLAUDE_CODE_PLUGIN_CACHE_DIR path",
+        description:
+          "Share installed plugins and marketplaces across Claude accounts. Each account chooses which plugins to enable.",
+        providerSettingsForm: { placeholder: "~/.claude/plugins", clearWhenEmpty: "omit" },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
@@ -817,6 +825,7 @@ export const ClaudeSettings = makeProviderSettingsSchema(
     order: [
       "binaryPath",
       "homePath",
+      "pluginCachePath",
       "autoCompactWindow",
       "idleCompaction",
       "unattendedQuestionTimeout",

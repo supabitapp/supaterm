@@ -18,6 +18,7 @@ export const DEFAULT_CLAUDE_INSTANCE_ID = defaultInstanceIdForDriver(CLAUDE_DRIV
 export interface ClaudeAccountDraft {
   readonly name: string;
   readonly configDir: string;
+  readonly pluginCachePath: string;
 }
 
 function configRecord(instance: ProviderInstanceConfig | undefined): Record<string, unknown> {
@@ -25,9 +26,13 @@ function configRecord(instance: ProviderInstanceConfig | undefined): Record<stri
   return config !== null && typeof config === "object" ? (config as Record<string, unknown>) : {};
 }
 
-export function claudeConfigDir(instance: ProviderInstanceConfig | undefined): string {
-  const homePath = configRecord(instance).homePath;
-  return typeof homePath === "string" ? homePath : "";
+export function claudeAccountDraft(instance?: ProviderInstanceConfig): ClaudeAccountDraft {
+  const { homePath, pluginCachePath } = configRecord(instance);
+  return {
+    name: instance?.displayName ?? "",
+    configDir: typeof homePath === "string" ? homePath : "",
+    pluginCachePath: typeof pluginCachePath === "string" ? pluginCachePath : "",
+  };
 }
 
 /** Adds a Claude instance (`instanceId` null) or edits one, keeping every field the form doesn't show. */
@@ -41,6 +46,7 @@ export function planClaudeAccountSave(
 ): { readonly mutation: ProviderInstanceMutation } | { readonly error: string } {
   const name = input.draft.name.trim();
   const configDir = input.draft.configDir.trim();
+  const pluginCachePath = input.draft.pluginCachePath.trim();
   const adding = input.instanceId === null;
   if (adding && name.length === 0) return { error: m(msg("Enter a name for this account.")) };
   if (adding && configDir.length === 0) {
@@ -63,8 +69,13 @@ export function planClaudeAccountSave(
     ? input.providerInstances[instanceId]!
     : { driver: CLAUDE_DRIVER };
   const { displayName: _displayName, config: _config, ...rest } = current;
-  const { homePath: _homePath, ...config } = configRecord(current);
-  const nextConfig = configDir ? { ...config, homePath: configDir } : config;
+  const {
+    homePath: _homePath,
+    pluginCachePath: _pluginCachePath,
+    ...nextConfig
+  } = configRecord(current);
+  if (configDir) nextConfig.homePath = configDir;
+  if (pluginCachePath) nextConfig.pluginCachePath = pluginCachePath;
   const instance: ProviderInstanceConfig = {
     ...rest,
     ...(adding ? { enabled: true } : {}),

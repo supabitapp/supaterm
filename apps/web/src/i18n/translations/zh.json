@@ -16856,6 +16856,8 @@
   "b6ad307ba765d6f4": "编辑名称和选项",
   "6dd647ab5f06aad0": "启动参数",
   "1133859d617c8eea": "CLAUDE_CONFIG_DIR 路径",
+  "a41bee1e3b53d98e": "CLAUDE_CODE_PLUGIN_CACHE_DIR 路径",
+  "0c568bceeae2baeb": "在多个 Claude 账号之间共享已安装的插件和插件市场。每个账号可单独选择要启用的插件。",
   "edc61db5a86061b3": "自动压缩阈值",
   "7fd508716da071e1": "压缩空闲会话",
   "d6eaae39684bd18d": "跳过未回答的问题",

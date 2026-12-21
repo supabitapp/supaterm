@@ -17938,6 +17938,8 @@
   "b6ad307ba765d6f4": "Editar nome e opções",
   "6dd647ab5f06aad0": "Argumentos de inicialização",
   "1133859d617c8eea": "Caminho do CLAUDE_CONFIG_DIR",
+  "a41bee1e3b53d98e": "Caminho do CLAUDE_CODE_PLUGIN_CACHE_DIR",
+  "0c568bceeae2baeb": "Compartilhe plugins instalados e marketplaces entre contas do Claude. Escolha quais plugins ativar em cada conta.",
   "edc61db5a86061b3": "Compactar automaticamente após",
   "7fd508716da071e1": "Compactar threads ociosas",
   "d6eaae39684bd18d": "Pular perguntas sem resposta",

@@ -31,6 +31,28 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
       }),
     );
 
+    it.effect(
+      "shares plugins independently of the Claude login and restores the inherited path when cleared",
+      () =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const base = { CLAUDE_CODE_PLUGIN_CACHE_DIR: "/opt/plugins" };
+          const pluginCachePath = "~/.claude/plugins";
+          const plugins = path.resolve(NodeOS.homedir(), ".claude/plugins");
+          expect(yield* makeClaudeEnvironment({ homePath: "", pluginCachePath }, base)).toEqual({
+            CLAUDE_CODE_PLUGIN_CACHE_DIR: plugins,
+          });
+          const homePath = "~/.claude-work";
+          expect(yield* makeClaudeEnvironment({ homePath, pluginCachePath }, base)).toEqual({
+            CLAUDE_CONFIG_DIR: path.resolve(NodeOS.homedir(), ".claude-work"),
+            CLAUDE_CODE_PLUGIN_CACHE_DIR: plugins,
+          });
+          expect(yield* makeClaudeEnvironment({ homePath: "", pluginCachePath: "" }, base)).toEqual(
+            base,
+          );
+        }),
+    );
+
     it.effect("uses inherited CLAUDE_CONFIG_DIR when homePath is empty", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

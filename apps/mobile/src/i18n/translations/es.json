@@ -9333,6 +9333,7 @@
     ["provider"],
     " que ya tenga la sesión iniciada en este servidor."
   ],
+  "39155bf763f55aca": "Carpetas de configuración y plugins",
   "f86c9de8d9bae612": [
     "Apunta a una carpeta ",
     ["variable"],
@@ -9348,6 +9349,7 @@
   "a68b246164e32833": "Nombre, p. ej., Trabajo",
   "58e26374ba52ebca": ["Carpeta de configuración de ", ["provider"]],
   "4453bd64f3953ed4": ["Carpeta de configuración, p. ej., ", ["path"]],
+  "904cba047554b90d": "Carpeta de plugins compartida (opcional)",
   "200b118f02777c45": "Añadir",
   "7fd64dbb5d3ef423": "Proveedor en la nube",
   "bd9f90b23eb90dc2": "Usar tu propia clave de API",
