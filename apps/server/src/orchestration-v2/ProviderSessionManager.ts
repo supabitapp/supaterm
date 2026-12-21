@@ -304,6 +304,7 @@ export interface ProviderSessionManagerV2Shape {
   readonly releaseUnlessBusy: (input: {
     readonly providerSessionId: ProviderSessionId;
     readonly ownProviderThreadIds: ReadonlyArray<ProviderThreadId>;
+    /** Set by Force Stop, which also proceeds when other threads' servers cannot be checked. */
     readonly stoppingThreadId?: ThreadId;
     readonly throughRunOrdinal: number;
     /** Keeps the session when it succeeds with true, checked atomically with the removal. */
@@ -318,6 +319,7 @@ export interface ProviderSessionManagerV2Shape {
   readonly otherWorkingThreads: (input: {
     readonly providerSessionId: ProviderSessionId;
     readonly threadId: ThreadId;
+    readonly forceStop?: boolean;
   }) => Effect.Effect<ReadonlyArray<ThreadId>>;
   /**
    * Forgets that the thread has this provider thread loaded, so its next resume reaches the
@@ -556,12 +558,9 @@ export const layerWithOptions = (
       const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
           ? Effect.succeed(new Set<ThreadId>())
-          : portDiscovery.value.listeningAgentThreads(threadIds).pipe(
-              Effect.catchCause(() => Effect.undefined),
-              Effect.map((listening) => listening ?? threadIds),
-            );
-      const hasListeningAgentServerFor = (ids: ReadonlySet<ThreadId>) =>
-        listeningAgentThreads(ids).pipe(Effect.map((listening) => listening.size > 0));
+          : portDiscovery.value
+              .listeningAgentThreads(threadIds)
+              .pipe(Effect.catchCause(() => Effect.undefined));
       const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
       const promptSuggestionsEnabled = Option.isNone(serverSettings)
         ? Effect.succeed(false)
@@ -2022,11 +2021,13 @@ export const layerWithOptions = (
             hasPendingRuntimeWork && probedRuntime.backgroundTasksEndWithProcess === true;
           // Closing a session stops its agent scope and descendant tracker, which would kill a
           // dev server the agent started while its thread is still active.
-          const hasListeningAgentServer = runtimeProcessBound
-            ? false
-            : yield* hasListeningAgentServerFor(entry.attachedThreadIds);
+          const listening = runtimeProcessBound
+            ? new Set<ThreadId>()
+            : yield* listeningAgentThreads(entry.attachedThreadIds);
+          const hasListeningAgentServer = listening !== undefined && listening.size > 0;
           const hasPendingWork =
             hasPendingRuntimeWork ||
+            listening === undefined ||
             hasListeningAgentServer ||
             // Releasing the session drops its background copies, while preparing and once ready.
             (yield* Ref.get(entry.preparingCompactions)) > 0 ||
@@ -2041,7 +2042,8 @@ export const layerWithOptions = (
             );
           if (hasPendingWork) {
             const now = yield* Clock.currentTimeMillis;
-            const pinnedSinceMs = entry.pinnedSinceMs ?? now;
+            // A failed scan is capped from the last confirmed server, not from when that server began.
+            const pinnedSinceMs = hasListeningAgentServer ? now : (entry.pinnedSinceMs ?? now);
             // Closing the process would kill work that ends with it, so only cap pins it would survive.
             const processBound = runtimeProcessBound || hasListeningAgentServer;
             if (processBound || now - pinnedSinceMs < maxIdlePinMs) {
@@ -2655,7 +2657,7 @@ export const layerWithOptions = (
               if (
                 hasPendingWork ||
                 (input.archiveOnly !== true &&
-                  (yield* hasListeningAgentServerFor(new Set([input.threadId]))))
+                  (yield* listeningAgentThreads(new Set([input.threadId])))?.size !== 0)
               ) {
                 return "retry" as const;
               }
@@ -4051,7 +4053,10 @@ export const layerWithOptions = (
               if (current?.supportsMultipleProviderThreads !== true) return false;
               const others = new Set(current.attachedThreadIds);
               if (input.stoppingThreadId !== undefined) others.delete(input.stoppingThreadId);
-              return (yield* listeningAgentThreads(others)).size > 0;
+              const listening = yield* listeningAgentThreads(others);
+              return listening === undefined
+                ? input.stoppingThreadId === undefined
+                : listening.size > 0;
             }),
           });
           // Scope, not presence: open can install a replacement under the same id meanwhile, and
@@ -4076,7 +4081,7 @@ export const layerWithOptions = (
                 projectionStore.getThreadRecords(threadId, ["runs"]),
                 projectionStore.getThreadShell(threadId),
                 ({ runs }, shell) =>
-                  listening.has(threadId) ||
+                  (listening?.has(threadId) ?? input.forceStop !== true) ||
                   runs.some((run) => isOrchestrationV2RunInProgress(run.status)) ||
                   (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
               ).pipe(

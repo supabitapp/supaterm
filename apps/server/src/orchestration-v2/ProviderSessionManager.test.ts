@@ -1215,11 +1215,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
-      const listening = yield* Ref.make<ThreadId | null>(null);
+      const listening = yield* Ref.make<ThreadId | null | undefined>(null);
       const portDiscoveryLayer = PortScanner.layerTestWith({
         listeningAgentThreads: (ids) =>
           Ref.get(listening).pipe(
-            Effect.map((id) => new Set(id !== null && ids.has(id) ? [id] : [])),
+            Effect.map((id) =>
+              id === undefined ? undefined : new Set(id !== null && ids.has(id) ? [id] : []),
+            ),
           ),
       });
       yield* Effect.gen(function* () {
@@ -1297,7 +1299,27 @@ it.effect(
         );
         assert.isFalse(yield* release(sibling));
         assert.isTrue(yield* manager.isLive(providerSessionId));
-        yield* Ref.set(listening, sibling);
+        yield* Ref.set(listening, undefined);
+        assert.deepEqual(
+          yield* manager.otherWorkingThreads({ providerSessionId, threadId: sibling }),
+          [stopping],
+        );
+        assert.isFalse(
+          yield* manager.releaseUnlessBusy({
+            providerSessionId,
+            ownProviderThreadIds: [providerThreadOf(sibling).id],
+            throughRunOrdinal: 1,
+            reason: "manual_shutdown",
+          }),
+        );
+        assert.deepEqual(
+          yield* manager.otherWorkingThreads({
+            providerSessionId,
+            threadId: sibling,
+            forceStop: true,
+          }),
+          [],
+        );
         assert.isTrue(yield* release(sibling));
         assert.isFalse(yield* manager.isLive(providerSessionId));
 
@@ -2924,13 +2946,24 @@ it.effect(
         assert.isFalse(yield* manager.isLive(providerSessionId));
         assert.equal((yield* Ref.get(state)).closeCount, 1);
 
+        // Failed scans hold the session only until maxIdlePinMs after the last confirmed server.
+        yield* Ref.set(listeningThreads, new Set([threadId]));
+        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        assert.equal(yield* nextIdleCheck, "probed");
+        yield* Ref.set(listeningThreads, undefined);
+        assert.equal(yield* nextIdleCheck, "probed");
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+        assert.equal(yield* nextIdleCheck, "probed");
+        assert.equal(yield* Queue.take(eventStreamsEnded), providerSessionId);
+        assert.equal((yield* Ref.get(state)).closeCount, 2);
+
         // Explicit detach (settle/archive) still releases immediately even while a server listens.
         yield* Ref.set(listeningThreads, new Set([threadId]));
         yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
         assert.isTrue(yield* manager.isLive(providerSessionId));
         yield* manager.detach({ providerSessionId, threadId, detail: "Thread settled." });
         assert.isFalse(yield* manager.isLive(providerSessionId));
-        assert.equal((yield* Ref.get(state)).closeCount, 2);
+        assert.equal((yield* Ref.get(state)).closeCount, 3);
       }).pipe(
         Effect.provide(
           layerTest({

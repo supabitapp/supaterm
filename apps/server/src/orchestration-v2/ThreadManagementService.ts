@@ -1814,6 +1814,7 @@ const make = Effect.gen(function* () {
         if (!(yield* sessions.isLive(providerSessionId))) continue;
         // Decided just before teardown, so the reply matches what happens to the process.
         const others = yield* sessions.otherWorkingThreads({
+          forceStop: true,
           providerSessionId,
           threadId: input.threadId,
         });

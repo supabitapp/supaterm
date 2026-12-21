@@ -10,21 +10,20 @@ export interface AgentProcess {
 
 export const cliMarkerEnv = { codex: "SUPATERM_CODEX_CLI", claude: "SUPATERM_CLAUDE_CLI" } as const;
 
-interface WorkerMonitor {
+export interface WorkerMonitor {
   readonly refresh: () => void;
+  /** Call before stopping the CLI, which orphans the apps its commands still hold. */
+  readonly prepareClose: () => void;
   readonly close: Effect.Effect<void>;
 }
 export interface CodexWorkers extends WorkerMonitor {
   readonly capture: (threadId: string, itemIds?: ReadonlySet<string>) => Effect.Effect<void>;
 }
-export interface ClaudeWorkers extends WorkerMonitor {
-  readonly registerDetached: (pids: readonly number[]) => void;
-}
 
 export interface AgentScopeShape {
   readonly watchWorkers?: {
     readonly codex: (pid: number, launchId: string) => CodexWorkers | undefined;
-    readonly claude: (pid: number, launchId: string) => ClaudeWorkers | undefined;
+    readonly claude: (pid: number, launchId: string) => WorkerMonitor | undefined;
   };
   /** On macOS the native monitor can only identify an agent tree by its live root PID. */
   readonly processes?: {

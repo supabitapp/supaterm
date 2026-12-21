@@ -1,5 +1,5 @@
 import { loadMacProcessAuditToken, macProcessFfi } from "@supaterm/shared/MacProcessAuditToken";
-import { cliMarkerEnv, type ClaudeWorkers, type CodexWorkers } from "@supaterm/shared/AgentScope";
+import { cliMarkerEnv, type CodexWorkers } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as MacWorkerRecovery from "./macWorkerRecovery.ts";
@@ -19,6 +19,7 @@ const isApplication = (executable: string) =>
   !/\.framework\/Versions\/[^/]+\/Resources\/Python\.app\/Contents\/MacOS\/Python$/i.test(
     executable,
   );
+const LAUNCHD = 1;
 const SZOMB = 5;
 const PROC_PIDTBSDINFO = 3;
 const PROC_BSDINFO_SIZE = 136;
@@ -60,7 +61,7 @@ async function openNative() {
       birth: Number(info.readBigUInt64LE(120)) * 1_000_000 + Number(info.readBigUInt64LE(128)),
     };
   };
-  const childPids = Buffer.alloc(4096);
+  const childPids = Buffer.alloc(64 * 1024);
   const children = (pid: number) => {
     const count = load({
       library,
@@ -136,8 +137,7 @@ async function openNative() {
   };
   const signal = (worker: Identity, name: "SIGTERM" | "SIGKILL") => {
     const token = audit.read(worker.pid);
-    const executable = audit.executable(worker.pid);
-    if (!token || !executable || isApplication(executable) || state(worker) !== "live") return;
+    if (!token || state(worker) !== "live") return;
     try {
       audit.signal(token, name);
     } catch {}
@@ -155,17 +155,37 @@ async function openNative() {
 
 type Native = Awaited<ReturnType<typeof openNative>>;
 
+function withDescendants(native: Native, workers: readonly Identity[]) {
+  const found = new Map(workers.map((worker) => [worker.pid, worker]));
+  for (const parent of found.values()) {
+    if (native.state(parent) !== "live") continue;
+    for (const pid of native.children(parent.pid)) {
+      if (found.has(pid)) continue;
+      const row = native.identity(pid);
+      if (
+        row?.parent === parent.pid &&
+        row.birth >= parent.birth &&
+        native.state(parent) === "live"
+      )
+        found.set(pid, { pid, birth: row.birth });
+    }
+  }
+  return [...found.values()];
+}
+
 const drain = Effect.fn("MacAgentWorkers.drain")(function* (
   native: Native,
   targets: readonly Identity[],
 ) {
-  let remaining = targets.filter((worker) => native.state(worker) !== "gone");
+  const survivors = (workers: readonly Identity[]) =>
+    withDescendants(native, workers).filter((worker) => native.state(worker) !== "gone");
+  let remaining = survivors(targets);
   for (const signal of ["SIGTERM", "SIGKILL"] as const) {
     if (!remaining.length) break;
     for (const worker of remaining) native.signal(worker, signal);
     for (let i = 0; i < 20 && remaining.length; i++) {
       yield* Effect.sleep("50 millis");
-      remaining = remaining.filter((worker) => native.state(worker) !== "gone");
+      remaining = survivors(remaining);
     }
   }
   if (remaining.length)
@@ -177,7 +197,8 @@ const drain = Effect.fn("MacAgentWorkers.drain")(function* (
 function watch(
   native: Native,
   pid: number,
-  identify: (pid: number, parent: Worker) => Pick<Worker, "threadId" | "itemId"> | undefined,
+  marker: string,
+  identify: (pid: number, parent?: Worker) => Pick<Worker, "threadId" | "itemId"> | undefined,
   publish?: (workers: readonly Identity[]) => void,
 ) {
   const root = native.identity(pid);
@@ -189,121 +210,107 @@ function watch(
     publish?.(Array.from(tracked.values(), ({ pid, birth }) => ({ pid, birth })));
     changed = false;
   };
-  const forget = (worker: Worker) => {
-    if (tracked.get(worker.pid) !== worker || native.state(worker) !== "gone") return false;
-    tracked.delete(worker.pid);
-    changed = true;
-    return true;
-  };
   const remember = (worker: Worker) => {
     tracked.set(worker.pid, worker);
     changed = true;
   };
-  const scan = () => {
+  const forget = (worker: Worker) => {
+    tracked.delete(worker.pid);
+    changed = true;
+  };
+  const isApp = (pid: number) => isApplication(native.executable(pid) ?? "");
+  const refresh = () => {
     const pending: Worker[] = [root];
+    const apps: Worker[] = [];
     for (const worker of tracked.values()) {
-      if (!forget(worker)) pending.push(worker);
+      if (native.state(worker) === "gone" || isApp(worker.pid)) forget(worker);
+      else pending.push(worker);
     }
-    const seen = new Set<number>();
     for (const parent of pending) {
-      if (seen.has(parent.pid) || native.state(parent) !== "live") continue;
-      seen.add(parent.pid);
+      if (native.state(parent) !== "live") continue;
       for (const child of native.children(parent.pid)) {
-        if (seen.has(child) || tracked.has(child)) continue;
+        if (tracked.has(child)) continue;
         const row = native.identity(child);
-        if (!row || row.parent !== parent.pid || row.birth < parent.birth) continue;
-        const executable = native.executable(child);
-        if (!executable || isApplication(executable)) continue;
+        if (row?.parent !== parent.pid || row.birth < parent.birth) continue;
         const owner = identify(child, parent);
         if (native.state(parent) !== "live" || native.state(row) !== "live") continue;
         const worker: Worker = { pid: child, birth: row.birth, ...owner };
+        // An app can outlive its launcher and belong to the user, so it is never recorded.
+        if (isApp(child)) {
+          if (owner) apps.push(worker);
+          continue;
+        }
         pending.push(worker);
         if (owner) remember(worker);
       }
     }
     save();
+    return apps;
   };
-  const cleanup = (targets: Worker[]) =>
-    drain(native, targets).pipe(
+  let attached: readonly Identity[] = [];
+  const capture = (owned: (worker: Worker) => boolean) => {
+    for (const child of native.children(LAUNCHD)) {
+      if (tracked.has(child)) continue;
+      const row = native.identity(child);
+      if (row?.parent !== LAUNCHD || row.birth < root.birth || isApp(child)) continue;
+      const owner = native.command(child, marker)?.marked && identify(child);
+      if (owner && native.state(row) === "live")
+        remember({ pid: child, birth: row.birth, ...owner });
+    }
+    const apps = refresh();
+    const targets = withDescendants(native, [
+      ...attached,
+      ...[...tracked.values(), ...apps].filter(owned),
+    ]);
+    return drain(native, targets).pipe(
       Effect.tap(() =>
         Effect.sync(() => {
-          for (const worker of targets) forget(worker);
+          for (const worker of tracked.values())
+            if (native.state(worker) === "gone") forget(worker);
           save();
         }),
       ),
     );
+  };
   return {
-    refresh: scan,
-    root,
-    tracked,
-    remember,
-    save,
-    cleanup,
-    close: Effect.suspend(() => {
-      scan();
-      return cleanup([...tracked.values()]);
-    }),
+    refresh,
+    capture,
+    prepareClose() {
+      const apps = refresh();
+      attached = withDescendants(native, [...tracked.values(), ...apps]);
+    },
+    close: Effect.suspend(() => capture(() => true)),
   };
 }
 
 function watchCodex(
   native: Native,
   pid: number,
+  marker: string,
   publish?: (workers: readonly Identity[]) => void,
 ): CodexWorkers | undefined {
   const monitor = watch(
     native,
     pid,
+    marker,
     (child, parent) => {
-      const owner = native.command(child);
-      if (owner?.threadId && owner.itemId)
-        return { threadId: owner.threadId, itemId: owner.itemId };
-      if (parent.threadId) return { threadId: parent.threadId, itemId: parent.itemId };
-      return undefined;
+      const command = native.command(child);
+      const owner = command?.threadId && command.itemId ? command : parent;
+      return owner?.threadId ? { threadId: owner.threadId, itemId: owner.itemId } : undefined;
     },
     publish,
   );
-  if (!monitor) return;
-  return {
-    refresh: monitor.refresh,
-    close: monitor.close,
-    capture(threadId, itemIds) {
-      monitor.refresh();
-      return monitor.cleanup(
-        [...monitor.tracked.values()].filter(
+  return (
+    monitor && {
+      ...monitor,
+      capture: (threadId, itemIds) =>
+        monitor.capture(
           (worker) =>
             worker.threadId === threadId &&
             (itemIds === undefined || (worker.itemId !== undefined && itemIds.has(worker.itemId))),
         ),
-      );
-    },
-  };
-}
-
-function watchClaude(
-  native: Native,
-  pid: number,
-  marker: string,
-  publish?: (workers: readonly Identity[]) => void,
-): ClaudeWorkers | undefined {
-  const monitor = watch(native, pid, () => ({}), publish);
-  if (!monitor) return;
-  return {
-    refresh: monitor.refresh,
-    close: monitor.close,
-    registerDetached(pids) {
-      for (const child of pids) {
-        if (monitor.tracked.has(child)) continue;
-        const row = native.identity(child);
-        if (!row || row.birth < monitor.root.birth || row.parent !== 1) continue;
-        const executable = native.executable(child);
-        if (!executable || isApplication(executable) || !native.command(child, marker)?.marked)
-          continue;
-        if (native.state(row) === "live") monitor.remember(row);
-      }
-      monitor.save();
-    },
-  };
+    }
+  );
 }
 
 const nativeBinding = Effect.gen(function* () {
@@ -345,11 +352,13 @@ export const makeWithRecovery = Effect.fn("MacAgentWorkers.makeWithRecovery")(fu
   const publisher = (marker: string) =>
     publish ? (workers: readonly Identity[]) => publish(marker, workers) : undefined;
   return {
-    codex: (pid: number, launchId: string) =>
-      native && watchCodex(native, pid, publisher(`${cliMarkerEnv.codex}=${launchId}`)),
+    codex: (pid: number, launchId: string) => {
+      const marker = `${cliMarkerEnv.codex}=${launchId}`;
+      return native && watchCodex(native, pid, marker, publisher(marker));
+    },
     claude: (pid: number, launchId: string) => {
       const marker = `${cliMarkerEnv.claude}=${launchId}`;
-      return native && watchClaude(native, pid, marker, publisher(marker));
+      return native && watch(native, pid, marker, () => ({}), publisher(marker));
     },
   };
 });
