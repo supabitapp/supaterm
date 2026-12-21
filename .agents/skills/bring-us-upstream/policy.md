@@ -239,6 +239,6 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### handoff-submodules
 
 - paths: `apps/server/src/peer/handoff/HandoffGit.ts`
-- reason: Over a link without full access, a move skips a submodule marked `update = none` only when this machine already declares it with the same name and URL. Upstream skips it before the URL check, so a later update or move can fetch from a URL the sender chose.
+- reason: Over a link without full access, a move skips a submodule marked `update = none` only after its URL passes the same check as any other submodule. Upstream skips it before the URL check, so a later update or move can fetch from a URL the sender chose.
 - decided: sweep through a18bb574b5
 - revisit: Upstream checks the URL first.

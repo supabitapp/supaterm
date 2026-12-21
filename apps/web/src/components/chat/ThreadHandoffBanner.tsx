@@ -56,6 +56,9 @@ export function useThreadHandoffBannerItem(
   const [releasing, setReleasing] = useState(false);
   const dismissed = useAtomValue(dismissedThreadHandoffsAtom);
   const canMove = useAtomValue(canMoveThreadsAtom(shell?.environmentId ?? null));
+  const canRelease = useAtomValue(
+    threadHandoffEnvironment.cancel.permissionAtom(shell?.environmentId ?? null),
+  );
   const canAdopt = useAtomValue(
     threadHandoffEnvironment.adopt.permissionAtom(shell?.environmentId ?? null),
   );
@@ -176,7 +179,7 @@ export function useThreadHandoffBannerItem(
           <Button
             size="xs"
             variant="ghost"
-            disabled={releasing || !canMove}
+            disabled={releasing || !canRelease}
             onClick={() => void release()}
           >
             {gt`Release anyway`}

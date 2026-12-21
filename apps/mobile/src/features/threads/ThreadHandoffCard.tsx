@@ -72,6 +72,9 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   const openThread = useOpenLinkedThread();
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const canMove = useCanMoveThreads(thread.environmentId);
+  const canRelease = useAtomValue(
+    threadHandoffEnvironment.cancel.permissionAtom(thread.environmentId),
+  );
   const canAdopt = useAtomValue(
     threadHandoffEnvironment.adopt.permissionAtom(thread.environmentId),
   );
@@ -214,7 +217,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           label={gt`Release anyway`}
           size="compact"
           loading={releasing}
-          disabled={!canMove}
+          disabled={!canRelease}
           onPress={() =>
             Dialog.confirm({
               title: gt`Release this thread?`,

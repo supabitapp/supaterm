@@ -1841,13 +1841,13 @@ const make = Effect.gen(function* () {
             if (decl === undefined) continue;
             const nestedDisplay = `${displayPath}/${nestedPath}`;
             const valid = yield* requireValidDeclaration(decl, nestedDisplay);
-            if (decl.updateNone === true && (!fenced || sub.trustedParent)) continue;
             if (fenced && !sub.trustedParent) {
               return yield* new HandoffGitStepError({
                 step: "submodule",
                 detail: `Submodule ${nestedDisplay} comes from a changed submodule commit, which requires a full-access link.`,
               });
             }
+            if (decl.updateNone === true) continue;
             const nestedUrl = yield* resolveDeclaredUrl(sub.url, valid.url, nestedDisplay);
             nestedPlanned.push({
               name: valid.name,
@@ -2062,19 +2062,16 @@ const make = Effect.gen(function* () {
               localConfiguredUpdate = localUpdateResult.stdout.trim();
             }
           }
-          // A skipped declaration still reaches the new checkout, where a later update or move would
-          // fetch its URL. Over a fenced link only one this machine already has may skip the check.
-          const declaredHere = nameMatchesTrustedHead && headDecl.url === valid.url;
           const skipByUpdateNone =
             localConfiguredUpdate !== null
               ? localConfiguredUpdate === "none"
-              : decl.updateNone === true && (!fenced || declaredHere);
-          if (skipByUpdateNone) {
-            if (tipGitlinks.get(subPath) !== snapshotSha) {
-              updateNoneUncommittedChanges.push(subPath);
-            }
-            continue;
+              : decl.updateNone === true;
+          if (skipByUpdateNone && tipGitlinks.get(subPath) !== snapshotSha) {
+            updateNoneUncommittedChanges.push(subPath);
           }
+          // A skipped submodule still brings its URL into the checkout, where a later update or move
+          // would fetch it, so a fenced link checks that first.
+          if (skipByUpdateNone && !fenced) continue;
 
           const resolvedSnapshotUrl = yield* resolveDeclaredUrl(
             baseRemoteUrl,
@@ -2110,6 +2107,7 @@ const make = Effect.gen(function* () {
               detail: `Submodule ${subPath} was added or its URL changed, which requires a full-access link.`,
             });
           }
+          if (skipByUpdateNone) continue;
 
           const effectiveUrl =
             urlMatchesTrustedHead &&
