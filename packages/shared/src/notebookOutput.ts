@@ -11,10 +11,6 @@ const LINE_EDIT =
   /(?:\u001b\0*\[|\u009b)(?:[\d;\0]*[@CDGIKPXZ`ab]|[0\0]*J|\0*[su])|\u001b\0*[78c]|\u0008/u;
 
 const CONTROL_STRING = /\u001b\0*[PX^_]|[\u0090\u0098\u009e\u009f]/u;
-// Text decoded with the wrong charset holds stray C1 characters. Without a terminator on their line
-// they are not control strings, and replaying them as such would drop the rest of the line.
-const SAVED_CONTROL_STRING =
-  /\u001b\0*[PX^_]|[\u0090\u0098\u009e\u009f](?=[^\n]*(?:\u009c|\u001b\\))/u;
 // NEL and ESC E start a new line, as in live command output. A NEL inside a DCS, SOS, PM
 // or APC payload stays hidden there, while any ESC ends the payload.
 const NEXT_LINE = new RegExp(
@@ -22,12 +18,28 @@ const NEXT_LINE = new RegExp(
   "gu",
 );
 
+// Text decoded with the wrong charset holds stray C1 characters. Without a terminator later on
+// their line they do not open a control string, which would hide the rest of the line.
+function withoutStrayOpeners(text: string): string {
+  if (!/[\u0090\u0098\u009e\u009f]/u.test(text)) return text;
+  return text
+    .split("\n")
+    .map((line) => {
+      const end = Math.max(line.lastIndexOf("\u009c"), line.lastIndexOf("\u001b\\"), 0);
+      return line.slice(0, end) + line.slice(end).replace(/[\u0090\u0098\u009e\u009f]/gu, "");
+    })
+    .join("\n");
+}
+
 export function notebookStreamText(
   text: string,
   stripControls: (text: string) => string = terminalOutputPlainText,
 ): string {
-  text = stripSavedOsc(text).replace(NEXT_LINE, (_match, payload?: string) => payload ?? "\n");
-  if (!LINE_EDIT.test(text) && !SAVED_CONTROL_STRING.test(text))
+  text = withoutStrayOpeners(stripSavedOsc(text)).replace(
+    NEXT_LINE,
+    (_match, payload?: string) => payload ?? "\n",
+  );
+  if (!LINE_EDIT.test(text) && !CONTROL_STRING.test(text))
     return terminalOutputCollapseRedraws(stripControls(text));
 
   // Replay horizontal edits, including cursor restores within a line. Keep each line
@@ -37,7 +49,7 @@ export function notebookStreamText(
     const line = lines[index]!;
     // Replay also hides control strings that a new line split from the row's edits.
     lines[index] =
-      LINE_EDIT.test(line) || SAVED_CONTROL_STRING.test(line)
+      LINE_EDIT.test(line) || CONTROL_STRING.test(line)
         ? (terminalOutputReplayLineEdits(line) ?? stripControls(line))
         : stripControls(line);
   }

@@ -86,4 +86,5 @@ it("strips terminal control strings in a notebook stream without line edits", ()
 it("keeps the line after a stray C1 character from a wrong charset", () => {
   expect(notebookStreamText("Stra\u00c3\u009fe 12 is open\n")).toMatch(/e 12 is open\n$/u);
   expect(notebookStreamText("done \u00f0\u009f\u0098\u0080 9 files\n")).toMatch(/ 9 files\n$/u);
+  expect(notebookStreamText("ab\b\u00c3\u009f 10 files\n")).toMatch(/ 10 files\n$/u);
 });
