@@ -85,6 +85,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { makeGuestRelay } from "./GuestRelay.ts";
 import { makeGuestCredentials, type GuestSession } from "./guestCredentials.ts";
+import { makeGuestLinks } from "./guestLinks.ts";
 import { makeGuestPresence } from "./guestPresence.ts";
 
 import { GuestAddress } from "./GuestAddress.ts";
@@ -929,84 +930,24 @@ const make = Effect.gen(function* () {
   };
   const relay = yield* makeGuestRelay(service, allowed, keyFor);
 
-  /** The thread's link, while it is still the one the caller means. */
-  const sharedLink = Effect.fn("GuestShareService.sharedLink")(function* ({
-    threadId,
-    shareId,
-  }: GuestShareTarget) {
-    const { thread } = yield* orchestrator.getThreadRecords(threadId, []).pipe(
-      // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
-      Effect.mapError(() => new GuestShareCreateError({ reason: "read_failed" })),
-    );
-    return thread.guestShare?.permission && thread.guestShare.id === shareId
-      ? thread.guestShare
-      : yield* new GuestShareCreateError({ reason: "changed" });
-  });
-  const linkUrl = Effect.fn("GuestShareService.linkUrl")(function* (share: ThreadGuestShare) {
-    const credential = yield* signInvite(share.id);
-    const origin = devUrl?.host === share.host ? devUrl.origin : `https://${share.host}`;
-    return share.relayUrl && share.relayEndpointId
-      ? `${origin}/v1/#${new URLSearchParams({ relay: share.relayUrl, host: share.relayEndpointId, invite: credential })}`
-      : `${origin}/guest#${credential}`;
-  });
-  const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
-    if (!(yield* settings)?.guestSharingEnabled) {
-      return yield* new GuestShareCreateError({ reason: "disabled" });
-    }
-    if (!policyAllows()) {
-      return yield* new GuestShareCreateError({ reason: "policy" });
-    }
-    const shareId = GuestShareId.make(yield* newId);
-    const relayed = input.viaRelay ? yield* relay.open(input.threadId, shareId) : undefined;
-    const origin = relayed?.page ?? (yield* guestAddress.forNewLink);
-    if (!origin) return yield* new GuestShareCreateError({ reason: "connect_unavailable" });
-    yield* orchestrator
-      .dispatch({
-        type: "thread.guest-share.open",
-        commandId: yield* commandId("open"),
-        threadId: input.threadId,
-        shareId,
-        host: new URL(origin).host,
-        ...(relayed ? { relay: { url: relayed.relayUrl, endpointId: relayed.endpoint } } : {}),
-        access: input.access ?? "suggest",
-      })
-      .pipe(
-        // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
-        Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })),
-        Effect.onError(() => relayed?.close ?? Effect.void),
-      );
-    const share = yield* sharedLink({ threadId: input.threadId, shareId });
-    return { url: yield* linkUrl(share), share };
-  });
-  const link = Effect.fn("GuestShareService.link")(function* (target: GuestShareTarget) {
-    const share = yield* sharedLink(target);
-    return {
-      url: yield* linkUrl(share),
-      access: guestShareAccess(share, DateTime.toEpochMillis(yield* DateTime.now)),
-    };
-  });
-  const setAccess = Effect.fn("GuestShareService.setAccess")(function* ({
-    threadId,
-    shareId,
-    access,
-  }: GuestShareSetAccessInput) {
-    yield* orchestrator
-      .dispatch({
-        type: "thread.guest-share.access.set",
-        commandId: yield* commandId("access"),
-        threadId,
-        shareId,
-        access,
-      })
-      .pipe(
-        // oxlint-disable-next-line supaterm/require-error-cause -- RPC wire error that carries only a reason code clients match on
-        Effect.mapError(() => new GuestShareCreateError({ reason: "changed" })),
-      );
+  const links = makeGuestLinks({
+    orchestrator,
+    commandId,
+    newId,
+    signInvite,
+    forNewLink: guestAddress.forNewLink,
+    openRelay: relay.open,
+    devUrl,
+    refusal: settings.pipe(
+      Effect.map((current) =>
+        current?.guestSharingEnabled ? (policyAllows() ? null : "policy") : "disabled",
+      ),
+    ),
   });
   const presence = (shareId: GuestShareId) =>
     guestsHere.here(shareId).pipe(Stream.map((guests) => ({ guests })));
 
-  return GuestShareService.of({ ...service, create, link, setAccess, presence });
+  return GuestShareService.of({ ...service, ...links, presence });
 });
 
 export const layer = Layer.effect(GuestShareService, make);
