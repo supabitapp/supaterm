@@ -1,7 +1,7 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::Arc,
+    sync::{Arc, LazyLock},
     time::Duration,
 };
 
@@ -16,7 +16,7 @@ use iroh::{
 };
 use n0_future::boxed::BoxStream;
 use thiserror::Error;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 use url::Url;
 
 use crate::protocol::Via;
@@ -107,7 +107,13 @@ fn relay_config(relay: RelayUrl) -> RelayConfig {
 }
 
 type Listed = Arc<Mutex<HashSet<RelayUrl>>>;
-type DialedById = Arc<std::sync::Mutex<HashSet<EndpointId>>>;
+/// The hosts to look up, each with who to tell when a lookup finds it elsewhere.
+type DialedById = Arc<std::sync::Mutex<HashMap<EndpointId, Arc<Notify>>>>;
+
+/// The relay each host was last found on. A phone ends its transport while it is in
+/// the background, so this outlives the endpoint that asked.
+static FOUND: LazyLock<std::sync::Mutex<HashMap<EndpointId, EndpointInfo>>> =
+    LazyLock::new(Default::default);
 
 /// A client endpoint. iroh sends a relay its token only when the relay is in the
 /// endpoint's own list, and a dial can name one that is not, so `addr` lists it
@@ -121,7 +127,8 @@ pub struct Dialer {
 
 /// iroh looks a peer up on every dial that has no path yet. Only hosts dialed by ID
 /// are looked up, a slow answer is abandoned, and a relay this client does not list
-/// is refused, since it would get no token.
+/// is refused, since it would get no token. A host found before is dialed where it was
+/// while the lookup says whether it moved.
 #[derive(Debug)]
 struct HostLookup {
     url: Url,
@@ -150,30 +157,59 @@ impl AddressLookupBuilder for HostLookup {
     }
 }
 
+fn lookup_failed(error: std::io::Error) -> LookupError {
+    LookupError::from_err_any("supaterm", error)
+}
+
+async fn on_listed_relays(info: EndpointInfo, listed: Listed) -> Result<Item, LookupError> {
+    let listed = listed.lock().await;
+    if info.relay_urls().all(|relay| listed.contains(relay)) {
+        Ok(Item::new(info, "supaterm", None))
+    } else {
+        Err(lookup_failed(std::io::Error::other(
+            "the record names an unlisted relay",
+        )))
+    }
+}
+
+async fn look_up(
+    client: PkarrRelayClient,
+    id: EndpointId,
+    listed: Listed,
+    moved: Arc<Notify>,
+) -> Result<Item, LookupError> {
+    let packet = tokio::time::timeout(LOOKUP_TIMEOUT, client.resolve(id))
+        .await
+        .map_err(|_| lookup_failed(std::io::ErrorKind::TimedOut.into()))?
+        .map_err(|error| lookup_failed(std::io::Error::other(error)))?;
+    let info = EndpointInfo::from_pkarr_signed_packet(&packet)
+        .map_err(|error| lookup_failed(std::io::Error::other(error)))?;
+    let item = on_listed_relays(info.clone(), listed).await?;
+    if let Ok(mut found) = FOUND.lock()
+        && let Some(before) = found.insert(id, info.clone())
+        && !before.relay_urls().eq(info.relay_urls())
+    {
+        moved.notify_waiters();
+    }
+    Ok(item)
+}
+
 impl AddressLookup for HostResolver {
     fn resolve(&self, id: EndpointId) -> Option<BoxStream<Result<Item, LookupError>>> {
-        if !self.by_id.lock().ok()?.contains(&id) {
-            return None;
-        }
-        let client = self.client.clone();
-        let listed = self.listed.clone();
-        let found = async move {
-            let failed = |error: std::io::Error| LookupError::from_err_any("supaterm", error);
-            let packet = tokio::time::timeout(LOOKUP_TIMEOUT, client.resolve(id))
-                .await
-                .map_err(|_| failed(std::io::ErrorKind::TimedOut.into()))?
-                .map_err(|error| failed(std::io::Error::other(error)))?;
-            let info = EndpointInfo::from_pkarr_signed_packet(&packet)
-                .map_err(|error| failed(std::io::Error::other(error)))?;
-            let listed = listed.lock().await;
-            if !info.relay_urls().all(|relay| listed.contains(relay)) {
-                return Err(failed(std::io::Error::other(
-                    "the record names an unlisted relay",
-                )));
+        let moved = self.by_id.lock().ok()?.get(&id)?.clone();
+        let looked_up = n0_future::stream::once_future(look_up(
+            self.client.clone(),
+            id,
+            self.listed.clone(),
+            moved,
+        ));
+        Some(match FOUND.lock().ok()?.get(&id).cloned() {
+            Some(info) => {
+                let before = on_listed_relays(info, self.listed.clone());
+                Box::pin(n0_future::stream::once_future(before).chain(looked_up))
             }
-            Ok(Item::new(info, "supaterm", None))
-        };
-        Some(Box::pin(n0_future::stream::once_future(found)))
+            None => Box::pin(looked_up),
+        })
     }
 }
 
@@ -202,13 +238,33 @@ impl Dialer {
     /// Names neither relays nor saved addresses: the host's record gives its home relay.
     /// Naming other relays sends the dial to each, and a saved address that no longer
     /// answers holds the relay path back by about a second.
-    pub async fn addr_by_id(&self, id: EndpointId, relays: &Relays) -> EndpointAddr {
+    ///
+    /// `home` is where the host last said it was, which outranks an older lookup and is
+    /// all there is after a restart. The notice comes when a lookup finds the host elsewhere.
+    pub async fn addr_by_id(
+        &self,
+        id: EndpointId,
+        relays: &Relays,
+        home: Option<RelayUrl>,
+    ) -> (EndpointAddr, Arc<Notify>) {
         self.list(relays).await;
-        if let Ok(mut dialed) = self.by_id.lock() {
-            dialed.insert(id);
+        if let Some(home) = home
+            && let Ok(mut found) = FOUND.lock()
+        {
+            found.insert(id, EndpointInfo::new(id).with_relay_url(home));
         }
-        EndpointAddr::new(id)
+        let moved = match self.by_id.lock() {
+            Ok(mut dialed) => dialed.entry(id).or_default().clone(),
+            Err(_) => Arc::default(),
+        };
+        (EndpointAddr::new(id), moved)
     }
+}
+
+/// A host's saved addresses alone, or `None` when none of them parses.
+pub fn nearby(id: EndpointId, direct: &[String]) -> Option<EndpointAddr> {
+    let addr = EndpointAddr::from_parts(id, direct_addrs(direct));
+    (!addr.is_empty()).then_some(addr)
 }
 
 fn direct_addrs(direct: &[String]) -> impl Iterator<Item = TransportAddr> + '_ {

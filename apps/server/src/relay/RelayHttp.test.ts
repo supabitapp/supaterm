@@ -18,7 +18,10 @@ import * as PairingWords from "./PairingWords.ts";
 import * as RelayAccess from "./RelayAccess.ts";
 import * as RelayHttp from "./RelayHttp.ts";
 
-const relayInfo = { relayEndpoint: "https://relay.invalid/", relayUrl: "wss://relay.invalid" };
+const relayInfo = {
+  relayEndpoint: "https://relay.invalid/",
+  irohRelayUrls: ["https://relay.invalid/"] as const,
+};
 const layerScoped = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
   Layer.merge(
     Layer.succeed(EnvironmentAuthenticatedAuth, (next) =>

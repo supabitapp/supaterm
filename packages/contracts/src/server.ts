@@ -10,6 +10,7 @@ import {
 import { AuthClientPresentationMetadata, ServerAuthDescriptor } from "./auth.ts";
 import {
   ForwardCompatibleArray,
+  ForwardCompatibleOptional,
   hasUnknownUnionTag,
   IsoDateTime,
   NonNegativeInt,
@@ -44,7 +45,7 @@ import {
   SparseServerSettings,
   decodeSparseServerSettings,
 } from "./settings.ts";
-import { RelayConnectionInfo, RelayServerUrl } from "./relay.ts";
+import { IrohRelayUrl, RelayConnectionInfo } from "./relay.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
 import { THEME_CSS_MAX_LENGTH } from "./themeLimits.ts";
 
@@ -1113,18 +1114,7 @@ export const ServerDirectEndpoint = Schema.Struct({
 export type ServerDirectEndpoint = typeof ServerDirectEndpoint.Type;
 
 /**
- * Kept apart from `directEndpoints`, which older clients turn into plain HTTP
- * routes. Only a client that already trusts `address` from a relay pairing
- * dials these, and the tunnel handshake proves the host before any request.
- */
-export const ServerTunnelEndpoints = Schema.Struct({
-  address: TrimmedNonEmptyString,
-  urls: ForwardCompatibleArray(RelayServerUrl),
-});
-export type ServerTunnelEndpoints = typeof ServerTunnelEndpoints.Type;
-
-/**
- * Socket addresses the host can be reached at directly on the new transport,
+ * Socket addresses the host can be reached at directly,
  * such as `192.168.1.20:3773`. A client that saved them can reach the host on a
  * shared network or tailnet even when neither side can reach the relay.
  */
@@ -1134,6 +1124,8 @@ export const ServerIrohEndpoints = Schema.Struct({
   ),
   address: TrimmedNonEmptyString,
   addrs: ForwardCompatibleArray(Schema.String.check(Schema.isMaxLength(64))),
+  /** The relay the host is at home on, for a client to dial first next time. */
+  homeRelayUrl: ForwardCompatibleOptional(IrohRelayUrl),
 });
 export type ServerIrohEndpoints = typeof ServerIrohEndpoints.Type;
 
@@ -1175,7 +1167,6 @@ export const ServerConfig = Schema.Struct({
    * before using it.
    */
   directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
-  tunnelEndpoints: Schema.optionalKey(ServerTunnelEndpoints),
   irohEndpoints: Schema.optionalKey(ServerIrohEndpoints),
   observability: ServerObservability,
   settings: ServerConfigSettings,

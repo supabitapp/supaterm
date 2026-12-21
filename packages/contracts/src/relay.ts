@@ -2,26 +2,11 @@ import * as Schema from "effect/Schema";
 
 import { ForwardCompatibleOptional } from "./baseSchemas.ts";
 
-export const DEFAULT_PUBLIC_RELAY_URL = "wss://relay.supaterm.com";
-
-export function normalizeRelayServerUrl(input: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(input.trim());
-  } catch {
-    return null;
-  }
-  if (!["ws:", "wss:"].includes(url.protocol) || url.username || url.password) return null;
-  if (url.search || url.hash) return null;
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
-}
-
-export const RelayServerUrl = Schema.String.check(
-  Schema.isMaxLength(2048),
-  Schema.makeFilter((value: string) => normalizeRelayServerUrl(value) === value, {
-    expected: "a ws: or wss: relay URL without credentials, query, or fragment",
-  }),
-);
+/**
+ * Clients through v26.12 save how to reach a relay host only when it also names the WebSocket
+ * relay they fell back to. Hosts keep naming it for them, and nothing here reads it.
+ */
+export const RETIRED_RELAY_URL = "wss://relay.supaterm.com";
 
 export const DEFAULT_IROH_RELAY_URLS: IrohRelayUrls = [
   "https://iroh.supaterm.com/",
@@ -85,6 +70,8 @@ export const IrohDirectAddrs = Schema.Array(Schema.String.check(Schema.isMaxLeng
 export const IrohRoute = Schema.Struct({
   relayUrls: IrohRelayUrls,
   directAddrs: Schema.optionalKey(IrohDirectAddrs),
+  /** The relay the host was last at home on, so a dial need not wait for a lookup. */
+  homeRelayUrl: Schema.optionalKey(IrohRelayUrl),
 });
 export type IrohRoute = typeof IrohRoute.Type;
 
@@ -99,18 +86,13 @@ export const IrohJoinFailure = Schema.Literals([
 ]);
 export type IrohJoinFailure = typeof IrohJoinFailure.Type;
 
-/**
- * The relays a host runs the new transport on. A host that names its own legacy
- * relay is never moved onto the default ones: it switches when it names some.
- */
+/** The relays a host uses: the ones its settings name, or Supaterm's. Null when one is not a relay URL. */
 export function effectiveIrohRelayUrls(settings: {
-  readonly publicRelayUrl: string;
-  readonly irohRelayUrls?: ReadonlyArray<string> | undefined;
+  readonly irohRelayUrls: ReadonlyArray<string>;
 }): IrohRelayUrls | null {
-  if (settings.irohRelayUrls?.length) return normalizeIrohRelayUrls(settings.irohRelayUrls);
-  return normalizeRelayServerUrl(settings.publicRelayUrl) === DEFAULT_PUBLIC_RELAY_URL
+  return settings.irohRelayUrls.length === 0
     ? DEFAULT_IROH_RELAY_URLS
-    : null;
+    : normalizeIrohRelayUrls(settings.irohRelayUrls);
 }
 
 export const RelayHostState = Schema.Literals([
@@ -127,33 +109,30 @@ export const RelayHostStatus = Schema.Struct({
   state: RelayHostState,
   relayEndpoint: Schema.optionalKey(Schema.String),
   relayUrl: Schema.optionalKey(Schema.String),
-  /** Present once the host also answers on the new transport, through these relays. */
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
 });
 export type RelayHostStatus = typeof RelayHostStatus.Type;
 
 export const RelayConnectionInfo = Schema.Struct({
   relayEndpoint: Schema.String,
-  relayUrl: Schema.String,
+  relayUrl: Schema.optionalKey(Schema.String),
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
 });
 export type RelayConnectionInfo = typeof RelayConnectionInfo.Type;
 
-interface RelayAdvertisementFields {
-  readonly relayEndpoint?: string;
-  readonly relayUrl?: string;
-  readonly irohRelayUrls?: IrohRelayUrls | undefined;
-}
+type RelayAdvertisementFields = Partial<RelayConnectionInfo>;
 
-export function relayAdvertisementFrom(
-  value: RelayAdvertisementFields,
-): RelayConnectionInfo | null {
-  return value.relayEndpoint === undefined || value.relayUrl === undefined
+export function relayAdvertisementFrom({
+  relayEndpoint,
+  relayUrl,
+  irohRelayUrls,
+}: RelayAdvertisementFields): RelayConnectionInfo | null {
+  return relayEndpoint === undefined
     ? null
     : {
-        relayEndpoint: value.relayEndpoint,
-        relayUrl: value.relayUrl,
-        ...(value.irohRelayUrls === undefined ? {} : { irohRelayUrls: value.irohRelayUrls }),
+        relayEndpoint,
+        ...(relayUrl === undefined ? {} : { relayUrl }),
+        ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
       };
 }
 
@@ -213,30 +192,18 @@ export const RelayPairingWords = Schema.Struct({
 });
 export type RelayPairingWords = typeof RelayPairingWords.Type;
 
-export const MAX_DIRECT_TUNNEL_URLS = 8;
-
-export const DirectTunnelUrls = Schema.Array(RelayServerUrl).check(
-  Schema.isMaxLength(MAX_DIRECT_TUNNEL_URLS),
-);
-
 export const RelayCompanionRequest = Schema.Struct({
   id: Schema.String.check(Schema.isMaxLength(64)),
   action: Schema.Literals(["open", "close"]),
   watchVia: Schema.optionalKey(Schema.Boolean),
   address: Schema.String.check(Schema.isMaxLength(256)),
-  relayUrl: Schema.optionalKey(RelayServerUrl),
-  directUrls: Schema.optionalKey(DirectTunnelUrls),
   iroh: Schema.optionalKey(IrohRoute),
-  /** A new connection is about to open, so a doorway that can change transport chooses again. */
-  connecting: Schema.optionalKey(Schema.Boolean),
-  /** The host just said it answers on the new transport, so a doorway on the legacy one tries it again. */
-  upgrading: Schema.optionalKey(Schema.Boolean),
 });
 
 export const RelayCompanionPath = Schema.Struct({
   id: Schema.String,
   address: Schema.String,
-  via: Schema.NullOr(Schema.Literals(["relay", "direct", "iroh-relay", "iroh-direct"])),
+  via: Schema.NullOr(Schema.Literals(["relay", "direct"])),
   peerIp: Schema.optionalKey(Schema.String),
 });
 

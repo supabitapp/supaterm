@@ -2,6 +2,7 @@ import {
   AuthAccessReadScope,
   type AuthSessionState,
   type EnvironmentId,
+  type IrohRelayUrls,
   isMovedThreadId,
   linkOriginIsFenced,
   type OrchestrationV2ThreadShell,
@@ -458,7 +459,7 @@ export interface LinkThroughRoute {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly urls: ReadonlyArray<string>;
-  readonly relayUrl?: string;
+  readonly irohRelayUrls?: IrohRelayUrls;
 }
 
 export function linkThroughRoutes(input: {
@@ -486,7 +487,7 @@ export function linkThroughRoutes(input: {
         environmentId: link.environmentId,
         label: link.label,
         urls: link.urls,
-        ...(link.relayUrl === undefined ? {} : { relayUrl: link.relayUrl }),
+        ...(link.irohRelayUrls === undefined ? {} : { irohRelayUrls: link.irohRelayUrls }),
       });
     }
   }

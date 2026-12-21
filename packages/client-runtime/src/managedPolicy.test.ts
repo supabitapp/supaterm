@@ -47,11 +47,11 @@ describe("managedInstanceLocks", () => {
 describe("managedSettingDenial", () => {
   const relayLocked: ManagedPolicySummary = {
     organization: "Relay Corp",
-    lockedSettings: ["publicRelayUrl", "storageCleanup.logsAfterDays"],
+    lockedSettings: ["irohRelayUrls", "storageCleanup.logsAfterDays"],
   };
 
   it("names the first target whose policy locks any written path", () => {
-    expect(managedSettingDenial([undefined, relayLocked], ["publicRelayUrl"])).toBe(
+    expect(managedSettingDenial([undefined, relayLocked], ["irohRelayUrls"])).toBe(
       "Managed by Relay Corp.",
     );
     expect(managedSettingDenial([relayLocked], ["storageCleanup"])).toBe("Managed by Relay Corp.");
@@ -59,7 +59,7 @@ describe("managedSettingDenial", () => {
 
   it("leaves unlocked paths, unmanaged targets, and rows without paths alone", () => {
     expect(managedSettingDenial([relayLocked], ["publicRelayEnabled"])).toBeUndefined();
-    expect(managedSettingDenial([undefined], ["publicRelayUrl"])).toBeUndefined();
+    expect(managedSettingDenial([undefined], ["irohRelayUrls"])).toBeUndefined();
     expect(managedSettingDenial([relayLocked], [])).toBeUndefined();
   });
 });

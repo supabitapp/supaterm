@@ -5,11 +5,11 @@ use std::{
     time::Duration,
 };
 
-use iroh::{Endpoint, Watcher};
+use iroh::{Endpoint, Watcher, endpoint::IncomingAddr};
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{
-    doorway::{self, Doorway},
+    doorway::{self, Doorway, Target},
     node::{
         self, CLOSE_PROTOCOL, CLOSE_USED, Dialer, PAIR_ALPN, PROBE_ALPN, Relays, TUNNEL_ALPN, close,
     },
@@ -216,15 +216,33 @@ impl Runtime {
                 direct_addrs,
                 port,
                 by_id,
+                home_relay_url,
             } => {
                 let dialer = self.client()?.clone();
                 let host = node::parse_endpoint_id(&endpoint_id)?;
                 let relays = Relays::parse(&relay_urls)?;
                 let target = if by_id {
-                    dialer.addr_by_id(host, &relays).await
+                    let home = home_relay_url.and_then(|url| url.parse().ok());
+                    let (addr, moved) = dialer.addr_by_id(host, &relays, home).await;
+                    Target {
+                        addr,
+                        nearby: node::nearby(host, &direct_addrs),
+                        moved,
+                    }
                 } else {
-                    dialer.addr(host, &relays, &direct_addrs).await
+                    Target {
+                        addr: dialer.addr(host, &relays, &direct_addrs).await,
+                        nearby: None,
+                        moved: Arc::default(),
+                    }
                 };
+                // Asked again for one that is open, the host only moved.
+                if let Some(doorway) = self.dials.get(&id) {
+                    doorway.retarget(target);
+                    let origin = doorway.origin.clone();
+                    (self.emit)(Event::DialReady { id, origin });
+                    return Ok(());
+                }
                 let emit = self.emit.clone();
                 let dial = id.clone();
                 let doorway = doorway::open(dialer.endpoint, target, port, move |via, peer_ip| {
@@ -292,6 +310,9 @@ impl Runtime {
             Command::NetworkChange => {
                 if let Some(dialer) = &self.client {
                     dialer.endpoint.network_change().await;
+                }
+                for doorway in self.dials.values() {
+                    doorway.network_changed();
                 }
                 if let Some(host) = &self.host {
                     host.endpoint.network_change().await;
@@ -391,8 +412,11 @@ async fn accept(
     let streams = Arc::new(tokio::sync::Semaphore::new(MAX_INGRESS_STREAMS));
     while let Some(incoming) = endpoint.accept().await {
         // A sender must prove it receives at its source address before it can
-        // hold a handshake slot, so spoofed packets cannot fill them.
-        if !incoming.remote_addr_validated() {
+        // hold a handshake slot, so spoofed packets cannot fill them. A relay
+        // already vouches for its senders, so there the proof only adds a round trip.
+        if !incoming.remote_addr_validated()
+            && !matches!(incoming.remote_addr(), IncomingAddr::Relay { .. })
+        {
             if let Err(error) = incoming.retry() {
                 error.into_incoming().refuse();
             }

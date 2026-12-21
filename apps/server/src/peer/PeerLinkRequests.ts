@@ -329,7 +329,7 @@ const make = Effect.gen(function* () {
           .link({
             url,
             ...(alternateUrls.length === 0 ? {} : { alternateUrls }),
-            ...(answer.relayUrl === undefined ? {} : { relayUrl: answer.relayUrl }),
+            ...(answer.irohRelayUrls === undefined ? {} : { irohRelayUrls: answer.irohRelayUrls }),
             pairingCode: answer.pairingCode,
             access: answer.access,
             ...(answer.environmentId === undefined

@@ -1,9 +1,5 @@
 import * as Layer from "effect/Layer";
-import {
-  DEFAULT_PUBLIC_RELAY_URL,
-  EnvironmentId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-} from "@supaterm/contracts";
+import { type IrohRoute, EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -198,7 +194,7 @@ describe("route latency", () => {
 });
 
 const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
-function relayRoute(relayUrl?: string): ConnectionRoute {
+function relayRoute(iroh?: IrohRoute): ConnectionRoute {
   return {
     ...directRoute,
     profile: Option.some(
@@ -208,7 +204,7 @@ function relayRoute(relayUrl?: string): ConnectionRoute {
         label: "Test",
         httpBaseUrl: relayEndpoint,
         wsBaseUrl: relayEndpoint.replace(/^https:/, "wss:"),
-        ...(relayUrl === undefined ? {} : { relayUrl }),
+        ...(iroh === undefined ? {} : { iroh }),
       }),
     ),
   };
@@ -241,64 +237,58 @@ const checkRoute = Effect.fn("RouteLatencyTest.checkRoute")(function* (route: Co
   return result;
 });
 
-it.effect.each([undefined, "wss://custom.example.test/relay"])(
-  "uses the saved relay URL %j for latency and route selection without credentials",
-  (relayUrl) =>
-    Effect.gen(function* () {
-      const origins: string[] = [];
-      const relayUrls: Array<string | undefined> = [];
-      let closedLeases = 0;
-      let retainedConnections = 0;
-      const route = relayRoute(relayUrl);
-      const gateway = Gateway.layer({
-        fetch,
-        open: async (address, url) => {
-          expect(address).toBe(new URL(relayEndpoint).origin);
-          relayUrls.push(url);
-          return {
-            prepare: async () => "http://127.0.0.1:49000/",
-            close: async () => {
-              closedLeases++;
-            },
-          };
+it.effect.each<IrohRoute | undefined>([
+  undefined,
+  { relayUrls: ["https://custom.example.test/relay/"] },
+])("uses the saved relays %j for latency and route selection without credentials", (iroh) =>
+  Effect.gen(function* () {
+    const origins: string[] = [];
+    const dialed: Array<IrohRoute | undefined> = [];
+    let closedLeases = 0;
+    let retainedConnections = 0;
+    const route = relayRoute(iroh);
+    const gateway = Gateway.layer({
+      fetch,
+      open: async (address, _report, route) => {
+        expect(address).toBe(new URL(relayEndpoint).origin);
+        dialed.push(route());
+        return {
+          prepare: async () => "http://127.0.0.1:49000/",
+          close: async () => {
+            closedLeases++;
+          },
+        };
+      },
+    });
+    yield* Effect.gen(function* () {
+      expect((yield* measureConnectionRouteLatency({ route })).status).toBe("reachable");
+      expect(yield* checkRoute(route)).toBe("answered");
+    }).pipe(
+      Effect.updateService(RelayGateway, (service) => ({
+        ...service,
+        resolve: (...args) => {
+          retainedConnections++;
+          return service.resolve(...args);
         },
-      });
-      yield* Effect.gen(function* () {
-        expect((yield* measureConnectionRouteLatency({ route })).status).toBe("reachable");
-        expect(yield* checkRoute(route)).toBe("answered");
-      }).pipe(
-        Effect.updateService(RelayGateway, (service) => ({
-          ...service,
-          resolve: (...args) => {
-            retainedConnections++;
-            return service.resolve(...args);
-          },
-          upgrade: (...args) => {
-            retainedConnections++;
-            return service.upgrade(...args);
-          },
-        })),
-        Effect.provide(
-          Layer.mergeAll(
-            gateway,
-            layerRemoteHttpClient(async (request, init) => {
-              origins.push(String(request));
-              expect(new Headers(init?.headers).has("authorization")).toBe(false);
-              return Response.json(descriptor);
-            }),
-          ),
+      })),
+      Effect.provide(
+        Layer.mergeAll(
+          gateway,
+          layerRemoteHttpClient(async (request, init) => {
+            origins.push(String(request));
+            expect(new Headers(init?.headers).has("authorization")).toBe(false);
+            return Response.json(descriptor);
+          }),
         ),
-      );
-      expect(relayUrls).toEqual([
-        relayUrl ?? DEFAULT_PUBLIC_RELAY_URL,
-        relayUrl ?? DEFAULT_PUBLIC_RELAY_URL,
-      ]);
-      expect(origins).toEqual(
-        Array(4).fill("http://127.0.0.1:49000/.well-known/supaterm/environment"),
-      );
-      expect(closedLeases).toBe(2);
-      expect(retainedConnections).toBe(0);
-    }),
+      ),
+    );
+    expect(dialed).toEqual([iroh, iroh]);
+    expect(origins).toEqual(
+      Array(4).fill("http://127.0.0.1:49000/.well-known/supaterm/environment"),
+    );
+    expect(closedLeases).toBe(2);
+    expect(retainedConnections).toBe(0);
+  }),
 );
 
 it.effect.each(["latency", "route"] as const)(
@@ -322,7 +312,6 @@ it.effect.each(["latency", "route"] as const)(
           subscribe: () => () => {},
           lease: () => ({ prepare: resolve, retain: () => {}, close: async () => {} }),
           resolve,
-          upgrade: async () => false,
           release: async () => {},
           fetch: globalThis.fetch,
         }),

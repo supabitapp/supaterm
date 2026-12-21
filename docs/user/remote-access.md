@@ -22,7 +22,7 @@ The host and client encrypt the connection end to end; the relay only forwards e
 
 To connect directly, the host tells a connecting device its network addresses before that device signs in. Anyone with one of the host's relay pairing links, even a used one, can learn those addresses, but cannot sign in or read anything else. Turn **Encrypted Relay** off if the host's addresses must stay private.
 
-If the relay is off, turn it on in **Settings → Sharing & access** or run `supaterm settings set publicRelayEnabled true`. Use `supaterm settings set publicRelayUrl <relay-url>` to use your own `ws://` or `wss://` relay. A host on its own relay uses only that relay until you also run an iroh relay and set `irohRelayUrls` to its `https://` address. List several separated by commas; paired devices find the host on any of them, so it stays reachable while one is down. A [managed policy](./managed-policy.md#clients-and-the-encrypted-relay) can lock these settings or turn the relay off. If **Sharing & access** reports that another host is using the relay identity, the same Supaterm data is running on a second machine; turn **Encrypted Relay** off and on to bring it back to this host.
+If the relay is off, turn it on in **Settings → Sharing & access** or run `supaterm settings set publicRelayEnabled true`. To use your own iroh relay instead of Supaterm's, run `supaterm settings set irohRelayUrls <relay-url>` with its `https://` address. List several separated by commas; paired devices find the host on any of them, so it stays reachable while one is down. A [managed policy](./managed-policy.md#clients-and-the-encrypted-relay) can lock these settings or turn the relay off. If **Sharing & access** reports that another host is using the relay identity, the same Supaterm data is running on a second machine; turn **Encrypted Relay** off and on to bring it back to this host.
 
 ## Add a connection from a terminal
 
@@ -128,7 +128,7 @@ Open **Settings → Environments → Linked environments** to see where your age
 
 - On **web and desktop**, go to **Settings → Environments → Linked environments → Link**. Choose where the agents run, where they can work, and how much access they get. Select **Also link back** for access in both directions. To link several computers at once, choose **Link several…**. In **Map**, drag from one computer's **+** to another.
 - On **mobile**, go to **Settings → Environments** and tap **Link** beside **Linked environments**. Choose the computer running the agents, select one or more destinations, then pick an access level. For two-way access, repeat with the computers reversed.
-- In a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`. For multiple destinations, use `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
+- In a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`. For multiple destinations, use `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for each self-hosted relay the destination uses.
 
 If you need a pairing code, get it from the destination. On older versions, turn on **Labs → Linked environments** on both computers first. Links expire after 30 days without use.
 

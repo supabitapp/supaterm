@@ -29,13 +29,15 @@ const restartDelay = (attempt: number) =>
   Duration.millis(Math.min(MAX_RESTART_DELAY_MS, 1_000 * 2 ** Math.min(attempt, 6)));
 
 export type IrohHostEvent =
-  | { readonly _tag: "Relay"; readonly connected: boolean }
+  | { readonly _tag: "Relay"; readonly connected: boolean; readonly url: string }
   | {
       readonly _tag: "DirectAddrs";
       readonly addrs: ReadonlyArray<string>;
       readonly tailscaleIps?: ReadonlyArray<string>;
     }
   | { readonly _tag: "Duplicate" }
+  /** No helper can run here. */
+  | { readonly _tag: "Unavailable" }
   | { readonly _tag: "Stopped" };
 
 export class IrohHost extends Context.Service<
@@ -90,8 +92,8 @@ const make = Effect.gen(function* () {
           },
           {
             onPath: endpoint.onPath,
-            onRelay: (state) =>
-              runFork(input.report({ _tag: "Relay", connected: state === "connected" })),
+            onRelay: (state, url) =>
+              runFork(input.report({ _tag: "Relay", connected: state === "connected", url })),
             onAddrs: (addrs) => {
               const tailscaleIps = advertisedTailscaleIps(addrs, networkInterfaces());
               runFork(input.report({ _tag: "DirectAddrs", addrs, tailscaleIps }));
@@ -118,8 +120,8 @@ const make = Effect.gen(function* () {
         ),
       );
       if (outcome === "duplicate") return yield* input.report({ _tag: "Duplicate" });
+      if (outcome === "absent") return yield* input.report({ _tag: "Unavailable" });
       yield* input.report({ _tag: "Stopped" });
-      if (outcome === "absent") return;
       yield* Effect.sleep(restartDelay(attempt));
       attempt += 1;
     }

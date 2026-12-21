@@ -3,7 +3,7 @@ import { EnvironmentId } from "@supaterm/contracts";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 
 import * as DateTime from "effect/DateTime";
-import { invitationFromWords, pairingMode, resolvePairingShareValue } from "./pairingUrls";
+import { invitationFromWords, resolvePairingShareValue } from "./pairingUrls";
 
 describe("settings pairing URL helpers", () => {
   it.each(["supaterm://app", "file:///Applications/Supaterm/index.html"])(
@@ -21,21 +21,12 @@ describe("settings pairing URL helpers", () => {
     expect(result.value).toBe("https://private-host.invalid/pair#token=PAIRCODE");
     expect(result.qrShareable).toBe(true);
   });
-  it("skips word publication when only the legacy relay is registered", () => {
-    expect(pairingMode(true, { state: "registered" })).toBe("relay");
-    expect(
-      pairingMode(true, { state: "registered", irohRelayUrls: ["https://iroh.supaterm.com/"] }),
-    ).toBe("words");
-    expect(pairingMode(true, { state: "idle" })).toBe("words");
-    expect(pairingMode(false, null)).toBe("direct");
-  });
-
   it("keeps a relay address inside the QR and out of the visible link field", () => {
-    const relayUrl = "wss://custom-relay.invalid";
+    const irohRelayUrls = ["https://custom-relay.invalid/"] as const;
     const host = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
     const result = resolvePairingShareValue("PAIRCODE", host, {
       environmentId: EnvironmentId.make("machine"),
-      relayUrl,
+      irohRelayUrls,
     });
     const offer = { id: "offer", expiresAt: DateTime.makeUnsafe(0), words: "amber-lake-fern-moss" };
     expect(invitationFromWords(offer)).toBeNull();
@@ -49,7 +40,7 @@ describe("settings pairing URL helpers", () => {
     expect(resolveRemotePairingTarget({ pairingUrl: result.value })).toMatchObject({
       credential: "PAIRCODE",
       httpBaseUrl: host,
-      relayUrl,
+      irohRelayUrls,
       environmentId: "machine",
     });
   });

@@ -7,6 +7,7 @@ import {
   EnvironmentId,
   type AuthMcpClientAccess,
   type ExecutionEnvironmentDescriptor,
+  type IrohRelayUrls,
   type ManagedPolicyDocument,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
@@ -33,7 +34,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
-import * as IrohHelper from "../iroh/IrohHelper.ts";
+import * as IrohHelperTestkit from "../iroh/IrohHelper.testkit.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
@@ -42,11 +43,11 @@ import * as PeerHttp from "./http.ts";
 import * as PeerClientPairing from "./PeerClientPairing.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
-import * as DirectTunnel from "../relay/DirectTunnel.ts";
-import * as DirectTunnelHttp from "../relay/DirectTunnelHttp.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
 import * as RelayIdentity from "../relay/RelayIdentity.ts";
 import * as RelayIngress from "../relay/RelayIngress.ts";
+
+const OWN_RELAYS: IrohRelayUrls = ["https://relay.example/"];
 
 class PeerTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.metadata)
@@ -134,19 +135,14 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
         }),
       { global: true },
     );
-    // Without a server to hand tunnel sockets to, the route is mounted but carries nothing.
-    const tunnelContext = yield* DirectTunnel.layer.pipe(
-      Layer.provideMerge(RelayIdentity.layer),
-      Layer.provide(
-        tunnelServer === undefined
-          ? Layer.succeed(RelayIngress.RelayIngress, { accept: (stream) => stream.reset() })
-          : RelayIngress.layerFromServer(tunnelServer),
-      ),
+    const identity = yield* RelayIdentity.layer.pipe(
       Layer.provide(Layer.succeedContext(authContext)),
       Layer.build,
     );
+    const relayAddress = (yield* Context.get(identity, RelayIdentity.RelayIdentity).get).address;
+    if (tunnelServer !== undefined)
+      yield* IrohHelperTestkit.serveTunnel(tunnelServer, relayAddress, OWN_RELAYS);
     const layerRoutes = Layer.mergeAll(
-      DirectTunnelHttp.layer,
       HttpApiBuilder.layer(PeerTestApi).pipe(
         Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
         Layer.provide(PeerHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),
@@ -168,7 +164,6 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     // Fresh, so the peer never shares a toolkit or MCP server with the
     // environment that links to it in the same test.
     yield* HttpRouter.serve(layerRoutes, { disableListenLog: true, disableLogger: true }).pipe(
-      Layer.provide(Layer.succeedContext(tunnelContext)),
       Layer.provide(Layer.succeedContext(authContext)),
       Layer.fresh,
       Layer.build,
@@ -181,11 +176,8 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     const auth = Context.get(authContext, EnvironmentAuth.EnvironmentAuth);
     return {
       url,
-      /** Its relay address and where its tunnel is dialled. Only a `tunnelServer` carries requests. */
-      relay: {
-        address: (yield* Context.get(tunnelContext, RelayIdentity.RelayIdentity).get).address,
-        url: `ws://127.0.0.1:${address.port}`,
-      },
+      /** Its relay address and the relays it answers on. Only a `tunnelServer` carries requests. */
+      relay: { address: relayAddress, irohRelayUrls: OWN_RELAYS },
       auth,
       descriptor,
       bearers,
@@ -218,7 +210,7 @@ export type ServedPeer = Effect.Success<ReturnType<typeof servePeer>>;
 export const layerPeerLinkDependencies = (policy?: ManagedPolicyDocument) =>
   Layer.mergeAll(
     FetchHttpClient.layer,
-    RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)),
+    RelayCompanion.layer.pipe(Layer.provide(IrohHelperTestkit.layerTest)),
     ManagedPolicy.layerTest(policy),
   );
 

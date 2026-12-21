@@ -2598,8 +2598,6 @@
   "061db4286660c980": "Este dispositivo no tiene conexión",
   "f4c52469aee42b9e": [["host"], " ejecuta una versión antigua de Supaterm"],
   "d5202d5078c3018c": [["host"], " no tiene conexión"],
-  "46520d65764ec600": "El relay está ocupado",
-  "0f96a5b11378640f": "El relay no respondió a tiempo",
   "4daad919d0e4dd10": "Este dispositivo no puede llegar al relay",
   "4b3c32488aeb6888": ["La sesión de este dispositivo en ", ["host"], " caducó"],
   "4f999b756625e3c9": ["El acceso de este dispositivo a ", ["host"], " fue revocado"],
@@ -2642,8 +2640,6 @@
     ["host"],
     "."
   ],
-  "9304efddd2dee13f": "Espera un momento. Supaterm lo reintenta solo.",
-  "e3f82d69d5f4af68": "Si sigue fallando, copia el diagnóstico e infórmalo.",
   "3841cf51b62e1583": "Comprueba la conexión a internet de este dispositivo o prueba otra red.",
   "95bb3e29e45279b6": "Reinicia Supaterm en este dispositivo.",
   "a06bdd94d9a766d7": [
@@ -2679,8 +2675,6 @@
   "db50d2b507e02eee": "No se encontró el endpoint del entorno.",
   "c168c9fffdde7ad8": "El entorno no pudo autorizar la conexión.",
   "f9f0e054f62dd354": "El entorno no tiene conexión. Asegúrate de que Supaterm se está ejecutando en ese ordenador.",
-  "0eba7637e45da928": "El relay está ocupado en este momento.",
-  "97c8cb97e966b882": "El relay no respondió a tiempo.",
   "c8d642996d94228e": "No se pudo contactar con el relay.",
   "306dc7a7b3d1ea18": [["host"], " se bloqueó durante ", ["seconds"], " s"],
   "3fefb8cc98706b0e": [

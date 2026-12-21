@@ -199,7 +199,6 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
     checkRoute: () => Effect.succeed("unchecked"),
     preflight: () => Effect.succeed("unchecked" as const),
     checkHost: () => Effect.succeed("unchecked"),
-    upgradeTransport: () => Effect.succeed(false),
     connect: (entry, reportProgress) =>
       Effect.gen(function* () {
         const target = entry.target;
@@ -307,7 +306,10 @@ describe("EnvironmentRegistry", () => {
       name: "relay",
       targets: [BEARER_TARGET],
       profiles: [
-        new BearerConnectionProfile({ ...BEARER_PROFILE, relayUrl: "wss://relay.example.test" }),
+        new BearerConnectionProfile({
+          ...BEARER_PROFILE,
+          iroh: { relayUrls: ["https://relay.example.test/"] },
+        }),
       ],
       enabled: false,
     },
@@ -864,7 +866,6 @@ describe("EnvironmentRegistry", () => {
                 throw new Error("Unexpected pairing lease");
               },
               resolve: async (address) => address,
-              upgrade: async () => false,
               fetch,
               release: async (address) => {
                 released.push(address);
@@ -891,7 +892,7 @@ describe("EnvironmentRegistry", () => {
       });
       const profile = new BearerConnectionProfile({
         ...BEARER_PROFILE,
-        ...(relayFirst ? { relayUrl: "wss://relay.example.test" } : {}),
+        ...(relayFirst ? { iroh: { relayUrls: ["https://relay.example.test/"] } } : {}),
       });
       const attempts = yield* Ref.make(0);
       const retryStarted = yield* Deferred.make<void>();
@@ -1667,7 +1668,7 @@ it.effect(
           environment: {
             ...config.environment,
             relayEndpoint,
-            relayUrl: "wss://first.example.test",
+            irohRelayUrls: ["https://first.example.test/"],
           },
         });
         const learned = yield* awaitRoutes((routes) => routes.length === 2);
@@ -1680,14 +1681,17 @@ it.effect(
         }));
         yield* SubscriptionRef.update(configs, (value) => ({
           ...value,
-          environment: { ...value.environment, relayUrl: "wss://second.example.test" },
+          environment: {
+            ...value.environment,
+            irohRelayUrls: ["https://second.example.test/"] as const,
+          },
         }));
         const changed = yield* awaitRoutes((routes) =>
           routes.some((route) => {
             const profile = Option.getOrNull(route.profile);
             return (
               profile?._tag === "BearerConnectionProfile" &&
-              profile.relayUrl === "wss://second.example.test"
+              profile.iroh?.relayUrls[0] === "https://second.example.test/"
             );
           }),
         );
@@ -1716,7 +1720,6 @@ it.effect(
             throw new Error("Unexpected pairing lease");
           },
           resolve: async (address) => address,
-          upgrade: async () => false,
           release: async (address) => {
             released.resolve(address);
           },
@@ -1730,15 +1733,12 @@ it.effect(
 it.effect("keeps what the relay route knows of its host in step with the live host", () =>
   Effect.gen(function* () {
     const relayEndpoint = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`;
-    const urls = ["ws://192.168.1.10:3773"];
     const irohRelayUrls = ["https://iroh.test/", "https://other.test/"] as const;
     const addrs = ["192.168.1.10:3773"];
-    const relay = { relayEndpoint, relayUrl: "wss://relay.test" };
     const advertised: ServerConfig = {
       ...LIVE_CONFIG,
-      environment: { ...LIVE_CONFIG.environment, ...relay, irohRelayUrls },
-      tunnelEndpoints: { address: relayEndpoint, urls },
-      irohEndpoints: { address: relayEndpoint, addrs },
+      environment: { ...LIVE_CONFIG.environment, relayEndpoint, irohRelayUrls },
+      irohEndpoints: { address: relayEndpoint, addrs, homeRelayUrl: irohRelayUrls[0] },
     };
     const configs = yield* SubscriptionRef.make(advertised);
     const harness = yield* makeHarness(
@@ -1756,12 +1756,12 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
             const profile = Option.getOrNull(route.profile);
             return profile?._tag === "BearerConnectionProfile" &&
               profile.httpBaseUrl === relayEndpoint
-              ? [[profile.directTunnelUrls, profile.iroh]]
+              ? [profile.iroh]
               : [];
           }),
         ),
       );
-      const awaitLearned = (...expected: ReadonlyArray<unknown>) =>
+      const awaitLearned = (expected: unknown) =>
         learned.pipe(
           Stream.filter(
             (found) => found.length === 1 && JSON.stringify(found[0]) === JSON.stringify(expected),
@@ -1769,13 +1769,23 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
           Stream.runHead,
         );
       expect(
-        Option.isSome(yield* awaitLearned(urls, { relayUrls: irohRelayUrls, directAddrs: addrs })),
+        Option.isSome(
+          yield* awaitLearned({
+            relayUrls: irohRelayUrls,
+            directAddrs: addrs,
+            homeRelayUrl: irohRelayUrls[0],
+          }),
+        ),
       ).toBe(true);
       yield* SubscriptionRef.set(configs, {
         ...LIVE_CONFIG,
-        environment: { ...LIVE_CONFIG.environment, ...relay },
+        environment: { ...LIVE_CONFIG.environment, relayEndpoint },
       });
-      expect(Option.isSome(yield* awaitLearned(undefined, undefined))).toBe(true);
+      expect(
+        Option.isSome(
+          yield* awaitLearned({ relayUrls: irohRelayUrls, homeRelayUrl: irohRelayUrls[0] }),
+        ),
+      ).toBe(true);
     }).pipe(
       Effect.provide(harness.layer),
       Effect.provideService(RelayGateway, {
@@ -1786,7 +1796,6 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
           throw new Error("Unexpected pairing lease");
         },
         resolve: async (address) => address,
-        upgrade: async () => false,
         release: async () => {},
         fetch: globalThis.fetch,
       }),

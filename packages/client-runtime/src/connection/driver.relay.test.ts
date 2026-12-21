@@ -1,4 +1,4 @@
-import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
+import { EnvironmentId, type IrohRoute, ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -43,17 +43,17 @@ const relay = bearerRoute("relay", relayAddress);
 
 const connectWithRealResolver = Effect.fnUntraced(function* (
   lanAnswers: (relayOpened: Promise<void>) => Promise<boolean>,
-  directTunnelUrls?: ReadonlyArray<string>,
+  iroh?: IrohRoute,
 ) {
   let opens = 0;
-  const offered: Array<ReadonlyArray<string>> = [];
+  const offered: Array<IrohRoute | undefined> = [];
   const relayProfile = Option.getOrThrow(relay.profile);
   const relayRoute: ConnectionRoute =
-    directTunnelUrls === undefined || relayProfile._tag !== "BearerConnectionProfile"
+    iroh === undefined || relayProfile._tag !== "BearerConnectionProfile"
       ? relay
       : {
           target: relay.target,
-          profile: Option.some(new BearerConnectionProfile({ ...relayProfile, directTunnelUrls })),
+          profile: Option.some(new BearerConnectionProfile({ ...relayProfile, iroh })),
         };
   const relayOpened = Promise.withResolvers<void>();
   const lanAnswered = lanAnswers(relayOpened.promise);
@@ -79,9 +79,9 @@ const connectWithRealResolver = Effect.fnUntraced(function* (
     }),
     RelayGateway.layer({
       fetch,
-      open: async (_address, _relayUrl, directUrls) => {
+      open: async (_address, _report, route) => {
         opens++;
-        offered.push(directUrls());
+        offered.push(route());
         relayOpened.resolve();
         return {
           prepare: async () => tunnelOrigin,
@@ -155,61 +155,15 @@ describe("relay route checks with the real resolver and gateway", () => {
     }),
   );
 
-  it.effect("offers the gateway the relay route's direct tunnel candidates", () =>
+  it.effect("offers the gateway what the relay route knows of its host", () =>
     Effect.gen(function* () {
-      const urls = ["ws://192.168.1.2:4390", "ws://100.101.102.103:4390"];
-      const result = yield* connectWithRealResolver(async () => false, urls);
+      const iroh: IrohRoute = {
+        relayUrls: ["https://iroh.example/"],
+        homeRelayUrl: "https://iroh.example/",
+      };
+      const result = yield* connectWithRealResolver(async () => false, iroh);
       expect(result.target).toEqual(relay.target);
-      expect(result.offered).toEqual([urls]);
+      expect(result.offered).toEqual([iroh]);
     }),
   );
-
-  it.effect("tries the new transport only through a relay route whose host speaks it", () => {
-    const asked: Array<unknown> = [];
-    const relayUrls = ["https://iroh.example/"] as const;
-    const marked: ConnectionRoute = {
-      target: relay.target,
-      profile: Option.some(
-        new BearerConnectionProfile({
-          environmentId,
-          connectionId: "relay",
-          label: "Test",
-          httpBaseUrl: relayAddress,
-          wsBaseUrl: relayAddress.replace(/^http/, "ws"),
-          iroh: { relayUrls },
-        }),
-      ),
-    };
-    const session = {
-      environmentId,
-      label: "Test",
-      httpBaseUrl: tunnelOrigin,
-      socketUrl: `${tunnelOrigin}/ws`,
-      httpAuthorization: null,
-      target: relay.target,
-    };
-    return Effect.gen(function* () {
-      const gateway = yield* RelayGateway.RelayGateway;
-      yield* Effect.promise(() => gateway.resolve(relayAddress, undefined, [], { relayUrls }));
-      expect(yield* ConnectionDriver.upgradeRouteTransport(relay, session)).toBe(false);
-      expect(yield* ConnectionDriver.upgradeRouteTransport(lan, session)).toBe(false);
-      expect(asked).toEqual([["connecting", relayUrls]]);
-      yield* ConnectionDriver.upgradeRouteTransport(marked, session);
-      expect(asked.at(-1)).toEqual(["upgrading", relayUrls]);
-    }).pipe(
-      Effect.provide(
-        RelayGateway.layer({
-          usesIroh: true,
-          fetch,
-          open: async (_address, _relayUrl, _directUrls, _report, iroh) => ({
-            prepare: async (choosing) => {
-              asked.push([choosing, iroh()?.relayUrls]);
-              return tunnelOrigin;
-            },
-            close: async () => {},
-          }),
-        }),
-      ),
-    );
-  });
 });

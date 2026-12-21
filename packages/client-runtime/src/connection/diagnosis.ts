@@ -72,10 +72,6 @@ function headline(
       return resolve(msg`${{ host }} runs an older Supaterm`);
     case "host-offline":
       return resolve(msg`${{ host }} is offline`);
-    case "relay-busy":
-      return resolve(msg("The relay is busy"));
-    case "relay-timeout":
-      return resolve(msg("The relay did not answer in time"));
     case "relay-unreachable":
       return resolve(msg("This device can't reach the relay"));
     case "session_expired":
@@ -138,12 +134,6 @@ function steps(
         resolve(
           msg`Check whether a reverse proxy in front of ${{ host }} is stripping the Authorization header, or pair this device again with a new pairing link from ${{ host }}.`,
         ),
-      ];
-    case "relay-busy":
-    case "relay-timeout":
-      return [
-        resolve(msg("Wait a moment. Supaterm retries on its own.")),
-        resolve(msg("If it keeps failing, copy the diagnostics and report it.")),
       ];
     case "relay-unreachable":
       return [resolve(msg("Check this device's internet connection, or try another network."))];

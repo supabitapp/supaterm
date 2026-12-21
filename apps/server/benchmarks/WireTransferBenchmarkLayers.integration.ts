@@ -93,7 +93,6 @@ import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as PullRequestProviderRegistry from "../src/pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestReadCache from "../src/pullRequest/PullRequestReadCache.ts";
 import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
-import * as DirectTunnel from "../src/relay/DirectTunnel.ts";
 import * as RelayAccess from "../src/relay/RelayAccess.ts";
 import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
@@ -255,23 +254,11 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       RelayAccess.RelayAccess.of({
         start: Effect.void,
         prepare: Effect.die("Relay preparation is not exercised by wire benchmarks"),
-        prepareIroh: Effect.die("Relay preparation is not exercised by wire benchmarks"),
-        irohConnection: Effect.die("Relay connections are not exercised by wire benchmarks"),
         status: Stream.never,
         advertisements: Stream.fromQueue(input.relayAdvertisements),
         advertisement: Effect.succeed({}),
         irohEndpoints: Stream.empty,
         irohEndpoint: Effect.succeed(null),
-      }),
-    ),
-    Layer.succeed(
-      DirectTunnel.DirectTunnel,
-      DirectTunnel.DirectTunnel.of({
-        accept: Effect.fn("wireBench.DirectTunnel.accept")(() =>
-          Effect.die("Direct tunnels are not exercised by wire benchmarks"),
-        ),
-        advertisement: Effect.succeedNone,
-        advertisements: Stream.empty,
       }),
     ),
     Layer.succeed(

@@ -92,7 +92,6 @@ const withDescriptorServer = <A, E, R>(
   relay?:
     | {
         readonly relayEndpoint: string;
-        readonly relayUrl: string;
         readonly irohRelayUrls?: ReadonlyArray<string>;
       }
     | RelayPreparationError,
@@ -243,7 +242,6 @@ describe("supaterm pair", () => {
   it.effect("prints a relay link when word publication fails", () => {
     const relay = {
       relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-      relayUrl: "wss://custom-relay.invalid",
       irohRelayUrls: ["https://iroh.supaterm.com/"],
     };
     return withDescriptorServer(
@@ -262,7 +260,6 @@ describe("supaterm pair", () => {
           const output = yield* captureStdout(runCli(["pair", "--base-dir", baseDir]));
           assert.notInclude(output, "Pairing words:");
           assert.include(output, `Pairing URL: ${relay.relayEndpoint}pair#token=`);
-          assert.include(output, `relay=${encodeURIComponent(relay.relayUrl)}`);
           assert.include(output, "&iroh=&env=");
           const sessions = yield* captureStdout(
             runCli(["auth", "session", "list", "--base-dir", baseDir, "--json"]),

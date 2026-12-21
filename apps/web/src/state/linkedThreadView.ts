@@ -8,7 +8,7 @@ import {
   resolveLinkedThreadOpen,
   supportsLinkedClientPairing,
 } from "@supaterm/client-runtime/linked-thread";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type { IrohRelayUrls, EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -167,7 +167,7 @@ export interface AddEnvironmentPrefill {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly host: string | null;
-  readonly relayUrl?: string;
+  readonly irohRelayUrls?: IrohRelayUrls;
 }
 
 export const addEnvironmentPrefillAtom = Atom.make<AddEnvironmentPrefill | null>(null).pipe(
@@ -247,17 +247,17 @@ export function useConnectLinkedEnvironment(
         });
         return result._tag === "Success" ? result.value : null;
       },
-      reaches: async (host, relayUrl) => {
+      reaches: async (host, irohRelayUrls) => {
         const result = await reaches({
           host,
           environmentId: surface.environmentId,
-          ...(relayUrl ? { relayUrl } : {}),
+          ...(irohRelayUrls ? { irohRelayUrls } : {}),
         });
         return result._tag === "Success" && result.value;
       },
-      pair: async ({ host, pairingCode, relayUrl }) => {
+      pair: async ({ host, pairingCode, irohRelayUrls }) => {
         const result = await pair({
-          pairingUrl: buildPairingUrl(host, pairingCode, relayUrl ? { relayUrl } : {}),
+          pairingUrl: buildPairingUrl(host, pairingCode, irohRelayUrls ? { irohRelayUrls } : {}),
           expectedEnvironmentId: surface.environmentId,
         });
         return result._tag === "Success";
@@ -286,7 +286,7 @@ export function useConnectLinkedEnvironment(
       environmentId: surface.environmentId,
       label: outcome.label,
       host: outcome.host,
-      ...(outcome.relayUrl ? { relayUrl: outcome.relayUrl } : {}),
+      ...(outcome.irohRelayUrls ? { irohRelayUrls: outcome.irohRelayUrls } : {}),
     };
     setState({ phase: "manual", prefill });
     if (stayed() && !tabClosed && options?.unasked !== true) addWithCode(prefill);

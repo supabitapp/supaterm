@@ -19,14 +19,10 @@ allows no remote clients, turns it off and refuses relay pairing links whatever 
   secret ([`RelayIdentity.ts`](../../apps/server/src/relay/RelayIdentity.ts)). Its relay address,
   `https://<key>.relay.supaterm.alt/`, spells out the public key under a suffix RFC 9476 reserves
   for names outside DNS, so it never resolves. A client pins that key at pairing.
-- **The host signs every tunnel.** A legacy tunnel starts with an ephemeral X25519 exchange whose
-  transcript the host signs with its identity key
-  ([`protocol.ts`](../../packages/shared/src/relay/protocol.ts)). On the iroh transport, QUIC's
-  handshake authenticates the same key as the endpoint ID. Neither the relay nor anything on the
-  path can stand in for the host or read the traffic. The relay sees which host a client reaches,
-  when, and how much traffic flows. The legacy handshake is implemented three times, in
-  TypeScript and in the Swift and Kotlin tunnels in `apps/mobile/modules/supaterm-relay-tunnel`, so
-  a protocol change moves all three.
+- **The host proves its key on every tunnel.** That key is also the host's iroh endpoint ID, and
+  QUIC's handshake authenticates it. Neither the relay nor anything on the path can stand in for the
+  host or read the traffic. The relay sees which host a client reaches, when, and how much traffic
+  flows.
 - **Host addresses go out before authentication.** iroh sends an endpoint's candidate addresses
   during connection setup, before any hook the application runs, and has no switch per connection.
   Anyone holding a relay address, which every relay pairing link contains even once spent, can
@@ -64,12 +60,17 @@ else cannot reach a relay host.
 
 - **A doorway serves only its own origin.** It accepts only requests addressed to its own
   `127.0.0.1:<port>` and strips their cookies
-  ([`httpHostGuard.ts`](../../packages/shared/src/relay/httpHostGuard.ts)). The `relay-client`
+  ([`guard.rs`](../../native/iroh/src/guard.rs)). The `relay-client`
   control socket accepts only its own loopback origin.
 - **Relay-paired tokens stay in the tunnel.** They never take a plain HTTP route, tailnet included.
-  A direct tunnel pins the host key from pairing, so its candidate addresses only need to be
-  reachable. The host advertises them as `tunnelEndpoints`, apart from `directEndpoints`, because
-  older clients turn every direct endpoint into a plain HTTP route.
+  A tunnel pins the host key from pairing, so its candidate addresses only need to be reachable.
+  The host advertises them as `irohEndpoints`, apart from `directEndpoints`, which clients turn into
+  plain HTTP routes.
+- **A quiet connection is not trusted with new requests.** QUIC takes 45 seconds to notice that a
+  host vanished, and requests sent meanwhile hang. After a network change, or once sent data goes unacknowledged, the doorway races a fresh dial against the
+  old connection. It never closes the old one, whose open streams may still recover. iroh sends the
+  new dial along the old connection's path, so if that path is what died, the dial waits for iroh
+  to drop it.
 - **Tunnels never retry on their own.** The
   [supervisor](./09_connection-runtime.md#one-transport-retry-owner) does. A tunnel cannot see a
   client abandon a loopback request, so a retry loop there would keep dialing an offline host long
@@ -81,32 +82,12 @@ else cannot reach a relay host.
   of holding the tunnel until the process is frozen. On foreground the tunnel probes itself,
   because replacing the RPC session cannot repair a dead native tunnel.
 
-## Relay hosts answer on two transports
+## Hosts and their relays
 
-Until the legacy relay is deleted, a host with the relay on answers on the legacy WebSocket relay
-and on QUIC relays built on iroh. The [`supaterm-iroh` helper](../../native/iroh) runs the new
-transport: a child process of the server and of the desktop app, and a library linked into the
-mobile app. [`RelayAccess`](../../apps/server/src/relay/RelayAccess.ts) starts both for the same
-identity.
+The relays are QUIC relays built on iroh. The [`supaterm-iroh` helper](../../native/iroh) runs both
+ends: a child process of the server and of the desktop app, and a library linked into the mobile
+app. A build without it has no relay.
 
-- **One key names the host on both.** The iroh endpoint runs on the same `relay-identity` seed, so
-  every saved route, pairing link, and peer link already names the host on the new transport, and
-  no saved address is rewritten. A host given a fresh key would strand each client that stayed
-  offline while both transports ran.
-- **A client never tries the new transport blind.** The relay drops packets for an endpoint that is
-  not registered and tells the sender nothing, so an attempt at a host that does not speak it can
-  only time out. A client dials it only after the host said so: in a pairing link's `iroh=` hint,
-  or in the descriptor read over a connection that proved the host's key.
-  [`chooser.ts`](../../packages/shared/src/iroh/chooser.ts) then tries the new transport first and
-  the legacy one second, never raced, so a legacy connection from a current client means an old
-  host or a failed attempt. That count decides when the legacy relay can go.
-- **The advertisement follows the connection.** A host lists `irohRelayUrls` only while the helper
-  holds a relay connection, and keeps listing them for a short grace period while it moves to another of
-  its relays. Without that grace, every connected client drops its marker each time the host moves and
-  takes the legacy relay next time. When the advertisement appears on a live session, the route's
-  doorway dials the new transport while the session stays up and switches once it answers
-  ([`doorway.ts`](../../packages/shared/src/iroh/doorway.ts)). That reconnect does not count as a
-  loss.
 - **A host has several relays and is at home on one.** iroh keeps an endpoint on its fastest relay,
   and a relay forwards only to endpoints connected to it. A dial that names several relays sends to
   each and keeps them open as backups, so the others drop its packets for the whole connection.
@@ -114,26 +95,31 @@ identity.
   client dials it by ID alone
   ([`publishesIrohHomeRelay`](../../packages/contracts/src/relay.ts)). A host on custom relays does
   not publish, so its clients name every relay in its list and never ask the lookup service.
-  A dial by ID fails when the lookup does, such as for an older host that publishes nothing, and
-  the client takes the legacy relay. Once the legacy relay is gone, the lookup service is on every
-  first dial to a host on Supaterm's relays.
+- **A dial starts where the host was last.** The connected host reports its home relay and a client
+  saves it with the route, so a dial need not wait for the lookup, even right after the app starts.
+  The lookup still runs alongside and corrects a host that moved. Without either, a dial by ID fails.
+- **Saved addresses are the last resort.** They are how a client on the host's own network reaches
+  it when the internet is down. They wait a moment, because one that no longer answers holds the
+  relay path back by about a second.
+- **The advertisement does not follow the connection.** A host names its address and relays for as
+  long as the relay is on, also while it reconnects or moves to another of its relays. A client that
+  saw the address go would drop its route.
+- **Hosts still name the retired WebSocket relay.** Clients through v26.12 save how to reach a relay
+  host only when its descriptor carries `relayUrl`, so hosts send a constant that nothing else reads
+  ([`RETIRED_RELAY_URL`](../../packages/contracts/src/relay.ts)). A managed policy that pinned its
+  own WebSocket relay and names no `irohRelayUrls` turns the relay off: it promised those machines
+  would never move onto Supaterm's.
 - **The relay token is public.** Every endpoint sends [`RELAY_TOKEN`](../../native/iroh/src/node.rs)
   to each relay it uses. Supaterm's relays require it to keep unrelated apps off them. Anyone can
-  copy it, so it authenticates nobody. A host whose home relay refuses the token stops advertising
-  iroh after the grace period.
-- **A copied identity is found by asking the relay.** The legacy relay closes an older
-  registration's control socket. iroh routes an endpoint ID to its newest registration, only logs
-  the notice it sends the older one, and never tells a copy at home on another relay. The helper
-  therefore dials its own ID from a throwaway endpoint and compares a per-launch stamp
-  ([`probe.rs`](../../native/iroh/src/probe.rs)). On a mismatch the host stops both transports as
+  copy it, so it authenticates nobody.
+- **A copied identity is found by asking the relay.** iroh routes an endpoint ID to its newest
+  registration, only logs the notice it sends the older one, and never tells a copy at home on
+  another relay. The helper therefore dials its own ID from a throwaway endpoint and compares a
+  per-launch stamp ([`probe.rs`](../../native/iroh/src/probe.rs)). On a mismatch the host stops as
   `superseded`.
 - **An Android phone denied the local network permission stays on the relay.** On the host's own
   Wi-Fi it never takes the direct path (measured), and nothing reports why: the system drops the
   app's packets to LAN addresses.
-
-A host that names its own `publicRelayUrl` is never moved onto the default iroh relays. It runs the
-new transport only once `irohRelayUrls` names some
-([`relay.ts`](../../packages/contracts/src/relay.ts)).
 
 ## Pairing words
 
@@ -141,7 +127,7 @@ new transport only once `irohRelayUrls` names some
 QR code and hands that same link to the device that proves the four words. The words derive the key
 of a lookup record that names the host's endpoint and relays, never an address. The first wrong
 proof ends the words, which is why four suffice. Consuming or revoking the link ends the words, and
-words that end without a successful proof revoke the link. Pairing words need iroh on both ends.
+words that end without a successful proof revoke the link.
 
 ## Peer links over the relay
 

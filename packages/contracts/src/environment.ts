@@ -268,7 +268,7 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   databaseMigration: Schema.optionalKey(Schema.Int),
   relayEndpoint: Schema.optionalKey(Schema.String),
   relayUrl: Schema.optionalKey(Schema.String),
-  /** The relays this host answers the new transport on. Absent when it does not. */
+  /** The relays this host is reached through. */
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
   alwaysOn: Schema.optionalKey(Schema.Boolean),
   capabilities: ExecutionEnvironmentCapabilities,

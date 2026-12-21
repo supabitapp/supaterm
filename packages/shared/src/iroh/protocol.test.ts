@@ -13,9 +13,6 @@ it("reads the host's endpoint id straight out of a relay address", () => {
   expect(irohEndpointIdOfRelayAddress(address)).toBe(
     "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
   );
-  expect(
-    irohEndpointIdOfRelayAddress(address.replace(".relay.supaterm.alt", ".relay.supaterm.invalid")),
-  ).toBe("79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664");
   expect(irohEndpointIdOfRelayAddress("https://host.example/")).toBeNull();
   expect(irohEndpointIdOfRelayAddress("https://zz.relay.supaterm.alt/")).toBeNull();
 });
@@ -28,7 +25,7 @@ it("derives the endpoint ID the helper derives from the same seed", () => {
   );
 });
 
-it("asks for the loopback port the legacy phone tunnel uses for the same host", () => {
+it("asks for the same loopback port for the same host", () => {
   const port = relayStableLoopbackPort(address);
   expect(port).toBeGreaterThanOrEqual(40000);
   expect(port).toBeLessThan(60000);

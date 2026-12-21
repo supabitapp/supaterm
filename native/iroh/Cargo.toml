@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+bytes = "1"
 data-encoding = "2.11.1"
 futures-lite = "2.7"
 getrandom = "0.4"

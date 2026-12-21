@@ -126,8 +126,7 @@ export function observeSocket(environmentId: string, socket: Socket.WebSocketLik
           generation,
           routeKind,
           route,
-          transport:
-            route === "iroh-direct" || route === "iroh-relay" ? transportAtOpen : undefined,
+          transport: route === undefined ? undefined : transportAtOpen,
           budgetMs: Math.round(budgetMs),
           trigger: isProbeTrigger(trigger) ? trigger : undefined,
           idleMs: age(lastFrame),

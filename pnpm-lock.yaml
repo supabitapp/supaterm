@@ -638,9 +638,6 @@ importers:
       '@supaterm/mobile-push':
         specifier: file:./modules/supaterm-push
         version: file:apps/mobile/modules/supaterm-push(expo@58.0.26)
-      '@supaterm/mobile-relay-tunnel':
-        specifier: file:./modules/supaterm-relay-tunnel
-        version: file:apps/mobile/modules/supaterm-relay-tunnel(expo@58.0.26)
       '@supaterm/mobile-review-diff-native':
         specifier: file:./modules/supaterm-review-diff
         version: file:apps/mobile/modules/supaterm-review-diff
@@ -2186,9 +2183,6 @@ importers:
 
   packages/shared:
     dependencies:
-      '@noble/ciphers':
-        specifier: 2.2.0
-        version: 2.2.0
       '@noble/curves':
         specifier: 2.2.0
         version: 2.2.0
@@ -5106,10 +5100,6 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
 
-  '@noble/ciphers@2.2.0':
-    resolution: {integrity: sha512-Z6pjIZ/8IJcCGzb2S/0Px5J81yij85xASuk1teLNeg75bfT07MV3a/O2Mtn1I2se43k3lkVEcFaR10N4cgQcZA==}
-    engines: {node: '>= 20.19.0'}
-
   '@noble/ciphers@2.4.0':
     resolution: {integrity: sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==}
     engines: {node: '>= 20.19.0'}
@@ -6577,11 +6567,6 @@ packages:
 
   '@supaterm/mobile-push@file:apps/mobile/modules/supaterm-push':
     resolution: {directory: apps/mobile/modules/supaterm-push, type: directory}
-    peerDependencies:
-      expo: '*'
-
-  '@supaterm/mobile-relay-tunnel@file:apps/mobile/modules/supaterm-relay-tunnel':
-    resolution: {directory: apps/mobile/modules/supaterm-relay-tunnel, type: directory}
     peerDependencies:
       expo: '*'
 
@@ -15655,8 +15640,6 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@noble/ciphers@2.2.0': {}
-
   '@noble/ciphers@2.4.0': {}
 
   '@noble/curves@2.2.0':
@@ -16645,10 +16628,6 @@ snapshots:
       react-native-nitro-modules: 0.37.2(@types/react@19.3.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
 
   '@supaterm/mobile-push@file:apps/mobile/modules/supaterm-push(expo@58.0.26)':
-    dependencies:
-      expo: 58.0.26(b8dad50245425a5edf6baa8157f1971c)
-
-  '@supaterm/mobile-relay-tunnel@file:apps/mobile/modules/supaterm-relay-tunnel(expo@58.0.26)':
     dependencies:
       expo: 58.0.26(b8dad50245425a5edf6baa8157f1971c)
 

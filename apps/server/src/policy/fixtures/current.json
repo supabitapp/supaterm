@@ -236,10 +236,6 @@
       "value": true,
       "locked": true
     },
-    "publicRelayUrl": {
-      "value": "wss://relay.supaterm.com",
-      "locked": true
-    },
     "pullRequestMergeMethod": {
       "value": null,
       "locked": true

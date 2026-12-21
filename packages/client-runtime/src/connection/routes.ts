@@ -6,9 +6,7 @@ import {
   normalizeHostname,
 } from "@supaterm/shared/hostClassification";
 import {
-  DEFAULT_PUBLIC_RELAY_URL,
   MAX_IROH_DIRECT_ADDRS,
-  normalizeRelayServerUrl,
   relayAdvertisementFrom,
   type DesktopSshEnvironmentTarget,
   type EnvironmentId,
@@ -18,7 +16,6 @@ import {
   type RelayConnectionInfo,
   type ServerConfig,
   type ServerIrohEndpoints,
-  type ServerTunnelEndpoints,
 } from "@supaterm/contracts";
 import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
@@ -155,8 +152,6 @@ export interface PairingFallback {
   readonly environmentId: EnvironmentId;
   readonly routes: ReadonlyArray<{
     readonly httpBaseUrl: string;
-    readonly relayUrl?: string;
-    readonly directTunnelUrls?: ReadonlyArray<string>;
     readonly iroh?: IrohRoute;
   }>;
 }
@@ -186,15 +181,7 @@ export function pairingFallbackRoutes(
     const iroh = profile?._tag === "BearerConnectionProfile" ? profile.iroh : undefined;
     fallbacks.set(url.origin, {
       httpBaseUrl: url.href,
-      ...(profile?._tag === "BearerConnectionProfile"
-        ? {
-            ...(profile.relayUrl === undefined ? {} : { relayUrl: profile.relayUrl }),
-            ...(profile.directTunnelUrls === undefined
-              ? {}
-              : { directTunnelUrls: profile.directTunnelUrls }),
-            ...(iroh === undefined ? {} : { iroh }),
-          }
-        : {}),
+      ...(iroh === undefined ? {} : { iroh }),
     });
   }
   return fallbacks.size === 0
@@ -388,8 +375,7 @@ export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mS
 }
 
 /** Whether a relay route's doorway has left its relay for a direct path. */
-export const relayPathIsDirect = (via: RelayVia | undefined) =>
-  via === "direct" || via === "iroh-direct";
+export const relayPathIsDirect = (via: RelayVia | undefined) => via === "direct";
 
 export function connectionRouteAddress(route: ConnectionRoute): string | null {
   if (route.target._tag === "SshConnectionTarget") {
@@ -404,19 +390,11 @@ export const hasSavedBearerRoute = (entry: ConnectionCatalogEntry) =>
   connectionRoutes(entry).some((r) => !isLearned(r) && r.target._tag === "BearerConnectionTarget");
 
 export function advertisedConnectionRoutes(
-  config: Pick<
-    ServerConfig,
-    "environment" | "directEndpoints" | "tunnelEndpoints" | "irohEndpoints"
-  >,
+  config: Pick<ServerConfig, "environment" | "directEndpoints" | "irohEndpoints">,
 ) {
-  const { relayEndpoint, relayUrl } = config.environment;
-  const relayAdvertisement: RelayConnectionInfo | null | undefined =
-    relayAdvertisementFrom(config.environment) ??
-    (relayEndpoint === undefined && relayUrl === undefined ? null : undefined);
   return {
     reported: config.directEndpoints,
-    relayAdvertisement,
-    tunnelEndpoints: config.tunnelEndpoints ?? null,
+    relayAdvertisement: relayAdvertisementFrom(config.environment),
     irohEndpoints: config.irohEndpoints ?? null,
   };
 }
@@ -427,10 +405,9 @@ function validatedRelayAdvertisement(value: RelayConnectionInfo | null | undefin
   if (value === undefined || value === null) return value;
   try {
     const relayEndpoint = canonicalRelayAddress(value.relayEndpoint);
-    const relayUrl = normalizeRelayServerUrl(value.relayUrl);
-    if (relayEndpoint === null || relayUrl === null) return undefined;
-    const { irohRelayUrls } = value;
-    return { relayEndpoint, relayUrl, ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }) };
+    return relayEndpoint === null
+      ? undefined
+      : { relayEndpoint, irohRelayUrls: value.irohRelayUrls };
   } catch {
     return undefined;
   }
@@ -438,10 +415,10 @@ function validatedRelayAdvertisement(value: RelayConnectionInfo | null | undefin
 
 type ValidatedRelayAdvertisement = ReturnType<typeof validatedRelayAdvertisement>;
 
-/** The marker a route paired at `httpBaseUrl` starts with, from what its host just said about itself. */
+/** The relays a route paired at `httpBaseUrl` starts with, from what its host just said about itself. */
 export function advertisedIrohRelayUrls(
   httpBaseUrl: string,
-  descriptor: Pick<ExecutionEnvironmentDescriptor, "relayEndpoint" | "relayUrl" | "irohRelayUrls">,
+  descriptor: Pick<ExecutionEnvironmentDescriptor, "relayEndpoint" | "irohRelayUrls">,
 ): IrohRelayUrls | undefined {
   const identity = relayIdentity(httpBaseUrl);
   const relay = validatedRelayAdvertisement(relayAdvertisementFrom(descriptor));
@@ -463,8 +440,6 @@ export function mergeLearnedRoutes(input: {
   readonly activeRoute: ConnectionRoute;
   readonly reported?: ReadonlyArray<ReportedEndpoint> | undefined;
   readonly relayAdvertisement?: RelayConnectionInfo | null | undefined;
-  /** `null` when the host advertises none, which clears the saved candidates. */
-  readonly tunnelEndpoints?: ServerTunnelEndpoints | null | undefined;
   /** `null` when the host advertises none, which clears the saved addresses. */
   readonly irohEndpoints?: ServerIrohEndpoints | null | undefined;
   readonly allowRelay?: boolean;
@@ -475,15 +450,7 @@ export function mergeLearnedRoutes(input: {
     ? validatedRelayAdvertisement(input.relayAdvertisement)
     : undefined;
   const learned = learnAdvertisedRoutes(input, saved, relay);
-  const { tunnelEndpoints, irohEndpoints } = input;
-  const next =
-    learned?.map((route) =>
-      withIrohRoute(
-        tunnelEndpoints === undefined ? route : withDirectTunnelUrls(route, tunnelEndpoints),
-        relay,
-        irohEndpoints,
-      ),
-    ) ?? null;
+  const next = learned?.map((route) => withIrohRoute(route, relay, input.irohEndpoints)) ?? null;
   return next === null || Equal.equals(saved, next) ? null : next;
 }
 
@@ -497,7 +464,7 @@ function learnAdvertisedRoutes(
   if (active._tag !== "BearerConnectionTarget") return null;
   const sharedCredential = credentialConnectionId(active.connectionId);
 
-  const reported = new Map<string, { readonly url: URL; readonly relayUrl?: string }>();
+  const reported = new Map<string, URL>();
   const tailscaleOrigins = new Set<string>();
   for (const endpoint of input.reported ?? []) {
     let url: URL;
@@ -510,16 +477,12 @@ function learnAdvertisedRoutes(
     if (url.protocol !== "http:" && url.protocol !== "https:") continue;
     if (url.protocol === "http:" && !input.allowInsecure) continue;
     if (isLocalLoopbackHost(url.hostname)) continue;
-    reported.set(url.origin, { url });
+    reported.set(url.origin, url);
     if (endpoint.kind === "tailnet" && isTailnetAddress(url.hostname))
       tailscaleOrigins.add(url.origin);
   }
-  if (relay !== undefined && relay !== null) {
-    reported.set(relay.relayEndpoint, {
-      url: new URL(relay.relayEndpoint),
-      relayUrl: relay.relayUrl,
-    });
-  }
+  if (relay !== undefined && relay !== null)
+    reported.set(relay.relayEndpoint, new URL(relay.relayEndpoint));
   const known = new Set(
     saved.flatMap((route) => {
       const url = routeHttpBaseUrl(route);
@@ -542,29 +505,13 @@ function learnAdvertisedRoutes(
       known.add(key);
       return [route];
     }
-    const advertised = reported.get(key);
-    if (advertised === undefined || known.has(key)) return [];
+    if (!reported.has(key) || known.has(key)) return [];
     if (sendsTokenInClear(saved, route, tailscaleOrigins.has(key))) return [];
     known.add(key);
-    const profile = Option.getOrNull(route.profile);
-    if (
-      advertised.relayUrl !== undefined &&
-      profile?._tag === "BearerConnectionProfile" &&
-      (profile.relayUrl ?? DEFAULT_PUBLIC_RELAY_URL) !== advertised.relayUrl
-    ) {
-      return [
-        {
-          ...route,
-          profile: Option.some(
-            new BearerConnectionProfile({ ...profile, relayUrl: advertised.relayUrl }),
-          ),
-        },
-      ];
-    }
     return [withNetwork(route, tailscaleOrigins.has(key))];
   });
   let next: ReadonlyArray<ConnectionRoute> = kept;
-  for (const { url, relayUrl } of reported.values()) {
+  for (const url of reported.values()) {
     if (known.has(url.origin)) continue;
     if (
       url.protocol === "http:" &&
@@ -592,7 +539,6 @@ function learnAdvertisedRoutes(
           httpBaseUrl,
           wsBaseUrl: `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}/`,
           learned: true,
-          ...(relayUrl === undefined ? {} : { relayUrl }),
           ...(tailscaleOrigins.has(url.origin) ? { network: "tailscale" as const } : {}),
         }),
       ),
@@ -601,40 +547,7 @@ function learnAdvertisedRoutes(
   return next;
 }
 
-const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
-
-function withDirectTunnelUrls(
-  route: ConnectionRoute,
-  tunnelEndpoints: ServerTunnelEndpoints | null,
-): ConnectionRoute {
-  const profile = Option.getOrNull(route.profile);
-  if (profile?._tag !== "BearerConnectionProfile") return route;
-  const identity = relayIdentity(profile.httpBaseUrl);
-  if (identity === null) return route;
-  const urls =
-    tunnelEndpoints !== null && relayIdentity(tunnelEndpoints.address) === identity
-      ? tunnelEndpoints.urls
-      : [];
-  const saved = profile.directTunnelUrls ?? [];
-  if (sameList(saved, urls)) return route;
-  const { directTunnelUrls: _previous, ...fields } = profile;
-  return {
-    target: route.target,
-    profile: Option.some(
-      new BearerConnectionProfile({
-        ...fields,
-        ...(urls.length === 0 ? {} : { directTunnelUrls: urls }),
-      }),
-    ),
-  };
-}
-
-/**
- * The connected host is the authority on whether its relay routes speak the new
- * transport: it sets the marker, moves it, and clears it. An advertisement that
- * could not be read leaves the saved marker alone.
- */
+/** The connected host is the authority on how its relay routes reach it. What it leaves out stays as saved. */
 function withIrohRoute(
   route: ConnectionRoute,
   relay: ValidatedRelayAdvertisement,
@@ -644,35 +557,27 @@ function withIrohRoute(
   if (profile?._tag !== "BearerConnectionProfile") return route;
   const identity = relayIdentity(profile.httpBaseUrl);
   if (identity === null) return route;
-  const { iroh: saved, ...fields } = profile;
+  const saved = profile.iroh;
   const relayUrls =
-    relay === undefined
-      ? saved?.relayUrls
-      : relay !== null && relay.relayEndpoint === identity
-        ? relay.irohRelayUrls
-        : undefined;
-  const savedAddrs = saved?.directAddrs ?? [];
+    (relay?.relayEndpoint === identity ? relay.irohRelayUrls : undefined) ?? saved?.relayUrls;
+  if (relayUrls === undefined) return route;
+  const own = endpoints && relayIdentity(endpoints.address) === identity ? endpoints : undefined;
   const directAddrs =
-    relayUrls === undefined || endpoints === null
-      ? []
-      : endpoints === undefined
-        ? savedAddrs
-        : relayIdentity(endpoints.address) === identity
-          ? endpoints.addrs.slice(0, MAX_IROH_DIRECT_ADDRS)
-          : [];
-  if (sameList(relayUrls ?? [], saved?.relayUrls ?? []) && sameList(savedAddrs, directAddrs))
-    return route;
-  return {
-    target: route.target,
-    profile: Option.some(
-      new BearerConnectionProfile({
-        ...fields,
-        ...(relayUrls === undefined
-          ? {}
-          : { iroh: { relayUrls, ...(directAddrs.length === 0 ? {} : { directAddrs }) } }),
-      }),
-    ),
+    endpoints === undefined
+      ? (saved?.directAddrs ?? [])
+      : (own?.addrs.slice(0, MAX_IROH_DIRECT_ADDRS) ?? []);
+  const homeRelayUrl = own?.homeRelayUrl ?? saved?.homeRelayUrl;
+  const iroh: IrohRoute = {
+    relayUrls,
+    ...(directAddrs.length === 0 ? {} : { directAddrs }),
+    ...(homeRelayUrl === undefined ? {} : { homeRelayUrl }),
   };
+  return Equal.equals(iroh, saved)
+    ? route
+    : {
+        target: route.target,
+        profile: Option.some(new BearerConnectionProfile({ ...profile, iroh })),
+      };
 }
 
 function credentialRoute(

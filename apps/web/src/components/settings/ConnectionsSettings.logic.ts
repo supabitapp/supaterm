@@ -23,7 +23,6 @@ import {
   type ServerAuthPolicy,
   type ServerDirectEndpoint,
   type ServerSettings,
-  normalizeRelayServerUrl,
 } from "@supaterm/contracts";
 import { createAdvertisedEndpoint } from "@supaterm/shared/advertisedEndpoint";
 
@@ -47,20 +46,18 @@ export function resolvePairingLinkRoutes(
   endpoints: ReadonlyArray<AdvertisedEndpoint>,
   pairingHints: PairingRouteHints,
   relay: RelayConnectionInfo | undefined,
-  settings: Pick<ServerSettings, "publicRelayEnabled" | "publicRelayUrl"> | undefined,
+  settings: Pick<ServerSettings, "publicRelayEnabled"> | undefined,
 ) {
   if (
     relay === undefined ||
     endpoints.some((endpoint) => endpoint.id === "public-relay") ||
-    !settings?.publicRelayEnabled ||
-    normalizeRelayServerUrl(settings.publicRelayUrl) !== relay.relayUrl
+    !settings?.publicRelayEnabled
   )
     return { endpoints, pairingHints };
   return {
     endpoints: [...endpoints, createRelayPairingEndpoint(relay.relayEndpoint)],
     pairingHints: {
       ...pairingHints,
-      relayUrl: relay.relayUrl,
       ...(relay.irohRelayUrls === undefined ? {} : { irohRelayUrls: relay.irohRelayUrls }),
     },
   };

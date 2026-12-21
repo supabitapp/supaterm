@@ -46,7 +46,7 @@ it.effect("starts the helper on first use, shares it, and replaces it after it e
   Effect.gen(function* () {
     const { spawned, spawn } = processes();
     const helper = yield* DesktopIrohHelper.make("/app/iroh/supaterm-iroh", spawn);
-    expect([helper.available, spawned.length]).toEqual([true, 0]);
+    expect(spawned).toHaveLength(0);
     const first = yield* helper.start(["https://a.example/"]);
     expect(yield* helper.start(["https://b.example/"])).toBe(first);
     spawned[0]!.exit();
@@ -76,7 +76,7 @@ it.effect("has no helper to offer when the build ships no binary", () =>
     const { spawned, spawn } = processes();
     const helper = yield* DesktopIrohHelper.make(undefined, spawn);
     const failed = yield* helper.start(["https://a.example/"]).pipe(Effect.flip);
-    expect([helper.available, failed.reason, spawned.length]).toEqual([false, "binary-missing", 0]);
+    expect([failed.reason, spawned.length]).toEqual(["binary-missing", 0]);
   }).pipe(Effect.provide(powerMonitor)),
 );
 

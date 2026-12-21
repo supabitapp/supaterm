@@ -2,7 +2,6 @@ import type {
   AuthAccessStreamEvent,
   AuthPairingCredentialResult,
   RelayConnectionInfo,
-  RelayHostStatus,
   RelayPairingWords,
 } from "@supaterm/contracts";
 import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
@@ -19,12 +18,7 @@ export type DeviceInvitation = AuthPairingCredentialResult &
     | { readonly kind: "credential"; readonly relay?: RelayConnectionInfo }
   );
 
-export function pairingMode(enabled: boolean, status: RelayHostStatus | null) {
-  if (!enabled) return "direct";
-  return status?.state === "registered" && !status.irohRelayUrls ? "relay" : "words";
-}
-
-export type PairingMode = ReturnType<typeof pairingMode>;
+export type PairingMode = "direct" | "words";
 
 export function invitationFromWords(offer: RelayPairingWords): DeviceInvitation | null {
   if (!offer.pairingUrl) return null;

@@ -266,7 +266,7 @@ const layerVcsStatusAndTasks = Layer.mergeAll(
   TaskFolders.layer,
 ).pipe(Layer.provideMerge(layerGitWorkflow));
 
-const layerRelayCompanion = RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer));
+const layerRelayCompanion = RelayCompanion.layer.pipe(Layer.provide(IrohHelper.layer));
 const layerRuntime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(layerRelayCompanion),
   Layer.provideMerge(layerVcsStatusAndTasks),

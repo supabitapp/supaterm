@@ -40,7 +40,6 @@ const SETTABLE_SETTINGS = {
     expected: `a name of up to ${ENVIRONMENT_NAME_MAX_LENGTH} characters, or "" for the machine name`,
   },
   publicRelayEnabled: BOOLEAN_SETTING,
-  publicRelayUrl: { kind: "string", expected: "a ws:// or wss:// URL" },
   irohRelayUrls: {
     kind: "relay-url-list",
     expected: `up to ${MAX_IROH_RELAY_URLS} http:// or https:// URLs of at most ${MAX_IROH_RELAY_URL_LENGTH} characters, separated by commas, or "" for the default ones`,
