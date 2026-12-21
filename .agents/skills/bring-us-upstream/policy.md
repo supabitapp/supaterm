@@ -28,7 +28,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### hosted-services
 
-- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`, `docs/internals/06_t3-connect.md`, `docs/operations/02_connect-setup.md`, `docs/operations/05_relay-observability.md`, `docs/user/t3-connect-troubleshooting.md`, `docs/user/guest-links.md`
+- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `apps/server/src/relay/AgentAwarenessRelay*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`, `docs/internals/06_t3-connect.md`, `docs/operations/02_connect-setup.md`, `docs/operations/05_relay-observability.md`, `docs/user/t3-connect-troubleshooting.md`, `docs/user/guest-links.md`
 - reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account. Keep direct scheduled task webhooks. Omit managed webhook URLs, hosted inboxes and relay delivery proofs. Keep the service hooks dormant so dispatch and token changes still port cleanly. Guest links are ported on a fork design, see `guest-links`.
 - revisit: never
 
