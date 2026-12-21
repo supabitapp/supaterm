@@ -658,19 +658,23 @@ const make = Effect.gen(function* () {
   const releasedMove = () =>
     new ThreadHandoffError({ reason: "refused", message: "The move was released." });
 
-  /** Why a retry cannot confirm the import until someone acts: a refusal there, or a link that fails. */
-  const blockedReason = (environmentId: EnvironmentId, failure: ThreadHandoffError) =>
-    isRemoteFailure(failure.cause) && refusesConfirmation(failure.cause)
-      ? Effect.succeed(failure.message)
-      : links.resolve(environmentId).pipe(
-          Effect.match({
-            onSuccess: () => undefined,
-            onFailure: (error) => (error.reason === "storage" ? undefined : error.message),
-          }),
-        );
+  /** Why the last retry could not confirm the import, in words for the user. */
+  const blockedReason = (handoff: Departing, failure: ThreadHandoffError) =>
+    links.resolve(handoff.environmentId).pipe(
+      Effect.match({
+        onSuccess: () =>
+          isRemoteFailure(failure.cause) && !refusesConfirmation(failure.cause)
+            ? `${handoff.label} did not confirm whether the thread arrived.`
+            : failure.message,
+        onFailure: (error) =>
+          error.reason === "unknown_link"
+            ? `This machine is no longer linked to ${handoff.label}.`
+            : error.message,
+      }),
+    );
 
   const recordBlocked = Effect.fn("ThreadHandoff.recordBlocked")(
-    function* (threadId: ThreadId, handoffId: string, lastError: string | undefined) {
+    function* (threadId: ThreadId, handoffId: string, lastError: string) {
       const { thread } = yield* threads.getThreadRecords(threadId, []);
       const current = thread.handoff;
       if (
@@ -679,11 +683,10 @@ const make = Effect.gen(function* () {
         current.lastError === lastError
       )
         return;
-      const { lastError: _previous, ...moving } = current;
       yield* setHandoff(
         threadId,
         "departing",
-        lastError === undefined ? moving : { ...moving, lastError },
+        { ...current, lastError },
         `retry:${yield* random.uuidV4()}`,
       );
     },
@@ -1060,7 +1063,7 @@ const make = Effect.gen(function* () {
           yield* recordBlocked(
             threadId,
             handoff.handoffId,
-            yield* blockedReason(handoff.environmentId, result.failure),
+            yield* blockedReason(handoff, result.failure),
           );
         }
         return yield* result.failure;
@@ -1491,10 +1494,15 @@ const make = Effect.gen(function* () {
         handoffId,
         environmentId,
         label,
-        lastError: `${lastError} The thread may also be running on ${label}.`,
+        lastError: `${/[.!?]$/u.test(lastError) ? lastError : `${lastError}.`} The thread may also be running on ${label}.`,
       });
       if (recovering.get(threadId)?.handoffId === handoffId) recovering.delete(threadId);
-    }).pipe(Effect.onError(() => Effect.sync(() => released.delete(handoffId))));
+    }).pipe(
+      Effect.onError(() => Effect.sync(() => released.delete(handoffId))),
+      // A client that disconnects mid-release must not undo the user's choice.
+      Effect.forkIn(handoffs),
+      Effect.flatMap(Fiber.join),
+    );
   });
 
   const cancel: ThreadHandoff["Service"]["cancel"] = Effect.fn("ThreadHandoff.cancel")(
