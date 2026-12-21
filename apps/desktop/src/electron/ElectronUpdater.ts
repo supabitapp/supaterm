@@ -285,6 +285,8 @@ export const make = ElectronUpdater.of({
   setFeedURL: Effect.fn("ElectronUpdater.setFeedURL")(function (options) {
     return Effect.suspend(() => {
       autoUpdater.setFeedURL(options);
+      autoUpdater.requestHeaders =
+        typeof options === "string" ? null : (options.requestHeaders ?? null);
       return Effect.void;
     });
   }),

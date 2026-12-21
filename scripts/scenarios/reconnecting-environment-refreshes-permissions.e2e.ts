@@ -33,7 +33,7 @@ test(
         await dialog.getByRole("button", "Address and code", { exact: true }).tap();
         await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
         await dialog.getByPlaceholder("PAIRCODE").fill(code);
-        await dialog.getByRole("button", "Connect an environment").tap();
+        await dialog.getByRole("button", "Connect", { exact: true }).tap();
         await actions.waitFor();
         await browser.locator('[aria-controls^="remote-permissions-"]').tap();
       };

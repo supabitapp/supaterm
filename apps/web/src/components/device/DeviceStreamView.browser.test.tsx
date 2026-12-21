@@ -5,7 +5,7 @@ import { EnvironmentId } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { act, render, stubGlobal } from "../../../test/render";
+import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 
 vi.mock(import("~/state/device"), async (original) => ({
   ...(await original()),
@@ -14,12 +14,19 @@ vi.mock(import("~/state/device"), async (original) => ({
 vi.mock(import("./DevicePhoneViewport"), () => ({
   DevicePhoneViewport: () => <></>,
 }));
+import { OwnerWindowContext } from "~/lib/ownerWindow";
+import { deviceStreamScreenAtom } from "./deviceStreamScreen";
 import { DeviceStreamView } from "./DeviceStreamView";
 
 const access = { httpBase: "http://test", wsBase: "ws://test", query: {}, credentials: true };
 function setup() {
   const registry = AtomRegistry.make();
+  const size = deviceStreamScreenAtom("test-view");
+  const unmount = registry.mount(size);
   const touches: unknown[] = [];
+  const keys: unknown[] = [];
+  const closed = vi.fn();
+  const connected = vi.fn();
   const image = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(() => {});
   // Select MJPEG without starting a WebCodecs decoder. Input uses the real stream client.
   const decoder = stubGlobal("VideoDecoder", undefined);
@@ -39,15 +46,19 @@ function setup() {
       static OPEN = 1;
       readyState = 1;
       constructor() {
+        connected();
         open(this);
       }
       onmessage?: (event: { data: ArrayBuffer }) => void;
       send(message: string | Uint8Array) {
+        if (typeof message !== "string" && message[0] === 0x06) {
+          keys.push(JSON.parse(new TextDecoder().decode(message.subarray(1))).type);
+        }
         if (typeof message !== "string" && message[0] === 0x03) {
           touches.push(JSON.parse(new TextDecoder().decode(message.subarray(1))));
         }
       }
-      close() {}
+      close = closed;
     },
   );
   return {
@@ -57,13 +68,18 @@ function setup() {
       </RegistryContext.Provider>
     ),
     [Symbol.dispose]() {
+      unmount();
       registry.dispose();
       image.mockRestore();
       socket[Symbol.dispose]();
       fetch[Symbol.dispose]();
       decoder[Symbol.dispose]();
     },
+    size: () => registry.get(size),
     touches,
+    keys,
+    connected,
+    closed,
     async configure(inputUnavailable = false) {
       const json = new TextEncoder().encode(
         JSON.stringify({ width: 400, height: 800, orientation: "portrait", inputUnavailable }),
@@ -81,6 +97,7 @@ function setup() {
 function view() {
   return (
     <DeviceStreamView
+      viewId="test-view"
       hostId="local"
       environmentId={EnvironmentId.make("test")}
       deviceId="test"
@@ -119,6 +136,65 @@ function flatPointer(container: HTMLElement) {
     },
   };
 }
+
+it("releases held input on hide and reconnects only after a sustained absence", async () => {
+  using input = setup();
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  using _remove = { [Symbol.dispose]: () => frame.remove() };
+  const owner = frame.contentWindow!;
+  using visibility = vi.spyOn(owner.document, "visibilityState", "get").mockReturnValue("visible");
+  await using screen = await render(
+    <OwnerWindowContext value={owner}>{input.view()}</OwnerWindowContext>,
+    options,
+  );
+  await act(() => input.configure());
+  await expect.element(screen.getByText("Input connected", { exact: true })).toBeVisible();
+  flatPointer(screen.container).send("pointerdown", 7);
+  screen
+    .getByRole("application")
+    .element()
+    .dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "a", code: "KeyA" }));
+  const hide = async (value: boolean) => {
+    visibility.mockReturnValue(value ? "hidden" : "visible");
+    await act(() => {
+      owner.document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  {
+    using _timers = fakeTimers();
+    await hide(true);
+    expect(input.keys).toEqual(["down", "up"]);
+    expect(input.touches).toEqual([
+      { type: "begin", x: 0.25, y: 0.25 },
+      { type: "end", x: 0.25, y: 0.25 },
+    ]);
+    await act(() => vi.advanceTimersByTime(1_000));
+    await hide(false);
+    await act(() => vi.advanceTimersByTime(5_000));
+    expect(input.closed).not.toHaveBeenCalled();
+    await hide(true);
+    await act(() => vi.advanceTimersByTime(5_000));
+  }
+  await vi.waitFor(() => expect(input.closed).toHaveBeenCalledOnce());
+  expect(input.size()).toMatchObject({ width: 400, height: 800 });
+  expect(input.connected).toHaveBeenCalledOnce();
+  await hide(false);
+  await vi.waitFor(() => expect(input.connected).toHaveBeenCalledTimes(2));
+});
+
+it("forwards key-up after the device accepts input again", async () => {
+  using input = setup();
+  await using screen = await render(input.view(), options);
+  await act(() => input.configure());
+  const device = screen.getByRole("application").element();
+  const shift = { bubbles: true, key: "Shift", code: "ShiftLeft" };
+  device.dispatchEvent(new KeyboardEvent("keydown", shift));
+  await act(() => input.configure(true));
+  await act(() => input.configure());
+  device.dispatchEvent(new KeyboardEvent("keyup", shift));
+  expect(input.keys).toEqual(["down", "up"]);
+});
 
 it.each(["pointerup"])(
   "ends the owned flat pointer exactly once on %s, then accepts a new pointer",

@@ -5,6 +5,7 @@ import { compareSemverVersions } from "./semver.ts";
 
 const CLI_RELEASE_REPOSITORY = "supabitapp/supaterm";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+export const RELEASE_CDN_URL = "https://cdn.supaterm.com";
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "SUPATERM_RELEASE_BASE_URL";
 
@@ -88,6 +89,15 @@ export const CLI_RELEASE_CHANNELS: ReadonlyArray<CliReleaseChannel> = [
 export function cliReleaseChannelOf(version: string): CliReleaseChannel {
   const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
   return channel === "nightly" || channel === "preview" ? channel : "stable";
+}
+
+export function cliReleaseCdnBaseUrl(version: string, mirror?: string | null) {
+  if (mirror?.trim() || cliReleaseChannelOf(version) === "preview") return undefined;
+  return `${RELEASE_CDN_URL}/v${version}`;
+}
+
+export function updateRequestHeaders(version: string, platform: string) {
+  return { "X-Supaterm-Version": version, "X-Supaterm-Platform": platform };
 }
 
 /** Whether updating between these versions crosses Stable and Nightly. Preview builds cross nothing.

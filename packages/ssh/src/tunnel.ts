@@ -9,7 +9,7 @@ import type {
 } from "@supaterm/contracts";
 import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
 import { waitForHttpReady as waitForHttpReadyShared } from "@supaterm/shared/httpReadiness";
-import { cliReleaseDownloadBaseUrl } from "@supaterm/shared/cliRelease";
+import { cliReleaseCdnBaseUrl, cliReleaseDownloadBaseUrl } from "@supaterm/shared/cliRelease";
 import {
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -76,12 +76,14 @@ const REMOTE_LAUNCH_BASE_TIMEOUT_MS = 90_000;
 const SSH_TUNNEL_CONNECT_TIMEOUT_MS = REMOTE_LAUNCH_BASE_TIMEOUT_MS;
 const SSH_TUNNEL_FORWARD_PROBE_INTERVAL_MS = 100;
 // Cold archive launches download and extract ~70 MB and may wait on an install lock.
-// Lock waits must outlast both downloads and extraction; SSH must outlast install or wait plus readiness.
+// Lock waits must outlast the checksums, CDN, origin and extraction; SSH must outlast install or wait plus readiness.
 // Leave slack for verification and extraction, which have no timeout.
 const REMOTE_ARCHIVE_CHECKSUMS_SECONDS = 30;
 const REMOTE_ARCHIVE_DOWNLOAD_SECONDS = 240;
-const REMOTE_ARCHIVE_LOCK_WAIT_SECONDS = 360;
-const REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS = 900_000;
+const REMOTE_ARCHIVE_LOCK_WAIT_SECONDS =
+  REMOTE_ARCHIVE_CHECKSUMS_SECONDS + 2 * REMOTE_ARCHIVE_DOWNLOAD_SECONDS + 90;
+const REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS =
+  2 * REMOTE_ARCHIVE_LOCK_WAIT_SECONDS * 1000 + 2 * REMOTE_LAUNCH_BASE_TIMEOUT_MS;
 const REMOTE_REUSE_READY_TIMEOUT_MS = 2_000;
 const REMOTE_PID_EXIT_WAIT_MS = 2_000;
 // The server answers HTTP before it writes server-runtime.json, which is how
@@ -572,20 +574,27 @@ if ! supaterm_runtime_ready; then
     if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 30 --max-time "$3" "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
     else printf 'Remote host needs curl or wget to download %s.\\n' "$SUPATERM_ARCHIVE" >&2; exit 1
-    fi || {
-      printf 'Could not download supaterm %s from %s. If this host cannot reach it, install supaterm %s on it with https://supaterm.com/install.sh (SUPATERM_VERSION=%s; SUPATERM_RELEASE_BASE_URL selects a mirror).\\n' "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_RELEASE_BASE_URL_SHOWN" "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_ARCHIVE_VERSION" >&2
-      exit 1
-    }
+    fi
   }
-  supaterm_fetch "$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/SHA256SUMS" "$SUPATERM_STAGING/SHA256SUMS" @@SUPATERM_ARCHIVE_CHECKSUMS_SECONDS@@
-  supaterm_fetch "$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/$SUPATERM_ARCHIVE" "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" @@SUPATERM_ARCHIVE_DOWNLOAD_SECONDS@@
+  supaterm_download_failed() {
+    printf 'Could not download supaterm %s from %s. If this host cannot reach it, install supaterm %s on it with https://supaterm.com/install.sh (SUPATERM_VERSION=%s; SUPATERM_RELEASE_BASE_URL selects a mirror).\\n' "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_RELEASE_BASE_URL_SHOWN" "$SUPATERM_ARCHIVE_VERSION" "$SUPATERM_ARCHIVE_VERSION" >&2
+    exit 1
+  }
+  supaterm_fetch "$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/SHA256SUMS" "$SUPATERM_STAGING/SHA256SUMS" @@SUPATERM_ARCHIVE_CHECKSUMS_SECONDS@@ || supaterm_download_failed
   SUPATERM_EXPECTED="$(grep " \\*\\{0,1\\}$SUPATERM_ARCHIVE$" "$SUPATERM_STAGING/SHA256SUMS" | cut -d' ' -f1)"
+  if [ -z "$SUPATERM_EXPECTED" ]; then
+    printf 'No checksum for %s.\\n' "$SUPATERM_ARCHIVE" >&2; exit 1
+  fi
+  SUPATERM_CDN=@@SUPATERM_CDN@@
+  if [ -z "$SUPATERM_CDN" ] || ! supaterm_fetch "$SUPATERM_CDN/$SUPATERM_ARCHIVE?sha256=$SUPATERM_EXPECTED" "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" @@SUPATERM_ARCHIVE_DOWNLOAD_SECONDS@@; then
+    supaterm_fetch "$SUPATERM_RELEASE_BASE_URL/v$SUPATERM_ARCHIVE_VERSION/$SUPATERM_ARCHIVE" "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" @@SUPATERM_ARCHIVE_DOWNLOAD_SECONDS@@ || supaterm_download_failed
+  fi
   if command -v sha256sum >/dev/null 2>&1; then
     SUPATERM_ACTUAL="$(sha256sum < "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" | cut -d' ' -f1)"
   else
     SUPATERM_ACTUAL="$(shasum -a 256 < "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" | cut -d' ' -f1)"
   fi
-  if [ -z "$SUPATERM_EXPECTED" ] || [ "$SUPATERM_ACTUAL" != "$SUPATERM_EXPECTED" ]; then
+  if [ "$SUPATERM_ACTUAL" != "$SUPATERM_EXPECTED" ]; then
     printf 'Checksum mismatch for %s.\\n' "$SUPATERM_ARCHIVE" >&2; exit 1
   fi
   if ! SUPATERM_TAR_ERROR="$(tar -xzf "$SUPATERM_STAGING/$SUPATERM_ARCHIVE" -C "$SUPATERM_STAGING" --strip-components=1 2>&1)"; then
@@ -1345,6 +1354,9 @@ export function buildRemoteSupatermRunnerScript(input?: RemoteSupatermRunnerOpti
       SUPATERM_NODE_SCRIPT_PATH: shellSingleQuote(nodeScriptPath),
       SUPATERM_ARCHIVE_VERSION: shellSingleQuote(archiveVersion),
       SUPATERM_RELEASE_BASE_URL: shellSingleQuote(releaseBaseUrl),
+      SUPATERM_CDN: shellSingleQuote(
+        cliReleaseCdnBaseUrl(archiveVersion, input?.releaseBaseUrl) ?? "",
+      ),
       // The download error reaches the desktop's error and trace, so it names the mirror
       // without its credentials.
       SUPATERM_RELEASE_BASE_URL_SHOWN: shellSingleQuote(redactConfiguredUrl(releaseBaseUrl)),

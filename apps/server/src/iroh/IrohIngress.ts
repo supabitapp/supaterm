@@ -2,7 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import type * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
-import { IrohIngressPreamble } from "@supaterm/shared/iroh/protocol";
+import { IrohIngressPreamble, type IrohVia } from "@supaterm/shared/iroh/protocol";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -27,7 +27,11 @@ export class IrohIngress extends Context.Service<
   IrohIngress,
   {
     readonly open: Effect.Effect<
-      { readonly address: string; readonly secret: string },
+      {
+        readonly address: string;
+        readonly secret: string;
+        readonly onPath: (id: number, via: IrohVia | null) => void;
+      },
       IrohIngressError,
       Scope.Scope
     >;
@@ -44,9 +48,10 @@ function secretMatches(expected: Buffer, received: string): boolean {
 function acceptConnection(input: {
   readonly socket: NodeNet.Socket;
   readonly secret: Buffer;
+  readonly paths: ReadonlyMap<number, IrohVia>;
   readonly deliver: (socket: NodeNet.Socket) => void;
 }): void {
-  const { socket } = input;
+  const { socket, paths } = input;
   let buffered: Buffer = Buffer.alloc(0);
   const reject = () => {
     cleanup();
@@ -69,12 +74,13 @@ function acceptConnection(input: {
     const rest = buffered.subarray(newline + 1);
     // The HTTP server reads unshifted bytes only while the socket keeps flowing, so it is never paused here.
     if (rest.length > 0) socket.unshift(rest);
-    const { via, remoteAddress } = preamble.value;
+    const { via, remoteAddress, connectionId } = preamble.value;
     markTunnelSocket(
       socket,
       via === "direct" && remoteAddress !== undefined && NodeNet.isIP(remoteAddress) !== 0
         ? { transport: "direct", remoteAddress }
         : { transport: "relay" },
+      connectionId === undefined ? undefined : () => paths.get(connectionId),
     );
     input.deliver(socket);
   };
@@ -91,6 +97,7 @@ export const openIngress = (server: NodeHttp.Server) =>
   Effect.acquireRelease(
     Effect.callback<
       {
+        readonly paths: Map<number, IrohVia>;
         readonly listener: NodeNet.Server;
         readonly sockets: Set<NodeNet.Socket>;
         readonly address: string;
@@ -100,6 +107,7 @@ export const openIngress = (server: NodeHttp.Server) =>
     >((resume) => {
       const secret = NodeCrypto.randomBytes(32).toString("base64url");
       const expected = Buffer.from(secret, "utf8");
+      const paths = new Map<number, IrohVia>();
       const sockets = new Set<NodeNet.Socket>();
       const listener = NodeNet.createServer((socket) => {
         sockets.add(socket);
@@ -107,13 +115,22 @@ export const openIngress = (server: NodeHttp.Server) =>
         acceptConnection({
           socket,
           secret: expected,
+          paths,
           deliver: (accepted) => server.emit("connection", accepted),
         });
       });
       listener.once("error", (cause) => resume(Effect.fail(new IrohIngressError({ cause }))));
       listener.listen(0, "127.0.0.1", () => {
         const address = listener.address() as NodeNet.AddressInfo;
-        resume(Effect.succeed({ listener, sockets, secret, address: `127.0.0.1:${address.port}` }));
+        resume(
+          Effect.succeed({
+            listener,
+            sockets,
+            secret,
+            paths,
+            address: `127.0.0.1:${address.port}`,
+          }),
+        );
       });
     }),
     ({ listener, sockets }) =>
@@ -121,7 +138,16 @@ export const openIngress = (server: NodeHttp.Server) =>
         listener.close();
         for (const socket of sockets) socket.destroy();
       }),
-  ).pipe(Effect.map(({ address, secret }) => ({ address, secret })));
+  ).pipe(
+    Effect.map(({ address, secret, paths }) => ({
+      address,
+      secret,
+      onPath: (id: number, via: IrohVia | null) => {
+        if (via === null) paths.delete(id);
+        else paths.set(id, via);
+      },
+    })),
+  );
 
 export const layerFromServer = (server: NodeHttp.Server) =>
   Layer.succeed(IrohIngress, IrohIngress.of({ open: openIngress(server) }));

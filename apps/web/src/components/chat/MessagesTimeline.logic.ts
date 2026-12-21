@@ -3,6 +3,7 @@ import {
   formatSearchToolLabel,
   formatReadToolLabel,
 } from "@supaterm/shared/toolActivityCopy";
+import type { NonEmptyReadonlyArray } from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import {
   selectRetainedTurnFoldAssistantIds,
@@ -566,6 +567,11 @@ type TurnAgents = {
   readonly running: number;
 };
 
+type TimelineSubagent = {
+  readonly item: Extract<OrchestrationV2ProjectedTurnItem["item"], { type: "subagent" }>;
+  readonly overflow: WorkGroupDisclosure | undefined;
+};
+
 type AgentDisclosure = {
   readonly groupId: string;
   readonly count: number;
@@ -738,7 +744,7 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       projectedItem: OrchestrationV2ProjectedTurnItem;
-      subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
+      subagents?: NonEmptyReadonlyArray<TimelineSubagent> | undefined;
       agentDisclosure?: AgentDisclosure | undefined;
       resourceSummary?: boolean;
     }
@@ -2128,6 +2134,7 @@ export function deriveMessagesTimelineRows(
     : timelineEntries.length;
 
   const agentDisclosures = new Map<string, AgentDisclosure>();
+  const agentOverflow = new Map<string, WorkGroupDisclosure>();
   let workingAgents: Extract<MessagesTimelineRow, { kind: "working" }>["agents"];
   for (const [runId, group] of turnGroups?.groupsByRunId ?? []) {
     const active =
@@ -2161,21 +2168,8 @@ export function deriveMessagesTimelineRows(
     const collapsed = active && workGroupExpanded(groupId);
     if (active)
       workingAgents = { running: countLiveSubagentTurnItems(items), groupId, expanded: !collapsed };
-    const count = running.length + settled.length - INLINE_AGENT_LIMIT;
-    const listId = `agents:${runId}`;
-    const expanded = workGroupExpanded(listId);
-    if (collapsed || (count > 0 && !expanded)) {
-      for (const id of [...running, ...settled].slice(collapsed ? 0 : INLINE_AGENT_LIMIT)) {
-        collapsedEntryIds.add(id);
-      }
-    }
-    if (!collapsed && count > 0) {
-      const last = agentIds.findLast(
-        (id) => !collapsedEntryIds.has(id) && !collapsedSupersededEntryIds.has(id),
-      );
-      if (last) agentDisclosures.set(last, { groupId: listId, count, expanded });
-    }
     if (collapsed) {
+      for (const id of [...running, ...settled]) collapsedEntryIds.add(id);
       for (const entry of group.entries) {
         if (
           entry.kind === "work" &&
@@ -2184,7 +2178,25 @@ export function deriveMessagesTimelineRows(
         )
           collapsedEntryIds.add(entry.id);
       }
+      continue;
     }
+    const count = running.length + settled.length - INLINE_AGENT_LIMIT;
+    if (count <= 0) continue;
+    const listId = `agents:${runId}`;
+    const disclosure = input.workGroupDisclosures?.get(listId);
+    for (const id of [...running, ...settled].slice(INLINE_AGENT_LIMIT)) {
+      if (disclosure) agentOverflow.set(id, disclosure);
+      else collapsedEntryIds.add(id);
+    }
+    const last = agentIds.findLast(
+      (id) => !collapsedEntryIds.has(id) && !collapsedSupersededEntryIds.has(id),
+    );
+    if (last)
+      agentDisclosures.set(last, {
+        groupId: listId,
+        count,
+        expanded: workGroupIsExpanded(disclosure),
+      });
   }
 
   const isHiddenDeferredTurnAnchor = (entry: WorkLogEntry) =>
@@ -2733,21 +2745,24 @@ export function deriveMessagesTimelineRows(
 
     if (timelineEntry.kind === "event") {
       const previous = nextRows.at(-1);
+      const { item } = timelineEntry.projectedItem;
+      const agent =
+        item.type === "subagent"
+          ? { item, overflow: agentOverflow.get(timelineEntry.id) }
+          : undefined;
+      const agentDisclosure = agentDisclosures.get(timelineEntry.id);
       if (
-        timelineEntry.projectedItem.item.type === "subagent" &&
+        agent &&
         previous?.kind === "event" &&
-        previous.projectedItem.item.type === "subagent" &&
-        previous.projectedItem.item.runId === timelineEntry.projectedItem.item.runId &&
-        previous.projectedItem.item.providerTurnId ===
-          timelineEntry.projectedItem.item.providerTurnId
+        previous.subagents &&
+        previous.projectedItem.item.runId === item.runId &&
+        previous.projectedItem.item.providerTurnId === item.providerTurnId
       ) {
         nextRows[nextRows.length - 1] = {
           ...previous,
-          agentDisclosure: agentDisclosures.get(timelineEntry.id),
-          subagents: [
-            ...(previous.subagents ?? [previous.projectedItem]),
-            timelineEntry.projectedItem,
-          ],
+          id: agentOverflow.has(previous.id) && !agent.overflow ? timelineEntry.id : previous.id,
+          agentDisclosure,
+          subagents: [...previous.subagents, agent],
         };
         continue;
       }
@@ -2756,7 +2771,8 @@ export function deriveMessagesTimelineRows(
         id: timelineEntry.id,
         createdAt: timelineEntry.createdAt,
         projectedItem: timelineEntry.projectedItem,
-        agentDisclosure: agentDisclosures.get(timelineEntry.id),
+        agentDisclosure,
+        subagents: agent ? [agent] : undefined,
       });
       continue;
     }

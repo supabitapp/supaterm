@@ -17,6 +17,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
+import * as MacWorkerRecovery from "./macWorkerRecovery.ts";
 import * as ProcessLauncher from "./ProcessLauncher.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 
@@ -175,5 +176,141 @@ describe.runIf(HostProcess.Platform.defaultValue() === "linux")("ProviderProcess
         ),
       ),
     ),
+  );
+});
+
+describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("macOS worker recovery", () => {
+  it.live("stops an unmarked worker through the recovery helper after the owner crashes", () =>
+    Effect.gen(function* () {
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const cli = `
+        const worker = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(()=>{},30000)"], {
+          detached:true, env:{}, stdio:["ignore","inherit","ignore"]
+        });
+        worker.unref();
+        process.send(worker.pid);
+        process.on("disconnect",()=>process.exit(0));
+      `;
+      const script = `
+        import {spawn} from "node:child_process";
+        import {once} from "node:events";
+        import * as Effect from "effect/Effect";
+        import {makeWithRecovery} from "./macAgentWorkers.ts";
+        const watch=await Effect.runPromise(makeWithRecovery(process.argv[1]));
+        const cli=spawn(process.execPath,["-e",${JSON.stringify(cli)}],{stdio:["ignore","inherit","inherit","ipc"]});
+        const [pid]=await once(cli,"message");
+        watch.claude(cli.pid,crypto.randomUUID()).refresh();
+        process.send(pid);
+      `;
+      const owner = NodeChildProcess.spawn(
+        process.execPath,
+        ["--input-type=module", "-e", script, stateDir],
+        {
+          cwd: new URL(".", import.meta.url),
+          stdio: ["ignore", "pipe", "inherit", "ipc"],
+        },
+      );
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          owner.kill("SIGKILL");
+        }),
+      );
+      const closed = new Promise<void>((resolve) => owner.once("close", () => resolve()));
+      const ready = new Promise<unknown>((resolve, reject) => {
+        owner.once("message", resolve);
+        owner.once("error", reject);
+      });
+      owner.stdout?.resume();
+      const pid = yield* Effect.promise(() => Promise.race([ready, closed]));
+      assert(typeof pid === "number");
+      assert.isTrue(process.kill(pid, 0));
+      owner.kill("SIGKILL");
+      yield* Effect.promise(() => closed);
+      assert.throws(() => process.kill(pid, 0), /ESRCH/);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-mac-crash-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+    ),
+  );
+  it.live(
+    "requires a dead owner, matching boot and birth, and the owner snapshot or live marker",
+    () =>
+      Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const directory = NodePath.join(stateDir, "mac-agent-workers");
+        NodeFS.mkdirSync(directory, { recursive: true });
+        const marker = "SUPATERM_CODEX_CLI=" + NodeCrypto.randomUUID();
+        const owner = { pid: 201, birth: 1000 };
+        const eligible = { pid: 202, birth: 2000 };
+        const unmarked = { pid: 203, birth: 2000 };
+        const reused = { pid: 204, birth: 2000 };
+        const unknown = { pid: 205, birth: 2000 };
+        const record = (boot: string, pid: number, workers: readonly (typeof eligible)[]) => {
+          const file = NodePath.join(directory, NodeCrypto.randomUUID() + ".json");
+          NodeFS.writeFileSync(
+            file,
+            JSON.stringify({
+              version: 1,
+              boot,
+              owner: { ...owner, pid },
+              launches: [{ marker, workers }],
+            }),
+            { mode: 0o600 },
+          );
+          return file;
+        };
+        const live = record("current", owner.pid, [eligible]);
+        const reboot = record("earlier", 206, [eligible]);
+        const pending = record("current", 206, [eligible, reused, unmarked, unknown]);
+        const interrupted = pending + ".pending";
+        const corrupt = NodePath.join(directory, NodeCrypto.randomUUID() + ".json");
+        for (const file of [interrupted, corrupt]) {
+          NodeFS.writeFileSync(file, "{", { mode: 0o600 });
+          NodeFS.utimesSync(file, 1, 1);
+        }
+        const signalled: number[] = [];
+        const recovery: Parameters<typeof MacWorkerRecovery.recover>[0] = {
+          boot: "current",
+          owner,
+          state: ({ pid, birth }) =>
+            pid === unknown.pid
+              ? "unknown"
+              : pid === 206 || (pid === reused.pid && birth === reused.birth)
+                ? "gone"
+                : "live",
+          marked: (pid, value) => pid !== unmarked.pid && value === marker,
+          drain: (workers) =>
+            Effect.sync(() => {
+              signalled.push(...workers.map((worker) => worker.pid));
+            }),
+        };
+        yield* MacWorkerRecovery.make(recovery, stateDir);
+        assert.deepEqual(signalled, [eligible.pid]);
+        assert.isTrue(NodeFS.existsSync(live));
+        assert.isTrue(NodeFS.existsSync(pending));
+        assert.isFalse(NodeFS.existsSync(reboot));
+        assert.isFalse(NodeFS.existsSync(interrupted));
+        assert.isFalse(NodeFS.existsSync(corrupt));
+        const published = NodeCrypto.createHash("sha256")
+          .update(NodeFS.readFileSync(pending))
+          .digest("hex");
+        signalled.length = 0;
+        yield* MacWorkerRecovery.recover(recovery, pending, published);
+        assert.deepEqual(signalled, [eligible.pid, unmarked.pid]);
+        NodeFS.appendFileSync(pending, "\n");
+        signalled.length = 0;
+        yield* MacWorkerRecovery.recover(recovery, pending, published);
+        assert.deepEqual(signalled, [eligible.pid]);
+      }).pipe(
+        Effect.provide(
+          ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-mac-recovery-" }).pipe(
+            Layer.provide(NodeServices.layer),
+          ),
+        ),
+      ),
   );
 });

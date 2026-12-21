@@ -25,6 +25,11 @@ export const IrohEvent = Schema.Union([
     url: Schema.String,
   }),
   Schema.Struct({ type: Schema.Literal("host.addrs"), direct: Schema.Array(Schema.String) }),
+  Schema.Struct({
+    type: Schema.Literal("host.path"),
+    id: Schema.Number,
+    via: Schema.NullOr(IrohVia),
+  }),
   Schema.Struct({ type: Schema.Literal("host.duplicate") }),
   Schema.Struct({ type: Schema.Literal("host.stopped") }),
   Schema.Struct({ type: Schema.Literal("dial.ready"), id: Schema.String, origin: Schema.String }),
@@ -108,6 +113,7 @@ export type IrohCommand =
 export const IrohIngressPreamble = Schema.Struct({
   secret: Schema.String,
   endpointId: Schema.String,
+  connectionId: Schema.optionalKey(Schema.Number),
   via: IrohVia,
   remoteAddress: Schema.optionalKey(Schema.String),
 });

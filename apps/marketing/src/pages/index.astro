@@ -174,12 +174,15 @@ const description = "An open-source agentic development environment for desktop,
 </Layout>
 
 <script>
-  import { fetchLatestRelease, RELEASES_URL, type ReleaseAsset } from "../lib/releases";
+  import { fetchLatestRelease, installerUrl, RELEASES_URL } from "../lib/releases";
 
   const PLATFORMS = {
-    mac: { os: "mac", label: "Download for macOS" },
-    win: { os: "win", label: "Download for Windows" },
-    linux: { os: "linux", label: "Download for Linux" },
+    // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
+    // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
+    // users pick their build on /download.
+    mac: { asset: "arm64.dmg", label: "Download for macOS" },
+    win: { asset: "x64.exe", label: "Download for Windows" },
+    linux: { asset: null, label: "Download for Linux" },
   } as const;
 
   type Platform = (typeof PLATFORMS)[keyof typeof PLATFORMS];
@@ -187,19 +190,6 @@ const description = "An open-source agentic development environment for desktop,
   function detectPlatform(): Platform | null {
     const os = document.documentElement.dataset.platform;
     return os && os in PLATFORMS ? PLATFORMS[os as keyof typeof PLATFORMS] : null;
-  }
-
-  // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
-  // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
-  // users pick their build on /download.
-  function pickAsset(assets: ReleaseAsset[], platform: Platform): string | null {
-    if (platform.os === "win") {
-      return assets.find((a) => a.name.endsWith("-x64.exe"))?.browser_download_url ?? null;
-    }
-    if (platform.os === "mac") {
-      return assets.find((a) => a.name.endsWith("-arm64.dmg"))?.browser_download_url ?? null;
-    }
-    return null;
   }
 
   async function init() {
@@ -211,14 +201,14 @@ const description = "An open-source agentic development environment for desktop,
     if (label) label.textContent = platform.label;
 
     // Linux browsers don't reliably identify the distro. Let users choose .deb or AppImage.
-    if (platform.os === "linux") {
+    if (!platform.asset) {
       if (btn) btn.href = "/download";
       return;
     }
 
     try {
       const release = await fetchLatestRelease();
-      const url = pickAsset(release.assets ?? [], platform);
+      const url = installerUrl(release, platform.asset);
       if (url && btn) {
         btn.href = url;
         btn.removeAttribute("target");

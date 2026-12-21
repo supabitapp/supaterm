@@ -208,6 +208,7 @@ it.effect.each([
           quality: 70,
           canOperate,
           motionLevel: expect.any(Function),
+          relayed: expect.any(Function),
         },
       ]);
     }),
@@ -650,6 +651,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
         quality: 70,
         canOperate: false,
         motionLevel: expect.any(Function),
+        relayed: expect.any(Function),
         paused: true,
       },
     ]);

@@ -361,7 +361,7 @@ fn a_seed_gives_the_endpoint_id_a_relay_address_carries() {
 async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let mut ingress = ingress().await;
-    let (_host, host_id) = host(&relay, [11; 32], &ingress).await;
+    let (mut host, host_id) = host(&relay, [11; 32], &ingress).await;
     let (mut client, client_id) = client(&relay).await;
     let origin = dial(&mut client, &[&relay], &host_id).await;
 
@@ -376,6 +376,9 @@ async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client()
     let preamble = ingress.preambles.recv().await.unwrap();
     assert_eq!(preamble["secret"], INGRESS_SECRET);
     assert_eq!(preamble["endpointId"], client_id);
+    let path = host.next("host.path").await;
+    assert_eq!(path["id"], preamble["connectionId"]);
+    assert!(["relay", "direct"].contains(&path["via"].as_str().unwrap()));
     assert!(["relay", "direct"].contains(&preamble["via"].as_str().unwrap()));
     let head = ingress.heads.recv().await.unwrap();
     assert!(head.starts_with("POST /api/echo HTTP/1.1\r\n"), "{head}");

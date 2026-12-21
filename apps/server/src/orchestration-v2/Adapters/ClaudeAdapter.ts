@@ -99,7 +99,7 @@ import {
   MCP_APP_OUTPUT_KEY,
   mcpAppToolResourceUri,
 } from "@supaterm/shared/mcpApp";
-import { AgentScope } from "@supaterm/shared/AgentScope";
+import { AgentScope, cliMarkerEnv } from "@supaterm/shared/AgentScope";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
 import * as SpawnWorker from "../../process/SpawnWorker.ts";
@@ -485,8 +485,6 @@ const CLAUDE_STDERR_TAIL_LENGTH = 2_048;
 const CLAUDE_STDERR_DRAIN_TIMEOUT = Duration.seconds(1);
 // How often a working CLI's process tree is recorded when no agent scope will stop what it leaves.
 const CLAUDE_DESCENDANT_POLL = "1 second";
-// Names one CLI in the environment of every process it starts, so a detached job is found by it.
-const CLAUDE_CLI_MARKER_ENV = "SUPATERM_CLAUDE_CLI";
 const CLAUDE_FORKED_SKILL_TRANSCRIPT_POLL = "1 second";
 // Claude Code's refusal of bypassPermissions as root, which it explains only on stderr.
 const CLAUDE_ROOT_REFUSAL =
@@ -614,76 +612,6 @@ function killClaudeDescendant(row: ClaudeProcessRow) {
     if (row.pgid === row.pid) signalProcessGroup(row.pid, "SIGKILL");
     else process.kill(row.pid, "SIGKILL");
   } catch {}
-}
-
-const MACOS_APP_BUNDLE_EXECUTABLE = /^\/(?:.+\/)?[^/]+\.app\/Contents\/MacOS\/.+/i;
-
-function parseMarkedMacOsPsPids(psEnvOutput: string, marker: string): ReadonlySet<number> {
-  return new Set(
-    psEnvOutput.split("\n").flatMap((line) => {
-      const [pid, ...words] = line.trim().split(/\s+/);
-      return words.includes(marker) ? [Number(pid)] : [];
-    }),
-  );
-}
-
-function parsePsExecutablePaths(psCommOutput: string): ReadonlyMap<number, string> {
-  const executables = new Map<number, string>();
-  for (const line of psCommOutput.split("\n")) {
-    const match = /^\s*(\d+)\s+(.+)$/.exec(line.trimEnd());
-    if (match) executables.set(Number(match[1]), match[2]!);
-  }
-  return executables;
-}
-
-function findProcessRootInTable(
-  row: ClaudeProcessRow,
-  byPid: ReadonlyMap<number, ClaudeProcessRow>,
-): ClaudeProcessRow {
-  let current = row;
-  const seen = new Set<number>([current.pid]);
-  while (current.ppid !== 1) {
-    const parent = byPid.get(current.ppid);
-    if (parent === undefined || seen.has(parent.pid)) break;
-    seen.add(parent.pid);
-    current = parent;
-  }
-  return current;
-}
-
-/**
- * Selects macOS processes carrying `marker` in `ps -E` output, except LaunchServices-launched
- * `.app` bundles (`ppid === 1` with an executable under `.app/Contents/MacOS/`) and their
- * descendants in `rows`. A launchd root whose executable is unknown is spared too.
- */
-export function selectMarkedMacOsDescendants(
-  rows: ReadonlyArray<ClaudeProcessRow>,
-  psEnvOutput: string,
-  marker: string,
-  readExecutables: (pids: ReadonlyArray<number>) => Effect.Effect<string>,
-): Effect.Effect<ReadonlyArray<ClaudeProcessRow>> {
-  const marked = parseMarkedMacOsPsPids(psEnvOutput, marker);
-  const byPid = new Map(rows.map((row) => [row.pid, row] as const));
-  const candidates = rows.flatMap((row) =>
-    marked.has(row.pid) ? [{ row, root: findProcessRootInTable(row, byPid) }] : [],
-  );
-  const launchdRoots = new Set(
-    candidates.flatMap(({ root }) => (root.ppid === 1 ? [root.pid] : [])),
-  );
-  if (launchdRoots.size === 0) return Effect.succeed(candidates.map(({ row }) => row));
-  // `comm` is the executable path, never argv, so a CLI job passing a `.app` path is still stopped.
-  return readExecutables([...launchdRoots]).pipe(
-    Effect.map((psCommOutput) => {
-      const executables = parsePsExecutablePaths(psCommOutput);
-      return candidates.flatMap(({ row, root }) => {
-        if (root.ppid !== 1) return [row];
-        const executable = executables.get(root.pid);
-        return executable === undefined || MACOS_APP_BUNDLE_EXECUTABLE.test(executable)
-          ? []
-          : [row];
-      });
-    }),
-  );
 }
 
 function indexClaudeProcessTable(rows: ReadonlyArray<ClaudeProcessRow>) {
@@ -1688,15 +1616,21 @@ export const makeClaudeQueryRunner = (
     // still the same process (pid and start time) is stopped after it exits.
     const descendantPoll = makeClaudeDescendantPoll(readProcessTable);
     // One poll serves every CLI. The first tracked CLI starts it; it stops once none is left.
+    const macScans = new Set<() => void>();
     let polling: Fiber.Fiber<unknown> | undefined;
     const startPolling = () => {
       polling ??= runFork(
         descendantPoll.poll.pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              for (const scan of macScans) scan();
+            }),
+          ),
           Effect.repeat({
             schedule: Schedule.spaced(CLAUDE_DESCENDANT_POLL),
             // Cleared in the same step that ends the poll, so the next tracked CLI starts a new one.
             while: () => {
-              if (descendantPoll.hasLive()) return true;
+              if (macScans.size || descendantPoll.hasLive()) return true;
               polling = undefined;
               return false;
             },
@@ -1704,48 +1638,32 @@ export const makeClaudeQueryRunner = (
         ),
       );
     };
-    /** Which rows still carry `marker` (`NAME=value`) in their launch environment. */
-    const withMarker = (rows: ReadonlyArray<ClaudeProcessRow>, marker: string) => {
-      if (rows.length === 0) return Effect.succeed([]);
-      if (platform === "linux") {
-        return Effect.forEach(
-          rows,
-          (row) =>
-            fileSystem.readFileString(`/proc/${row.pid}/environ`).pipe(
-              Effect.map((environ) => (environ.split("\0").includes(marker) ? [row] : [])),
-              Effect.orElseSucceed(() => []),
-            ),
-          { concurrency: 16 },
-        ).pipe(Effect.map((marked) => marked.flat()));
+    const trackDescendants = (cliPid: number, cliId: string) => {
+      if (platform === "darwin") {
+        const workers = agentScope.watchWorkers?.claude(cliPid, cliId);
+        if (!workers) return;
+        let exited = false;
+        const work = () => {
+          if (exited) return;
+          macScans.add(workers.refresh);
+          startPolling();
+        };
+        work();
+        const refresh = Effect.sync(workers.refresh);
+        const settle = Effect.sync(() => {
+          macScans.delete(workers.refresh);
+          workers.refresh();
+        });
+        const stop = Effect.gen(function* () {
+          exited = true;
+          macScans.delete(workers.refresh);
+          const rows = yield* readProcessTable;
+          workers.registerDetached(rows.filter((row) => row.ppid === 1).map((row) => row.pid));
+          yield* workers.close;
+        });
+        return { work, refresh, settle, stop };
       }
-      // macOS `ps -E` appends each process's launch environment to its argv with spaces.
-      return processRunner
-        .run({
-          command: "ps",
-          args: ["-E", "-ww", "-o", "pid=,command=", "-p", rows.map((row) => row.pid).join(",")],
-          timeout: "5 seconds",
-          maxOutputBytes: 8 * 1024 * 1024,
-        })
-        .pipe(
-          Effect.flatMap((result) =>
-            selectMarkedMacOsDescendants(rows, result.stdout, marker, (pids) =>
-              processRunner
-                .run({
-                  command: "ps",
-                  args: ["-ww", "-o", "pid=,comm=", "-p", pids.join(",")],
-                  timeout: "5 seconds",
-                })
-                // `ps -p` exits 1 when any pid has exited but still lists the rest.
-                .pipe(
-                  Effect.map((comm) => comm.stdout),
-                  Effect.orElseSucceed(() => ""),
-                ),
-            ),
-          ),
-          Effect.orElseSucceed(() => []),
-        );
-    };
-    const trackDescendants = (cliPid: number, marker: string) => {
+      const marker = `${cliMarkerEnv.claude}=${cliId}`;
       const tracker = descendantPoll.track(cliPid);
       const work = () => {
         tracker.work();
@@ -1757,7 +1675,16 @@ export const makeClaudeQueryRunner = (
       const stop = tracker.leftovers.pipe(
         Effect.flatMap(({ tracked, startedSince }) => {
           for (const row of tracked) killClaudeDescendant(row);
-          return withMarker(startedSince, marker);
+          if (platform !== "linux") return Effect.succeed([]);
+          return Effect.forEach(
+            startedSince,
+            (row) =>
+              fileSystem.readFileString(`/proc/${row.pid}/environ`).pipe(
+                Effect.map((environ) => (environ.split("\0").includes(marker) ? [row] : [])),
+                Effect.orElseSucceed(() => []),
+              ),
+            { concurrency: 16 },
+          ).pipe(Effect.map((marked) => marked.flat()));
         }),
         Effect.map((rows) => {
           for (const row of rows) killClaudeDescendant(row);
@@ -1877,7 +1804,7 @@ export const makeClaudeQueryRunner = (
             stderrClosed = new Promise((resolve) => (stderrDone = resolve));
             const cliId = NodeCrypto.randomUUID();
             const child = spawnClaudeProcessGroup(
-              { ...spawnOptions, env: { ...spawnOptions.env, [CLAUDE_CLI_MARKER_ENV]: cliId } },
+              { ...spawnOptions, env: { ...spawnOptions.env, [cliMarkerEnv.claude]: cliId } },
               appendStderr,
               stderrDone,
               providerProcesses.register,
@@ -1890,9 +1817,7 @@ export const makeClaudeQueryRunner = (
                 input.untracked ? undefined : input.threadId,
               );
               if (unregister) child.once("exit", unregister);
-              const tracker = trackDescendants(pid, `${CLAUDE_CLI_MARKER_ENV}=${cliId}`);
-              child.once("exit", () => runFork(tracker.stop));
-              descendants = tracker;
+              descendants = trackDescendants(pid, cliId);
             };
             if (child.pid !== undefined) track(child.pid);
             else child.once("spawn", () => child.pid !== undefined && track(child.pid));
@@ -1926,12 +1851,13 @@ export const makeClaudeQueryRunner = (
         child.on("error", releaseAgent);
         processExited = child.exitCode !== null || child.signalCode != null;
         processExit = new Promise<void>((resolve) => {
-          if (processExited) resolve();
-          else
-            child.once("exit", () => {
-              processExited = true;
-              resolve();
-            });
+          const onExit = () => {
+            processExited = true;
+            if (descendants) runFork(descendants.stop).addObserver(() => resolve());
+            else resolve();
+          };
+          if (processExited) onExit();
+          else child.once("exit", onExit);
         });
         return child;
       };

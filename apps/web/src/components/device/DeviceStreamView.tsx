@@ -3,6 +3,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { renewDeviceHubAccess, useDeviceHubAccess } from "~/state/device";
@@ -39,6 +41,7 @@ const NO_AX_ATOM = Atom.make(AsyncResult.initial<ReadonlyArray<DeviceAxElement>,
   Atom.withLabel("device-ax-elements:none"),
 );
 const CONTROLS_RAIL_WIDTH = 56;
+const HIDDEN_GRACE_MS = 3_000;
 
 function screenAspect(platform: DevicePlatform, screen: DeviceScreenSize | null): number {
   if (!screen) return platform === "ios" ? 9 / 19.5 : 9 / 20;
@@ -120,8 +123,11 @@ export function DeviceStreamView(props: {
   const resolve = useStableCallback(useMessages());
   const ownViewId = useId();
   const viewId = props.viewId ?? ownViewId;
+  const owner = useOwnerWindow();
+  const [documentVisible, setDocumentVisible] = useState(() => getDocumentActivity(owner).visible);
+  const visible = props.visible && documentVisible;
   const session = useAtomValue(
-    access && props.visible
+    access && visible
       ? deviceStreamSessionAtom({
           resolve,
           environmentId: props.environmentId,
@@ -163,7 +169,7 @@ export function DeviceStreamView(props: {
   const showPhone =
     props.allowPhoneView &&
     (status === "streaming" || retainingFrame) &&
-    props.visible &&
+    visible &&
     presentation === "phone" &&
     !phoneUnavailable &&
     !mjpegUrl &&
@@ -206,7 +212,7 @@ export function DeviceStreamView(props: {
       };
 
   const axResult = useAtomValue(
-    props.axOverlay && access && props.visible
+    props.axOverlay && access && visible
       ? deviceAxElementsAtom({ access, platform: props.platform, deviceId: props.deviceId })
       : NO_AX_ATOM,
   );
@@ -218,11 +224,42 @@ export function DeviceStreamView(props: {
     x: number;
     y: number;
   } | null>(null);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears pointer ownership when its device input connection disconnects or is replaced
+  const heldKeys = useRef(new Map<string, KeyboardEvent>());
+  const releaseInput = useStableCallback(() => {
+    cancelPhoneInputRef.current?.();
+    const pointer = activePointer.current;
+    activePointer.current = null;
+    if (pointer) client?.sendTouch("end", pointer.x, pointer.y);
+    for (const key of heldKeys.current.values()) client?.sendKey(key, "up");
+    heldKeys.current.clear();
+  });
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- suspend the viewer only after its own window stays hidden
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      if (getDocumentActivity(owner).visible) {
+        clearTimeout(timer);
+        timer = undefined;
+        setDocumentVisible(true);
+      } else if (timer === undefined) {
+        releaseInput();
+        timer = setTimeout(() => setDocumentVisible(false), HIDDEN_GRACE_MS);
+      }
+    };
+    const unsubscribe = subscribeDocumentActivity(changed, owner);
+    changed();
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [owner, releaseInput]);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clear held input when the connection disconnects or is replaced
   useEffect(() => {
     if (!client || !inputState.connected) return;
+    const keys = heldKeys.current;
     return () => {
       activePointer.current = null;
+      keys.clear();
     };
   }, [client, inputState.connected]);
   const normalizedPoint = (event: React.PointerEvent<HTMLElement>) => {
@@ -287,7 +324,7 @@ export function DeviceStreamView(props: {
                   key={`${props.hostId}:${props.deviceId}`}
                   access={access}
                   deviceId={props.deviceId}
-                  visible={props.visible}
+                  visible={visible}
                   enabled={status === "streaming"}
                   screenWidth={screen?.width}
                   screenHeight={screen?.height}
@@ -354,6 +391,7 @@ export function DeviceStreamView(props: {
             return;
           }
           event.preventDefault();
+          heldKeys.current.set(event.code, event.nativeEvent);
           client.sendKey(event.nativeEvent, "down");
         }}
         onPaste={(event) => {
@@ -363,6 +401,7 @@ export function DeviceStreamView(props: {
         }}
         onKeyUp={(event) => {
           if (event.target !== event.currentTarget) return;
+          heldKeys.current.delete(event.code);
           client?.sendKey(event.nativeEvent, "up");
         }}
       >
@@ -399,7 +438,7 @@ export function DeviceStreamView(props: {
             className={cn("absolute top-0 left-0", mjpegUrl && "hidden")}
             style={mediaStyle}
           />
-          {props.visible && access && mjpegUrl ? (
+          {visible && access && mjpegUrl ? (
             <img
               key={mjpegGeneration}
               ref={attachMjpegImage}

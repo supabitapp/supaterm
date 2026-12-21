@@ -48,7 +48,11 @@ import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
-import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
+import {
+  desktopUpdateChannelOf,
+  RELEASE_CDN_URL,
+  updateRequestHeaders,
+} from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import {
   createInitialDesktopUpdateState,
@@ -507,10 +511,31 @@ export const make = Effect.gen(function* () {
           )
       : false;
 
+  const githubFeed = { provider: "github", owner: "supabitapp", repo: "supaterm" } as const;
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
-    (feed) => feed.provider === "github" && feed.owner === "supabitapp" && feed.repo === "supaterm",
+    (feed) =>
+      feed.provider === githubFeed.provider &&
+      feed.owner === githubFeed.owner &&
+      feed.repo === githubFeed.repo &&
+      (!feed.host || feed.host === "github.com") &&
+      feed.private !== "true" &&
+      !feed.token,
   );
+  const overrideUrl =
+    policy.feedUrl ?? (mockUpdates ? `http://localhost:${config.mockUpdateServerPort}` : undefined);
+  const cdnFeed =
+    officialFeed && overrideUrl === undefined
+      ? ({
+          provider: "generic",
+          url: `${RELEASE_CDN_URL}/updates/`,
+          useMultipleRangeRequest: false,
+          requestHeaders: updateRequestHeaders(
+            environment.appVersion,
+            `${environment.platform}-${environment.processArch}`,
+          ),
+        } as const)
+      : undefined;
   // AUR also unpacks AppImages. Leave system-owned copies to their package manager.
   const userId = yield* HostProcess.UserId;
   const manualInstall =
@@ -539,8 +564,7 @@ export const make = Effect.gen(function* () {
         isDebPackage,
         manualInstall,
         disabledByEnv: config.disableAutoUpdate,
-        hasUpdateFeedConfig:
-          Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
+        hasUpdateFeedConfig: Option.isSome(appUpdateYmlConfig) || overrideUrl !== undefined,
       }),
     );
   });
@@ -654,11 +678,24 @@ export const make = Effect.gen(function* () {
   ) {
     const restoreDowngrade = yield* electronUpdater.allowDowngrade;
     if (allowDowngrade && !manualInstall) yield* electronUpdater.setAllowDowngrade(true);
-    return yield* electronUpdater
-      .checkForUpdates(manualInstall)
-      .pipe(
-        Effect.ensuring(electronUpdater.setAllowDowngrade(restoreDowngrade).pipe(Effect.ignore)),
-      );
+    const check = electronUpdater.checkForUpdates(manualInstall);
+    const selected =
+      cdnFeed === undefined
+        ? check
+        : electronUpdater.setFeedURL(cdnFeed).pipe(
+            Effect.andThen(check),
+            Effect.catch((error) =>
+              logUpdaterWarning("CDN update check failed, trying GitHub", {
+                cause: describeUpdateErrorCause(error.cause),
+              }).pipe(
+                Effect.andThen(electronUpdater.setFeedURL(githubFeed)),
+                Effect.andThen(check),
+              ),
+            ),
+          );
+    return yield* selected.pipe(
+      Effect.ensuring(electronUpdater.setAllowDowngrade(restoreDowngrade).pipe(Effect.ignore)),
+    );
   });
 
   const checkForUpdates = Effect.fn("desktop.updates.checkForUpdates")(function* (
@@ -1356,7 +1393,9 @@ export const make = Effect.gen(function* () {
           }
           const { releaseNotes, omittedReleaseCount } = normalizeDesktopUpdateReleaseNotes(
             // A mirror's notes come from the offered version's own manifest, not a GitHub feed entry.
-            policy.feedUrl !== undefined ? info.releaseNotes : releaseNotesOfOfferedVersion(info),
+            policy.feedUrl !== undefined
+              ? info.releaseNotes
+              : releaseNotesOfOfferedVersion(info, environment.appVersion),
             info.version,
             state.channel,
             info.releaseDate,
@@ -1583,17 +1622,8 @@ export const make = Effect.gen(function* () {
         }
       }
 
-      if (mockUpdates) {
-        yield* electronUpdater.setFeedURL({
-          provider: "generic",
-          url: `http://localhost:${config.mockUpdateServerPort}`,
-        } as ElectronUpdater.ElectronUpdaterFeedUrl);
-      } else if (policy.feedUrl !== undefined) {
-        // The administrator's mirror replaces the GitHub feed baked into app-update.yml.
-        yield* electronUpdater.setFeedURL({
-          provider: "generic",
-          url: policy.feedUrl,
-        } as ElectronUpdater.ElectronUpdaterFeedUrl);
+      if (overrideUrl !== undefined) {
+        yield* electronUpdater.setFeedURL({ provider: "generic", url: overrideUrl });
       }
 
       const settings = yield* desktopSettings.get;

@@ -79,10 +79,9 @@ export class PortDiscovery extends Context.Service<
     readonly stopServer: (
       input: PreviewStopLocalServerInput,
     ) => Effect.Effect<void, PreviewStopLocalServerError>;
-    /**
-     * Whether any of `threadIds` owns a listening local server started by an agent (not a terminal).
-     */
-    readonly hasAgentServerForThreads: (threadIds: ReadonlySet<ThreadId>) => Effect.Effect<boolean>;
+    readonly listeningAgentThreads: (
+      threadIds: ReadonlySet<ThreadId>,
+    ) => Effect.Effect<ReadonlySet<ThreadId> | undefined>;
   }
 >()("supaterm/preview/PortScanner/PortDiscovery") {}
 
@@ -1164,18 +1163,13 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     return terminalOwners;
   };
 
-  const emptyUnixScanResult = (): {
-    readonly listeners: ReadonlyArray<DiscoveredLocalServer>;
-    readonly owners: ReadonlyMap<number, ServerOwner>;
-  } => ({ listeners: [], owners: new Map() });
-
   const scanUnixListeners = Effect.fnUntraced(function* (
     resolveOwners: (pids: ReadonlyArray<number>) => Effect.Effect<ReadonlyMap<number, ServerOwner>>,
   ) {
     const fromProc = yield* scanProcListeners(resolveOwners);
     if (fromProc !== null) return fromProc;
     const recoverLsofProbeFailure = recoverProcessProbeFailure("lsof");
-    if (yield* Ref.get(lsofMissingRef)) return emptyUnixScanResult();
+    if (yield* Ref.get(lsofMissingRef)) return null;
     const lsofResult = yield* processRunner
       .run({
         ...LSOF_PROBE,
@@ -1211,7 +1205,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     const withoutLsof = (yield* Ref.get(lsofMissingRef))
       ? yield* scanProcListeners(resolveOwners)
       : null;
-    return withoutLsof ?? emptyUnixScanResult();
+    return withoutLsof;
   });
 
   // Routine polling helpers share operation/probe spans instead of tracing every tick.
@@ -1255,8 +1249,8 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
         yield* probeWebServers(listeners ?? [], configuredUrls),
       );
     }
-    const { listeners } = yield* scanUnixListeners(resolveOwners);
-    return yield* probeWebServers(listeners, configuredUrls);
+    const result = yield* scanUnixListeners(resolveOwners);
+    return yield* probeWebServers(result?.listeners ?? [], configuredUrls);
   });
 
   const clearOwnerCaches = Effect.gen(function* () {
@@ -1266,10 +1260,10 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     if ([...threads.values()].some((listener) => listener !== null)) requestedAgentScan += 1;
   });
 
-  const hasAgentServerForThreads: PortDiscovery["Service"]["hasAgentServerForThreads"] = Effect.fn(
-    "PortDiscovery.hasAgentServerForThreads",
+  const listeningAgentThreads: PortDiscovery["Service"]["listeningAgentThreads"] = Effect.fn(
+    "PortDiscovery.listeningAgentThreads",
   )(function* (threadIds) {
-    if (threadIds.size === 0 || !listenerDiscovery) return false;
+    if (threadIds.size === 0 || !listenerDiscovery) return new Set<ThreadId>();
     return yield* scanSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const state = yield* Ref.get(stateRef);
@@ -1290,17 +1284,25 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
                 Effect.orElseSucceed(() => null),
                 Effect.flatMap((listeners) =>
                   listeners === null
-                    ? Effect.succeed(new Map<number, ServerOwner>())
+                    ? Effect.succeed(null)
                     : resolveOwners([
                         ...new Set(listeners.flatMap(({ pid }) => (pid === null ? [] : [pid]))),
                       ]),
                 ),
               )
-            : (yield* scanUnixListeners(resolveOwners)).owners;
-        return [...owners.values()].some(
-          (owner) =>
-            owner.terminal === null && owner.agent != null && threadIds.has(owner.agent.threadId),
-        );
+            : (yield* scanUnixListeners(resolveOwners))?.owners;
+        if (owners == null) return;
+        const listening = new Set<ThreadId>();
+        for (const owner of owners.values()) {
+          if (
+            owner.terminal === null &&
+            owner.agent != null &&
+            threadIds.has(owner.agent.threadId)
+          ) {
+            listening.add(owner.agent.threadId);
+          }
+        }
+        return listening;
       }).pipe(
         Effect.ensuring(
           Effect.gen(function* () {
@@ -1634,7 +1636,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     trackAgent,
     watchAgentCommandStops,
     stopServer,
-    hasAgentServerForThreads,
+    listeningAgentThreads,
   });
 }).pipe(Effect.withSpan("PortDiscovery.make"));
 
@@ -1642,12 +1644,13 @@ export const layer = Layer.effect(PortDiscovery, make);
 
 /** A scanner that tracks nothing, for tests that build provider runners without a host. */
 export const layerTestWith = (
-  overrides?: Partial<Pick<PortDiscovery["Service"], "hasAgentServerForThreads">>,
+  overrides?: Partial<Pick<PortDiscovery["Service"], "listeningAgentThreads">>,
 ) =>
   Layer.mock(PortDiscovery)({
     trackAgent: () => () => undefined,
     watchAgentCommandStops: () => Effect.void,
-    hasAgentServerForThreads: overrides?.hasAgentServerForThreads ?? (() => Effect.succeed(false)),
+    listeningAgentThreads:
+      overrides?.listeningAgentThreads ?? (() => Effect.succeed(new Set<ThreadId>())),
   });
 
 export const layerTest = layerTestWith();

@@ -1,9 +1,32 @@
+import { parseInstaller } from "../../cdn/installer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createLatestReleaseLoader, fetchLatestRelease } from "./releases";
+import { createLatestReleaseLoader, fetchLatestRelease, installerUrl } from "./releases";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it("routes a nightly AppImage by digest and keeps GitHub links for unsupported builds", () => {
+  const tag = "v26.12.5-nightly.20261221.431";
+  const name = "supaterm-nightly-x86_64.AppImage";
+  const sha256 = "a".repeat(64);
+  const github = `https://github.com/supabitapp/supaterm/releases/download/${tag}/${name}`;
+  const release = {
+    tag_name: tag,
+    html_url: "https://github.com/supabitapp/supaterm/releases",
+    published_at: "2026-12-21T00:00:00Z",
+    assets: [{ name, digest: `sha256:${sha256}`, browser_download_url: github }],
+  };
+  const url = new URL(installerUrl(release, "x86_64.AppImage")!);
+  expect(url.origin).toBe("https://cdn.supaterm.com");
+  expect(parseInstaller(url.pathname, url.searchParams.get("sha256"))).toMatchObject({
+    releaseKey: `nightly/${tag}`,
+    name,
+    sha256,
+    origin: github,
+  });
+  expect(installerUrl({ ...release, tag_name: "desktop-preview" }, "x86_64.AppImage")).toBe(github);
 });
 
 describe("fetchLatestRelease", () => {

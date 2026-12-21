@@ -1,0 +1,9 @@
+{
+  "name": "@supaterm/cdn",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "cf": "1.2.0",
+    "wrangler": "4.176.0"
+  }
+}

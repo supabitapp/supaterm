@@ -41,6 +41,7 @@ export interface UpdatesHarnessOptions {
   readonly env?: Record<string, string | undefined>;
   readonly platform?: NodeJS.Platform;
   readonly packageType?: string | undefined;
+  readonly appUpdateYml?: string;
   readonly extractedAppImage?: boolean;
   readonly installRecord?: string | undefined;
   readonly policy?: DesktopUpdatePolicy.UpdatePolicy;
@@ -220,6 +221,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         : [stubBackendInstance]),
   );
 
+  const resourcesPath = "/missing/resources";
   const layerEnvironment = DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
     homeDirectory: `/tmp/supaterm-desktop-updates-home-${process.pid}`,
@@ -228,7 +230,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     appVersion: options.appVersion ?? "1.2.3",
     appPath: "/repo",
     isPackaged: true,
-    resourcesPath: "/missing/resources",
+    resourcesPath,
     runningUnderArm64Translation: false,
   }).pipe(
     Layer.provide(
@@ -287,6 +289,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   // Tracks the install records and update markers installs leave, so installs stay free
   // of real disk I/O that would outrun the tests' settle loops.
   const updateMarkerContents = new Map<string, string>();
+  if (options.appUpdateYml !== undefined) {
+    updateMarkerContents.set(`${resourcesPath}/app-update.yml`, options.appUpdateYml);
+  }
   const installRecords = new Map<string, string>();
   const deletedFiles = new Set<string>();
   let previousInstallRecord = options.installRecord;
@@ -314,7 +319,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         ? (installRecords.get(path) ?? previousInstallRecord)
         : undefined;
       if (installRecord !== undefined) return Effect.succeed(installRecord);
-      return path === "/missing/resources/package-type" && options.packageType !== undefined
+      return path === `${resourcesPath}/package-type` && options.packageType !== undefined
         ? Effect.succeed(options.packageType)
         : Effect.fail(
             PlatformError.systemError({

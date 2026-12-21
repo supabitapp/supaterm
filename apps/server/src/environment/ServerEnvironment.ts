@@ -292,6 +292,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       runScopedThreadWait: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,
+      peerLinkCreateOnly: true,
       shellThreadFamilies: true,
       shellOlderDone: true,
       htmlPreviewTheme: true,

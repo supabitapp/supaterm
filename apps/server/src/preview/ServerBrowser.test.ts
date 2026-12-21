@@ -511,6 +511,7 @@ const viewerInput = (tabId: string, canOperate: boolean) => ({
   tabId,
   canOperate,
   motionLevel: () => 0,
+  relayed: () => false,
   maxWidth: 1280,
   maxHeight: 800,
   quality: 70,
@@ -1103,6 +1104,58 @@ it.effect("enforces provider ownership and explicit targets when a session has m
       expect((yield* manager.list({ threadId: scope.thread.threadId })).sessions).toContainEqual(
         expect.objectContaining({ tabId: unclaimed.tabId }),
       );
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("paces passive relayed viewers and restores full speed on input or a direct path", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { browser, tabId } = yield* ready;
+      let relayed = true;
+      const viewer = yield* browser.attachViewer({
+        ...viewerInput(tabId, true),
+        relayed: () => relayed,
+      });
+      yield* viewer.input({ type: "takeControl" });
+      const session = contexts[0]!.sessions.at(-1)!;
+      yield* Stream.fromQueue(viewer.output).pipe(
+        Stream.filter((item) => item._tag === "frame"),
+        Stream.runHead,
+      );
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      const advance = (ms: number) => Effect.promise(() => vi.advanceTimersByTimeAsync(ms));
+      let id = 0;
+      const burst = Effect.gen(function* () {
+        session.send.mockClear();
+        for (let n = 0; n < 3; n++) {
+          session.emit("Page.screencastFrame", {
+            data: Buffer.from(String(++id)).toString("base64"),
+            sessionId: id,
+            metadata: {},
+          });
+        }
+        for (const output of yield* Queue.clear(viewer.output)) {
+          if (output._tag === "frame") yield* Effect.forkScoped(output.ack);
+        }
+        yield* advance(90);
+        const count = session.send.mock.calls.filter(
+          ([method]) => method === "Page.screencastFrameAck",
+        ).length;
+        yield* advance(200);
+        return count;
+      });
+      expect(yield* burst).toBe(2);
+      yield* viewer.input({ type: "wheel", x: 0, y: 0, deltaY: 50 });
+      expect(yield* burst).toBe(3);
+      yield* advance(1_000);
+      expect(yield* burst).toBe(2);
+      yield* viewer.input({ type: "reload" });
+      expect(yield* burst).toBe(3);
+      yield* advance(1_000);
+      relayed = false;
+      expect(yield* burst).toBe(3);
     }),
   ).pipe(Effect.provide(layer)),
 );

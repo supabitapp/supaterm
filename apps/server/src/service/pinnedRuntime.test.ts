@@ -17,6 +17,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
+import packageJson from "../../package.json" with { type: "json" };
 import * as ProcessRunner from "../processRunner.ts";
 import {
   findPosixLauncher,
@@ -204,6 +205,44 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         }).pipe(Effect.flip);
       assert.isTrue(isUnpublishedRelease(yield* failsWith(404)));
       assert.isFalse(isUnpublishedRelease(yield* failsWith(403)));
+    }),
+  );
+
+  it.effect("checks GitHub sums, tries the CDN with client details and falls back to GitHub", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped();
+      const checksums = yield* validChecksums;
+      const requests: string[] = [];
+      yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version,
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        httpClient: HttpClient.make((request) => {
+          requests.push(request.url);
+          if (new URL(request.url).host === "cdn.supaterm.com") {
+            assert.equal(request.headers["x-supaterm-version"], packageJson.version);
+            assert.equal(request.headers["x-supaterm-platform"], "linux-x64");
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(request, new Response(null, { status: 403 })),
+            );
+          }
+          const body = request.url.endsWith("/SHA256SUMS") ? checksums : archiveBytes;
+          return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body)));
+        }),
+        runner: extractingRunner(fs, path),
+        validate: () => Effect.void,
+      });
+      const origin = "https://github.com/supabitapp/supaterm/releases/download/v1.2.3";
+      assert.deepEqual(requests, [
+        `${origin}/SHA256SUMS`,
+        `https://cdn.supaterm.com/v1.2.3/${archiveName}?sha256=${yield* archiveHex(archiveBytes)}`,
+        `${origin}/${archiveName}`,
+      ]);
     }),
   );
 

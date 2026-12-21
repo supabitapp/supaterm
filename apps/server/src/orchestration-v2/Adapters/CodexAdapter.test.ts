@@ -1,3 +1,8 @@
+// oxlint-disable effecttsgo/node-builtin-import -- real child processes exercise the macOS worker lifecycle.
+import * as NodeChildProcess from "node:child_process";
+import * as HostProcess from "@supaterm/shared/HostProcess";
+import type { CodexWorkers } from "@supaterm/shared/AgentScope";
+import * as MacAgentWorkers from "../../process/macAgentWorkers.ts";
 import * as Stream from "effect/Stream";
 import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
@@ -686,6 +691,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
   options: {
     readonly scenario?: string;
     readonly client?: FakeCodexClientOptions;
+    readonly workers?: CodexWorkers;
     readonly windowsShellThreads?: Effect.Effect<ReadonlyArray<string>>;
     readonly compatibility?: CodexAdapter.CodexAdapterOptions["compatibility"];
     readonly onUsageLimits?: CodexAdapter.CodexAdapterOptions["onUsageLimits"];
@@ -716,11 +722,11 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     environment: {},
     clientFactory: {
       open: () =>
-        Effect.succeed(
-          options.windowsShellThreads === undefined
-            ? fake.client
-            : { ...fake.client, windowsShellThreads: options.windowsShellThreads },
-        ),
+        Effect.succeed({
+          ...fake.client,
+          ...(options.workers && { workers: options.workers }),
+          ...(options.windowsShellThreads && { windowsShellThreads: options.windowsShellThreads }),
+        }),
     },
     ...(options.compatibility === undefined ? {} : { compatibility: options.compatibility }),
     ...(options.onUsageLimits === undefined ? {} : { onUsageLimits: options.onUsageLimits }),
@@ -7877,6 +7883,169 @@ describe("CodexAdapter file-change approval paths", () => {
           seen.map((pending) => pending.ownerOnly === true),
           [true, false, false, false, true],
         );
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+});
+
+describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker cleanup", () => {
+  const decodeWorkers = Schema.decodeUnknownEffect(Schema.Tuple([Schema.Int, Schema.Int]));
+  const openRunner = (script: string) =>
+    Effect.gen(function* () {
+      const cli = NodeChildProcess.spawn(process.execPath, ["-e", script], {
+        stdio: ["ignore", "ignore", "inherit", "ipc"],
+      });
+      const ended = new Promise<void>((resolve) => cli.once("exit", () => resolve()));
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(async () => {
+          if (cli.connected) cli.disconnect();
+          await ended;
+        }),
+      );
+      const nextMessage = () =>
+        Promise.race([new Promise<unknown>((resolve) => cli.once("message", resolve)), ended]);
+      const pids = yield* decodeWorkers(yield* Effect.promise(nextMessage));
+      const watch = yield* MacAgentWorkers.make;
+      assert(cli.pid !== undefined);
+      const workers = watch.codex(cli.pid, "fixture");
+      assert(workers);
+      return { cli, workers, pids, nextMessage };
+    });
+  it.live("stops command-line tools inside Xcode and the workers they launched", () =>
+    Effect.gen(function* () {
+      const {
+        workers,
+        pids: [make, worker],
+      } = yield* openRunner(`
+        const {spawn}=require("node:child_process");
+        const job = spawn("/usr/bin/make",["-f","-"],{
+          stdio:["pipe","pipe","ignore"],env:{PATH:"/usr/bin:/bin",CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"build"}
+        });
+        job.stdin.end("dev:\\n\\t@'"+process.execPath+"' -e 'console.log(process.pid); setTimeout(()=>{},15000)'\\n");
+        job.stdout.once("data",chunk=>process.send([job.pid,Number(chunk)]));
+        process.on("disconnect",()=>job.kill());
+      `);
+      assert.isTrue(process.kill(worker, 0));
+      yield* workers.capture("test", new Set(["build"]));
+      assert.throws(() => process.kill(worker, 0), /ESRCH/);
+      assert.throws(() => process.kill(make, 0), /ESRCH/);
+    }).pipe(Effect.scoped),
+  );
+  it.live("stops a bundled Python command and its untagged workers", () =>
+    Effect.gen(function* () {
+      const {
+        workers,
+        pids: [interpreter, runner],
+      } = yield* openRunner(`
+        const {spawn}=require("node:child_process");
+        const script = "import subprocess,sys; subprocess.run([sys.argv[1], '-e', sys.argv[2]]); input()";
+        const wrapper = "const job = require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], {env:{}}); console.log(JSON.stringify([process.ppid,job.pid])); process.stdin.on('end',()=>job.stdin.end()).resume()";
+        const python = spawn("/bin/sh", ["-c", '"/usr/bin/python3" "$@"; exit $?', "sh", "-c", script, process.execPath, wrapper], {
+          detached: true, stdio:["pipe","pipe","ignore"], env:{CODEX_THREAD_ID:"test",CODEX_TOOL_CALL_ID:"integration"}
+        });
+        python.stdout.once("data", chunk => process.send(JSON.parse(chunk)));
+        process.on("disconnect",()=>python.stdin.end("done\\n"));
+      `);
+      assert.isTrue(process.kill(runner, 0));
+      yield* workers.capture("test", new Set(["integration"]));
+      assert.throws(() => process.kill(runner, 0), /ESRCH/);
+      assert.throws(() => process.kill(interpreter, 0), /ESRCH/);
+    }).pipe(Effect.scoped),
+  );
+  it.live.each(["stop", "unload", "already unloaded", "archive"] as const)(
+    "reaps a separate-group worker on %s and preserves a sibling with the same tool id",
+    (action) =>
+      Effect.gen(function* () {
+        const {
+          cli,
+          workers,
+          pids: [target, sibling],
+          nextMessage,
+        } = yield* openRunner(`
+              const {spawn} = require("node:child_process");
+              const workers = [];
+              function start(thread) {
+                const worker = spawn(process.execPath, ["-e", "require('node:fs').watch('.')"], {
+                  detached: true, stdio: "ignore", env: { CODEX_THREAD_ID: thread, CODEX_TOOL_CALL_ID: "same-id" }
+                });
+                workers.push(worker);
+                return worker.pid;
+              }
+              process.on("disconnect", () => workers.forEach(worker => worker.kill("SIGKILL")));
+              process.on("message", thread => process.send(start(thread)));
+              process.send([start("fake-codex-thread-1"), start("sibling")]);
+            `);
+        let replacement: number | undefined;
+        const launchDuringRequest = Effect.promise(async () => {
+          const started = nextMessage();
+          cli.send("fake-codex-thread-1");
+          const pid = await started;
+          assert(typeof pid === "number");
+          replacement = pid;
+        });
+        const { thread, harness } = yield* openCodexHarness({
+          workers,
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                yield* controller.emitCommand({
+                  threadId,
+                  turnId,
+                  id: "same-id",
+                  command: "node worker",
+                  processId: "4242",
+                  status: "inProgress",
+                });
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+            onRequest: (method, _params, controller, fallback) => {
+              if (method === "thread/backgroundTerminals/list")
+                return Effect.succeed({ data: [{ processId: "4242" }], nextCursor: null });
+              if (method === "thread/backgroundTerminals/terminate")
+                return launchDuringRequest.pipe(Effect.as({ terminated: true }));
+              if (action === "unload" && method === "thread/unsubscribe") {
+                return launchDuringRequest.pipe(
+                  Effect.andThen(
+                    controller.schedule(
+                      controller.emitNotification("thread/closed", {
+                        threadId: "fake-codex-thread-1",
+                      }),
+                    ),
+                  ),
+                  Effect.as({ status: "unsubscribed" }),
+                );
+              }
+              if (method === "thread/archive") return Effect.succeed({});
+              return fallback();
+            },
+          },
+        });
+        const { terminal } = yield* thread.turn("Run a background job");
+        assert.isTrue(process.kill(target, 0));
+        const providerThread = thread.currentProviderThread();
+        if (action === "stop")
+          yield* harness.session.interruptTurn({
+            providerThread,
+            providerTurnId: terminal.providerTurnId,
+            requestRuntimeRestart: true,
+          });
+        else
+          yield* harness.session.unloadThread!({
+            providerThread,
+            archive: action === "archive",
+            awaitClosed: true,
+          });
+        assert.throws(() => process.kill(target, 0), /ESRCH/);
+        assert.isTrue(process.kill(sibling, 0));
+        if (action === "unload") {
+          assert.isDefined(replacement);
+          assert.throws(() => process.kill(replacement!, 0), /ESRCH/);
+        }
+        if (action === "stop") {
+          assert.isDefined(replacement);
+          assert.isTrue(process.kill(replacement!, 0));
+        }
+        assert.isTrue(process.kill(cli.pid!, 0));
+        yield* workers.close;
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 });

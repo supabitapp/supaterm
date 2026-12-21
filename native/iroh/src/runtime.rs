@@ -332,6 +332,7 @@ impl Runtime {
         let target = Arc::new(IngressTarget {
             address,
             secret: ingress.secret,
+            emit: self.emit.clone(),
         });
         let offer: OfferSlot = Arc::default();
         let tasks = vec![

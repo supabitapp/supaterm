@@ -93,7 +93,7 @@ test(
       await pairing.getByRole("button", "Address and code", { exact: true }).tap();
       await pairing.getByRole("textbox", "Host", { exact: true }).fill(host);
       await pairing.getByPlaceholder("PAIRCODE").fill(token);
-      await pairing.getByRole("button", "Connect an environment").tap();
+      await pairing.getByRole("button", "Connect", { exact: true }).tap();
       await screen.getByRole("button", "List", { exact: true }).tap();
       await screen.getByRole("button", "More actions for Scenario").waitFor();
 

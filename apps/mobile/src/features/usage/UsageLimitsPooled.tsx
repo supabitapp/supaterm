@@ -9,6 +9,7 @@ import {
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  hasLimitBalances,
   remainingPercent,
   usageLimitDisplayPercent,
   type LimitPool,
@@ -429,6 +430,7 @@ export function UsageLimitsSection({
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
   const gt = useGT();
+  const quotaLabel = showUsed ? gt`Quota used` : gt`Quota left`;
   return (
     <View className="gap-3">
       {pools.length === 0 &&
@@ -442,6 +444,64 @@ export function UsageLimitsSection({
             : gt`No provider on the selected environments reports subscription limits.`}
         </Text>
       ) : null}
+      {hasLimitBalances(pools, quotaSources) && (
+        <View className="-mb-1 flex-row flex-wrap items-center justify-between gap-x-4 px-1">
+          {pools.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={reveal ? gt`Hide emails` : gt`Show emails`}
+              accessibilityState={{ selected: reveal }}
+              onPress={() => setReveal(!reveal)}
+              className="min-h-[46px] flex-row items-center gap-1.5 active:opacity-60"
+            >
+              <SymbolView
+                accessibilityLabel=""
+                name={reveal ? "eye.slash" : "eye"}
+                size={14}
+                tintColorClassName="accent-foreground-muted"
+              />
+              <Text className="text-xs text-foreground-muted">
+                {reveal ? gt`Hide emails` : gt`Show emails`}
+              </Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={quotaLabel}
+            accessibilityState={{ selected: showUsed }}
+            disabled={usagePreference === null}
+            onPress={() => void savePreferences({ usageLimitsShowUsed: !showUsed })}
+            className="min-h-[48px] flex-row items-center gap-1 active:opacity-60"
+          >
+            <Text className="text-xs text-foreground-muted">{quotaLabel}</Text>
+            <SymbolView
+              accessibilityLabel=""
+              name="arrow.left.arrow.right"
+              size={12}
+              tintColorClassName="accent-foreground-muted"
+            />
+          </Pressable>
+          {pools.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={clock ? gt`Reset time` : gt`Countdown`}
+              accessibilityState={{ selected: clock }}
+              onPress={() => setClock(!clock)}
+              className="min-h-[46px] flex-row items-center gap-1 active:opacity-60"
+            >
+              <SymbolView
+                accessibilityLabel=""
+                name="clock"
+                size={13}
+                tintColorClassName="accent-foreground-muted"
+              />
+              <Text className="text-xs text-foreground-muted">
+                {clock ? gt`Reset time` : gt`Countdown`}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {quotaSources.map((source) => (
         <View key={source.key} className="gap-3 rounded-2xl bg-grouped-card p-4">
           <Text className="text-base font-supaterm-medium text-foreground">{source.label}</Text>
@@ -467,62 +527,6 @@ export function UsageLimitsSection({
           ))}
         </View>
       ))}
-      {pools.length > 0 && (
-        <View className="-mb-1 flex-row flex-wrap items-center justify-between gap-x-4 px-1">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={reveal ? gt`Hide emails` : gt`Show emails`}
-            accessibilityState={{ selected: reveal }}
-            onPress={() => setReveal(!reveal)}
-            className="min-h-[46px] flex-row items-center gap-1.5 active:opacity-60"
-          >
-            <SymbolView
-              accessibilityLabel=""
-              name={reveal ? "eye.slash" : "eye"}
-              size={14}
-              tintColorClassName="accent-foreground-muted"
-            />
-            <Text className="text-xs text-foreground-muted">
-              {reveal ? gt`Hide emails` : gt`Show emails`}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={showUsed ? gt`Quota used` : gt`Quota left`}
-            accessibilityState={{ selected: showUsed }}
-            disabled={usagePreference === null}
-            onPress={() => void savePreferences({ usageLimitsShowUsed: !showUsed })}
-            className="min-h-[46px] flex-row items-center gap-1 active:opacity-60"
-          >
-            <Text className="text-xs text-foreground-muted">
-              {showUsed ? gt`Quota used` : gt`Quota left`}
-            </Text>
-            <SymbolView
-              accessibilityLabel=""
-              name="arrow.left.arrow.right"
-              size={12}
-              tintColorClassName="accent-foreground-muted"
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={clock ? gt`Reset time` : gt`Countdown`}
-            accessibilityState={{ selected: clock }}
-            onPress={() => setClock(!clock)}
-            className="min-h-[46px] flex-row items-center gap-1 active:opacity-60"
-          >
-            <SymbolView
-              accessibilityLabel=""
-              name="clock"
-              size={13}
-              tintColorClassName="accent-foreground-muted"
-            />
-            <Text className="text-xs text-foreground-muted">
-              {clock ? gt`Reset time` : gt`Countdown`}
-            </Text>
-          </Pressable>
-        </View>
-      )}
       {pools.map((pool) => (
         <ProviderLedger
           key={pool.driver}

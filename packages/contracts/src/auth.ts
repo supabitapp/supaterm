@@ -119,6 +119,10 @@ export const AuthStandardClientScopes = [
   AuthAccessWriteScope,
 ] as const;
 
+export function sessionHasFullAccess(session: SessionGrantInput): boolean {
+  return AuthStandardClientScopes.every((scope) => sessionGrantsScope(session, scope));
+}
+
 export const AuthTokenExchangeGrantType =
   "urn:ietf:params:oauth:grant-type:token-exchange" as const;
 export const AuthAccessTokenType = "urn:ietf:params:oauth:token-type:access_token" as const;

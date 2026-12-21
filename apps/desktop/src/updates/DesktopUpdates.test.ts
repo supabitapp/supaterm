@@ -36,6 +36,46 @@ const nextPublishedState = (emit: () => void) =>
   });
 
 describe("DesktopUpdates", () => {
+  it.effect(
+    "checks the official CDN with client details and retries a failed feed on GitHub",
+    () => {
+      const harness = makeHarness({
+        env: { SUPATERM_DESKTOP_MOCK_UPDATES: "false" },
+        appUpdateYml: "provider: github\nowner: supabitapp\nrepo: supaterm",
+        checkForUpdates: Effect.suspend(() =>
+          harness.checkCount() === 1
+            ? Effect.fail(
+                new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+                  channel: "latest",
+                  cause: new Error("CDN offline"),
+                }),
+              )
+            : Effect.void,
+        ),
+      });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          yield* updates.check("menu");
+          assert.deepEqual(harness.feedUrls(), [
+            {
+              provider: "generic",
+              url: "https://cdn.supaterm.com/updates/",
+              useMultipleRangeRequest: false,
+              requestHeaders: {
+                "X-Supaterm-Version": "1.2.3",
+                "X-Supaterm-Platform": "darwin-x64",
+              },
+            },
+            { provider: "github", owner: "supabitapp", repo: "supaterm" },
+          ]);
+          assert.equal(harness.checkCount(), 2);
+        }),
+      ).pipe(Effect.provide(harness.layer));
+    },
+  );
+
   it.effect("updates Linux .deb installs and leaves other non-AppImage installs off", () =>
     Effect.gen(function* () {
       const linuxState = (packageType: string | undefined) =>
@@ -1053,6 +1093,7 @@ describe("DesktopUpdates under a managed policy", () => {
 
   it.effect("updates from the administrator's feed", () => {
     const harness = makeHarness({
+      appUpdateYml: "provider: github\nowner: supabitapp\nrepo: supaterm",
       // Any user can set the mock flag; it must not redirect a managed feed.
       env: { SUPATERM_DESKTOP_MOCK_UPDATES: "true" },
       policy: managed({ feedUrl: "https://updates.example.com/supaterm" }),
@@ -1063,6 +1104,7 @@ describe("DesktopUpdates under a managed policy", () => {
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
         assert.equal((yield* updates.getState).status, "idle");
+        yield* updates.check("menu");
         assert.deepEqual(harness.feedUrls(), [
           { provider: "generic", url: "https://updates.example.com/supaterm" },
         ]);

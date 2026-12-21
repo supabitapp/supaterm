@@ -1,5 +1,6 @@
 import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@supaterm/contracts";
 
+import { compareSemverVersions } from "@supaterm/shared/semver";
 import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 
 interface ElectronReleaseNoteInfo {
@@ -177,11 +178,23 @@ const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\
  * Untagged notes come from the feed entry named by releaseName, which is the newest entry when the
  * offered release is not on the feed's first page. Keep them only when that entry is the offered one.
  */
-export function releaseNotesOfOfferedVersion(info: {
-  readonly version: string;
-  readonly releaseNotes?: unknown;
-  readonly releaseName?: string | null | undefined;
-}): unknown {
+export function releaseNotesOfOfferedVersion(
+  info: {
+    readonly version: string;
+    readonly releaseNotes?: unknown;
+    readonly releaseName?: string | null | undefined;
+  },
+  currentVersion: string,
+): unknown {
+  if (Array.isArray(info.releaseNotes)) {
+    return info.releaseNotes
+      .filter(isElectronReleaseNoteInfo)
+      .filter(
+        ({ version }) =>
+          compareSemverVersions(version, currentVersion) > 0 &&
+          compareSemverVersions(version, info.version) <= 0,
+      );
+  }
   if (typeof info.releaseNotes !== "string" || !info.releaseName) return info.releaseNotes;
   const namesVersion = new RegExp(`(?:^|[^\\w.-])v?${escapeRegExp(info.version)}(?![\\w.-])`);
   return namesVersion.test(info.releaseName) ? info.releaseNotes : undefined;

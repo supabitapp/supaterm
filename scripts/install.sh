@@ -10,7 +10,7 @@
 #   SUPATERM_VERSION           exact version to install (overrides SUPATERM_CHANNEL)
 #   SUPATERM_HOME              Supaterm home directory (default: ~/.supaterm)
 #   SUPATERM_INSTALL_BIN_DIR   where the `supaterm` command goes (default: ~/.local/bin)
-#   SUPATERM_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
+#   SUPATERM_RELEASE_BASE_URL  override the default GitHub and CDN sources
 #
 # The archive is unpacked into $SUPATERM_HOME/runtime/versions/<version>, the
 # same layout `supaterm service install` uses, so the service reuses this download
@@ -242,7 +242,10 @@ else
   fi
   expected="$(grep " \*\{0,1\}${archive}\$" "${staging}/SHA256SUMS" | cut -d' ' -f1)"
   [ -n "$expected" ] || fail "supaterm ${version} has no release archive for ${platform}-${arch}"
-  download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
+  if [ -n "${SUPATERM_RELEASE_BASE_URL:-}" ] || [ "${version#*-preview.}" != "$version" ] ||
+     ! download "https://cdn.supaterm.com/v${version}/${archive}?sha256=${expected}" "${staging}/${archive}"; then
+    download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
+  fi
 
   step "Verifying the download..."
   actual="$(checksum "${staging}/${archive}")"

@@ -106,6 +106,7 @@ import {
   use,
 } from "react";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
+import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { Skeleton } from "../ui/skeleton";
 import { type LegendListRef, LegendList } from "@legendapp/list/react";
 import type { PendingApproval, TimelineEntry } from "../../session-logic";
@@ -118,8 +119,6 @@ import {
   MessageSquareIcon,
   MessagesSquareIcon,
   ShrinkIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
 } from "@supaterm/icons";
 
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -678,15 +677,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
       return next;
     });
   };
-  const onToggleWorkGroup = (groupId: string, anchorKey: string) => {
+  const onToggleWorkGroup = (
+    groupId: string,
+    anchorKey: string,
+    resizingKey = workGroupDetailsRowId(groupId),
+  ) => {
     const transition = nextWorkGroupTransition(workGroupDisclosures.get(groupId));
-    // The group resizes in the row under its header, so that row decides the settle.
-    preserveDisclosurePosition(
-      anchorKey,
-      transition === "closing",
-      workGroupDetailsRowId(groupId),
-      true,
-    );
+    preserveDisclosurePosition(anchorKey, transition === "closing", resizingKey, true);
     beginWorkGroupTransition(groupId, transition);
   };
   const onToggleAttemptFold = (attemptId: RunAttemptId) => {
@@ -2303,7 +2300,6 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
     ctx.onToggleAttemptFold(row.attemptId),
   );
   const reasonId = useId();
-  const Chevron = row.expanded ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="border-b border-border/60 pb-1 pe-0.5">
       <button
@@ -2319,7 +2315,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
         <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
           {row.label}
           {error ? ` · ${error}` : ""}
-          <Chevron className="size-3.5 shrink-0" />
+          <DisclosureChevron size="sm" open={row.expanded} />
         </span>
         {error ? null : (
           <span id={reasonId} className="min-w-0 wrap-anywhere text-xs text-muted-foreground">

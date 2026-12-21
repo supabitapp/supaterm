@@ -48,11 +48,8 @@ import {
   updateRemotePairingCode,
   resolveRemotePairingForm,
 } from "./remotePairingForm";
-import {
-  connectPairing as connectPairingAtom,
-  connectSshEnvironment as connectSshEnvironmentAtom,
-} from "~/connection/onboarding";
-import { usePeerLinkHosts } from "~/state/peerLinks";
+import { connectSshEnvironment as connectSshEnvironmentAtom } from "~/connection/onboarding";
+import { useConnectEnvironment } from "~/hooks/useConnectEnvironment";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
 import { type EnvironmentPresentation } from "~/state/environments";
@@ -95,9 +92,8 @@ export function AddEnvironmentDialog({
   const m = useMessages();
   const gt = useGT();
   const desktopBridge = window.desktopBridge;
-  const linkHosts = usePeerLinkHosts();
+  const { connectPairing, notifyConnected } = useConnectEnvironment();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
   });
@@ -173,6 +169,20 @@ export function AddEnvironmentDialog({
     }
     onOpenChange(nextOpen);
   };
+  const finishConnection = (session: number) => {
+    setIsAddingSavedBackend(false);
+    if (session !== savedBackendSessionRef.current) return;
+    handleOpenChange(false);
+    if (routeTarget) {
+      toastManager.add({
+        type: "success",
+        title: gt`Route added`,
+      });
+    } else {
+      notifyConnected();
+    }
+  };
+
   const connectSavedBackendSshTarget = async (target: DesktopSshEnvironmentTarget) => {
     const session = savedBackendSessionRef.current;
     setIsAddingSavedBackend(true);
@@ -191,19 +201,7 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    if (session !== savedBackendSessionRef.current) {
-      setIsAddingSavedBackend(false);
-      return;
-    }
-    handleOpenChange(false);
-    toastManager.add({
-      type: "success",
-      title: routeTarget ? gt`Route added` : gt`Environment connected`,
-      description: routeTarget
-        ? gt`${{ environment: routeTarget.label }} can now be reached over SSH ${{ host: target.alias }}.`
-        : gt`${{ host: target.alias }} is ready over an SSH-managed tunnel.`,
-    });
-    setIsAddingSavedBackend(false);
+    finishConnection(session);
   };
 
   const handleAddSavedBackend = async () => {
@@ -232,7 +230,7 @@ export function AddEnvironmentDialog({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not add backend`,
+          title: gt`Couldn’t connect to the environment`,
           description: message,
         }),
       );
@@ -263,7 +261,7 @@ export function AddEnvironmentDialog({
         reportFailure(
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`,
+            : gt`Check the address or invitation and try again.`,
         );
         return;
       }
@@ -280,35 +278,14 @@ export function AddEnvironmentDialog({
         reportFailure(
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to add backend.`,
+            : gt`Check the address or invitation and try again.`,
         );
       }
       setIsAddingSavedBackend(false);
       return;
     }
 
-    if (session !== savedBackendSessionRef.current) {
-      setIsAddingSavedBackend(false);
-      return;
-    }
-    handleOpenChange(false);
-    toastManager.add(
-      routeTarget
-        ? {
-            type: "success",
-            title: gt`Route added`,
-            description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
-          }
-        : {
-            type: "success",
-            title: gt`Backend added`,
-            description:
-              linkHosts.length > 0
-                ? gt`The environment is saved and will reconnect on app startup. To let agents on your other machines work there, pick a level in its Permissions.`
-                : gt`The environment is saved and will reconnect on app startup.`,
-          },
-    );
-    setIsAddingSavedBackend(false);
+    finishConnection(session);
   };
 
   const handleSavedBackendSshFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -586,13 +563,13 @@ export function AddEnvironmentDialog({
           </DialogTitle>
           <DialogDescription>
             {routeTarget
-              ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
+              ? gt`Pair again using another address for this environment, such as its Tailscale name.`
               : prefill && mode === "manual"
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
+                ? gt`On ${{ environment: prefill.label }}, get a code in Settings → Sharing & access or run \`supaterm auth pairing create\`.`
                 : mode === "ssh"
-                  ? gt`Use local SSH config, agent, and tunnels for the backend.`
+                  ? gt`Enter a host or choose one from your SSH config.`
                   : mode === "manual"
-                    ? gt`Enter a backend host and pairing code.`
+                    ? gt`Enter the host and pairing code from the other computer.`
                     : desktopBridge
                       ? gt`On the other computer, open Settings → Sharing & access → Pair a device.`
                       : gt`Paste an invitation from Supaterm or enter an address and code.`}
@@ -661,11 +638,7 @@ export function AddEnvironmentDialog({
             </Button>
           ) : null}
           <Button disabled={submitDisabled} onClick={() => void handleAddSavedBackend()}>
-            {isAddingSavedBackend
-              ? gt`Connecting…`
-              : routeTarget
-                ? gt`Add route`
-                : gt`Connect an environment`}
+            {isAddingSavedBackend ? gt`Connecting…` : routeTarget ? gt`Add route` : gt`Connect`}
           </Button>
         </DialogFooter>
       </DialogPopup>

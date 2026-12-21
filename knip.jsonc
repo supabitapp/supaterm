@@ -112,6 +112,7 @@
       },
     },
     "apps/marketing": {
+      "entry": ["cdn/cloudflare.config.ts", "cdn/index.ts"],
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
       "ignoreDependencies": ["@astrojs/check"],
     },

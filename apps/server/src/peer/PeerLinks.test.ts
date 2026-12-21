@@ -310,6 +310,19 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       yield* a.links.link({ url: b.url, pairingCode: again.credential, access: "read-only" });
       expect(yield* linkedSessions(b)).toHaveLength(1);
 
+      const full = yield* b.auth.issuePairingCredential({
+        access: "full-access",
+        purpose: "peer-link",
+      });
+      const kept = yield* a.links.link({
+        url: b.url,
+        pairingCode: full.credential,
+        access: "full-access",
+        createOnly: true,
+      });
+      expect(kept.access).toBe("read-only");
+      expect(yield* linkedSessions(b)).toHaveLength(1);
+
       // Unlinking ends the session on B too, instead of leaving a live credential behind.
       expect(yield* a.links.unlink(box.environmentId)).toEqual({ removed: true, endedThere: true });
       expect(yield* linkedSessions(b)).toEqual([]);

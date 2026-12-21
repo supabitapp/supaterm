@@ -443,6 +443,18 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
+export function hasLimitBalances(
+  pools: readonly LimitPool[],
+  quotaSources: readonly UsageLimitSourceSnapshot[],
+) {
+  return (
+    pools.length > 0 ||
+    quotaSources.some((source) =>
+      source.quotaAccounts?.some((account) => account.windows.length > 0),
+    )
+  );
+}
+
 export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
   const accounts = new Map<string, LimitAccount>();
   const readings = new Map<string, Map<EnvironmentId, LimitReading>>();

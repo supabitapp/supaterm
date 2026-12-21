@@ -304,6 +304,7 @@ export interface ProviderSessionManagerV2Shape {
   readonly releaseUnlessBusy: (input: {
     readonly providerSessionId: ProviderSessionId;
     readonly ownProviderThreadIds: ReadonlyArray<ProviderThreadId>;
+    readonly stoppingThreadId?: ThreadId;
     readonly throughRunOrdinal: number;
     /** Keeps the session when it succeeds with true, checked atomically with the removal. */
     readonly keepIf?: Effect.Effect<boolean>;
@@ -552,12 +553,15 @@ export const layerWithOptions = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const agentScope = yield* AgentScope;
       const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
-      const hasListeningAgentServerFor = (threadIds: ReadonlySet<ThreadId>) =>
+      const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
-          ? Effect.succeed(false)
-          : portDiscovery.value
-              .hasAgentServerForThreads(threadIds)
-              .pipe(Effect.catchCause(() => Effect.succeed(false)));
+          ? Effect.succeed(new Set<ThreadId>())
+          : portDiscovery.value.listeningAgentThreads(threadIds).pipe(
+              Effect.catchCause(() => Effect.undefined),
+              Effect.map((listening) => listening ?? threadIds),
+            );
+      const hasListeningAgentServerFor = (ids: ReadonlySet<ThreadId>) =>
+        listeningAgentThreads(ids).pipe(Effect.map((listening) => listening.size > 0));
       const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
       const promptSuggestionsEnabled = Option.isNone(serverSettings)
         ? Effect.succeed(false)
@@ -4041,7 +4045,14 @@ export const layerWithOptions = (
               providerThreadIds: input.ownProviderThreadIds,
               throughRunOrdinal: input.throughRunOrdinal,
             },
-            ...(input.keepIf === undefined ? {} : { keepIf: input.keepIf }),
+            keepIf: Effect.gen(function* () {
+              if (input.keepIf !== undefined && (yield* input.keepIf)) return true;
+              const current = (yield* Ref.get(sessions)).get(key);
+              if (current?.supportsMultipleProviderThreads !== true) return false;
+              const others = new Set(current.attachedThreadIds);
+              if (input.stoppingThreadId !== undefined) others.delete(input.stoppingThreadId);
+              return (yield* listeningAgentThreads(others)).size > 0;
+            }),
           });
           // Scope, not presence: open can install a replacement under the same id meanwhile, and
           // a kept entry is rewritten with the same scope.
@@ -4055,21 +4066,23 @@ export const layerWithOptions = (
           function* (input) {
             const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
             if (entry === undefined || !entry.supportsMultipleProviderThreads) return [];
-            return yield* Effect.filter(
-              [...entry.attachedThreadIds].filter((threadId) => threadId !== input.threadId),
-              (threadId) =>
-                // Runs, not the shell's activeRunId: the shell omits silent runs such as idle
-                // compaction. Background work outlives its run and still needs the process.
-                Effect.zipWith(
-                  projectionStore.getThreadRecords(threadId, ["runs"]),
-                  projectionStore.getThreadShell(threadId),
-                  ({ runs }, shell) =>
-                    runs.some((run) => isOrchestrationV2RunInProgress(run.status)) ||
-                    (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
-                ).pipe(
-                  // An unreadable thread may still be working; never kill it unseen.
-                  Effect.orElseSucceed(() => true),
-                ),
+            const siblings = new Set(entry.attachedThreadIds);
+            siblings.delete(input.threadId);
+            const listening = yield* listeningAgentThreads(siblings);
+            return yield* Effect.filter(siblings, (threadId) =>
+              // Runs, not the shell's activeRunId: the shell omits silent runs such as idle
+              // compaction. Background work outlives its run and still needs the process.
+              Effect.zipWith(
+                projectionStore.getThreadRecords(threadId, ["runs"]),
+                projectionStore.getThreadShell(threadId),
+                ({ runs }, shell) =>
+                  listening.has(threadId) ||
+                  runs.some((run) => isOrchestrationV2RunInProgress(run.status)) ||
+                  (shell?.pendingBackgroundTasks?.length ?? 0) > 0,
+              ).pipe(
+                // An unreadable thread may still be working; never kill it unseen.
+                Effect.orElseSucceed(() => true),
+              ),
             );
           },
         ),

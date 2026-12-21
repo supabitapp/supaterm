@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { normalizeDesktopUpdateReleaseNotes } from "./releaseNotes.ts";
+import {
+  normalizeDesktopUpdateReleaseNotes,
+  releaseNotesOfOfferedVersion,
+} from "./releaseNotes.ts";
+
+it("shows only skipped nightlies through the offered update from a shared manifest", () => {
+  const version = (build: number) => `1.2.4-nightly.20261221.${build}`;
+  const releaseNotes = [5, 4, 3, 2, 1].map((build) => ({
+    version: version(build),
+    note: `- Change ${build}`,
+  }));
+  const notes = releaseNotesOfOfferedVersion({ version: version(4), releaseNotes }, version(2));
+  expect(notes).toEqual(releaseNotes.slice(1, 3));
+});
 
 describe("normalizeDesktopUpdateReleaseNotes", () => {
   it("preserves version and threshold comparisons mixed with HTML", () => {

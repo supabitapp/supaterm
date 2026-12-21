@@ -116,6 +116,8 @@ pub enum Event {
     HostRelay { state: RelayState, url: String },
     #[serde(rename = "host.addrs")]
     HostAddrs { direct: Vec<String> },
+    #[serde(rename = "host.path")]
+    HostPath { id: u64, via: Option<Via> },
     #[serde(rename = "host.duplicate")]
     HostDuplicate,
     #[serde(rename = "host.stopped")]
@@ -157,6 +159,7 @@ pub enum Event {
 pub struct IngressPreamble<'a> {
     pub secret: &'a str,
     pub endpoint_id: &'a str,
+    pub connection_id: u64,
     pub via: Via,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote_address: Option<String>,
