@@ -39,7 +39,7 @@ import {
   EllipsisIcon,
   TriangleAlertIcon,
 } from "@supaterm/icons";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useRef, useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
@@ -71,6 +71,7 @@ const DISMISSALS_KEY = "supaterm:host-pressure-dismissals";
 
 export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
   const m = useMessages();
+  const popupRef = useRef<HTMLDivElement>(null);
   const configs = useServerConfigs();
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -125,7 +126,14 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
             <TriangleAlertIcon className="size-4" />
           </span>
         </SharedTooltipTrigger>
-        <PopoverPopup side="top" align="end" padding="compact" width="md">
+        <PopoverPopup
+          ref={popupRef}
+          initialFocus={popupRef}
+          side="top"
+          align="end"
+          padding="compact"
+          width="md"
+        >
           <div className="flex flex-col gap-3 pt-1">
             {only ? (
               <>
