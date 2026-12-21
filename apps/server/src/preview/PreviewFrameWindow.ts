@@ -65,7 +65,13 @@ export const makePreviewFrameWindow = () => {
     canSend: (now: number) => {
       forgetStale(now);
       if (inFlight.length === 0) return true;
-      return fast && inFlight.filter((sent) => sent.kind === "frame").length < MAX_FRAMES_IN_FLIGHT;
+      if (!fast) return false;
+      const frames = inFlight.filter((sent) => sent.kind === "frame");
+      return (
+        frames.length < MAX_FRAMES_IN_FLIGHT &&
+        (motionLevel === 0 ||
+          frames.every((frame) => frame.motionLevel !== null && frame.motionLevel >= motionLevel))
+      );
     },
     beginFrame: (now: number, level: number | null) => {
       const probe = inFlight.length === 0;

@@ -7,6 +7,7 @@ const FRAME_INTERVAL_MS = 33;
 interface Link {
   readonly latencyMs: number;
   readonly transferMs: number;
+  readonly motion?: boolean;
   /** Every nth ack arrives this much later. */
   readonly lateAck?: { readonly every: number; readonly ms: number };
 }
@@ -14,7 +15,7 @@ interface Link {
 // Offers a frame every 33 ms to a link that takes `transferMs` to carry each one and
 // `latencyMs` to return its ack, the way the stream route does: send when the window allows,
 // with an empty probe ahead on an idle link, otherwise keep only the newest frame.
-const makeLink = (link: Link, motion = false) => {
+const makeLink = (link: Link) => {
   const window = makePreviewFrameWindow();
   const acks: Array<{ readonly at: number; readonly image: boolean }> = [];
   let linkFreeAt = 0;
@@ -23,7 +24,7 @@ const makeLink = (link: Link, motion = false) => {
   let sent = 0;
   let acked = 0;
   const transferMs = () => {
-    if (!motion) return link.transferMs;
+    if (!link.motion) return link.transferMs;
     const profile = MOTION_PROFILES[window.motionLevel()]!;
     return Math.ceil(link.transferMs * (profile.scale / MOTION_PROFILES[0].scale) ** 2);
   };
@@ -38,7 +39,7 @@ const makeLink = (link: Link, motion = false) => {
   };
   const send = () => {
     sent += 1;
-    if (window.beginFrame(now, motion ? window.motionLevel() : null)) write(true);
+    if (window.beginFrame(now, link.motion ? window.motionLevel() : null)) write(true);
     write(false);
   };
   const deliverAcks = () => {
@@ -112,7 +113,12 @@ it("a link that gets slower goes back to one frame at a time once its acks say s
 });
 
 it("keeps motion quality when occasional late acknowledgements delay pipelined frames", () => {
-  const link = makeLink({ latencyMs: 200, transferMs: 20, lateAck: { every: 10, ms: 80 } }, true);
+  const link = makeLink({
+    latencyMs: 200,
+    transferMs: 20,
+    lateAck: { every: 10, ms: 80 },
+    motion: true,
+  });
   for (let elapsed = 0; elapsed < 5_000; elapsed += 100) {
     link.stream(100);
     expect(link.motionLevel()).toBe(0);
@@ -120,7 +126,7 @@ it("keeps motion quality when occasional late acknowledgements delay pipelined f
 });
 
 it("keeps the largest sustainable motion frames across reading pauses and recovers on a faster link", () => {
-  const link = makeLink({ latencyMs: 150, transferMs: 110 }, true);
+  const link = makeLink({ latencyMs: 150, transferMs: 110, motion: true });
   link.stream(5_000);
   const reduced = link.motionLevel();
   expect(MOTION_PROFILES[reduced]!.scale).toBe(0.25);
@@ -128,13 +134,21 @@ it("keeps the largest sustainable motion frames across reading pauses and recove
   link.idle(3_000);
   link.stream(100);
   expect(link.motionLevel()).toBe(reduced);
-  link.change({ latencyMs: 150, transferMs: 15 });
+  link.change({ latencyMs: 150, transferMs: 15, motion: true });
   link.stream(5_000);
   expect(link.motionLevel()).toBe(0);
 });
 
+it("does not pipeline full frames on a link that only fits reduced motion frames", () => {
+  const link = makeLink({ latencyMs: 60, transferMs: 150, motion: true });
+  expect(link.stream(5_000).mostInFlight).toBeGreaterThan(1);
+  link.idle(400);
+  link.change({ latencyMs: 60, transferMs: 550 });
+  expect(link.stream(3_000).replyBacklog).toBe(1);
+});
+
 it("still measures a motion frame that takes longer than the idle timeout to arrive", () => {
-  const link = makeLink({ latencyMs: 80, transferMs: 2_500 }, true);
+  const link = makeLink({ latencyMs: 80, transferMs: 2_500, motion: true });
   link.stream(20_000);
   expect(link.motionLevel()).toBeGreaterThan(0);
 });
