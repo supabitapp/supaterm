@@ -48,7 +48,11 @@ import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
-import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
+import {
+  desktopUpdateChannelOf,
+  RELEASE_CDN_URL,
+  updateRequestHeaders,
+} from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import {
   createInitialDesktopUpdateState,
@@ -507,30 +511,31 @@ export const make = Effect.gen(function* () {
           )
       : false;
 
+  const githubFeed = { provider: "github", owner: "supabitapp", repo: "supaterm" } as const;
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
-    (feed) => feed.provider === "github" && feed.owner === "supabitapp" && feed.repo === "supaterm",
+    (feed) =>
+      feed.provider === githubFeed.provider &&
+      feed.owner === githubFeed.owner &&
+      feed.repo === githubFeed.repo &&
+      (!feed.host || feed.host === "github.com") &&
+      feed.private !== "true" &&
+      !feed.token,
   );
-  const useCdn =
-    officialFeed &&
-    !mockUpdates &&
-    policy.feedUrl === undefined &&
-    Option.exists(
-      appUpdateYmlConfig,
-      (feed) =>
-        (!feed.host || feed.host === "github.com") && feed.private !== "true" && !feed.token,
-    );
-  const cdnFeed = {
-    provider: "generic",
-    url: "https://cdn.supaterm.com/updates/",
-    useMultipleRangeRequest: false,
-    requestHeaders: {
-      "X-Supaterm-Version": environment.appVersion,
-      "X-Supaterm-Platform": `${environment.platform}-${environment.processArch}`,
-    },
-  } as const;
-  const githubFeed = { provider: "github", owner: "supabitapp", repo: "supaterm" } as const;
-  let cdnOffer = false;
+  const overrideUrl =
+    policy.feedUrl ?? (mockUpdates ? `http://localhost:${config.mockUpdateServerPort}` : undefined);
+  const cdnFeed =
+    officialFeed && overrideUrl === undefined
+      ? ({
+          provider: "generic",
+          url: `${RELEASE_CDN_URL}/updates/`,
+          useMultipleRangeRequest: false,
+          requestHeaders: updateRequestHeaders(
+            environment.appVersion,
+            `${environment.platform}-${environment.processArch}`,
+          ),
+        } as const)
+      : undefined;
   // AUR also unpacks AppImages. Leave system-owned copies to their package manager.
   const userId = yield* HostProcess.UserId;
   const manualInstall =
@@ -559,8 +564,7 @@ export const make = Effect.gen(function* () {
         isDebPackage,
         manualInstall,
         disabledByEnv: config.disableAutoUpdate,
-        hasUpdateFeedConfig:
-          Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
+        hasUpdateFeedConfig: Option.isSome(appUpdateYmlConfig) || overrideUrl !== undefined,
       }),
     );
   });
@@ -668,26 +672,27 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  const checkOfficialFeed = Effect.fn("desktop.updates.checkOfficialFeed")(function* (
-    feed: typeof cdnFeed | typeof githubFeed,
-  ) {
-    yield* electronUpdater.setFeedURL(feed);
-    yield* electronUpdater.checkForUpdates(manualInstall);
-    cdnOffer = feed === cdnFeed;
-  });
-
   // The flag is shared updater state, so callers flip it only while holding a reservation.
   const runUpdaterCheck = Effect.fn("desktop.updates.runUpdaterCheck")(function* (
     allowDowngrade: boolean,
-    direct = false,
   ) {
     const restoreDowngrade = yield* electronUpdater.allowDowngrade;
     if (allowDowngrade && !manualInstall) yield* electronUpdater.setAllowDowngrade(true);
-    const selected = !useCdn
-      ? electronUpdater.checkForUpdates(manualInstall)
-      : direct
-        ? checkOfficialFeed(githubFeed)
-        : checkOfficialFeed(cdnFeed).pipe(Effect.catch(() => checkOfficialFeed(githubFeed)));
+    const check = electronUpdater.checkForUpdates(manualInstall);
+    const selected =
+      cdnFeed === undefined
+        ? check
+        : electronUpdater.setFeedURL(cdnFeed).pipe(
+            Effect.andThen(check),
+            Effect.catch((error) =>
+              logUpdaterWarning("CDN update check failed, trying GitHub", {
+                cause: describeUpdateErrorCause(error.cause),
+              }).pipe(
+                Effect.andThen(electronUpdater.setFeedURL(githubFeed)),
+                Effect.andThen(check),
+              ),
+            ),
+          );
     return yield* selected.pipe(
       Effect.ensuring(electronUpdater.setAllowDowngrade(restoreDowngrade).pipe(Effect.ignore)),
     );
@@ -894,22 +899,7 @@ export const make = Effect.gen(function* () {
         isArm64HostRunningIntelBuild(environment.runtimeInfo),
       );
       yield* logUpdaterInfo("downloading update");
-      yield* electronUpdater.downloadUpdate.pipe(
-        Effect.catch((error) =>
-          Effect.gen(function* () {
-            if (!cdnOffer) return yield* error;
-            yield* runUpdaterCheck(
-              state.channel !== desktopUpdateChannelOf(environment.appVersion),
-              true,
-            ).pipe(Effect.mapError(() => error));
-            const retry = yield* Ref.get(updateStateRef);
-            if (retry.status !== "available" || retry.availableVersion !== state.availableVersion)
-              return yield* error;
-            yield* setState(reduceDesktopUpdateStateOnDownloadStart(retry));
-            yield* electronUpdater.downloadUpdate;
-          }),
-        ),
-      );
+      yield* electronUpdater.downloadUpdate;
       // A later launch can let electron-updater validate and reuse its completed cache entry.
       yield* updateDownloadAttempts(attemptPath, state.availableVersion, "complete");
       return { accepted: true, completed: true };
@@ -1630,17 +1620,8 @@ export const make = Effect.gen(function* () {
         }
       }
 
-      if (mockUpdates) {
-        yield* electronUpdater.setFeedURL({
-          provider: "generic",
-          url: `http://localhost:${config.mockUpdateServerPort}`,
-        } as ElectronUpdater.ElectronUpdaterFeedUrl);
-      } else if (policy.feedUrl !== undefined) {
-        // The administrator's mirror replaces the GitHub feed baked into app-update.yml.
-        yield* electronUpdater.setFeedURL({
-          provider: "generic",
-          url: policy.feedUrl,
-        } as ElectronUpdater.ElectronUpdaterFeedUrl);
+      if (overrideUrl !== undefined) {
+        yield* electronUpdater.setFeedURL({ provider: "generic", url: overrideUrl });
       }
 
       const settings = yield* desktopSettings.get;

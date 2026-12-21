@@ -39,12 +39,11 @@ describe("DesktopUpdates", () => {
   it.effect(
     "checks the official CDN with client details and retries a failed feed on GitHub",
     () => {
-      let checks = 0;
       const harness = makeHarness({
         env: { SUPATERM_DESKTOP_MOCK_UPDATES: "false" },
         appUpdateYml: "provider: github\nowner: supabitapp\nrepo: supaterm",
         checkForUpdates: Effect.suspend(() =>
-          ++checks === 1
+          harness.checkCount() === 1
             ? Effect.fail(
                 new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
                   channel: "latest",
@@ -71,49 +70,10 @@ describe("DesktopUpdates", () => {
             },
             { provider: "github", owner: "supabitapp", repo: "supaterm" },
           ]);
-          assert.equal(checks, 2);
+          assert.equal(harness.checkCount(), 2);
         }),
       ).pipe(Effect.provide(harness.layer));
     },
-  );
-
-  it.effect("retries a failed CDN download only when GitHub offers the same version", () =>
-    Effect.forEach(
-      ["1.2.4", "1.2.5"],
-      (githubVersion) => {
-        const harness = makeHarness({
-          env: { SUPATERM_DESKTOP_MOCK_UPDATES: "false" },
-          appUpdateYml: "provider: github\nowner: supabitapp\nrepo: supaterm",
-          checkForUpdates: Effect.sync(() => {
-            const direct = harness.feedUrls().at(-1);
-            const version =
-              typeof direct === "object" && direct.provider === "github" ? githubVersion : "1.2.4";
-            harness.emit("update-available", { version });
-          }),
-          downloadUpdate: Effect.suspend(() =>
-            harness.downloadCount() === 1
-              ? Effect.fail(
-                  new ElectronUpdater.ElectronUpdaterDownloadUpdateError({
-                    channel: "latest",
-                    cause: new Error("Connection lost"),
-                  }),
-                )
-              : Effect.sync(() => harness.emit("update-downloaded", { version: githubVersion })),
-          ),
-        });
-        return Effect.scoped(
-          Effect.gen(function* () {
-            const updates = yield* DesktopUpdates.DesktopUpdates;
-            yield* updates.configure;
-            yield* updates.check("menu");
-            const result = yield* updates.download;
-            assert.equal(result.completed, githubVersion === "1.2.4");
-            assert.equal(harness.downloadCount(), githubVersion === "1.2.4" ? 2 : 1);
-          }),
-        ).pipe(Effect.provide(harness.layer));
-      },
-      { discard: true },
-    ),
   );
 
   it.effect("updates Linux .deb installs and leaves other non-AppImage installs off", () =>
@@ -1133,6 +1093,7 @@ describe("DesktopUpdates under a managed policy", () => {
 
   it.effect("updates from the administrator's feed", () => {
     const harness = makeHarness({
+      appUpdateYml: "provider: github\nowner: supabitapp\nrepo: supaterm",
       // Any user can set the mock flag; it must not redirect a managed feed.
       env: { SUPATERM_DESKTOP_MOCK_UPDATES: "true" },
       policy: managed({ feedUrl: "https://updates.example.com/supaterm" }),
@@ -1143,6 +1104,7 @@ describe("DesktopUpdates under a managed policy", () => {
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
         assert.equal((yield* updates.getState).status, "idle");
+        yield* updates.check("menu");
         assert.deepEqual(harness.feedUrls(), [
           { provider: "generic", url: "https://updates.example.com/supaterm" },
         ]);

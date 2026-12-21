@@ -19,10 +19,12 @@ import {
   cliArchivePlatformKey,
   cliArchiveTarCommand,
   cliReleaseAssetUrl,
+  cliReleaseCdnBaseUrl,
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
   type CliArchivePlatformKey,
   parseChecksums,
+  updateRequestHeaders,
 } from "@supaterm/shared/cliRelease";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -256,35 +258,39 @@ const resolveGithubReleaseAssets = Effect.fn("cloud.pinned_runtime.resolve_githu
   },
 );
 
+interface ReleaseSource {
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
 const fetchReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_release_asset")(function* (
-  httpClient: HttpClient.HttpClient,
-  url: string,
+  input: PinnedRuntimeInstallInput,
   step: string,
-  // Only a digest-checked asset resumes; anything else restarts at byte 0 on each retry.
+  origin: ReleaseSource,
   resume: boolean,
-  onProgress?: (progress: PinnedRuntimeProgress) => void,
-  headers?: Readonly<Record<string, string>>,
-  fallbackUrl?: string,
+  cdn?: ReleaseSource,
 ) {
+  const onProgress = resume ? input.onProgress : undefined;
   // Bytes from earlier attempts outlive the retry so a stalled download resumes with Range.
   let chunks: Array<Uint8Array> = [];
   let received = 0;
   // Bound stalls and unusable trickles while holding the install lock; a transfer that keeps
   // receiving bytes at a usable rate finishes regardless of its total duration.
-  const attempt = Effect.suspend(() => {
-    if (!resume) {
-      chunks = [];
-      received = 0;
-    }
-    let request = HttpClientRequest.get(url);
-    if (headers !== undefined) {
-      request = HttpClientRequest.setHeaders(request, headers);
-    }
-    if (received > 0) {
-      request = HttpClientRequest.setHeader(request, "range", `bytes=${received}-`);
-    }
-    return httpClient.execute(request);
-  }).pipe(
+  const attempt = Effect.fn("cloud.pinned_runtime.download_attempt")(
+    function* ({ url, headers }: ReleaseSource) {
+      if (!resume) {
+        chunks = [];
+        received = 0;
+      }
+      let request = HttpClientRequest.get(url);
+      if (headers !== undefined) {
+        request = HttpClientRequest.setHeaders(request, headers);
+      }
+      if (received > 0) {
+        request = HttpClientRequest.setHeader(request, "range", `bytes=${received}-`);
+      }
+      return yield* input.httpClient.execute(request);
+    },
     // A resume answered 416 has nothing after the held bytes to send; the archive
     // checksum decides whether they are the whole file.
     Effect.filterOrElse(
@@ -390,14 +396,11 @@ const fetchReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_release_asset")(
     ),
     Effect.retry({ while: isTrickle }),
   );
-  return yield* attempt.pipe(
-    Effect.catch((error) => {
-      if (!fallbackUrl || url === fallbackUrl) return Effect.fail(error);
-      url = fallbackUrl;
-      headers = undefined;
-      return attempt;
-    }),
+  const direct = attempt(origin).pipe(
     Effect.retry({ ...DOWNLOAD_RETRY, while: isTransientDownloadFailure }),
+  );
+  const download = cdn ? attempt(cdn).pipe(Effect.catch(() => direct)) : direct;
+  return yield* download.pipe(
     Effect.mapError(
       (cause) =>
         new PinnedRuntimeInstallError({
@@ -407,7 +410,7 @@ const fetchReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_release_asset")(
               ? cause.reason.response.status
               : undefined,
           downloadHost: URL.parse(
-            HttpClientError.isHttpClientError(cause) ? cause.request.url : url,
+            HttpClientError.isHttpClientError(cause) ? cause.request.url : origin.url,
           )?.host,
           cause,
         }),
@@ -420,9 +423,8 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
     input: PinnedRuntimeInstallInput,
     fileName: string,
     step: string,
-    resume: boolean,
     releaseAssets: ReadonlyMap<string, string> | undefined,
-    onProgress?: (progress: PinnedRuntimeProgress) => void,
+    archive?: { expected: string; platformKey: CliArchivePlatformKey },
   ) {
     if (releaseAssets !== undefined) {
       const assetUrl = releaseAssets.get(fileName);
@@ -436,20 +438,25 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
         headers["Authorization"] = `Bearer ${input.githubToken}`;
       }
       return yield* fetchReleaseAsset(
-        input.httpClient,
-        assetUrl,
+        input,
         step,
-        resume,
-        onProgress,
-        headers,
+        { url: assetUrl, headers },
+        archive !== undefined,
       );
     }
+    const origin = { url: cliReleaseAssetUrl(input.version, fileName, input.releaseBaseUrl) };
+    const cdn = cliReleaseCdnBaseUrl(input.version, input.releaseBaseUrl);
     return yield* fetchReleaseAsset(
-      input.httpClient,
-      cliReleaseAssetUrl(input.version, fileName, input.releaseBaseUrl),
+      input,
       step,
-      resume,
-      onProgress,
+      origin,
+      archive !== undefined,
+      archive && cdn
+        ? {
+            url: `${cdn}/${fileName}?sha256=${archive.expected}`,
+            headers: updateRequestHeaders(packageJson.version, archive.platformKey),
+          }
+        : undefined,
     );
   },
 );
@@ -465,24 +472,13 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   }
   input.onProgress?.({ stage: "download", received: 0, total: undefined });
   const { fileName, expected, releaseAssets } = yield* publishedArchive(input, platformKey);
-  const step = "downloading the Supaterm release archive";
-  const archive =
-    input.releaseBaseUrl === undefined &&
-    releaseAssets === undefined &&
-    cliReleaseChannelOf(input.version) !== "preview"
-      ? yield* fetchReleaseAsset(
-          input.httpClient,
-          `https://cdn.supaterm.com/v${input.version}/${fileName}?sha256=${expected}`,
-          step,
-          true,
-          input.onProgress,
-          {
-            "X-Supaterm-Version": packageJson.version,
-            "X-Supaterm-Platform": platformKey,
-          },
-          cliReleaseAssetUrl(input.version, fileName),
-        )
-      : yield* fetchNamedReleaseAsset(input, fileName, step, true, releaseAssets, input.onProgress);
+  const archive = yield* fetchNamedReleaseAsset(
+    input,
+    fileName,
+    "downloading the Supaterm release archive",
+    releaseAssets,
+    { expected, platformKey },
+  );
   input.onProgress?.({ stage: "verify" });
   const digest = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", archive),
@@ -556,7 +552,6 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
       input,
       CLI_RELEASE_CHECKSUMS_FILE,
       "downloading the Supaterm release checksums",
-      false,
       releaseAssets,
     );
   });
@@ -568,7 +563,6 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
           input,
           CLI_RELEASE_CHECKSUMS_FILE,
           "downloading the Supaterm release checksums",
-          false,
           undefined,
         ).pipe(
           Effect.catchIf(
