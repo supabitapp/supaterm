@@ -9,9 +9,11 @@ export const browserApiCorsAllowedHeaders = [
   "content-encoding",
   "if-none-match",
   "if-modified-since",
+  // Only simple `bytes=N-M` ranges are CORS-safelisted; suffix ranges such as `bytes=-512` are not.
+  "range",
   ORCHESTRATION_PROTOCOL_HEADER,
 ] as const;
-export const browserApiCorsExposedHeaders = ["etag"] as const;
+export const browserApiCorsExposedHeaders = ["etag", "content-range"] as const;
 
 export const DESKTOP_RENDERER_ORIGINS = ["supaterm://app", "supaterm-dev://app"] as const;
 

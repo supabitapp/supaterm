@@ -35,11 +35,14 @@ it("keeps keyboard scrolling available as a streamed equation outgrows its viewp
   await expect.element(screen.getByRole("button", { name: "After equation" })).toHaveFocus();
 });
 
-it("lays out inline math left to right inside a right-to-left paragraph", async () => {
+it.each([
+  ["inline", false],
+  ["display", true],
+] as const)("lays out %s math left to right inside a right-to-left block", async (_, display) => {
   await using screen = await render(
-    <p dir="rtl">
-      הקבועים הם <MarkdownMath tex="a+b" display={false} />.
-    </p>,
+    <blockquote dir="rtl">
+      הקבועים הם <MarkdownMath tex="a+b" display={display} />.
+    </blockquote>,
   );
   const glyphs = await vi.waitFor(() => {
     const found = [...screen.container.querySelectorAll(".katex-html .mord, .katex-html .mbin")];

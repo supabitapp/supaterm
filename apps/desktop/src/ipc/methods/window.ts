@@ -48,6 +48,7 @@ import * as ElectronShell from "../../electron/ElectronShell.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import { describeDatabaseUpgrade } from "../../window/DatabaseUpgrade.ts";
+import * as WslImagePaste from "../../window/WslImagePaste.ts";
 import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as Electron from "electron";
 import { updateMissionControl } from "../../electron/MacMissionControl.ts";
@@ -488,6 +489,18 @@ const systemPermissionCheck = Effect.fnUntraced(function* (pane: SystemSettingsP
           Electron.systemPreferences.getMediaAccessStatus("microphone") === "granted",
         );
   }
+});
+
+export const takeWslImagePaste = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.TAKE_WSL_IMAGE_PASTE_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.NullOr(Schema.Uint8Array),
+  handler: Effect.fn("desktop.ipc.window.takeWslImagePaste")(function* () {
+    const focused = Electron.webContents.getFocusedWebContents();
+    if (!focused) return null;
+    const png = yield* Effect.promise(() => WslImagePaste.takeWslImagePaste(focused));
+    return focused === Electron.webContents.getFocusedWebContents() ? png : null;
+  }),
 });
 
 export const writeClipboardPng = DesktopIpc.makeIpcMethod({

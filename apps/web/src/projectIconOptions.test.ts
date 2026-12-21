@@ -10,6 +10,12 @@ describe("projectIconOptions", () => {
     expect(names("not-an-icon")).toEqual([]);
   });
 
+  it("shows the exact icon name first", () => {
+    const matches = names(" User ");
+    expect(matches[0]).toBe("user");
+    expect(new Set(matches).size).toBe(matches.length);
+  });
+
   it("extracts one complete emoji grapheme", () => {
     expect(firstEmoji("  👩🏽‍💻 hello")).toBe("👩🏽‍💻");
     expect(firstEmoji("🇺🇸 project")).toBe("🇺🇸");

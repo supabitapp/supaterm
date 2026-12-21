@@ -5,7 +5,7 @@ import {
   preloadRightPanelSurface,
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
-import { useProjects, useServerConfigs } from "~/state/entities";
+import { useProjects, useServerConfigEnvironmentIds } from "~/state/entities";
 import type {
   ContextMenuItem,
   EnvironmentId,
@@ -842,7 +842,7 @@ function PullRequestSurfaceIcon({
   const project = projects.find(
     (entry) => entry.environmentId === resolvedEnvironmentId && entry.id === surface.projectId,
   );
-  const configs = useServerConfigs();
+  const configs = useServerConfigEnvironmentIds();
   const loaded = resolvedEnvironmentId !== null && configs.has(resolvedEnvironmentId);
   const reference = resolvePullRequestReferenceHost(
     {

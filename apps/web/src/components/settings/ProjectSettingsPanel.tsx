@@ -617,6 +617,12 @@ function ProjectDetail({
                 }}
                 onKeyDown={(event) => {
                   if (isImeComposing(event)) return;
+                  if (event.key === "Escape" && projectNameEditedRef.current) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    projectNameEditedRef.current = false;
+                    event.currentTarget.value = group.displayName;
+                  }
                   if (event.key === "Enter") event.currentTarget.blur();
                 }}
               />

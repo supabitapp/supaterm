@@ -2386,6 +2386,7 @@ export const layerServerConfigWsRpc = (connection: {
           secretReferences: true,
           secretRequestReferences: true,
           pastedSecretFiles: true,
+          pastedSecretReferences: true,
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
@@ -3933,7 +3934,9 @@ export const layerWsRpc = (
                   threadId: input.threadId,
                   requestNamespace: "composer",
                   requestKey,
-                  value: input.value,
+                  ...("reference" in input
+                    ? { reference: input.reference }
+                    : { value: input.value }),
                 }),
               ),
               Effect.map((file) => ({ file })),

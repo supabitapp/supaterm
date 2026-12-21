@@ -12,6 +12,7 @@ export const REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL = msg("Remove queued mess
 export interface ThreadQueueRowControls {
   readonly canDismiss: boolean;
   readonly canEdit: boolean;
+  readonly canMove: boolean;
   readonly canOpen: boolean;
   readonly canSend: boolean;
   readonly dismissAccessibilityLabel: string;
@@ -27,6 +28,8 @@ export function resolveThreadQueueRowControls(input: {
   /** Something else holds the composer, such as an open question. */
   readonly editBlocked?: boolean;
   readonly isEditing?: boolean;
+  /** An edit save is in flight, so switching edits would discard the saving draft. */
+  readonly isSavingEdit?: boolean;
   /** A guest's message keeps the guest's words; the owner can cancel it, not rewrite it. */
   readonly isGuestMessage?: boolean;
   readonly text: string;
@@ -37,8 +40,16 @@ export function resolveThreadQueueRowControls(input: {
   return {
     canDismiss: mutationEnabled,
     canEdit:
-      mutationEnabled && !isEditing && input.isGuestMessage !== true && input.editBlocked !== true,
-    canOpen: mutationEnabled && input.isGuestMessage !== true,
+      mutationEnabled &&
+      !isEditing &&
+      input.isSavingEdit !== true &&
+      input.isGuestMessage !== true &&
+      input.editBlocked !== true,
+    canMove: mutationEnabled && input.isGuestMessage !== true,
+    canOpen:
+      mutationEnabled &&
+      input.isGuestMessage !== true &&
+      (isEditing || input.isSavingEdit !== true),
     canSend: mutationEnabled && (input.canPromoteToSteer || input.canSendNow) && !isEditing,
     dismissAccessibilityLabel: REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
     displayText: isAttachmentOnlyBootstrapPrompt(input.text)

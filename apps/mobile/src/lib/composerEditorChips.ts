@@ -31,6 +31,8 @@ function chipLabel(
       return contextChipLabel(token.label, available, resolve);
     case "citation":
       return assistantCitationLabel(token.citation);
+    case "secret":
+      return token.value;
     case "mention":
       return fileDisplayName(token.value);
   }

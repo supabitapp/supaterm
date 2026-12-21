@@ -151,5 +151,7 @@ const make = Effect.fn("MobilePush.make")(function* (
 export const layerFromEvents = (events: Stream.Stream<OrchestrationV2DomainEvent, unknown>) =>
   Layer.effect(MobilePush, make(events));
 export const layer = Layer.unwrap(
-  Effect.map(OrchestratorV2, (engine) => layerFromEvents(engine.streamDomainEvents)),
+  Effect.map(OrchestratorV2, (engine) =>
+    layerFromEvents(engine.streamReactorEvents("withTurnItems")),
+  ),
 );

@@ -1,6 +1,10 @@
 import { hasThreadLinks } from "@supaterm/shared/threadLinks";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import {
+  linkPastedSecretReferences,
+  PASTED_SECRET_PRIVACY_NOTE,
+} from "@supaterm/client-runtime/secret-request";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
@@ -3187,16 +3191,23 @@ function UserMessageContent(props: UserMessageContentProps) {
       : label;
   };
   const body = splitUserMessageFileQuotes(liveText, props.context?.records);
-  const text = replaceComposerContextReferences(body.text, (ref) => {
-    const available = props.context?.records.some((record) => record.contextId === ref.contextId);
-    const label = available
-      ? displayLabel(ref.label, ref.contextId)
-      : gt`${{ label: ref.label }} (unavailable)`;
-    return `[${label}](supaterm-context://v1/${ref.kind}/${ref.contextId})`;
-  });
+  const { text, secrets } = linkPastedSecretReferences(
+    replaceComposerContextReferences(body.text, (ref) => {
+      const available = props.context?.records.some((record) => record.contextId === ref.contextId);
+      const label = available
+        ? displayLabel(ref.label, ref.contextId)
+        : gt`${{ label: ref.label }} (unavailable)`;
+      return `[${label}](supaterm-context://v1/${ref.kind}/${ref.contextId})`;
+    }),
+  );
   const onLinkPress = (href: string) => {
     const reference = parseComposerContextHref(href);
     if (!reference) return props.linkHandlers.onLinkPress?.(href);
+    if (reference.kind === "secret") {
+      const secret = secrets[Number(reference.contextId)];
+      if (secret) Dialog.alert(secret.name, messages(PASTED_SECRET_PRIVACY_NOTE));
+      return;
+    }
     const record = props.context?.records.find(
       (record) => record.contextId === reference.contextId,
     );
@@ -3236,6 +3247,8 @@ function UserMessageContent(props: UserMessageContentProps) {
           fileContextMenu: (href) => {
             const reference = parseComposerContextHref(href);
             if (!reference) return props.linkHandlers.fileContextMenu(href);
+            // A saved key has nothing to open or copy beyond its name.
+            if (reference.kind === "secret") return undefined;
             const record = props.context?.records.find(
               (item) => item.contextId === reference.contextId,
             );

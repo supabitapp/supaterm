@@ -10,6 +10,7 @@ import {
   serializeAssistantCitation,
   withAssistantCitationComment,
 } from "@supaterm/shared/assistantCitations";
+import type { ComposerContextReferenceOccurrence } from "@supaterm/shared/composerContextReferences";
 import { detectComposerTrigger, type ComposerTrigger } from "@supaterm/shared/composerTrigger";
 import {
   splitPromptIntoComposerSegments,
@@ -295,10 +296,11 @@ export function collapseExpandedComposerCursor(
   text: string,
   cursorInput: number,
   literalText = false,
+  contextReferences?: ReadonlyArray<ComposerContextReferenceOccurrence>,
 ): number {
   if (literalText) return clampCursor(text, cursorInput);
   const expandedCursor = clampCursor(text, cursorInput);
-  const segments = splitPromptIntoComposerSegments(text);
+  const segments = splitPromptIntoComposerSegments(text, contextReferences);
   if (segments.length === 0) {
     return expandedCursor;
   }

@@ -45,7 +45,9 @@ export function SettingsScreen(
       />
       <ScreenScrollViewBottomInset value={deviceType === "pad" ? 80 : 0}>
         <ScreenScrollViewSurface value={surfaceClassName}>
-          <SettingsScreenContent>{props.children}</SettingsScreenContent>
+          <SettingsScreenContent avoidsKeyboard={Boolean(props.search)}>
+            {props.children}
+          </SettingsScreenContent>
         </ScreenScrollViewSurface>
       </ScreenScrollViewBottomInset>
     </View>

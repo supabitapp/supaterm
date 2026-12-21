@@ -40,7 +40,12 @@ import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/ent
 import { noteActivitySend } from "../push/subscriptions";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
+import {
+  beginQueuedRunEdit,
+  isQueuedRunEditSaving,
+  useQueuedRunEdit,
+  useQueuedRunEditSaving,
+} from "../../state/queued-run-edit";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -79,6 +84,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const workspaceMissing = useMissingWorkspace(threadShell) !== null;
   const threadKey = scopedThreadKey(target.environmentId, target.threadId);
   const editing = useQueuedRunEdit(threadKey);
+  const isSavingEdit = useQueuedRunEditSaving(threadKey);
   const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(target));
   const editBlockedReason = queuedRunEditBlockedReason(
     {
@@ -139,7 +145,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         navigation.goBack();
         return;
       }
-      if (editBlockedReason !== null) return;
+      if (editBlockedReason !== null || isSavingEdit || isQueuedRunEditSaving(threadKey)) return;
       const entry = queuedRuns[index]!;
       if (entry.context?.guest !== undefined) return;
       void Haptics.selectionAsync();
@@ -274,6 +280,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           canSendNow,
           editBlocked: editBlockedReason !== null,
           isEditing: editing?.runId === run.id,
+          isSavingEdit,
           isGuestMessage: context?.guest !== undefined,
           text,
         });

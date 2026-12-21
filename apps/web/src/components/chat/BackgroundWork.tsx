@@ -18,6 +18,7 @@ import { linkedPullRequestMenuTitle } from "@supaterm/client-runtime/thread-pull
 import { observeResize } from "~/lib/observeResize";
 
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
@@ -128,7 +129,11 @@ export function BackgroundWorkChips({
       };
     }),
     ...commands.map((command) => {
-      const label = <span className="max-w-48 truncate font-mono">{command.label}</span>;
+      const label = (
+        <span className="max-w-48 truncate font-mono" dir={textDirection(command.label)}>
+          {command.label}
+        </span>
+      );
       return {
         id: command.taskId,
         label,
@@ -305,12 +310,29 @@ export type BackgroundWorkTitleAction =
 
 /** The banner's title. It opens the output of the one command it names, or the one subagent. */
 export function BackgroundWorkTitle({
-  title,
+  title: text,
+  label,
   action,
 }: {
   title: string;
+  /** The one task the title names. */
+  label: string | undefined;
   action: BackgroundWorkTitleAction | null;
 }) {
+  const labelStart = label === undefined ? -1 : text.indexOf(label);
+  // The status word makes the line left-to-right, which would clip a right-to-left name's start.
+  const title =
+    label !== undefined && labelStart >= 0 && textDirection(label) === "rtl" ? (
+      <span className="inline-flex max-w-full items-baseline">
+        <span className="shrink-0 whitespace-pre">{text.slice(0, labelStart)}</span>
+        <span className="min-w-0 truncate" dir="rtl">
+          {label}
+        </span>
+        <span className="shrink-0 whitespace-pre">{text.slice(labelStart + label.length)}</span>
+      </span>
+    ) : (
+      text
+    );
   if (action === null) return title;
   if (action.kind === "thread") {
     return (

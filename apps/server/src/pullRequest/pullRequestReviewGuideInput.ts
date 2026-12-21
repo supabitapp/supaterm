@@ -1,4 +1,8 @@
-import type { PullRequestActivity, PullRequestDetail } from "@supaterm/contracts";
+import {
+  pullRequestConversationThreads,
+  type PullRequestActivity,
+  type PullRequestDetail,
+} from "@supaterm/contracts";
 import type { ReviewGuideGenerationInput } from "@supaterm/provider-core/server/textGeneration";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 
@@ -17,14 +21,15 @@ function oneLine(text: string): string {
 }
 
 function settledReviewSummary(activity: PullRequestActivity): string {
-  return activity.reviewThreads
+  return pullRequestConversationThreads(activity)
     .filter((thread) => thread.isResolved || thread.isOutdated)
     .flatMap((thread) => {
       const opener = thread.comments[0];
       if (opener === undefined) return [];
       const who = opener.author?.login ?? "ghost";
       const state = thread.isResolved ? "resolved" : "outdated";
-      return [`- ${thread.path} (${state}, ${who}): ${oneLine(opener.body)}`];
+      const location = thread.path ?? "overview";
+      return [`- ${location} (${state}, ${who}): ${oneLine(opener.body)}`];
     })
     .join("\n");
 }

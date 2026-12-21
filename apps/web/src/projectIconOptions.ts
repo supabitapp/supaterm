@@ -50,9 +50,11 @@ export function filterProjectIcons(query: string): ReadonlyArray<ProjectIcon> {
     .split(/[\s-]+/)
     .filter(Boolean);
   if (terms.length === 0) return PROJECT_ICONS;
-  return PROJECT_ICONS.filter((icon) =>
+  const matches = PROJECT_ICONS.filter((icon) =>
     terms.every((term) => icon.name.includes(term) || icon.keywords.includes(term)),
   );
+  const exact = matches.find((icon) => icon.name === terms.join("-"));
+  return exact ? [exact, ...matches.filter((icon) => icon !== exact)] : matches;
 }
 
 // The server also rejects monograms longer than two graphemes (ProjectCommands.ts).

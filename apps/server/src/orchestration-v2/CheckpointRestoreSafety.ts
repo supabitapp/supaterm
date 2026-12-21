@@ -129,6 +129,7 @@ export const isCheckpointRestoreIsolated = Effect.fn("orchestrationV2.isCheckpoi
         }
         shared = blockingSideChats.length > 0;
         const checkedPaths = new Set<string>();
+        const projectRoots = new Map<OrchestrationV2ThreadShell["projectId"], string | null>();
         const sessionCwds = yield* projections.getLiveSessionCwds();
         for (const otherThread of others) {
           if (shared) break;
@@ -220,9 +221,14 @@ export const isCheckpointRestoreIsolated = Effect.fn("orchestrationV2.isCheckpoi
             ...(sessionCwds.get(otherThread.id) ?? []).map((session) => session.cwd),
           ].filter((value): value is string => value !== null);
           if (otherThread.worktreePath === null) {
-            const project = yield* projects.get(otherThread.projectId, { includeDeleted: true });
-            if (Option.isNone(project)) return { isolated: false, blockingSideChats };
-            paths.push(project.value.workspaceRoot);
+            let root = projectRoots.get(otherThread.projectId);
+            if (root === undefined) {
+              const project = yield* projects.get(otherThread.projectId, { includeDeleted: true });
+              root = Option.isSome(project) ? project.value.workspaceRoot : null;
+              projectRoots.set(otherThread.projectId, root);
+            }
+            if (root === null) return { isolated: false, blockingSideChats };
+            paths.push(root);
           }
           for (const candidate of paths) {
             if (checkedPaths.has(candidate)) continue;

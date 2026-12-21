@@ -20,6 +20,7 @@ import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { request } from "../rpc/client.ts";
 import { createEnvironmentQueryAtomFamily, selectEnvironmentQueryData } from "./runtime.ts";
 import type { EnvironmentShellState } from "./shell.ts";
+import { getShellArrayReplacementIndex } from "./shellReducer.ts";
 import { threadFamilyRead } from "./threadFamilies.ts";
 
 // Rows per page of older done threads: one "Show more" step of the Done shelf.
@@ -78,6 +79,14 @@ export function sortOlderDoneScopes(
     .sort((left, right) => left.environmentId.localeCompare(right.environmentId));
 }
 
+/** A row's part of the count key, or null when it cannot affect the older count. */
+function olderDoneKeyRow(thread: OrchestrationV2ThreadShell, beforeMs: number): string | null {
+  if (!isListedThreadLineage(thread.lineage)) return null;
+  const older = isOlderDoneThreadShell(thread, beforeMs);
+  if (!older && DateTime.toEpochMillis(thread.createdAt) >= beforeMs) return null;
+  return `${thread.id}:${thread.projectId}:${older ? 1 : 0}`;
+}
+
 /**
  * Changes whenever the older count can: any removal (by largest sequence, so a repeat counts), an
  * older row that arrives, changes or moves project, or an old row arriving outside the set
@@ -93,13 +102,23 @@ export function olderDoneCountKey(
   for (const sequence of removedAt.values()) lastRemoval = Math.max(lastRemoval, sequence);
   const rows: string[] = [];
   for (const thread of threads) {
-    if (!isListedThreadLineage(thread.lineage)) continue;
-    const older = isOlderDoneThreadShell(thread, beforeMs);
-    if (older || DateTime.toEpochMillis(thread.createdAt) < beforeMs) {
-      rows.push(`${thread.id}:${thread.projectId}:${older ? 1 : 0}`);
-    }
+    const row = olderDoneKeyRow(thread, beforeMs);
+    if (row !== null) rows.push(row);
   }
   return `${lastRemoval}|${rows.sort().join(",")}`;
+}
+
+/** Whether `next` replaced one row of `previous` without changing that row's part of the key. */
+function sameOlderDoneKey(
+  previous: ReadonlyArray<OrchestrationV2ThreadShell>,
+  next: ReadonlyArray<OrchestrationV2ThreadShell>,
+  beforeMs: number,
+): boolean {
+  const index = getShellArrayReplacementIndex(previous, next);
+  return (
+    index !== undefined &&
+    olderDoneKeyRow(previous[index]!, beforeMs) === olderDoneKeyRow(next[index]!, beforeMs)
+  );
 }
 
 /** Whether a row sits at or above a page cursor in the server's order (done time desc, id asc). */
@@ -277,7 +296,12 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
     let generation = -1;
     // The key of the first state seen this generation, when that state is the snapshot itself.
     let snapshotKey: string | null = null;
-    let keyInputs: { readonly threads: unknown; readonly removedAt: unknown } | null = null;
+    // What `key` was built from. A single-row patch that keeps the row's part advances `threads`.
+    let keyInputs: {
+      threads: ReadonlyArray<OrchestrationV2ThreadShell>;
+      readonly removedAt: ReadonlyMap<ThreadId, number>;
+      readonly beforeMs: number;
+    } | null = null;
     let key = "";
     let fromSnapshot: OlderDone | null = null;
     let lastRead: OlderDone | null = null;
@@ -296,8 +320,17 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
       }
       // Most shell updates move only the cursor; the key needs new rows or removals.
       if (keyInputs?.threads !== snapshot.threads || keyInputs.removedAt !== state.removedAt) {
-        keyInputs = { threads: snapshot.threads, removedAt: state.removedAt };
-        key = olderDoneCountKey(snapshot.threads, fromSnapshot.beforeMs, state.removedAt);
+        const { beforeMs } = fromSnapshot;
+        if (
+          keyInputs?.removedAt === state.removedAt &&
+          keyInputs.beforeMs === beforeMs &&
+          sameOlderDoneKey(keyInputs.threads, snapshot.threads, beforeMs)
+        ) {
+          keyInputs.threads = snapshot.threads;
+        } else {
+          keyInputs = { threads: snapshot.threads, removedAt: state.removedAt, beforeMs };
+          key = olderDoneCountKey(snapshot.threads, beforeMs, state.removedAt);
+        }
       }
       if (state.generation !== generation) {
         generation = state.generation;

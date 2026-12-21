@@ -38,6 +38,7 @@ type Owner = Pick<
 >;
 type Skipped = { readonly attempt: RunAttemptId } & (
   | { readonly reason: "failed" }
+  | { readonly reason: "pinned-head" }
   | { readonly reason: "no-cut"; readonly inputTokens: number }
 );
 type Copy = PreparedBackgroundCompaction & { readonly owner: Owner };
@@ -256,7 +257,15 @@ export const make = Effect.gen(function* () {
         requiresUnpinnedHead: session.value.compactionRequiresUnpinnedHead === true,
         usedTokensAtCut: input.usedTokens,
       };
-      if (source.requiresUnpinnedHead && providerThread.nativeConversationHeadRef !== null) return;
+      if (source.requiresUnpinnedHead && providerThread.nativeConversationHeadRef !== null) {
+        if ((yield* compactions.dropWhere((candidate) => candidate === input.start)).length > 0) {
+          input.skipped.set(providerThread.id, {
+            attempt: input.runAttemptId,
+            reason: "pinned-head",
+          });
+        }
+        return;
+      }
       if (!(yield* compactions.begin(input.start, source))) return;
       yield* Effect.logInfo("background compaction started", {
         threadId: input.threadId,
@@ -430,6 +439,12 @@ export const make = Effect.gen(function* () {
         if (unsupported.get(event.payload.id) !== event.payload.providerSessionId) {
           unsupported.delete(event.payload.id);
         }
+        if (
+          event.payload.nativeConversationHeadRef === null &&
+          skipped.get(event.payload.id)?.reason === "pinned-head"
+        ) {
+          skipped.delete(event.payload.id);
+        }
         return;
       }
       if (event.type !== "provider-turn.updated") return;
@@ -447,6 +462,16 @@ export const make = Effect.gen(function* () {
       )
         return;
       const usage = event.payload.tokenUsage;
+      // Some providers only send totals. Exclude known output deltas from the retry key.
+      const inputTokens = usage.inputTokens ?? usage.usedTokens - (usage.outputTokens ?? 0);
+      const last = skipped.get(event.payload.providerThreadId);
+      if (
+        last?.attempt === event.payload.runAttemptId &&
+        (last.reason === "failed" ||
+          last.reason === "pinned-head" ||
+          last.inputTokens === inputTokens)
+      )
+        return;
       if (
         !shouldPrepareBackgroundCompaction(
           usage,
@@ -463,14 +488,6 @@ export const make = Effect.gen(function* () {
         providerThreadId: event.payload.providerThreadId,
       };
       if (yield* FiberMap.has(preparing, event.payload.providerThreadId)) return;
-      // Some providers only send totals. Exclude known output deltas from the retry key.
-      const inputTokens = usage.inputTokens ?? usage.usedTokens - (usage.outputTokens ?? 0);
-      const last = skipped.get(start.providerThreadId);
-      if (
-        last?.attempt === event.payload.runAttemptId &&
-        (last.reason === "failed" || last.inputTokens === inputTokens)
-      )
-        return;
       if (!(yield* compactions.reserve(start))) return;
       skipped.delete(start.providerThreadId);
       yield* FiberMap.run(

@@ -1,6 +1,10 @@
 import { resolveComposerChipRange } from "@supaterm/shared/composerInlineTokens";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { providerSkillHasFile } from "@supaterm/client-runtime/providerSkills";
+import {
+  pastedSecretReferenceFiles,
+  PASTED_SECRET_PRIVACY_NOTE,
+} from "@supaterm/client-runtime/secret-request";
 import * as Dialog from "./ui/Dialog";
 import { ComposerContextId } from "@supaterm/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -264,6 +268,11 @@ export function ComposerEditor({
               citation,
               token: { source: selection.source, start: selection.start, end: selection.end },
             });
+            return;
+          }
+          const [secret] = pastedSecretReferenceFiles(selection.source);
+          if (secret) {
+            Dialog.alert(secret.name, m(PASTED_SECRET_PRIVACY_NOTE));
             return;
           }
           setSelected({ ...selection, generation: readResetGeneration(), original: props.value });

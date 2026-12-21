@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import {
+  failEnvironmentAuthInvalid,
   failEnvironmentInternal,
   failManagedPolicyRefused,
   requireEnvironmentScope,
@@ -23,7 +24,13 @@ export const layer = HttpApiBuilder.group(
       )
       .handle("pairingWords", (args) =>
         requirePairingDelegation(args.payload).pipe(
-          Effect.andThen(words.create(args.payload)),
+          Effect.flatMap((session) => words.create(args.payload, session.sessionId)),
+          Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
+            failEnvironmentAuthInvalid(
+              EnvironmentAuth.serverAuthCredentialReason(error),
+              EnvironmentAuth.serverAuthCredentialFailureReason(error),
+            ),
+          ),
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
             failEnvironmentInternal("pairing_credential_issuance_failed", error),
           ),

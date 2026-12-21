@@ -1,6 +1,10 @@
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import type { AssistantCitation } from "@supaterm/contracts";
 import {
+  collectComposerContextReferences,
+  type ComposerContextReferenceOccurrence,
+} from "@supaterm/shared/composerContextReferences";
+import {
   collectComposerInlineTokens,
   type ComposerInlineToken,
 } from "@supaterm/shared/composerInlineTokens";
@@ -38,6 +42,8 @@ export type ComposerPromptSegment =
       label: string;
       source: string;
     };
+
+type ContextReferences = ReadonlyArray<ComposerContextReferenceOccurrence>;
 
 function rangeIncludesIndex(start: number, end: number, index: number): boolean {
   return start <= index && index < end;
@@ -97,20 +103,31 @@ function withPastedSecretFiles(text: string, tokens: ReadonlyArray<ComposerInlin
   ].sort((left, right) => left.start - right.start);
 }
 
-export function collectComposerPromptInlineTokens(text: string) {
+/** `references` must be the context references collected from this exact `text`. */
+export function collectComposerPromptInlineTokens(
+  text: string,
+  references: ContextReferences = collectComposerContextReferences(text),
+) {
   return withComposerLinkTokens(
     text,
-    withPastedSecretFiles(text, collectComposerInlineTokens(text)),
+    withPastedSecretFiles(
+      text,
+      collectComposerInlineTokens(text, { contextReferences: references }),
+    ),
+    references,
   );
 }
 
-function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegment[] {
+function splitPromptTextIntoComposerSegments(
+  text: string,
+  references?: ContextReferences,
+): ComposerPromptSegment[] {
   const segments: ComposerPromptSegment[] = [];
   if (!text) {
     return segments;
   }
 
-  const tokenMatches = collectComposerPromptInlineTokens(text);
+  const tokenMatches = collectComposerPromptInlineTokens(text, references);
   let cursor = 0;
   for (const match of tokenMatches) {
     if (match.start < cursor) {
@@ -185,6 +202,9 @@ export function selectionTouchesMentionBoundary(
   });
 }
 
-export function splitPromptIntoComposerSegments(prompt: string): ComposerPromptSegment[] {
-  return splitPromptTextIntoComposerSegments(prompt);
+export function splitPromptIntoComposerSegments(
+  prompt: string,
+  references?: ContextReferences,
+): ComposerPromptSegment[] {
+  return splitPromptTextIntoComposerSegments(prompt, references);
 }

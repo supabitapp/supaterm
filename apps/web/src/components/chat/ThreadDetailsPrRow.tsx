@@ -39,7 +39,7 @@ import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { readLocalApi } from "~/localApi";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { cn } from "~/lib/utils";
-import { useServerConfigs } from "~/state/entities";
+import { useServerConfigEnvironmentIds } from "~/state/entities";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { usePullRequestStackGate } from "~/state/usePullRequestStack";
 import { useUiStateStore } from "~/uiStateStore";
@@ -132,8 +132,8 @@ export function ThreadDetailsPrRow({
   const messages = useMessages();
   const gt = useGT();
   const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
-  const serverConfigs = useServerConfigs();
-  const supportsPullRequests = serverConfigs.has(environmentId);
+  const configuredEnvironmentIds = useServerConfigEnvironmentIds();
+  const supportsPullRequests = configuredEnvironmentIds.has(environmentId);
   const repository = sourceControlClients.repositorySelector(project?.repositoryIdentity);
   const reference: PullRequestRef | null =
     supportsPullRequests && project !== null
@@ -153,7 +153,7 @@ export function ThreadDetailsPrRow({
   // Select query parts because polling rebuilds unchanged results.
   const detailData = useEnvironmentQuerySelector(detailAtom, selectEnvironmentQueryData);
   const detailQuery = useEnvironmentQueryRefresh(detailAtom);
-  const supportsChecks = serverConfigs.has(environmentId);
+  const supportsChecks = configuredEnvironmentIds.has(environmentId);
   const checksAtom =
     supportsChecks && reference !== null && detailData !== null
       ? pullRequestEnvironment.checks({ environmentId, input: reference })

@@ -21,10 +21,12 @@ import {
   type ComposerDraftAttachmentsAppend,
   captureComposerDraftInsertion,
   countComposerDraftAttachmentsAfterSelection,
+  getComposerDraftAfterSelection,
   getComposerDraftSnapshot,
   type ComposerDraftInsertion,
 } from "./use-composer-drafts";
 import { startComposerDraftOperation } from "./composerDraftOperations";
+import { getQueuedRunEdit, keptQueuedEditAttachments } from "./queued-run-edit";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { loadResizeImageAttachments } from "./preferences";
 import type { AttachPreviewFile } from "../lib/mediaActionsSource";
@@ -33,13 +35,22 @@ export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
   readonly serverConfig: ServerConfig | null | undefined;
   readonly locked?: boolean;
-  readonly existingAttachmentNames?: ReadonlyArray<string>;
+  /** A queued message being edited keeps its attachments outside the draft. */
+  readonly queuedEditThreadKey?: string | null;
 }) {
   const gt = useGT();
   const m = useMessages();
   const reservedNames = useRef(new Map<string, Set<string>>());
   const maxUploadBytes =
     props.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
+  const readEdit = () =>
+    props.queuedEditThreadKey ? getQueuedRunEdit(props.queuedEditThreadKey) : null;
+  const countAfterSelection = (key: string, insertion: ComposerDraftInsertion) => {
+    const edit = readEdit();
+    if (edit === null) return countComposerDraftAttachmentsAfterSelection(key, insertion);
+    const retained = getComposerDraftAfterSelection(key, insertion);
+    return retained.attachments.length + keptQueuedEditAttachments(edit, retained.context).length;
+  };
   const append = async (
     key: string,
     signal: AbortSignal,
@@ -54,10 +65,17 @@ export function useComposerAttachmentActions(props: {
       );
       return { rejected: 0, duplicates: [] };
     }
+    const edit = readEdit();
     return appendComposerDraftAttachments(key, attachments, {
       appendReference: true,
       skipImageReferencesWithoutText: true,
       insertion,
+      maxAttachments:
+        edit === null
+          ? PROVIDER_SEND_TURN_MAX_ATTACHMENTS
+          : (retained) =>
+              PROVIDER_SEND_TURN_MAX_ATTACHMENTS -
+              keptQueuedEditAttachments(edit, retained.context).length,
     });
   };
   // A picker may finish after its draft was discarded or the composer moved off it.
@@ -88,7 +106,7 @@ export function useComposerAttachmentActions(props: {
     const insertion = captureComposerDraftInsertion(key);
     await withDraftOperation(key, async (signal) => {
       const result = await pickComposerMedia({
-        existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
+        existingCount: countAfterSelection(key, insertion),
         source,
         maxVideoBytes: maxUploadBytes,
         resizeImages: await loadResizeImageAttachments(),
@@ -113,7 +131,7 @@ export function useComposerAttachmentActions(props: {
     const insertion = captureComposerDraftInsertion(key);
     await withDraftOperation(key, async (signal) => {
       const result = await pickComposerFiles({
-        existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
+        existingCount: countAfterSelection(key, insertion),
         maxBytes: maxUploadBytes,
         resizeImages: await loadResizeImageAttachments(),
       });
@@ -195,7 +213,7 @@ export function useComposerAttachmentActions(props: {
     reservedNames.current.set(key, names);
     const name = nextPastedTextFileName([
       ...names,
-      ...(props.existingAttachmentNames ?? []),
+      ...(readEdit()?.existingAttachments.map(({ name }) => name) ?? []),
       ...getComposerDraftSnapshot(key).attachments.map((attachment) => attachment.name),
     ]);
     names.add(name);

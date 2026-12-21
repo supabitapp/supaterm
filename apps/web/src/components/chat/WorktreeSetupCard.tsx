@@ -387,6 +387,16 @@ export function WorktreeSetupCard({
             snapshot={snapshot}
             projectRoot={checkingProject ? projectRoot : undefined}
           />
+          {collapsed && setupStage?.status === "failed" ? (
+            <>
+              {setupStage.detail ? (
+                <p className="mb-1 ml-8 wrap-anywhere text-xs text-muted-foreground tabular-nums">
+                  {setupStage.detail}
+                </p>
+              ) : null}
+              {setupStage.tail.length > 0 ? <OutputTail lines={setupStage.tail} failed /> : null}
+            </>
+          ) : null}
         </CollapsiblePanel>
       </Collapsible>
 

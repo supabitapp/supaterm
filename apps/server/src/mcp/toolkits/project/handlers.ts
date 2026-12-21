@@ -784,17 +784,19 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             ...(workspace === undefined ? {} : { workspace }),
           })
           .pipe(
-            Effect.mapError((error) =>
-              error._tag === "OrchestratorMcpFailure"
-                ? error
-                : new OrchestratorMcpFailure({
-                    code:
-                      error._tag === "ThreadImportProjectMismatchError" ||
-                      error._tag === "ThreadImportOtherLinkError"
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  // Only workspace preparation runs after the locked lookup found no imported thread.
+                  // Released sources upload again only when a lost upload is an invalid_request.
+                  code:
+                    error._tag !== "OrchestratorMcpFailure"
+                      ? "orchestration_error"
+                      : error.message === HandoffImport.UPLOAD_OWNER_REFUSAL
                         ? "invalid_request"
-                        : "orchestration_error",
-                    message: error.message,
-                  }),
+                        : "thread_not_found",
+                  message: error.message,
+                }),
             ),
           );
       }),

@@ -1,5 +1,6 @@
 import type {
   AuthCreatePairingCredentialInput,
+  AuthSessionId,
   RelayPairingWords,
   RelayPreparationError,
 } from "@supaterm/contracts";
@@ -34,10 +35,12 @@ export class PairingWords extends Context.Service<
   {
     readonly create: (
       input: AuthCreatePairingCredentialInput,
+      callerSessionId: AuthSessionId,
     ) => Effect.Effect<
       RelayPairingWords,
       | RelayPreparationError
       | PairingWordsOfferError
+      | EnvironmentAuth.ServerAuthInvalidCredentialError
       | EnvironmentAuth.ServerAuthInternalError
       | ManagedLimits.ManagedPolicyRefusedError
     >;
@@ -54,11 +57,11 @@ const make = Effect.gen(function* () {
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const create: PairingWords["Service"]["create"] = Effect.fn("PairingWords.create")(
-    function* (input) {
+    function* (input, callerSessionId) {
       yield* relay.prepareIroh;
       const environmentId = yield* environment.getEnvironmentId;
       const routes = yield* endpoints.resolveAvailable();
-      const issued = yield* auth.issuePairingCredential(input);
+      const issued = yield* auth.issuePairingCredential(input, callerSessionId);
       const revoke = auth.revokePairingLink(issued.id).pipe(Effect.ignore);
       const now = yield* DateTime.now;
       const prepared = yield* relay.irohConnection.pipe(Effect.tapError(() => revoke));

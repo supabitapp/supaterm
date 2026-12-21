@@ -15,7 +15,6 @@ import {
   decodeServiceLauncherContext,
   SERVICE_LAUNCHER_CONTEXT_ENV,
 } from "../service/serviceProtocol.ts";
-import { resolveBaseDir } from "../os-jank.ts";
 import { databaseLiveBytes } from "../persistence/databaseMigrationHead.ts";
 import { migrationPrefetchBytes } from "../persistence/Migrations.ts";
 import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
@@ -47,10 +46,9 @@ const preflightInput = Effect.fn("cli.service_preflight.input")(function* (
     databasePath,
     launcherProtocol,
     trial: {
-      updateCommand:
-        baseDir === (yield* resolveBaseDir(undefined))
-          ? "supaterm update --yes"
-          : `supaterm update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
+      // Always pass --base-dir so an outside shell's SUPATERM_HOME cannot redirect the update away
+      // from this service.
+      updateCommand: `supaterm update --yes --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`,
       launcherVersion:
         launcherProtocol === 3
           ? yield* installedLauncherVersion().pipe(Effect.provide(ProcessRunner.layer))

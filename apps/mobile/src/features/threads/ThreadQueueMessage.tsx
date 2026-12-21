@@ -57,7 +57,7 @@ export function ThreadQueueMessage(props: {
       id,
       title,
       image: id === "moveUp" ? "chevron.up" : "chevron.down",
-      attributes: { disabled: !props.controls.canOpen || beforeRunId === undefined },
+      attributes: { disabled: !props.controls.canMove || beforeRunId === undefined },
     })),
     {
       id: "edit",

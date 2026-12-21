@@ -353,7 +353,7 @@ function backgroundWorkNowItem(
     title: forUser ? (
       <T>Waiting on you</T>
     ) : (
-      <BackgroundWorkTitle title={line.title} action={titleAction} />
+      <BackgroundWorkTitle title={line.title} label={only?.task.label} action={titleAction} />
     ),
     description:
       only && !forUser

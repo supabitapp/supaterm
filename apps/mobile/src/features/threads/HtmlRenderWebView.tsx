@@ -25,6 +25,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 import { annotateHtmlRenderText, type HtmlRenderAnnotation } from "./annotateAssistantText";
 import { T, useGT } from "gt-react-native";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 const ROW_BOTTOM_MARGIN = 8;
 const ACTION_ROW_HEIGHT = 32;
@@ -105,6 +106,7 @@ export function HtmlRenderWebView(props: {
   readonly onLoadError?: () => void;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const theme = useHtmlRenderTheme();
   const openLink = useOpenPullRequest();
   const [initialTheme] = useState(theme);
@@ -192,7 +194,7 @@ export function HtmlRenderWebView(props: {
                 if (key !== ANNOTATE_MENU_KEY || typeof selectedText !== "string") return;
                 // Android drops the selection with its menu; iOS keeps it under the prompt.
                 webView.current?.injectJavaScript("getSelection().removeAllRanges();true;");
-                annotateHtmlRenderText(annotation, selectedText);
+                annotateHtmlRenderText(annotation, selectedText, locale);
               },
             }
           : {})}
