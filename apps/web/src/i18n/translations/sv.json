@@ -17834,6 +17834,8 @@
   "b6ad307ba765d6f4": "Redigera namn och alternativ",
   "6dd647ab5f06aad0": "Startargument",
   "1133859d617c8eea": "Sökväg för CLAUDE_CONFIG_DIR",
+  "a41bee1e3b53d98e": "Sökväg för CLAUDE_CODE_PLUGIN_CACHE_DIR",
+  "0c568bceeae2baeb": "Dela installerade insticksprogram och marknadsplatser mellan Claude-konton. Välj vilka insticksprogram som ska aktiveras för varje konto.",
   "edc61db5a86061b3": "Komprimera automatiskt efter",
   "7fd508716da071e1": "Komprimera inaktiva trådar",
   "d6eaae39684bd18d": "Hoppa över obesvarade frågor",

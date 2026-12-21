@@ -1,7 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerSettings } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { planClaudeAccountSave } from "./claude-accounts";
+import { claudeAccountDraft, planClaudeAccountSave } from "./claude-accounts";
 
 const claude = ProviderDriverKind.make("claudeAgent");
 const work = ProviderInstanceId.make("claudeAgent_work");
@@ -15,7 +15,7 @@ describe("planClaudeAccountSave", () => {
       planClaudeAccountSave({
         providerInstances,
         instanceId: null,
-        draft: { name, configDir },
+        draft: { name, configDir, pluginCachePath: " ~/.claude/plugins " },
       });
 
     expect(plan(" Work ", " ~/.claude-willy ")).toEqual({
@@ -26,7 +26,7 @@ describe("planClaudeAccountSave", () => {
           driver: "claudeAgent",
           enabled: true,
           displayName: "Work",
-          config: { homePath: "~/.claude-willy" },
+          config: { homePath: "~/.claude-willy", pluginCachePath: "~/.claude/plugins" },
         },
       },
     });
@@ -42,14 +42,19 @@ describe("planClaudeAccountSave", () => {
         accentColor: "#ff0000",
         enabled: false,
         environment: [{ name: "TOKEN", value: "", sensitive: true, valueRedacted: true }],
-        config: { homePath: "~/.claude-work", binaryPath: "/opt/claude", launchArgs: "--chrome" },
+        config: {
+          homePath: "~/.claude-work",
+          pluginCachePath: "/shared",
+          binaryPath: "/opt/claude",
+          launchArgs: "--chrome",
+        },
       },
     };
     const edit = (name: string, configDir: string) =>
       planClaudeAccountSave({
         providerInstances,
         instanceId: work,
-        draft: { name, configDir },
+        draft: { ...claudeAccountDraft(providerInstances[work]), name, configDir },
       });
 
     expect(edit("Willy", "~/.claude-willy")).toEqual({
@@ -63,6 +68,7 @@ describe("planClaudeAccountSave", () => {
             binaryPath: "/opt/claude",
             launchArgs: "--chrome",
             homePath: "~/.claude-willy",
+            pluginCachePath: "/shared",
           },
         },
       },
@@ -77,15 +83,20 @@ describe("planClaudeAccountSave", () => {
           accentColor: "#ff0000",
           enabled: false,
           environment: providerInstances[work]!.environment,
-          config: { binaryPath: "/opt/claude", launchArgs: "--chrome" },
+          config: { binaryPath: "/opt/claude", launchArgs: "--chrome", pluginCachePath: "/shared" },
         },
       },
     });
     expect(
       planClaudeAccountSave({
-        providerInstances: { [work]: { driver: claude, config: { homePath: "~/.claude-work" } } },
+        providerInstances: {
+          [work]: {
+            driver: claude,
+            config: { homePath: "~/.claude-work", pluginCachePath: "/shared" },
+          },
+        },
         instanceId: work,
-        draft: { name: "", configDir: "" },
+        draft: claudeAccountDraft(),
       }),
     ).toEqual({
       mutation: { operation: "upsert", instanceId: work, instance: { driver: claude } },

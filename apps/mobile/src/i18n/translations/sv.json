@@ -9264,6 +9264,7 @@
     ["provider"],
     "-konfigurationsmapp som redan är inloggad på den här servern."
   ],
+  "39155bf763f55aca": "Mappar för inställningar och insticksprogram",
   "f86c9de8d9bae612": [
     "Peka på en ",
     ["variable"],
@@ -9279,6 +9280,7 @@
   "a68b246164e32833": "Namn, t.ex. Jobb",
   "58e26374ba52ebca": [["provider"], "-konfigurationsmapp"],
   "4453bd64f3953ed4": ["Konfigurationsmapp, t.ex. ", ["path"]],
+  "904cba047554b90d": "Delad mapp för insticksprogram (valfritt)",
   "200b118f02777c45": "Lägg till",
   "7fd64dbb5d3ef423": "Molnleverantör",
   "bd9f90b23eb90dc2": "Använd din egen API-nyckel",

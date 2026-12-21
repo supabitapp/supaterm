@@ -453,7 +453,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       instanceId,
       credentialKey: continuationGroupKey,
       binaryPath: effectiveConfig.binaryPath,
-      environment: yield* makeClaudeEnvironment(effectiveConfig, processEnv),
+      environment: cliEnvironment,
       onChanged: capabilitiesProbeCache.invalidate.pipe(
         Effect.andThen(snapshot.refresh),
         Effect.ignore,

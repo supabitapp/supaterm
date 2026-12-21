@@ -1,3 +1,4 @@
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import type { MenuAction } from "@react-native-menu/menu";
 import {
   isAtomCommandInterrupted,
@@ -20,7 +21,8 @@ import { Menu } from "../../components/ui/Menu";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
-  claudeConfigDir,
+  CLAUDE_DRIVER,
+  claudeAccountDraft,
   DEFAULT_CLAUDE_INSTANCE_ID,
   planClaudeAccountSave,
   type ClaudeAccountDraft,
@@ -75,7 +77,7 @@ export function ClaudeAccount({
   const [editing, setEditing] = useState(false);
   const { run, pending, error } = useProviderInstanceMutation(environment);
   const instance = environment.serverConfig.settings.providerInstances[provider.instanceId];
-  const configDir = claudeConfigDir(instance);
+  const { configDir } = claudeAccountDraft(instance);
   const name = provider.displayName ?? "Claude";
   const status = !provider.enabled
     ? gt`Turned off`
@@ -155,7 +157,6 @@ export function ClaudeAccount({
         <ClaudeAccountForm
           environment={environment}
           instanceId={provider.instanceId}
-          initial={{ name: instance?.displayName ?? "", configDir }}
           onDone={() => setEditing(false)}
         />
       ) : error ? (
@@ -167,44 +168,60 @@ export function ClaudeAccount({
   );
 }
 
-export function AddClaudeAccount({ environment }: { readonly environment: SettingsTarget }) {
+export function ClaudeAccountEditor({
+  environment,
+  instanceId,
+}: {
+  readonly environment: SettingsTarget;
+  readonly instanceId: ProviderInstanceId | null;
+}) {
   const gt = useGT();
-  const [adding, setAdding] = useState(false);
-  return (
-    <View className="border-t border-border-subtle">
-      {adding ? (
-        <ClaudeAccountForm
-          environment={environment}
-          instanceId={null}
-          initial={{ name: "", configDir: "" }}
-          onDone={() => setAdding(false)}
-        />
-      ) : (
-        <ListActionRow
-          icon="plus"
-          label={gt`Add ${{ provider: "Claude" }} account`}
-          description={gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this server.`}
-          onPress={() => setAdding(true)}
-        />
-      )}
-    </View>
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <ClaudeAccountForm
+        environment={environment}
+        instanceId={instanceId}
+        onDone={() => setEditing(false)}
+      />
+    );
+  }
+  return instanceId === null ? (
+    <ListActionRow
+      icon="plus"
+      label={gt`Add ${{ provider: "Claude" }} account`}
+      description={gt`Use a ${{ provider: "Claude" }} config folder that is already signed in on this server.`}
+      onPress={() => setEditing(true)}
+    />
+  ) : (
+    <ListActionRow
+      icon="folder"
+      label={gt`Config and plugin folders`}
+      onPress={() => setEditing(true)}
+    />
   );
 }
 
 function ClaudeAccountForm({
   environment,
   instanceId,
-  initial,
   onDone,
 }: {
   readonly environment: SettingsTarget;
   readonly instanceId: ProviderInstanceId | null;
-  readonly initial: ClaudeAccountDraft;
   readonly onDone: () => void;
 }) {
   const m = useMessages();
   const gt = useGT();
-  const [draft, setDraft] = useState(initial);
+  const pluginsLabel = gt`Shared plugins folder (optional)`;
+  const locks = managedInstanceLocks(environment.serverConfig.managedPolicy, CLAUDE_DRIVER, m);
+  const [draft, setDraft] = useState(() =>
+    claudeAccountDraft(
+      instanceId === null
+        ? undefined
+        : environment.serverConfig.settings.providerInstances[instanceId],
+    ),
+  );
   const { run, pending, error, setError } = useProviderInstanceMutation(environment);
   function save() {
     const plan = planClaudeAccountSave(
@@ -227,12 +244,12 @@ function ClaudeAccountForm({
     return (
       <TextInput
         accessibilityLabel={label}
-        className="rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
+        className="min-h-[48px] rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
         placeholderTextColorClassName="accent-foreground-muted"
         placeholder={placeholder}
         autoCapitalize="none"
         autoCorrect={false}
-        editable={!pending}
+        editable={!pending && !locks?.configKeys.has(key === "configDir" ? "homePath" : key)}
         value={draft[key]}
         onChangeText={(value) => setDraft((current) => ({ ...current, [key]: value }))}
       />
@@ -240,15 +257,21 @@ function ClaudeAccountForm({
   }
   return (
     <View className="gap-2 px-4 py-3">
-      <Text textRole="footnote" className="text-foreground-muted">
-        {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }} where ${{ product: "Claude Code" }} is already signed in. Sign in there with the ${{ cli: "Claude CLI" }} first.`}
-      </Text>
+      {instanceId === null ? (
+        <Text textRole="footnote" className="text-foreground-muted">
+          {gt`Point at a ${{ variable: "CLAUDE_CONFIG_DIR" }} folder on ${{ environment: environment.label }} where ${{ product: "Claude Code" }} is already signed in. Sign in there with the ${{ cli: "Claude CLI" }} first.`}
+        </Text>
+      ) : null}
       {field("name", gt`Account name`, gt`Name, e.g. Work`)}
       {field(
         "configDir",
         gt`${{ provider: "Claude" }} config folder`,
         gt`Config folder, e.g. ${{ path: "~/.claude-work" }}`,
       )}
+      <Text textRole="footnote" className="text-foreground-muted">
+        {pluginsLabel}
+      </Text>
+      {field("pluginCachePath", pluginsLabel, "~/.claude/plugins")}
       {error ? (
         <Text accessibilityRole="alert" className="text-danger-foreground">
           {error}

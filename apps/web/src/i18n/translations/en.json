@@ -17735,6 +17735,8 @@
   "b6ad307ba765d6f4": "Edit name and options",
   "6dd647ab5f06aad0": "Launch arguments",
   "1133859d617c8eea": "CLAUDE_CONFIG_DIR path",
+  "a41bee1e3b53d98e": "CLAUDE_CODE_PLUGIN_CACHE_DIR path",
+  "0c568bceeae2baeb": "Share installed plugins and marketplaces across Claude accounts. Each account chooses which plugins to enable.",
   "edc61db5a86061b3": "Auto-compact after",
   "7fd508716da071e1": "Compact idle threads",
   "d6eaae39684bd18d": "Skip unanswered questions",

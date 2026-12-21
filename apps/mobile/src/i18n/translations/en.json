@@ -9231,6 +9231,7 @@
     ["provider"],
     " config folder that is already signed in on this server."
   ],
+  "39155bf763f55aca": "Config and plugin folders",
   "f86c9de8d9bae612": [
     "Point at a ",
     ["variable"],
@@ -9246,6 +9247,7 @@
   "a68b246164e32833": "Name, e.g. Work",
   "58e26374ba52ebca": [["provider"], " config folder"],
   "4453bd64f3953ed4": ["Config folder, e.g. ", ["path"]],
+  "904cba047554b90d": "Shared plugins folder (optional)",
   "200b118f02777c45": "Add",
   "7fd64dbb5d3ef423": "Cloud provider",
   "bd9f90b23eb90dc2": "Use your own API key",

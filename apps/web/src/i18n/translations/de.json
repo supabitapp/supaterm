@@ -17963,6 +17963,8 @@
   "b6ad307ba765d6f4": "Name und Optionen bearbeiten",
   "6dd647ab5f06aad0": "Startargumente",
   "1133859d617c8eea": "CLAUDE_CONFIG_DIR-Pfad",
+  "a41bee1e3b53d98e": "CLAUDE_CODE_PLUGIN_CACHE_DIR-Pfad",
+  "0c568bceeae2baeb": "Teile installierte Plugins und Marktplätze mit anderen Claude-Konten. Jedes Konto legt selbst fest, welche Plugins aktiviert sind.",
   "edc61db5a86061b3": "Automatisch komprimieren nach",
   "7fd508716da071e1": "Inaktive Threads komprimieren",
   "d6eaae39684bd18d": "Unbeantwortete Fragen überspringen",

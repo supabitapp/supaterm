@@ -68,19 +68,33 @@ export const hasClaudeTranscript = Effect.fn("hasClaudeTranscript")(function* (i
   return Option.isSome(transcript);
 });
 
+export const resolveClaudePluginCachePath = Effect.fn("resolveClaudePluginCachePath")(function* (
+  config: Pick<ClaudeSettings, "pluginCachePath">,
+  environment?: NodeJS.ProcessEnv,
+  cwd?: string,
+) {
+  const configured = config.pluginCachePath?.trim();
+  const directory = configured || environment?.CLAUDE_CODE_PLUGIN_CACHE_DIR;
+  if (!directory) return undefined;
+  const path = yield* Path.Path;
+  const expanded = expandHomePath(directory, yield* HostProcess.HomeDirectory);
+  return configured || !cwd ? path.resolve(expanded) : path.resolve(cwd, expanded);
+});
+
 export const makeClaudeEnvironment = Effect.fn("makeClaudeEnvironment")(function* (
-  config: Pick<ClaudeSettings, "homePath">,
-  baseEnv?: NodeJS.ProcessEnv,
+  config: Pick<ClaudeSettings, "homePath" | "pluginCachePath">,
+  baseEnv: NodeJS.ProcessEnv = process.env,
 ): Effect.fn.Return<NodeJS.ProcessEnv, never, Path.Path> {
-  const resolvedBaseEnv = baseEnv ?? process.env;
   const homePath = config.homePath.trim();
-  if (homePath.length === 0) return resolvedBaseEnv;
-  const resolvedHomePath = yield* resolveClaudeHomePath(config);
-  return {
-    ...resolvedBaseEnv,
+  const pluginCachePath = yield* resolveClaudePluginCachePath(config);
+  if (!homePath && !pluginCachePath) return baseEnv;
+  const environment = { ...baseEnv };
+  if (homePath) {
     // Changing HOME hides macOS Keychain credentials; use CLAUDE_CONFIG_DIR to keep login access.
-    CLAUDE_CONFIG_DIR: resolvedHomePath,
-  };
+    environment.CLAUDE_CONFIG_DIR = yield* resolveClaudeHomePath(config);
+  }
+  if (pluginCachePath) environment.CLAUDE_CODE_PLUGIN_CACHE_DIR = pluginCachePath;
+  return environment;
 });
 
 // A Claude Code session that launched Supaterm exports these. A claude spawned with them acts as part of

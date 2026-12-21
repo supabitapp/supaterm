@@ -9355,6 +9355,7 @@
     ["provider"],
     " déjà connecté sur ce serveur."
   ],
+  "39155bf763f55aca": "Dossiers de configuration et de plugins",
   "f86c9de8d9bae612": [
     "Indiquez un dossier ",
     ["variable"],
@@ -9370,6 +9371,7 @@
   "a68b246164e32833": "Nom, ex. Travail",
   "58e26374ba52ebca": ["Dossier de configuration ", ["provider"]],
   "4453bd64f3953ed4": ["Dossier de configuration, ex. ", ["path"]],
+  "904cba047554b90d": "Dossier de plugins partagé (facultatif)",
   "200b118f02777c45": "Ajouter",
   "7fd64dbb5d3ef423": "Fournisseur cloud",
   "bd9f90b23eb90dc2": "Utiliser votre propre clé d’API",

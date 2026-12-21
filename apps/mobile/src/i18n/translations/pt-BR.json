@@ -9333,6 +9333,7 @@
     ["provider"],
     " que já esteja conectada neste servidor."
   ],
+  "39155bf763f55aca": "Pastas de configuração e plugins",
   "f86c9de8d9bae612": [
     "Aponte para uma pasta ",
     ["variable"],
@@ -9348,6 +9349,7 @@
   "a68b246164e32833": "Nome, ex.: Trabalho",
   "58e26374ba52ebca": ["Pasta de configuração do ", ["provider"]],
   "4453bd64f3953ed4": ["Pasta de configuração, ex.: ", ["path"]],
+  "904cba047554b90d": "Pasta de plugins compartilhada (opcional)",
   "200b118f02777c45": "Adicionar",
   "7fd64dbb5d3ef423": "Provedor na nuvem",
   "bd9f90b23eb90dc2": "Usar sua própria chave de API",
