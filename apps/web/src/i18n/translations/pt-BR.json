@@ -15315,6 +15315,11 @@
   "05c20e07375e8110": "Rota adicionada",
   "ecf6d25bd856417f": "Ambiente conectado",
   "c786ff3d965c64af": "Não foi possível configurar o acesso dos agentes. Tente novamente nas permissões do ambiente.",
+  "b3fd7bc8eee6beff": [
+    "Com acesso total, os agentes em ",
+    ["source"],
+    " podem usar o novo ambiente mesmo com o aplicativo fechado. Gerencie o acesso em Permissões."
+  ],
   "1ccb63be368ad475": [["environment"], " agora tem outra forma de conexão."],
   "51b74d20061e5f02": "CODIGO",
   "f4a7346fa861118f": "Pesquise hosts ou digite devbox",
@@ -15427,8 +15432,6 @@
   "f1b3d0634ec035cb": "Rótulo (opcional)",
   "b35256ca61016104": "Adicionar fonte",
   "52814dd6f7d0a15c": "Adicionar hub",
-  "be79f0461de1a6d7": ["Compartilhar acesso total com os agentes de ", ["source"]],
-  "6263830870cfcf5b": "Somente para conexões com acesso total. Os agentes podem trabalhar na nova máquina mesmo com o aplicativo fechado.",
   "fa19d6dfe885a810": "Confortável",
   "82489df317cb56f7": "Larga",
   "238e97d628be7d44": "Total",

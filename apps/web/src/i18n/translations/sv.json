@@ -15234,6 +15234,11 @@
   "05c20e07375e8110": "Rutten lades till",
   "ecf6d25bd856417f": "Miljön ansluten",
   "c786ff3d965c64af": "Det gick inte att ställa in agentåtkomst. Försök igen under miljöns behörigheter.",
+  "b3fd7bc8eee6beff": [
+    "Med full åtkomst kan agenter på ",
+    ["source"],
+    " använda den nya miljön även när appen är stängd. Hantera åtkomsten under Behörigheter."
+  ],
   "1ccb63be368ad475": [["environment"], " har nu ytterligare ett sätt att ansluta."],
   "51b74d20061e5f02": "PARKOPPLINGSKOD",
   "f4a7346fa861118f": "Sök värdar eller skriv devbox",
@@ -15346,8 +15351,6 @@
   "f1b3d0634ec035cb": "Etikett (valfritt)",
   "b35256ca61016104": "Lägg till källa",
   "52814dd6f7d0a15c": "Lägg till hubb",
-  "be79f0461de1a6d7": ["Dela full åtkomst med agenter på ", ["source"]],
-  "6263830870cfcf5b": "Gäller bara anslutningar med full åtkomst. Agenter kan arbeta på den nya datorn även när appen är stängd.",
   "fa19d6dfe885a810": "Bekväm",
   "82489df317cb56f7": "Bred",
   "238e97d628be7d44": "Full",

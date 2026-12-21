@@ -17,7 +17,6 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
 import { localLinkSourceAtom } from "../../state/linkOnConnect";
-import { AgentAccessOnConnect } from "../settings/AgentAccessOnConnect";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useConnectEnvironment } from "../../hooks/useConnectEnvironment";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -87,7 +86,7 @@ function threadShowingBrowser(
 export function DesktopWebLinkCoordinator() {
   const gt = useGT();
   const router = useRouter();
-  const { connectPairing, notifyConnected } = useConnectEnvironment();
+  const { connectPairing, notifyConnected, agentAccessNotice } = useConnectEnvironment();
   const primaryEnvironment = usePrimaryEnvironment();
   const openPullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const openChangeRequest = useOpenChangeRequestLink();
@@ -142,23 +141,13 @@ export function DesktopWebLinkCoordinator() {
     }
     const source = appAtomRegistry.get(localLinkSourceAtom);
     const question = gt`Add the backend at ${{ origin }}?`;
-    let allowAgents = true;
-    const confirmed = await (source
-      ? requestConfirmDialog(question, {
-          content: (
-            <AgentAccessOnConnect
-              source={source.label}
-              onChange={(checked) => {
-                allowAgents = checked;
-              }}
-            />
-          ),
-        })
-      : requestConfirmDialog(question));
+    const confirmed = await requestConfirmDialog(
+      source ? `${question}\n\n${agentAccessNotice(source.label)}` : question,
+    );
     if (!confirmed) return;
     const result = await connectPairing({
       pairingUrl,
-      linkFrom: source && allowAgents ? source.environmentId : null,
+      linkFrom: source?.environmentId ?? null,
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) reportPairingFailure(squashAtomCommandFailure(result));

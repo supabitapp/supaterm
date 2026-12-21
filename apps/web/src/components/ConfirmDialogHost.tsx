@@ -84,9 +84,6 @@ export function ConfirmDialogHost() {
             </AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
-        {state.status !== "idle" && state.content ? (
-          <div className="px-6 pb-4">{state.content}</div>
-        ) : null}
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>
             <T>Cancel</T>

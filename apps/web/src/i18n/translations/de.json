@@ -15319,6 +15319,11 @@
   "05c20e07375e8110": "Route hinzugefügt",
   "ecf6d25bd856417f": "Umgebung verbunden",
   "c786ff3d965c64af": "Der Agentenzugriff konnte nicht eingerichtet werden. Versuche es in den Berechtigungen der Umgebung erneut.",
+  "b3fd7bc8eee6beff": [
+    "Bei Vollzugriff können Agenten auf ",
+    ["source"],
+    " die neue Umgebung auch bei geschlossener App nutzen. Unter „Berechtigungen“ kannst du den Zugriff verwalten."
+  ],
   "1ccb63be368ad475": [["environment"], " hat jetzt eine weitere Verbindungsmöglichkeit."],
   "51b74d20061e5f02": "KOPPLUNGSCODE",
   "f4a7346fa861118f": "Hosts durchsuchen oder devbox eingeben",
@@ -15431,8 +15436,6 @@
   "f1b3d0634ec035cb": "Bezeichnung (optional)",
   "b35256ca61016104": "Quelle hinzufügen",
   "52814dd6f7d0a15c": "Hub hinzufügen",
-  "be79f0461de1a6d7": ["Vollzugriff mit Agenten auf ", ["source"], " teilen"],
-  "6263830870cfcf5b": "Nur bei Verbindungen mit Vollzugriff. Agenten können auf dem neuen Rechner weiterarbeiten, auch wenn diese App geschlossen ist.",
   "fa19d6dfe885a810": "Komfortabel",
   "82489df317cb56f7": "Breit",
   "238e97d628be7d44": "Voll",

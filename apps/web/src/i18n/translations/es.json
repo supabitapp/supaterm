@@ -15282,6 +15282,11 @@
   "05c20e07375e8110": "Ruta añadida",
   "ecf6d25bd856417f": "Entorno conectado",
   "c786ff3d965c64af": "No se pudo configurar el acceso de los agentes. Vuelve a intentarlo en los permisos del entorno.",
+  "b3fd7bc8eee6beff": [
+    "Con acceso completo, los agentes de ",
+    ["source"],
+    " pueden usar el nuevo entorno aunque cierres la aplicación. Gestiona el acceso en Permisos."
+  ],
   "1ccb63be368ad475": [["environment"], " tiene ahora otra forma de conectarse."],
   "51b74d20061e5f02": "CÓDIGO",
   "f4a7346fa861118f": "Busca hosts o escribe devbox",
@@ -15394,8 +15399,6 @@
   "f1b3d0634ec035cb": "Etiqueta (opcional)",
   "b35256ca61016104": "Añadir origen",
   "52814dd6f7d0a15c": "Añadir hub",
-  "be79f0461de1a6d7": ["Compartir el acceso completo con los agentes de ", ["source"]],
-  "6263830870cfcf5b": "Solo para conexiones con acceso completo. Los agentes pueden trabajar en el nuevo equipo aunque cierres la aplicación.",
   "fa19d6dfe885a810": "Cómodo",
   "82489df317cb56f7": "Ancho",
   "238e97d628be7d44": "Completo",

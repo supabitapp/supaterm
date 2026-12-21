@@ -15343,6 +15343,11 @@
   "05c20e07375e8110": "Route ajoutée",
   "ecf6d25bd856417f": "Environnement connecté",
   "c786ff3d965c64af": "Impossible de configurer l’accès des agents. Réessayez dans les autorisations de l’environnement.",
+  "b3fd7bc8eee6beff": [
+    "Avec un accès complet, les agents sur ",
+    ["source"],
+    " peuvent utiliser le nouvel environnement même si l’application est fermée. Gérez leur accès dans Autorisations."
+  ],
   "1ccb63be368ad475": [["environment"], " dispose maintenant d’un autre moyen de connexion."],
   "51b74d20061e5f02": "CODEAPPAIRAGE",
   "f4a7346fa861118f": "Rechercher des hôtes ou saisir devbox",
@@ -15455,8 +15460,6 @@
   "f1b3d0634ec035cb": "Libellé (facultatif)",
   "b35256ca61016104": "Ajouter une source",
   "52814dd6f7d0a15c": "Ajouter le hub",
-  "be79f0461de1a6d7": ["Partager l’accès complet avec les agents de ", ["source"]],
-  "6263830870cfcf5b": "Uniquement pour les connexions avec accès complet. Les agents peuvent travailler sur la nouvelle machine même lorsque cette application est fermée.",
   "fa19d6dfe885a810": "Confortable",
   "82489df317cb56f7": "Large",
   "238e97d628be7d44": "Pleine largeur",

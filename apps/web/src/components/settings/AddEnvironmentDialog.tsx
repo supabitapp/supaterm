@@ -51,7 +51,6 @@ import {
 import { connectSshEnvironment as connectSshEnvironmentAtom } from "~/connection/onboarding";
 import { localLinkSourceAtom } from "~/state/linkOnConnect";
 import { useConnectEnvironment } from "~/hooks/useConnectEnvironment";
-import { AgentAccessOnConnect } from "./AgentAccessOnConnect";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
 import { type EnvironmentPresentation } from "~/state/environments";
@@ -96,8 +95,7 @@ export function AddEnvironmentDialog({
   const desktopBridge = window.desktopBridge;
   const localSource = useAtomValue(localLinkSourceAtom);
   const source = routeTarget || prefill ? null : localSource;
-  const [allowAgents, setAllowAgents] = useState(true);
-  const { connectPairing, notifyConnected } = useConnectEnvironment();
+  const { connectPairing, notifyConnected, agentAccessNotice } = useConnectEnvironment();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
@@ -165,7 +163,6 @@ export function AddEnvironmentDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       savedBackendSessionRef.current += 1;
-      setAllowAgents(true);
       setMode(initialMode);
       invitation.reset();
       setSavedBackendForm(emptyRemotePairingForm);
@@ -277,7 +274,7 @@ export function AddEnvironmentDialog({
     const expected = routeTarget ?? prefill;
     const result = await connectPairing({
       ...remotePairingInput,
-      linkFrom: allowAgents && source ? source.environmentId : null,
+      linkFrom: source?.environmentId ?? null,
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
     if (result._tag === "Failure") {
@@ -614,12 +611,9 @@ export function AddEnvironmentDialog({
               />
             )}
             {source && mode !== "ssh" ? (
-              <AgentAccessOnConnect
-                source={source.label}
-                disabled={isAddingSavedBackend}
-                checked={allowAgents}
-                onChange={setAllowAgents}
-              />
+              <p className="text-xs text-muted-foreground wrap-anywhere">
+                {agentAccessNotice(source.label)}
+              </p>
             ) : null}
             {mode !== "ssh" && error ? (
               <p role="alert" className="text-xs text-destructive wrap-anywhere">

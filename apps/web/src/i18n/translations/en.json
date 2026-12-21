@@ -15137,6 +15137,11 @@
   "05c20e07375e8110": "Route added",
   "ecf6d25bd856417f": "Environment connected",
   "c786ff3d965c64af": "Could not set up agent access. Try again in the environment’s Permissions.",
+  "b3fd7bc8eee6beff": [
+    "Full access lets agents on ",
+    ["source"],
+    " use the new environment even when the app is closed. Manage access in Permissions."
+  ],
   "1ccb63be368ad475": [["environment"], " now has another way to connect."],
   "51b74d20061e5f02": "PAIRCODE",
   "f4a7346fa861118f": "Search hosts or type devbox",
@@ -15248,8 +15253,6 @@
   "f1b3d0634ec035cb": "Label (optional)",
   "b35256ca61016104": "Add source",
   "52814dd6f7d0a15c": "Add hub",
-  "be79f0461de1a6d7": ["Share full access with agents on ", ["source"]],
-  "6263830870cfcf5b": "Only for full-access connections. Agents can work on the new machine even when this app is closed.",
   "fa19d6dfe885a810": "Comfortable",
   "82489df317cb56f7": "Wide",
   "238e97d628be7d44": "Full",

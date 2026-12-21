@@ -26,6 +26,8 @@ export function useConnectEnvironment() {
   };
 
   return {
+    agentAccessNotice: (source: string) =>
+      gt`Full access lets agents on ${{ source }} use the new environment even when the app is closed. Manage access in Permissions.`,
     connectPairing: async ({
       linkFrom,
       ...input
