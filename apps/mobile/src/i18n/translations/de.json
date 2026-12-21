@@ -10114,7 +10114,7 @@
   ],
   "8826d571202a4a94": "Bevorzugte Reihenfolge",
   "e24e7413a7f190ff": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen. Android verwendet eventuell trotzdem ein anderes Mikrofon, wenn das bevorzugte nicht geroutet werden kann.",
-  "a8d3f1c412a28aa6": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes oder Bluetooth-Mikrofon wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen.",
+  "49305538bb38f13a": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste. Ein kabelgebundenes Mikrofon (oder ein Bluetooth-Mikrofon, wenn Bluetooth über dem integrierten Mikrofon steht) wird beim ersten Diktieren mit ihm namentlich hinzugefügt; bis dahin fällt es unter „Sonstige“. Wische auf einem benannten Mikrofon nach links, um es zu vergessen.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " von ", ["count"]],
   "de8c535b20542f32": "Vergessen",
   "c067130b3f0daf9d": [["title"], " vergessen"],

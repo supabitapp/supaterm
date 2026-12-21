@@ -1,4 +1,4 @@
-const MICROPHONE_KINDS = ["wired", "bluetooth", "builtIn", "carPlay"] as const;
+const MICROPHONE_KINDS = ["wired", "builtIn", "bluetooth", "carPlay"] as const;
 
 export type MicrophoneKind = (typeof MICROPHONE_KINDS)[number];
 
@@ -95,6 +95,26 @@ export function rememberMicrophones(
     next.splice(kindRow === -1 ? next.length : kindRow, 0, device);
   }
   return next ?? order;
+}
+
+export function ranksBluetoothAboveBuiltIn(order: ReadonlyArray<MicrophoneEntry>): boolean {
+  const first = order.find((entry) => entry.kind === "bluetooth" || entry.kind === "builtIn");
+  return first?.kind === "bluetooth";
+}
+
+/** Orders saved while Bluetooth outranked the built-in microphone by default. */
+export function rankBuiltInAboveBluetooth(
+  saved: ReadonlyArray<MicrophoneEntry>,
+): ReadonlyArray<MicrophoneEntry> {
+  const builtIn = saved.findIndex((entry) => entry.kind === "builtIn");
+  if (builtIn === -1) return saved;
+  const above = saved.slice(0, builtIn);
+  return [
+    ...above.filter((entry) => entry.kind !== "bluetooth"),
+    ...saved.slice(builtIn, builtIn + 1),
+    ...above.filter((entry) => entry.kind === "bluetooth"),
+    ...saved.slice(builtIn + 1),
+  ];
 }
 
 /** The connected input of the first entry that has one, or null for the system default. */

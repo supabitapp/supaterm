@@ -3,7 +3,13 @@ import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { useFocusEffect } from "@react-navigation/native";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";
-import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
+import {
+  AudioModule,
+  AudioQuality,
+  IOSOutputFormat,
+  RecordingPresets,
+  type RecordingStatus,
+} from "expo-audio";
 import { File } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -17,6 +23,7 @@ import {
   type MicrophoneEntry,
   microphoneOrder,
   preferredMicrophoneInput,
+  ranksBluetoothAboveBuiltIn,
   rememberMicrophones,
 } from "../../lib/microphonePriority";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
@@ -52,15 +59,22 @@ import {
 import { useMessages } from "gt-react-native";
 
 // The native constructor expects platform-flattened options, as built by useAudioRecorder.
-const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
-  RecordingPresets.HIGH_QUALITY;
+const { extension, sampleRate, numberOfChannels, bitRate, android } = RecordingPresets.HIGH_QUALITY;
 const VOICE_RECORDING_OPTIONS = {
-  extension: RecordingPresets.HIGH_QUALITY.extension,
-  sampleRate: RecordingPresets.HIGH_QUALITY.sampleRate,
-  numberOfChannels: RecordingPresets.HIGH_QUALITY.numberOfChannels,
-  bitRate: RecordingPresets.HIGH_QUALITY.bitRate,
   isMeteringEnabled: true,
-  ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
+  ...(Platform.OS === "ios"
+    ? {
+        extension: ".wav",
+        sampleRate: 16_000,
+        numberOfChannels: 1,
+        bitRate: 256_000,
+        outputFormat: IOSOutputFormat.LINEARPCM,
+        audioQuality: AudioQuality.MAX,
+        linearPCMBitDepth: 16,
+        linearPCMIsBigEndian: false,
+        linearPCMIsFloat: false,
+      }
+    : { extension, sampleRate, numberOfChannels, bitRate, ...android }),
 };
 
 function keepScreenAwake(tag: string): () => void {
@@ -143,7 +157,10 @@ export const voiceInputAtom = Atom.make((get) => {
       if (order !== known) {
         void runAtomCommand(registry, saveMobilePreferences, {
           transform: (current) => ({
-            microphones: rememberMicrophones(deviceMicrophoneOrder(current.microphones), inputs),
+            microphoneOrder: rememberMicrophones(
+              deviceMicrophoneOrder(current.microphoneOrder),
+              inputs,
+            ),
           }),
         });
       }
@@ -173,13 +190,14 @@ export const voiceInputAtom = Atom.make((get) => {
               ),
             );
         recordingMicrophoneOrder = preferences
-          ? deviceMicrophoneOrder(preferences.microphones)
+          ? deviceMicrophoneOrder(preferences.microphoneOrder)
           : null;
-        const builtInMicFirst =
-          Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
         // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
         await activateAudioSession(token, {
-          allowBluetoothRecording: !builtInMicFirst,
+          allowBluetoothRecording:
+            Platform.OS !== "ios" ||
+            recordingMicrophoneOrder === null ||
+            ranksBluetoothAboveBuiltIn(recordingMicrophoneOrder),
           mixWithOthers: Platform.OS === "ios",
         });
       } catch (error) {
