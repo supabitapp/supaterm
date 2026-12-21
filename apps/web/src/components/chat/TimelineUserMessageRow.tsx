@@ -73,6 +73,7 @@ import {
   LinkIcon,
 } from "@supaterm/icons";
 
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { InlineButton, Button } from "../ui/button";
 import { FreshSessionRow, useModelSwitchNote } from "./V2LifecycleRow";
@@ -278,41 +279,53 @@ function UserFileCards({
   readonly lastCardClassName?: string | undefined;
 }) {
   const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, toggle] = useTimelineDisclosure();
   const foldable = files.length > USER_FILE_CARDS_FOLD_AT;
-  const shown = foldable && !expanded ? files.slice(0, USER_FILE_CARDS_FOLD_AT - 1) : files;
-  const hiddenCount = files.length - shown.length;
+  const renderCard = (file: ChatFileAttachment, index: number) => (
+    <UserFileCard
+      key={file.id}
+      file={file}
+      copyMarkdown={copyMarkdownFor(file)}
+      className={!foldable && index === files.length - 1 ? lastCardClassName : undefined}
+    />
+  );
+  if (!foldable) return files.map(renderCard);
+  const visibleCount = USER_FILE_CARDS_FOLD_AT - 1;
+  const hiddenCount = files.length - visibleCount;
   return (
-    <>
-      {shown.map((file, index) => (
-        <UserFileCard
-          key={file.id}
-          file={file}
-          copyMarkdown={copyMarkdownFor(file)}
-          className={index === shown.length - 1 && !foldable ? lastCardClassName : undefined}
-        />
-      ))}
-      {foldable ? (
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost-muted"
-          aria-expanded={expanded}
-          data-scroll-anchor-ignore
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded
-            ? gt`Show less`
-            : gt`${plural(
-                { count: hiddenCount },
-                {
-                  one: part`Show ${{ count: hiddenCount }} more`,
-                  other: part`Show ${{ count: hiddenCount }} more`,
-                },
-              )}`}
-        </Button>
-      ) : null}
-    </>
+    <Collapsible
+      open={expanded}
+      onOpenChange={(_, details) => toggle(details.event)}
+      className="flex max-w-full flex-col items-end"
+    >
+      <div className="flex max-w-full flex-col gap-1">
+        {files.slice(0, visibleCount).map(renderCard)}
+      </div>
+      <CollapsiblePanel className="max-w-full">
+        <div className="flex flex-col gap-1 pt-1">{files.slice(visibleCount).map(renderCard)}</div>
+      </CollapsiblePanel>
+      <CollapsibleTrigger
+        render={
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost-muted"
+            className="mt-1"
+            data-scroll-anchor-ignore
+          />
+        }
+      >
+        {expanded
+          ? gt`Show less`
+          : gt`${plural(
+              { count: hiddenCount },
+              {
+                one: part`Show ${{ count: hiddenCount }} more`,
+                other: part`Show ${{ count: hiddenCount }} more`,
+              },
+            )}`}
+      </CollapsibleTrigger>
+    </Collapsible>
   );
 }
 

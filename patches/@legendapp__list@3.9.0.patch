@@ -320,6 +320,15 @@ diff --git a/react.js b/react.js
 index ca0217afce6086dcd0bb6d50492abd7a624cd2ae..332c2d7c54a4359551d51a0c954a3a97fe55ec36 100644
 --- a/react.js
 +++ b/react.js
+@@ -5594,7 +5594,7 @@
+     if (((_a3 = state.userScrollAnchorReset) == null ? void 0 : _a3.keys.size) === 0) {
+       state.userScrollAnchorReset = void 0;
+     }
+-  } else if (state.mvcpAnchorLock && !isFollowingEnd) {
++  } else if (state.mvcpAnchorLock && !state.visibleContentAnchor && !isFollowingEnd) {
+     if (!state.scheduledWork.has("mvcpRecalculate")) {
+       state.scheduledWork.frame(
+         () => calculateItemsInView(ctx, { doMVCP: true, mvcpAdjustmentSource: "item-size" }),
 @@ -5871,6 +5871,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
@@ -445,6 +454,15 @@ index ca0217afce6086dcd0bb6d50492abd7a624cd2ae..332c2d7c54a4359551d51a0c954a3a97
    return webExternalScroll ? { onLayout: onExternalLayout } : {};
  }
  function toLayout(rect) {
+@@ -6520,7 +6566,7 @@
+       size: layout
+     });
+   };
+-  const shouldDeferWebShrinkLayoutUpdate = !isInMVCPActiveMode(listState) && previousSize !== void 0 && size + 1 < previousSize;
++  const shouldDeferWebShrinkLayoutUpdate = !listState.visibleContentAnchor && !isInMVCPActiveMode(listState) && previousSize !== void 0 && size + 1 < previousSize;
+   if (shouldDeferWebShrinkLayoutUpdate) {
+     scheduleWebShrinkMeasurement(state, () => {
+       if (state.itemKey === currentItemKey) {
 @@ -7842,10 +7888,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
      [mapPropsRef, renderComponentRef]
    );
@@ -523,6 +541,15 @@ diff --git a/react.mjs b/react.mjs
 index 801cd3d7ab65c0abe63f7ceedac69a524d283fe8..2cce8aa0b3ffeb0e1bde560094db16a8093b6c80 100644
 --- a/react.mjs
 +++ b/react.mjs
+@@ -5573,7 +5573,7 @@
+     if (((_a3 = state.userScrollAnchorReset) == null ? void 0 : _a3.keys.size) === 0) {
+       state.userScrollAnchorReset = void 0;
+     }
+-  } else if (state.mvcpAnchorLock && !isFollowingEnd) {
++  } else if (state.mvcpAnchorLock && !state.visibleContentAnchor && !isFollowingEnd) {
+     if (!state.scheduledWork.has("mvcpRecalculate")) {
+       state.scheduledWork.frame(
+         () => calculateItemsInView(ctx, { doMVCP: true, mvcpAdjustmentSource: "item-size" }),
 @@ -5850,6 +5850,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
@@ -648,6 +675,15 @@ index 801cd3d7ab65c0abe63f7ceedac69a524d283fe8..2cce8aa0b3ffeb0e1bde560094db16a8
    return webExternalScroll ? { onLayout: onExternalLayout } : {};
  }
  function toLayout(rect) {
+@@ -6499,7 +6545,7 @@
+       size: layout
+     });
+   };
+-  const shouldDeferWebShrinkLayoutUpdate = !isInMVCPActiveMode(listState) && previousSize !== void 0 && size + 1 < previousSize;
++  const shouldDeferWebShrinkLayoutUpdate = !listState.visibleContentAnchor && !isInMVCPActiveMode(listState) && previousSize !== void 0 && size + 1 < previousSize;
+   if (shouldDeferWebShrinkLayoutUpdate) {
+     scheduleWebShrinkMeasurement(state, () => {
+       if (state.itemKey === currentItemKey) {
 @@ -7821,10 +7867,10 @@ function useStableRenderComponent(renderComponent, mapProps) {
      [mapPropsRef, renderComponentRef]
    );
