@@ -77,7 +77,7 @@ export function useSplitMotion<T>({
         const to = after.get(pane.id);
         if (!to) continue;
         const from = before.get(pane.id);
-        const transform = from ? paneTransform(from, to, width, height) : "scale(0.98)";
+        const transform = from ? paneTransform(from, to, width, height) : "none";
         if (!transform || skipPane?.(pane)) continue;
         animations.push(
           pane.animate(
