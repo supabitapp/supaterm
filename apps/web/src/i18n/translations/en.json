@@ -8226,7 +8226,6 @@
   "c9d86f68f5e2e61f": "Undo",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "656fc5e1a2d8abe0": "Couldn’t grant agent access",
-  "b516abe97047e616": "Add an HTTPS, Tailscale, or Encrypted Relay address.",
   "1734907d4b72ca4d": "Open Permissions for this environment and try again.",
   "1cb8a5dbdef2d085": ["Clipboard API is unavailable while copying ", ["target"], "."],
   "7ee89f8b69b18700": ["Failed to copy ", ["target"], " to the clipboard."],
@@ -15148,7 +15147,9 @@
     ", get a code in Settings → Sharing & access or run `supaterm auth pairing create`."
   ],
   "7be64f96250de5b9": "Enter a host or choose one from your SSH config.",
+  "54bcad48fbd1a530": "Enter the host and pairing code from the other computer.",
   "3982ffff0001552f": "On the other computer, open Settings → Sharing & access → Pair a device.",
+  "f99ae64efd13a6f4": "Paste an invitation from Supaterm or enter an address and code.",
   "60adb9ac8a8e147c": "Connection method",
   "b1e9f89276e44442": "Address or SSH",
   "516af95b9d8c63b1": "Address and code",

@@ -568,7 +568,11 @@ export function AddEnvironmentDialog({
                 ? gt`On ${{ environment: prefill.label }}, get a code in Settings → Sharing & access or run \`supaterm auth pairing create\`.`
                 : mode === "ssh"
                   ? gt`Enter a host or choose one from your SSH config.`
-                  : gt`On the other computer, open Settings → Sharing & access → Pair a device.`}
+                  : mode === "manual"
+                    ? gt`Enter the host and pairing code from the other computer.`
+                    : desktopBridge
+                      ? gt`On the other computer, open Settings → Sharing & access → Pair a device.`
+                      : gt`Paste an invitation from Supaterm or enter an address and code.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

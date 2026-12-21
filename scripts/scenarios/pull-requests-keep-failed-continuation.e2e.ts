@@ -128,7 +128,7 @@ test(
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
       await dialog.getByRole("button", "Connect", { exact: true }).tap();
-      await screen.getByRole("heading", "Backend added", { exact: true }).waitFor();
+      await screen.getByRole("button", "More actions for Scenario").waitFor();
       await app.open("/pull-requests");
 
       await screen.getByText("Local pull request", { exact: true }).waitFor();

@@ -8370,7 +8370,6 @@
   "c9d86f68f5e2e61f": "Desfazer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "656fc5e1a2d8abe0": "Não foi possível dar acesso aos agentes",
-  "b516abe97047e616": "Adicione um endereço HTTPS, Tailscale ou Encrypted Relay.",
   "1734907d4b72ca4d": "Abra as permissões deste ambiente e tente novamente.",
   "1cb8a5dbdef2d085": [
     "A API da área de transferência não está disponível ao copiar ",
@@ -15326,7 +15325,9 @@
     ", obtenha um código em Configurações → Compartilhamento e acesso ou execute `supaterm auth pairing create`."
   ],
   "7be64f96250de5b9": "Digite um host ou escolha um na configuração do SSH.",
+  "54bcad48fbd1a530": "Digite o host e o código de pareamento do outro computador.",
   "3982ffff0001552f": "No outro computador, abra Configurações → Compartilhamento e acesso → Parear um dispositivo.",
+  "f99ae64efd13a6f4": "Cole um convite do Supaterm ou insira um endereço e um código.",
   "60adb9ac8a8e147c": "Método de conexão",
   "b1e9f89276e44442": "Endereço ou SSH",
   "516af95b9d8c63b1": "Endereço e código",

@@ -8336,7 +8336,6 @@
   "c9d86f68f5e2e61f": "Deshacer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "656fc5e1a2d8abe0": "No se pudo dar acceso a los agentes",
-  "b516abe97047e616": "Añade una dirección HTTPS, de Tailscale o de Encrypted Relay.",
   "1734907d4b72ca4d": "Abre los permisos de este entorno y vuelve a intentarlo.",
   "1cb8a5dbdef2d085": ["La API del portapapeles no está disponible al copiar ", ["target"], "."],
   "7ee89f8b69b18700": ["No se pudo copiar ", ["target"], " al portapapeles."],
@@ -15293,7 +15292,9 @@
     ", obtén un código en Ajustes → Compartir y acceso o ejecuta `supaterm auth pairing create`."
   ],
   "7be64f96250de5b9": "Escribe un host o elige uno de tu configuración SSH.",
+  "54bcad48fbd1a530": "Introduce el host y el código de vinculación del otro equipo.",
   "3982ffff0001552f": "En el otro equipo, abre Ajustes → Compartir y acceso → Vincular un dispositivo.",
+  "f99ae64efd13a6f4": "Pega una invitación de Supaterm o introduce una dirección y un código.",
   "60adb9ac8a8e147c": "Método de conexión",
   "b1e9f89276e44442": "Dirección o SSH",
   "516af95b9d8c63b1": "Dirección y código",

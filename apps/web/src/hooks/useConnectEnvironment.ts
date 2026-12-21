@@ -14,14 +14,11 @@ export function useConnectEnvironment() {
 
   const setupAccess = async (sourceId: EnvironmentId, targetId: EnvironmentId) => {
     const outcome = await linkOnConnect(sourceId, targetId);
-    if (outcome === "linked" || outcome === "skipped") return;
+    if (outcome !== "failed") return;
     toastManager.add({
       type: "warning",
       title: gt`Couldn’t grant agent access`,
-      description:
-        outcome === "no-address"
-          ? gt`Add an HTTPS, Tailscale, or Encrypted Relay address.`
-          : gt`Open Permissions for this environment and try again.`,
+      description: gt`Open Permissions for this environment and try again.`,
     });
   };
 

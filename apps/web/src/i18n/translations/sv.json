@@ -8312,7 +8312,6 @@
   "c9d86f68f5e2e61f": "Ångra",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "656fc5e1a2d8abe0": "Det gick inte att ge agenterna åtkomst",
-  "b516abe97047e616": "Lägg till en adress för HTTPS, Tailscale eller Encrypted Relay.",
   "1734907d4b72ca4d": "Öppna behörigheterna för den här miljön och försök igen.",
   "1cb8a5dbdef2d085": ["Urklipps-API:t är inte tillgängligt vid kopiering av ", ["target"], "."],
   "7ee89f8b69b18700": ["Det gick inte att kopiera ", ["target"], " till urklipp."],
@@ -15245,7 +15244,9 @@
     " kan du hämta en kod under Inställningar → Delning och åtkomst eller köra `supaterm auth pairing create`."
   ],
   "7be64f96250de5b9": "Ange en värd eller välj en i din SSH-konfiguration.",
+  "54bcad48fbd1a530": "Ange värden och parkopplingskoden från den andra datorn.",
   "3982ffff0001552f": "Öppna Inställningar → Delning och åtkomst → Parkoppla en enhet på den andra datorn.",
+  "f99ae64efd13a6f4": "Klistra in en inbjudan från Supaterm eller ange en adress och en kod.",
   "60adb9ac8a8e147c": "Anslutningsmetod",
   "b1e9f89276e44442": "Adress eller SSH",
   "516af95b9d8c63b1": "Adress och kod",

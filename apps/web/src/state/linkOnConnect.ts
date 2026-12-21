@@ -37,8 +37,12 @@ export async function linkOnConnect(sourceId: EnvironmentId, environmentId: Envi
     )
       return { _tag: "Pending" } as const;
     if (session._tag === "Failure") return { _tag: "Unavailable" } as const;
-    if (!sessionHasFullAccess(session.value)) return { _tag: "Limited" } as const;
-    if (!supportsPeerLinks(environment.serverConfig)) return { _tag: "Unavailable" } as const;
+    if (
+      !sessionHasFullAccess(session.value) ||
+      !supportsPeerLinks(environment.serverConfig) ||
+      !environment.serverConfig.environment.capabilities.peerLinkPairingCodes
+    )
+      return { _tag: "Skipped" } as const;
     return { _tag: "Ready", machine: linkableMachine({ ...environment, environmentId }) } as const;
   }).pipe(Atom.withLabel(`peer-links:on-connect:${environmentId}`));
   await waitForAtomValue({
@@ -48,10 +52,10 @@ export async function linkOnConnect(sourceId: EnvironmentId, environmentId: Envi
     timeoutMs: 15_000,
   });
   const state = appAtomRegistry.get(target);
-  if (state._tag === "Limited") return "skipped";
+  if (state._tag === "Skipped") return "skipped";
   if (state._tag !== "Ready" || appAtomRegistry.get(localLinkSourceAtom) !== sourceId)
     return "failed";
-  if (state.machine.urls.length === 0) return "no-address";
+  if (state.machine.urls.length === 0) return "skipped";
   const result = await linkKnownMachine({
     sourceId,
     machine: state.machine,

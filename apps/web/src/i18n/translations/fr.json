@@ -8373,7 +8373,6 @@
   "c9d86f68f5e2e61f": "Annuler",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "656fc5e1a2d8abe0": "Impossible d’autoriser l’accès des agents",
-  "b516abe97047e616": "Ajoutez une adresse HTTPS, Tailscale ou Encrypted Relay.",
   "1734907d4b72ca4d": "Ouvrez les autorisations de cet environnement et réessayez.",
   "1cb8a5dbdef2d085": ["L’API Presse-papiers n’est pas disponible pour copier ", ["target"], "."],
   "7ee89f8b69b18700": ["Échec de la copie de ", ["target"], " dans le presse-papiers."],
@@ -15354,7 +15353,9 @@
     ", obtenez un code dans Paramètres → Partage et accès ou exécutez `supaterm auth pairing create`."
   ],
   "7be64f96250de5b9": "Saisissez un hôte ou choisissez-en un dans votre configuration SSH.",
+  "54bcad48fbd1a530": "Saisissez l’hôte et le code d’association de l’autre ordinateur.",
   "3982ffff0001552f": "Sur l’autre ordinateur, ouvrez Paramètres → Partage et accès → Associer un appareil.",
+  "f99ae64efd13a6f4": "Collez une invitation Supaterm ou saisissez une adresse et un code.",
   "60adb9ac8a8e147c": "Méthode de connexion",
   "b1e9f89276e44442": "Adresse ou SSH",
   "516af95b9d8c63b1": "Adresse et code",

@@ -8395,7 +8395,6 @@
   "c9d86f68f5e2e61f": "Rückgängig",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "656fc5e1a2d8abe0": "Zugriff für Agenten fehlgeschlagen",
-  "b516abe97047e616": "Füge eine HTTPS-, Tailscale- oder Encrypted-Relay-Adresse hinzu.",
   "1734907d4b72ca4d": "Öffne die Berechtigungen dieser Umgebung und versuche es erneut.",
   "1cb8a5dbdef2d085": [
     "Die Zwischenablage-API ist beim Kopieren von ",
@@ -15330,7 +15329,9 @@
     " unter Einstellungen → Freigabe & Zugriff einen Code oder führe `supaterm auth pairing create` aus."
   ],
   "7be64f96250de5b9": "Gib einen Host ein oder wähle einen aus deiner SSH-Konfiguration.",
+  "54bcad48fbd1a530": "Gib den Host und den Kopplungscode des anderen Computers ein.",
   "3982ffff0001552f": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät koppeln.",
+  "f99ae64efd13a6f4": "Füge eine Einladung von Supaterm ein oder gib eine Adresse und einen Code ein.",
   "60adb9ac8a8e147c": "Verbindungsmethode",
   "b1e9f89276e44442": "Adresse oder SSH",
   "516af95b9d8c63b1": "Adresse und Code",
