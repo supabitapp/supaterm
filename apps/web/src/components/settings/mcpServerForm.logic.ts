@@ -197,7 +197,6 @@ function oauthOf(oauth: McpOAuthDraft): Extract<McpServerTransport, { type: "htt
   };
 }
 
-/** The config to save. `previous` is the server being edited or imported: its switch carries over. */
 export function configOf(
   draft: McpServerDraft,
   previous?: Pick<McpServerConfig, "enabled">,

@@ -2,10 +2,6 @@ import {
   AuthSettingsWriteScope,
   codexMcpToolApprovalKey,
   isManagedSettingPath,
-  mcpServerTransportSummary,
-  suggestMcpServerName,
-  type AgentMcpServer,
-  type AgentMcpServerSource,
   type EnvironmentId,
   type McpGatewayServer,
   type McpServerConfig,
@@ -21,14 +17,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { isSupatermMcpServer, isAgentMcpServerOff } from "@supaterm/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import {
-  BuildingIcon,
-  CheckIcon,
-  EllipsisIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-} from "@supaterm/icons";
+import { BuildingIcon, EllipsisIcon, PencilIcon, PlusIcon, Trash2Icon } from "@supaterm/icons";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -41,7 +30,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { McpSessionSignIn } from "../chat/McpSignInAction";
 import { useMcpSignInDialog } from "../chat/McpSignInDialog";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ManagedControl } from "../ManagedPolicy";
 import { McpServerIcon } from "../McpServerIcon";
 import {
@@ -56,7 +44,6 @@ import {
 import { Button, InlineButton } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SettingsSwitch } from "./SettingsSwitch";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -66,14 +53,10 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
   configOf,
-  formatAgentSourcesCompact,
-  formatAgentSourcesDetail,
   gatewayOffImpact,
   sortMcpServers,
-  isAgentMcpServerInSupaterm,
   mcpServerNote,
   projectMcpServerConfigs,
-  sortAgentMcpServers,
   type McpServerGroup,
   type McpServerNote,
   type McpServerNoteTone,
@@ -82,11 +65,6 @@ import {
 const SERVER_ROW =
   "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 first:rounded-t-xl last:rounded-b-xl";
 
-/**
- * Settings → Tools: the environment's own MCP servers, which every agent there gets, the sign-ins
- * Supaterm holds for them, and the servers agents load from their own configs, ready to add. With a
- * project selected, the servers that project adds come first.
- */
 export function ToolsSettingsPanel() {
   const gt = useGT();
   const { environment } = useSettingsScope();
@@ -112,7 +90,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const { scope, groups } = useSettingsScope();
   const navigate = useNavigate();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  // Changing servers and reading other agents' configs both need the providers permission.
   const canManage = useAtomValue(
     serverEnvironment.mcpGatewaySignInStart.permissionAtom(environmentId),
   );
@@ -169,6 +146,17 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const managed = policy && gt`Managed by ${{ organization: policy.organization }}.`;
   const lockedReason = (name: string) =>
     isManagedSettingPath(policy, `mcpServers.${name}`) ? managed : undefined;
+  const disabledServers =
+    canManage && settings
+      ? settings.disabledAgentMcpServers.filter((name) =>
+          projects.length === 0
+            ? isAgentMcpServerOff(settings, name, null)
+            : projects.every(({ id }) => isAgentMcpServerOff(settings, name, id)),
+        )
+      : [];
+  const disabledServersLocked = isManagedSettingPath(policy, "disabledAgentMcpServers")
+    ? managed
+    : undefined;
   const addLockedReason = policy?.lockedSettings.includes("mcpServers") ? managed : undefined;
 
   return (
@@ -317,28 +305,36 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           ) : null
         }
       />
-      {canManage ? (
-        <AgentMcpServerRows
-          environmentId={environmentId}
-          configs={configs}
-          serversOff={
-            settings?.disabledAgentMcpServers.filter((name) =>
-              projects.length === 0
-                ? isAgentMcpServerOff(settings, name, null)
-                : projects.every(({ id }) => isAgentMcpServerOff(settings, name, id)),
-            ) ?? []
-          }
-          canSwitch={
-            canWriteSettings &&
-            settings !== null &&
-            !projectScoped &&
-            !isManagedSettingPath(policy, "disabledAgentMcpServers")
-          }
-          canAdd={canEdit}
-          addLockedReason={addLockedReason}
-          editDisabledReason={editDisabledReason}
-          onImport={servers.importServer}
-        />
+      {disabledServers.length > 0 ? (
+        <SettingsSection id="disabled-agent-mcp-servers" title={gt`Disabled agent servers`}>
+          {disabledServers.map((name) => (
+            <SettingsRow
+              key={name}
+              title={name}
+              control={
+                <EditControl
+                  lockedReason={disabledServersLocked}
+                  disabledReason={editDisabledReason ?? writeDisabledReason}
+                >
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={gt`Turn ${{ server: name }} back on for agents in Supaterm`}
+                    disabled={!canEdit || !canWriteSettings || disabledServersLocked !== undefined}
+                    onClick={() => {
+                      void updateSettings({
+                        environmentId,
+                        input: { patch: { setAgentMcpServerOff: { name, off: false } } },
+                      });
+                    }}
+                  >
+                    <T context="lets agents load an MCP server again">Turn on</T>
+                  </Button>
+                </EditControl>
+              }
+            />
+          ))}
+        </SettingsSection>
       ) : null}
       {rememberedApprovals.length > 0 ? (
         <FoldedSettingsSection
@@ -498,7 +494,7 @@ function McpServerRows({
           title={<T>No MCP servers</T>}
           description={
             canManage ? (
-              <T>Add one here, or from the servers your agents use below.</T>
+              <T>Add MCP servers here to be shared across agents.</T>
             ) : (
               <T>No MCP servers configured on this environment.</T>
             )
@@ -688,7 +684,7 @@ function McpServerActions({
               {source === "agent" ? (
                 <T>
                   Agents in Supaterm will stop loading this server. The original config stays in
-                  place. You can turn it back on under Found in your agents.
+                  place. You can turn it back on under Disabled agent servers.
                 </T>
               ) : source.transport.type === "http" ? (
                 <T>Supaterm signs out unless another configuration uses this sign-in.</T>
@@ -1075,253 +1071,6 @@ function EditControl({
   );
 }
 
-function AgentMcpServerRows({
-  environmentId,
-  configs,
-  serversOff,
-  canSwitch,
-  canAdd,
-  addLockedReason,
-  editDisabledReason,
-  onImport,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly configs: Readonly<Record<string, McpServerConfig>>;
-  readonly serversOff: ReadonlyArray<string>;
-  readonly canSwitch: boolean;
-  readonly canAdd: boolean;
-  readonly addLockedReason: string | undefined;
-  readonly editDisabledReason: string | undefined;
-  readonly onImport: (server: AgentMcpServer, name: string) => void;
-}) {
-  const gt = useGT();
-  const query = useEnvironmentQuery(
-    serverEnvironment.agentMcpServers({ environmentId, input: {} }),
-    useMessages(),
-  );
-  const [agentFilter, setAgentFilter] = useState<string>("all");
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  const isOff = (name: string) => serversOff.includes(name);
-  // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
-  const turnedOff = (name: string) => (
-    <EditControl lockedReason={undefined} disabledReason={editDisabledReason}>
-      <Button
-        size="sm"
-        variant="outline"
-        aria-label={gt`Turn ${{ server: name }} back on for agents in Supaterm`}
-        disabled={!canSwitch}
-        onClick={() => {
-          void updateSettings({
-            environmentId,
-            input: { patch: { setAgentMcpServerOff: { name, off: false } } },
-          });
-        }}
-      >
-        <T context="lets agents load an MCP server again">Turn on</T>
-      </Button>
-    </EditControl>
-  );
-  const section = (children: ReactNode, filter?: ReactNode) => (
-    <SettingsSection
-      id="agent-mcp-servers"
-      title={gt`Found in your agents`}
-      description={
-        <T>
-          Servers from your agents' own configs. Adding one copies it to Supaterm without changing
-          their files.
-        </T>
-      }
-      headerAction={filter}
-    >
-      {children}
-    </SettingsSection>
-  );
-  if (query.data === null) {
-    return section(
-      query.error === null ? (
-        <SettingsRow
-          title={
-            <span className="inline-flex items-center gap-2">
-              <Spinner size="sm" tone="muted" />
-              <T>Reading your agents' configs…</T>
-            </span>
-          }
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        />
-      ) : (
-        <SettingsRow
-          title={<T>Couldn't read your agents' configs</T>}
-          description={<span role="alert">{query.error}</span>}
-          control={
-            <Button variant="outline" size="sm" onClick={() => query.refresh()}>
-              <T>Try again</T>
-            </Button>
-          }
-        />
-      ),
-    );
-  }
-  const names = new Set(Object.keys(configs));
-  // The agents found, once each, in the order they first appear.
-  const agents = [
-    ...new Map(
-      query.data.servers
-        .flatMap((server) => server.sources)
-        .map((source) => [source.driver, source]),
-    ).values(),
-  ];
-  const shown = agents.some((source) => source.driver === agentFilter) ? agentFilter : "all";
-  const servers = sortAgentMcpServers(
-    query.data.servers.filter(
-      (server) => shown === "all" || server.sources.some((source) => source.driver === shown),
-    ),
-    configs,
-  );
-  // A disabled server may come from a file Supaterm doesn't read, such as a plugin's.
-  const found = new Set(query.data.servers.map((server) => server.name));
-  const unlisted = shown === "all" ? serversOff.filter((name) => !found.has(name)) : [];
-  if (servers.length === 0 && unlisted.length === 0) {
-    return section(
-      <SettingsRow
-        title={<T>No MCP servers found</T>}
-        description={
-          <T>None of Claude, Codex, Cursor, Kiro, Antigravity or fx names one in its config.</T>
-        }
-      />,
-    );
-  }
-  const filter =
-    agents.length < 2 ? undefined : (
-      <Select
-        value={shown}
-        onValueChange={(value) => {
-          if (value !== null) setAgentFilter(value);
-        }}
-      >
-        <SelectTrigger aria-label={gt`Show servers from`} className="min-w-40" size="sm">
-          <SelectValue>
-            {shown === "all" ? (
-              <T>All agents</T>
-            ) : (
-              <AgentOption source={agents.find((source) => source.driver === shown)} />
-            )}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectPopup>
-          <SelectItem value="all">
-            <T>All agents</T>
-          </SelectItem>
-          {agents.map((source) => (
-            <SelectItem key={source.driver} value={source.driver}>
-              <AgentOption source={source} />
-            </SelectItem>
-          ))}
-        </SelectPopup>
-      </Select>
-    );
-
-  return section(
-    <div className="@container/servers divide-y divide-border/50">
-      {servers.map((server) => {
-        const added = isAgentMcpServerInSupaterm(server, configs);
-        const unsupported = server.transport === undefined;
-        const off = isOff(server.name);
-        const quiet = added || unsupported || off;
-        const compactSources = formatAgentSourcesCompact(server.sources);
-        const detailSources = formatAgentSourcesDetail(server.sources);
-        const summary =
-          server.transport === undefined ? undefined : mcpServerTransportSummary(server.transport);
-        return (
-          <div
-            key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
-            className={SERVER_ROW}
-          >
-            <McpServerTitle
-              name={server.name}
-              icon={server.icon}
-              command={server.transport?.type === "stdio"}
-              dimmed={quiet}
-              detail={
-                summary !== undefined ? (
-                  <ServerAddressText summary={summary} />
-                ) : server.unsupported === "sse" ? (
-                  <span className="block truncate text-xs leading-5 text-muted-foreground">
-                    <T>SSE transport</T>
-                  </span>
-                ) : undefined
-              }
-            >
-              <SharedTooltipTrigger
-                render={
-                  <span
-                    tabIndex={0}
-                    className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  />
-                }
-                label={detailSources}
-                className="whitespace-pre-line"
-              >
-                <AgentIcons sources={server.sources} dimmed={quiet} />
-                <span className="truncate">{compactSources}</span>
-              </SharedTooltipTrigger>
-            </McpServerTitle>
-            <div className="flex items-center justify-end">
-              {off ? (
-                turnedOff(server.name)
-              ) : added ? (
-                <SharedTooltipTrigger
-                  render={
-                    <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
-                  }
-                  label={gt`Already in Supaterm.`}
-                >
-                  <CheckIcon aria-hidden className="size-3.5 shrink-0" />
-                  <T context="agent MCP server already added to Supaterm">Added</T>
-                </SharedTooltipTrigger>
-              ) : unsupported ? (
-                <SharedTooltipTrigger
-                  render={
-                    <span
-                      tabIndex={0}
-                      className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    />
-                  }
-                  label={gt`Uses SSE, which Supaterm doesn't support.`}
-                >
-                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
-                  <T context="agent MCP server uses unsupported transport">Unsupported</T>
-                </SharedTooltipTrigger>
-              ) : (
-                <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={gt`Add ${{ server: server.name }} to Supaterm`}
-                    disabled={!canAdd}
-                    onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
-                  >
-                    <PlusIcon aria-hidden />
-                    <T context="verb, adds an agent's MCP server to Supaterm">Add</T>
-                  </Button>
-                </EditControl>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      {unlisted.map((name) => (
-        <div key={`off:${name}`} className={SERVER_ROW}>
-          <McpServerTitle name={name} icon={undefined} command={false} dimmed />
-          {turnedOff(name)}
-        </div>
-      ))}
-    </div>,
-    filter,
-  );
-}
-
 /** A server's name with its icon: the one it advertises or its site's, else what kind it is. */
 function McpServerTitle({
   name,
@@ -1368,48 +1117,5 @@ function McpServerTitle({
         {detail}
       </div>
     </div>
-  );
-}
-
-/** The agents whose configs name a server, once each; their names follow in the text. */
-function AgentIcons({
-  sources,
-  dimmed = false,
-}: {
-  readonly sources: ReadonlyArray<AgentMcpServerSource>;
-  readonly dimmed?: boolean;
-}) {
-  const agents = [...new Map(sources.map((source) => [source.driver, source])).values()];
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-flex shrink-0 items-center gap-1", dimmed && "opacity-60")}
-    >
-      {agents.map((source) => (
-        <ProviderInstanceIcon
-          key={source.driver}
-          driverKind={source.driver}
-          displayName={source.agent}
-          badgeContent="none"
-          iconClassName="size-3.5"
-        />
-      ))}
-    </span>
-  );
-}
-
-/** An agent with its logo, as the filter lists it. */
-function AgentOption({ source }: { readonly source: AgentMcpServerSource | undefined }) {
-  if (source === undefined) return null;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <ProviderInstanceIcon
-        driverKind={source.driver}
-        displayName={source.agent}
-        badgeContent="none"
-        iconClassName="size-3.5"
-      />
-      {source.agent}
-    </span>
   );
 }

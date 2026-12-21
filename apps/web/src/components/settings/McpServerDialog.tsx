@@ -1,4 +1,4 @@
-import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId, McpServerConfig } from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { GlobeIcon, PlusIcon, TerminalIcon, XIcon } from "@supaterm/icons";
 import { useId, useRef, useState } from "react";
@@ -19,7 +19,6 @@ import {
 } from "../ui/dialog";
 import { McpServerIcon } from "../McpServerIcon";
 import { Spinner } from "../ui/spinner";
-import { formatAgentSourcesCompact } from "./toolsSettings.logic";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
@@ -38,15 +37,12 @@ import {
 
 type Mode =
   | { readonly kind: "add" }
-  | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig }
-  | { readonly kind: "import"; readonly name: string; readonly server: AgentMcpServer };
+  | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig };
 
-/** Adding, editing and importing an environment's MCP servers, which every agent there gets. */
 export function useMcpServerDialog(options: {
   readonly environmentId: EnvironmentId;
   /** The environment's server names. */
   readonly names: ReadonlySet<string>;
-  /** After a server is added, by hand or from an agent's config. */
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }) {
   const [session, setSession] = useState<{ readonly mode: Mode; readonly id: number } | null>(null);
@@ -78,20 +74,8 @@ export function useMcpServerDialog(options: {
   return {
     add: () => open({ kind: "add" }),
     edit: (name: string, config: McpServerConfig) => open({ kind: "edit", name, config }),
-    importServer: (server: AgentMcpServer, name: string) => open({ kind: "import", name, server }),
     dialog,
   };
-}
-
-function initialDraft(mode: Mode): McpServerDraft {
-  switch (mode.kind) {
-    case "add":
-      return draftOf("");
-    case "edit":
-      return draftOf(mode.name, mode.config.transport);
-    case "import":
-      return draftOf(mode.name, mode.server.transport);
-  }
 }
 
 function McpServerForm({
@@ -112,7 +96,9 @@ function McpServerForm({
   const formId = useId();
   const clientFields = useRef<HTMLDivElement>(null);
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const [draft, setDraft] = useState(() => initialDraft(mode));
+  const [draft, setDraft] = useState(() =>
+    mode.kind === "edit" ? draftOf(mode.name, mode.config.transport) : draftOf(""),
+  );
   const [otherVariables, setOtherVariables] = useState<ReadonlyArray<McpVariableDraft>>([]);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -137,15 +123,7 @@ function McpServerForm({
     setAttempted(true);
     if (saving || removed || draftProblem(draft, taken) !== undefined) return;
     const name = draft.name.trim();
-    // An import is off only when every agent that names it has it switched off.
-    const config = configOf(
-      draft,
-      mode.kind === "edit"
-        ? mode.config
-        : mode.kind === "import"
-          ? { enabled: mode.server.sources.some((source) => source.disabled !== true) }
-          : undefined,
-    );
+    const config = configOf(draft, mode.kind === "edit" ? mode.config : undefined);
     setSaving(true);
     setFailure(null);
     const result = await save({
@@ -172,27 +150,15 @@ function McpServerForm({
         <div className="flex min-w-0 items-center gap-3">
           {mode.kind !== "add" && (
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted/60 ring-1 ring-border/50">
-              <McpServerIcon
-                command={!http}
-                icon={mode.kind === "import" ? mode.server.icon : undefined}
-                className="size-5"
-              />
+              <McpServerIcon command={!http} icon={undefined} className="size-5" />
             </span>
           )}
           <div className="grid min-w-0 gap-1 text-pretty wrap-anywhere">
             <DialogTitle>
-              {mode.kind === "add"
-                ? gt`Add an MCP server`
-                : mode.kind === "edit"
-                  ? gt`Edit ${{ server: mode.name }}`
-                  : gt`Add ${{ server: mode.name }} to Supaterm`}
+              {mode.kind === "add" ? gt`Add an MCP server` : gt`Edit ${{ server: mode.name }}`}
             </DialogTitle>
             <DialogDescription>
-              {mode.kind === "import" ? (
-                gt`Copy from ${{ source: formatAgentSourcesCompact(mode.server.sources) }} for all agents. The original configuration stays unchanged.`
-              ) : (
-                <T>Available to all agents on this machine.</T>
-              )}
+              <T>Available to supported agents on this machine.</T>
             </DialogDescription>
           </div>
         </div>
@@ -436,11 +402,6 @@ function McpServerForm({
                 </>
               ) : null}
             </div>
-          ) : null}
-          {mode.kind === "import" && mode.server.dropped.length > 0 ? (
-            <p className="text-xs text-muted-foreground">
-              {gt`Supaterm doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
-            </p>
           ) : null}
           {removed ? (
             <p role="alert" className="text-sm text-destructive-foreground">

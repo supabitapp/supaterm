@@ -62,7 +62,7 @@ describe("MCP server form", () => {
     ).not.toHaveProperty("oauth");
   });
 
-  it("asks for a value an import left behind", () => {
+  it("requires a value for a new secret header", () => {
     const draft = draftOf("tracker", {
       type: "http",
       url: "https://tracker.example/mcp",

@@ -4,11 +4,9 @@ Open **Settings → Tools** to add, edit, disable or remove an MCP server on the
 environment. You can also ask an agent to set one up and enter any key in a private card.
 Supaterm keeps values marked **Secret** in its secret store. New agent sessions pick up changes.
 
-**Found in your agents** lists servers from the agent configuration files on that environment.
-**Add to Supaterm** copies a server so other agents can use it. Variable references like
-`${NAME}` carry over. Enter literal credentials again in the form and sign in again for OAuth.
-Supaterm leaves the original files untouched. You can turn off an agent's own server for
-Supaterm sessions and turn it back on in Tools.
+Servers you add here are shared across supported agents on that environment. If you turn off
+an agent's own server from a sign-in or startup warning, you can turn it back on under
+**Disabled agent servers** in Tools. Supaterm leaves the agent's configuration files untouched.
 
 When an agent needs you to sign in, look under **Needs attention** in Tools or at the end of the
 conversation on mobile. If the agent session has ended, send a message in that thread to start
