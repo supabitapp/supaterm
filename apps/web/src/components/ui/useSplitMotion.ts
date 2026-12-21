@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { EASE_DRAWER } from "~/lib/motion";
-import { useMediaQuery } from "./useMediaQuery";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { PANEL_ANIMATION_DURATION_MS } from "~/panelAnimations";
+import type { LayoutChangedMeta } from "react-resizable-panels";
 
 interface Bounds {
   left: number;
@@ -23,7 +25,34 @@ function paneTransform(from: Bounds, to: Bounds, width: number, height: number) 
   return `translate(${(left + right) / 2}px, ${(top + bottom) / 2}px) scale(${scaleX}, ${scaleY})`;
 }
 
-export function useSplitMotion(layoutKey: string | null) {
+function measure(group: HTMLElement) {
+  const bounds = new Map<string, Bounds>();
+  const { clientWidth: width, clientHeight: height } = group;
+  const panes = group.querySelectorAll<HTMLElement>(":scope > [data-cell], :scope > [data-panel]");
+  for (const pane of panes) {
+    if (!width || !height || !pane.offsetWidth || !pane.offsetHeight) continue;
+    bounds.set(pane.id, {
+      left: pane.offsetLeft / width,
+      right: (pane.offsetLeft + pane.offsetWidth) / width,
+      top: pane.offsetTop / height,
+      bottom: (pane.offsetTop + pane.offsetHeight) / height,
+    });
+  }
+  return { bounds, panes, width, height };
+}
+
+export function useSplitMotion<T>({
+  layout,
+  onResize,
+  className,
+  skipPane,
+}: {
+  layout: object | null;
+  onResize: (layout: T, meta: LayoutChangedMeta<T>) => void;
+  className?: string;
+  skipPane?: (pane: HTMLElement) => boolean;
+}) {
+  const layoutKey = layout && JSON.stringify(layout);
   const elementRef = useRef<HTMLDivElement>(null);
   const previous = useRef<Map<string, Bounds> | null>(null);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -40,37 +69,20 @@ export function useSplitMotion(layoutKey: string | null) {
     queueMicrotask(() => {
       if (cancelled) return;
       const before = previous.current;
-      const after = new Map<string, Bounds>();
+      const { bounds: after, panes, width, height } = measure(group);
       previous.current = after;
-      const width = group.clientWidth;
-      const height = group.clientHeight;
-      if (!width || !height) return;
-      const panes = group.querySelectorAll<HTMLElement>(
-        ":scope > [data-cell], :scope > [data-panel]",
-      );
-      for (const pane of panes) {
-        if (!pane.offsetWidth || !pane.offsetHeight) continue;
-        after.set(pane.id, {
-          left: pane.offsetLeft / width,
-          right: (pane.offsetLeft + pane.offsetWidth) / width,
-          top: pane.offsetTop / height,
-          bottom: (pane.offsetTop + pane.offsetHeight) / height,
-        });
-      }
       if (!before || !Array.from(after.keys()).some((id) => before.has(id))) return;
-      const duration = after.size < before.size ? 150 : 200;
+      const duration = after.size < before.size ? 150 : PANEL_ANIMATION_DURATION_MS;
       for (const pane of panes) {
         const to = after.get(pane.id);
         if (!to) continue;
         const from = before.get(pane.id);
         const transform = from ? paneTransform(from, to, width, height) : "scale(0.98)";
-        if (!transform) continue;
-        const fixed = pane.querySelector("[data-browser-surface-slot]");
-        if (fixed && from) continue;
+        if (!transform || skipPane?.(pane)) continue;
         animations.push(
           pane.animate(
             [
-              { transform: fixed ? "none" : transform, opacity: from ? 1 : 0 },
+              { transform, opacity: from ? 1 : 0 },
               { transform: "none", opacity: 1 },
             ],
             { duration, easing: EASE_DRAWER },
@@ -82,12 +94,18 @@ export function useSplitMotion(layoutKey: string | null) {
       cancelled = true;
       for (const animation of animations) animation.cancel();
     };
-  }, [layoutKey, reducedMotion]);
+  }, [layoutKey, reducedMotion, skipPane]);
 
   return {
     elementRef,
-    onResize: () => {
-      previous.current = null;
+    className: className ? `relative ${className}` : "relative",
+    onLayoutChanged: (layout: T, meta: LayoutChangedMeta<T>) => {
+      if (!meta.isUserInteraction) return;
+      queueMicrotask(() => {
+        const group = elementRef.current;
+        if (group && layoutKey !== null && !reducedMotion) previous.current = measure(group).bounds;
+      });
+      onResize(layout, meta);
     },
   };
 }

@@ -31,7 +31,7 @@ import { ResizableGrid, ResizableGridCell, ResizableGridline, useGridRef } from 
 import { ChatPaneDropOverlay } from "./ChatPaneDropOverlay";
 import { LinkPullRequestDialogHost } from "../pullRequest/LinkPullRequestDialog";
 import { cn } from "~/lib/utils";
-import { useSplitMotion } from "~/hooks/useSplitMotion";
+import { useSplitMotion } from "../ui/useSplitMotion";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { trackChatPaneWorkspaceMount } from "../../chatPanes/actions";
 import { useGT } from "gt-react";
@@ -157,6 +157,10 @@ function gridTracks(layout: PaneLayout, axis: "column" | "row") {
   }));
 }
 
+function hasBrowserSurface(pane: HTMLElement) {
+  return pane.querySelector("[data-browser-surface-slot]") !== null;
+}
+
 function PaneGrid({
   layout,
   size,
@@ -177,11 +181,12 @@ function PaneGrid({
   // Sizes that change without a drag, like equalizing or reopening, reach the grid through its
   // handle: once dragged, it keeps the sizes it was given over new default sizes.
   const gridRef = useGridRef();
-  const motion = useSplitMotion(
-    collapsed
-      ? null
-      : JSON.stringify([columns, rows, cells.map(({ id, column, row }) => [id, column, row])]),
-  );
+  const motion = useSplitMotion({
+    layout: collapsed ? null : [layout.columns, layout.rows, layout.cells],
+    className: "min-h-0 min-w-0 flex-1",
+    onResize: setTrackSizes,
+    skipPane: hasBrowserSurface,
+  });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes track sizes that change without a drag into the resizable grid's imperative handle
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -193,19 +198,7 @@ function PaneGrid({
     }
   }, [gridRef, layout, split]);
   return (
-    <ResizableGrid
-      gridRef={gridRef}
-      elementRef={motion.elementRef}
-      className="relative min-h-0 min-w-0 flex-1"
-      columns={columns}
-      rows={rows}
-      onLayoutChanged={(next, meta) => {
-        if (split && meta.isUserInteraction) {
-          motion.onResize();
-          setTrackSizes(next);
-        }
-      }}
-    >
+    <ResizableGrid gridRef={gridRef} columns={columns} rows={rows} {...motion}>
       {cells.map((cell) => (
         <ResizableGridCell
           key={cell.id}

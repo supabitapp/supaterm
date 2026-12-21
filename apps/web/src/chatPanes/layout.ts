@@ -392,8 +392,10 @@ export function closePane(layout: PaneLayout, paneId: string): ClosePaneResult |
       ) ?? neighbours[0]!;
     const survivorId = layout.focusedPaneId === paneId ? neighbour.id : layout.focusedPaneId;
     const remaining = normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId });
-    const tracks = axisTracks(layout, axis);
-    const even = tracks.every((track) => Math.abs(track.size - 100 / tracks.length) < 0.01);
+    const equal = equalTrackSizes(layout, axis);
+    const even = axisTracks(layout, axis).every(
+      (track, i) => Math.abs(track.size - equal[i]!) < 0.01,
+    );
     return {
       layout: even ? equalizeAxis(remaining, axis) : remaining,
       survivorId,
@@ -481,22 +483,24 @@ function hasSingleTrackPane(layout: PaneLayout, axis: PaneAxis, index: number) {
   return layout.cells.some((cell) => cellStart(cell, axis) === index && cellSpan(cell, axis) === 1);
 }
 
-function equalizeAxis(layout: PaneLayout, axis: PaneAxis): PaneLayout {
+function equalTrackSizes(layout: PaneLayout, axis: PaneAxis) {
   const tracks = axisTracks(layout, axis);
   const visible = tracks.map((_, index) => hasSingleTrackPane(layout, axis, index));
-  const size = 100 / visible.filter(Boolean).length;
+  const count = visible.filter(Boolean).length;
+  return visible.map((standalone) => (standalone ? 100 / count : 0));
+}
+
+function equalizeAxis(layout: PaneLayout, axis: PaneAxis): PaneLayout {
+  const sizes = equalTrackSizes(layout, axis);
   return withTracks(
     layout,
     axis,
-    tracks.map((track, index) => ({
-      ...track,
-      size: visible[index] ? size : 0,
-    })),
+    axisTracks(layout, axis).map((track, i) => ({ ...track, size: sizes[i]! })),
   );
 }
 
 export function equalizePaneLayout(layout: PaneLayout): PaneLayout {
-  return equalizeAxis(equalizeAxis(layout, "column"), "row");
+  return equalizeAxis(equalizeAxis(normalizePaneLayout(layout), "column"), "row");
 }
 
 /** Pixel floor per track: a track holding a pane by itself must fit that pane's minimum. */
