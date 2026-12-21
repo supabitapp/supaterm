@@ -103,7 +103,11 @@ function guestThread(thread: OrchestrationV2AppThread): OrchestrationV2AppThread
     runtimeMode: thread.runtimeMode,
     branch: null,
     worktreePath: null,
-    lineage: { rootThreadId: thread.id, parentThreadId: null, relationshipToParent: null },
+    lineage: {
+      rootThreadId: thread.id,
+      parentThreadId: null,
+      relationshipToParent: thread.lineage.relationshipToParent,
+    },
     activeProviderThreadId: null,
     forkedFrom: null,
     archivedAt: null,

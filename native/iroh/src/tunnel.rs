@@ -10,7 +10,7 @@ use iroh::endpoint::{Connection, RecvStream, SendStream, VarInt};
 use tokio::{io::AsyncWriteExt, net::TcpStream, sync::Semaphore};
 
 use crate::{
-    node::{selected_path, watch_path},
+    node::{GUEST_ALPN, selected_path, watch_path},
     protocol::{Event, IngressPreamble, Via},
     runtime::Emit,
 };
@@ -44,6 +44,7 @@ async fn serve_streams(
     id: u64,
 ) {
     let endpoint_id = conn.remote_id().to_string();
+    let guest = conn.alpn() == GUEST_ALPN;
     while let Ok((send, recv)) = conn.accept_bi().await {
         let Ok(permit) = streams.clone().try_acquire_owned() else {
             reset(send, recv);
@@ -74,8 +75,31 @@ async fn serve_streams(
                 reset(send, recv);
                 return;
             }
-            splice(tcp, send, recv).await;
+            if guest {
+                guest_exchange(tcp, send, recv).await;
+            } else {
+                splice(tcp, send, recv).await;
+            }
         });
+    }
+}
+
+async fn guest_exchange(mut tcp: TcpStream, mut send: SendStream, mut recv: RecvStream) {
+    let (mut response, mut request) = tcp.split();
+    let stopped = send.stopped();
+    let copied = tokio::select! {
+        _ = stopped => return,
+        result = async {
+            tokio::try_join!(
+                tokio::io::copy(&mut recv, &mut request),
+                tokio::io::copy(&mut response, &mut send),
+            )
+        } => result,
+    };
+    if copied.is_err() {
+        reset(send, recv);
+    } else {
+        let _ = send.finish();
     }
 }
 

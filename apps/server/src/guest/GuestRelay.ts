@@ -59,15 +59,12 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
     if (lifetime <= 0) return yield* unavailable;
     const once = Effect.gen(function* () {
       const process = yield* client.client;
-      const ingress = yield* openIrohListener(
-        (socket, endpointId) => {
-          socket.pause();
-          socket.on("error", () => socket.destroy());
-          const job = run(serveGuestStream(service, socket, { threadId, shareId, endpointId }));
-          socket.once("close", () => job.interruptUnsafe());
-        },
-        { allowHalfOpen: true },
-      );
+      const ingress = yield* openIrohListener((socket, endpointId) => {
+        socket.pause();
+        socket.on("error", () => socket.destroy());
+        const job = run(serveGuestStream(service, socket, { threadId, shareId, endpointId }));
+        socket.once("close", () => job.interruptUnsafe());
+      });
       const guest = process.openGuest({
         secretKey,
         relayUrl,
@@ -78,12 +75,20 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
         try: () => guest.ready,
         catch: () => unavailable,
       }).pipe(Effect.timeout("15 seconds"));
+      if (endpoint === null) {
+        yield* Deferred.fail(ready, new GuestShareCreateError({ reason: "relay_limit" }));
+        return false;
+      }
       yield* Deferred.succeed(ready, endpoint);
       yield* Effect.promise(() => process.exited);
+      return true;
     }).pipe(Effect.scoped);
     const supervise = Effect.gen(function* () {
       while (true) {
-        yield* once.pipe(Effect.catch(() => Deferred.fail(ready, unavailable)));
+        const retry = yield* once.pipe(
+          Effect.catch(() => Deferred.fail(ready, unavailable).pipe(Effect.as(true))),
+        );
+        if (!retry) return;
         yield* Effect.sleep("5 seconds");
       }
     });
@@ -96,8 +101,7 @@ export const makeGuestRelay = Effect.fn("GuestRelay.make")(function* (
     active.set(shareId, { threadId, relayUrl, fiber, opened: savedUrl !== undefined });
     const close = Fiber.interrupt(fiber);
     const online = Deferred.await(ready).pipe(
-      Effect.timeout("18 seconds"),
-      Effect.mapError(() => unavailable),
+      Effect.timeoutOrElse({ duration: "18 seconds", orElse: () => Effect.fail(unavailable) }),
       Effect.onError(() => close),
     );
     const page =

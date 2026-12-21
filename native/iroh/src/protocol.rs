@@ -119,6 +119,8 @@ pub enum Event {
     Hello { protocol: u32, version: String },
     #[serde(rename = "ready")]
     Ready { endpoint_id: String },
+    #[serde(rename = "guest.limit")]
+    GuestLimit { id: String },
     #[serde(rename = "guest.ready")]
     GuestReady { id: String, endpoint_id: String },
     #[serde(rename = "host.ready")]

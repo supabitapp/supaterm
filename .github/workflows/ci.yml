@@ -441,11 +441,13 @@ jobs:
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           components: rustfmt
+          targets: wasm32-unknown-unknown
 
       - name: Check Rust formatting
         run: |
           cargo fmt --manifest-path native/resource-monitor/Cargo.toml -- --check
           cargo fmt --manifest-path native/iroh/Cargo.toml -- --check
+          cargo fmt --manifest-path native/guest-wasm/Cargo.toml -- --check
 
       - name: Cache Rust test builds
         uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
@@ -457,6 +459,9 @@ jobs:
           cache-key: ${{ env.CACHE_PREFIX }}-${{ hashFiles('.cargo/config.toml', 'native/*/Cargo.*', 'native/*/build.rs', 'native/*/src/**', 'native/*/tests/**') }}
           restore-keys: ${{ env.CACHE_PREFIX }}-
           save-on-pull-request: true
+
+      - name: Check the guest viewer for WebAssembly
+        run: cargo check --locked --target wasm32-unknown-unknown --manifest-path native/guest-wasm/Cargo.toml
 
       - name: Test Rust crates
         run: |

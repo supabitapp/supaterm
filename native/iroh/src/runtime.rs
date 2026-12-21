@@ -361,7 +361,8 @@ impl Runtime {
             return Err("guest endpoint already running".into());
         }
         if self.guests.len() >= MAX_GUEST_SHARES {
-            return Err("guest endpoint limit reached".into());
+            (self.emit)(Event::GuestLimit { id });
+            return Ok(());
         }
         let target = self.ingress_target(ingress)?;
         let endpoint =

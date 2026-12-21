@@ -90,6 +90,7 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
     if (req.op === "session" || req.op === "messages" || req.op === "transcribe")
       yield* service.check(peer);
     socket.setTimeout(0);
+    if (req.op === "stream" || req.op === "command-output") socket.resume();
     switch (req.op) {
       case "session":
         return yield* ok();
@@ -181,7 +182,7 @@ export const serveGuestStream = Effect.fn("GuestRelay.serveStream")(function* (
     Effect.scoped,
     Effect.matchCauseEffect({
       onFailure: () => Effect.sync(() => socket.destroy()),
-      onSuccess: () => Effect.sync(() => socket.end()),
+      onSuccess: () => Effect.sync(() => socket.destroySoon()),
     }),
     Effect.asVoid,
   );

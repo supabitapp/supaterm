@@ -358,6 +358,48 @@ fn a_seed_gives_the_endpoint_id_a_relay_address_carries() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn abandoning_idle_guest_streams_releases_their_ingress_slots() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut helper = Helper::spawn();
+    helper.send(json!({
+        "type": "guest.open", "id": "share", "secretKey": hex(&[37; 32]),
+        "relayUrl": relay.to_string(),
+        "ingress": { "address": listener.local_addr().unwrap().to_string(), "secret": INGRESS_SECRET },
+    }));
+    let ready = helper.next("guest.ready").await;
+    let target = iroh::EndpointAddr::new(ready["endpointId"].as_str().unwrap().parse().unwrap())
+        .with_relay_url(relay.clone());
+    let guest = crate::node::bind_guest(relay, SecretKey::from_bytes(&[38; 32]))
+        .await
+        .unwrap();
+    let conn = guest
+        .connect(target, crate::node::GUEST_ALPN)
+        .await
+        .unwrap();
+    let mut idle = Vec::new();
+    tokio::time::timeout(WAIT, async {
+        for _ in 0..40 {
+            let (mut request, mut reply) = conn.open_bi().await.unwrap();
+            request.write_all(b"stream\n").await.unwrap();
+            request.finish().unwrap();
+            let mut socket = tokio::select! {
+                socket = listener.accept() => socket.unwrap().0,
+                result = reply.read_chunk(1) => panic!("guest stream refused: {result:?}"),
+            };
+            socket.write_all(b"ok\n").await.unwrap();
+            let mut header = [0; 3];
+            reply.read_exact(&mut header).await.unwrap();
+            assert_eq!(&header, b"ok\n");
+            reply.stop(0u32.into()).unwrap();
+            idle.push(socket);
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let mut ingress = ingress().await;

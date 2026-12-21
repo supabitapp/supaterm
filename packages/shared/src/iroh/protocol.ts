@@ -18,6 +18,7 @@ export const IrohEvent = Schema.Union([
     version: Schema.String,
   }),
   Schema.Struct({ type: Schema.Literal("ready"), endpointId: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("guest.limit"), id: Schema.String }),
   Schema.Struct({
     type: Schema.Literal("guest.ready"),
     id: Schema.String,

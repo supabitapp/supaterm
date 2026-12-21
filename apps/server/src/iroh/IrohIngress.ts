@@ -93,10 +93,7 @@ function acceptConnection(input: {
   socket.on("error", reject);
 }
 
-export const openIrohListener = (
-  deliver: (socket: NodeNet.Socket, endpointId: string) => void,
-  { allowHalfOpen = false }: { readonly allowHalfOpen?: boolean } = {},
-) =>
+export const openIrohListener = (deliver: (socket: NodeNet.Socket, endpointId: string) => void) =>
   Effect.acquireRelease(
     Effect.callback<
       {
@@ -112,7 +109,7 @@ export const openIrohListener = (
       const expected = Buffer.from(secret, "utf8");
       const paths = new Map<number, IrohVia>();
       const sockets = new Set<NodeNet.Socket>();
-      const listener = NodeNet.createServer({ allowHalfOpen }, (socket) => {
+      const listener = NodeNet.createServer((socket) => {
         sockets.add(socket);
         socket.once("close", () => sockets.delete(socket));
         acceptConnection({

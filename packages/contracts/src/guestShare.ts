@@ -99,6 +99,8 @@ export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 const GUEST_SHARE_CREATE_MESSAGES = {
   disabled: "Guest links are off. Turn them on in Settings > Labs.",
   policy: "Your organization does not allow this guest link.",
+  relay_limit:
+    "This host has reached its guest relay limit. Stop sharing another thread and try again.",
   relay_unavailable:
     "Could not reach the guest relay. Check Encrypted Relay in Settings > Connections.",
   connect_unavailable: "Guest links need Tailscale HTTPS. Turn it on in Settings > Connections.",
@@ -114,6 +116,7 @@ export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateEr
       "disabled",
       "policy",
       "relay_unavailable",
+      "relay_limit",
       "connect_unavailable",
       "thread_unavailable",
       "read_failed",

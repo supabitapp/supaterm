@@ -316,8 +316,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
       </>
     );
   }
-  if (disconnected) return offline;
-  if (!rejected) return <Notice title={gt`Connecting...`} />;
+  if (!rejected) return disconnected ? offline : <Notice title={gt`Connecting...`} />;
   return (
     <Notice
       title={gt`This link has ended or is not valid`}

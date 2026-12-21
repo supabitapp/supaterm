@@ -101,7 +101,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
       readonly outcome: ReturnType<typeof deferred<IrohOfferOutcome>>;
     }
   >();
-  const guests = new Map<string, Pending<string>>();
+  const guests = new Map<string, Pending<string | null>>();
   const joins = new Map<string, Pending<string>>();
   const exit = deferred<void>();
 
@@ -136,8 +136,9 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         startPending?.resolve(event.endpointId);
         startPending = undefined;
         return;
+      case "guest.limit":
       case "guest.ready":
-        guests.get(event.id)?.resolve(event.endpointId);
+        guests.get(event.id)?.resolve(event.type === "guest.ready" ? event.endpointId : null);
         guests.delete(event.id);
         return;
       case "host.ready":
@@ -285,7 +286,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
     openGuest: (config: Omit<Extract<IrohCommand, { type: "guest.open" }>, "type" | "id">) => {
       const id = newId();
       return {
-        ready: call<string>((pending) => guests.set(id, pending), {
+        ready: call<string | null>((pending) => guests.set(id, pending), {
           type: "guest.open",
           id,
           ...config,
