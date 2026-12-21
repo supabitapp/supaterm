@@ -419,7 +419,7 @@ describe("DesktopLifecycle", () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const lifecycle = yield* DesktopLifecycle.DesktopLifecycle;
-          yield* lifecycle.register;
+          yield* lifecycle.register(Effect.succeed(false));
           const emit = (eventName: string) => powerListeners.get(eventName)?.();
 
           // A wake from sleep reports resume, then unlock-screen.

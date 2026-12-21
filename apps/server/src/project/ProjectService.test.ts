@@ -563,7 +563,7 @@ it.layer(layerTest)("ProjectService", (it) => {
       const service = yield* ProjectService.make.pipe(
         Effect.provideService(ServerSettings.ServerSettingsService, {
           ...settings,
-          updateSettings: (patch) =>
+          updateProjectSettingsOverrides: (id, update, patch) =>
             Ref.getAndSet(failWrite, false).pipe(
               Effect.flatMap((fail) =>
                 fail
@@ -573,7 +573,7 @@ it.layer(layerTest)("ProjectService", (it) => {
                         operation: "write-file",
                       }),
                     )
-                  : settings.updateSettings(patch),
+                  : settings.updateProjectSettingsOverrides(id, update, patch),
               ),
             ),
         }),

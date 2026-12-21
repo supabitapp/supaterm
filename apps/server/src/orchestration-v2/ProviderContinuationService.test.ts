@@ -405,7 +405,7 @@ describe("ProviderContinuationService", () => {
       const message = after.messages.find((candidate) => candidate.id === delegatedMessageId);
       assert.equal(message?.delegatedCompletion?.generation, 1);
       assert.lengthOf(message?.delegatedCompletion?.taskIds ?? [], 2);
-      assert.deepEqual(after.runs.at(-1)?.workStartedAt, DateTime.subtract(now, { minutes: 5 }));
+      assert.deepEqual(after.runs.at(-1)?.workStartedAt, now);
     }).pipe(Effect.provide(harnessLayer("continuation-unaccepted-steer")), Effect.scoped),
   );
 

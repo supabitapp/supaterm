@@ -20,7 +20,22 @@ const state = vi.hoisted(() => ({
   command: vi.fn().mockResolvedValue({ _tag: "Success" }),
   workflowCommand: vi.fn().mockResolvedValue({ _tag: "Success" }),
   toast: vi.fn(),
+  version: 0,
+  listeners: new Set<() => void>(),
 }));
+
+// The panel is memoized, so mocked hooks subscribe to `state.version` the way real atoms would.
+async function makeVersionHook() {
+  const { useSyncExternalStore } = await import("react");
+  return () =>
+    useSyncExternalStore(
+      (listener) => {
+        state.listeners.add(listener);
+        return () => state.listeners.delete(listener);
+      },
+      () => state.version,
+    );
+}
 
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
@@ -30,29 +45,49 @@ vi.mock(import("../../chatPanes/actions"), async (original) => ({
   ...(await original()),
   openSideChatBeside: state.openSideChatBeside,
 }));
-vi.mock(import("../../state/entities"), async (original) => ({
-  ...(await original()),
-  useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
-    ref === null
-      ? undefined
-      : {
-          projection: state.projections
-            ? state.projections.get(scopedThreadKey(ref))
-            : state.projection,
-        }) as never,
-  useThreadRelationshipShells: ((ref: { readonly environmentId: string }) =>
-    (state.shells as ReadonlyArray<{ readonly environmentId: string; readonly source: unknown }>)
-      .filter((shell) => shell.environmentId === ref.environmentId)
-      .map((shell) => shell.source)) as never,
-  useProjects: (() => state.projects) as never,
-}));
-vi.mock(import("../../state/environments"), async (original) => ({
-  ...(await original()),
-  useEnvironmentProviders: (() =>
-    new Map(
-      [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
-    )) as never,
-}));
+vi.mock(import("../../state/entities"), async (original) => {
+  const useVersion = await makeVersionHook();
+  return {
+    ...(await original()),
+    useQuietThreadProjection: ((ref: ScopedThreadRef | null) => {
+      useVersion();
+      return ref === null
+        ? undefined
+        : {
+            projection: state.projections
+              ? state.projections.get(scopedThreadKey(ref))
+              : state.projection,
+          };
+    }) as never,
+    useThreadRelationshipShells: ((ref: { readonly environmentId: string }) => {
+      useVersion();
+      return (
+        state.shells as ReadonlyArray<{ readonly environmentId: string; readonly source: unknown }>
+      )
+        .filter((shell) => shell.environmentId === ref.environmentId)
+        .map((shell) => shell.source);
+    }) as never,
+    useProjects: (() => {
+      useVersion();
+      return state.projects;
+    }) as never,
+  };
+});
+vi.mock(import("../../state/environments"), async (original) => {
+  const useVersion = await makeVersionHook();
+  return {
+    ...(await original()),
+    useEnvironmentProviders: (() => {
+      useVersion();
+      return new Map(
+        [...state.configs].map(([id, config]) => [
+          id,
+          (config as { providers: unknown }).providers,
+        ]),
+      );
+    }) as never,
+  };
+});
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: (() => state.canOperateThread) as never,
@@ -131,8 +166,12 @@ async function setup() {
     current = element;
     await act(async () => screen.rerender(element));
   }
-  // The mocked hooks read `state` while rendering, so a new element picks up changes.
-  const update = async () => await act(async () => screen.rerender(cloneElement(current)));
+  const update = async () =>
+    await act(async () => {
+      state.version += 1;
+      for (const listener of state.listeners) listener();
+      screen.rerender(cloneElement(current));
+    });
   const click = async (element: HTMLElement) => await act(async () => element.click());
   const buttons = () => [...container.querySelectorAll("button")];
   const allByLabel = (label: string) =>
