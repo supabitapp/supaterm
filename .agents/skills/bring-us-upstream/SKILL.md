@@ -26,7 +26,6 @@ Fill every ledger row with `Bring`, `Adapt` or `Skip` and a note. Read each diff
 - Default to upstream's implementation, names and wording. Keeping Supaterm's version needs a fork-design entry in `policy.md` or a reason the maintainer approves.
 - **Adapt** means upstream's behavior lands on a fork design. Say where the fork's equivalent lives.
 - **Skip** cites a policy id, or gives evidence for one of these: already present, fixes code Supaterm lacks, or reverted later in the sweep.
-- When a deferred entry blocks an otherwise eligible commit, raise it as a decision.
 - If upstream fixed or reverted a commit later in the sweep, classify the pair together.
 - Note commits that gate features behind Labs or flags, or remove such a gate.
 - Never link, comment on, or open issues or PRs against upstream without the maintainer's explicit approval.
@@ -42,23 +41,24 @@ Send one self-contained message the maintainer can act on from a phone. Do not l
 
 Only these choices need a numbered decision.
 
+- Whether to bring an otherwise eligible commit blocked by a deferred policy entry.
 - A new divergence from upstream.
 - Removing or changing a Supaterm-only feature.
 - A persisted or wire shape that older clients or servers cannot read.
 - A security posture change.
 
-End by asking the maintainer to approve or revise the proposed scope and recommendations. Stop before making any edits. Wait for the maintainer's explicit approval in reply to this proposal, even when there are no open decisions.
+End by asking the maintainer to approve the whole proposal, including its recommendations, or specify which items to port. Stop before making any edits. Wait for the maintainer's explicit approval in reply to this proposal, even when there are no open decisions.
 
 ## 4. Port the approved scope
 
 Port only what the maintainer approved in the pinned range. Treat partial approval as a selective port. Leave unresolved items pending and never advance `sync.json` past them. If the scope expands or a new decision arises, propose it and wait for approval before proceeding with the affected work.
 
-- Bring the sweep in as one import commit. Its message ends with the block from `upstream.py attribution --ledger <ledger>`.
+- Bring a full sweep in as one import commit. Its message ends with the block from `upstream.py attribution --ledger <ledger>`.
 - Put Supaterm repairs and adaptations in separate commits on top.
 - Resolve conflicts by keeping both sides' intent. Never take upstream's copy of a file wholesale when Supaterm has its own edits there, tests included.
 - Apply renames with `scripts/rename_rules.py`. Run `--self-test` after changing it. Resolve every `settled` literal it reports on stderr; SQL and persisted values compare at runtime, so typecheck misses them.
 - Run `simplify` only on Supaterm-authored commits, never on upstream code.
-- A selective port that brings only some features uses authored cherry-picks with their original authors, adds policy entries for what it leaves, and never runs `advance`.
+- A selective port uses cherry-picks with their original authors and never runs `advance`. Record only agreed exclusions in policy and list open decisions in the report.
 
 ### SQLite migrations
 
