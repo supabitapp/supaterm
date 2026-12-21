@@ -3,7 +3,6 @@ import {
   type EnvironmentId,
   type ScopedThreadRef,
   type ThreadId,
-  type ThreadPinnedMessage,
 } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
@@ -57,7 +56,6 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { subscribeThreadRename } from "./threadRenameActionBus";
-import { PinnedMessagesMenu } from "./PinnedMessages";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { isImeComposing } from "~/lib/imeComposition";
@@ -78,9 +76,6 @@ interface ChatHeaderProps {
   onOpenThread: (threadId: ThreadId) => void;
   /** How many fixed controls overlap the header's right end, to keep the title clear of them. */
   trailingControls: keyof typeof TRAILING_CONTROLS_PADDING;
-  pinnedMessages: ReadonlyArray<ThreadPinnedMessage>;
-  onJumpToPinnedMessage: (pin: ThreadPinnedMessage) => void;
-  onUnpinMessage?: ((pin: ThreadPinnedMessage) => void) | undefined;
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
@@ -107,16 +102,12 @@ export const ChatHeader = memo(function ChatHeader({
   parentThreadLink,
   onOpenThread,
   trailingControls,
-  pinnedMessages,
-  onJumpToPinnedMessage,
-  onUnpinMessage,
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
   trailing,
 }: ChatHeaderProps) {
   const gt = useGT();
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
@@ -484,12 +475,6 @@ export const ChatHeader = memo(function ChatHeader({
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
-      <PinnedMessagesMenu
-        pins={pinnedMessages}
-        timestampFormat={timestampFormat}
-        onJump={onJumpToPinnedMessage}
-        onUnpin={onUnpinMessage}
-      />
       {trailing}
     </div>
   );

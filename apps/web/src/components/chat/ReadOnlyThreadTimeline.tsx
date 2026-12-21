@@ -157,7 +157,6 @@ export function ReadOnlyThreadTimeline(props: {
           onIsAtEndChange={follow.onIsAtEndChangeStable}
           onViewportAttach={follow.attachTimelineViewport}
           onFooterGrow={follow.onTimelineFooterGrowStable}
-          onJumpToPinnedMessage={ignore}
           footer={props.renderFooter?.(items) ?? null}
           {...(approvals === undefined
             ? {}

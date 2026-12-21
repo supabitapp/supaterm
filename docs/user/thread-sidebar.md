@@ -119,7 +119,11 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 
 ## Pin messages
 
-Pin messages you want to return to, such as an agreed plan. On web and desktop, hover a message and select the pin button; on mobile, long-press the copy button under your message or tap the pin under an agent response. The pin button in the thread header lists the thread's pins; select one to jump to it. Pins are saved with the thread, up to 50 per thread, and agents can read and add them.
+Pin messages you want to return to, such as an agreed plan. Pins are saved with the thread, up to 50 per thread. Agents can read and add them.
+
+On web and desktop, hover over a message and select the pin button. Select the preview below the thread title to jump to that message. Select it again to cycle through older pins. Use the arrow beside the preview to see all pins, jump to a specific message, or unpin it.
+
+On mobile, long-press the copy button under your message or tap the pin under an agent response. In the thread header, open **Pinned messages** and select a message to jump to it.
 
 ## Usage limits, subagents, and thread details
 

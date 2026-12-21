@@ -87,7 +87,7 @@ describe("chat canvas layout", () => {
         container: { width, height: 988 },
         maxChatWidth: 736,
         composerHeight: 180,
-        findBar: { width: 280, bottom: 48 },
+        topBar: { width: 280, bottom: 48 },
         preview: {
           ...preview,
           width: 240,
@@ -104,7 +104,7 @@ describe("chat canvas layout", () => {
     const tall = resolveChatCanvasLayout({
       container: { width: 640, height: 800 },
       composerHeight: 180,
-      findBar: { width: 280, bottom: 48 },
+      topBar: { width: 280, bottom: 48 },
       preview: {
         ...preview,
         source: { width: 500, height: 1000 },

@@ -1,13 +1,14 @@
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import type { ThreadPinnedMessage } from "@supaterm/contracts";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { PinIcon, PinOffIcon } from "@supaterm/icons";
+import { ChevronDownIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { use, useState } from "react";
 import { cn } from "~/lib/utils";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { type TimelineRow, TimelineRowCtx } from "./timelineRowContext";
 
 export type PinnableProjectedItem = NonNullable<
@@ -59,13 +60,15 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
   );
 }
 
-export function PinnedMessagesMenu({
+export function PinnedMessagesBar({
   pins,
+  lastJumpId,
   timestampFormat,
   onJump,
   onUnpin,
 }: {
   pins: ReadonlyArray<ThreadPinnedMessage>;
+  lastJumpId: ThreadPinnedMessage["messageId"] | undefined;
   timestampFormat: TimestampFormat;
   onJump: (pin: ThreadPinnedMessage) => void;
   onUnpin: ((pin: ThreadPinnedMessage) => void) | undefined;
@@ -73,90 +76,122 @@ export function PinnedMessagesMenu({
   const gt = useGT();
   const m = useMessages();
   const [open, setOpen] = useState(false);
-  if (pins.length === 0) return null;
+  const canvas = use(ChatCanvasTimelineContext);
+  const newestFirst = pins.toReversed();
+  const lastIndex = newestFirst.findIndex((pin) => pin.messageId === lastJumpId);
+  const index = lastIndex + 1 < pins.length ? lastIndex + 1 : 0;
+  const current = newestFirst[index];
+  if (!current) return null;
+  const attachmentLabel = gt`Message with attachments`;
+  const preview = current.preview || attachmentLabel;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
+    <div className="chat-composer-lane shrink-0 pt-1.5">
+      <div
+        ref={canvas?.registerPinnedBar}
+        className="chat-content-lane flex items-center rounded-xl bg-muted/60 p-1"
+      >
+        <button
+          type="button"
+          className="flex min-h-8 min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring active:bg-accent pointer-coarse:min-h-11"
+          aria-label={gt`Jump to pinned message: ${{ preview }}`}
+          onClick={() => onJump(current)}
+        >
+          <PinIcon aria-hidden weight="fill" className="size-3.5 shrink-0 text-muted-foreground" />
+          <span dir="auto" className="truncate">
+            {preview}
+          </span>
+        </button>
+        <Popover open={open} onOpenChange={setOpen}>
+          <Tooltip>
+            <TooltipTrigger
               render={
-                <Button
-                  type="button"
-                  variant="ghost-muted"
-                  size="sm"
-                  className="shrink-0 [-webkit-app-region:no-drag]"
-                  aria-label={gt`${plural({ count: pins.length }, { one: part`${{ count: pins.length }} pinned message`, other: part`${{ count: pins.length }} pinned messages` })}`}
+                <PopoverTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost-muted"
+                      size="sm"
+                      className="pointer-coarse:min-w-11"
+                      aria-label={gt`${plural({ count: pins.length }, { one: part`${{ count: pins.length }} pinned message`, other: part`${{ count: pins.length }} pinned messages` })}`}
+                    />
+                  }
                 />
               }
-            />
-          }
-        >
-          <PinIcon className="size-3.5" />
-          <span className="tabular-nums">{pins.length}</span>
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">
-          <T>Pinned messages</T>
-        </TooltipPopup>
-      </Tooltip>
-      <PopoverPopup align="end" side="bottom" width="md" padding="compact">
-        <ul className="-mx-1 flex flex-col">
-          {pins.map((pin) => {
-            const sentAt = formatDayAwareTimestamp(
-              pin.sentAt,
-              timestampFormat,
-              undefined,
-              undefined,
-              m,
-            );
-            return (
-              <li key={pin.itemId} className="group/pin relative">
-                <button
-                  type="button"
-                  className="flex w-full min-w-0 items-start gap-2.5 rounded-md py-1.5 ps-2 pe-8 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                  onClick={() => {
-                    setOpen(false);
-                    onJump(pin);
-                  }}
-                >
-                  {/* The same mark the timeline minimap draws for a pinned turn. */}
-                  <span aria-hidden className="mt-[9px] h-0.5 w-3 shrink-0 rounded-full bg-info" />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="line-clamp-2 text-sm break-words">
-                      {pin.preview === "" ? gt`Message with attachments` : pin.preview}
-                    </span>
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {pin.role === "user" ? gt`You · ${{ time: sentAt }}` : sentAt}
-                    </span>
-                  </span>
-                </button>
-                {onUnpin ? (
-                  <span className="absolute end-1 top-1 opacity-0 transition-opacity duration-150 pointer-coarse:opacity-100 group-has-[:focus-visible]/pin:opacity-100 group-hover/pin:opacity-100">
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="ghost-muted"
-                            aria-label={gt`Unpin message`}
-                            onClick={() => onUnpin(pin)}
-                          />
-                        }
-                      >
-                        <PinOffIcon className="size-3.5" />
-                      </TooltipTrigger>
-                      <TooltipPopup side="left">
-                        <T>Unpin message</T>
-                      </TooltipPopup>
-                    </Tooltip>
-                  </span>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      </PopoverPopup>
-    </Popover>
+            >
+              {pins.length > 1 ? (
+                <span dir="ltr" className="text-xs tabular-nums">
+                  {index + 1}/{pins.length}
+                </span>
+              ) : null}
+              <ChevronDownIcon aria-hidden className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">
+              <T>Pinned messages</T>
+            </TooltipPopup>
+          </Tooltip>
+          <PopoverPopup align="end" side="bottom" width="md" padding="compact">
+            <ul className="-mx-1 flex flex-col">
+              {newestFirst.map((pin) => {
+                const sentAt = formatDayAwareTimestamp(
+                  pin.sentAt,
+                  timestampFormat,
+                  undefined,
+                  undefined,
+                  m,
+                );
+                return (
+                  <li key={pin.itemId} className="group/pin relative">
+                    <button
+                      type="button"
+                      className="flex w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-md py-1.5 ps-2 pe-8 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:bg-accent pointer-coarse:pe-12"
+                      onClick={() => {
+                        setOpen(false);
+                        onJump(pin);
+                      }}
+                    >
+                      <PinIcon
+                        aria-hidden
+                        weight={pin.messageId === lastJumpId ? "fill" : "regular"}
+                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                      />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span dir="auto" className="line-clamp-2 text-sm wrap-anywhere">
+                          {pin.preview || attachmentLabel}
+                        </span>
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                          {pin.role === "user" ? gt`You · ${{ time: sentAt }}` : sentAt}
+                        </span>
+                      </span>
+                    </button>
+                    {onUnpin ? (
+                      <span className="absolute end-1 top-1 opacity-0 transition-opacity duration-150 motion-reduce:transition-none pointer-coarse:end-2.5 pointer-coarse:top-3 pointer-coarse:opacity-100 group-has-[:focus-visible]/pin:opacity-100 group-hover/pin:opacity-100">
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                type="button"
+                                size="icon-xs"
+                                variant="ghost-muted"
+                                aria-label={gt`Unpin message`}
+                                onClick={() => onUnpin(pin)}
+                              />
+                            }
+                          >
+                            <PinOffIcon className="size-3.5" />
+                          </TooltipTrigger>
+                          <TooltipPopup side="left">
+                            <T>Unpin message</T>
+                          </TooltipPopup>
+                        </Tooltip>
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </PopoverPopup>
+        </Popover>
+      </div>
+    </div>
   );
 }

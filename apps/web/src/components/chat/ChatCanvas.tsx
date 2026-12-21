@@ -76,10 +76,11 @@ export function ChatCanvas({
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
   const htmlPreviewWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const detailsCardWidthProbeRef = useRef<HTMLDivElement | null>(null);
+  const [pinnedBar, registerPinnedBar] = useState<HTMLElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- observes canvas, top bars and timeline resizes and writes the measurements to the canvas store
   useLayoutEffect(() => {
     const element = elementRef.current;
     const probe = widthProbeRef.current;
@@ -128,12 +129,16 @@ export function ChatCanvas({
         }
       }
       const canvasBounds = element.getBoundingClientRect();
-      const findBarBounds = findBar?.getBoundingClientRect();
+      const pinBounds = pinnedBar?.getBoundingClientRect();
+      const topBarBounds = findBar?.getBoundingClientRect() ?? pinBounds;
       const styles = getComputedStyle(probe);
       store.getState().setMeasurements(
         {
-          findBar: findBarBounds
-            ? { width: findBarBounds.width, bottom: findBarBounds.bottom - canvasBounds.top }
+          topBar: topBarBounds
+            ? {
+                width: pinBounds?.width ?? topBarBounds.width,
+                bottom: topBarBounds.bottom - canvasBounds.top,
+              }
             : null,
           width,
           narrowestWidth: transitionWidths?.narrowestWidth ?? width,
@@ -157,6 +162,7 @@ export function ChatCanvas({
     measure();
     const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
     if (findBar) observed.push(findBar);
+    if (pinnedBar) observed.push(pinnedBar);
     if (timelineElement) observed.push(timelineElement);
     const stopObserving = observeResize(observed, measure);
     const stopObservingComposer = composerOverlayElement
@@ -174,7 +180,7 @@ export function ChatCanvas({
       stopObserving();
       stopObservingComposer?.();
     };
-  }, [store, composerOverlayElement, timelineElement, findBarOpen, rightPanelOpen]);
+  }, [store, composerOverlayElement, timelineElement, findBarOpen, pinnedBar, rightPanelOpen]);
   const threadDetailsOpen = useThreadDetailsOpen();
   const detailsCardInlineOpen = threadRef !== null && threadDetailsOpen;
   const model = resolveChatCanvasModel({
@@ -200,7 +206,7 @@ export function ChatCanvas({
   // A floating preview over the lower half of the chat covers the timeline's last rows.
   const previewEndInset =
     !frame || frame.y + frame.height / 2 < height / 2 ? null : Math.ceil(height - frame.y);
-  const timelineContext = { previewEndInset, registerTimeline };
+  const timelineContext = { previewEndInset, registerTimeline, registerPinnedBar };
   const htmlPreviewLane =
     layout.htmlPreview.width > layout.chat.width
       ? {

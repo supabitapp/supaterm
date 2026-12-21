@@ -203,7 +203,6 @@ function baseProps(): Omit<TimelineProps, "timelineEntries"> {
     emptyPlaceholderInset: 0,
     liveFollowEnabled: true,
     onIsAtEndChange: () => {},
-    onJumpToPinnedMessage: () => {},
   };
 }
 
@@ -2809,7 +2808,6 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
     rowIndex: index,
     userText: `Prompt ${index + 1}`,
     assistantText: null,
-    pin: null,
   }));
   const position = createTimelineMinimapPosition();
   await using _screen = await render(
@@ -2817,7 +2815,6 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
       <TimelineMinimap
         gutter={56}
         position={position}
-        onStep={vi.fn()}
         items={items}
         stripMap={new Map()}
         scrollNode={document.body}
@@ -2853,7 +2850,6 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
     rowIndex: index,
     userText: `Prompt ${index + 1}`,
     assistantText: `Reply ${index + 1}`,
-    pin: null,
   }));
   await using _screen = await render(
     createPortal(
@@ -2867,7 +2863,6 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
               stripMap={new Map()}
               scrollNode={popoutWindow.document.body}
               onSelect={vi.fn()}
-              onStep={vi.fn()}
             />
           </div>
         </PortalContainerContext>

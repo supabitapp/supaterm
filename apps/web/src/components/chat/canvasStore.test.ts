@@ -21,7 +21,7 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   detailsCardWidth: 264,
   composerHeight: 180,
   timelineGutter: 0,
-  findBar: null,
+  topBar: null,
 });
 
 describe("chat canvas model", () => {

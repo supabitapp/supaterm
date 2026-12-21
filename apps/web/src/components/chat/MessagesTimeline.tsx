@@ -383,7 +383,6 @@ interface MessagesTimelineProps {
   turnItemSource?: TimelineRowSharedState["turnItemSource"];
   pinnedMessages?: ReadonlyArray<ThreadPinnedMessage>;
   onTogglePinnedMessage?: (projectedItem: PinnableProjectedItem, pinned: boolean) => void;
-  onJumpToPinnedMessage: (pin: ThreadPinnedMessage) => void;
   messageJump?: MessageJump | null;
   onMessageJumpFailed?: MessageJumpHandlers["fail"];
   shortcutsRef?: Ref<TimelineShortcuts | null>;
@@ -504,7 +503,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   turnItemSource,
   pinnedMessages = EMPTY_PINNED_MESSAGES,
   onTogglePinnedMessage,
-  onJumpToPinnedMessage,
   messageJump = null,
   onMessageJumpFailed = NOOP_MESSAGE_JUMP_FAILED,
   shortcutsRef,
@@ -869,7 +867,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // must not change with them or every timeline row re-renders per event.
   const runs = useStableHandoffRuns(runsProp);
   const pinnedItemIds = new Set(pinnedMessages.map((pin) => pin.itemId));
-  const minimapItems = deriveTimelineMinimapItems(rows, timelineEntries, pinnedMessages);
+  const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
 
   const restoreRowIndex = restoringThreadPosition
@@ -1548,19 +1546,20 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   useTimelineMessageJump({
     jump: messageJump,
+    viewport: timelineViewportElement,
+    prefersReducedMotion,
     entries: timelineEntries,
     rows,
     listReady: findListReady,
     historyControls,
     handlers: {
       start: navigateTimeline,
-      scroll: (index) => {
-        void listRef.current?.scrollToIndex({
+      scroll: (index) =>
+        listRef.current?.scrollToIndex({
           index,
           animated: !prefersReducedMotion,
           viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-        });
-      },
+        }),
       unfold: (messageId) => {
         const entry = timelineEntries.find(
           (candidate) => candidate.kind === "message" && candidate.message.id === messageId,
@@ -1868,14 +1867,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   position={minimapPosition}
                   stripMap={minimapStripMap}
                   scrollNode={timelineScrollNode}
-                  onSelect={(item) => {
-                    if (item.pin) {
-                      onJumpToPinnedMessage(item.pin);
-                    } else {
-                      scrollToMinimapTurn(item);
-                    }
-                  }}
-                  onStep={scrollToMinimapTurn}
+                  onSelect={scrollToMinimapTurn}
                 />
               ) : null}
             </TooltipScrollDismissArea>

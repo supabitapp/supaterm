@@ -396,7 +396,7 @@ import { DeviceSetupDialogHost, RevertConfirmHost } from "./chat/ChatOverlayHost
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type { MessagesTimelineHistoryControls, TimelineShortcuts } from "./chat/MessagesTimeline";
-import type { PinnableProjectedItem } from "./chat/PinnedMessages";
+import { PinnedMessagesBar, type PinnableProjectedItem } from "./chat/PinnedMessages";
 import type { MessageJump, MessageJumpFailure } from "@supaterm/client-runtime/message-jump";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
@@ -705,6 +705,7 @@ export default function ChatView(props: ChatViewProps) {
   const [pinnedMessageJump, setPinnedMessageJump] = useState<
     (MessageJump & { readonly threadKey: string }) | null
   >(null);
+  const threadPinJump = pinnedMessageJump?.threadKey === routeThreadKey ? pinnedMessageJump : null;
   const togglePinnedMessageStable = useStableCallback(
     (projectedItem: PinnableProjectedItem, pinned: boolean) => {
       const command = pinned ? unpinThreadMessage : pinThreadMessage;
@@ -4338,9 +4339,6 @@ export default function ChatView(props: ChatViewProps) {
                   parentThreadLink={headerParentThreadLink}
                   onOpenThread={onOpenRelatedThreadStable}
                   trailingControls={headerTrailingControls}
-                  pinnedMessages={pinnedMessages}
-                  onJumpToPinnedMessage={jumpToPinnedMessageStable}
-                  {...(canOperateThread ? { onUnpinMessage: unpinMessageStable } : {})}
                   onNewThreadInProject={
                     poppedOut ? undefined : handleNewThreadInActiveProjectStable
                   }
@@ -4391,32 +4389,46 @@ export default function ChatView(props: ChatViewProps) {
                 }
               >
                 <WorkspaceDropOverlay active={isWorkspaceFileDragActive} />
-                <ChatBannerLane
-                  environmentId={activeThread.environmentId}
-                  routeThreadKey={routeThreadKey}
-                  providerStatus={visibleProviderStatus}
-                  providerStatusDismissalKey={providerStatusDismissalKey}
-                  onOpenProviderSetup={openProviderSetupStable}
-                  threadId={activeThread.id}
-                  threadError={
-                    workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
-                  }
-                  threadErrorClass={
-                    threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
-                  }
-                  threadErrorCode={
-                    threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
-                  }
-                  threadErrorBannerKey={threadErrorBannerKey}
-                  setThreadError={setThreadError}
-                  setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
-                >
-                  <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
-                </ChatBannerLane>
+                {pinnedMessages.length > 0 ? (
+                  <PinnedMessagesBar
+                    key={routeThreadKey}
+                    pins={pinnedMessages}
+                    lastJumpId={threadPinJump?.messageId}
+                    timestampFormat={timestampFormat}
+                    onJump={jumpToPinnedMessageStable}
+                    onUnpin={canOperateThread ? unpinMessageStable : undefined}
+                  />
+                ) : null}
                 <div
                   {...conversationArea}
                   className="relative flex min-h-0 flex-1 flex-col bg-background"
                 >
+                  <ChatBannerLane
+                    environmentId={activeThread.environmentId}
+                    routeThreadKey={routeThreadKey}
+                    providerStatus={visibleProviderStatus}
+                    providerStatusDismissalKey={providerStatusDismissalKey}
+                    onOpenProviderSetup={openProviderSetupStable}
+                    threadId={activeThread.id}
+                    threadError={
+                      workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                    }
+                    threadErrorClass={
+                      threadErrorIsServerRuntimeError
+                        ? (serverRuntime?.lastErrorClass ?? null)
+                        : null
+                    }
+                    threadErrorCode={
+                      threadErrorIsServerRuntimeError
+                        ? (serverRuntime?.lastErrorCode ?? null)
+                        : null
+                    }
+                    threadErrorBannerKey={threadErrorBannerKey}
+                    setThreadError={setThreadError}
+                    setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
+                  >
+                    <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
+                  </ChatBannerLane>
                   <WorkspaceMutationIdContext value={workspaceMutationId}>
                     <ThreadTimeline
                       pendingApprovals={pendingApprovals}
@@ -4534,7 +4546,6 @@ export default function ChatView(props: ChatViewProps) {
                       onToolOutputCollapsedAtEnd={onToolOutputCollapsedAtEndStable}
                       onViewportAttach={attachTimelineViewport}
                       onFooterGrow={onTimelineFooterGrowStable}
-                      onJumpToPinnedMessage={jumpToPinnedMessageStable}
                       hideEmptyPlaceholder={isDraftHeroState}
                       loading={!isDraftHeroState && threadDetailLoading}
                       topFadeEnabled={!hasTimelineTopBanner}
@@ -4545,9 +4556,7 @@ export default function ChatView(props: ChatViewProps) {
                       {...(canOperateThread
                         ? { onTogglePinnedMessage: togglePinnedMessageStable }
                         : {})}
-                      messageJump={
-                        pinnedMessageJump?.threadKey === routeThreadKey ? pinnedMessageJump : null
-                      }
+                      messageJump={threadPinJump}
                       onMessageJumpFailed={reportPinnedMessageJumpFailureStable}
                     />
                   </WorkspaceMutationIdContext>

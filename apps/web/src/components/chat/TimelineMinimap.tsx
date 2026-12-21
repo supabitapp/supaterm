@@ -55,7 +55,6 @@ export function TimelineMinimap({
   items,
   stripMap,
   onSelect,
-  onStep,
 }: {
   gutter: number;
   position: StoreApi<TimelineMinimapPosition>;
@@ -63,7 +62,6 @@ export function TimelineMinimap({
   items: ReadonlyArray<TimelineMinimapItem>;
   stripMap: Map<string, HTMLSpanElement>;
   onSelect: (item: TimelineMinimapItem) => void;
-  onStep: (item: TimelineMinimapItem) => void;
 }) {
   const gt = useGT();
   const currentIndex = useStore(position, (state) => state.currentIndex);
@@ -191,15 +189,11 @@ export function TimelineMinimap({
             disabled={previousItem === null}
             interactive={navigationInteractive}
             onClick={() => {
-              if (previousItem) onStep(previousItem);
+              if (previousItem) onSelect(previousItem);
             }}
           />
           <button
-            aria-label={
-              activeItem?.pin
-                ? gt`Jump to pinned message: ${{ preview: activeItem.pin.preview }}`
-                : gt`Jump to message: ${{ text: activeItem?.userText ?? gt`User message` }}`
-            }
+            aria-label={gt`Jump to message: ${{ text: activeItem?.userText ?? gt`User message` }}`}
             className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             onBlur={() => setActiveIndex(null)}
             onClick={(event) => {
@@ -249,7 +243,6 @@ export function TimelineMinimap({
               const top = `${resolveTimelineMinimapTopPercent(index, markCount)}%`;
               const activeDistance =
                 activeMarkIndex === null ? null : Math.abs(index - activeMarkIndex);
-              const pinned = markItems.some((markItem) => markItem.pin !== null);
               return (
                 // Compositor-friendly on purpose: in-view state and the hover
                 // fisheye animate constantly (every scroll tick and streaming
@@ -258,15 +251,8 @@ export function TimelineMinimap({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
-                    pinned
-                      ? activeDistance === 0
-                        ? "bg-info"
-                        : "bg-info/60"
-                      : activeDistance === 0
-                        ? "bg-muted-foreground/75"
-                        : "bg-muted-foreground/35",
-                    pinned ? "after:bg-info" : "after:bg-foreground/90",
+                    "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/90 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
+                    activeDistance === 0 ? "bg-muted-foreground/75" : "bg-muted-foreground/35",
                     activeDistance === 0
                       ? "scale-x-100"
                       : activeDistance === 1
@@ -297,7 +283,7 @@ export function TimelineMinimap({
             disabled={nextItem === null}
             interactive={navigationInteractive}
             onClick={() => {
-              if (nextItem) onStep(nextItem);
+              if (nextItem) onSelect(nextItem);
             }}
           />
         </div>

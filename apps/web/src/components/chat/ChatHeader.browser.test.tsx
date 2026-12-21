@@ -37,8 +37,6 @@ function header(title: string) {
         onOpenThread={() => {}}
         trailingControls={3}
         onNewThreadInProject={() => {}}
-        pinnedMessages={[]}
-        onJumpToPinnedMessage={() => {}}
       />
       <div tabIndex={0}>Outside rename</div>
     </>
