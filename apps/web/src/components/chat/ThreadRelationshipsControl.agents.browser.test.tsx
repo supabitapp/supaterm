@@ -14,7 +14,6 @@ const state = vi.hoisted(() => ({
   openSideChatBeside: vi.fn(() => "opened" as const),
   shells: [] as unknown[],
   projects: [] as unknown[],
-  configs: new Map<string, unknown>(),
   showTooltips: false,
   canOperateThread: true,
   command: vi.fn().mockResolvedValue({ _tag: "Success" }),
@@ -73,13 +72,6 @@ vi.mock(import("../../state/entities"), async (original) => {
     }) as never,
   };
 });
-vi.mock(import("../../state/environments"), async (original) => ({
-  ...(await original()),
-  useEnvironmentProviders: (() =>
-    new Map(
-      [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
-    )) as never,
-}));
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: (() => state.canOperateThread) as never,
@@ -138,7 +130,6 @@ import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 async function setup() {
   state.shells = [];
   state.projects = [];
-  state.configs.clear();
   state.showTooltips = false;
   state.canOperateThread = true;
   state.navigate.mockClear();
