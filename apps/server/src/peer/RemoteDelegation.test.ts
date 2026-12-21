@@ -3024,7 +3024,7 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
 );
 
 it.effect(
-  "stopping a remote task there withdraws its queued question, and a restart keeps other queued work",
+  "a stopped remote task withdraws its queued question, also one an older build left queued",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -3035,7 +3035,7 @@ it.effect(
         >([]);
         const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
         const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
-        const { taskId, ordinaryId } = yield* Effect.scoped(
+        const { taskId, messageId, ordinaryId, leftAt } = yield* Effect.scoped(
           Effect.gen(function* () {
             const before = yield* makeLaptop(database, offers, linking, Effect.never);
             yield* linkTo(before.links, b, "full-access");
@@ -3080,14 +3080,46 @@ it.effect(
             });
             expect(yield* before.projections.getOpenRemoteDelegatedTasks).toEqual([]);
             const { runs } = yield* before.orchestrator.getThreadProjection(parentThreadId);
-            expect(runs.find((run) => run.userMessageId === messageId)?.status).toBe("cancelled");
+            const question = runs.find((run) => run.userMessageId === messageId)!;
+            expect(question.status).toBe("cancelled");
             expect(runs.find((run) => run.userMessageId === ordinaryId)?.status).toBe("queued");
-            return { taskId, ordinaryId };
+            // An older build left the question queued after its task stopped.
+            const left = yield* before.sink.write({
+              commandId: CommandId.make("command:seed:legacy-queued-question"),
+              events: [
+                {
+                  id: EventId.make("event:seed:legacy-queued-question"),
+                  type: "run.updated",
+                  threadId: parentThreadId,
+                  runId: question.id,
+                  nodeId: question.rootNodeId ?? undefined,
+                  providerInstanceId: instanceId,
+                  occurredAt: yield* DateTime.now,
+                  payload: { ...question, status: "queued", completedAt: null },
+                },
+              ],
+            });
+            return { taskId, messageId, ordinaryId, leftAt: left.at(-1)!.sequence };
           }),
         );
 
         const after = yield* makeLaptop(database, offers, linking);
         yield* after.remote.start();
+        yield* after.orchestrator
+          .streamStoredEventsFrom({
+            threadId: parentThreadId,
+            afterSequence: leftAt,
+            eventType: "run.updated",
+          })
+          .pipe(
+            Stream.filter(
+              ({ event }) =>
+                event.type === "run.updated" &&
+                event.payload.userMessageId === messageId &&
+                event.payload.status === "cancelled",
+            ),
+            Stream.runHead,
+          );
         const { runs } = yield* after.orchestrator.getThreadProjection(parentThreadId);
         expect(runs.find((run) => run.userMessageId === ordinaryId)?.status).toBe("queued");
         expect(yield* taskResult(after, taskId)).toMatchObject({ status: "cancelled" });
