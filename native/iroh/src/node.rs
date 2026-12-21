@@ -16,7 +16,7 @@ use iroh::{
 };
 use n0_future::boxed::BoxStream;
 use thiserror::Error;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 use url::Url;
 
 use crate::protocol::Via;
@@ -109,8 +109,8 @@ fn relay_config(relay: RelayUrl) -> RelayConfig {
 type Listed = Arc<Mutex<HashSet<RelayUrl>>>;
 type DialedById = Arc<std::sync::Mutex<HashSet<EndpointId>>>;
 
-/// Where each host was last found. A phone ends its transport while it is in the
-/// background, so this outlives the endpoint that asked.
+/// The relay each host was last found on. A phone ends its transport while it is in
+/// the background, so this outlives the endpoint that asked.
 static FOUND: LazyLock<std::sync::Mutex<HashMap<EndpointId, EndpointInfo>>> =
     LazyLock::new(Default::default);
 
@@ -120,6 +120,7 @@ static FOUND: LazyLock<std::sync::Mutex<HashMap<EndpointId, EndpointInfo>>> =
 #[derive(Clone)]
 pub struct Dialer {
     pub endpoint: Endpoint,
+    pub moved: Arc<Notify>,
     listed: Listed,
     by_id: DialedById,
 }
@@ -131,6 +132,7 @@ pub struct Dialer {
 #[derive(Debug)]
 struct HostLookup {
     url: Url,
+    moved: Arc<Notify>,
     listed: Listed,
     by_id: DialedById,
 }
@@ -138,6 +140,7 @@ struct HostLookup {
 #[derive(Debug)]
 struct HostResolver {
     client: PkarrRelayClient,
+    moved: Arc<Notify>,
     listed: Listed,
     by_id: DialedById,
 }
@@ -150,6 +153,7 @@ impl AddressLookupBuilder for HostLookup {
         let dns = endpoint.dns_resolver()?.clone();
         Ok(HostResolver {
             client: PkarrRelayClient::new(self.url, endpoint.tls_config().clone(), dns),
+            moved: self.moved,
             listed: self.listed,
             by_id: self.by_id,
         })
@@ -175,6 +179,7 @@ async fn look_up(
     client: PkarrRelayClient,
     id: EndpointId,
     listed: Listed,
+    moved: Arc<Notify>,
 ) -> Result<Item, LookupError> {
     let packet = tokio::time::timeout(LOOKUP_TIMEOUT, client.resolve(id))
         .await
@@ -183,8 +188,11 @@ async fn look_up(
     let info = EndpointInfo::from_pkarr_signed_packet(&packet)
         .map_err(|error| lookup_failed(std::io::Error::other(error)))?;
     let item = on_listed_relays(info.clone(), listed).await?;
-    if let Ok(mut found) = FOUND.lock() {
-        found.insert(id, info);
+    if let Ok(mut found) = FOUND.lock()
+        && let Some(before) = found.insert(id, info.clone())
+        && !before.relay_urls().eq(info.relay_urls())
+    {
+        moved.notify_waiters();
     }
     Ok(item)
 }
@@ -194,8 +202,12 @@ impl AddressLookup for HostResolver {
         if !self.by_id.lock().ok()?.contains(&id) {
             return None;
         }
-        let looked_up =
-            n0_future::stream::once_future(look_up(self.client.clone(), id, self.listed.clone()));
+        let looked_up = n0_future::stream::once_future(look_up(
+            self.client.clone(),
+            id,
+            self.listed.clone(),
+            self.moved.clone(),
+        ));
         Some(match FOUND.lock().ok()?.get(&id).cloned() {
             Some(info) => {
                 let before = on_listed_relays(info, self.listed.clone());
@@ -231,13 +243,32 @@ impl Dialer {
     /// Names neither relays nor saved addresses: the host's record gives its home relay.
     /// Naming other relays sends the dial to each, and a saved address that no longer
     /// answers holds the relay path back by about a second.
-    pub async fn addr_by_id(&self, id: EndpointId, relays: &Relays) -> EndpointAddr {
+    ///
+    /// `home` is where the host last said it was, which outranks an older lookup and is
+    /// all there is after a restart.
+    pub async fn addr_by_id(
+        &self,
+        id: EndpointId,
+        relays: &Relays,
+        home: Option<RelayUrl>,
+    ) -> EndpointAddr {
         self.list(relays).await;
+        if let Some(home) = home
+            && let Ok(mut found) = FOUND.lock()
+        {
+            found.insert(id, EndpointInfo::new(id).with_relay_url(home));
+        }
         if let Ok(mut dialed) = self.by_id.lock() {
             dialed.insert(id);
         }
         EndpointAddr::new(id)
     }
+}
+
+/// A host's saved addresses alone, or `None` when none of them parses.
+pub fn nearby(id: EndpointId, direct: &[String]) -> Option<EndpointAddr> {
+    let addr = EndpointAddr::from_parts(id, direct_addrs(direct));
+    (!addr.is_empty()).then_some(addr)
 }
 
 fn direct_addrs(direct: &[String]) -> impl Iterator<Item = TransportAddr> + '_ {
@@ -272,10 +303,12 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
 pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer, NodeError> {
     let listed: Listed = Arc::new(Mutex::new(relays.iter().cloned().collect()));
     let by_id = DialedById::default();
+    let moved = Arc::new(Notify::new());
     let client = builder(relays.iter().cloned());
     let client = match lookup {
         Some(url) => client.address_lookup(HostLookup {
             url,
+            moved: moved.clone(),
             listed: listed.clone(),
             by_id: by_id.clone(),
         }),
@@ -287,6 +320,7 @@ pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer,
         .map_err(|e| NodeError::Bind(e.to_string()))?;
     Ok(Dialer {
         endpoint,
+        moved,
         listed,
         by_id,
     })

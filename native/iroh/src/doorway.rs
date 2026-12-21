@@ -7,8 +7,9 @@ use std::{
 use bytes::Bytes;
 use iroh::{
     Endpoint, EndpointAddr,
-    endpoint::{Connection, RecvStream, SendStream},
+    endpoint::{ConnectError, Connection, RecvStream, SendStream},
 };
+use n0_future::{FuturesUnordered, StreamExt};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream, tcp::OwnedReadHalf, tcp::OwnedWriteHalf},
@@ -29,6 +30,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 #[cfg(test)]
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const FAILURE_MEMORY: Duration = Duration::from_secs(2);
+const NEARBY_AFTER: Duration = Duration::from_secs(1);
 const ONLINE_GRACE: Duration = Duration::from_secs(3);
 const UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
@@ -111,9 +113,19 @@ struct Session {
     failed: Option<(Failure, Instant)>,
 }
 
+/// Where a host is dialed. `nearby` holds its saved addresses, for when neither the lookup
+/// nor a relay leads to it, as on a network without internet. They wait, because one that
+/// no longer answers holds the relay path back.
+pub struct Target {
+    pub addr: EndpointAddr,
+    pub nearby: Option<EndpointAddr>,
+    /// Told when a lookup finds a host away from where it was dialed.
+    pub moved: Arc<Notify>,
+}
+
 struct Shared {
     endpoint: Endpoint,
-    target: EndpointAddr,
+    target: Target,
     authority: String,
     session: Mutex<Session>,
     on_path: PathListener,
@@ -153,7 +165,7 @@ impl Doorway {
 
 pub async fn open(
     endpoint: Endpoint,
-    target: EndpointAddr,
+    target: Target,
     preferred_port: Option<u16>,
     on_path: impl Fn(Option<Via>, Option<IpAddr>) + Send + Sync + 'static,
 ) -> std::io::Result<Doorway> {
@@ -198,6 +210,39 @@ pub async fn open(
 }
 
 impl Shared {
+    async fn dial(&self) -> Result<Connection, ConnectError> {
+        let connect = |addr: &EndpointAddr| self.endpoint.connect(addr.clone(), TUNNEL_ALPN);
+        let mut attempts = FuturesUnordered::new();
+        attempts.push(connect(&self.target.addr));
+        let mut nearby = self.target.nearby.as_ref();
+        let wait = tokio::time::sleep(NEARBY_AFTER);
+        let moved = self.target.moved.notified();
+        tokio::pin!(wait, moved);
+        let mut following = true;
+        loop {
+            tokio::select! {
+                Some(dialed) = attempts.next() => match dialed {
+                    Ok(conn) => return Ok(conn),
+                    Err(error) if attempts.is_empty() => match nearby.take() {
+                        Some(addr) => attempts.push(connect(addr)),
+                        None => return Err(error),
+                    },
+                    Err(_) => {}
+                },
+                () = &mut wait, if nearby.is_some() => {
+                    if let Some(addr) = nearby.take() {
+                        attempts.push(connect(addr));
+                    }
+                }
+                // QUIC waits a second before it resends to where the host is now.
+                () = &mut moved, if following => {
+                    following = false;
+                    attempts.push(connect(&self.target.addr));
+                }
+            }
+        }
+    }
+
     /// One dial serves every request waiting on it. A failed dial is remembered
     /// briefly, so a burst of requests to an offline host does not dial once each.
     async fn connection(&self) -> Result<Arc<Live>, Failure> {
@@ -216,8 +261,7 @@ impl Shared {
             }
             session.failed = None;
         }
-        let dial = self.endpoint.connect(self.target.clone(), TUNNEL_ALPN);
-        let dial = tokio::time::timeout(CONNECT_TIMEOUT, dial);
+        let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial());
         let dialed = match &session.live {
             Some((quiet, _)) => tokio::select! {
                 dialed = async {

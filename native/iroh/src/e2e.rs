@@ -194,6 +194,7 @@ impl Lookup {
         host: &str,
         relays: &[&RelayUrl],
         by_id: bool,
+        home: Option<&RelayUrl>,
     ) -> (Helper, String, String) {
         let mut client = Helper::spawn();
         client.send(json!({ "type": "start", "relayUrls": urls(&[relay]), "lookupUrl": self.url }));
@@ -207,6 +208,7 @@ impl Lookup {
             "endpointId": host,
             "relayUrls": urls(relays),
             "byId": by_id,
+            "homeRelayUrl": home.map(ToString::to_string),
         }));
         let origin = client.next("dial.ready").await["origin"]
             .as_str()
@@ -509,7 +511,7 @@ async fn a_dial_by_id_finds_the_host_through_lookup_and_leaves_its_other_relays_
     let ingress = ingress().await;
     let (_host, host_id) = lookup.host(&home, [20; 32], &ingress).await;
     let (_client, client_id, origin) = lookup
-        .dial(&home, &host_id, &[&home, &elsewhere], true)
+        .dial(&home, &host_id, &[&home, &elsewhere], true, None)
         .await;
     let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
     assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
@@ -520,13 +522,75 @@ async fn a_dial_by_id_finds_the_host_through_lookup_and_leaves_its_other_relays_
 
     lookup.url = "http://127.0.0.1:1/pkarr".to_owned();
     let (_again, _, origin) = lookup
-        .dial(&home, &host_id, &[&home, &elsewhere], true)
+        .dial(&home, &host_id, &[&home, &elsewhere], true, None)
         .await;
     let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
     assert!(
         response.starts_with("HTTP/1.1 200 OK\r\n"),
         "a host found before needs the lookup service again: {response}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dial_starts_at_the_saved_home_relay_only_when_it_is_listed() {
+    let (_map, home, _first) = iroh::test_utils::run_relay_server().await.unwrap();
+    let (_map, elsewhere, _second) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let mut lookup = lookup().await;
+    lookup.url = "http://127.0.0.1:1/pkarr".to_owned();
+    for (seed, listed, answers) in [([23; 32], &home, true), ([24; 32], &elsewhere, false)] {
+        let (_host, host_id) = host(&home, seed, &ingress).await;
+        let (_client, _, origin) = lookup
+            .dial(&elsewhere, &host_id, &[listed], true, Some(&home))
+            .await;
+        let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+        assert_eq!(
+            response.starts_with("HTTP/1.1 200 OK\r\n"),
+            answers,
+            "{response}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dial_by_id_reaches_a_nearby_host_without_lookup_or_relay() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let mut host = Helper::spawn();
+    host.send(json!({
+        "type": "host.start",
+        "secretKey": hex(&[25; 32]),
+        "relayUrls": urls(&[&relay]),
+        "ingress": { "address": ingress.address, "secret": INGRESS_SECRET },
+    }));
+    let host_id = host.next("host.ready").await["endpointId"].clone();
+    let addrs = loop {
+        let addrs = host.next("host.addrs").await["direct"].clone();
+        if addrs.as_array().is_some_and(|addrs| !addrs.is_empty()) {
+            break addrs;
+        }
+    };
+    let unreachable = "https://127.0.0.1:1/";
+    let mut client = Helper::spawn();
+    client.send(json!({
+        "type": "start",
+        "relayUrls": [unreachable],
+        "lookupUrl": "http://127.0.0.1:1/pkarr",
+    }));
+    client.next("ready").await;
+    client.send(json!({
+        "type": "dial.open",
+        "id": "dial",
+        "endpointId": host_id,
+        "relayUrls": [unreachable],
+        "byId": true,
+        "homeRelayUrl": unreachable,
+        "directAddrs": addrs,
+    }));
+    let ready = client.next("dial.ready").await;
+    let origin = ready["origin"].as_str().unwrap();
+    let response = exchange(origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -600,7 +664,7 @@ async fn only_a_dial_by_id_asks_the_lookup_service_and_only_a_listed_relay_is_tr
             false,
         ),
     ] {
-        let (_client, _, origin) = lookup.dial(relay, &host_id, &[relay], by_id).await;
+        let (_client, _, origin) = lookup.dial(relay, &host_id, &[relay], by_id, None).await;
         let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
         assert_eq!(
             response.starts_with("HTTP/1.1 200 OK\r\n"),

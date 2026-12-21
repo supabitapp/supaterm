@@ -9,7 +9,7 @@ use iroh::{Endpoint, Watcher, endpoint::IncomingAddr};
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::{
-    doorway::{self, Doorway},
+    doorway::{self, Doorway, Target},
     node::{
         self, CLOSE_PROTOCOL, CLOSE_USED, Dialer, PAIR_ALPN, PROBE_ALPN, Relays, TUNNEL_ALPN, close,
     },
@@ -216,14 +216,24 @@ impl Runtime {
                 direct_addrs,
                 port,
                 by_id,
+                home_relay_url,
             } => {
                 let dialer = self.client()?.clone();
                 let host = node::parse_endpoint_id(&endpoint_id)?;
                 let relays = Relays::parse(&relay_urls)?;
                 let target = if by_id {
-                    dialer.addr_by_id(host, &relays).await
+                    let home = home_relay_url.and_then(|url| url.parse().ok());
+                    Target {
+                        addr: dialer.addr_by_id(host, &relays, home).await,
+                        nearby: node::nearby(host, &direct_addrs),
+                        moved: dialer.moved.clone(),
+                    }
                 } else {
-                    dialer.addr(host, &relays, &direct_addrs).await
+                    Target {
+                        addr: dialer.addr(host, &relays, &direct_addrs).await,
+                        nearby: None,
+                        moved: dialer.moved.clone(),
+                    }
                 };
                 let emit = self.emit.clone();
                 let dial = id.clone();
