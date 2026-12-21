@@ -1,10 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId } from "@supaterm/contracts";
 import {
   useEffect,
   useId,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
   type ComponentType,
   type KeyboardEvent,
@@ -35,6 +37,7 @@ import {
   ChevronRightIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
+  TriangleAlertIcon,
   WrenchIcon,
   XIcon,
 } from "@supaterm/icons";
@@ -43,6 +46,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { retainAccessEnvironment, settingsSearchNavigation } from "./settingsScopeNavigation";
 import { cn } from "../../lib/utils";
+import { useProject } from "../../state/entities";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import {
   Menu,
@@ -54,6 +58,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { Button } from "../ui/button";
+import { useSharedTooltip } from "../ui/shared-tooltip";
 import { Kbd } from "../ui/kbd";
 import { PickerRowContent } from "../ui/picker-row-content";
 import {
@@ -219,12 +224,12 @@ export function SettingsSidebarNav({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [view, onOpenList]);
 
-  const handleSectionClick = async (to: SettingsPath, machine?: EnvironmentId) => {
+  const handleSectionClick = async (to: SettingsPath, mcpMachine?: EnvironmentId) => {
     await navigate({
       to,
-      ...(machine ? { search: { machine } } : {}),
+      ...(mcpMachine ? { search: { machine: mcpMachine } } : {}),
       state: to === pathname ? retainAccessEnvironment : {},
-      hash: "",
+      hash: mcpMachine ? "mcp-failures" : "",
       replace: true,
       hashScrollIntoView: false,
     });
@@ -455,7 +460,7 @@ function SettingsNavGroup({
   activePath: string;
   narrow: boolean;
   preloadSection: (to: SettingsPath) => void;
-  onNavigate: (to: SettingsPath, machine?: EnvironmentId) => void;
+  onNavigate: (to: SettingsPath, mcpMachine?: EnvironmentId) => void;
 }) {
   const messages = useMessages();
   const headingId = useId();
@@ -500,41 +505,45 @@ function SettingsNavGroup({
             {group.paths.map((to) => {
               const Icon = SETTINGS_SECTION_ICONS[to];
               const isActive = current === to;
-              return (
-                <SidebarMenuItem key={to}>
-                  <SidebarMenuButton
-                    data-settings-section={to}
-                    aria-current={isActive ? "page" : undefined}
-                    size={narrow ? "comfortable" : "compact"}
-                    variant="navigation"
-                    isActive={isActive}
-                    onPointerEnter={() => preloadSection(to)}
-                    onFocus={() => preloadSection(to)}
-                    onClick={() => onNavigate(to)}
+              const renderButton = (description?: string) => (
+                <SidebarMenuButton
+                  aria-description={description}
+                  data-settings-section={to}
+                  aria-current={isActive ? "page" : undefined}
+                  size={narrow ? "comfortable" : "compact"}
+                  variant="navigation"
+                  isActive={isActive}
+                  onPointerEnter={() => preloadSection(to)}
+                  onFocus={() => preloadSection(to)}
+                  onClick={() => onNavigate(to)}
+                >
+                  <Icon />
+                  <span
+                    className={cn(
+                      "truncate",
+                      narrow
+                        ? "group-has-[[data-mcp-warning]]/menu-item:me-11"
+                        : "group-has-[[data-mcp-warning]]/menu-item:me-7",
+                    )}
                   >
-                    <Icon />
-                    <span
-                      className={cn(
-                        "truncate",
-                        narrow
-                          ? "group-has-[[data-mcp-warning]]/menu-item:me-11"
-                          : "group-has-[[data-mcp-warning]]/menu-item:me-7",
-                      )}
-                    >
-                      {messages(SETTINGS_SECTION_LABELS[to])}
-                    </span>
-                    {narrow ? (
-                      <ChevronRightIcon aria-hidden className="ms-auto size-3.5 rtl:rotate-180" />
-                    ) : null}
-                  </SidebarMenuButton>
-                  {to === "/settings/tools" || to === "/settings/providers" ? (
-                    <McpWarnings
-                      gateway={to === "/settings/tools"}
-                      narrow={narrow}
-                      onSelect={(id) => onNavigate(to, id)}
-                    />
+                    {messages(SETTINGS_SECTION_LABELS[to])}
+                  </span>
+                  {narrow ? (
+                    <ChevronRightIcon aria-hidden className="ms-auto size-3.5 rtl:rotate-180" />
                   ) : null}
-                </SidebarMenuItem>
+                </SidebarMenuButton>
+              );
+              return to === "/settings/tools" || to === "/settings/providers" ? (
+                <McpSettingsMenuItem
+                  key={to}
+                  gateway={to === "/settings/tools"}
+                  narrow={narrow}
+                  onSelect={(id) => onNavigate(to, id)}
+                >
+                  {renderButton}
+                </McpSettingsMenuItem>
+              ) : (
+                <SidebarMenuItem key={to}>{renderButton()}</SidebarMenuItem>
               );
             })}
           </SidebarMenu>
@@ -544,20 +553,21 @@ function SettingsNavGroup({
   );
 }
 
-function McpWarnings({
+function McpSettingsMenuItem({
+  children,
   gateway,
   narrow,
   onSelect,
 }: {
   narrow: boolean;
   gateway: boolean;
+  children: (description?: string) => ReactNode;
   onSelect: (id: EnvironmentId) => void;
 }) {
   const gt = useGT();
   const issues = useAtomValue(mcpFailuresByEnvironmentAtom).filter(
     (issue) => issue.gateway === gateway,
   );
-  if (!issues.length) return null;
 
   const machines = issues.map(({ environmentId, label, failures }) => ({
     environmentId,
@@ -576,49 +586,92 @@ function McpWarnings({
       other: part`${{ count }} MCP servers need attention`,
     },
   )}`;
-  const single = machines.length === 1 ? machines[0] : undefined;
+  const single = issues.length === 1 ? issues[0] : undefined;
+  const server = count === 1 ? single?.failures[0] : undefined;
+  const project = useProject(
+    single && server?.projectId ? scopeProjectRef(single.environmentId, server.projectId) : null,
+  );
+  const heading = server ? `MCP · ${server.name}` : message;
+  const reasons =
+    single && server
+      ? new Set(
+          single.failures.map(({ provider, signIn }) =>
+            signIn ? gt`${{ provider }} needs a sign-in` : gt`Failed to start in ${{ provider }}`,
+          ),
+        )
+      : [];
+  const location = single
+    ? [single.label, project?.title ?? server?.projectId].filter(Boolean).join(" · ")
+    : machines.map(({ label, count }) => `${label} (${count})`).join(" · ");
+  const summary = [heading, ...reasons, location].join("\n");
+  const tooltip = useSharedTooltip(
+    {
+      delay: 500,
+      side: "right",
+      className: "max-md:pointer-events-none",
+      contentKey: summary,
+      render: () => (
+        <div className="grid gap-0.5 py-0.5 wrap-anywhere">
+          <div className="flex items-center gap-1.5 font-medium">
+            <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0 text-warning" />
+            {heading}
+          </div>
+          <div className="text-muted-foreground">
+            {[...reasons].map((reason) => (
+              <div key={reason}>{reason}</div>
+            ))}
+            <div>{location}</div>
+          </div>
+        </div>
+      ),
+    },
+    issues.length > 0,
+  );
+  if (!issues.length) return <SidebarMenuItem>{children()}</SidebarMenuItem>;
   const trigger = (
     <Button
       type="button"
       variant="ghost"
       size={narrow ? "icon-xl" : "icon-sm"}
       aria-label={message}
-      aria-description={single?.label}
-      title={single ? `${message}\n${single.label}` : message}
+      aria-description={server ? summary : location}
       onClick={single ? () => onSelect(single.environmentId) : undefined}
     >
       <span aria-hidden className="size-2 rounded-full bg-warning" />
     </Button>
   );
   return (
-    <div
-      data-mcp-warning=""
-      className={cn("absolute inset-y-0 flex items-center", narrow ? "end-7" : "end-0")}
-    >
-      {single ? (
-        trigger
-      ) : (
-        <Menu>
-          <MenuTrigger render={trigger} />
-          <MenuPopup align="end">
-            <MenuGroup>
-              <MenuGroupLabel>{message}</MenuGroupLabel>
-              {machines.map(({ environmentId, label, count }) => (
-                <MenuItem
-                  key={environmentId}
-                  density={narrow ? "touch" : "default"}
-                  onClick={() => onSelect(environmentId)}
-                >
-                  <MenuItemLabel>{label}</MenuItemLabel>
-                  <span className="ms-auto text-xs tabular-nums text-muted-foreground">
-                    {count}
-                  </span>
-                </MenuItem>
-              ))}
-            </MenuGroup>
-          </MenuPopup>
-        </Menu>
-      )}
-    </div>
+    <SidebarMenuItem {...tooltip}>
+      {children(summary)}
+      <div
+        data-mcp-warning=""
+        className={cn("absolute inset-y-0 flex items-center", narrow ? "end-7" : "end-0")}
+      >
+        {single ? (
+          trigger
+        ) : (
+          <Menu>
+            <MenuTrigger render={trigger} />
+            <MenuPopup align="end">
+              <MenuGroup>
+                <MenuGroupLabel>{message}</MenuGroupLabel>
+                {machines.map(({ environmentId, label, count }) => (
+                  <MenuItem
+                    key={environmentId}
+                    density={narrow ? "touch" : "default"}
+                    onClick={() => onSelect(environmentId)}
+                  >
+                    <MenuItemLabel>{label}</MenuItemLabel>
+                    <span className="ms-auto text-xs tabular-nums text-muted-foreground">
+                      {count}
+                    </span>
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            </MenuPopup>
+          </Menu>
+        )}
+      </div>
+    </SidebarMenuItem>
   );
 }
