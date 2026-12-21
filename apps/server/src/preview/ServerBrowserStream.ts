@@ -172,10 +172,6 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         return HttpServerResponse.empty();
       }
       const viewer = attached.viewer;
-      // `write` returns once the frame is queued, so the viewer's `ack` messages say when
-      // the link is done with it. One frame is on the wire and only the newest waits behind
-      // it, so replies never queue behind stale images on a slow link. Only a link measured
-      // as fast carries several unacked frames.
       let streamPaused = paused;
       let pending: Frame | null = null;
       // Chromium's ack for each unacked frame, or null once it has been released.

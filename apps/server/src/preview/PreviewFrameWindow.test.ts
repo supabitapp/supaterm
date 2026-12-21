@@ -95,6 +95,7 @@ it("a slow link carries one frame per round trip, as it did before", () => {
   const streamed = link.stream(180_000);
   expect(streamed.mostInFlight).toBe(1);
   expect(streamed.replyBacklog).toBe(1);
+  expect(link.motionLevel()).toBe(0);
   // One every 330 ms round trip from the first millisecond.
   expect(streamed.sent).toBe(546);
   link.idle(10_000);
@@ -108,6 +109,14 @@ it("a link that gets slower goes back to one frame at a time once its acks say s
   // Frames already sent queue; their late acks end it.
   link.stream(3_000);
   expect(link.stream(120_000).mostInFlight).toBe(1);
+});
+
+it("keeps motion quality when occasional late acknowledgements delay pipelined frames", () => {
+  const link = makeLink({ latencyMs: 200, transferMs: 20, lateAck: { every: 10, ms: 80 } }, true);
+  for (let elapsed = 0; elapsed < 5_000; elapsed += 100) {
+    link.stream(100);
+    expect(link.motionLevel()).toBe(0);
+  }
 });
 
 it("keeps the largest sustainable motion frames across reading pauses and recovers on a faster link", () => {
