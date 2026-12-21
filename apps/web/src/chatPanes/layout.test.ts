@@ -7,6 +7,7 @@ import {
   closeOtherPanes,
   closePane,
   createPaneLayout,
+  equalizePaneLayout,
   focusAdjacentPane,
   isValidPaneLayout,
   movePane,
@@ -84,6 +85,21 @@ describe("splitPane", () => {
     expect(place(top, original)).toEqual({ x: 0, y: 50, width: 100, height: 50 });
   });
 
+  it("shares a row evenly when adding and closing panes", () => {
+    const createId = ids();
+    let layout = createPaneLayout(thread("a"), createId);
+    const a = layout.focusedPaneId;
+    layout = splitPane(layout, a, "right", thread("b"), "b", createId)!;
+    layout = setTrackSizes(layout, {
+      columns: { [layout.columns[0]!.id]: 60, [layout.columns[1]!.id]: 40 },
+    });
+    layout = splitPane(layout, a, "right", thread("c"), "c", createId)!;
+    for (const cell of layout.cells) expect(place(layout, cell.id).width).toBeCloseTo(100 / 3);
+    const closed = closePane(layout, "c")!;
+    expect(place(closed.layout, a).width).toBe(50);
+    expect(place(closed.layout, "b").width).toBe(50);
+  });
+
   it("splits at the pane's own middle, independent of its neighbour's boundary", () => {
     const createId = ids();
     let layout = createPaneLayout(thread("a"), createId);
@@ -98,7 +114,9 @@ describe("splitPane", () => {
     expect(place(layout, "c")).toEqual({ x: 0, y: 30, width: 50, height: 70 });
     expect(place(layout, "b")).toEqual({ x: 50, y: 0, width: 50, height: 50 });
     expect(place(layout, "d")).toEqual({ x: 50, y: 50, width: 50, height: 50 });
-    const rowLines = paneGridlines(layout).filter((line) => line.type === "row");
+    const equalized = equalizePaneLayout(layout);
+    for (const cell of equalized.cells) expect(place(equalized, cell.id).height).toBe(50);
+    const rowLines = paneGridlines(equalized).filter((line) => line.type === "row");
     expect(rowLines).toEqual([
       { type: "row", index: 1, from: 0, span: 1 },
       { type: "row", index: 2, from: 1, span: 1 },

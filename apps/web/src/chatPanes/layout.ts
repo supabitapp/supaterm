@@ -235,8 +235,7 @@ function splitTrack(
 
 /**
  * Opens `target` beside `paneId` on `edge`, as a new pane with `newPaneId`.
- * The split pane keeps its id; panes crossing the new boundary widen to keep
- * their size. Returns null when the layout is full or the target is on screen.
+ * The split pane keeps its id. Returns null when full or the target is on screen.
  */
 export function splitPane(
   layout: PaneLayout,
@@ -290,11 +289,12 @@ function insertPane(
     leading ? boundary : start,
     leading ? secondSpan : firstSpan,
   );
-  return {
+  const inserted = {
     ...next,
     cells: [...next.cells.map((cell) => (cell.id === paneId ? keptCell : cell)), newCell],
     focusedPaneId: newPaneId,
   };
+  return cellSpan(pane, axis) === 1 ? equalizeAxis(inserted, axis) : inserted;
 }
 
 const CLOSE_FILL_ORDER: ReadonlyArray<PaneEdge> = ["left", "top", "right", "bottom"];
@@ -391,8 +391,11 @@ export function closePane(layout: PaneLayout, paneId: string): ClosePaneResult |
         (other) => cell.parent && paneTargetKey(other.target) === paneTargetKey(cell.parent),
       ) ?? neighbours[0]!;
     const survivorId = layout.focusedPaneId === paneId ? neighbour.id : layout.focusedPaneId;
+    const remaining = normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId });
+    const tracks = axisTracks(layout, axis);
+    const even = tracks.every((track) => Math.abs(track.size - 100 / tracks.length) < 0.01);
     return {
-      layout: normalizePaneLayout({ ...layout, cells, focusedPaneId: survivorId }),
+      layout: even ? equalizeAxis(remaining, axis) : remaining,
       survivorId,
       reopenBeside: { paneId: neighbour.id, edge: OPPOSITE_EDGE[edge] },
     };
@@ -474,18 +477,32 @@ export function setTrackSizes(
   return columns === layout.columns && rows === layout.rows ? layout : { ...layout, columns, rows };
 }
 
+function hasSingleTrackPane(layout: PaneLayout, axis: PaneAxis, index: number) {
+  return layout.cells.some((cell) => cellStart(cell, axis) === index && cellSpan(cell, axis) === 1);
+}
+
+function equalizeAxis(layout: PaneLayout, axis: PaneAxis): PaneLayout {
+  const tracks = axisTracks(layout, axis);
+  const visible = tracks.map((_, index) => hasSingleTrackPane(layout, axis, index));
+  const size = 100 / visible.filter(Boolean).length;
+  return withTracks(
+    layout,
+    axis,
+    tracks.map((track, index) => ({
+      ...track,
+      size: visible[index] ? size : 0,
+    })),
+  );
+}
+
 export function equalizePaneLayout(layout: PaneLayout): PaneLayout {
-  const equal = (tracks: ReadonlyArray<PaneTrack>) =>
-    tracks.map((track) => ({ ...track, size: 100 / tracks.length }));
-  return { ...layout, columns: equal(layout.columns), rows: equal(layout.rows) };
+  return equalizeAxis(equalizeAxis(layout, "column"), "row");
 }
 
 /** Pixel floor per track: a track holding a pane by itself must fit that pane's minimum. */
 export function trackMinimumSize(layout: PaneLayout, axis: PaneAxis, index: number): number {
   const minimum = axis === "column" ? CHAT_PANE_MIN_WIDTH : CHAT_PANE_MIN_HEIGHT;
-  return layout.cells.some((cell) => cellStart(cell, axis) === index && cellSpan(cell, axis) === 1)
-    ? minimum
-    : 0;
+  return hasSingleTrackPane(layout, axis, index) ? minimum : 0;
 }
 
 function minimumExtent(layout: PaneLayout, axis: PaneAxis): number {

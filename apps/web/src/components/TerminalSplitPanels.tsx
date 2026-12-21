@@ -7,6 +7,7 @@ import {
   ResizablePanelGroup,
   useGroupRef,
 } from "~/components/ui/resizable";
+import { useSplitMotion } from "~/hooks/useSplitMotion";
 import { cn } from "~/lib/utils";
 import {
   terminalSplitLayoutMatches,
@@ -53,6 +54,9 @@ export function TerminalSplitPanels({
   const gt = useGT();
   const groupRef = useGroupRef();
   const direction = group.splitDirection ?? "horizontal";
+  const motion = useSplitMotion(
+    disabled ? null : JSON.stringify([idPrefix, group.terminalIds, direction, group.layout]),
+  );
   const toPanelId = (terminalId: string) => idPrefix + terminalId;
   const resetLayout = () => {
     const size = 100 / group.terminalIds.length;
@@ -64,6 +68,8 @@ export function TerminalSplitPanels({
   return (
     <ResizablePanelGroup
       groupRef={groupRef}
+      elementRef={motion.elementRef}
+      className="relative"
       disabled={disabled}
       orientation={direction}
       defaultLayout={
@@ -73,6 +79,7 @@ export function TerminalSplitPanels({
       }
       onLayoutChanged={(layout, meta) => {
         if (!meta.isUserInteraction) return;
+        motion.onResize();
         onLayoutChange(
           mapLayoutKeys(meta.requestedLayout ?? layout, (panelId) =>
             panelId.slice(idPrefix.length),
