@@ -9945,7 +9945,7 @@
   "1e665270ce85b8a5": "Starta från fjärrgrenen",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
-  "ca593312d09235b7": "På en Mac klonas nya worktrees från en utcheckning som cachas i Supaterm-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
+  "2c403d96567f55cf": "På Mac klonas nya arbetsträd från en cache på samma volym. Supaterm använder Git vid behov. Om du stänger av funktionen raderas cachen.",
   "c6cf90f7bf8cd51f": "Worktree-submoduler",
   "ce7cbc4e256df670": "Server- och leverantörsuppdateringar",
   "474db3fce8eb73f9": "Uppdateringar",

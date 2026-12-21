@@ -10014,7 +10014,7 @@
   "1e665270ce85b8a5": "Vom Remote starten",
   "cddc988a3dec56bf": "Verwendet den neuesten Commit des verfolgten Remote-Branches des Basis-Branches, auch wenn der Name abweicht. Andernfalls den gleichnamigen Branch auf origin. Fehlt dieser Remote-Branch, wird dein lokaler Branch verwendet.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
-  "ca593312d09235b7": "Auf einem Mac neue Worktrees aus einem im Supaterm-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
+  "2c403d96567f55cf": "Auf dem Mac werden neue Worktrees aus einem Cache auf demselben Volume geklont. Bei Bedarf verwendet Supaterm Git. Beim Deaktivieren wird der Cache gelöscht.",
   "c6cf90f7bf8cd51f": "Worktree-Submodule",
   "ce7cbc4e256df670": "Server- und Anbieter-Updates",
   "474db3fce8eb73f9": "Updates",

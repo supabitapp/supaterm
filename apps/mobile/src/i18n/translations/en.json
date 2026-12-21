@@ -9895,7 +9895,7 @@
   "1e665270ce85b8a5": "Start from remote",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "ca593312d09235b7": "On a Mac, clone new worktrees from a checkout cached in the Supaterm home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "2c403d96567f55cf": "On a Mac, clone new worktrees from a cache on the same volume. Supaterm falls back to Git when needed. Turning this off deletes the cache.",
   "c6cf90f7bf8cd51f": "Worktree submodules",
   "ce7cbc4e256df670": "Server and provider updates",
   "474db3fce8eb73f9": "Updates",

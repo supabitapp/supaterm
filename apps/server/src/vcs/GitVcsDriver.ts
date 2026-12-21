@@ -40,6 +40,7 @@ import {
   type VcsRemoveWorktreeInput,
   type VcsStatusInput,
   type VcsStatusResult,
+  type ServerSettings,
   type WorktreeSubmodules,
 } from "@supaterm/contracts";
 import { isMissingExecutable } from "@supaterm/source-control-core/server/discovery";
@@ -554,7 +555,9 @@ export class GitVcsDriver extends Context.Service<
       options?: Pick<CreateWorktreeOptions, "progress" | "submodules">,
     ) => Effect.Effect<void>;
     /** Deletes the macOS worktree checkout cache in the background. */
-    readonly clearWorktreeCheckoutCache: Effect.Effect<void>;
+    readonly clearWorktreeCheckoutCache: (
+      settings: Pick<ServerSettings, "worktreesDirectory" | "previousWorktreesDirectories">,
+    ) => Effect.Effect<void>;
     /** Force-updates local `branch` to the primary remote's `ref`. */
     readonly fetchRefIntoBranch: (
       input: GitFetchRefInput & { readonly branch: string },

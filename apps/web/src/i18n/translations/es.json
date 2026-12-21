@@ -19828,7 +19828,7 @@
   "e69e34d4f44d4136": "Integrado",
   "f679a90b37c71003": "Creación",
   "c7dc5fc7033b8b8f": "Ramas",
-  "ca593312d09235b7": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de Supaterm en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
+  "2c403d96567f55cf": "En Mac, clona nuevos worktrees desde una caché en el mismo volumen. Supaterm usa Git cuando es necesario. Al desactivar esta opción se elimina la caché.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
   "91cc78b8513ee55c": [["domains"], " y ", ["last"]],
   "ef7f1a8e77e6e07d": [
