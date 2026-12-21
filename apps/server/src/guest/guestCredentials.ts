@@ -6,12 +6,13 @@ import { base64UrlDecodeUtf8, base64UrlEncode, timingSafeEqualBase64Url } from "
 import * as PayloadSigner from "../auth/PayloadSigner.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 
-export interface GuestPeer {
+export interface GuestIdentity {
   readonly threadId: ThreadId;
   readonly shareId: GuestShareId;
-  readonly endpointId: string;
+  readonly endpointId?: string;
 }
 
+export type GuestPeer = Required<GuestIdentity>;
 export type GuestSession = string | GuestPeer;
 
 const SIGNING_SECRET_NAME = "guest-share-signing-key";
@@ -56,25 +57,26 @@ export const makeGuestCredentials = Effect.gen(function* () {
   };
   const verifyInvite = Effect.fn("GuestShareService.verifyInvite")(function* (token: string) {
     const parts = splitToken(token);
-    if (parts === null) return Option.none<SessionClaims>();
+    if (parts === null) return null;
     const expected = yield* inviteSignature(parts.payload);
     if (!timingSafeEqualBase64Url(parts.signature, expected)) {
-      return Option.none<SessionClaims>();
+      return null;
     }
     const shareId = GuestShareId.make(parts.payload);
     const threadId = yield* orchestrator.findGuestShareThreadId(shareId);
-    return threadId === null
-      ? Option.none<SessionClaims>()
-      : Option.some<SessionClaims>({ kind: "session", threadId, shareId });
+    return threadId === null ? null : { threadId, shareId };
   });
   // Untraced: runs on every guest request, like the Effect.map it replaced.
-  const verifySession = Effect.fnUntraced(function* (token: string) {
-    const parts = splitToken(token);
-    if (parts === null) return Option.none<SessionClaims>();
+  const verifySession = Effect.fnUntraced(function* (
+    session: GuestSession,
+  ): Effect.fn.Return<GuestIdentity | null> {
+    if (typeof session !== "string") return session;
+    const parts = splitToken(session);
+    if (parts === null) return null;
     if (!(yield* signer.verify(parts.payload, parts.signature).pipe(Effect.orDie))) {
-      return Option.none<SessionClaims>();
+      return null;
     }
-    return decodeSessionClaims(base64UrlDecodeUtf8(parts.payload));
+    return Option.getOrNull(decodeSessionClaims(base64UrlDecodeUtf8(parts.payload)));
   });
 
   const keyFor = (id: GuestShareId) =>

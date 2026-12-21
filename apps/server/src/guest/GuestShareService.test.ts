@@ -226,6 +226,12 @@ it.effect("a relay invite binds to the first browser, including a retry after a 
     const join = (name: string, id: string) =>
       guestShares.redeemRelay({ credential, name }, browser(id));
     assert.isTrue(yield* Effect.isFailure(guestShares.redeem({ credential, name: "HTTP" })));
+    const other = yield* shareThreadFor(ThreadId.make("thread:another"));
+    const wrongInvite = guestShares.redeemRelay(
+      { credential: other.credential, name: "Sam" },
+      browser("a"),
+    );
+    assert.equal((yield* Effect.flip(wrongInvite)).reason, "inactive");
     assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("a"))));
     yield* join("Sam", "a");
     yield* join("Retry", "a");
@@ -235,6 +241,11 @@ it.effect("a relay invite binds to the first browser, including a retry after a 
     );
     assert.equal((yield* Effect.flip(join("Eve", "b"))).reason, "used");
     assert.isTrue(yield* Effect.isFailure(guestShares.check(browser("b"))));
+    yield* guestShares.check(browser("a"));
+    const settings = yield* ServerSettings.ServerSettingsService;
+    yield* settings.updateSettings({ publicRelayEnabled: false });
+    assert.equal((yield* Effect.flip(guestShares.check(browser("a")))).reason, "inactive");
+    yield* settings.updateSettings({ publicRelayEnabled: true });
     yield* guestShares.check(browser("a"));
     yield* TestClock.adjust(GUEST_SHARE_TTL_MS);
     assert.deepEqual(yield* orchestrator.relayGuestThreads, []);

@@ -79,7 +79,12 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { makeGuestRelay } from "./GuestRelay.ts";
-import { makeGuestCredentials, type GuestPeer, type GuestSession } from "./guestCredentials.ts";
+import {
+  makeGuestCredentials,
+  type GuestIdentity,
+  type GuestPeer,
+  type GuestSession,
+} from "./guestCredentials.ts";
 
 import { GuestAddress } from "./GuestAddress.ts";
 import { GuestVoice } from "./GuestVoice.ts";
@@ -174,6 +179,7 @@ const guestFailureReason = (cause: unknown): GuestShareAccessError["reason"] =>
               : "rejected";
 
 const inactive = new GuestShareAccessError({ reason: "inactive" });
+const invalid = new GuestShareAccessError({ reason: "invalid" });
 
 export class GuestShareService extends Context.Service<
   GuestShareService,
@@ -283,28 +289,26 @@ const make = Effect.gen(function* () {
   const voice = yield* GuestVoice;
   const guestAddress = yield* GuestAddress;
   const { attachmentsDir, devUrl } = yield* ServerConfig.ServerConfig;
-  const allowed = (value: ServerSettingsType) =>
-    guestRelayUrls(value, serverSettings.managedPolicy, !!devUrl);
-  const serves = ({ relayUrl, host }: ThreadGuestShare) =>
-    relayUrl
-      ? serverSettings.getSettings.pipe(
-          Effect.map((value) => allowed(value).includes(relayUrl)),
-          Effect.orElseSucceed(() => false),
-        )
-      : guestAddress.serves(host);
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
   const documents = yield* DocumentText.DocumentText;
   const { signInvite, signSession, verifySession, verifyInvite, keyFor } =
     yield* makeGuestCredentials;
-  // A beta: while it is off, no link opens and every guest request is refused.
-  const sharingEnabled = serverSettings.getSettings.pipe(
-    Effect.map((settings) => settings.guestSharingEnabled),
-    Effect.orElseSucceed(() => false),
-  );
-  // A guest is remote: a policy without remote clients pauses every link, as the beta switch does.
+  const settings = serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+  const allowed = (value: ServerSettingsType) =>
+    guestRelayUrls(value, serverSettings.managedPolicy, !!devUrl);
   const policyAllows = () =>
     managedCapabilityDenial(serverSettings.managedPolicy, "remoteClients") === undefined;
+
+  const serves = Effect.fn("GuestShareService.serves")(function* ({
+    relayUrl,
+    host,
+  }: ThreadGuestShare) {
+    const current = yield* settings;
+    if (!current) return false;
+    if (relayUrl) return allowed(current).includes(relayUrl);
+    return current.guestSharingEnabled && policyAllows() && (yield* guestAddress.serves(host));
+  });
 
   const dispatchGuestCommand = (
     command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
@@ -324,43 +328,25 @@ const make = Effect.gen(function* () {
       Effect.orDie,
     );
 
-  const authorize = Effect.fn("GuestShareService.authorize")(function* (
-    access: GuestSession | { readonly invite: string; readonly peer: GuestPeer | undefined },
+  const activeShare = Effect.fn("GuestShareService.activeShare")(function* (
+    identity: GuestIdentity,
   ) {
-    const joining = typeof access !== "string" && "invite" in access;
-    const peer = typeof access === "string" ? undefined : joining ? access.peer : access;
-    const claims =
-      typeof access === "string"
-        ? yield* verifySession(access)
-        : joining
-          ? yield* verifyInvite(access.invite).pipe(Effect.mapError(() => inactive))
-          : Option.some(access);
-    if (claims._tag === "None") {
-      return yield* new GuestShareAccessError({ reason: "invalid" });
-    }
     const { thread } = yield* orchestrator
-      .getThreadRecords(claims.value.threadId, [])
+      .getThreadRecords(identity.threadId, [])
       .pipe(Effect.mapError(() => inactive));
     const share = thread.guestShare;
     const now = yield* DateTime.now;
+    const viaRelay = identity.endpointId !== undefined;
     // Set for a request; the rechecks an open read runs later have none.
     const front = yield* GuestFrontAuthority;
     if (
-      !(yield* sharingEnabled) ||
       !share ||
-      !policyAllows() ||
-      share.id !== claims.value.shareId ||
+      share.id !== identity.shareId ||
       thread.archivedAt !== null ||
       thread.deletedAt !== null ||
       DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt) ||
-      (!joining && share.guestName === null) ||
       (front !== undefined && front !== share.host) ||
-      (peer
-        ? !share.relayUrl ||
-          peer.threadId !== thread.id ||
-          peer.shareId !== share.id ||
-          (!joining && peer.endpointId !== share.guestEndpointId)
-        : !!share.relayUrl) ||
+      viaRelay !== (share.relayUrl !== undefined) ||
       !(yield* serves(share))
     ) {
       return yield* inactive;
@@ -368,11 +354,24 @@ const make = Effect.gen(function* () {
     return { thread, share };
   });
 
+  const authorize = Effect.fn("GuestShareService.authorize")(function* (session: GuestSession) {
+    const identity = yield* verifySession(session);
+    if (!identity) return yield* invalid;
+    const access = yield* activeShare(identity);
+    if (access.share.guestName === null || identity.endpointId !== access.share.guestEndpointId)
+      return yield* inactive;
+    return access;
+  });
+
   const join = Effect.fn("GuestShareService.join")(function* (
     request: GuestRedeemRequest,
     peer?: GuestPeer,
   ) {
-    const { thread, share } = yield* authorize({ invite: request.credential, peer });
+    const claims = yield* verifyInvite(request.credential).pipe(Effect.mapError(() => inactive));
+    if (!claims) return yield* invalid;
+    if (peer && (peer.threadId !== claims.threadId || peer.shareId !== claims.shareId))
+      return yield* inactive;
+    const { thread, share } = yield* activeShare(peer ?? claims);
     if (peer && share.guestEndpointId === peer.endpointId)
       return { threadId: thread.id, shareId: share.id };
     yield* dispatchGuestCommand({
@@ -697,10 +696,10 @@ const make = Effect.gen(function* () {
       // host keeps the guest in. Turning the beta off closes it the same way. Closing and expiry end
       // it above, with `ended`.
       Stream.interruptWhen(
-        Effect.all([serves(share), sharingEnabled]).pipe(
+        serves(share).pipe(
           Effect.repeat({
             schedule: Schedule.spaced(ACCESS_RECHECK_INTERVAL),
-            until: ([served, enabled]) => !served || !enabled,
+            until: (served) => !served,
           }),
         ),
       ),
@@ -918,7 +917,7 @@ const make = Effect.gen(function* () {
   };
   const relay = yield* makeGuestRelay(service, allowed, keyFor);
   const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
-    if (!(yield* sharingEnabled)) {
+    if (!(yield* settings)?.guestSharingEnabled) {
       return yield* new GuestShareCreateError({ reason: "disabled" });
     }
     if (!policyAllows()) {
