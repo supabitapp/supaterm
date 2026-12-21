@@ -120,7 +120,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           threadId,
           tabId,
           canOperate,
-          motionProfile: window.motionProfile,
+          motionLevel: window.motionLevel,
           maxWidth: intParam(params, "maxWidth", 1280, MAX_FRAME_WIDTH),
           maxHeight: intParam(params, "maxHeight", 800, MAX_FRAME_HEIGHT),
           quality: intParam(params, "quality", DEFAULT_QUALITY, 100),
@@ -201,7 +201,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       const sendFrame = Effect.fnUntraced(function* (frame: Frame, now: number) {
         // Viewers ack every binary message and cannot decode an empty one, so it paints
         // nothing and its ack times the link without an image on it.
-        const probing = window.sent(now, frame.motion);
+        const probing = window.beginFrame(now, frame.motionLevel);
         // On a fast link Chromium is released at once: waiting for the viewer would cap
         // capture at the frames Chromium leaves unacked per round trip.
         const release = window.fast();

@@ -94,7 +94,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
-import { defaultMotionProfile, type PreviewMotionProfile } from "./PreviewFrameWindow.ts";
+import { MOTION_PROFILES } from "./PreviewFrameWindow.ts";
 import * as PreviewManager from "./Manager.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
@@ -349,7 +349,7 @@ export type ServerBrowserViewerOutput =
       readonly _tag: "frame";
       readonly data: Uint8Array;
       readonly ack: Effect.Effect<void>;
-      readonly motion: PreviewMotionProfile | null;
+      readonly motionLevel: number | null;
     }
   | { readonly _tag: "viewport"; readonly width: number; readonly height: number }
   | {
@@ -428,7 +428,7 @@ export class ServerBrowser extends Context.Service<
       readonly quality: number;
       readonly canOperate: boolean;
       readonly paused?: boolean;
-      readonly motionProfile?: () => PreviewMotionProfile;
+      readonly motionLevel: () => number;
     }) => Effect.Effect<
       ServerBrowserViewer,
       ServerBrowserTabNotFoundError | ServerBrowserLaunchError,
@@ -3919,7 +3919,8 @@ const make = Effect.gen(function* () {
     let newestCapture = -Infinity;
     let stillNeeded = false;
     let stillRequestedAt: number | null = null;
-    let motion: PreviewMotionProfile | null = null;
+    let requestedLevel: number | null = null;
+    let appliedLevel: number | null = null;
     const recentFrames: Array<number> = [];
     let lastFrameData: Buffer | null = null;
     const isDuplicateFrame = (data: Buffer) =>
@@ -3932,12 +3933,14 @@ const make = Effect.gen(function* () {
     let liveFrameGeneration = 0;
     let maxWidth = Math.max(1, Math.round(input.maxWidth));
     let maxHeight = Math.max(1, Math.round(input.maxHeight));
-    const startScreencast = (profile: PreviewMotionProfile | null) => {
-      motion = profile;
+    const startScreencast = (level: number | null) => {
+      requestedLevel = level;
       screencastParams = screencastParams.then(async () => {
         if (tab.capturing > 0 || streamPaused || viewerClosed) return;
         await session.send("Page.stopScreencast").catch(constVoid);
         if (tab.capturing > 0 || streamPaused || viewerClosed) return;
+        appliedLevel = requestedLevel;
+        const motion = appliedLevel === null ? null : MOTION_PROFILES[appliedLevel];
         const scale = motion?.scale ?? 1;
         await session
           .send("Page.startScreencast", {
@@ -3951,16 +3954,12 @@ const make = Effect.gen(function* () {
       });
       return screencastParams;
     };
-    const pushFrame = (
-      data: Buffer,
-      ack: Effect.Effect<void>,
-      capturedMotion: PreviewMotionProfile | null = null,
-    ) => {
+    const pushFrame = (data: Buffer, ack: Effect.Effect<void>, motionLevel: number | null) => {
       if (isDuplicateFrame(data)) {
         runFork(ack);
         return "duplicate" as const;
       }
-      if (Queue.offerUnsafe(output, { _tag: "frame", data, ack, motion: capturedMotion })) {
+      if (Queue.offerUnsafe(output, { _tag: "frame", data, ack, motionLevel })) {
         if (data.byteLength > 0) lastFrameData = data;
         return "queued" as const;
       }
@@ -3974,7 +3973,7 @@ const make = Effect.gen(function* () {
         settleTimer = null;
         if (viewerClosed || streamPaused || !stillNeeded) return;
         stillNeeded = false;
-        if (motion) {
+        if (requestedLevel !== null) {
           recentFrames.length = 0;
           void startScreencast(null);
         }
@@ -4017,7 +4016,10 @@ const make = Effect.gen(function* () {
         }
         return;
       }
-      if (pushFrame(Buffer.from(data, "base64"), Effect.void) === "dropped" && !crispRecovery) {
+      if (
+        pushFrame(Buffer.from(data, "base64"), Effect.void, null) === "dropped" &&
+        !crispRecovery
+      ) {
         stillNeeded = true;
         scheduleSettle();
       }
@@ -4085,7 +4087,7 @@ const make = Effect.gen(function* () {
         );
         return screencastParams;
       },
-      resume: () => startScreencast(motion),
+      resume: () => startScreencast(requestedLevel),
       paused: streamPaused,
       scrolledAt: 0,
       requestedSize: null,
@@ -4145,24 +4147,21 @@ const make = Effect.gen(function* () {
       const ack = Effect.promise(() => ackFrame(frame.sessionId));
       if (isDuplicateFrame(data)) {
         runFork(ack);
-        if (!motion || settleTimer === null) scheduleSettle();
+        if (requestedLevel === null || settleTimer === null) scheduleSettle();
         return;
       }
       const arrivedAt = Date.now();
       recentFrames.push(arrivedAt);
       while (recentFrames[0]! < arrivedAt - SCREENCAST_MOTION_WINDOW_MS) recentFrames.shift();
-      const capturedMotion = motion;
       if (recentFrames.length >= SCREENCAST_MOTION_FRAMES) {
         const typing = arrivedAt - tab.typedAt <= SCREENCAST_MOTION_WINDOW_MS;
-        const profile = typing
-          ? defaultMotionProfile
-          : (input.motionProfile?.() ?? defaultMotionProfile);
-        if (motion !== profile) {
+        const level = typing ? 0 : input.motionLevel();
+        if (requestedLevel !== level) {
           stillNeeded = true;
-          void startScreencast(profile);
+          void startScreencast(level);
         }
       } else if (
-        motion &&
+        requestedLevel !== null &&
         recentFrames.length <= 2 &&
         arrivedAt - viewer.scrolledAt > SCREENCAST_SETTLE_MS
       ) {
@@ -4172,7 +4171,7 @@ const make = Effect.gen(function* () {
         void startScreencast(null);
       }
       if (stillTwin) runFork(ack);
-      if (pushFrame(data, stillTwin ? Effect.void : ack, capturedMotion) === "dropped")
+      if (pushFrame(data, stillTwin ? Effect.void : ack, appliedLevel) === "dropped")
         stillNeeded = true;
       scheduleSettle();
     });
@@ -4201,7 +4200,7 @@ const make = Effect.gen(function* () {
             }
             stillNeeded = false;
             recentFrames.length = 0;
-            motion = null;
+            requestedLevel = null;
             lastFrameData = null;
             const stopping = viewer.pause();
             const releasing =
@@ -4237,7 +4236,7 @@ const make = Effect.gen(function* () {
           if (streamPaused) return;
           const currentStreamGeneration = streamGeneration;
           const generationBeforeStart = liveFrameGeneration;
-          await startScreencast(motion);
+          await startScreencast(requestedLevel);
           if (
             !viewerClosed &&
             !streamPaused &&

@@ -510,6 +510,7 @@ const viewerInput = (tabId: string, canOperate: boolean) => ({
   threadId: scope.thread.threadId,
   tabId,
   canOperate,
+  motionLevel: () => 0,
   maxWidth: 1280,
   maxHeight: 800,
   quality: 70,
@@ -522,7 +523,9 @@ const stallViewer = (viewer: ServerBrowser.ServerBrowserViewer) => {
   const ack = Effect.sync(() => {
     if (--unacked === 0) acked.resolve();
   });
-  while (Queue.offerUnsafe(output, { _tag: "frame", data: Buffer.alloc(0), ack, motion: null }))
+  while (
+    Queue.offerUnsafe(output, { _tag: "frame", data: Buffer.alloc(0), ack, motionLevel: null })
+  )
     unacked++;
   return Effect.promise(() => acked.promise);
 };
@@ -1236,46 +1239,50 @@ it.effect(
     Effect.scoped(
       Effect.gen(function* () {
         const { browser, tabId } = yield* ready;
-        const reduced = { scale: 0.25, quality: 35 } as const;
+        let level = 0;
         const viewer = yield* browser.attachViewer({
           ...viewerInput(tabId, true),
-          motionProfile: () => reduced,
+          motionLevel: () => level,
         });
         yield* viewer.input({ type: "takeControl" });
         const session = contexts[0]!.sessions.at(-1)!;
-        yield* Stream.fromQueue(viewer.output).pipe(
+        const nextFrame = Stream.fromQueue(viewer.output).pipe(
           Stream.filter((item) => item._tag === "frame"),
           Stream.runHead,
+          Effect.map(Option.getOrThrow),
         );
+        yield* nextFrame;
         session.send.mockClear();
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
         yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
 
-        for (const sessionId of [1, 2, 3, 4]) {
-          session.emit("Page.screencastFrame", {
-            data: Buffer.from(`anim-${sessionId}`).toString("base64"),
-            sessionId,
-            metadata: {},
+        const emit = (sessionId: number) =>
+          Effect.gen(function* () {
+            session.emit("Page.screencastFrame", {
+              data: Buffer.from(`anim-${sessionId}`).toString("base64"),
+              sessionId,
+              metadata: {},
+            });
+            yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
+            return (yield* nextFrame).motionLevel;
           });
-          yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
-        }
-
         const screencastCalls = () =>
           session.send.mock.calls
             .filter(([method]) => method === "Page.startScreencast")
             .map(([, params]) => params);
+        for (const id of [1, 2, 3, 4]) expect(yield* emit(id)).toBeNull();
+        level = 2;
+        expect(yield* emit(5)).toBe(0);
+        expect(yield* emit(6)).toBe(level);
+        expect(screencastCalls()).toHaveLength(2);
         expect(screencastCalls().at(-1)).toMatchObject({
-          quality: reduced.quality,
+          quality: 35,
           maxWidth: 320,
           maxHeight: 200,
         });
         yield* viewer.input({ type: "text", text: "hello" });
-        session.emit("Page.screencastFrame", {
-          data: Buffer.from("typed").toString("base64"),
-          sessionId: 5,
-          metadata: {},
-        });
-        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
+        expect(yield* emit(7)).toBe(level);
+        expect(yield* emit(8)).toBe(0);
         expect(screencastCalls().at(-1)).toEqual({
           format: "jpeg",
           sendLastFrame: true,

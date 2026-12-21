@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { makePreviewFrameWindow } from "./PreviewFrameWindow.ts";
+import { makePreviewFrameWindow, MOTION_PROFILES } from "./PreviewFrameWindow.ts";
 
 const FRAME_INTERVAL_MS = 33;
 
@@ -14,7 +14,7 @@ interface Link {
 // Offers a frame every 33 ms to a link that takes `transferMs` to carry each one and
 // `latencyMs` to return its ack, the way the stream route does: send when the window allows,
 // with an empty probe ahead on an idle link, otherwise keep only the newest frame.
-const makeLink = (link: Link) => {
+const makeLink = (link: Link, motion = false) => {
   const window = makePreviewFrameWindow();
   const acks: Array<{ readonly at: number; readonly image: boolean }> = [];
   let linkFreeAt = 0;
@@ -22,8 +22,13 @@ const makeLink = (link: Link) => {
   let now = 0;
   let sent = 0;
   let acked = 0;
+  const transferMs = () => {
+    if (!motion) return link.transferMs;
+    const profile = MOTION_PROFILES[window.motionLevel()]!;
+    return Math.ceil(link.transferMs * (profile.scale / MOTION_PROFILES[0].scale) ** 2);
+  };
   const write = (probe: boolean) => {
-    linkFreeAt = Math.max(linkFreeAt, now) + (probe ? 0 : link.transferMs);
+    linkFreeAt = Math.max(linkFreeAt, now) + (probe ? 0 : transferMs());
     acked += 1;
     const late = link.lateAck && acked % link.lateAck.every === 0 ? link.lateAck.ms : 0;
     acks.push({
@@ -33,7 +38,7 @@ const makeLink = (link: Link) => {
   };
   const send = () => {
     sent += 1;
-    if (window.sent(now, window.motionProfile())) write(true);
+    if (window.beginFrame(now, motion ? window.motionLevel() : null)) write(true);
     write(false);
   };
   const deliverAcks = () => {
@@ -43,6 +48,7 @@ const makeLink = (link: Link) => {
     }
   };
   return {
+    motionLevel: window.motionLevel,
     // `replyBacklog` is the most images a reply written at any moment would have waited
     // behind; one frame at a time, as before pipelining, makes it 1.
     stream: (ms: number) => {
@@ -61,7 +67,7 @@ const makeLink = (link: Link) => {
         const serializedAt = linkFreeAt;
         replyBacklog = Math.max(
           replyBacklog,
-          serializedAt > now ? Math.ceil((serializedAt - now) / link.transferMs) : 0,
+          serializedAt > now ? Math.ceil((serializedAt - now) / transferMs()) : 0,
         );
       }
       return { sent: sent - sentBefore, mostInFlight, replyBacklog };
@@ -104,38 +110,22 @@ it("a link that gets slower goes back to one frame at a time once its acks say s
   expect(link.stream(120_000).mostInFlight).toBe(1);
 });
 
-it("reduces motion only for sustained transfer delays and recovers when bandwidth returns", () => {
-  const window = makePreviewFrameWindow();
-  const original = window.motionProfile();
-  let now = 0;
-  const sample = (transfer: number, motion: typeof original | null = window.motionProfile()) => {
-    window.sent(now, motion);
-    now += 180;
-    window.acked(now);
-    now += transfer;
-    window.acked(now);
-  };
-  sample(200, null);
-  sample(200, null);
-  sample(5);
-  sample(100);
-  sample(5);
-  expect(window.motionProfile()).toEqual(original);
+it("keeps the largest sustainable motion frames across reading pauses and recovers on a faster link", () => {
+  const link = makeLink({ latencyMs: 150, transferMs: 110 }, true);
+  link.stream(5_000);
+  const reduced = link.motionLevel();
+  expect(MOTION_PROFILES[reduced]!.scale).toBe(0.25);
+  expect(link.stream(5_000).sent).toBeGreaterThan(140);
+  link.idle(3_000);
+  link.stream(100);
+  expect(link.motionLevel()).toBe(reduced);
+  link.change({ latencyMs: 150, transferMs: 15 });
+  link.stream(5_000);
+  expect(link.motionLevel()).toBe(0);
+});
 
-  sample(100);
-  sample(100);
-  const reduced = window.motionProfile();
-  expect(reduced.scale).toBeLessThan(original.scale);
-  expect(reduced.quality).toBeLessThan(original.quality);
-  sample(100, original);
-  sample(100, original);
-  expect(window.motionProfile()).toEqual(reduced);
-
-  for (let i = 0; i < 10; i++) sample(5);
-  expect(window.motionProfile()).toEqual(original);
-  sample(100);
-  sample(100);
-  expect(window.motionProfile()).toEqual(reduced);
-  window.canSend(now + 3_000);
-  expect(window.motionProfile()).toEqual(original);
+it("still measures a motion frame that takes longer than the idle timeout to arrive", () => {
+  const link = makeLink({ latencyMs: 80, transferMs: 2_500 }, true);
+  link.stream(20_000);
+  expect(link.motionLevel()).toBeGreaterThan(0);
 });
