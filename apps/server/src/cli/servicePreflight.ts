@@ -5,6 +5,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import { Command, Flag } from "effect/cli";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -19,6 +20,8 @@ import { migrationPrefetchBytes } from "../persistence/Migrations.ts";
 import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { hostShellWord } from "./invocation.ts";
+
+const encodePreflight = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 export const trialUnderLauncher = Effect.fn("cli.service_preflight.trial")(function* (
   databasePath: string,
@@ -56,9 +59,8 @@ export const servicePreflightCommand = Command.make("__service-preflight", {
       const path = Option.getOrUndefined(databasePath);
       const trial =
         path === undefined ? undefined : yield* trialUnderLauncher(path, launcherProtocol);
-      yield* Console.log(
-        JSON.stringify(runServicePreflight({ databasePath: path, launcherProtocol, trial })),
-      );
+      const result = runServicePreflight({ databasePath: path, launcherProtocol, trial });
+      yield* Console.log(yield* encodePreflight(result));
     }),
   ),
 );
