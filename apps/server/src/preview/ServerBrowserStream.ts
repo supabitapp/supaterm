@@ -114,11 +114,13 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
   const sessions = yield* SessionStore.SessionStore;
   const stream = Effect.scoped(
     Effect.gen(function* () {
+      const window = makePreviewFrameWindow();
       const attached = yield* browser
         .attachViewer({
           threadId,
           tabId,
           canOperate,
+          motionLevel: window.motionLevel,
           maxWidth: intParam(params, "maxWidth", 1280, MAX_FRAME_WIDTH),
           maxHeight: intParam(params, "maxHeight", 800, MAX_FRAME_HEIGHT),
           quality: intParam(params, "quality", DEFAULT_QUALITY, 100),
@@ -170,11 +172,6 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         return HttpServerResponse.empty();
       }
       const viewer = attached.viewer;
-      // `write` returns once the frame is queued, so the viewer's `ack` messages say when
-      // the link is done with it. One frame is on the wire and only the newest waits behind
-      // it, so replies never queue behind stale images on a slow link. Only a link measured
-      // as fast carries several unacked frames.
-      const window = makePreviewFrameWindow();
       let streamPaused = paused;
       let pending: Frame | null = null;
       // Chromium's ack for each unacked frame, or null once it has been released.
@@ -200,9 +197,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       const sendFrame = Effect.fnUntraced(function* (frame: Frame, now: number) {
         // Viewers ack every binary message and cannot decode an empty one, so it paints
         // nothing and its ack times the link without an image on it.
-        const probing = window.idle();
-        if (probing) window.sent(now, true);
-        window.sent(now, false);
+        const probing = window.beginFrame(now, frame.motionLevel);
         // On a fast link Chromium is released at once: waiting for the viewer would cap
         // capture at the frames Chromium leaves unacked per round trip.
         const release = window.fast();
