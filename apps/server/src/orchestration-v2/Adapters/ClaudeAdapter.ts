@@ -226,7 +226,6 @@ import { spawnAndCollect } from "@supaterm/provider-core/server/snapshotProbe";
 import { signalProcessGroup } from "@supaterm/provider-core/server/processGroup";
 import {
   claudeLocalSettingsDirectory,
-  claudeSignedOutMessage,
   hasClaudeTranscript,
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
@@ -12951,10 +12950,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
               }
               if (message.error === "authentication_failed") {
-                context.authenticationFailureMessage = claudeSignedOutMessage({
-                  configDir: adapterOptions.environment.CLAUDE_CONFIG_DIR,
-                  cwd: path.resolve(context.input.runtimePolicy.cwd ?? "."),
-                });
+                context.authenticationFailureMessage =
+                  "In Settings → Providers, sign in to Claude Code or check your API key. Then start a new thread.";
               }
             }
           }
