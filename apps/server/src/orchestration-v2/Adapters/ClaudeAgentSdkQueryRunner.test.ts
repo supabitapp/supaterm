@@ -626,14 +626,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
     }).pipe(Effect.scoped),
   );
 
-  // A Bash call's shell leads its own group and exits at once, so its `nohup … &` job is
-  // re-parented, in the dead shell's group, before a poll records it.
-  it.live("stops a job the CLI detached before a poll saw it when the session closes", () =>
+  it.live("stops a job detached into a separate session before the first poll", () =>
     Effect.gen(function* () {
       const cli = fakeClaudeCli(
         [
           'dir=$(dirname "$0")',
-          `perl -e 'setpgrp(0, 0); exec @ARGV' sh -c 'node "$1/job.cjs" > "$1/alive" & echo $! > "$1/leftover.pid"' sh "$dir"`,
+          `perl -MPOSIX -e 'POSIX::setsid() > 0 or die; exec @ARGV' sh -c 'node "$1/job.cjs" > "$1/alive" & echo $! > "$1/leftover.pid"' sh "$dir"`,
           "cat > /dev/null",
         ].join("\n"),
       );

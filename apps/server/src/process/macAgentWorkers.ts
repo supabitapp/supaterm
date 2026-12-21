@@ -80,14 +80,6 @@ async function openNative() {
   const args = Buffer.alloc(256 * 1024);
   const thread = Buffer.from("CODEX_THREAD_ID=");
   const item = Buffer.from("CODEX_TOOL_CALL_ID=");
-  const session = (pid: number) =>
-    load({
-      library,
-      funcName: "getsid",
-      retType: D.I32,
-      paramsType: [D.I32],
-      paramsValue: [pid],
-    });
   const command = (pid: number, marker?: string) => {
     mib.writeInt32LE(pid, 8);
     size.writeBigUInt64LE(BigInt(args.length));
@@ -155,7 +147,6 @@ async function openNative() {
     identity,
     children,
     command,
-    session,
     state,
     signal,
     executable: audit.executable,
@@ -297,20 +288,18 @@ function watchClaude(
 ): ClaudeWorkers | undefined {
   const monitor = watch(native, pid, () => ({}), publish);
   if (!monitor) return;
-  const detached = native.session(pid) === pid;
   return {
     refresh: monitor.refresh,
     close: monitor.close,
     registerDetached(pids) {
-      if (!detached) return;
       for (const child of pids) {
-        if (monitor.tracked.has(child) || native.session(child) !== pid) continue;
+        if (monitor.tracked.has(child)) continue;
         const row = native.identity(child);
         if (!row || row.birth < monitor.root.birth || row.parent !== 1) continue;
         const executable = native.executable(child);
         if (!executable || isApplication(executable) || !native.command(child, marker)?.marked)
           continue;
-        if (native.state(row) === "live" && native.session(child) === pid) monitor.remember(row);
+        if (native.state(row) === "live") monitor.remember(row);
       }
       monitor.save();
     },
