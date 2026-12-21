@@ -77,3 +77,21 @@ export function databaseMigrationHead(databasePath: string): number | undefined 
     ? Math.max(BUILD_MIGRATION_HEAD, recorded.rows.at(-1)?.id ?? 0)
     : undefined;
 }
+
+export function databaseLiveBytes(databasePath: string): number | undefined {
+  try {
+    const db = new NodeSqlite.DatabaseSync(databasePath, { readOnly: true });
+    try {
+      const row = db
+        .prepare(
+          "SELECT (page_count - freelist_count) * page_size AS bytes FROM pragma_page_count, pragma_freelist_count, pragma_page_size",
+        )
+        .get();
+      return row === undefined ? undefined : Number(row.bytes);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
