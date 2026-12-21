@@ -6,6 +6,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   type DesktopDiscoveredSshHost,
   type DesktopSshEnvironmentTarget,
+  type EnvironmentId,
 } from "@supaterm/contracts";
 import {
   isAtomCommandInterrupted,
@@ -52,7 +53,8 @@ import {
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
-import { usePeerLinkHosts } from "~/state/peerLinks";
+import { localLinkSourceAtom, prepareLinkOnConnect } from "~/state/linkOnConnect";
+import { AgentAccessOnConnect, useConnectionNotice } from "./AgentAccessOnConnect";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
 import { type EnvironmentPresentation } from "~/state/environments";
@@ -95,7 +97,10 @@ export function AddEnvironmentDialog({
   const m = useMessages();
   const gt = useGT();
   const desktopBridge = window.desktopBridge;
-  const linkHosts = usePeerLinkHosts();
+  const localSource = useAtomValue(localLinkSourceAtom);
+  const source = routeTarget || prefill ? null : localSource;
+  const [allowAgents, setAllowAgents] = useState(true);
+  const notifyConnected = useConnectionNotice();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
@@ -164,6 +169,7 @@ export function AddEnvironmentDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       savedBackendSessionRef.current += 1;
+      setAllowAgents(true);
       setMode(initialMode);
       invitation.reset();
       setSavedBackendForm(emptyRemotePairingForm);
@@ -173,11 +179,33 @@ export function AddEnvironmentDialog({
     }
     onOpenChange(nextOpen);
   };
+  const prepareLink = () =>
+    prepareLinkOnConnect(allowAgents && source ? source.environmentId : null);
+  const finishConnection = (
+    session: number,
+    environmentId: EnvironmentId,
+    link: ReturnType<typeof prepareLinkOnConnect>,
+  ) => {
+    setIsAddingSavedBackend(false);
+    if (session !== savedBackendSessionRef.current) return;
+    handleOpenChange(false);
+    if (routeTarget) {
+      toastManager.add({
+        type: "success",
+        title: gt`Route added`,
+        description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
+      });
+    } else {
+      void notifyConnected(environmentId, link);
+    }
+  };
+
   const connectSavedBackendSshTarget = async (target: DesktopSshEnvironmentTarget) => {
     const session = savedBackendSessionRef.current;
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const expected = routeTarget ?? prefill;
+    const link = prepareLink();
     const result = await connectSshEnvironment({
       target,
       label: "",
@@ -191,19 +219,7 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    if (session !== savedBackendSessionRef.current) {
-      setIsAddingSavedBackend(false);
-      return;
-    }
-    handleOpenChange(false);
-    toastManager.add({
-      type: "success",
-      title: routeTarget ? gt`Route added` : gt`Environment connected`,
-      description: routeTarget
-        ? gt`${{ environment: routeTarget.label }} can now be reached over SSH ${{ host: target.alias }}.`
-        : gt`${{ host: target.alias }} is ready over an SSH-managed tunnel.`,
-    });
-    setIsAddingSavedBackend(false);
+    finishConnection(session, result.value, link);
   };
 
   const handleAddSavedBackend = async () => {
@@ -270,6 +286,7 @@ export function AddEnvironmentDialog({
     }
 
     const expected = routeTarget ?? prefill;
+    const link = prepareLink();
     const result = await connectPairing({
       ...remotePairingInput,
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
@@ -287,28 +304,7 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    if (session !== savedBackendSessionRef.current) {
-      setIsAddingSavedBackend(false);
-      return;
-    }
-    handleOpenChange(false);
-    toastManager.add(
-      routeTarget
-        ? {
-            type: "success",
-            title: gt`Route added`,
-            description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
-          }
-        : {
-            type: "success",
-            title: gt`Backend added`,
-            description:
-              linkHosts.length > 0
-                ? gt`The environment is saved and will reconnect on app startup. To let agents on your other machines work there, pick a level in its Permissions.`
-                : gt`The environment is saved and will reconnect on app startup.`,
-          },
-    );
-    setIsAddingSavedBackend(false);
+    finishConnection(session, result.value, link);
   };
 
   const handleSavedBackendSshFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -591,11 +587,7 @@ export function AddEnvironmentDialog({
                 ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
                 : mode === "ssh"
                   ? gt`Use local SSH config, agent, and tunnels for the backend.`
-                  : mode === "manual"
-                    ? gt`Enter a backend host and pairing code.`
-                    : desktopBridge
-                      ? gt`On the other computer, open Settings → Sharing & access → Pair a device.`
-                      : gt`Paste an invitation from Supaterm or enter an address and code.`}
+                  : gt`On the other computer, open Settings → Sharing & access → Pair a device.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -632,6 +624,14 @@ export function AddEnvironmentDialog({
                 onKeyDown={handleEnter}
               />
             )}
+            {source ? (
+              <AgentAccessOnConnect
+                source={source.label}
+                disabled={isAddingSavedBackend}
+                checked={allowAgents}
+                onChange={setAllowAgents}
+              />
+            ) : null}
             {mode !== "ssh" && error ? (
               <p role="alert" className="text-xs text-destructive wrap-anywhere">
                 {error}

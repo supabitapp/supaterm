@@ -1510,10 +1510,11 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "linked-environments",
     peerLinksOnly: true,
-    title: msg("Linked environments"),
+    title: msg("Agent access"),
     to: "/settings/connections",
     targetId: "linked-environments",
     searchTerms: [
+      msg("Linked environments"),
       msg(
         "link peer another machine vps agents work there delegate handoff pairing code permissions",
       ),

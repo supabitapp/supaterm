@@ -116,9 +116,13 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 ## Link another environment
 
+When you choose **Connect an environment** on desktop or in a local browser, Supaterm also lets agents on your computer work on the new machine by default. This needs a full-access connection and an address your computer’s server can reach. Clear the checkbox to connect just the app. The link works in one direction and stays active when you close the app. Reconnecting or adding a route leaves agent access unchanged.
+
+Check **Settings → Environments → Agent access** to see which agents can work where. If you connected with limited permissions or want to link machines manually, use the steps below.
+
 Link two machines, such as your laptop and a VPS, so agents on one can launch, message, wait on, and stop threads on the other, answer their questions, and manage its queues, projects, and scheduled tasks.
 
-- On **web and desktop**, open **Settings → Environments**. Choose **Link** in the list, or switch to **Map** and drag from one machine's **+** to another. If prompted, pick the machine whose agents will send the work. Pick the access level and choose **Also link back** for access in both directions. Use **Link several…** for multiple destinations. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there.
+- On **web and desktop**, open **Settings → Environments**. Choose **Link** under **Agent access** in the list, or switch to **Map** and drag from one machine's **+** to another. If prompted, pick the machine whose agents will send the work. Pick the access level and choose **Also link back** for access in both directions. Use **Link several…** for multiple destinations. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there.
 - On **mobile**, open **Settings → Environments** and tap **Link** beside **Linked environments**. If prompted, choose the machine whose agents will send the work. Select one or more destinations, pick the access level, then confirm. For access in both directions, repeat with the other machine as the source.
 - From a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`, or `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
 

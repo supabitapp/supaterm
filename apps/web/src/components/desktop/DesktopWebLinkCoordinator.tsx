@@ -16,6 +16,8 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
+import { localLinkSourceAtom, prepareLinkOnConnect } from "../../state/linkOnConnect";
+import { AgentAccessOnConnect, useConnectionNotice } from "../settings/AgentAccessOnConnect";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { connectPairing } from "../../connection/onboarding";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -85,6 +87,7 @@ function threadShowingBrowser(
 export function DesktopWebLinkCoordinator() {
   const gt = useGT();
   const router = useRouter();
+  const notifyConnected = useConnectionNotice();
   const primaryEnvironment = usePrimaryEnvironment();
   const openPullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const openChangeRequest = useOpenChangeRequestLink();
@@ -138,19 +141,30 @@ export function DesktopWebLinkCoordinator() {
       reportPairingFailure(error);
       return;
     }
-    const confirmed = (await requestConfirmDialog(gt`Add the backend at ${{ origin }}?`)) ?? false;
+    const source = appAtomRegistry.get(localLinkSourceAtom);
+    const question = gt`Add the backend at ${{ origin }}?`;
+    let allowAgents = true;
+    const confirmed = await (source
+      ? requestConfirmDialog(question, {
+          content: (
+            <AgentAccessOnConnect
+              source={source.label}
+              onChange={(checked) => {
+                allowAgents = checked;
+              }}
+            />
+          ),
+        })
+      : requestConfirmDialog(question));
     if (!confirmed) return;
+    const link = prepareLinkOnConnect(source && allowAgents ? source.environmentId : null);
     const result = await connectPairingEnvironment({ pairingUrl });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) reportPairingFailure(squashAtomCommandFailure(result));
       return;
     }
     pairedUrlsRef.current.add(pairingUrl);
-    toastManager.add({
-      type: "success",
-      title: gt`Backend added`,
-      description: gt`The environment is saved and will reconnect on app startup.`,
-    });
+    void notifyConnected(result.value, link);
   };
 
   const startThread = async (

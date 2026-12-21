@@ -1001,7 +1001,7 @@ const make = Effect.gen(function* () {
   return PeerLinks.of({
     disabled,
     link: Effect.fn("PeerLinks.link")((input) =>
-      linkWith(input, false).pipe(Effect.map((result) => result.link)),
+      linkWith(input, input.createOnly === true).pipe(Effect.map((result) => result.link)),
     ),
     linkUnlessLinked: Effect.fn("PeerLinks.linkUnlessLinked")((input) => linkWith(input, true)),
     list,
