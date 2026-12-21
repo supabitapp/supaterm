@@ -79,6 +79,7 @@ jobs:
           name: download-cdn
           path: apps/marketing/cdn/.cloudflare/output
           if-no-files-found: error
+          include-hidden-files: true
       - name: Build site
         run: vp run --filter @supaterm/marketing build
       - wait-all:

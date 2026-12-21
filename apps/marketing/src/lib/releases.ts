@@ -22,10 +22,17 @@ export interface Release {
   assets: ReleaseAsset[];
 }
 
+export const installerPath =
+  /^\/(v\d+\.\d+\.\d+(?:-nightly\.\d+\.\d+)?)\/(supaterm-[\w.-]+\.(?:dmg|exe|deb|AppImage))$/;
+
 export function installerUrl(release: Release, suffix: string) {
   const asset = release.assets?.find((asset) => asset.name.endsWith(`-${suffix}`));
-  if (!asset?.digest?.startsWith("sha256:")) return asset?.browser_download_url;
-  return `https://cdn.supaterm.com/${release.tag_name}/${asset.name}?sha256=${asset.digest.slice(7)}`;
+  if (!asset) return;
+  const path = `/${release.tag_name}/${asset.name}`;
+  const sha256 = asset.digest?.match(/^sha256:([a-f0-9]{64})$/)?.[1];
+  return sha256 && installerPath.test(path)
+    ? `https://cdn.supaterm.com${path}?sha256=${sha256}`
+    : asset.browser_download_url;
 }
 
 function cacheKey(channel: ReleaseChannel) {

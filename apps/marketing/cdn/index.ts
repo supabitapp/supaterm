@@ -1,4 +1,4 @@
-import { RELEASES_URL } from "../src/lib/releases";
+import { installerPath, RELEASES_URL } from "../src/lib/releases";
 
 interface Env {
   INSTALLERS: {
@@ -7,9 +7,6 @@ interface Env {
   };
 }
 
-const installer =
-  /^\/(v\d+\.\d+\.\d+(?:-nightly\.\d+\.\d+)?)\/(supaterm-[\w.-]+\.(?:dmg|exe|deb|AppImage))$/;
-
 export default {
   async fetch(request: Request, { INSTALLERS }: Env) {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -17,7 +14,7 @@ export default {
     }
 
     const { pathname, searchParams } = new URL(request.url);
-    const match = installer.exec(pathname);
+    const match = installerPath.exec(pathname);
     const sha256 = searchParams.get("sha256");
     if (!match || !sha256 || !/^[a-f0-9]{64}$/.test(sha256)) {
       return new Response(null, { status: 404 });
