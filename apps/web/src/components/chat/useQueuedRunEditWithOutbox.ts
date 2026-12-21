@@ -40,7 +40,11 @@ export function useQueuedRunEditWithOutbox(input: Parameters<typeof useQueuedRun
   });
   const beginOutboxEdit = useStableCallback(async (entry: PendingThreadTurn) => {
     await editor.begin(entry);
-    queuedRunEdit.cancelEdit();
+    // The save still owns the composer and clears it when it finishes.
+    if (!queuedRunEdit.cancelEdit()) {
+      editor.cancel();
+      return;
+    }
     scheduleComposerFocus();
   });
   const cancelOutboxEdit = useStableCallback(() => {

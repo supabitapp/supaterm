@@ -502,11 +502,14 @@ export function useQueuedRunEdit(input: {
     });
   }, [savedEditRun, savedEditMessage, activeThreadId, resumeBlocked, resumeEdit]);
 
+  /** False while a save holds the edit open. */
   const cancelEdit = useStableCallback(() => {
-    if (editing === null || isSaveInFlight()) return;
+    if (editing === null) return true;
+    if (isSaveInFlight()) return false;
     clearEditDraft(editing.runId);
     queuedRunEdits.end(editKey);
     focusComposerSoon();
+    return true;
   });
   /** Cancels the queued run of an edit already written to the stash. */
   const removeEditedRun = useStableCallback(async (move: QueuedMessageStashMove) => {

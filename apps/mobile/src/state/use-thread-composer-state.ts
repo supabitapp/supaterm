@@ -110,6 +110,7 @@ import {
   removeQueuedRunEditAttachment,
   resolveQueuedEditPayload,
   useQueuedRunEdit,
+  useQueuedRunEditSaving,
 } from "./queued-run-edit";
 import { setPendingConnectionError } from "./use-remote-environment-registry";
 import { clearThreadComposerError, setThreadComposerError } from "./thread-composer-error";
@@ -230,12 +231,14 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     label: "edit queued message",
     reportFailure: false,
   });
-  const [isSavingQueuedEdit, setIsSavingQueuedEdit] = useState(false);
+  const [isSubmittingQueuedEdit, setIsSubmittingQueuedEdit] = useState(false);
   const savingQueuedEditRef = useRef(false);
 
   const selectedThreadKey = selectedThreadShell
     ? scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id)
     : null;
+  // A save outlives this screen, so a thread reopened during it still shows the edit as saving.
+  const isSavingQueuedEdit = useQueuedRunEditSaving(selectedThreadKey) || isSubmittingQueuedEdit;
   const selectedThreadQueuedMessages = selectedThreadKey
     ? (queuedMessagesByThreadKey[selectedThreadKey] ?? []).filter(
         (message) => message.creation === undefined,
@@ -470,7 +473,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     const finishSave = startQueuedRunEditSave(threadKey);
     if (finishSave === null) return;
     savingQueuedEditRef.current = true;
-    setIsSavingQueuedEdit(true);
+    setIsSubmittingQueuedEdit(true);
     const prepared = await settlePromise(() =>
       Effect.runPromise(
         prepareTurnAttachments({
@@ -483,7 +486,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     );
     if (AsyncResult.isFailure(prepared)) {
       savingQueuedEditRef.current = false;
-      setIsSavingQueuedEdit(false);
+      setIsSubmittingQueuedEdit(false);
       finishSave(false);
       const error = squashAtomCommandFailure(prepared);
       Dialog.alert(
@@ -496,7 +499,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     }
     if (prepared.value.status !== "ready") {
       savingQueuedEditRef.current = false;
-      setIsSavingQueuedEdit(false);
+      setIsSubmittingQueuedEdit(false);
       finishSave(false);
       return;
     }
@@ -523,7 +526,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       },
     });
     savingQueuedEditRef.current = false;
-    setIsSavingQueuedEdit(false);
+    setIsSubmittingQueuedEdit(false);
     if (result._tag !== "Success") {
       // The run left the queue during the save; its exit already told the composer what happened.
       if (!finishSave(false)) return;
