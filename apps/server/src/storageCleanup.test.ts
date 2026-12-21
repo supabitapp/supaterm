@@ -1056,8 +1056,10 @@ describe("checkpoint ref cleanup", () => {
         const { service, addThread, listRefs } = yield* checkpointCleanupFixture(
           new Proxy(sql, {
             apply(target, _thisArg, args) {
-              const statement = target(...(args as Parameters<typeof target>));
-              if (Array.isArray(args[0])) statements.push(statement);
+              const [strings, ...values] = args;
+              if (!Array.isArray(strings)) return target(...(args as Parameters<typeof target>));
+              const statement = target(args[0], ...values);
+              statements.push(statement);
               return statement;
             },
           }),
