@@ -5679,7 +5679,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       if (terminal.status !== "failed") return;
       assert.include(terminal.failure.message, "sign in to Claude Code");
       assert.notInclude(terminal.failure.message, configDir);
-      assert.notInclude(terminal.failure.message, encodeJsonString(cwd));
+      assert.notInclude(terminal.failure.message, cwd);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

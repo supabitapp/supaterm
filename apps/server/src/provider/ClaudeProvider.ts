@@ -49,11 +49,7 @@ import {
   type ServerProviderDraft,
 } from "@supaterm/provider-core/server/snapshotProbe";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
-import {
-  CLAUDE_SIGNED_OUT_MESSAGE,
-  hasClaudeManagedMcpConfig,
-  makeClaudeEnvironment,
-} from "./Drivers/ClaudeHome.ts";
+import { hasClaudeManagedMcpConfig, makeClaudeEnvironment } from "./Drivers/ClaudeHome.ts";
 import {
   claudeLaunchArgParseOptions,
   customClaudeApiEndpointHost,
@@ -1023,7 +1019,6 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         version: parsedVersion,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: CLAUDE_SIGNED_OUT_MESSAGE,
       },
     });
   }

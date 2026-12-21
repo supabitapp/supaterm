@@ -211,6 +211,3 @@ export const makeClaudeCapabilitiesCacheKey = Effect.fn("makeClaudeCapabilitiesC
     return `${config.binaryPath}\0${resolvedHomePath}\0${cwd ?? ""}`;
   },
 );
-
-export const CLAUDE_SIGNED_OUT_MESSAGE =
-  "In Settings → Providers, sign in to Claude Code or check your API key.";
