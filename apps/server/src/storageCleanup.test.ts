@@ -15,7 +15,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import * as SqlClient from "effect/sql/SqlClient";
-import type * as Statement from "effect/sql/Statement";
+import * as Statement from "effect/sql/Statement";
 import * as Sqlite from "./persistence/Sqlite.ts";
 import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
 import {
@@ -768,12 +768,10 @@ const cleanupWithoutDefaultRules = {
 const legacyCheckpointRef = (threadId: string, turn: number) =>
   `refs/supaterm/checkpoints/${Base64Url.encode(threadId)}/turn/${turn}`;
 
-const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(function* (
-  sqlOverride?: SqlClient.SqlClient,
-) {
+const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const git = yield* GitVcsDriver.GitVcsDriver;
-  const fixture = yield* cleanupFixture(DEFAULT_SERVER_SETTINGS.storageCleanup, sqlOverride ?? sql);
+  const fixture = yield* cleanupFixture(DEFAULT_SERVER_SETTINGS.storageCleanup, sql);
   const { repo, worktree, command } = fixture;
   const timestamp = DateTime.formatIso(at(0));
   yield* sql`INSERT INTO projection_projects ${sql.insert({
@@ -1053,20 +1051,17 @@ describe("checkpoint ref cleanup", () => {
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const statements: Array<Statement.Statement<unknown>> = [];
-        const { service, addThread, listRefs } = yield* checkpointCleanupFixture(
-          new Proxy(sql, {
-            apply(target, thisArg, args) {
-              const statement = Reflect.apply(target, thisArg, args);
-              if (Array.isArray(args[0])) statements.push(statement);
-              return statement;
-            },
-          }),
-        );
+        const { service, addThread, listRefs } = yield* checkpointCleanupFixture();
         yield* addThread("root", { deleted: true });
         yield* addThread("intermediate", { deleted: true, source: "root" });
         yield* addThread("child", { source: "intermediate" });
         yield* addThread("deleted", { deleted: true });
-        yield* service.runNow;
+        yield* service.runNow.pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            statements.push(statement);
+            return Effect.succeed(statement);
+          }),
+        );
         expect(yield* listRefs()).not.toHaveLength(0);
         const planOf = (match: (text: string) => boolean) => {
           const statement = statements.find((candidate) => match(candidate.compile()[0]));

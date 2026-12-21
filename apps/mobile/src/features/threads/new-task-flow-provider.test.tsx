@@ -663,7 +663,9 @@ it.each(["new", "saved"])("blocks a %s draft after its project is removed", asyn
   expect(flow.unopenableRouteDraft).toEqual({ kind: "pickProject", draftId });
   expect(flow.prompt).toBe(text);
 
-  await act(async () => flow.switchEnvironment(secondEnvironment!));
+  await act(async () => {
+    await flow.switchEnvironment(secondEnvironment!);
+  });
   expect(flow.selectedProject).toBeNull();
   await act(() => flow.setProject(firstProject));
   expect(flow.draftKey).toBe(draftId);

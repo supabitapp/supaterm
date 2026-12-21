@@ -20,7 +20,14 @@ const state = vi.hoisted(() => ({
   command: vi.fn().mockResolvedValue({ _tag: "Success" }),
   workflowCommand: vi.fn().mockResolvedValue({ _tag: "Success" }),
   toast: vi.fn(),
+  revision: 0,
+  listeners: new Set<() => void>(),
 }));
+
+const subscribe = (listener: () => void) => {
+  state.listeners.add(listener);
+  return () => state.listeners.delete(listener);
+};
 
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
@@ -30,34 +37,60 @@ vi.mock(import("../../chatPanes/actions"), async (original) => ({
   ...(await original()),
   openSideChatBeside: state.openSideChatBeside,
 }));
-vi.mock(import("../../state/entities"), async (original) => ({
-  ...(await original()),
-  useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
-    ref === null
-      ? undefined
-      : {
-          projection: state.projections
-            ? state.projections.get(scopedThreadKey(ref))
-            : state.projection,
-        }) as never,
-  useThreadRelationshipShells: ((ref: { readonly environmentId: string }) =>
-    (state.shells as ReadonlyArray<{ readonly environmentId: string; readonly source: unknown }>)
-      .filter((shell) => shell.environmentId === ref.environmentId)
-      .map((shell) => shell.source)) as never,
-  useProjects: (() => state.projects) as never,
-}));
-vi.mock(import("../../state/environments"), async (original) => ({
-  ...(await original()),
-  useEnvironmentProviders: (() =>
-    new Map(
-      [...state.configs].map(([id, config]) => [id, (config as { providers: unknown }).providers]),
-    )) as never,
-}));
-vi.mock(import("../../state/session"), async (original) => ({
-  ...(await original()),
-  useEnvironmentScope: (() => state.canOperateThread) as never,
-  readEnvironmentScope: (() => state.canOperateThread) as never,
-}));
+vi.mock(import("../../state/entities"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original()),
+    useQuietThreadProjection: ((ref: ScopedThreadRef | null) => {
+      useSyncExternalStore(subscribe, () => state.revision);
+      return ref === null
+        ? undefined
+        : {
+            projection: state.projections
+              ? state.projections.get(scopedThreadKey(ref))
+              : state.projection,
+          };
+    }) as never,
+    useThreadRelationshipShells: ((ref: { readonly environmentId: string }) => {
+      useSyncExternalStore(subscribe, () => state.revision);
+      return (
+        state.shells as ReadonlyArray<{ readonly environmentId: string; readonly source: unknown }>
+      )
+        .filter((shell) => shell.environmentId === ref.environmentId)
+        .map((shell) => shell.source);
+    }) as never,
+    useProjects: (() => {
+      useSyncExternalStore(subscribe, () => state.revision);
+      return state.projects;
+    }) as never,
+  };
+});
+vi.mock(import("../../state/environments"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original()),
+    useEnvironmentProviders: (() => {
+      useSyncExternalStore(subscribe, () => state.revision);
+      return new Map(
+        [...state.configs].map(([id, config]) => [
+          id,
+          (config as { providers: unknown }).providers,
+        ]),
+      );
+    }) as never,
+  };
+});
+vi.mock(import("../../state/session"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original()),
+    useEnvironmentScope: (() => {
+      useSyncExternalStore(subscribe, () => state.revision);
+      return state.canOperateThread;
+    }) as never,
+    readEnvironmentScope: (() => state.canOperateThread) as never,
+  };
+});
 vi.mock(import("../../lib/archivedThreadsState"), async (original) => ({
   ...(await original()),
   useArchivedThreadSnapshots: (() => ({ snapshots: [] })) as never,
@@ -131,8 +164,13 @@ async function setup() {
     current = element;
     await act(async () => screen.rerender(element));
   }
-  // The mocked hooks read `state` while rendering, so a new element picks up changes.
-  const update = async () => await act(async () => screen.rerender(cloneElement(current)));
+  // The panel is memoized, so the mocked hooks subscribe to `state.revision` to see changes.
+  const update = async () =>
+    await act(async () => {
+      state.revision += 1;
+      for (const listener of state.listeners) listener();
+      screen.rerender(cloneElement(current));
+    });
   const click = async (element: HTMLElement) => await act(async () => element.click());
   const buttons = () => [...container.querySelectorAll("button")];
   const allByLabel = (label: string) =>

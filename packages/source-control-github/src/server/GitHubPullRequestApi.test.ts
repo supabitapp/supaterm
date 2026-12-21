@@ -1468,7 +1468,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
         ],
       });
       const read = Effect.flatMap(GitHubPullRequestApi.GitHubPullRequestApi, (cli) =>
-        cli.listUnfinishedWorkflowRuns({
+        cli.listHeadWorkflowRuns({
           cwd: "/w",
           repository: "acme/web",
           host: "github.com",

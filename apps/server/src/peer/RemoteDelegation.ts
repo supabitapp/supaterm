@@ -57,7 +57,11 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
-import { remoteQuestionNotice } from "./remoteQuestion.ts";
+import {
+  REMOTE_QUESTION_MESSAGE_PREFIX,
+  remoteQuestionNotice,
+  remoteQuestionPrefix,
+} from "./remoteQuestion.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
@@ -67,7 +71,6 @@ const PENDING_WAIT_MS = 15 * 1_000;
 const FOLLOW_MAX_BACKOFF = Duration.minutes(5);
 /** A follower that hits this many defects in a row fails its task instead of retrying. */
 const FOLLOW_MAX_DEFECTS = 3;
-const REMOTE_QUESTION_PREFIX = "remote-question:";
 const decodeQuestionTaskId = Option.liftThrowable((encoded: string) =>
   NodeId.make(decodeURIComponent(encoded)),
 );
@@ -941,7 +944,7 @@ const make = Effect.gen(function* () {
     known: Set<RuntimeRequestId>,
     pending: readonly RuntimeRequestId[],
   ) {
-    const prefix = `${REMOTE_QUESTION_PREFIX}${encodeURIComponent(taskId)}:`;
+    const prefix = remoteQuestionPrefix(taskId);
     for (const id of known) {
       if (pending.includes(id)) continue;
       const messageId = MessageId.make(`message:${prefix}${id}`);
@@ -1503,7 +1506,7 @@ const make = Effect.gen(function* () {
           ]),
         );
         // A terminal task can leave the open index before its queued wake is withdrawn.
-        const prefix = `message:${REMOTE_QUESTION_PREFIX}`;
+        const prefix = REMOTE_QUESTION_MESSAGE_PREFIX;
         const queued = yield* projections
           .getQueuedMessagesByPrefix(prefix)
           .pipe(
