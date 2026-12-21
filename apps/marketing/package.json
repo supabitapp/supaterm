@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@supaterm/brand": "workspace:*",
+    "@supaterm/cdn": "workspace:*",
     "@supaterm/icons": "workspace:*",
     "@supaterm/shared": "workspace:*",
     "astro": "^7.3.5",

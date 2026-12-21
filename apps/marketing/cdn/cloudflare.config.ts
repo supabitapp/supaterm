@@ -1,4 +1,5 @@
 import { bindings, defineConfig } from "cf/config";
+import { INSTALLER_HOST } from "./installer.ts";
 
 export default defineConfig({
   accountId: "0590e876aba1d68fc6c82a657092da2d",
@@ -11,7 +12,7 @@ export default defineConfig({
     cache: {
       enabled: true,
     },
-    domains: ["cdn.supaterm.com"],
+    domains: [INSTALLER_HOST],
     env: {
       INSTALLERS: bindings.r2({
         name: "supaterm-installers",

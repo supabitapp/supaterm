@@ -1,11 +1,16 @@
-const REPO = "supabitapp/supaterm";
+import {
+  INSTALLER_HOST,
+  parseInstaller,
+  RELEASES_API_URL,
+  RELEASES_URL,
+} from "@supaterm/cdn/installer";
 
-export const RELEASES_URL = `https://github.com/${REPO}/releases`;
+export { RELEASES_URL };
 export const NIGHTLY_RELEASES_URL = `${RELEASES_URL}?q=nightly&expanded=true`;
 
-const LATEST_API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+const LATEST_API_URL = `${RELEASES_API_URL}/latest`;
 // GitHub's latest endpoint excludes prereleases; the newest nightly comes from the ordered release list.
-const LIST_API_URL = `https://api.github.com/repos/${REPO}/releases?per_page=10`;
+const LIST_API_URL = `${RELEASES_API_URL}?per_page=10`;
 
 export type ReleaseChannel = "stable" | "nightly";
 
@@ -22,16 +27,13 @@ export interface Release {
   assets: ReleaseAsset[];
 }
 
-export const installerPath =
-  /^\/(v\d+\.\d+\.\d+(?:-nightly\.\d+\.\d+)?)\/(supaterm-[\w.-]+\.(?:dmg|exe|deb|AppImage))$/;
-
 export function installerUrl(release: Release, suffix: string) {
   const asset = release.assets?.find((asset) => asset.name.endsWith(`-${suffix}`));
   if (!asset) return;
   const path = `/${release.tag_name}/${asset.name}`;
-  const sha256 = asset.digest?.match(/^sha256:([a-f0-9]{64})$/)?.[1];
-  return sha256 && installerPath.test(path)
-    ? `https://cdn.supaterm.com${path}?sha256=${sha256}`
+  const sha256 = asset.digest?.startsWith("sha256:") ? asset.digest.slice(7) : null;
+  return parseInstaller(path, sha256)
+    ? `https://${INSTALLER_HOST}${path}?sha256=${sha256}`
     : asset.browser_download_url;
 }
 

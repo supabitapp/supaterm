@@ -177,9 +177,12 @@ const description = "An open-source agentic development environment for desktop,
   import { fetchLatestRelease, installerUrl, RELEASES_URL } from "../lib/releases";
 
   const PLATFORMS = {
-    mac: { os: "mac", label: "Download for macOS" },
-    win: { os: "win", label: "Download for Windows" },
-    linux: { os: "linux", label: "Download for Linux" },
+    // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
+    // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
+    // users pick their build on /download.
+    mac: { asset: "arm64.dmg", label: "Download for macOS" },
+    win: { asset: "x64.exe", label: "Download for Windows" },
+    linux: { asset: null, label: "Download for Linux" },
   } as const;
 
   type Platform = (typeof PLATFORMS)[keyof typeof PLATFORMS];
@@ -198,17 +201,14 @@ const description = "An open-source agentic development environment for desktop,
     if (label) label.textContent = platform.label;
 
     // Linux browsers don't reliably identify the distro. Let users choose .deb or AppImage.
-    if (platform.os === "linux") {
+    if (!platform.asset) {
       if (btn) btn.href = "/download";
       return;
     }
 
     try {
       const release = await fetchLatestRelease();
-      // Macs always get the arm64 build. Browsers cannot reliably tell Apple Silicon from Intel, and a
-      // wrong guess hands an Apple Silicon user a broken app, so do not add arch detection here. Intel
-      // users pick their build on /download.
-      const url = installerUrl(release, platform.os === "mac" ? "arm64.dmg" : "x64.exe");
+      const url = installerUrl(release, platform.asset);
       if (url && btn) {
         btn.href = url;
         btn.removeAttribute("target");

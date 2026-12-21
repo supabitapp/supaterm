@@ -529,6 +529,9 @@ importers:
       '@supaterm/brand':
         specifier: workspace:*
         version: link:../../packages/brand
+      '@supaterm/cdn':
+        specifier: workspace:*
+        version: link:cdn
       '@supaterm/icons':
         specifier: workspace:*
         version: link:../../packages/icons
@@ -551,6 +554,9 @@ importers:
 
   apps/marketing/cdn:
     devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261216.1
+        version: 5.20261216.1
       cf:
         specifier: 1.2.0
         version: 1.2.0(@types/node@24.12.4)

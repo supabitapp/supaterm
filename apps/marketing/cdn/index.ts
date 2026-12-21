@@ -1,38 +1,34 @@
-import { installerPath, RELEASES_URL } from "../src/lib/releases";
+import { parseInstaller, RELEASES_API_URL } from "./installer.ts";
 
-interface Env {
-  INSTALLERS: {
-    get(key: string): Promise<{ body: ReadableStream; size: number } | null>;
-    put(key: string, body: ReadableStream, options: { sha256: string }): Promise<unknown>;
-  };
+async function fill(bucket: R2Bucket, installer: NonNullable<ReturnType<typeof parseInstaller>>) {
+  const { tag, name, sha256, origin, key } = installer;
+  const metadata = await fetch(`${RELEASES_API_URL}/tags/${tag}`, {
+    headers: { "User-Agent": "supaterm-cdn" },
+  });
+  if (!metadata.ok) return;
+  const release = await metadata.json<{ assets: { name: string; digest: string | null }[] }>();
+  if (!release.assets.some((asset) => asset.name === name && asset.digest === `sha256:${sha256}`))
+    return;
+
+  const response = await fetch(origin);
+  if (response.status !== 200 || !response.body) return;
+  await bucket.put(key, response.body, { sha256 });
+  return bucket.get(key);
 }
 
 export default {
-  async fetch(request: Request, { INSTALLERS }: Env) {
+  async fetch(request: Request, { INSTALLERS }: { INSTALLERS: R2Bucket }) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
 
     const { pathname, searchParams } = new URL(request.url);
-    const match = installerPath.exec(pathname);
-    const sha256 = searchParams.get("sha256");
-    if (!match || !sha256 || !/^[a-f0-9]{64}$/.test(sha256)) {
-      return new Response(null, { status: 404 });
-    }
+    const installer = parseInstaller(pathname, searchParams.get("sha256"));
+    if (!installer) return new Response(null, { status: 404 });
 
-    const [, tag, name] = match;
-    const channel = tag.includes("-nightly.") ? "nightly" : "stable";
-    const key = `${channel}${pathname}/${sha256}`;
-    const origin = `${RELEASES_URL}/download${pathname}`;
+    const { key, origin, name, sha256 } = installer;
     try {
-      let object = await INSTALLERS.get(key);
-      if (!object) {
-        const response = await fetch(origin, { redirect: "follow" });
-        if (response.status === 200 && response.body) {
-          await INSTALLERS.put(key, response.body, { sha256 });
-          object = await INSTALLERS.get(key);
-        }
-      }
+      const object = (await INSTALLERS.get(key)) ?? (await fill(INSTALLERS, installer));
       if (object) {
         return new Response(object.body, {
           headers: {

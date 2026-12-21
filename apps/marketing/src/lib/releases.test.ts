@@ -1,3 +1,4 @@
+import { parseInstaller } from "@supaterm/cdn/installer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createLatestReleaseLoader, fetchLatestRelease, installerUrl } from "./releases";
@@ -17,9 +18,12 @@ it("routes a nightly AppImage by digest and keeps GitHub links for unsupported b
     published_at: "2026-12-21T00:00:00Z",
     assets: [{ name, digest: `sha256:${sha256}`, browser_download_url: github }],
   };
-  expect(installerUrl(release, "x86_64.AppImage")).toBe(
-    `https://cdn.supaterm.com/${tag}/${name}?sha256=${sha256}`,
-  );
+  const url = new URL(installerUrl(release, "x86_64.AppImage")!);
+  expect(url.origin).toBe("https://cdn.supaterm.com");
+  expect(parseInstaller(url.pathname, url.searchParams.get("sha256"))).toMatchObject({
+    key: `nightly/${tag}/${name}/${sha256}`,
+    origin: github,
+  });
   expect(installerUrl({ ...release, tag_name: "desktop-preview" }, "x86_64.AppImage")).toBe(github);
 });
 
