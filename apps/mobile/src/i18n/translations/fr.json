@@ -10147,7 +10147,7 @@
   ],
   "8826d571202a4a94": "Ordre de préférence",
   "e24e7413a7f190ff": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire ou Bluetooth est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier. Android peut quand même utiliser un autre microphone si le microphone préféré ne peut pas être sélectionné.",
-  "a8d3f1c412a28aa6": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire ou Bluetooth est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier.",
+  "49305538bb38f13a": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire, ou Bluetooth si Bluetooth est placé au-dessus du microphone intégré, est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " sur ", ["count"]],
   "de8c535b20542f32": "Oublier",
   "c067130b3f0daf9d": ["Oublier ", ["title"]],

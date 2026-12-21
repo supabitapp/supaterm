@@ -250,7 +250,7 @@ export function SettingsVoiceRouteScreen() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const entries = deviceMicrophoneOrder(
-    AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphones : undefined,
+    AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphoneOrder : undefined,
   );
   const { permission, request: requestPermission } = useMicrophonePermission();
   const [drag, setDrag] = useState<{ readonly key: string; readonly translation: number } | null>(
@@ -264,20 +264,20 @@ export function SettingsVoiceRouteScreen() {
   const move = (key: string, steps: number) => {
     void savePreferences({
       transform: (current) => {
-        const next = [...deviceMicrophoneOrder(current.microphones)];
+        const next = [...deviceMicrophoneOrder(current.microphoneOrder)];
         const from = next.findIndex((entry) => microphoneEntryKey(entry) === key);
         const to = Math.min(next.length - 1, Math.max(0, from + steps));
         if (from === -1 || from === to) return {};
         const [moved] = next.splice(from, 1);
         next.splice(to, 0, moved!);
-        return { microphones: next };
+        return { microphoneOrder: next };
       },
     });
   };
   const forget = (key: string) => {
     void savePreferences({
       transform: (current) => ({
-        microphones: deviceMicrophoneOrder(current.microphones).filter(
+        microphoneOrder: deviceMicrophoneOrder(current.microphoneOrder).filter(
           (entry) => microphoneEntryKey(entry) !== key,
         ),
       }),
@@ -378,7 +378,7 @@ export function SettingsVoiceRouteScreen() {
           footer={
             Platform.OS === "android"
               ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
-              : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`
+              : gt`Voice input uses the first connected microphone in this list. A wired microphone, or a Bluetooth one when Bluetooth is above the built-in microphone, is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`
           }
         >
           {entries.map((entry, index) => {

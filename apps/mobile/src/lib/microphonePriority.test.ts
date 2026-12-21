@@ -31,7 +31,7 @@ describe("preferredMicrophoneInput", () => {
     expect(preferredMicrophoneInput([airPods, iPhone], order)).toBe(iPhone);
     const headset = { uid: "android:7:headset", name: "Headset", type: "BluetoothSCO" };
     expect(preferredMicrophoneInput([headset, iPhone], microphoneOrder([], "android"))).toBe(
-      headset,
+      iPhone,
     );
   });
 });

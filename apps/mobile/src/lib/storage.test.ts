@@ -364,6 +364,30 @@ describe("mobile storage", () => {
     await expect(loadPreferences()).resolves.toEqual({ threadListCollapsedGroups: ["project:a"] });
   });
 
+  it("moves Bluetooth below the built-in microphone once in orders saved by older versions", async () => {
+    const airPods = { kind: "bluetooth", uid: "airpods", name: "AirPods" } as const;
+    const microphones = [
+      { kind: "bluetooth" },
+      airPods,
+      { kind: "wired" },
+      { kind: "builtIn" },
+      { kind: "carPlay" },
+    ];
+    mocks.setPreferencesJson(JSON.stringify({ microphones }), 10);
+    await expect(loadPreferences()).resolves.toEqual({
+      microphoneOrder: [
+        { kind: "wired" },
+        { kind: "builtIn" },
+        { kind: "bluetooth" },
+        airPods,
+        { kind: "carPlay" },
+      ],
+    });
+    const microphoneOrder = [airPods, { kind: "builtIn" }] as const;
+    await savePreferencesPatch({ microphoneOrder });
+    await expect(loadPreferences()).resolves.toEqual({ microphoneOrder });
+  });
+
   it("keeps the issue project filter scoped to its environment", async () => {
     const issueProjectFilter = { environmentId: "env-1", projectId: "proj-1" };
     mocks.setPreferencesJson(JSON.stringify({ issueProjectFilter }), 10);

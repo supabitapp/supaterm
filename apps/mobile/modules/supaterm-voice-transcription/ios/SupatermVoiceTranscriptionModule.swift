@@ -1,4 +1,3 @@
-import AVFoundation
 import AudioToolbox
 import ExpoModulesCore
 import Foundation
@@ -24,10 +23,6 @@ public class SupatermVoiceTranscriptionModule: Module {
     AsyncFunction("transcribeWithAppleSpeech") { (uri: URL, locale: String) async throws -> String in
       guard #available(iOS 26, *) else { throw CocoaError(.featureUnsupported) }
       return try await transcribeIsolatingNoise(locale, file: uri)
-    }
-
-    AsyncFunction("setSpokenAudioMode") { (enabled: Bool) in
-      _ = try? AVAudioSession.sharedInstance().setMode(enabled ? .spokenAudio : .default)
     }
 
     AsyncFunction("decodeRecording") { (uri: URL) throws -> Data in

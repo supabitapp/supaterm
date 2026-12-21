@@ -2205,7 +2205,7 @@ function ThreadDetailBody(
                   <ComposerPanels
                     className="w-full"
                     style={Platform.OS === "android" ? composerPanelsHeightStyle : undefined}
-                    keyboardShouldPersistTaps="handled"
+                    keyboardShouldPersistTaps="always"
                     nestedScrollEnabled
                   >
                     {props.queuedRunEdit !== null ? (
