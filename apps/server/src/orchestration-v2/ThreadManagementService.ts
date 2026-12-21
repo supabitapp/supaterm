@@ -1232,8 +1232,13 @@ const make = Effect.gen(function* () {
       if (input.runId !== undefined && neverStarted(run)) return { resultRun: run, runs: [] };
       const all = yield* getProjectThreadRecords(
         input,
-        ["runs", "messages", "subagents", "providerThreads"],
-        { messageRoles: ["user"], monitorNotificationsOnly: true },
+        ["runs", "messages", "subagents", "providerThreads", "turnItems"],
+        {
+          messageRoles: ["user"],
+          monitorNotificationsOnly: true,
+          turnItemTypes: ["user_message", "notification"],
+          turnItemStatuses: ["pending"],
+        },
       );
       // A run's work is its own tasks and the wakes they lead to, not what a message sent to the
       // thread after it started: that would hold it until the whole queue drains. A later run
@@ -1313,12 +1318,8 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(loadError));
         return { resultRun: pending ? undefined : resultRun, runs: records.runs };
       }
-      const { turnItems } = yield* getProjectThreadRecords(input, ["turnItems"], {
-        turnItemRunIds: [resultRun.id],
-        turnItemTypes: ["user_message", "notification"],
-        turnItemStatuses: ["pending"],
-      });
-      if (turnItems.some(isUnreadSteer)) return { resultRun: undefined, runs: records.runs };
+      if (all.turnItems.some((item) => item.runId === resultRun.id && isUnreadSteer(item)))
+        return { resultRun: undefined, runs: records.runs };
       const pending = yield* Effect.findFirst(
         records.runs.filter((run) => run.id === resultRun.id || runRanAfter(run, resultRun)),
         orchestrator.restartContinuationPending,
@@ -1400,7 +1401,7 @@ const make = Effect.gen(function* () {
             // What delegated work reads besides runs: tasks and their
             // deliveries, and a provider thread's background tasks.
             ...(untilDelegatedWorkSettled
-              ? (["subagent.updated", "provider-thread.updated"] as const)
+              ? (["subagent.updated", "provider-thread.updated", "turn-item.updated"] as const)
               : []),
           ] as const
         ).map((eventType) =>
@@ -1413,14 +1414,21 @@ const make = Effect.gen(function* () {
         { concurrency: "unbounded" },
       ).pipe(
         Stream.mapError(loadError),
-        Stream.filter(
-          (stored) =>
+        Stream.filter((stored) => {
+          if (stored.event.type === "turn-item.updated") {
+            return (
+              stored.event.payload.type === "user_message" ||
+              stored.event.payload.type === "notification"
+            );
+          }
+          return (
             untilDelegatedWorkSettled ||
             stored.event.type !== "run.updated" ||
             stored.event.payload.id === targetRunId ||
             (input.runId === undefined && stored.event.payload.ordinal < selectedRun.ordinal) ||
-            stored.event.payload.restartContinuationOfRunId !== undefined,
-        ),
+            stored.event.payload.restartContinuationOfRunId !== undefined
+          );
+        }),
       ),
       Stream.fromQueue(continuations).pipe(
         Stream.switchMap((run) => Stream.fromEffect(orchestrator.awaitRestartContinuation(run))),
