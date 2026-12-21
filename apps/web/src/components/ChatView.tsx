@@ -705,6 +705,7 @@ export default function ChatView(props: ChatViewProps) {
   const [pinnedMessageJump, setPinnedMessageJump] = useState<
     (MessageJump & { readonly threadKey: string }) | null
   >(null);
+  const threadPinJump = pinnedMessageJump?.threadKey === routeThreadKey ? pinnedMessageJump : null;
   const togglePinnedMessageStable = useStableCallback(
     (projectedItem: PinnableProjectedItem, pinned: boolean) => {
       const command = pinned ? unpinThreadMessage : pinThreadMessage;
@@ -4392,6 +4393,7 @@ export default function ChatView(props: ChatViewProps) {
                   <PinnedMessagesBar
                     key={routeThreadKey}
                     pins={pinnedMessages}
+                    lastJumpId={threadPinJump?.messageId}
                     timestampFormat={timestampFormat}
                     onJump={jumpToPinnedMessageStable}
                     onUnpin={canOperateThread ? unpinMessageStable : undefined}
@@ -4554,9 +4556,7 @@ export default function ChatView(props: ChatViewProps) {
                       {...(canOperateThread
                         ? { onTogglePinnedMessage: togglePinnedMessageStable }
                         : {})}
-                      messageJump={
-                        pinnedMessageJump?.threadKey === routeThreadKey ? pinnedMessageJump : null
-                      }
+                      messageJump={threadPinJump}
                       onMessageJumpFailed={reportPinnedMessageJumpFailureStable}
                     />
                   </WorkspaceMutationIdContext>

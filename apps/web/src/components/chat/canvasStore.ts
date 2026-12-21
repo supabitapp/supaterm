@@ -5,7 +5,7 @@ import type { DetailsCardMeasurement } from "./ChatCanvasContext";
 import {
   DETAILS_CARD_CLEARANCE,
   resolveChatCanvasLayout,
-  type ChatCanvasFindBar,
+  type ChatCanvasTopBar,
   type ChatCanvasPreview,
 } from "./chatCanvasLayout";
 import { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
@@ -35,7 +35,7 @@ export interface ChatCanvasMeasurements {
   readonly detailsCardWidth: number;
   readonly composerHeight: number;
   readonly timelineGutter: number;
-  readonly findBar: ChatCanvasFindBar | null;
+  readonly topBar: ChatCanvasTopBar | null;
 }
 
 interface ChatCanvasStoreState {
@@ -65,10 +65,10 @@ const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
   detailsCardWidth: 264,
   composerHeight: 0,
   timelineGutter: 0,
-  findBar: null,
+  topBar: null,
 };
 
-const sameFindBar = (a: ChatCanvasFindBar | null, b: ChatCanvasFindBar | null) =>
+const sameTopBar = (a: ChatCanvasTopBar | null, b: ChatCanvasTopBar | null) =>
   a === b || (a !== null && b !== null && a.width === b.width && a.bottom === b.bottom);
 
 const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) =>
@@ -86,7 +86,7 @@ const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) 
   a.detailsCardWidth === b.detailsCardWidth &&
   a.composerHeight === b.composerHeight &&
   a.timelineGutter === b.timelineGutter &&
-  sameFindBar(a.findBar, b.findBar);
+  sameTopBar(a.topBar, b.topBar);
 
 /**
  * One store per chat view: the canvas measures into it, and the chat view's
@@ -154,8 +154,8 @@ export function resolveChatCanvasModel({
   detailsCardInlineOpen: boolean;
 }) {
   const container = { width: measurements.width, height: measurements.height };
-  const { findBar } = measurements;
-  const detailsPopoverSideOffset = findBar?.bottom ?? 0;
+  const { topBar } = measurements;
+  const detailsPopoverSideOffset = topBar?.bottom ?? 0;
   const lane = { padding: measurements.padding, minChatWidth: measurements.minChatWidth };
   // The preview avoids where an open inline card would sit, whether or not a
   // preview overlap has pushed the card itself into popover mode.
@@ -197,7 +197,7 @@ export function resolveChatCanvasModel({
       minChatWidth: measurements.minChatWidth,
       composerHeight: measurements.composerHeight,
       detailsCard: card,
-      findBar,
+      topBar,
     });
   const { layout, chatLaneInsetEnd } = reserveWaitingCardLane(
     resolveLayout(detailsCardInlineOpen ? detailsCard : null),

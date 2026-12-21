@@ -1544,36 +1544,22 @@ const ConversationTimeline = memo(function ConversationTimeline({
     contentInsetEndAdjustment,
   });
 
-  const highlightPinnedMessage = useStableCallback((jump: MessageJump) => {
-    if (jump !== messageJump) return;
-    const row = timelineViewportElement?.querySelector(
-      `[data-message-role][data-message-id="${CSS.escape(jump.messageId)}"]`,
-    );
-    const target = row?.querySelector("[data-user-message-bubble], [data-assistant-message-body]");
-    const backgroundColor = "color-mix(in oklab, var(--info) 12%, var(--background))";
-    target?.animate(
-      [{ backgroundColor }, { backgroundColor, offset: prefersReducedMotion ? 1 : 0.45 }],
-      { duration: 1100, easing: "ease-out" },
-    );
-  });
   useTimelineMessageJump({
     jump: messageJump,
+    viewport: timelineViewportElement,
+    prefersReducedMotion,
     entries: timelineEntries,
     rows,
     listReady: findListReady,
     historyControls,
     handlers: {
       start: navigateTimeline,
-      scroll: (index) => {
-        if (!messageJump) return;
-        void listRef.current
-          ?.scrollToIndex({
-            index,
-            animated: !prefersReducedMotion,
-            viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-          })
-          .then(() => highlightPinnedMessage(messageJump));
-      },
+      scroll: (index) =>
+        listRef.current?.scrollToIndex({
+          index,
+          animated: !prefersReducedMotion,
+          viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+        }),
       unfold: (messageId) => {
         const entry = timelineEntries.find(
           (candidate) => candidate.kind === "message" && candidate.message.id === messageId,

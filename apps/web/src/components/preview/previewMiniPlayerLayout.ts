@@ -67,7 +67,7 @@ interface HorizontalSpan {
 export interface PreviewMiniPlayerObstacles {
   readonly composer: (HorizontalSpan & { readonly height: number }) | null;
   readonly detailsCard: (HorizontalSpan & { readonly bottom: number }) | null;
-  readonly findBar?: (HorizontalSpan & { readonly bottom: number }) | null;
+  readonly topBar?: (HorizontalSpan & { readonly bottom: number }) | null;
 }
 
 const NO_PREVIEW_MINI_PLAYER_OBSTACLES: PreviewMiniPlayerObstacles = {
@@ -93,7 +93,7 @@ function floorFor(
 function ceilingFor(span: HorizontalSpan, obstacles: PreviewMiniPlayerObstacles): number {
   const bottomOf = (top: PreviewMiniPlayerObstacles["detailsCard"] | undefined) =>
     top && spansOverlap(span, top) ? top.bottom : 0;
-  return Math.max(0, bottomOf(obstacles.detailsCard), bottomOf(obstacles.findBar));
+  return Math.max(0, bottomOf(obstacles.detailsCard), bottomOf(obstacles.topBar));
 }
 
 const availableArea = (
@@ -194,9 +194,9 @@ export function clampPreviewMiniPlayerPosition(
     };
   };
   const fallback = fitRows(inside.x);
-  const { composer, detailsCard, findBar = null } = obstacles;
+  const { composer, detailsCard, topBar = null } = obstacles;
   const span = spanOf(inside.x, player.width);
-  const beside = [composer, detailsCard, findBar]
+  const beside = [composer, detailsCard, topBar]
     .filter(
       (obstacle): obstacle is NonNullable<typeof obstacle> =>
         obstacle !== null && spansOverlap(span, obstacle),

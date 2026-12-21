@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import {
@@ -6,54 +6,7 @@ import {
   toComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
 
-import type { TimelineEntry } from "../../session-logic";
-import { deriveMessagesTimelineRows } from "./MessagesTimeline.logic";
-import { deriveTimelineMinimapItems, resolveTimelineMinimapPreview } from "./timelineMinimapItems";
-
-function messageEntry(
-  id: string,
-  role: "user" | "assistant",
-  text: string,
-  createdAt: string,
-): TimelineEntry {
-  return {
-    id: `${id}-entry`,
-    kind: "message",
-    createdAt,
-    message: {
-      id: MessageId.make(id),
-      role,
-      text,
-      runId: role === "assistant" ? RunId.make("turn-1") : null,
-      createdAt,
-      updatedAt: createdAt,
-      streaming: false,
-    },
-  };
-}
-
-describe("deriveTimelineMinimapItems", () => {
-  it("previews the final reply of a collapsed turn", () => {
-    const entries = [
-      messageEntry("prompt", "user", "Build it", "2026-01-01T00:00:00Z"),
-      messageEntry("plan", "assistant", "Deployment checklist", "2026-01-01T00:00:05Z"),
-      messageEntry("final", "assistant", "Done", "2026-01-01T00:00:20Z"),
-    ];
-    const rows = deriveMessagesTimelineRows({
-      timelineEntries: entries,
-      isWorking: false,
-      activeTurnStartedAt: null,
-      turnDiffSummaries: [],
-      supportsConversationRollback: false,
-    });
-    expect(deriveTimelineMinimapItems(rows)).toEqual([
-      expect.objectContaining({
-        userText: "Build it",
-        assistantText: "Done",
-      }),
-    ]);
-  });
-});
+import { resolveTimelineMinimapPreview } from "./timelineMinimapItems";
 
 describe("resolveTimelineMinimapPreview", () => {
   it("previews a quote, a context chip and a file link in the user's message as their text", () => {

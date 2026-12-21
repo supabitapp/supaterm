@@ -14,8 +14,7 @@ export interface ChatCanvasPreview {
   readonly source: PreviewMiniPlayerSize;
 }
 
-/** The open find bar's width and bottom edge; it floats at the top end of the chat lane. */
-export interface ChatCanvasFindBar {
+export interface ChatCanvasTopBar {
   readonly width: number;
   readonly bottom: number;
 }
@@ -32,7 +31,7 @@ export function resolveChatCanvasLayout({
   minChatWidth = 640,
   composerHeight = 0,
   detailsCard = null,
-  findBar = null,
+  topBar = null,
 }: {
   container: PreviewMiniPlayerSize;
   preview: ChatCanvasPreview | null;
@@ -42,7 +41,7 @@ export function resolveChatCanvasLayout({
   minChatWidth?: number;
   composerHeight?: number;
   detailsCard?: PreviewMiniPlayerObstacles["detailsCard"];
-  findBar?: ChatCanvasFindBar | null;
+  topBar?: ChatCanvasTopBar | null;
 }) {
   const centeredWidth = Math.max(0, Math.min(maxChatWidth, container.width - padding * 2));
   const laneRight = detailsCard
@@ -57,11 +56,11 @@ export function resolveChatCanvasLayout({
     insetStart: 0,
     insetEnd: Math.max(0, container.width - normalLeft * 2 - normalWidth),
   };
-  const findBarIn = (lane: typeof chat) =>
-    findBar && {
-      left: lane.left + lane.width - findBar.width,
+  const topBarIn = (lane: typeof chat) =>
+    topBar && {
+      left: lane.left + lane.width - topBar.width,
       right: lane.left + lane.width,
-      bottom: findBar.bottom,
+      bottom: topBar.bottom,
     };
   let frame: PreviewMiniPlayerFrame | null = null;
   let overlapsChat = false;
@@ -156,13 +155,13 @@ export function resolveChatCanvasLayout({
         position: frame,
         source: preview.source,
         container: resizeContainer,
-        obstacles: { detailsCard: null, composer: null, findBar: findBarIn(chat) },
+        obstacles: { detailsCard: null, composer: null, topBar: topBarIn(chat) },
       });
     } else if (overlapsChat) {
       const obstacles = {
         detailsCard: cardObstacle,
         composer: { left: chat.left, right: chat.left + chat.width, height: composerHeight },
-        findBar: findBarIn(chat),
+        topBar: topBarIn(chat),
       };
       frame = resolvePreviewMiniPlayerFrame({ ...preview, container, obstacles });
       frame = {

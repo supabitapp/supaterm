@@ -8,6 +8,7 @@ import { formatDayAwareTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { type TimelineRow, TimelineRowCtx } from "./timelineRowContext";
 
 export type PinnableProjectedItem = NonNullable<
@@ -61,11 +62,13 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
 
 export function PinnedMessagesBar({
   pins,
+  lastJumpId,
   timestampFormat,
   onJump,
   onUnpin,
 }: {
   pins: ReadonlyArray<ThreadPinnedMessage>;
+  lastJumpId: ThreadPinnedMessage["messageId"] | undefined;
   timestampFormat: TimestampFormat;
   onJump: (pin: ThreadPinnedMessage) => void;
   onUnpin: ((pin: ThreadPinnedMessage) => void) | undefined;
@@ -73,27 +76,25 @@ export function PinnedMessagesBar({
   const gt = useGT();
   const m = useMessages();
   const [open, setOpen] = useState(false);
-  const [nextId, setNextId] = useState<ThreadPinnedMessage["itemId"] | null>(null);
+  const canvas = use(ChatCanvasTimelineContext);
   const newestFirst = pins.toReversed();
-  const index = Math.max(
-    0,
-    newestFirst.findIndex((pin) => pin.itemId === nextId),
-  );
+  const lastIndex = newestFirst.findIndex((pin) => pin.messageId === lastJumpId);
+  const index = lastIndex + 1 < pins.length ? lastIndex + 1 : 0;
   const current = newestFirst[index];
   if (!current) return null;
   const attachmentLabel = gt`Message with attachments`;
   const preview = current.preview || attachmentLabel;
   return (
     <div className="chat-composer-lane shrink-0 pt-1.5">
-      <div className="chat-content-lane flex items-center rounded-xl bg-muted/60 p-1">
+      <div
+        ref={canvas?.registerPinnedBar}
+        className="chat-content-lane flex items-center rounded-xl bg-muted/60 p-1"
+      >
         <button
           type="button"
           className="flex min-h-8 min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring active:bg-accent pointer-coarse:min-h-11"
           aria-label={gt`Jump to pinned message: ${{ preview }}`}
-          onClick={() => {
-            onJump(current);
-            setNextId(newestFirst[index + 1]?.itemId ?? null);
-          }}
+          onClick={() => onJump(current)}
         >
           <PinIcon aria-hidden weight="fill" className="size-3.5 shrink-0 text-muted-foreground" />
           <span dir="auto" className="truncate">
@@ -145,13 +146,12 @@ export function PinnedMessagesBar({
                       className="flex w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-md py-1.5 ps-2 pe-8 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:bg-accent pointer-coarse:pe-12"
                       onClick={() => {
                         setOpen(false);
-                        setNextId(pin.itemId);
                         onJump(pin);
                       }}
                     >
                       <PinIcon
                         aria-hidden
-                        weight={pin === current ? "fill" : "regular"}
+                        weight={pin.messageId === lastJumpId ? "fill" : "regular"}
                         className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                       />
                       <span className="flex min-w-0 flex-col gap-0.5">
