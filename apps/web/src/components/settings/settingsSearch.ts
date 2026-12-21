@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
+  readonly requiresMcpGateway?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly keybindingCommand?: KeybindingCommand;
@@ -96,6 +97,7 @@ export interface SettingsSearchAvailability {
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
   readonly hasAgentMcpServerUpdates?: boolean;
+  readonly hasMcpGateway?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -1232,14 +1234,12 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-servers",
+    requiresMcpGateway: true,
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    requiresAgentMcpServerUpdates: true,
-    // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
       msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
-      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
     ],
   },
   {
@@ -1817,6 +1817,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
+      (!item.requiresMcpGateway || availability.hasMcpGateway === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );

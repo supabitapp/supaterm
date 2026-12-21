@@ -1,18 +1,18 @@
 # MCP servers and skills
 
-Open **Settings → Tools** to add, edit, disable or remove an MCP server on the selected
-environment. You can also ask an agent to set one up and enter any key in a private card.
+Turn on **Settings → Labs → MCP gateway** on the selected environment. Then open
+**Settings → Tools** to add, edit, disable or remove an MCP server. You can also ask an agent
+to set one up and enter any key in a private card.
 Supaterm keeps values marked **Secret** in its secret store. New agent sessions pick up changes.
 
-**Found in your agents** lists servers from the agent configuration files on that environment.
-**Add to Supaterm** copies a server so other agents can use it. Variable references like
-`${NAME}` carry over. Enter literal credentials again in the form and sign in again for OAuth.
-Supaterm leaves the original files untouched. You can turn off an agent's own server for
-Supaterm sessions and turn it back on in Tools.
+Servers you add here are shared across supported agents on that environment. If you turn off
+an agent's own server from a sign-in or startup warning, you can turn it back on under
+**Disabled agent servers**. Supaterm leaves the agent's configuration files untouched.
 
-When an agent needs you to sign in, look under **Needs attention** in Tools or at the end of the
-conversation on mobile. If the agent session has ended, send a message in that thread to start
-a new session and get a fresh sign-in prompt.
+**Needs attention** and **Disabled agent servers** appear in
+**Settings → Providers** when the gateway is off and **Settings → Tools** when it is on.
+On mobile, sign in at the end of the conversation. If the session has ended, send a message
+in that thread to start a new session and get a fresh sign-in prompt.
 
 You can also edit `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json`
 by default). Supaterm reads the file as soon as it's saved.
@@ -53,7 +53,8 @@ references, to the secret store when the file loads. Don't rely on that.
 Turn on **Settings → Labs → MCP gateway** to let Supaterm handle OAuth for HTTP servers.
 The gateway starts off. After enabling it, sign in under **Settings → Tools** even if you
 already signed in through an agent. Restart existing agent sessions to switch them over.
-You can still sign out in Tools after turning the gateway off.
+Turning off the gateway hides Tools. Agents still load your configured servers directly.
+To edit a server or sign out, turn the gateway back on and open Tools.
 
 If a server needs a client you registered yourself, edit it in Tools and choose **Manual**
 under **Client registration**. You can also supply the client ID and secret under `oauth`

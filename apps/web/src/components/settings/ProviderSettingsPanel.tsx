@@ -92,6 +92,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
+import { ProviderMcpNotices } from "./McpServerNotices";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
 import { UsageProviderSettings } from "./UsageProviderSettings";
@@ -357,13 +358,19 @@ function AccessGatedProviderSettings({
     return <EnvironmentUnavailablePlaceholder environment={environment} access={access} />;
   }
   return (
-    <EnvironmentProviderSettings
-      environmentId={environment.environmentId}
-      environmentLabel={environment.label}
-      readOnly={access.kind === "read-only"}
-      targetInstanceId={targetInstanceId}
-      projectIds={projectIds}
-    />
+    <>
+      {environment.serverConfig?.environment.capabilities.agentMcpServerUpdates &&
+      !environment.serverConfig.settings.mcpGatewayEnabled ? (
+        <ProviderMcpNotices environmentId={environment.environmentId} />
+      ) : null}
+      <EnvironmentProviderSettings
+        environmentId={environment.environmentId}
+        environmentLabel={environment.label}
+        readOnly={access.kind === "read-only"}
+        targetInstanceId={targetInstanceId}
+        projectIds={projectIds}
+      />
+    </>
   );
 }
 

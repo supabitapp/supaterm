@@ -77,7 +77,6 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
-  useHasAgentMcpServerUpdates,
   useHasSecretProvidersEnvironment,
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
@@ -166,7 +165,7 @@ export function SettingsSidebarNav({
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
-  const hasTools = useHasAgentMcpServerUpdates();
+  const hasTools = searchableItems.some((item) => item.to === "/settings/tools");
   const navSections = useHasSecretProvidersEnvironment()
     ? SETTINGS_NAV_SECTIONS
     : SETTINGS_NAV_SECTIONS_WITHOUT_SECRETS;
@@ -528,8 +527,12 @@ function SettingsNavGroup({
                       <ChevronRightIcon aria-hidden className="ms-auto size-3.5 rtl:rotate-180" />
                     ) : null}
                   </SidebarMenuButton>
-                  {to === "/settings/tools" ? (
-                    <McpWarnings narrow={narrow} onSelect={(id) => onNavigate(to, id)} />
+                  {to === "/settings/tools" || to === "/settings/providers" ? (
+                    <McpWarnings
+                      gateway={to === "/settings/tools"}
+                      narrow={narrow}
+                      onSelect={(id) => onNavigate(to, id)}
+                    />
                   ) : null}
                 </SidebarMenuItem>
               );
@@ -542,14 +545,18 @@ function SettingsNavGroup({
 }
 
 function McpWarnings({
+  gateway,
   narrow,
   onSelect,
 }: {
   narrow: boolean;
+  gateway: boolean;
   onSelect: (id: EnvironmentId) => void;
 }) {
   const gt = useGT();
-  const issues = useAtomValue(mcpFailuresByEnvironmentAtom);
+  const issues = useAtomValue(mcpFailuresByEnvironmentAtom).filter(
+    (issue) => issue.gateway === gateway,
+  );
   if (!issues.length) return null;
 
   const machines = issues.map(({ environmentId, label, failures }) => ({

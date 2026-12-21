@@ -36,14 +36,25 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   serverConfigValueAtom: presentationConfigAtom,
 });
 
+export function hasMcpGateway(environment: EnvironmentPresentation) {
+  return (
+    environment.serverConfig?.environment.capabilities.agentMcpServerUpdates === true &&
+    environment.serverConfig.settings.mcpGatewayEnabled
+  );
+}
+
 export const mcpFailuresByEnvironmentAtom = Atom.make((get) => {
   const presentations = get(environmentPresentations.presentationsAtom);
   return [...get(environmentPresentations.providersByEnvironmentAtom)].flatMap(
     ([environmentId, providers]) => {
       const environment = presentations.get(environmentId);
-      if (environment?.connection.phase !== "connected") return [];
-      const settings = environment.serverConfig?.settings;
-      if (!settings) return [];
+      if (
+        environment?.connection.phase !== "connected" ||
+        !environment.serverConfig?.environment.capabilities.agentMcpServerUpdates
+      )
+        return [];
+      const { settings } = environment.serverConfig;
+      const gateway = settings.mcpGatewayEnabled;
       const failures = providers.flatMap((provider) =>
         !provider.enabled
           ? []
@@ -60,7 +71,7 @@ export const mcpFailuresByEnvironmentAtom = Atom.make((get) => {
               })),
       );
       if (!failures.length) return [];
-      return [{ environmentId, label: environment.entry.target.label, failures }];
+      return [{ environmentId, label: environment.entry.target.label, failures, gateway }];
     },
   );
 }).pipe(Atom.withLabel("web-mcp-startup-failures"));
