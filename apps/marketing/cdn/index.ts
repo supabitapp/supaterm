@@ -39,7 +39,8 @@ export default {
       if (object) {
         return new Response(object.body, {
           headers: {
-            "Cache-Control": "public, max-age=3600",
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "public, max-age=3600, no-transform",
             "Content-Disposition": `attachment; filename="${name}"`,
             "Content-Length": String(object.size),
             "Content-Type": "application/octet-stream",
