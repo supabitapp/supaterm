@@ -107,9 +107,7 @@ describe("AddEnvironmentDialog", () => {
     );
 
     await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Connect an environment" }),
-    );
+    await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Connect" }));
 
     await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
     expect(mocks.connectPairing.mock.calls[0]![0]).toMatchObject({ expectedEnvironmentId: vm });
@@ -124,9 +122,7 @@ describe("AddEnvironmentDialog", () => {
 
     await userEvent.click(sshCard());
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Connect an environment" }),
-    );
+    await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Connect" }));
 
     await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
     expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
@@ -144,7 +140,7 @@ describe("AddEnvironmentDialog", () => {
     await using _screen = await render(
       <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
     );
-    const add = page.getByRole("dialog").getByRole("button", { name: "Connect an environment" });
+    const add = page.getByRole("dialog").getByRole("button", { name: "Connect" });
 
     await userEvent.click(page.getByRole("button", { name: "Back to pairing" }));
     await userEvent.fill(
@@ -217,7 +213,7 @@ describe("AddEnvironmentDialog", () => {
       }
       await userEvent.click(
         page.getByRole("dialog").getByRole("button", {
-          name: target === "route" ? "Add route" : "Connect an environment",
+          name: target === "route" ? "Add route" : "Connect",
         }),
       );
       await vi.waitFor(() =>
@@ -235,9 +231,7 @@ describe("AddEnvironmentDialog", () => {
 
     await openDialogOnSsh();
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Connect an environment" }),
-    );
+    await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Connect" }));
     expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce();
 
     await expectDefaultModeAfterReopen();

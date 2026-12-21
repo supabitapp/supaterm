@@ -232,6 +232,7 @@ export async function linkKnownMachine(input: {
   readonly machine: LinkableMachine;
   readonly access: AuthMcpClientAccess;
   readonly route: LinkPairingRoute;
+  readonly createOnly?: boolean;
 }): Promise<KnownMachineLinkResult> {
   const minted =
     input.route._tag === "Direct"
@@ -249,7 +250,7 @@ export async function linkKnownMachine(input: {
   }
   const result = await runAtomCommand(appAtomRegistry, peerLinkEnvironment.link, {
     environmentId: input.sourceId,
-    input: linkInput,
+    input: input.createOnly ? { ...linkInput, createOnly: true } : linkInput,
   });
   if (result._tag === "Success") return { _tag: "Linked", label: result.value.label };
   return isAtomCommandInterrupted(result)

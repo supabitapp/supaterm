@@ -30,7 +30,7 @@ test(
         await dialog.getByRole("button", "Address and code", { exact: true }).tap();
         await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
         await dialog.getByPlaceholder("PAIRCODE").fill(token);
-        await dialog.getByRole("button", "Connect an environment").tap();
+        await dialog.getByRole("button", "Connect", { exact: true }).tap();
         await requested.promise;
         await browser.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });

@@ -120,7 +120,7 @@ test(
       await dialog.getByRole("button", "Address and code", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Connect an environment").tap();
+      await dialog.getByRole("button", "Connect", { exact: true }).tap();
       await screen.getByRole("button", "List", { exact: true }).tap();
       await screen.getByRole("button", "More actions for Scenario").waitFor({ timeout: 60_000 });
       await app.open("/issues");

@@ -17,7 +17,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
 import { requestConfirmDialog } from "../../confirmDialog";
-import { connectPairing } from "../../connection/onboarding";
+import { useConnectEnvironment } from "../../hooks/useConnectEnvironment";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -85,6 +85,7 @@ function threadShowingBrowser(
 export function DesktopWebLinkCoordinator() {
   const gt = useGT();
   const router = useRouter();
+  const { connectPairing, notifyConnected } = useConnectEnvironment();
   const primaryEnvironment = usePrimaryEnvironment();
   const openPullRequestsInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const openChangeRequest = useOpenChangeRequestLink();
@@ -95,7 +96,6 @@ export function DesktopWebLinkCoordinator() {
     reportFailure: false,
     refresh: true,
   });
-  const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
   const httpBaseUrl = useEnvironmentHttpBaseUrl(primaryEnvironment?.environmentId ?? null);
   const queueRef = useRef(Promise.resolve());
   const pairedUrlsRef = useRef(new Set<string>());
@@ -119,8 +119,11 @@ export function DesktopWebLinkCoordinator() {
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Could not add backend`,
-        description: error instanceof Error ? error.message : gt`Failed to add backend.`,
+        title: gt`Couldn’t connect to the environment`,
+        description:
+          error instanceof Error
+            ? error.message
+            : gt`Check the address or invitation and try again.`,
       }),
     );
 
@@ -138,19 +141,15 @@ export function DesktopWebLinkCoordinator() {
       reportPairingFailure(error);
       return;
     }
-    const confirmed = (await requestConfirmDialog(gt`Add the backend at ${{ origin }}?`)) ?? false;
+    const confirmed = await requestConfirmDialog(gt`Connect to ${{ origin }}?`);
     if (!confirmed) return;
-    const result = await connectPairingEnvironment({ pairingUrl });
+    const result = await connectPairing({ pairingUrl });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) reportPairingFailure(squashAtomCommandFailure(result));
       return;
     }
     pairedUrlsRef.current.add(pairingUrl);
-    toastManager.add({
-      type: "success",
-      title: gt`Backend added`,
-      description: gt`The environment is saved and will reconnect on app startup.`,
-    });
+    notifyConnected();
   };
 
   const startThread = async (

@@ -23,6 +23,7 @@ import { fetchRemoteEnvironmentDescriptor } from "@supaterm/client-runtime/envir
 import { clearIssueCommentDraftsEnvironment } from "@supaterm/client-runtime/state/issues";
 import {
   AuthStandardClientScopes,
+  sessionHasFullAccess,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
   type DesktopSshEnvironmentBootstrap,
@@ -404,11 +405,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
       });
       // Servers never widen a stored grant, so a token from before the standard
       // scopes grew is replaced by pairing again.
-      const granted = session.scopes ?? [];
-      if (
-        session.authenticated &&
-        AuthStandardClientScopes.every((scope) => granted.includes(scope))
-      ) {
+      if (sessionHasFullAccess(session)) {
         return { bootstrap, bearerToken };
       }
     }
