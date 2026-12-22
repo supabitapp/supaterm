@@ -26,6 +26,12 @@ type Reply = {
   readonly preview?: SpeechStreamText | null;
 };
 
+type HeardSpeech = {
+  readonly text: string;
+  /** The language the model detected, when it reports one. */
+  readonly language?: string | undefined;
+};
+
 // transcribe-cpp has an import-only export. Load its disk entry with require so
 // Node SEA can reach it, including its native dependencies.
 const loaderEntry = rawAsset("speech/loadSpeech.raw.mjs");
@@ -240,7 +246,7 @@ async function loadNativeSpeechModelOnce(
         throw new Error("Invalid speech stream response.");
       return { revision: reply.revision, text: reply.preview };
     },
-    finish: async () => {
+    finish: async (): Promise<HeardSpeech> => {
       const reply = await send({ kind: "finish" });
       if (typeof reply.text !== "string") throw new Error("Invalid speech stream response.");
       return { text: reply.text, language: reply.language };
@@ -270,7 +276,7 @@ async function loadNativeSpeechModelOnce(
       options: NativeSpeechOptions,
       filterSilence: boolean,
       vadPath?: string,
-    ) => {
+    ): Promise<HeardSpeech> => {
       const result = await send({ kind: "transcribe", pcm, options, filterSilence, vadPath });
       if (typeof result.text !== "string") throw new Error("Invalid speech process response.");
       return { text: result.text, language: result.language };

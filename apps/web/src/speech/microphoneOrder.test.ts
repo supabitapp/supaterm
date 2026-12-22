@@ -29,17 +29,17 @@ async function recordsFrom(setup: {
   } as unknown as Navigator);
   cleanup.defer(() => navigator.mockRestore());
   const { lidOpen } = setup;
-  vi.stubGlobal("window", {
-    ...(lidOpen === undefined ? {} : { desktopBridge: { hasBuiltInDisplay: async () => lidOpen } }),
-  });
+  vi.stubGlobal(
+    "window",
+    lidOpen === undefined ? {} : { desktopBridge: { hasBuiltInDisplay: async () => lidOpen } },
+  );
   cleanup.defer(() => vi.unstubAllGlobals());
   return await chooseRecordingMicrophone();
 }
 
-// Supaterm-only guard. #711 added this rule and #825 lost it by replacing our voice code with
-// upstream's, which records from any system default. Recording from a Bluetooth headset drops its
-// audio to call quality and clips the first words. Upstream has no equivalent, so when a port
-// conflicts with these cases, keep our rule and adapt the port around it.
+// Supaterm-only guard. An upstream port already deleted this rule once by replacing our voice code
+// with upstream's, which records from any system default. A Bluetooth headset drops to call-quality
+// audio and clips the first words. When a port conflicts, keep our rule and adapt the port.
 it("REGRESSION GUARD: a Mac records from its own microphone when the default is Bluetooth", async () => {
   const devices = [bluetoothDefault, airpods, virtual, iphone, usb, builtIn];
   expect(await recordsFrom({ devices, lidOpen: true })).toBe("mac");
