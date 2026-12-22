@@ -97,7 +97,7 @@ On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it
 - **Per-thread override**: Right-click the thread in the sidebar or select its title above the chat, then choose **Automatic completion → Never** to exempt a single thread. **Follow settings** returns it to the rules.
 - **Drag to mark Done** (web/desktop): Press and drag up or down from a thread's **Done**, **Reopen**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline**: Marking Done or snoozing while the environment is offline queues the change (**Pending**, or **Waiting to sync** on mobile) and sends it on reconnect. If the thread changed there in the meantime, the environment's state wins.
-- **Worktree cleanup**: Turn on **Run in the thread's worktree when the thread is marked Done** for a project action (or `"runOnDone": true` in `supaterm.json`), such as `cargo clean`, to reclaim disk space from worktree threads.
+- **Worktree cleanup**: Turn on **Run in the thread's worktree when the thread is marked Done** for a project action (or set `"runOnDone": true` in [`supaterm.json`](./supaterm-json.md#project-actions-scripts)), such as `cargo clean`, to reclaim disk space from worktree threads.
 
 ### Snooze options
 

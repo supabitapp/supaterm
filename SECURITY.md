@@ -135,6 +135,10 @@ once it has one.
   the setting and the value still applies, or when the value leaks (see 5).
   Choosing a host does not make it trusted: what a configured endpoint can do
   to the server or its clients stays in scope.
+- Scripts in the `supaterm.json` of a project's own checkout run on worktree creation and on Done
+  without approval. Adding a repository as a project trusts that file. It is a finding when a copy
+  elsewhere counts, such as in a thread's worktree, or when a script runs that the project turned
+  off or a policy locks out.
 - An attacker already running code as the same OS user. That includes one whose
   only move is to rewrite files that user owns outside a workspace: Supaterm's
   data directory, its installed helpers, the user's own config. Another OS

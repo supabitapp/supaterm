@@ -65,7 +65,21 @@ Add `"$schema": "https://supaterm.com/schema/supaterm.json"` for editor autocomp
 
 ## Project actions (`scripts`)
 
-Choose **Import from supaterm.json** in **Settings → Projects → Actions** to add the file's scripts, or define actions there yourself. Run them from the thread details panel, or bind one with `script.<id>.run` in [keybindings](./keybindings.md).
+Actions in the file work in every client as soon as the project is open, and an edit applies to the next run. Run them from the thread details panel, or bind one with `script.<id>.run` in [keybindings](./keybindings.md).
+
+> **These commands run without asking you first.** Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project. Read `supaterm.json` before you add a repository you don't trust.
+
+Supaterm reads the file in the project's main checkout, including changes you haven't committed. A copy on a thread's branch or worktree has no effect until it reaches that checkout.
+
+### Change or turn off an action
+
+In **Settings → Projects → Actions**, actions from the file carry a **supaterm.json** badge:
+
+- **Turn one off** with its switch. This applies to the project on that environment, for everyone who uses it.
+- **Edit one** to save your own copy, which stops following the file. **Use supaterm.json** drops the copy again.
+- **Add your own** next to them. A saved action replaces one in the file with the same name or command, so actions you imported in an earlier version appear once and keep your version.
+
+A project has one setup action and one done action. When a saved action, or a default action of the environment, has that role, the file's action stays available to run by hand.
 
 | Field                 | Description                                                                                                                                                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
