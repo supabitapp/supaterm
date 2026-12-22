@@ -588,7 +588,9 @@ const tailscaleFlag = Flag.Boolean("tailscale").pipe(
 );
 
 const noRelayFlag = Flag.Boolean("no-relay").pipe(
-  Flag.withDescription("Connect directly instead of through Encrypted Relay."),
+  Flag.withDescription(
+    "Connect directly instead of through Encrypted Relay. --tailscale wins if you pass both.",
+  ),
   Flag.withDefault(false),
 );
 

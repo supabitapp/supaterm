@@ -61,6 +61,9 @@ export const layerCliRuntime = Layer.mergeAll(
   CliOutputLive.layer,
 );
 
+const visibleNames = (commands: ReadonlyArray<Command.Command.Any>) =>
+  commands.flatMap((command) => (command.unlisted ? [] : [command.name]));
+
 const makeHelpCommand = (subcommands: ReadonlyArray<Command.Command.Any>) =>
   Command.make("help", {
     path: Argument.String("command").pipe(
@@ -76,10 +79,7 @@ const makeHelpCommand = (subcommands: ReadonlyArray<Command.Command.Any>) =>
         for (const name of path) {
           const command = commands.find((candidate) => candidate.name === name);
           if (command === undefined) {
-            const closest = closestCommand(
-              name,
-              commands.map((candidate) => candidate.name),
-            );
+            const closest = closestCommand(name, visibleNames(commands));
             return yield* new CliError.UserError({
               cause: name,
               userMessage: [
@@ -395,6 +395,9 @@ async function buildCli({ args }: { readonly args?: ReadonlyArray<string> } = {}
     }),
   );
 
+  const commands: Array<CliSubcommand> = [...subcommands];
+  commands.push(makeHelpCommand(commands));
+
   return Command.make("supaterm", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(rootDescription),
     Command.withExamples([
@@ -406,14 +409,11 @@ async function buildCli({ args }: { readonly args?: ReadonlyArray<string> } = {}
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
         Effect.flatMap(({ runDefaultServerCommand }) =>
-          runDefaultServerCommand(
-            flags,
-            subcommandGroups.flatMap(([, names]) => names),
-          ),
+          runDefaultServerCommand(flags, visibleNames(commands)),
         ),
       ),
     ),
-    Command.withSubcommands(groupSubcommands([...subcommands, makeHelpCommand(subcommands)])),
+    Command.withSubcommands(groupSubcommands(commands)),
   );
 }
 
@@ -473,6 +473,8 @@ export function runCli() {
     ),
     Effect.scoped,
     Effect.provide(layerCliRuntime),
+    // Logs print to stdout by default, where they would break the JSON.
+    Effect.provideService(References.LogToStderr, args.includes("--json")),
     Effect.tapCause((cause) =>
       reportCliFailure(cause).pipe(Effect.provideService(References.LogToStderr, true)),
     ),

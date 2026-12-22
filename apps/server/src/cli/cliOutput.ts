@@ -32,8 +32,10 @@ const layerPresenter = CliOutput.layerPresenter({
     // Keep stdout empty, so `id=$(supaterm thread start ...)` never captures help text.
     const formatter = yield* CliOutput.Formatter;
     // Root help leaves the server's flags to `start`.
-    const helpPath =
-      event.commandPath.length === 1 ? "supaterm start" : event.commandPath.join(" ");
+    const isRootFlag =
+      event.commandPath.length === 1 &&
+      event.errors.every((error) => error._tag !== "UnexpectedArgument");
+    const helpPath = isRootFlag ? "supaterm start" : event.commandPath.join(" ");
     yield* Console.error(formatter.formatErrors(event.errors));
     yield* Console.error(
       `\nUsage: ${event.helpDoc.usage}\nRun \`${helpPath} --help\` for details.`,

@@ -641,7 +641,11 @@ function readInstanceBinaryPaths(file: unknown): unknown {
 }
 
 /** Files written before the rename keep the setting under `nextPromptSuggestionsEnabled`. */
-function readLegacyPromptSuggestions(file: unknown): unknown {
+export function readLegacyPromptSuggestions(
+  file: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>>;
+export function readLegacyPromptSuggestions(file: unknown): unknown;
+export function readLegacyPromptSuggestions(file: unknown): unknown {
   if (!Predicate.isObject(file) || !("nextPromptSuggestionsEnabled" in file)) return file;
   const { nextPromptSuggestionsEnabled, ...rest } = file;
   return "promptSuggestionsEnabled" in rest

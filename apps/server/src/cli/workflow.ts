@@ -303,7 +303,7 @@ const signalCommand = Command.make("signal", {
       const threadTitle =
         callingThread === undefined || callingThread === ""
           ? undefined
-          : yield* withWorkflowTools({ ...flags, json: false }, (tools) =>
+          : yield* withWorkflowTools(flags, (tools) =>
               tools.call(
                 "supaterm_thread_read",
                 { threadId: callingThread, limit: 1, runLimit: 1 },

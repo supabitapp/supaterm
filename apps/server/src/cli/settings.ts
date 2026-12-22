@@ -15,6 +15,7 @@ import { resolveWorktreeSupatermHome } from "@supaterm/shared/devHome";
 import { fromJsonStringPretty } from "@supaterm/shared/schemaJson";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
+import { readLegacyPromptSuggestions } from "../serverSettings.ts";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -214,9 +215,10 @@ const settingArgument = Argument.String("setting").pipe(
 
 const readSetting = Effect.fnUntraced(function* (
   setting: SettingName,
-  stored: Readonly<Record<string, unknown>>,
+  file: Readonly<Record<string, unknown>>,
   policy: Effect.Success<typeof readInstalledPolicy>,
 ) {
+  const stored = readLegacyPromptSuggestions(file);
   const isStored = Object.hasOwn(stored, setting);
   const patch = isStored
     ? yield* decodeServerSettingsPatch({ [setting]: stored[setting] }).pipe(
@@ -235,7 +237,7 @@ const readSetting = Effect.fnUntraced(function* (
 
 const settingsListCommand = Command.make("list", {
   baseDir: baseDirFlag,
-  json: jsonFlag.pipe(Flag.withDescription("Print JSON, with each setting's current value.")),
+  json: jsonFlag.pipe(Flag.withDescription("Print JSON, with each setting's value.")),
 }).pipe(
   Command.withDescription("List the settings you can change here."),
   Command.withHandler(
@@ -252,9 +254,9 @@ const settingsListCommand = Command.make("list", {
       yield* printJson(
         yield* Effect.forEach(settingNames(), (name) =>
           readSetting(name, settings, policy).pipe(
-            Effect.map((current) => ({
+            Effect.map((saved) => ({
               name,
-              ...current,
+              ...saved,
               expected: SETTABLE_SETTINGS[name].expected,
             })),
           ),

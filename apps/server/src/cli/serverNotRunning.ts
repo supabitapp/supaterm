@@ -29,11 +29,13 @@ export const failServerNotRunning = Effect.fn("cli.failServerNotRunning")(functi
   readonly explicitBaseDir: Option.Option<string>;
   readonly inLinkedWorktree: boolean;
 }) {
-  const explicitBaseDir = Option.filter(input.explicitBaseDir, (dir) => dir.trim() !== "");
+  const baseDir = input.inLinkedWorktree
+    ? Option.some(input.baseDir)
+    : Option.filter(input.explicitBaseDir, (dir) => dir.trim() !== "");
   return yield* new CliServerNotRunningError({
     baseDir: input.baseDir,
     inLinkedWorktree: input.inLinkedWorktree,
-    serveCommand: yield* resolveHostCliHint("serve", explicitBaseDir),
-    upCommand: yield* resolveHostCliHint("up", explicitBaseDir),
+    serveCommand: yield* resolveHostCliHint("serve", baseDir),
+    upCommand: yield* resolveHostCliHint("up", baseDir),
   });
 });

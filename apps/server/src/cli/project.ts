@@ -1,5 +1,4 @@
 import {
-  type AuthEnvironmentScope,
   AuthOrchestrationReadScope,
   AuthStandardClientScopes,
   CommandId,
@@ -12,6 +11,7 @@ import {
 } from "@supaterm/contracts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import { normalizeFileMetadataPath } from "@supaterm/shared/path";
 import * as Console from "effect/Console";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -22,7 +22,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Argument, CliError, Command, Flag, GlobalFlag } from "effect/cli";
+import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import { HttpClient, HttpClientError } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -30,6 +30,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import type * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
@@ -38,6 +39,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
 import * as SupatermProjectFileLoader from "../project/SupatermProjectFileLoader.ts";
+import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { discoverFolders, mergeProjectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -406,16 +408,15 @@ const findActiveProjectTarget = Effect.fn("findActiveProjectTarget")(function* (
   } satisfies ProjectMutationTarget;
 });
 
-const withProjects = Effect.fn("withProjects")(function* <A>(
+const runProjectMutation = Effect.fn("runProjectMutation")(function* (
   flags: CliAuthLocationFlags,
-  options: { readonly scopes: ReadonlyArray<AuthEnvironmentScope>; readonly quietLogs?: boolean },
   run: (input: {
     readonly snapshot: ProjectSnapshot;
     readonly dispatch: (
       command: ProjectCliDispatchCommand,
     ) => Effect.Effect<void, Error, FileSystem.FileSystem | HttpClient.HttpClient | Path.Path>;
   }) => Effect.Effect<
-    A,
+    string,
     Error,
     | SecureRandom.SecureRandom
     | FileSystem.FileSystem
@@ -425,50 +426,53 @@ const withProjects = Effect.fn("withProjects")(function* <A>(
   >,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
-  const quietLogs = options.quietLogs === true;
-  const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs });
-  const minimumLogLevel = quietLogs ? "Error" : config.logLevel;
+  const config = yield* resolveCliAuthConfig(flags, logLevel);
+  const minimumLogLevel = config.logLevel;
 
-  return yield* RunningServer.changeState({
-    scopes: options.scopes,
-    viaServer: Effect.fn("project.viaServer")(function* (client) {
-      return yield* run({
-        snapshot: yield* client.projects.snapshot({ headers: {} }),
-        dispatch: (command) =>
-          client.projects
-            .mutate({ headers: {}, payload: command } as Parameters<
-              typeof client.projects.mutate
-            >[0])
-            .pipe(
-              Effect.catchIf(
-                (cause) =>
-                  isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty",
-                () =>
-                  Effect.fail(
-                    new ProjectService.ProjectNotEmptyError({ projectId: command.projectId }),
-                  ),
+  return yield* Effect.gen(function* () {
+    const output = yield* RunningServer.changeState({
+      scopes: AuthStandardClientScopes,
+      viaServer: Effect.fn("project.viaServer")(function* (client) {
+        return yield* run({
+          snapshot: yield* client.projects.snapshot({ headers: {} }),
+          dispatch: (command) =>
+            client.projects
+              .mutate({ headers: {}, payload: command } as Parameters<
+                typeof client.projects.mutate
+              >[0])
+              .pipe(
+                Effect.catchIf(
+                  (cause) =>
+                    isEnvironmentRequestInvalidError(cause) && cause.reason === "project_not_empty",
+                  () =>
+                    Effect.fail(
+                      new ProjectService.ProjectNotEmptyError({ projectId: command.projectId }),
+                    ),
+                ),
               ),
-            ),
-      });
-    }, Effect.mapError(projectCommandErrorFromServerAnswer)),
-    locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
-      Effect.flatMap(({ layerProjectService }) =>
-        Effect.gen(function* () {
-          const projects = yield* ProjectService.ProjectService;
-          return yield* run({
-            snapshot: yield* projects.snapshot,
-            dispatch: (command) => projectMutationOperation(projects, command).pipe(Effect.asVoid),
-          });
-        }).pipe(
-          Effect.provide(
-            makeProjectCliRuntimeLayer(layerProjectService).pipe(
-              Layer.provide(ServerConfig.layer(config)),
-              Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
+        });
+      }, Effect.mapError(projectCommandErrorFromServerAnswer)),
+      locally: Effect.promise(() => import("../orchestration-v2/runtimeLayer.ts")).pipe(
+        Effect.flatMap(({ layerProjectService }) =>
+          Effect.gen(function* () {
+            const projects = yield* ProjectService.ProjectService;
+            return yield* run({
+              snapshot: yield* projects.snapshot,
+              dispatch: (command) =>
+                projectMutationOperation(projects, command).pipe(Effect.asVoid),
+            });
+          }).pipe(
+            Effect.provide(
+              makeProjectCliRuntimeLayer(layerProjectService).pipe(
+                Layer.provide(ServerConfig.layer(config)),
+                Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
+              ),
             ),
           ),
         ),
       ),
-    ),
+    });
+    yield* Console.log(output);
   }).pipe(
     Effect.scoped,
     Effect.provide(
@@ -480,41 +484,61 @@ const withProjects = Effect.fn("withProjects")(function* <A>(
   );
 });
 
-const runProjectMutation = (
-  flags: CliAuthLocationFlags,
-  run: Parameters<typeof withProjects<string>>[2],
-) =>
-  withProjects(flags, { scopes: AuthStandardClientScopes }, run).pipe(
-    Effect.flatMap((output) => Console.log(output)),
-  );
+class ProjectListError extends Schema.TaggedError<ProjectListError>()("ProjectListError", {
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return "Could not read the projects. Start Supaterm, then try again.";
+  }
+}
+
+// Reads without the mutation path's lock and migrations, so listing never changes the data folder.
+const readProjects = Effect.fn("cli.project.readProjects")(
+  function* (config: ServerConfig.ServerConfig["Service"]) {
+    const running = yield* readLiveServerRuntimeState(config.serverRuntimeStatePath);
+    if (Option.isSome(running)) {
+      const { projects } = yield* RunningServer.serverClient(running.value.origin, [
+        AuthOrchestrationReadScope,
+      ]).pipe(
+        Effect.flatMap((client) => client.projects.snapshot({ headers: {} })),
+        Effect.scoped,
+        Effect.provide(
+          EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config))),
+        ),
+      );
+      return projects.filter((project) => project.deletedAt === null);
+    }
+    const fs = yield* FileSystem.FileSystem;
+    if (!(yield* fs.exists(config.dbPath))) return [];
+    return yield* ProjectStore.ProjectStoreV2.pipe(
+      Effect.flatMap((store) => store.listShells()),
+      Effect.provide(
+        ProjectStore.layer.pipe(
+          Layer.provide(NodeSqliteClient.layer({ filename: config.dbPath, readonly: true })),
+        ),
+      ),
+    );
+  },
+  Effect.timeout("30 seconds"),
+  Effect.mapError((cause) => new ProjectListError({ cause })),
+);
 
 const projectListCommand = Command.make("list", { ...projectLocationFlags, json: jsonFlag }).pipe(
   Command.withDescription("List projects."),
   Command.withHandler(
     Effect.fn("cli.project.list")(function* (flags) {
-      const snapshot = yield* withProjects(
-        flags,
-        { scopes: [AuthOrchestrationReadScope], quietLogs: true },
-        ({ snapshot }) => Effect.succeed(snapshot),
-      ).pipe(
-        Effect.catchTags({
-          RunningServerNoReplyError: (cause) =>
-            Effect.fail(
-              new CliError.UserError({
-                cause,
-                userMessage: `The Supaterm server at ${cause.origin} did not reply. Try again.`,
-              }),
-            ),
-        }),
-      );
-      const projects = snapshot.projects
-        .filter((project) => project.deletedAt === null)
-        .map(({ id, title, workspaceRoot, archivedAt }) => ({
+      const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
+        quietLogs: true,
+        prepareDirectories: false,
+      });
+      const projects = (yield* readProjects(config)).map(
+        ({ id, title, workspaceRoot, archivedAt }) => ({
           id,
           title,
           workspaceRoot,
           archived: archivedAt != null,
-        }));
+        }),
+      );
       if (flags.json) return yield* printJson(projects);
       if (projects.length === 0) {
         return yield* Console.error("No projects yet. Add one with `supaterm project add <path>`.");
