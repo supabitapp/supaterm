@@ -1,25 +1,32 @@
-import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { NodeId, ProviderSessionId } from "./baseSchemas.ts";
-import { GuestRedeemRequest } from "./guestShare.ts";
+import { formatGuestLink, parseGuestLink } from "./guestShare.ts";
 import { guestRequestAction } from "./guestStream.ts";
 import { ProviderDriverKind } from "./providerInstance.ts";
 
-const isRedeem = Schema.is(GuestRedeemRequest);
+describe("guest links", () => {
+  const token = "c2hhcmU.c2ln";
+  const endpointId = "ab".repeat(32);
 
-describe("GuestRedeemRequest", () => {
-  it("accepts a one-line name and rejects names that break the attribution line", () => {
-    expect(isRedeem({ credential: "invite", name: "Maya Chen" })).toBe(true);
-    for (const name of [
-      "Maya\nowner",
-      "Maya owner",
-      "Maya owner",
-      "Maya\u0007",
-      "Theo\u202E (owner)",
-      "Theo\u2066x",
+  it("carries the endpoint and custom relays in the fragment alone", () => {
+    const relayUrls = ["https://relay.example.com/", "https://b.example/"];
+    const url = new URL(formatGuestLink("https://share.example", { token, endpointId, relayUrls }));
+    expect(url.search).toBe("");
+    expect(parseGuestLink(url.hash)).toEqual({ token, endpointId, relayUrls });
+  });
+
+  it("refuses a fragment that names no share or a malformed endpoint", () => {
+    for (const fragment of [
+      "",
+      "#",
+      "#t=",
+      "#t=share",
+      `#t=${token}`,
+      `#h=${endpointId}`,
+      `#t=${token}&h=xyz`,
     ]) {
-      expect(isRedeem({ credential: "invite", name })).toBe(false);
+      expect(parseGuestLink(fragment)).toBeNull();
     }
   });
 });

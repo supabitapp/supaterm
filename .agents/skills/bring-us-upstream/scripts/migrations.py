@@ -8,65 +8,76 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rename_rules import rename_content
 
-FROZEN_THROUGH = 50
-ALIGNED_FROM = 137
-# Shipped in a nightly before upstream used these ids. Upstream's versions run inside 175.
-FORK_OWNED = {173: "PeerLinkIrohRelays", 174: "DropPeerLinkRelayUrl"}
+FIRST_COMPARED = 137
+MANIFEST = "apps/server/src/persistence/Migrations.ts"
 DIR = "apps/server/src/persistence/Migrations"
 ROOT = Path(__file__).resolve().parents[4]
+POLICY = Path(__file__).resolve().parents[1] / "policy.md"
 ENTRY = re.compile(r'\[\s*(\d+),\s*"(\w+)",\s*\(\)\s*=>\s*import\("\./Migrations/(\d+_\w+)\.ts"\),?\s*\]')
 FILE = re.compile(r"^(\d+)_(\w+)\.ts$")
+SKIPPED = re.compile(r"^### migration-skips\n\n- skipped: (.*)$", re.M)
 
 
-def upstream_migrations(upstream: str, ref: str) -> dict[int, str]:
-    names = subprocess.run(
-        ["git", "-C", upstream, "ls-tree", "--name-only", f"{ref}:{DIR}"], capture_output=True, text=True, check=True
-    ).stdout.split()
-    return {int(m[1]): m[2] for m in map(FILE.match, names) if m and int(m[1]) >= ALIGNED_FROM}
+def git(repo: str | Path, *args: str) -> bytes:
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, check=True).stdout
 
 
-def fork_migrations(problems: list[str]) -> dict[int, str]:
-    text = (ROOT / "apps/server/src/persistence/Migrations.ts").read_text()
-    entries = {}
-    for id_, name, file in ENTRY.findall(text):
-        id_ = int(id_)
-        if FROZEN_THROUGH < id_ < ALIGNED_FROM:
-            problems.append(f"{id_}_{name}: ids {FROZEN_THROUGH + 1} to {ALIGNED_FROM - 1} stay empty")
-        if file != f"{id_:03d}_{name}":
-            problems.append(f"{id_}_{name}: entry loads {file}")
-        if id_ >= ALIGNED_FROM:
-            entries[id_] = name
-    return entries
+def label(id_: int, name: str) -> str:
+    return f"{id_:03d}_{name}"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description=f"Check that fork migrations from {ALIGNED_FROM} on match upstream's ids and names, and list files that differ from renamed upstream."
+        description=f"Check that migrations only append to origin/main and that every upstream migration from {FIRST_COMPARED} on is ported by name or listed under migration-skips in policy.md. Lists ported files to review."
     )
     parser.add_argument("--upstream", default=os.path.expanduser("~/code/github.com/pingdotgg/t3code"), help="upstream clone (default: %(default)s)")
     parser.add_argument("--ref", required=True, help="upstream commit the port sweeps through")
     args = parser.parse_args()
 
     problems: list[str] = []
-    upstream = upstream_migrations(args.upstream, args.ref)
-    fork = fork_migrations(problems)
-    for id_ in sorted(upstream.keys() | fork.keys()):
-        theirs, ours = upstream.get(id_), fork.get(id_)
-        if id_ in FORK_OWNED:
-            if ours != FORK_OWNED[id_]:
-                problems.append(f"{id_}: named {ours}, shipped as {FORK_OWNED[id_]}")
+    on_main = [(int(id_), name) for id_, name, _ in ENTRY.findall(git(ROOT, "show", f"origin/main:{MANIFEST}").decode())]
+    entries = []
+    ported: dict[str, int] = {}
+    for id_, name, file in ENTRY.findall((ROOT / MANIFEST).read_text()):
+        entry = (int(id_), name)
+        if file != label(*entry):
+            problems.append(f"{label(*entry)}: entry loads {file}")
+        if name in ported:
+            problems.append(f"{label(*entry)}: name already used by {label(ported[name], name)}")
+        entries.append(entry)
+        ported[name] = entry[0]
+
+    for entry in on_main:
+        if entry not in entries:
+            problems.append(f"{label(*entry)}: on origin/main but not here; update the branch, restore it and move the clashing entry to the next free id")
+    added = [entry for entry in entries if entry not in on_main]
+    for expected, entry in enumerate(added, on_main[-1][0] + 1):
+        if entry[0] != expected:
+            problems.append(f"{label(*entry)}: the next free id is {expected}")
+
+    skipped = re.findall(r"`(\d+_\w+)`", SKIPPED.search(POLICY.read_text())[1])
+    files = git(args.upstream, "ls-tree", "--name-only", f"{args.ref}:{DIR}").decode().split()
+    upstream = sorted((int(m[1]), m[2]) for m in map(FILE.match, files) if m and int(m[1]) >= FIRST_COMPARED)
+    previous = 0
+    for upstream_id, name in upstream:
+        theirs = label(upstream_id, name)
+        id_ = ported.get(name)
+        if id_ is None:
+            if theirs not in skipped:
+                problems.append(f"upstream {theirs}: missing; port it at the next free id or list it under migration-skips in policy.md")
             continue
-        if ours is None:
-            problems.append(f"{id_}_{theirs}: missing; port it or register an empty entry for a skip")
-        elif theirs is None:
-            problems.append(f"{id_}_{ours}: migration ids are reserved for upstream. See SQLite migrations in SKILL.md")
-        elif theirs != ours:
-            problems.append(f"{id_}: named {ours}, upstream {theirs}")
-        else:
-            path = f"{DIR}/{id_:03d}_{ours}.ts"
-            source = subprocess.run(["git", "-C", args.upstream, "show", f"{args.ref}:{path}"], capture_output=True, check=True).stdout
-            if rename_content(source) != (ROOT / path).read_bytes():
-                print(f"differs from renamed upstream, review: {path}")
+        ours = label(id_, name)
+        if theirs not in skipped:
+            if id_ < previous:
+                problems.append(f"{ours}: runs before an earlier upstream migration, ported as {previous}")
+            previous = max(previous, id_)
+        if rename_content(git(args.upstream, "show", f"{args.ref}:{DIR}/{theirs}.ts")) != (ROOT / DIR / f"{ours}.ts").read_bytes():
+            print(f"review: {ours} differs from renamed upstream {theirs}")
+
+    upstream_names = {name for _, name in upstream}
+    for id_, name in entries:
+        if id_ >= FIRST_COMPARED and name not in upstream_names:
+            print(f"Supaterm only: {label(id_, name)}")
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
     return 1 if problems else 0

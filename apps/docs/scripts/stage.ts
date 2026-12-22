@@ -4,7 +4,11 @@ import * as NodeURL from "node:url";
 
 const DOCS_DIST = NodeURL.fileURLToPath(new URL("../dist", import.meta.url));
 
-const REDIRECTS = ["/docs/ /docs 308", "/docs/:page/ /docs/:page 308"];
+const REDIRECTS = [
+  "/docs/guest-links /docs/share-links 308",
+  "/docs/ /docs 308",
+  "/docs/:page/ /docs/:page 308",
+];
 
 type HeaderRule = { path: string; lines: string[] };
 

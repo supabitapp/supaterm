@@ -4,14 +4,13 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
-const { Slot, sharing, created } = vi.hoisted(() => ({
+const { Slot, created } = vi.hoisted(() => ({
   Slot: ({ children }: { children?: ReactNode }) => children,
   created: {
     share: undefined as ThreadGuestShare | null | undefined,
     updatedAt: "1970-01-01T00:00:00.000Z",
     command: vi.fn(),
   },
-  sharing: { messages: [] as Array<{ status: "pending" | "dismissed" }> },
 }));
 
 vi.mock("react-native", () => ({
@@ -22,7 +21,6 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: () => {} }),
-  usePreventRemove: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@effect/atom-react", () => ({
@@ -35,7 +33,17 @@ vi.mock("@effect/atom-react", () => ({
 }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: { createGuestShare: { permissionAtom: () => ({ value: true }) } },
-  environmentServerConfigsAtom: { value: new Map() },
+  environmentServerConfigsAtom: {
+    value: new Map([
+      [
+        "test",
+        {
+          environment: { capabilities: { guestLinksForMany: true } },
+          settings: { guestSharingEnabled: true },
+        },
+      ],
+    ]),
+  },
 }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../../state/threads", () => ({
@@ -50,11 +58,7 @@ vi.mock("./ThreadGuestShareBar", () => ({
   useThreadGuestShare: () =>
     created.share !== undefined
       ? created.share
-      : {
-          guestName: null,
-          expiresAt: "1970-01-01T00:00:01.000Z",
-          messages: sharing.messages,
-        },
+      : { host: "env.supaterm.test", expiresAt: "1970-01-01T00:00:01.000Z" },
 }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Slot }));
 vi.mock("../../components/ui/Button", () => ({
@@ -84,12 +88,11 @@ vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: () => tr
 
 import { ThreadGuestShareSheet } from "./ThreadGuestShareSheet";
 
-it.each(["expired", "stopped", "redeemed"] as const)(
+it.each(["expired", "stopped", "replaced"] as const)(
   "hides a created link after it is %s, while keeping it through projection catch-up",
   async (change) => {
     created.share = undefined;
     created.updatedAt = "1970-01-01T00:00:00.000Z";
-    sharing.messages = [];
     const share: ThreadGuestShare = {
       id: GuestShareId.make("created"),
       host: "env.supaterm.test",
@@ -129,10 +132,7 @@ it.each(["expired", "stopped", "redeemed"] as const)(
         await act(() => vi.advanceTimersByTimeAsync(1000));
       } else {
         created.updatedAt = "1970-01-01T00:00:00.200Z";
-        created.share =
-          change === "redeemed"
-            ? { ...share, guestName: "Sam" }
-            : { ...share, id: GuestShareId.make("other") };
+        created.share = { ...share, id: GuestShareId.make("other") };
         if (change === "stopped") created.share = null;
         await act(renderSheet);
       }

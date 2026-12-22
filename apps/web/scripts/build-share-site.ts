@@ -1,0 +1,47 @@
+// oxlint-disable effecttsgo/node-builtin-import -- plain Node script that builds the static share site.
+// Builds share.supaterm.com into apps/web/dist-share: the guest page and its WebAssembly tunnel.
+// Needs the wasm32-unknown-unknown Rust target, a clang and an llvm-ar that know it, and the
+// wasm-bindgen CLI at the version native/iroh-guest/Cargo.toml pins.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+
+const webDir = NodeURL.fileURLToPath(new URL("../", import.meta.url));
+const crateDir = NodePath.resolve(webDir, "../../native/iroh-guest");
+const outDir = NodePath.join(webDir, "dist-share");
+const target = "wasm32-unknown-unknown";
+
+const run = (command: string, args: ReadonlyArray<string>, env: NodeJS.ProcessEnv = {}) =>
+  NodeChildProcess.execFileSync(command, args, {
+    cwd: webDir,
+    stdio: "inherit",
+    env: { ...process.env, ...env },
+  });
+
+run("vp", ["build"], { SUPATERM_WEB_TARGET: "share", SUPATERM_WEB_SOURCEMAP: "false" });
+NodeFS.renameSync(NodePath.join(outDir, "share.html"), NodePath.join(outDir, "index.html"));
+NodeFS.copyFileSync(
+  NodePath.join(webDir, "cloudflare/share-headers.txt"),
+  NodePath.join(outDir, "_headers"),
+);
+
+run("cargo", [
+  "build",
+  "--release",
+  "--locked",
+  "--target",
+  target,
+  "--manifest-path",
+  NodePath.join(crateDir, "Cargo.toml"),
+]);
+run("wasm-bindgen", [
+  NodePath.join(crateDir, "target", target, "release/supaterm_iroh_guest.wasm"),
+  "--target",
+  "web",
+  "--no-typescript",
+  "--remove-name-section",
+  "--remove-producers-section",
+  "--out-dir",
+  NodePath.join(outDir, "tunnel"),
+]);

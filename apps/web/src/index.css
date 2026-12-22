@@ -1014,7 +1014,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
-  /* Messages from a guest link, and the sidebar Request status. */
+  /* Messages sent through a share link. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
   --guest-surface: color-mix(in srgb, var(--guest) 14%, var(--message-surface));

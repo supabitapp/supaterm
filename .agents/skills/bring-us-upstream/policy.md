@@ -29,7 +29,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### hosted-services
 
 - paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`, `apps/server/src/relay/AgentAwarenessRelay*`, `packages/client-runtime/stories/EnvironmentHttpAuth.story.ts`, `packages/client-runtime/testkit/story/HttpAuth.ts`, `packages/client-runtime/testkit/FakeRelay.ts`, `docs/internals/06_t3-connect.md`, `docs/operations/02_connect-setup.md`, `docs/operations/05_relay-observability.md`, `docs/user/t3-connect-troubleshooting.md`, `docs/user/guest-links.md`
-- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account. Keep direct scheduled task webhooks. Omit managed webhook URLs, hosted inboxes and relay delivery proofs. Keep the service hooks dormant so dispatch and token changes still port cleanly. Guest links are ported on a fork design, see `guest-links`.
+- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account. Keep direct scheduled task webhooks. Omit managed webhook URLs, hosted inboxes and relay delivery proofs. Keep the service hooks dormant so dispatch and token changes still port cleanly. Guest links became share links on a fork design, see `guest-links`.
 - revisit: never
 
 ### product-analytics
@@ -80,6 +80,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Supaterm has no hosted feature flags. Drop upstream's flag checks and keep the feature on, as with secret providers on mobile.
 - decided: sweep through 23835b7b6b
 - revisit: Supaterm gains feature flags.
+
+### migration-skips
+
+- skipped: none
+- reason: Upstream migrations Supaterm does not run, as `` `180_UpstreamName` (policy id) `` separated by commas. `scripts/migrations.py` reads this list. Skips through upstream 172 have empty entries in `Migrations.ts` instead. To bring a skipped migration later, append it at the next free id and keep it listed, which exempts it from the order check.
+- revisit: never
 
 ## Deferred
 
@@ -134,7 +140,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### sqlite-history
 
-- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes. Ids 173 and 174 hold Supaterm's peer link changes, which shipped in a nightly before upstream used those ids. Migration 175 runs upstream's 173 and 174 through `installRemoteResultAndDeletedThreadIndexes`. Skip upstream `92ad0e69fd` and `22e0cb8046`'s migration files when the sweep reaches them, and port the code that reads the indexes.
+- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes.
 - revisit: A later migration rebuilds the affected tables or changes these reads.
 
 ### workflow-schema
@@ -232,9 +238,9 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### guest-links
 
-- reason: Guest links reach the host over Tailscale HTTPS, not the hosted tunnel. `GuestAddress` answers where upstream asks its tunnel for a hostname, and guest routes answer only requests that came through that address. A share carries an access level: `suggest` is upstream's behavior, `send` runs guest messages at once and lets the guest stop the run and answer one-time approvals and questions. Supaterm also adds voice input and the owner's message length for guests. A dismissed message leaves the guest's page, where upstream keeps it marked "Not sent". Hosted feature analytics are left out.
+- reason: Share links reach the host through the Encrypted Relay, not the hosted tunnel, and open a static page on `share.supaterm.com`. One link works for everyone who has it, with no names, redeeming, session cookie or suggested messages. It lets people view, or send: messages run at once, and they can stop the run and answer one-time approvals and questions. Product text says share link, never guest. Hosted feature analytics are left out.
 - decided: selective port at d1fdac1c23, brought to 62ee54c88f. Migration 152 (the guest share lookup index) stays the empty entry the sweep registered, so the lookup reads every thread row.
-- revisit: Supaterm gains a public guest address.
+- revisit: never
 
 ### handoff-release
 

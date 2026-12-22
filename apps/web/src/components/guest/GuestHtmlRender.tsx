@@ -1,4 +1,4 @@
-import { GUEST_RENDER_ROUTE, GUEST_SHARE_PARAM } from "@supaterm/contracts";
+import { GUEST_RENDER_ROUTE } from "@supaterm/contracts";
 import {
   type HtmlRenderReference,
   HTML_RENDER_COLUMN_WIDTH,
@@ -15,20 +15,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { observeResize } from "~/lib/observeResize";
+import type { GuestConnection } from "./guestConnection";
 
 /**
- * A visual the agent published, as the guest sees it. The server sends it with a sandbox CSP and
- * the frame is sandboxed too, so the page runs scripts in an opaque origin. It can size itself
- * and ask to open a web link; it cannot reach the guest's session.
+ * A visual the agent published, as the guest sees it. The frame is sandboxed, so its scripts run
+ * in an opaque origin: it can size itself and ask to open a web link, and it cannot read the link
+ * or use the page's connection to the host.
  */
 export function GuestHtmlRender({
+  connection,
   itemId,
   reference,
-  shareId,
 }: {
+  readonly connection: GuestConnection;
   readonly itemId: string;
   readonly reference: HtmlRenderReference;
-  readonly shareId: string;
 }) {
   const theme = useHtmlRenderTheme();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -39,7 +40,7 @@ export function GuestHtmlRender({
   // inline among the shared messages, so its scrollIntoView calls are contained.
   const [src] = useState(
     () =>
-      `${GUEST_RENDER_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&item=${encodeURIComponent(itemId)}${htmlRenderThemeFragment(theme)}${HTML_RENDER_CONTAIN_SCROLL_FRAGMENT}`,
+      `/guest-render.html${htmlRenderThemeFragment(theme)}${HTML_RENDER_CONTAIN_SCROLL_FRAGMENT}`,
   );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the frame box and follows its width with a ResizeObserver before paint
   useLayoutEffect(() => {
@@ -54,6 +55,25 @@ export function GuestHtmlRender({
   useEffect(() => {
     frameRef.current?.contentWindow?.postMessage(htmlRenderThemeMessage(theme), "*");
   }, [theme]);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- loads the visual from the host and hands it to the frame once the frame is listening
+  useEffect(() => {
+    const abort = new AbortController();
+    const html = connection
+      .request(`${GUEST_RENDER_ROUTE}?item=${encodeURIComponent(itemId)}`, { signal: abort.signal })
+      .then((response) => (response.ok ? response.text() : null))
+      .catch(() => null);
+    const onMessage = async (event: MessageEvent) => {
+      const frame = frameRef.current?.contentWindow;
+      if (!frame || event.source !== frame || event.data?.supatermGuestRenderReady !== true) return;
+      const content = await html;
+      if (content !== null) frame.postMessage({ supatermGuestRender: content }, "*");
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      abort.abort();
+      window.removeEventListener("message", onMessage);
+    };
+  }, [connection, itemId]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- window message listener for the iframe's height reports and link requests
   useEffect(() => {
     const followHeight = htmlRenderHeightFollower();

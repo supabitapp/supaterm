@@ -17,28 +17,28 @@ import * as Effect from "effect/Effect";
 
 import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
 import type * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import { GuestCaller } from "./guestFront.ts";
 import type { GuestShareAccessError } from "./GuestShareService.ts";
-import type { GuestVoice } from "./GuestVoice.ts";
 
-const ACTION_BURST = 6;
-const ACTION_REFILL_MS = 10_000;
+// A guest's sends, stops and answers: a burst, then one more every so often. Everyone
+// on a link also shares one allowance, since a guest can become a new one by reloading.
+const GUEST_ALLOWANCE = { burst: 6, refillMs: 10_000 };
+const LINK_ALLOWANCE = { burst: 30, refillMs: 2_000 };
 
 /**
- * What a guest does beyond sending a message: dictate, stop the run and answer the agent. Kept
+ * What a guest does beyond sending a message: stop the run and answer the agent. Kept
  * apart from GuestShareService so that file stays close to upstream's.
  */
 export function makeGuestActions({
   orchestrator,
-  voice,
   authorize,
   dispatch,
   commandId,
   refuse,
 }: {
   readonly orchestrator: Orchestrator.OrchestratorV2["Service"];
-  readonly voice: GuestVoice["Service"];
   readonly authorize: (
-    session: string,
+    token: string,
   ) => Effect.Effect<
     { readonly thread: { readonly id: ThreadId }; readonly share: ThreadGuestShare },
     GuestShareAccessError
@@ -47,63 +47,54 @@ export function makeGuestActions({
     command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
   ) => Effect.Effect<unknown, GuestShareAccessError>;
   readonly commandId: (label: string) => Effect.Effect<CommandId>;
-  readonly refuse: (
-    reason: "unavailable" | "stale_page" | "too_fast" | "voice_unavailable",
-    cause?: unknown,
-  ) => GuestShareAccessError;
+  readonly refuse: (reason: "unavailable" | "too_fast") => GuestShareAccessError;
 }) {
   const unavailable = refuse("unavailable");
 
-  // One allowance per link for a guest's sends, stops, answers and recordings: a burst, then one
-  // more every ten seconds. Kept in memory; a restart hands every link a full one.
-  const allowances = new Map<GuestShareId, { readonly left: number; readonly at: number }>();
+  // Kept in memory; a restart hands everyone a full one.
+  const allowances = new Map<string, { readonly left: number; readonly at: number }>();
+  const spend = (
+    key: string,
+    { burst, refillMs }: typeof GUEST_ALLOWANCE,
+    now: number,
+  ): boolean => {
+    const previous = allowances.get(key) ?? { left: burst, at: now };
+    const left = Math.min(burst, previous.left + (now - previous.at) / refillMs);
+    if (left < 1) return false;
+    allowances.set(key, { left: left - 1, at: now });
+    return true;
+  };
   const spendAllowance = Effect.fn("GuestShareService.spendAllowance")(function* (
     shareId: GuestShareId,
   ) {
     const now = yield* Clock.currentTimeMillis;
-    const previous = allowances.get(shareId) ?? { left: ACTION_BURST, at: now };
-    const left = Math.min(ACTION_BURST, previous.left + (now - previous.at) / ACTION_REFILL_MS);
-    if (left < 1) return yield* refuse("too_fast");
-    // A link that has been quiet long enough to refill needs no entry.
-    for (const [id, entry] of allowances) {
-      if (now - entry.at > ACTION_BURST * ACTION_REFILL_MS) allowances.delete(id);
+    // One that has been quiet long enough to refill needs no entry.
+    for (const [key, entry] of allowances) {
+      if (now - entry.at > GUEST_ALLOWANCE.burst * GUEST_ALLOWANCE.refillMs) allowances.delete(key);
     }
-    allowances.set(shareId, { left: left - 1, at: now });
+    const guest = yield* GuestCaller;
+    if (!spend(`${shareId}:${guest}`, GUEST_ALLOWANCE, now) || !spend(shareId, LINK_ALLOWANCE, now))
+      return yield* refuse("too_fast");
   });
 
-  const transcribe = Effect.fn("GuestShareService.transcribe")(function* (
-    session: string,
-    audio: Uint8Array,
-  ) {
-    const { share } = yield* authorize(session);
-    yield* spendAllowance(share.id);
-    return yield* voice
-      .transcribe(audio)
-      .pipe(Effect.mapError((cause) => refuse("voice_unavailable", cause)));
+  /** The link's thread and share, if it lets its guests send. */
+  const authorizeSender = Effect.fn("GuestShareService.authorizeSender")(function* (token: string) {
+    const live = yield* authorize(token);
+    if (guestShareAccess(live.share) !== "send") return yield* unavailable;
+    return live;
   });
 
-  /**
-   * The session's thread and share, for an action only a link that lets its guest send allows.
-   * Each such action spends the link's allowance.
-   */
-  const authorizeSender = Effect.fn("GuestShareService.authorizeSender")(function* (
-    session: string,
-    shareId: GuestShareId,
-  ) {
-    const { thread, share } = yield* authorize(session);
-    if (shareId !== share.id) return yield* refuse("stale_page");
-    if (guestShareAccess(share) !== "send") {
-      return yield* unavailable;
-    }
-    yield* spendAllowance(share.id);
-    return { thread, share };
+  const authorizeAction = Effect.fn("GuestShareService.authorizeAction")(function* (token: string) {
+    const live = yield* authorizeSender(token);
+    yield* spendAllowance(live.share.id);
+    return live;
   });
 
   const stop = Effect.fn("GuestShareService.stop")(function* (
-    session: string,
+    token: string,
     request: GuestStopRequest,
   ) {
-    const { thread, share } = yield* authorizeSender(session, request.shareId);
+    const { thread, share } = yield* authorizeAction(token);
     // No `holdQueue`: the owner's queue, child threads and watches are not the guest's to stop.
     yield* dispatch({
       type: "run.interrupt",
@@ -152,10 +143,10 @@ export function makeGuestActions({
   });
 
   const respond = Effect.fn("GuestShareService.respond")(function* (
-    session: string,
+    token: string,
     request: GuestRespondRequest,
   ) {
-    const { thread, share } = yield* authorizeSender(session, request.shareId);
+    const { thread, share } = yield* authorizeAction(token);
     const action = yield* pendingRequest(thread.id, request.requestId);
     const answer =
       action === "approval"
@@ -174,10 +165,10 @@ export function makeGuestActions({
   });
 
   const holdQuestion = Effect.fn("GuestShareService.holdQuestion")(function* (
-    session: string,
+    token: string,
     request: GuestHoldRequest,
   ) {
-    const { thread, share } = yield* authorizeSender(session, request.shareId);
+    const { thread, share } = yield* authorizeAction(token);
     if ((yield* pendingRequest(thread.id, request.requestId)) !== "questions") {
       return yield* unavailable;
     }
@@ -189,5 +180,5 @@ export function makeGuestActions({
     }).pipe(Effect.provideService(GuestDispatch, { shareId: share.id }));
   });
 
-  return { spendAllowance, transcribe, stop, respond, holdQuestion };
+  return { authorizeSender, spendAllowance, stop, respond, holdQuestion };
 }

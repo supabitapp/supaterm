@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script>
+  // The guest page frames this sandboxed, so it has an opaque origin, and posts it one published
+  // visual to become. Writing over the document keeps the URL's fragment, where the theme rides.
+  addEventListener("message", (event) => {
+    const html = event.source === parent ? event.data?.supatermGuestRender : undefined;
+    if (typeof html !== "string") return;
+    document.open();
+    document.write(html);
+    document.close();
+  });
+  parent.postMessage({ supatermGuestRenderReady: true }, "*");
+</script>

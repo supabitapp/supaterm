@@ -23,6 +23,16 @@ pub enum Command {
     },
     #[serde(rename = "host.stop")]
     HostStop,
+    #[serde(rename = "share.start")]
+    ShareStart {
+        secret_key: String,
+        relay_urls: Vec<String>,
+        ingress: Ingress,
+        #[serde(default)]
+        lookup_url: Option<String>,
+    },
+    #[serde(rename = "share.stop")]
+    ShareStop,
     #[serde(rename = "dial.open")]
     DialOpen {
         id: String,
@@ -125,6 +135,10 @@ pub enum Event {
     HostDuplicate,
     #[serde(rename = "host.stopped")]
     HostStopped,
+    #[serde(rename = "share.ready")]
+    ShareReady { endpoint_id: String },
+    #[serde(rename = "share.relay")]
+    ShareRelay { state: RelayState },
     #[serde(rename = "dial.ready")]
     DialReady { id: String, origin: String },
     #[serde(rename = "dial.path")]

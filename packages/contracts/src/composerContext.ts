@@ -326,16 +326,16 @@ export const COMPOSER_CONTEXT_MAX_RECORDS = 200;
 const COMPOSER_CONTEXT_MAX_SERIALIZED_CHARS = 16_000_000;
 
 /**
- * Marks a user message as a guest's, sent by the owner. The message `text` keeps the attributed
+ * Marks a user message as a guest's, sent through a share link. The message `text` keeps the attributed
  * form the agent reads; clients show `text` here with `name` beside it. Only the server sets it.
  */
 export const GuestMessageAttribution = Schema.Struct({
   guestMessageId: GuestMessageId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(GUEST_NAME_MAX_LENGTH)),
   text: Schema.String.check(Schema.isMaxLength(GUEST_MESSAGE_MAX_LENGTH)),
-  /** The link the guest used. Only that link's guest may load the message's files. */
+  /** The link the guest used. */
   shareId: Schema.optional(GuestShareId),
-  /** The guest sent it without the owner, over a link that allows that. */
+  /** Absent on a message the owner approved, which links could once ask for. */
   direct: Schema.optional(Schema.Literal(true)),
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;

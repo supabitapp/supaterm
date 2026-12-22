@@ -61,30 +61,19 @@ const IMAGE_TYPE_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * The type of a host image a guest may ask for by path, or null. A network path never qualifies:
+ * The type of an image at an absolute path on the host, or null. A network path never qualifies:
  * it would make the host reach out to another machine.
  */
-export function guestHostImageType(path: string): string | null {
+function hostImageType(path: string): string | null {
   if (!isAbsolutePath(path) || isNetworkPath(path)) return null;
   return IMAGE_TYPE_BY_EXTENSION.get(path.split(".").at(-1)!.toLowerCase()) ?? null;
 }
 
-/**
- * Whether an agent reply shows the image at `path`, so the guest already sees it. `imageSources`
- * lets the caller reuse a reply's parse across requests.
- */
-export function repliesShowImage<Reply extends { readonly text: string }>(
-  path: string,
-  replies: ReadonlyArray<Reply>,
-  imageSources: (reply: Reply) => ReadonlyArray<string>,
-) {
-  // Parsing is the slow part; a reply with no image syntax shows no image.
-  return replies.some(
-    (reply) =>
-      (reply.text.includes("![") || /<img/i.test(reply.text)) &&
-      imageSources(reply).some((source) => markdownDestinationHostPath(source) === path),
-  );
-}
+/** The type of host image `path`, or null when it is not one of the images a reply shows. */
+export const replyImageType = (replySources: ReadonlyArray<string>, path: string) =>
+  replySources.some((source) => markdownDestinationHostPath(source) === path)
+    ? hostImageType(path)
+    : null;
 
 /**
  * Control characters and separators would break the name in headers and on disk, and direction

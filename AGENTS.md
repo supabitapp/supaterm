@@ -12,21 +12,19 @@ Supaterm is truly open. We share our roadmap, we share how we think about things
 
 ### 2. Performance without compromise
 
-Lots of apps have gotten bogged down with bad tech decisions and "slop". We have not, and we're proud of the performance of Supaterm. We regularly audit for performance regressions, often caused by sending too much data over websockets, css animations causing gpu spikes, lists being hard to render, and more. Make sure all changes are considerate of performance impact.
+Lots of apps have gotten bogged down with bad tech decisions and "slop". We have not, and we're proud of the performance of Supaterm. Consider the performance impact of every change. Regressions often come from sending too much data over websockets, css animations causing gpu spikes, and lists being hard to render.
 
 ### 3. Remote ready
 
-Supaterm's WebSocket layer supports remote connections. Whether users connect through the Encrypted Relay, directly over their local network, through Tailscale, or over SSH, new features need to work across those connections.
+New features need to work whether users connect through the Encrypted Relay, their local network, Tailscale, or SSH.
 
 ### 4. Multi-surface
 
-Supaterm has 3 key app surfaces: **web**, **desktop**, and **mobile**.
-
 **Web** supports local and remote browsers. Both need to be supported by new features where reasonable.
 
-**Desktop** is the main surface most users install first. It's a full Electron app that bundles the server runner as well. The desktop app can also be used as the host server, allowing remote connections from web browsers or the mobile app.
+**Desktop** is the main surface most users install first. It's a full Electron app that bundles the server runner and can host remote connections from web browsers or the mobile app.
 
-**Mobile** is a React Native app for both iOS and Android. The mobile app allows for connecting to any Supaterm server to control work remotely.
+**Mobile** is a React Native app for iOS and Android that connects to any Supaterm server to control work remotely.
 
 ## Terminology
 
@@ -84,12 +82,12 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 ## Documentation
 
-Most code changes do not need an internal documentation change. Agents can read the code.
+Most code changes do not need an internal documentation change.
 
 - `docs/internals/` is for architectural decisions and their reasons, constraints that span components, and implementation traps that are hard to discover from the source. Before adding a paragraph, ask what a maintainer would get wrong without it. If reading the relevant code answers the question, leave it out.
-- Do not document every feature, enumerate fields, methods, constants, timeouts, or migration numbers, narrate control flow, maintain file catalogs, or append PR summaries. Anything that can drift will drift; types, tests, and code already record the implementation. The glossary defines shared vocabulary; it is not a feature index.
+- Do not document every feature, enumerate fields, methods, constants, timeouts, or migration numbers, narrate control flow, maintain file catalogs, or append PR summaries. Types, tests, and code already record the implementation. The glossary defines shared vocabulary; it is not a feature index.
 - A local reason the code can't show goes in a short nearby code comment. Use an internal doc when the reasoning crosses boundaries or needs context the code cannot carry well. Link to the relevant source instead of copying it.
-- When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behavior. A new internal page needs a distinct, durable reason to exist.
+- When a documented decision or constraint changes, rewrite or remove the affected text instead of appending another account. A new internal page needs a distinct, durable reason to exist.
 - `docs/user/` helps users accomplish tasks in the shipped product's voice, without implementation details or contributor tooling. Focus on what a feature does, how to start, and anything unintuitive—not descriptions of buttons, layouts, or UI tweaks.
 - `docs/operations/` holds maintainer setup, release, and debugging runbooks. Keep end-user server instructions in `docs/user/`.
 
@@ -130,6 +128,7 @@ Read the matching doc before changing code in that area.
 - Complexity belongs at the adapter boundary. Orchestration stays pure, UI stays dumb.
 - Client mutations use `createEnvironmentRpcCommand`, declare protected methods in `CLIENT_GUARDED_RPC_SCOPES`, and gate UI with `permissionAtom` (server stays authoritative). Keep raw RPC clients inside `rpc/`.
 - Server features are Effect services using `Effect.fn("Service.operation")` with thin transport handlers; see [02_effect-services.md](docs/internals/02_effect-services.md).
+- SQLite migrations are one append-only sequence owned by Supaterm: every schema change, ours or ported, takes the next free id on `main`, and a ported migration keeps upstream's name and order but not its id, with its SQL adapted to our schema. Never edit, renumber or remove a migration once it is on `main`; if ids clash, the unmerged side takes the next free id without asking.
 - `apps/web/src/components/ui` exports own their look (`shadcn/no-restyle` enforces this); see [10_web-ui.md](docs/internals/10_web-ui.md).
 - Inferred types over annotations. `any` is the enemy.
 - Default to no comment. Write one only for a constraint, external quirk, or invariant the code can't show (1–4 lines max; `supaterm/no-low-value-comments` enforces this).

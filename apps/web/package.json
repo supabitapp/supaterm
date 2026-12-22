@@ -7,6 +7,7 @@
     "build:ghostty-wasm": "bash scripts/build-libghostty-wasm.sh",
     "dev": "vp dev",
     "dev:built": "vp build --watch",
+    "build:share": "node scripts/build-share-site.ts",
     "build": "vp build",
     "preview": "vp preview",
     "render:voice-cues": "node scripts/render-voice-input-cues.ts",

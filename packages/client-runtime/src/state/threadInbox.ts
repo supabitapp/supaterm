@@ -17,18 +17,11 @@ type WorkingThreadInput = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
-  | "pendingGuestMessageCount"
   | "runtime"
   | "remoteWorking"
 >;
 
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
-  if ((thread.pendingGuestMessageCount ?? 0) > 0) return false;
-  return isThreadRunWorking(thread);
-}
-
-/** Like `isThreadWorking`, but a pending guest request does not pause the run itself. */
-export function isThreadRunWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;
@@ -182,7 +175,6 @@ type TrackedInboxThread = WorkingThreadInput &
       | "doneAt"
       | "snoozedAt"
       | "snoozedUntil"
-      | "pendingGuestMessageCount"
     >
   >;
 
@@ -342,7 +334,6 @@ export function createInboxReturnTracker() {
             thread.hasPendingApprovals ||
             thread.hasPendingUserInput ||
             thread.pendingSubagentRequest != null ||
-            (thread.pendingGuestMessageCount ?? 0) > 0 ||
             thread.runtime?.lastError != null ||
             thread.latestRun?.status === "failed";
           const moved =

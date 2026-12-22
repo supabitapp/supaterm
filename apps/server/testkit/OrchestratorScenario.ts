@@ -144,7 +144,6 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.unarchive":
     case "thread.delete":
     case "thread.guest-share.close":
-    case "thread.guest-message.dismiss":
     case "thread.mark-done":
     case "thread.auto-mark-done":
     case "thread.reopen":

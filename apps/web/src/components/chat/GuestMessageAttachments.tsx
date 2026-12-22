@@ -4,7 +4,6 @@ import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { useTheme } from "~/hooks/useTheme";
-import { cn } from "~/lib/utils";
 import { type ChatFileAttachment, isFileAttachment, isImageAttachment } from "../../types";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -12,20 +11,16 @@ import { textDirection } from "../../textDirection";
 
 const IMAGE_FRAME =
   "aspect-[4/3] overflow-hidden rounded-lg border border-border/80 bg-background/70";
-const FILE_ROW = "flex min-w-0 items-center gap-2 py-1 text-sm";
 
 /**
- * A guest message's files, drawn like a sent message's: image thumbnails, then file rows. The
- * owner opens them in the app; the guest loads them from the guest route.
+ * A guest message's files, drawn like a sent message's: image thumbnails, then file rows.
  */
 export function GuestMessageAttachments(props: {
   readonly attachments: ReadonlyArray<ChatAttachment>;
   /** Where an image loads from; undefined while its URL is not ready. */
   readonly imageUrl: (attachment: ChatAttachment) => string | undefined;
   readonly onOpenImage: (attachment: ChatAttachment) => void;
-  /** A file row as a link, or a button that calls `onOpenFile`. */
-  readonly fileHref?: (attachment: ChatFileAttachment) => string;
-  readonly onOpenFile?: (attachment: ChatFileAttachment) => void;
+  readonly onOpenFile: (attachment: ChatFileAttachment) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -81,29 +76,16 @@ export function GuestMessageAttachments(props: {
             </span>
           </>
         );
-        return props.fileHref ? (
-          <a
-            key={file.id}
-            href={props.fileHref(file)}
-            download={file.name}
-            className={cn(FILE_ROW, "hover:underline")}
-          >
-            {identity}
-          </a>
-        ) : props.onOpenFile ? (
+        return (
           <button
             key={file.id}
             type="button"
             aria-label={gt`Preview ${{ name: file.name }}`}
-            onClick={() => props.onOpenFile?.(file)}
-            className={cn(FILE_ROW, "cursor-pointer hover:underline")}
+            onClick={() => props.onOpenFile(file)}
+            className="flex min-w-0 cursor-pointer items-center gap-2 py-1 text-sm hover:underline"
           >
             {identity}
           </button>
-        ) : (
-          <div key={file.id} className={FILE_ROW}>
-            {identity}
-          </div>
         );
       })}
     </div>

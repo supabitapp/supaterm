@@ -2406,11 +2406,6 @@ describe("Working section", () => {
       "active",
       "This thread is waiting on you. Respond to the pending request before snoozing it.",
     ]);
-    expect(act("snooze", [other, { ...active, pendingGuestMessageCount: 1 }])).toEqual([
-      "cannot-snooze",
-      "active",
-      "A guest sent this thread a message. Review it before snoozing the thread.",
-    ]);
   });
 
   it("folds unpinned working threads into a collapsed shelf", () => {
