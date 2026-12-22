@@ -116,6 +116,16 @@ describe("isDirectRouteRequest", () => {
     markTunnelSocket(socket, { transport: "relay" });
     expect(isDirectRouteRequest({ headers: {}, source: { socket } } as never)).toBe(false);
   });
+
+  it("stops treating a tunnel as direct once its path falls back to the relay", () => {
+    const socket = new NodeNet.Socket();
+    let path: "direct" | "relay" = "direct";
+    markTunnelSocket(socket, { transport: "direct", remoteAddress: "192.168.1.20" }, () => path);
+    const request = { headers: {}, source: { socket } } as never;
+    expect(isDirectRouteRequest(request)).toBe(true);
+    path = "relay";
+    expect(isDirectRouteRequest(request)).toBe(false);
+  });
 });
 
 describe("session cookie isolation", () => {

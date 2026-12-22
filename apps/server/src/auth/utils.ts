@@ -16,7 +16,7 @@ import {
 import * as Mac from "effect/crypto/Mac";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
-import { tunnelPeerOfSocket } from "../relay/tunnelPeer.ts";
+import { tunnelPeerOfSocket, tunnelTransportOfSocket } from "../relay/tunnelPeer.ts";
 
 const SESSION_COOKIE_NAME = "supaterm_session";
 
@@ -194,6 +194,9 @@ function isForwarded(request: HttpServerRequest.HttpServerRequest): boolean {
 export function isDirectRouteRequest(request: HttpServerRequest.HttpServerRequest): boolean {
   // Cloudflare tunnels can look like loopback even with no forwarded address.
   if (request.headers["cf-ray"] !== undefined) return false;
+  // A tunnel keeps the address it opened from after its path falls back to the relay.
+  const socket = (request.source as { readonly socket?: unknown } | null)?.socket;
+  if (tunnelTransportOfSocket(socket) === "relay") return false;
   const address = resolveClientIpAddress(request);
   if (address === undefined || NodeNet.isIP(address) === 0) return false;
   // A proxy can carry public traffic even on loopback. Tailscale Serve forwards a tailnet IP.
