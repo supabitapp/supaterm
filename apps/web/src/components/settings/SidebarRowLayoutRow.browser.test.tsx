@@ -17,6 +17,8 @@ it("arranges Detailed rows only, and stays on Detailed when the arrangement rese
   await expect.element(screen.getByRole("button", { name: "Customize" })).not.toBeInTheDocument();
   await rows.click();
   await screen.getByRole("option", { name: "Detailed" }).click();
+  // Counts as an edit, so a layout an agent set earlier cannot replace the choice.
+  expect(getClientSettings().sidebarRowLayoutSetAt).not.toBe("");
   await screen.getByRole("button", { name: "Customize" }).click();
   const title = screen.getByRole("button", { name: "Move Thread title", exact: true });
   await expect.element(title).toBeVisible();

@@ -18,7 +18,11 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { SidebarHeaderIconButton } from "./SidebarHeaderActions";
-import { resolveSidebarThreadRows, SIDEBAR_THREAD_ROWS_OPTIONS } from "./sidebarThreadRows";
+import {
+  resolveSidebarThreadRows,
+  saveSidebarThreadRows,
+  SIDEBAR_THREAD_ROWS_OPTIONS,
+} from "./sidebarThreadRows";
 
 export function SidebarThreadListMenu({
   open,
@@ -92,7 +96,7 @@ export function SidebarThreadListMenu({
             value={rows}
             onValueChange={(value) => {
               const option = SIDEBAR_THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
-              if (option) void updateClientSettings({ sidebarThreadRows: option.value });
+              if (option) void saveSidebarThreadRows(option.value);
             }}
           >
             {SIDEBAR_THREAD_ROWS_OPTIONS.map((option) => (

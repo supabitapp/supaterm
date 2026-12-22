@@ -79,6 +79,7 @@ import {
 } from "../sidebar/sidebarRowLayout";
 import {
   resolveSidebarThreadRows,
+  saveSidebarThreadRows,
   SIDEBAR_THREAD_ROWS_OPTIONS,
 } from "../sidebar/sidebarThreadRows";
 import { Select, SelectItem, SelectPopup } from "../ui/select";
@@ -144,7 +145,7 @@ export function SidebarRowLayoutRow() {
         rows === "compact" ? null : (
           <SettingResetButton
             label={gt`Sidebar thread rows`}
-            onClick={() => updateClientSettings({ sidebarThreadRows: "compact" })}
+            onClick={() => saveSidebarThreadRows("compact")}
           />
         )
       }
@@ -196,7 +197,7 @@ export function SidebarRowLayoutRow() {
             value={rows}
             onValueChange={(value) => {
               const option = SIDEBAR_THREAD_ROWS_OPTIONS.find((entry) => entry.value === value);
-              if (option) updateClientSettings({ sidebarThreadRows: option.value });
+              if (option) saveSidebarThreadRows(option.value);
             }}
           >
             <SettingsSelectTrigger label={gt`Sidebar thread rows`}>

@@ -1123,9 +1123,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
+  // A parked thread's own status is old news: only a wake or a lost connection still shows.
+  const shownStatus =
+    isParked && connectionLabel === null ? (isWoke ? ("woke" as const) : null) : topStatusKind;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync
+      ? gt`Pending`
+      : shownStatus === null && variantAction === "unsnooze"
+        ? gt`Snoozed`
+        : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1367,9 +1374,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     dismissWokeButton !== null ||
     showSnoozeButton ||
     (isParked ? parkedActions.length > 0 : markDoneSupported);
-  // A parked thread's own status is old news: only a wake or a lost connection still shows.
-  const shownStatus =
-    isParked && connectionLabel === null ? (isWoke ? ("woke" as const) : null) : topStatusKind;
   const rowEnd = showsDestination ? (
     dragDestination
   ) : (
