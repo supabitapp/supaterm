@@ -4,9 +4,9 @@ import { encodeBase64 } from "@supaterm/shared/relay/protocol";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { getRandomBytesAsync } from "expo-crypto";
-import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";
+import * as SecureStore from "../../persistence/secureStore";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentShell } from "../../state/shell";
 
@@ -121,10 +121,20 @@ function publish(doc: Document) {
 
 let storage = Promise.resolve();
 let generation = 0;
-function transact<T>(operation: (doc: Document) => Promise<T>) {
-  const result = storage.then(async () => {
+export function withPushStorage<T>(operation: () => Promise<T>) {
+  const result = storage.then(operation);
+  storage = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+
+function transact<T>(operation: (doc: Document) => Promise<T>, onMissing?: () => T) {
+  return withPushStorage(async () => {
     await whenProtectedDataAvailable();
     const raw = await SecureStore.getItemAsync(name, options);
+    if (!raw && onMissing) return onMissing();
     const doc: Document = raw
       ? decode(raw)
       : { owner: encodeBase64(await getRandomBytesAsync(32)), subscriptions: [] };
@@ -132,11 +142,15 @@ function transact<T>(operation: (doc: Document) => Promise<T>) {
     else await persist(doc);
     return operation(doc);
   });
-  storage = result.then(
-    () => {},
-    () => {},
+}
+
+export function withExistingSubscriptions<T>(
+  work: (entries: Document["subscriptions"]) => Promise<T>,
+) {
+  return transact<T | null>(
+    (doc) => work(resolvePreferences(doc).enabled ? doc.subscriptions : []),
+    () => null,
   );
-  return result;
 }
 
 async function persist(doc: Document) {

@@ -167,14 +167,31 @@ struct PushEnvelope {
     }
   }
 
+  struct Payload {
+    let eventId: String
+    let ciphertext: Data
+    var keyId: String { ciphertext.prefix(16).pushEncoded }
+
+    init?(_ info: [AnyHashable: Any], purpose: Purpose) {
+      guard let id = info["eventId"] as? String, id.utf8.count == 43,
+            Data(pushEncoded: id)?.pushEncoded == id,
+            let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text),
+            raw.count == purpose.size else { return nil }
+      eventId = id
+      ciphertext = raw
+    }
+  }
+
   init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
-    guard let id = info["eventId"] as? String, id.utf8.count == 43,
-          Data(pushEncoded: id)?.pushEncoded == id,
-          let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == purpose.size,
-          let recipient = try? lookup(raw.prefix(16).pushEncoded),
-          let box = try? AES.GCM.SealedBox(combined: raw.dropFirst(16)),
+    guard let payload = Payload(info, purpose: purpose),
+          let recipient = try? lookup(payload.keyId) else { return nil }
+    self.init(payload, purpose: purpose, recipient: recipient)
+  }
+
+  init?(_ payload: Payload, purpose: Purpose, recipient: PushRecipient) {
+    guard let box = try? AES.GCM.SealedBox(combined: payload.ciphertext.dropFirst(16)),
           let data = try? AES.GCM.open(
-            box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + id).utf8)
+            box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + payload.eventId).utf8)
           ),
           let decoded = purpose.decode(data),
           decoded.version == 1, purpose.accepts(decoded) else { return nil }

@@ -1,8 +1,8 @@
 import { VoiceTranscriptionDestination } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import { File, Paths } from "expo-file-system";
-import * as SecureStore from "expo-secure-store";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";
+import * as SecureStore from "../../persistence/secureStore";
 
 const key = "supaterm.voice.audio-grant.v1";
 const deviceOnly = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };

@@ -26,7 +26,8 @@ try {
   );
   const signingTargets = {};
   for (const target of targets) {
-    const identifier = plist(join(target, "Info.plist"), "CFBundleIdentifier");
+    const info = join(target, "Info.plist");
+    const identifier = plist(info, "CFBundleIdentifier");
     if ((target === app && identifier !== bundleId) || !expected.delete(identifier)) {
       throw new Error(`Unexpected iOS signing target: ${identifier}`);
     }
@@ -39,16 +40,41 @@ try {
     ]);
     const entitlements = run("codesign", ["-d", "--entitlements", "-", "--xml", target]);
     const profile = run("security", ["cms", "-D", "-i", join(target, "embedded.mobileprovision")]);
-    const signedAppId = plist("-", "application-identifier", entitlements);
+    const signed = JSON.parse(
+      run("plutil", ["-convert", "json", "-o", "-", "--", "-"], entitlements),
+    );
+    const allowed = JSON.parse(
+      run("plutil", ["-extract", "Entitlements", "json", "-o", "-", "--", "-"], profile),
+    );
+    const signedAppId = signed["application-identifier"];
     if (
-      plist("-", "com\\.apple\\.developer\\.team-identifier", entitlements) !== iosTeamId ||
+      signed["com.apple.developer.team-identifier"] !== iosTeamId ||
       plist("-", "TeamIdentifier.0", profile) !== iosTeamId ||
-      !signedAppId.endsWith(`.${identifier}`) ||
-      plist("-", "Entitlements.application-identifier", profile) !== signedAppId
+      !signedAppId?.endsWith(`.${identifier}`) ||
+      allowed["application-identifier"] !== signedAppId
     ) {
       throw new Error(
         `Signing entitlements or provisioning profile do not match ${iosTeamId} for ${identifier}.`,
       );
+    }
+    if (bundleId === "com.supaterm.mobile") {
+      const credentials = `group.${bundleId}.credentials`;
+      for (const claims of [signed, allowed]) {
+        const groups = claims["com.apple.security.application-groups"] ?? [];
+        if (!Array.isArray(groups) || groups.includes(credentials) !== (target === app)) {
+          throw new Error(
+            `Expected ${credentials} ${target === app ? "on" : "absent from"} ${identifier} and its profile.`,
+          );
+        }
+      }
+      if (
+        target === app &&
+        (signed["keychain-access-groups"]?.[0] !== signedAppId ||
+          plist(info, "SupatermLegacyCredentialKeychainGroup") !== signedAppId ||
+          plist(info, "SupatermCredentialKeychainGroup") !== credentials)
+      ) {
+        throw new Error("The Keychain migration groups do not match the signed app.");
+      }
     }
     signingTargets[identifier] = {
       profileId: plist("-", "UUID", profile),
