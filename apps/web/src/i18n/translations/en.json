@@ -22154,6 +22154,8 @@
   "0c92979a2d103ef5": "Get link",
   "f5597a1137d32a3f": "Link expired",
   "7414b98c3429cc2a": ["Link on: ", ["access"]],
+  "b13fa15f47629404": "Could not get the link.",
+  "c6cb4ec7bac0a95a": [["status"], ". Copy link"],
   "332c06fb4b4e7392": "Open on another device",
   "c50e37dea7e5738e": "Use this link to open the thread in a browser on your phone or another computer. Anyone who has the link sees the whole thread, including command output and the agent's reasoning.",
   "9c57ae05147697fb": "What the link allows",

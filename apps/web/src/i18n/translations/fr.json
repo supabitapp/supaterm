@@ -22495,6 +22495,8 @@
   "0c92979a2d103ef5": "Obtenir le lien",
   "f5597a1137d32a3f": "Lien expiré",
   "7414b98c3429cc2a": ["Lien actif : ", ["access"]],
+  "b13fa15f47629404": "Impossible d’obtenir le lien.",
+  "c6cb4ec7bac0a95a": [["status"], ". Copier le lien"],
   "332c06fb4b4e7392": "Ouvrir sur un autre appareil",
   "c50e37dea7e5738e": "Utilisez ce lien pour ouvrir le fil dans un navigateur sur votre téléphone ou un autre ordinateur. Toute personne disposant du lien voit le fil entier, y compris la sortie des commandes et le raisonnement de l’agent.",
   "9c57ae05147697fb": "Ce que le lien permet",

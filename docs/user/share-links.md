@@ -17,7 +17,7 @@ Open one thread in a browser on your phone or another computer with a link. The 
 
 Anyone who has the link can use it and pass it on, and you cannot see who opened it. **View and control** messages run in the thread's current permission mode, like yours. On a thread with **Full access**, that lets anyone who has the link have the agent run commands on your computer, so keep that link to yourself.
 
-A link works for 24 hours, and only while your computer is on and connected. Choose **Open on another device** again to copy the same link. Changing what the link allows creates a new link and ends the old one.
+A link works for 24 hours, and only while your computer is on and connected. To copy the same link again, select **Link on** in the thread's header, or above the composer on mobile. Changing what the link allows creates a new link and ends the old one.
 
 ## Turn off the link
 

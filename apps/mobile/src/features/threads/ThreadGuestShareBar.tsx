@@ -8,9 +8,10 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { guestShareAccess, type ScopedThreadRef, type ThreadGuestShare } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
+import { useNavigation } from "@react-navigation/native";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
 import { useEffect, useMemo, useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -19,6 +20,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { cn } from "../../lib/cn";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useCanShareWithGuest } from "./useCanShareWithGuest";
 
 const NO_GUEST_SHARE_ATOM = Atom.make<ThreadGuestShare | null>(null);
 
@@ -49,8 +51,8 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
 }
 
 /**
- * Owner controls for a guest link, above the composer: what it lets people do and a way to stop
- * sharing. Links are created from the thread's menu, see `ThreadGuestShareSheet`.
+ * Owner controls for a guest link, above the composer: what it allows, which opens
+ * `ThreadGuestShareSheet` to get it again, and a way to turn it off.
  */
 export function ThreadGuestShareBar(props: {
   readonly threadRef: ScopedThreadRef | null;
@@ -59,7 +61,9 @@ export function ThreadGuestShareBar(props: {
   const m = useMessages();
   const { threadRef } = props;
   const gt = useGT();
+  const navigation = useNavigation();
   const share = useThreadGuestShare(threadRef);
+  const canGetLink = useCanShareWithGuest(threadRef?.environmentId ?? null);
   const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
   const [busy, setBusy] = useState(false);
   // The server keeps an expired link until the owner clears it; the label flips when it expires.
@@ -77,6 +81,8 @@ export function ThreadGuestShareBar(props: {
   }, [expiresAt]);
   if (threadRef === null || !share) return null;
 
+  const expired = expiredAt === share.expiresAt;
+  const opensSheet = canGetLink && !expired;
   const disabled = busy || !props.canOperateThread;
   const stopSharing = () =>
     Dialog.confirm({
@@ -104,12 +110,27 @@ export function ThreadGuestShareBar(props: {
         Platform.OS === "android" ? "bg-thread-canvas" : "bg-screen",
       )}
     >
-      <SymbolView name="iphone" size={12} tintColorClassName="accent-foreground-muted" />
-      <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        {expiredAt === share.expiresAt
-          ? gt`Link expired`
-          : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
-      </Text>
+      <Pressable
+        accessibilityRole={opensSheet ? "button" : "text"}
+        accessibilityHint={opensSheet ? gt`Opens the link to copy or send` : undefined}
+        disabled={!opensSheet}
+        onPress={() => navigation.navigate("ThreadGuestShare", threadRef)}
+        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70 android:min-h-[48px]"
+      >
+        <SymbolView
+          name={opensSheet ? "link" : "iphone"}
+          size={12}
+          tintColorClassName="accent-foreground-muted"
+        />
+        <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
+          {expired
+            ? gt`Link expired`
+            : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
+        </Text>
+        {opensSheet ? (
+          <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-subtle" />
+        ) : null}
+      </Pressable>
       <Button label={gt`Turn off link`} tone="text" disabled={disabled} onPress={stopSharing} />
     </View>
   );

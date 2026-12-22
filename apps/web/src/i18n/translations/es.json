@@ -22418,6 +22418,8 @@
   "0c92979a2d103ef5": "Obtener enlace",
   "f5597a1137d32a3f": "El enlace caducó",
   "7414b98c3429cc2a": ["Enlace activo: ", ["access"]],
+  "b13fa15f47629404": "No se pudo obtener el enlace.",
+  "c6cb4ec7bac0a95a": [["status"], ". Copiar enlace"],
   "332c06fb4b4e7392": "Abrir en otro dispositivo",
   "c50e37dea7e5738e": "Usa este enlace para abrir el hilo en un navegador en tu teléfono o en otro ordenador. Cualquiera con el enlace ve todo el hilo, incluida la salida de los comandos y el razonamiento del agente.",
   "9c57ae05147697fb": "Qué permite el enlace",
