@@ -65,7 +65,7 @@ const GitHubIcon = sourceControlIcon(sourceControlClients.get("github"));
 
 /** At its narrowest, the macOS top bar has no room for these beside the window controls. */
 const historyButtonsClassName =
-  macosDesktopBridge() === null ? "hidden md:flex" : "hidden @min-[16.875rem]:flex";
+  macosDesktopBridge() === null ? "hidden md:flex" : "hidden @min-[16.125rem]:flex";
 
 export function SidebarChromeHeader({
   isElectron,
