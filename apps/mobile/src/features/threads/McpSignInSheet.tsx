@@ -197,7 +197,7 @@ export function McpSignInSheet(props: {
         <Button
           label={gt`Open sign-in page`}
           icon="globe"
-          tone="secondary"
+          tone={url === null ? "primary" : "secondary"}
           disabled={busy}
           onPress={() => void openSignInPage()}
           fullWidth
@@ -279,7 +279,7 @@ export function McpSignInSheet(props: {
             fullWidth
           />
         ) : null}
-        <Button label={gt`Cancel`} tone="secondary" onPress={close} fullWidth />
+        <Button label={gt`Cancel`} tone="text" onPress={close} fullWidth />
       </ScrollView>
     </Sheet>
   );
