@@ -11,6 +11,7 @@ import {
   readHtmlRenderContentHeight,
   readHtmlRenderLinkRequest,
 } from "@supaterm/shared/htmlRender";
+import { T, Var } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
@@ -36,6 +37,7 @@ export function GuestHtmlRender({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [width, setWidth] = useState(HTML_RENDER_COLUMN_WIDTH);
   const [contentHeight, setContentHeight] = useState<number>();
+  const [failed, setFailed] = useState(false);
   // The theme rides in the fragment for the first paint; later changes are posted. The page sits
   // inline among the shared messages, so its scrollIntoView calls are contained.
   const [src] = useState(
@@ -62,6 +64,9 @@ export function GuestHtmlRender({
       .request(`${GUEST_RENDER_ROUTE}?item=${encodeURIComponent(itemId)}`, { signal: abort.signal })
       .then((response) => (response.ok ? response.text() : null))
       .catch(() => null);
+    void html.then((content) => {
+      if (content === null && !abort.signal.aborted) setFailed(true);
+    });
     const onMessage = async (event: MessageEvent) => {
       const frame = frameRef.current?.contentWindow;
       if (!frame || event.source !== frame || event.data?.supatermGuestRenderReady !== true) return;
@@ -108,13 +113,21 @@ export function GuestHtmlRender({
         height: htmlRenderFrameHeight(reference, width, contentHeight),
       }}
     >
-      <iframe
-        ref={frameRef}
-        src={src}
-        title={reference.title}
-        sandbox="allow-scripts allow-forms allow-popups allow-downloads"
-        className="block size-full rounded-lg border border-border"
-      />
+      {failed ? (
+        <p className="flex size-full items-center justify-center rounded-lg border border-border text-xs text-muted-foreground select-none">
+          <T>
+            Unable to load <Var>{reference.title}</Var>
+          </T>
+        </p>
+      ) : (
+        <iframe
+          ref={frameRef}
+          src={src}
+          title={reference.title}
+          sandbox="allow-scripts allow-forms allow-popups allow-downloads"
+          className="block size-full rounded-lg border border-border"
+        />
+      )}
     </div>
   );
 }

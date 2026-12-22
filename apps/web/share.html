@@ -8,13 +8,107 @@
     />
     <meta name="robots" content="noindex" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1d1e22" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Supaterm</title>
     <script src="/share-home.js"></script>
+    <style>
+      body {
+        margin: 0;
+      }
+
+      /* The shell repeats the body's colour to cover the grain index.css adds before React mounts. */
+      body,
+      #boot-shell {
+        background: oklch(1 0 0);
+        color: oklch(0.273326 0.007496 274.683);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        body,
+        #boot-shell {
+          background: oklch(0.235659 0.007789 274.606);
+          color: oklch(0.919248 0.005502 274.961);
+        }
+      }
+
+      #boot-shell {
+        display: flex;
+        height: 100dvh;
+        overflow-y: auto;
+        align-items: center;
+        justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      }
+
+      /* BootCard draws the same icon in the same place, so B holds still when React takes over. */
+      #boot-card {
+        position: relative;
+        width: 64px;
+        height: 64px;
+      }
+
+      #boot-card img {
+        display: block;
+      }
+
+      #boot-bolt {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      #boot-failed {
+        position: absolute;
+        top: calc(100% + 24px);
+        left: 50%;
+        width: min(360px, 80vw);
+        transform: translateX(-50%);
+        text-align: center;
+        text-wrap: balance;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      #boot-failed p {
+        margin: 0 0 12px;
+      }
+
+      #boot-failed button {
+        min-height: 44px;
+        padding: 0 20px;
+        border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+        border-radius: 10px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      #boot-failed button:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/share.tsx"></script>
+    <div id="root">
+      <div id="boot-shell">
+        <div id="boot-card">
+          <img src="/apple-touch-icon.png" alt="Supaterm" width="64" height="64" />
+          <canvas id="boot-bolt" aria-hidden="true"></canvas>
+          <div id="boot-failed" role="alert" hidden>
+            <p>Supaterm didn't load. Check your connection, then reload.</p>
+            <button id="boot-reload" type="button">Reload</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/shareBootstrap.ts"></script>
   </body>
 </html>
