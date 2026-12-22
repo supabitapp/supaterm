@@ -16,9 +16,8 @@ import {
 } from "@supaterm/shared/databaseMigrationLog";
 
 /**
- * Entries from 137 on carry upstream's id and name, and upstream skips keep an
- * empty entry. Never edit, renumber, or remove a shipped entry. The migrator
- * skips every id up to the highest one a database recorded.
+ * Append only, under the migration rule in AGENTS.md. The migrator skips every
+ * id up to the highest one a database recorded.
  */
 const migrationEntries = [
   [1, "Baseline", () => import("./Migrations/001_Baseline.ts")],
