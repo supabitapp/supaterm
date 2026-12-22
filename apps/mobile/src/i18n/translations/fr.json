@@ -3260,6 +3260,7 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Impossible de lire supaterm.json. Vérifiez la connexion et réessayez.",
   "6a34c0d17c259cc9": "Aucun projet",
   "c4b7304c1507325a": [
     [
@@ -11642,7 +11643,7 @@
   "4e7c2a355bae7758": ["Sous-agent de ", ["title"]],
   "6dc6e15aee107fc5": ["Depuis ", ["origin"]],
   "41205c2f80ac7c09": "Impossible de reprendre le fil",
-  "2817628c222fafc8": "Action introuvable",
+  "c8ad2dc2fd67b944": "Impossible d’exécuter l’action",
   "1a0561e557c5cba6": ["« ", ["name"], " » ne figure plus dans supaterm.json."],
   "d775066d1e25943a": "Impossible de restaurer le brouillon",
   "db2eeccf47a34fa3": "Arrêter l’agent ?",

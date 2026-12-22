@@ -60,17 +60,28 @@ export function nextProjectScriptId(name: string, existingIds: Iterable<string>)
 
 const sameName = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
+/** Whether `id` is the one an action named `name` gets, suffix for a taken id included. */
+const idComesFromName = (id: string, name: string) => {
+  const base = normalizeScriptId(name);
+  return id === base || (id.startsWith(`${base}-`) && /^\d+$/.test(id.slice(base.length + 1)));
+};
+
 /**
- * Whether a saved action stands in for one the file declares. An import kept its id when its name
- * and command were edited later, so the id counts too, unless other names shorten to the same one.
+ * Whether a saved action stands in for one the file declares. An import whose name and command
+ * were both edited later still has the id its first name gave it, which its own name no longer
+ * explains.
  */
 export function replacesFileScript(
   saved: Pick<ProjectScript, "id" | "name" | "command">,
   fileScript: Pick<SupatermProjectFileScript, "name" | "command">,
 ): boolean {
-  if (saved.command === fileScript.command || sameName(saved.name, fileScript.name)) return true;
-  const id = normalizeScriptId(fileScript.name);
-  return id !== UNNAMED_SCRIPT_ID && id.length < MAX_SCRIPT_ID_LENGTH && saved.id === id;
+  return (
+    saved.command === fileScript.command ||
+    sameName(saved.name, fileScript.name) ||
+    (normalizeScriptId(fileScript.name) !== UNNAMED_SCRIPT_ID &&
+      idComesFromName(saved.id, fileScript.name) &&
+      !idComesFromName(saved.id, saved.name))
+  );
 }
 
 const fromFile = (id: string, script: SupatermProjectFileScript): ProjectScript => ({
@@ -94,7 +105,7 @@ export type ProjectFileAction = { readonly script: ProjectScript } & (
 
 export interface ProjectActions {
   readonly saved: readonly ProjectScript[];
-  /** Every action `supaterm.json` declares, in file order. */
+  /** The actions `supaterm.json` declares, one per name, in file order. */
   readonly file: readonly ProjectFileAction[];
   /** The actions in effect: the saved ones, then the file's that are on. */
   readonly scripts: readonly ProjectScript[];
@@ -113,9 +124,13 @@ export function resolveProjectActions(input: {
   readonly policy: Pick<ManagedPolicySummary, "lockedSettings"> | undefined;
 }): ProjectActions {
   const saved = savedProjectScripts(input.settings, input.project);
-  const declared = isManagedSettingPath(input.policy, "defaultProjectScripts")
+  const scripts = isManagedSettingPath(input.policy, "defaultProjectScripts")
     ? []
     : (input.projectFile?.scripts ?? []);
+  // Its name identifies a declared action, so a repeated one is dropped.
+  const declared = scripts.filter(
+    (script, index) => !scripts.slice(0, index).some((other) => sameName(other.name, script.name)),
+  );
   if (declared.length === 0) return { saved, file: [], scripts: saved };
 
   const disabled =

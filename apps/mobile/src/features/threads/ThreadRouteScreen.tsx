@@ -1364,14 +1364,12 @@ function ThreadRouteContent(
     ) {
       return;
     }
-    const script = await projectActions.readLatest(chosen);
-    if (script === null) {
-      Dialog.alert(
-        gt`Action not found`,
-        gt`“${{ name: chosen.name }}” is no longer in supaterm.json.`,
-      );
+    const action = await projectActions.readToRun(chosen);
+    if ("problem" in action) {
+      Dialog.alert(gt`Could not run the action`, m(action.problem));
       return;
     }
+    const { script } = action;
 
     const targetTerminalId = resolveProjectScriptTerminalId({
       existingTerminalIds: terminalMenuSessions.map((session) => session.terminalId),

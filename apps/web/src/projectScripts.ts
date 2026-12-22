@@ -150,16 +150,21 @@ export function withoutAction(
   };
 }
 
-/** Turns the file's version of an action on, dropping saved copies that stand in for it. */
+/** Turns the file's version of an action on, dropping the saved copy that stands in for it. */
 export function withFileAction(
   stored: StoredProjectActions,
-  action: ProjectFileAction,
+  file: readonly ProjectFileAction[],
+  name: string,
 ): StoredProjectActions {
-  const name = action.script.name.toLowerCase();
-  const scripts = stored.scripts.filter((entry) => !replacesFileScript(entry, action.script));
+  const action = file.find((entry) => entry.script.name === name);
   return {
-    scripts: scripts.length === stored.scripts.length ? stored.scripts : scripts,
-    disabledFileScripts: stored.disabledFileScripts.filter((entry) => entry.toLowerCase() !== name),
+    scripts:
+      action?.status === "replaced"
+        ? stored.scripts.filter((entry) => entry.id !== action.savedId)
+        : stored.scripts,
+    disabledFileScripts: stored.disabledFileScripts.filter(
+      (entry) => entry.toLowerCase() !== name.toLowerCase(),
+    ),
   };
 }
 

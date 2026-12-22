@@ -3122,6 +3122,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "supaterm.json konnte nicht gelesen werden. Prüfe die Verbindung und versuche es erneut.",
+  "1a0561e557c5cba6": ["„", ["name"], "“ steht nicht mehr in supaterm.json."],
   "6a34c0d17c259cc9": "Kein Projekt",
   "c4b7304c1507325a": [
     [
@@ -6485,7 +6487,6 @@
   "5a396eeba2174be7": "Kann nicht zum Chat hinzugefügt werden",
   "730483f0d07d3c11": "Das Eingabefeld ist beschäftigt; versuche es erneut, sobald es bereit ist.",
   "271a3606de81e9f3": "Nachrichten von Apps brauchen einen gestarteten Thread.",
-  "eb7f3865d8114af5": ["„", ["name"], "“ steht nicht mehr in supaterm.json"],
   "4cf9f622f256004d": "Arbeitsordner fehlt",
   "2b0c600a89b5727a": "Wähle vor dem Komprimieren ein Projekt",
   "238d3300cf35c7ab": "Komprimierung ist für diesen Anbieter nicht verfügbar",

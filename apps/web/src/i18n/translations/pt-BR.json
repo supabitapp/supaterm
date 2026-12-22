@@ -3081,6 +3081,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Não foi possível ler o supaterm.json. Verifique a conexão e tente de novo.",
+  "1a0561e557c5cba6": ["“", ["name"], "” não está mais no supaterm.json."],
   "6a34c0d17c259cc9": "Nenhum projeto",
   "c4b7304c1507325a": [
     [
@@ -6434,7 +6436,6 @@
   "5a396eeba2174be7": "Não foi possível adicionar ao chat",
   "730483f0d07d3c11": "O editor de mensagens está ocupado; tente novamente quando estiver pronto.",
   "271a3606de81e9f3": "Mensagens de apps precisam de uma thread iniciada.",
-  "eb7f3865d8114af5": ["“", ["name"], "” não está mais no supaterm.json"],
   "4cf9f622f256004d": "Pasta de trabalho ausente",
   "2b0c600a89b5727a": "Escolha um projeto antes de compactar",
   "238d3300cf35c7ab": "A compactação não está disponível para este provedor",

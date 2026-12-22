@@ -3116,6 +3116,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Impossible de lire supaterm.json. Vérifiez la connexion et réessayez.",
+  "1a0561e557c5cba6": ["« ", ["name"], " » ne figure plus dans supaterm.json."],
   "6a34c0d17c259cc9": "Aucun projet",
   "c4b7304c1507325a": [
     [
@@ -6461,7 +6463,6 @@
   "5a396eeba2174be7": "Impossible d’ajouter à la discussion",
   "730483f0d07d3c11": "La zone de saisie est occupée ; réessayez quand elle sera prête.",
   "271a3606de81e9f3": "Les messages des apps nécessitent un fil démarré.",
-  "eb7f3865d8114af5": ["« ", ["name"], " » ne figure plus dans supaterm.json"],
   "4cf9f622f256004d": "Dossier de travail introuvable",
   "2b0c600a89b5727a": "Choisissez un projet avant de compacter",
   "238d3300cf35c7ab": "Le compactage n’est pas disponible pour ce fournisseur",

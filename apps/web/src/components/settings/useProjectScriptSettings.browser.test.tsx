@@ -89,10 +89,12 @@ const input: NewProjectScriptInput = {
 type ProjectScriptSettings = ReturnType<typeof useProjectScriptSettings>;
 
 function Probe(props: {
-  targets: Parameters<typeof useProjectScriptSettings>[0];
+  targets: readonly Omit<Parameters<typeof useProjectScriptSettings>[0][number], "fileActions">[];
   onResult: (settings: ProjectScriptSettings) => void;
 }) {
-  props.onResult(useProjectScriptSettings(props.targets, []));
+  props.onResult(
+    useProjectScriptSettings(props.targets.map((target) => ({ ...target, fileActions: [] }))),
+  );
   return null;
 }
 

@@ -1531,7 +1531,7 @@ export default function ChatView(props: ChatViewProps) {
   const {
     actions: activeProjectActions,
     refresh: refreshProjectActions,
-    readLatest: readLatestProjectAction,
+    readToRun: readProjectActionToRun,
   } = useProjectActions(environmentId, activeProject, settings);
   const activeProjectScripts = activeProjectActions.scripts;
   const { projectCloneBannerItem, projectCloneSendBlockReason } =
@@ -2395,7 +2395,7 @@ export default function ChatView(props: ChatViewProps) {
     addTerminalSurfaceStable,
     closePanelTerminalStable,
     lastInvokedScriptByProjectId,
-    runProjectScriptStable,
+    runProjectScript,
     runShellCommandStable,
     setTerminalOpenStable,
     splitPanelTerminalStable,
@@ -2432,11 +2432,13 @@ export default function ChatView(props: ChatViewProps) {
     fileActions: activeProjectActions.file,
   });
   const runProjectAction = async (script: ProjectScript) => {
-    const latest = await readLatestProjectAction(script);
-    if (latest !== null) return runProjectScriptStable(latest);
+    // This render's launcher, so switching threads during the read cannot redirect the command.
+    const action = await readProjectActionToRun(script);
+    if ("script" in action) return runProjectScript(action.script);
     toastManager.add({
       type: "error",
-      title: gt`“${{ name: script.name }}” is no longer in supaterm.json`,
+      title: gt`Failed to run script "${{ name: script.name }}".`,
+      description: messages(action.problem),
     });
   };
   const runProjectActionStable = useStableCallback(runProjectAction);

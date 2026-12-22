@@ -57,14 +57,26 @@ function reportScriptFailure(result: AtomCommandResult<unknown, unknown>, m: M) 
   return mapAtomCommandResult(result, () => undefined);
 }
 
+type ActionsTransform = (
+  stored: StoredProjectActions,
+  file: ProjectActions["file"],
+) => StoredProjectActions | null;
+
+/** `prune` drops the shortcuts of actions that are gone; an undefined `keybinding` was not edited. */
+type ShortcutChange =
+  | "keep"
+  | "prune"
+  | { readonly scriptId: string; readonly keybinding: string | null | undefined };
+
 export function useProjectScriptSettings(
   targets: readonly {
     environmentId: EnvironmentId;
     settings: ServerSettings;
     keybindings: ResolvedKeybindingsConfig;
     project?: { id: ProjectId; scripts: readonly ProjectScript[] };
+    /** What this target's own checkout declares. */
+    fileActions: ProjectActions["file"];
   }[],
-  fileActions: ProjectActions["file"],
 ) {
   const m = useMessages();
   const projects = useProjects();
@@ -81,9 +93,8 @@ export function useProjectScriptSettings(
   );
 
   async function persist(
-    transform: (current: StoredProjectActions) => StoredProjectActions | null,
-    scriptId?: string,
-    keybinding?: string | null,
+    transform: ActionsTransform,
+    shortcuts: ShortcutChange,
     onSettingsSaved?: () => void,
   ): Promise<AtomCommandResult<void, unknown>> {
     if (savingRef.current || targets.length === 0) {
@@ -114,33 +125,33 @@ export function useProjectScriptSettings(
     }
     savingRef.current = true;
     setSaving(true);
-    return writeTargets(transform, scriptId, keybinding, onSettingsSaved).finally(() => {
+    return writeTargets(transform, shortcuts, onSettingsSaved).finally(() => {
       savingRef.current = false;
       setSaving(false);
     });
   }
 
   async function writeTargets(
-    transform: (current: StoredProjectActions) => StoredProjectActions | null,
-    scriptId: string | undefined,
-    keybinding: string | null | undefined,
+    transform: ActionsTransform,
+    shortcuts: ShortcutChange,
     onSettingsSaved: (() => void) | undefined,
   ): Promise<AtomCommandResult<void, unknown>> {
     const savedSettings = new Map<EnvironmentId, ServerSettings>();
-    for (const { environmentId, keybindings, project, settings: snapshot } of targets) {
+    for (const {
+      environmentId,
+      fileActions,
+      keybindings,
+      project,
+      settings: snapshot,
+    } of targets) {
       let settings = savedSettings.get(environmentId) ?? snapshot;
       const stored = project
         ? storedProjectActions(settings, project)
         : { scripts: settings.defaultProjectScripts, disabledFileScripts: [] };
       const current = stored.scripts;
-      const next = transform(stored);
+      const next = transform(stored, fileActions);
       const nextScripts = next?.scripts;
       const effectiveScripts = nextScripts ?? settings.defaultProjectScripts;
-      // The file's actions keep the ids their saved copies had, so shortcuts carry over.
-      const remainingIds = new Set([
-        ...effectiveScripts.map((script) => script.id),
-        ...fileActions.map((action) => nextProjectScriptId(action.script.name, [])),
-      ]);
       const result = await updateSettings({
         environmentId,
         input: {
@@ -162,11 +173,23 @@ export function useProjectScriptSettings(
       settings = result.value;
       savedSettings.set(environmentId, settings);
       onSettingsSaved?.();
-      const changedIds = scriptId
-        ? [scriptId]
-        : current.filter((script) => !remainingIds.has(script.id)).map((script) => script.id);
+      // An action the file declares keeps its shortcut when it takes over from its saved copy.
+      const changedIds =
+        shortcuts === "prune"
+          ? current
+              .filter(
+                (script) =>
+                  !effectiveScripts.some((next) => next.id === script.id) &&
+                  !fileActions.some(
+                    (action) => action.status === "replaced" && action.savedId === script.id,
+                  ),
+              )
+              .map((script) => script.id)
+          : shortcuts === "keep" || shortcuts.keybinding === undefined
+            ? []
+            : [shortcuts.scriptId];
+      const keybinding = typeof shortcuts === "string" ? null : shortcuts.keybinding;
       for (const id of changedIds) {
-        if (keybinding === undefined && remainingIds.has(id)) continue;
         const command = commandForProjectScript(id);
         const previousValue = keybindingValueForCommand(keybindings, command);
         const previous = previousValue
@@ -215,7 +238,7 @@ export function useProjectScriptSettings(
     retryingCreation = false,
   ) {
     const existingIds = [
-      ...fileActions.map((action) => action.script.id),
+      ...targets.flatMap(({ fileActions }) => fileActions.map((action) => action.script.id)),
       ...projects.flatMap((project) => project.scripts.map((script) => script.id)),
       ...targets.flatMap(({ settings, project }) =>
         [
@@ -233,8 +256,11 @@ export function useProjectScriptSettings(
     // Another window may have deleted the action since the editor opened.
     const missing =
       !creating &&
-      !fileActions.some((action) => action.status === "on" && action.script.id === id) &&
-      !targets.every(saves(id));
+      !targets.every(
+        (target) =>
+          saves(id)(target) ||
+          target.fileActions.some((action) => action.status === "on" && action.script.id === id),
+      );
     if (missing) {
       return Promise.resolve(
         reportScriptFailure(
@@ -244,19 +270,17 @@ export function useProjectScriptSettings(
       );
     }
     return persist(
-      (stored) => withSavedAction(stored, fileActions, next, input),
-      id,
-      input.keybinding,
+      (stored, file) => withSavedAction(stored, file, next, input),
+      { scriptId: id, keybinding: input.keybinding },
       creating ? () => onActionCreated?.(id) : undefined,
     );
   }
 
   function remove(scriptId: string) {
     return persist(
-      (stored) => withoutAction(stored, fileActions, scriptId),
-      scriptId,
+      (stored, file) => withoutAction(stored, file, scriptId),
       // Turning one of the file's actions back on brings its shortcut with it.
-      targets.some(saves(scriptId)) ? null : undefined,
+      targets.some(saves(scriptId)) ? { scriptId, keybinding: null } : "keep",
     );
   }
 
@@ -264,7 +288,8 @@ export function useProjectScriptSettings(
     saving,
     submit,
     remove,
-    reset: () => persist(() => null),
-    turnOn: (action: ProjectFileAction) => persist((stored) => withFileAction(stored, action)),
+    reset: () => persist(() => null, "prune"),
+    turnOn: (action: ProjectFileAction) =>
+      persist((stored, file) => withFileAction(stored, file, action.script.name), "keep"),
   };
 }

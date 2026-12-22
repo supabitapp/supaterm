@@ -6,6 +6,7 @@ import { nextProjectScriptId, type ProjectFileAction } from "@supaterm/shared/pr
 
 import {
   commandForProjectScript,
+  type ProjectScriptInput,
   releaseClaimedRoles,
   withFileAction,
   withoutAction,
@@ -73,8 +74,11 @@ describe("projectScripts helpers", () => {
     const declared: ProjectFileAction = { script: clean, status: "on" };
     const replaced: ProjectFileAction = { script: clean, status: "replaced", savedId: "clean" };
     const nothing = { scripts: [], disabledFileScripts: [] };
-    const input = {
-      ...clean,
+    const input: ProjectScriptInput = {
+      name: clean.name,
+      command: clean.command,
+      icon: clean.icon,
+      runOnWorktreeCreate: false,
       waitForSetup: false,
       runOnDone: true,
       previewUrl: null,
@@ -90,7 +94,14 @@ describe("projectScripts helpers", () => {
     it("turning an action off and on again leaves nothing saved", () => {
       const off = withoutAction(nothing, [declared], clean.id);
       expect(off).toEqual({ scripts: [], disabledFileScripts: ["Clean"] });
-      expect(withFileAction(off, { script: clean, status: "off" })).toEqual(nothing);
+      expect(withFileAction(off, [{ script: clean, status: "off" }], "Clean")).toEqual(nothing);
+    });
+
+    it("going back to the file's action keeps a saved one that only shares its command", () => {
+      const purge = { ...clean, id: "purge", name: "Purge build files" };
+      expect(
+        withFileAction({ scripts: [clean, purge], disabledFileScripts: [] }, [replaced], "Clean"),
+      ).toEqual({ scripts: [purge], disabledFileScripts: [] });
     });
 
     it("a copy edited beyond recognition turns its original off", () => {

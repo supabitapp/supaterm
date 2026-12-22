@@ -153,6 +153,8 @@ export interface ScopedSettingsTarget {
   readonly projectId: ProjectId | null;
   readonly settings: ServerSettings;
   readonly sources: Readonly<Record<ProjectScopedServerSettingKey, ProjectSettingSource>>;
+  /** The checkout's own `supaterm.json`; null for an environment and for a missing or invalid file. */
+  readonly projectFile: SupatermProjectFile | null;
 }
 
 export function resolveScopedSettingsTargets(
@@ -180,6 +182,7 @@ export function resolveScopedSettingsTargets(
           projectId: member.id,
           settings: resolved.settings,
           sources: resolved.sources,
+          projectFile: projectFile ?? null,
         },
       ];
     });
@@ -193,6 +196,7 @@ export function resolveScopedSettingsTargets(
             projectId: null,
             settings: environment.serverConfig.settings,
             sources: resolveProjectSettings(environment.serverConfig.settings, null).sources,
+            projectFile: null,
           },
         ]
       : [],

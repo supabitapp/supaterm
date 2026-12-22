@@ -3095,6 +3095,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "No se pudo leer supaterm.json. Comprueba la conexión e inténtalo de nuevo.",
+  "1a0561e557c5cba6": ["«", ["name"], "» ya no está en supaterm.json."],
   "6a34c0d17c259cc9": "Sin proyecto",
   "c4b7304c1507325a": [
     [
@@ -6435,7 +6437,6 @@
   "5a396eeba2174be7": "No se puede añadir al chat",
   "730483f0d07d3c11": "El cuadro de mensaje está ocupado; vuelve a intentarlo cuando esté listo.",
   "271a3606de81e9f3": "Los mensajes de apps necesitan un hilo iniciado.",
-  "eb7f3865d8114af5": ["«", ["name"], "» ya no está en supaterm.json"],
   "4cf9f622f256004d": "Falta la carpeta de trabajo",
   "2b0c600a89b5727a": "Elige un proyecto antes de compactar",
   "238d3300cf35c7ab": "La compactación no está disponible para este proveedor",

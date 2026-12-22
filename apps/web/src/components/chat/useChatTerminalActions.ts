@@ -344,7 +344,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       }
     }
   };
-  const runProjectScriptStable = useStableCallback(runProjectScript);
 
   const runShellCommand = (command: string) => {
     void runProjectScript(
@@ -492,7 +491,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     addTerminalSurfaceStable,
     closePanelTerminalStable,
     lastInvokedScriptByProjectId,
-    runProjectScriptStable,
+    runProjectScript,
     runShellCommandStable,
     setTerminalOpenStable,
     splitPanelTerminalStable,

@@ -11,6 +11,7 @@ import type {
   ProjectWriteFileInput,
   ProjectWriteFileResult,
 } from "@supaterm/contracts";
+import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@supaterm/shared/fileContentRevision";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -165,10 +166,16 @@ export class WorkspaceFileSystem extends Context.Service<
       WorkspaceFileSystemError | WorkspacePaths.WorkspacePathOutsideRootError
     >;
     /** Writes inside a known workspace only. */
-    readonly writeFile: (
+    /**
+     * `authorizeProjectFile` runs before a write that lands in a `supaterm.json`: the host runs
+     * what one declares, so writing it takes more than the grant to write files.
+     */
+    readonly writeFile: <E = never>(
       input: ProjectWriteFileInput,
+      authorizeProjectFile?: Effect.Effect<void, E>,
     ) => Effect.Effect<
       ProjectWriteFileResult,
+      | E
       | WorkspaceFileSystemError
       | WorkspaceFileChangedError
       | WorkspacePaths.WorkspacePathOutsideRootError
@@ -284,6 +291,19 @@ export const make = Effect.gen(function* () {
       path.isAbsolute(relative)
     );
   };
+
+  // Folding is the file system's to decide, so any name that could be the file's counts. The
+  // checkout's own file can also be a link to one with another name.
+  const isProjectFile = async (workspaceRoot: string, realTargetPath: string) =>
+    path
+      .basename(realTargetPath)
+      .normalize("NFKC")
+      .toLowerCase()
+      .startsWith(SUPATERM_PROJECT_FILE_NAME) ||
+    realTargetPath ===
+      (await realpathWithFallback(path.join(workspaceRoot, SUPATERM_PROJECT_FILE_NAME)).catch(
+        () => null,
+      ));
 
   // Reject Git folders, including renamed bare repos whose config/hooks can execute; paths must be normalized.
   // Stop at linked worktrees' .git files since worktrees can sit inside bare repos.
@@ -759,9 +779,15 @@ export const make = Effect.gen(function* () {
   const writeLocks = yield* KeyedLock.make<string>();
   const writeFile: WorkspaceFileSystem["Service"]["writeFile"] = Effect.fn(
     "WorkspaceFileSystem.writeFile",
-  )(function* (input) {
+  )(function* (input, authorizeProjectFile) {
     yield* knownWorkspaces.assertContains(input.cwd);
     const target = yield* resolveWriteTarget(input);
+    if (
+      authorizeProjectFile !== undefined &&
+      (yield* Effect.promise(() => isProjectFile(input.cwd, target.realTargetPath)))
+    ) {
+      yield* authorizeProjectFile;
+    }
     const save = writeLocks.withLock(target.realTargetPath, writeTarget(input, target));
     // Runs detached, so a client that disconnects does not wait for a disk that hangs. Until the
     // write starts, its interrupt still stops the save.

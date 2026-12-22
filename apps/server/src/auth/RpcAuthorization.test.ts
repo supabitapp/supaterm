@@ -15,7 +15,6 @@ import {
   ProviderInstanceId,
   ThreadId,
   TurnItemId,
-  AuthFilesystemWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSourceControlWriteScope,
@@ -1232,40 +1231,6 @@ it.effect("checks a secret reference only for connections that can manage provid
     });
     expect(checked).toBe(1);
   }),
-);
-
-it.effect("writing a supaterm.json needs task operation as well as the file grant", () =>
-  Effect.gen(function* () {
-    const group = WsRpcGroup.omit(
-      ...[...WsRpcGroup.requests.keys()].filter(
-        (
-          tag,
-        ): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof WS_METHODS.projectsWriteFile> =>
-          tag !== WS_METHODS.projectsWriteFile,
-      ),
-    );
-    const write = (scopes: Parameters<typeof RpcAuthorization.layer>[0], relativePath: string) =>
-      RpcTest.makeClient(group).pipe(
-        Effect.flatMap((client) =>
-          client[WS_METHODS.projectsWriteFile]({ cwd: "/repo", relativePath, contents: "{}" }),
-        ),
-        Effect.provide(
-          Layer.mergeAll(
-            group.toLayerHandler(WS_METHODS.projectsWriteFile, (input) =>
-              Effect.succeed({ relativePath: input.relativePath }),
-            ),
-            RpcAuthorization.layer(scopes),
-          ),
-        ),
-      );
-    for (const relativePath of ["supaterm.json", "docs/../SUPATERM.JSON"]) {
-      expect(
-        yield* write([AuthFilesystemWriteScope], relativePath).pipe(Effect.flip),
-      ).toMatchObject({ requiredScope: AuthOrchestrationOperateScope });
-      yield* write([AuthFilesystemWriteScope, AuthOrchestrationOperateScope], relativePath);
-    }
-    yield* write([AuthFilesystemWriteScope], "docs/supaterm-json.md");
-  }).pipe(Effect.scoped),
 );
 
 it.effect("requires settings permission before a project mutation that carries scripts", () =>

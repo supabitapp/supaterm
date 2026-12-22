@@ -85,12 +85,12 @@ export function ProjectActionsList({
     const label = shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
     return label ? <Kbd>{label}</Kbd> : null;
   };
-  const edit = (script: ProjectScript) => (
+  const edit = (script: ProjectScript, off = false) => (
     <Button
       size="icon-sm"
       variant="ghost-muted"
       aria-label={gt`Edit ${{ name: script.name }}`}
-      disabled={disabled}
+      disabled={disabled || off}
       onClick={() => onEdit(script)}
     >
       <SettingsIcon className="size-3.5" />
@@ -142,7 +142,7 @@ export function ProjectActionsList({
                   aria-label={gt`Use ${{ name: action.script.name }} in this project`}
                   onCheckedChange={(on) => (on ? onTurnOn(action) : onTurnOff(action.script))}
                 />
-                {action.status === "on" ? edit(action.script) : null}
+                {edit(action.script, action.status === "off")}
               </>
             }
           />

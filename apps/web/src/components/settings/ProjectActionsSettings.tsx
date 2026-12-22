@@ -3,8 +3,8 @@ import { AuthSettingsWriteScope, EnvironmentId } from "@supaterm/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { PlusIcon } from "@supaterm/icons";
 import { useState } from "react";
-import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
-import { useProjectActions } from "../../hooks/useProjectActions";
+import { resolveProjectActions } from "@supaterm/shared/projectScripts";
+import { useSupatermProjectFileState } from "../../hooks/useSupatermProjectFileScripts";
 import { useEnvironments } from "../../state/environments";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
@@ -25,52 +25,49 @@ export function ProjectActionsSettings() {
   const gt = useGT();
   const { scope, targets, target } = useSettingsScope();
   const { environments } = useEnvironments();
-  const representativeConfig = target
-    ? environments.find((environment) => environment.environmentId === target.environmentId)
-        ?.serverConfig
-    : undefined;
-  const settings = target?.settings ?? DEFAULT_SERVER_SETTINGS;
-  const representativeMember = target ? scopedSettingsTargetMember(scope, target) : undefined;
-  const project = useProjectActions(
-    representativeMember?.environmentId ?? EnvironmentId.make("none"),
-    representativeMember ?? null,
-    settings,
-  );
-  const actions = representativeMember
-    ? project.actions
-    : { saved: settings.defaultProjectScripts, file: [], scripts: settings.defaultProjectScripts };
-  const keybindings = representativeConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  const stored = targets.map((candidate) =>
-    JSON.stringify([
-      candidate.settings.defaultProjectScripts,
-      candidate.projectId === null
-        ? []
-        : (candidate.settings.projectSettingsOverrides[candidate.projectId]?.disabledFileScripts ??
-          []),
-    ]),
-  );
-  const mixed = new Set(stored).size > 1;
+  const actionTargets = targets.flatMap((candidate) => {
+    const config = environments.find(
+      (entry) => entry.environmentId === candidate.environmentId,
+    )?.serverConfig;
+    if (!config) return [];
+    const member = scopedSettingsTargetMember(scope, candidate);
+    const saved = candidate.settings.defaultProjectScripts;
+    return [
+      {
+        candidate,
+        config,
+        member,
+        actions: member
+          ? resolveProjectActions({
+              settings: candidate.settings,
+              project: member,
+              projectFile: candidate.projectFile,
+              policy: config.managedPolicy,
+            })
+          : { saved, file: [], scripts: saved },
+      },
+    ];
+  });
+  const shown = actionTargets.find(({ candidate }) => candidate === target) ?? actionTargets[0];
+  const actions = shown?.actions ?? { saved: [], file: [], scripts: [] };
+  const keybindings = shown?.config.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
+  const mixed = new Set(actionTargets.map((entry) => JSON.stringify(entry.actions))).size > 1;
   const empty = !mixed && actions.scripts.length === 0 && actions.file.length === 0;
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const { saving, reset, remove, submit, turnOn } = useProjectScriptSettings(
-    targets.flatMap((candidate) => {
-      const environment = environments.find(
-        (entry) => entry.environmentId === candidate.environmentId,
-      );
-      if (!environment?.serverConfig) return [];
-      const member = scopedSettingsTargetMember(scope, candidate);
-      return [
-        {
-          environmentId: candidate.environmentId,
-          settings: environment.serverConfig.settings,
-          keybindings: environment.serverConfig.keybindings,
-          ...(member ? { project: member } : {}),
-        },
-      ];
-    }),
-    actions.file,
+    actionTargets.map(({ candidate, config, member, actions: { file } }) => ({
+      environmentId: candidate.environmentId,
+      settings: config.settings,
+      keybindings: config.keybindings,
+      ...(member ? { project: member } : {}),
+      fileActions: file,
+    })),
   );
 
+  const { status: fileStatus } = useSupatermProjectFileState(
+    shown?.member?.environmentId ?? EnvironmentId.make("none"),
+    shown?.member?.workspaceRoot ?? null,
+  );
   const isEnvironmentScope = scope.kind !== "project" && scope.kind !== "checkout";
   const actionsLock = useSettingsControlLock({
     serverScoped: true,
@@ -124,7 +121,7 @@ export function ProjectActionsSettings() {
           </Button>
         }
       />
-      {project.fileStatus === "invalid" ? (
+      {fileStatus === "invalid" ? (
         <SettingsRow
           title={gt`supaterm.json is invalid`}
           description={gt`A supaterm.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}

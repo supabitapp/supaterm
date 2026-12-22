@@ -3076,6 +3076,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Det gick inte att läsa supaterm.json. Kontrollera anslutningen och försök igen.",
+  "1a0561e557c5cba6": ["”", ["name"], "” finns inte längre i supaterm.json."],
   "6a34c0d17c259cc9": "Inget projekt",
   "c4b7304c1507325a": [
     [
@@ -6395,7 +6397,6 @@
   "5a396eeba2174be7": "Det gick inte att lägga till i chatten",
   "730483f0d07d3c11": "Inmatningsfältet är upptaget; försök igen när det är redo.",
   "271a3606de81e9f3": "Meddelanden från appar kräver en startad tråd.",
-  "eb7f3865d8114af5": ["”", ["name"], "” finns inte längre i supaterm.json"],
   "4cf9f622f256004d": "Arbetsmappen saknas",
   "2b0c600a89b5727a": "Välj ett projekt innan du komprimerar",
   "238d3300cf35c7ab": "Komprimering är inte tillgänglig för den här leverantören",

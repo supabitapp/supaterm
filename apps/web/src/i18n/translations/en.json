@@ -3022,6 +3022,8 @@
       }
     ]
   ],
+  "fa94cf26219f7719": "Could not read supaterm.json. Check the connection and try again.",
+  "1a0561e557c5cba6": ["“", ["name"], "” is no longer in supaterm.json."],
   "6a34c0d17c259cc9": "No project",
   "c4b7304c1507325a": [
     [
@@ -6338,7 +6340,6 @@
   "5a396eeba2174be7": "Unable to add to chat",
   "730483f0d07d3c11": "The composer is busy; try again once it is ready.",
   "271a3606de81e9f3": "Messages from apps need a started thread.",
-  "eb7f3865d8114af5": ["“", ["name"], "” is no longer in supaterm.json"],
   "4cf9f622f256004d": "Workspace folder missing",
   "2b0c600a89b5727a": "Choose a project before compacting",
   "238d3300cf35c7ab": "Compaction is unavailable for this provider",

@@ -64,6 +64,10 @@ describe("resolveProjectActions", () => {
     { edited: "its command", copy: { name: "Clean", command: "rm -rf target" } },
     { edited: "its name", copy: { name: "Tidy", command: "cargo clean" } },
     { edited: "both", copy: { name: "Tidy", command: "rm -rf target" } },
+    {
+      edited: "both, with an id another project's action pushed on",
+      copy: { id: "clean-2", name: "Tidy", command: "rm -rf target" },
+    },
   ])("an imported copy replaces the file's action after a change to $edited", ({ copy }) => {
     const mine = saved({ id: "clean", ...copy });
     const { scripts } = resolve({ saved: [mine], file: [cleanScript] });
@@ -89,12 +93,17 @@ describe("resolveProjectActions", () => {
     expect(resolve({ locked: ["defaultProjectScripts"] }).scripts).toEqual([]);
   });
 
-  it("gives actions whose names share a slug their own ids", () => {
+  it("keeps a saved action apart from a different one whose name shortens to the same id", () => {
+    const mine = [
+      saved({ id: "script", name: "测试" }),
+      saved({ id: "build-2", name: "Build 2", command: "b2" }),
+    ];
     const file = [
       { name: "清理", command: "a" },
-      { name: "测试", command: "b" },
+      { name: "Build", command: "b" },
     ];
-    const { scripts } = resolve({ saved: [saved({ id: "script" })], file });
-    expect(scripts.map((script) => script.id)).toEqual(["script", "script-2", "script-3"]);
+    const { scripts } = resolve({ saved: mine, file });
+    expect(scripts.map((script) => script.name)).toEqual(["测试", "Build 2", "清理", "Build"]);
+    expect(new Set(scripts.map((script) => script.id)).size).toBe(4);
   });
 });
