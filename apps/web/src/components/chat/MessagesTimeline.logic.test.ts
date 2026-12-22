@@ -4402,6 +4402,7 @@ describe("linked timeline resources", () => {
         },
       },
       event("created", "thread_created"),
+      event("created-2", "thread_created"),
       {
         kind: "message" as const,
         id: "final",
@@ -4421,12 +4422,12 @@ describe("linked timeline resources", () => {
     expect(collapsed.map((row) => row.id)).toEqual([
       "turn-fold:resource-run",
       "final",
-      "summary:created",
+      "created-threads:final",
       "assistant-meta:final",
     ]);
-    expect(collapsed.find((row) => row.id === "summary:created")).toMatchObject({
-      resourceSummary: true,
-    });
+    expect(
+      collapsed.flatMap((row) => (row.kind === "created-threads" ? row.items : [])),
+    ).toMatchObject([{ id: "created" }, { id: "created-2" }]);
     const expanded = deriveMessagesTimelineRows({
       ...common,
       timelineEntries,
@@ -4436,8 +4437,9 @@ describe("linked timeline resources", () => {
       "turn-fold:resource-run",
       "intro",
       "created",
+      "created-2",
       "final",
-      "summary:created",
+      "created-threads:final",
       "assistant-meta:final",
     ]);
   });

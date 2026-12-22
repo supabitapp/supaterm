@@ -115,6 +115,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Keep the approval and code starters, the first-run command, the inbox view switch and the shared answer fields. The run timeline replaces the separate progress track. Port upstream behavior into these controls.
 - revisit: Upstream offers the same creation and review flow.
 
+### created-threads-list
+
+- location: `apps/web/src/components/chat/CreatedThreadsRow.tsx`
+- reason: Threads an agent created share one list with live status after the reply, as a `created-threads` timeline row. Upstream draws a card per thread from `resourceSummary` in `V2LifecycleRow.tsx`. Port changes to those cards into the list.
+- revisit: Upstream's cards show each thread's status.
+
 ### workflow-hosts
 
 - paths: `apps/server/src/scheduledTasks/webhookRoute.ts`, `apps/server/src/workflows/WorkflowAgent*.ts`
