@@ -479,6 +479,9 @@ export default defineConfig(({ command, mode }) => {
       outDir: "dist",
       emptyOutDir: true,
       manifest: true,
+      // Chunks import each other through an import map, so a changed chunk no longer renames every
+      // chunk that imports it. Browsers and desktop updates then fetch only what changed.
+      chunkImportMap: true,
       sourcemap: buildSourcemap,
       ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
       rolldownOptions: {

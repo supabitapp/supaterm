@@ -3475,10 +3475,15 @@ const prepareMacUpdateArchives = Effect.fn("desktopArtifact.prepareMacUpdateArch
     const archivePath = path.join(stageDistDir, name);
     const updated = yield* Effect.tryPromise({
       try: async () => {
-        const archive = compressZipEntryInBlocks(
+        // actool stamps the compile time into Assets.car even when the icons are unchanged.
+        const archive = ["app.asar", "Assets.car"].reduce<Buffer>(
+          (zip, resource) =>
+            compressZipEntryInBlocks(
+              zip,
+              (entry) => entry.endsWith(`.app/Contents/Resources/${resource}`),
+              ASAR_BLOCK_BYTES,
+            ),
           await NodeFSP.readFile(archivePath),
-          (entry) => entry.endsWith(".app/Contents/Resources/app.asar"),
-          ASAR_BLOCK_BYTES,
         );
         await NodeFSP.writeFile(archivePath, archive);
         const fromDesktop = NodeModule.createRequire(

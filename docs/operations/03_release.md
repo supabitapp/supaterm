@@ -53,7 +53,17 @@ Official desktop builds check `https://cdn.supaterm.com/updates/` for a platform
 
 ## Windows payload topology and update validation
 
-Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + `wsl-runtime.json` manifest (passed via `--wsl-runtime`). The WSL archive omits client files whose paths and SHA-256 digests match `server.asar`; the desktop app verifies both inside WSL against the manifest before installing them under `~/.supaterm/wsl-runtime`. Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time. Windows targets package on Linux, so each also runs its native checks on a Windows runner of its own architecture.
+Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`). It embeds the matching-architecture Linux CLI archive (passed via `--wsl-runtime`) as `resources/wsl-runtime.tar.zst` with a `wsl-runtime.json` manifest. The WSL archive omits client files whose paths and SHA-256 digests match `server.asar`. The desktop app decompresses the archive on Windows, streams the tar into the distro, and verifies both parts there against the manifest before installing them under `~/.supaterm/wsl-runtime`. Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time. Windows targets package on Linux, so each also runs its native checks on a Windows runner of its own architecture.
+
+## Keep desktop updates small
+
+The updater downloads only the compressed blocks that differ from the previous artifact. A large file compressed as one stream loses that: its first changed byte replaces every compressed byte after it. The size of an update therefore depends on layout more than on how much code changed.
+
+- [`asar-layout.ts`](../../scripts/lib/asar-layout.ts) puts dependencies first and starts groups of release-specific files on 256 KiB boundaries. Each installer format must restart compression at a divisor or multiple of that size: LZMA2 chunks for `server.asar` in the `app-builder-lib` patch, deflate segments in [`zip-blocks.ts`](../../scripts/lib/zip-blocks.ts) for the Mac update ZIP, and SquashFS blocks in the AppImage. Changing one size means changing the others.
+- [`wsl-runtime.ts`](../../scripts/lib/wsl-runtime.ts) pins file times and the root folder name, and orders entries so only the frames that hold the embedded CLI change. NSIS stores the archive without compressing it again.
+- The first update to a release that changes this layout downloads almost everything, because nothing matches the previous artifact.
+
+To see what an update costs, compare the `.blockmap` files of two releases: blocks whose checksum is missing from the older one are downloaded.
 
 ## One-time credentials setup
 
