@@ -16,83 +16,78 @@ import { serverEnvironment } from "./state/server";
 import { readEnvironmentScope } from "./state/session";
 import { requestWorktreeLayoutApproval } from "./worktreeLayoutApproval";
 
-type ProjectScriptsApprovalOutcome = "settled" | "dismissed";
+const READ_TIMEOUT_MS = 2_000;
 
-async function askAboutProjectScripts(
-  project: ScopedProjectRef,
-): Promise<ProjectScriptsApprovalOutcome> {
+async function askAboutProjectScripts(project: ScopedProjectRef): Promise<void> {
   const { environmentId, projectId } = project;
   const can = (scope: Parameters<typeof readEnvironmentScope>[1]) =>
     readEnvironmentScope(environmentId, scope);
-  if (!can(AuthFilesystemReadScope) || !can(AuthTerminalOperateScope)) return "settled";
-  const read = await runAtomCommand(
-    appAtomRegistry,
-    filesystemEnvironment.readLayoutCommands,
-    { environmentId, input: { projectId } },
-    { reportFailure: false, reportDefect: false },
-  );
-  if (read._tag !== "Success") return "dismissed";
+  if (!can(AuthFilesystemReadScope) || !can(AuthTerminalOperateScope)) return;
+  const read = await Promise.race([
+    runAtomCommand(
+      appAtomRegistry,
+      filesystemEnvironment.readLayoutCommands,
+      { environmentId, input: { projectId } },
+      { reportFailure: false, reportDefect: false },
+    ),
+    // The host skips what nobody approved, so a stalled connection only costs the question.
+    new Promise<null>((resolve) => setTimeout(resolve, READ_TIMEOUT_MS, null)),
+  ]);
+  if (read?._tag !== "Success") return;
   const scripts = (read.value.projectScripts ?? []).filter((script) => !script.approved);
-  if (scripts.length === 0) return "settled";
+  if (scripts.length === 0) return;
 
-  const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
   const answer = await requestWorktreeLayoutApproval({
+    key: `scripts:${scopedProjectKey(project)}`,
     projectTitle: readProject(project)?.title ?? "",
     commands: scripts,
-    canTurnOff:
-      settings !== null && can(AuthSettingsWriteScope) && can(AuthOrchestrationOperateScope),
+    canTurnOff: can(AuthSettingsWriteScope) && can(AuthOrchestrationOperateScope),
   });
-  if (answer === "dismiss" || (answer === "turn-off" && settings === null)) return "dismissed";
-  const saved =
-    answer === "approve"
-      ? await runAtomCommand(appAtomRegistry, filesystemEnvironment.approveLayoutCommands, {
-          environmentId,
-          input: { projectId, approvals: scripts.map(({ kind, command }) => ({ kind, command })) },
-        })
-      : await runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
-          environmentId,
-          input: {
-            patch: {
-              projectSettingsOverrides: {
-                [projectId]: {
-                  ...projectSettingsOverridesForWrite(settings!, projectId),
-                  disabledFileScripts: [
-                    ...(settings!.projectSettingsOverrides[projectId]?.disabledFileScripts ?? []),
-                    ...scripts.map((script) => script.name),
-                  ],
-                },
-              },
-            },
+  if (answer === "approve") {
+    await runAtomCommand(appAtomRegistry, filesystemEnvironment.approveLayoutCommands, {
+      environmentId,
+      input: { projectId, approvals: scripts.map(({ kind, command }) => ({ kind, command })) },
+    });
+    return;
+  }
+  // Read after the answer: another client may have changed the project while the question was open.
+  const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+  if (answer === "dismiss" || settings === null) return;
+  const disabled = settings.projectSettingsOverrides[projectId]?.disabledFileScripts ?? [];
+  await runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+    environmentId,
+    input: {
+      patch: {
+        projectSettingsOverrides: {
+          [projectId]: {
+            ...projectSettingsOverridesForWrite(settings, projectId),
+            disabledFileScripts: [
+              ...new Set([...disabled, ...scripts.map((script) => script.name)]),
+            ],
           },
-        });
-  return saved._tag === "Success" ? "settled" : "dismissed";
+        },
+      },
+    },
+  });
 }
 
-const SETTLED_FOR_MS = 5 * 60_000;
-const settledAt = new Map<string, number>();
-const asking = new Map<string, Promise<ProjectScriptsApprovalOutcome>>();
+const asking = new Map<string, Promise<void>>();
 
 /**
- * Asks once about the setup and done scripts a project's `supaterm.json` runs by itself. Nothing
- * waits on the answer to be yes: without one the host skips them. Marking a batch of threads done
- * asks once for all of them, and `recent` spares a settled project the read for a while.
+ * Asks about the setup and done scripts a project's `supaterm.json` runs by itself, when a person
+ * has not approved their text. Callers go on whatever the answer: the host skips an unapproved
+ * script. Marking a batch of threads done asks once for each project in it. `root` is the folder
+ * the caller works in; a repository the project only tracks runs none of the project's scripts.
  */
 export function ensureProjectScriptsApproved(
   project: ScopedProjectRef,
-  options: { readonly recent?: boolean } = {},
-): Promise<ProjectScriptsApprovalOutcome> {
+  root?: string | null,
+): Promise<void> {
+  if (root !== undefined && readProject(project)?.workspaceRoot !== root) return Promise.resolve();
   const key = scopedProjectKey(project);
-  if (options.recent && Date.now() - (settledAt.get(key) ?? -Infinity) < SETTLED_FOR_MS) {
-    return Promise.resolve("settled");
-  }
   const pending = asking.get(key);
   if (pending !== undefined) return pending;
-  const outcome = askAboutProjectScripts(project)
-    .then((result) => {
-      if (result === "settled") settledAt.set(key, Date.now());
-      return result;
-    })
-    .finally(() => asking.delete(key));
-  asking.set(key, outcome);
-  return outcome;
+  const asked = askAboutProjectScripts(project).finally(() => asking.delete(key));
+  asking.set(key, asked);
+  return asked;
 }

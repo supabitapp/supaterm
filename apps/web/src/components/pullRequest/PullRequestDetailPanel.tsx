@@ -1268,7 +1268,9 @@ export function PullRequestDetailPanel({
       return;
     }
     const checkout = (
-      mode === "worktree" ? ensureProjectScriptsApproved(projectRef) : Promise.resolve()
+      mode === "worktree"
+        ? ensureProjectScriptsApproved(projectRef, checkoutRoot)
+        : Promise.resolve()
     ).then(() =>
       prepareThread.run({ reference: handoffSummary.url, mode, threadId: opened.threadId }),
     );

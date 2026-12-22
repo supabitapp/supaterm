@@ -140,7 +140,11 @@ export function ProjectActionsList({
         if (action.status === "replaced") return null;
         const pending =
           action.status === "on"
-            ? unapproved.find((script) => script.name === action.script.name)
+            ? unapproved.find(
+                // The row must show the very text an approval covers, not an unsaved edit of it.
+                ({ name, command }) =>
+                  name === action.script.name && command === action.script.command,
+              )
             : undefined;
         return (
           <ProjectActionRow

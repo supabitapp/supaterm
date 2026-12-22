@@ -152,7 +152,8 @@ export const WorkspaceApproveLayoutCommandsInput = Schema.Struct({
   approvals: Schema.Array(
     Schema.Struct({
       kind: Schema.Union([WorktreeLayoutCommandKind, ProjectScriptTrigger]),
-      command: Schema.NullOr(Schema.String.check(Schema.isMaxLength(4096))),
+      // A project script has no length limit of its own.
+      command: Schema.NullOr(Schema.String.check(Schema.isMaxLength(65_536))),
     }),
   ),
 });

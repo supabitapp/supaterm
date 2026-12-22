@@ -17,6 +17,8 @@ import { readEnvironmentScope } from "./state/session";
 
 export interface WorktreeLayoutApprovalRequest {
   readonly id: number;
+  /** What it asks about. A request replaces an open one about the same thing and waits for others. */
+  readonly key: string;
   readonly projectTitle: string;
   readonly commands: ReadonlyArray<WorktreeLayoutCommand | ProjectScriptApproval>;
   /** Whether the commands can be turned off for the project instead, which ends the asking. */
@@ -33,6 +35,7 @@ export interface WorktreeLayoutApprovalState {
 let state: WorktreeLayoutApprovalState = { request: null, open: false };
 let resolvePending: ((answer: WorktreeLayoutApprovalAnswer) => void) | null = null;
 let lastRequestId = 0;
+const waiting: Array<() => void> = [];
 const listeners = new Set<() => void>();
 
 function publish(next: WorktreeLayoutApprovalState): void {
@@ -61,12 +64,18 @@ export function respondToWorktreeLayoutApproval(
   resolvePending = null;
   if (state.open) publish({ ...state, open: false });
   resolve?.(answer);
+  waiting.shift()?.();
 }
 
 export function requestWorktreeLayoutApproval(
   input: Omit<WorktreeLayoutApprovalRequest, "id">,
 ): Promise<WorktreeLayoutApprovalAnswer> {
   if (listeners.size === 0) return Promise.resolve("dismiss");
+  if (resolvePending !== null && state.request?.key !== input.key) {
+    return new Promise((resolve) => {
+      waiting.push(() => resolve(requestWorktreeLayoutApproval(input)));
+    });
+  }
   resolvePending?.("dismiss");
   const request = { ...input, id: ++lastRequestId };
   return new Promise((resolve) => {
@@ -113,6 +122,7 @@ export async function ensureWorktreeLayoutApproved(input: {
     };
   }
   const answer = await requestWorktreeLayoutApproval({
+    key: `layout:${environmentId}:${projectId}`,
     projectTitle: input.projectTitle,
     commands,
     canTurnOff: false,

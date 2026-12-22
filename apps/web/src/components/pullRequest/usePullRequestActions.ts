@@ -553,7 +553,9 @@ export function usePullRequestHandoffs({
       return "failed";
     }
     const prepare = (
-      mode === "worktree" ? ensureProjectScriptsApproved(projectRef) : Promise.resolve()
+      mode === "worktree"
+        ? ensureProjectScriptsApproved(projectRef, detail?.workspaceRoot ?? null)
+        : Promise.resolve()
     ).then(() => prepareThread.run({ reference, mode, threadId: opened.threadId }));
     const prepared = await prepareDraftCheckout(
       opened.draftId,

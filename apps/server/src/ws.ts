@@ -40,7 +40,6 @@ import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import {
-  TaskFolderError,
   AcpRegistryOperationError,
   CommandId,
   authScopeResponse,
@@ -3376,25 +3375,24 @@ export const layerWsRpc = (
         const layoutCommandApprovalWrites =
           yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
         const projectActions = yield* ProjectActions.ProjectActions;
-        const projectCommandApprovals = Effect.fn("ws.projectCommandApprovals")(
-          function* (projectId: ProjectId) {
-            const { commands } = yield* taskFolders.layoutCommands(projectId);
-            const project = yield* projectService.getById(projectId);
-            const projectScripts = Option.isNone(project)
-              ? []
-              : yield* projectActions.approvals(project.value);
-            return { commands, projectScripts };
-          },
-          Effect.mapError((cause) =>
-            cause._tag === "TaskFolderError"
-              ? cause
-              : new TaskFolderError({
-                  operation: "read",
-                  detail: "Could not read the commands this project runs by itself.",
-                  cause,
-                }),
-          ),
-        );
+        const projectCommandApprovals = Effect.fn("ws.projectCommandApprovals")(function* (
+          projectId: ProjectId,
+        ) {
+          const { commands } = yield* taskFolders.layoutCommands(projectId);
+          // A project whose actions cannot be read must still get its layout approved.
+          const projectScripts = yield* projectService.getById(projectId).pipe(
+            Effect.flatMap((project) =>
+              Option.isNone(project) ? Effect.succeed([]) : projectActions.approvals(project.value),
+            ),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("reading project script approvals failed", {
+                projectId,
+                cause,
+              }).pipe(Effect.as(undefined)),
+            ),
+          );
+          return { commands, ...(projectScripts === undefined ? {} : { projectScripts }) };
+        });
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
         const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
         const relayAccess = yield* RelayAccess.RelayAccess;

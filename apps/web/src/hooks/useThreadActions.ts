@@ -964,9 +964,7 @@ export function useThreadActions() {
       appAtomRegistry.get(environmentPresentations.presentationAtom(target.environmentId))
         ?.connection.phase === "connected"
     ) {
-      await ensureProjectScriptsApproved(scopeProjectRef(target.environmentId, shell.projectId), {
-        recent: true,
-      });
+      await ensureProjectScriptsApproved(scopeProjectRef(target.environmentId, shell.projectId));
     }
     if (opts.stopRunning && threadRuntimeBlocksDone(shell?.runtime)) {
       const stopped = await interruptThreadTurn({

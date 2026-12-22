@@ -18,12 +18,14 @@ const state = vi.hoisted(() => ({
   policy: undefined as ManagedPolicySummary | undefined,
   approveFails: false,
   approved: [] as unknown[],
+  reads: 0,
 }));
 
 vi.mock(import("@supaterm/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   runAtomCommand: (async (_registry: unknown, command: string, value: { input: unknown }) => {
     if (command === "read") {
+      state.reads++;
       return state.commands === null
         ? { _tag: "Failure", cause: new Error("unavailable") }
         : { _tag: "Success", value: { commands: state.commands } };
@@ -99,6 +101,7 @@ describe("worktree layout approval before a worktree thread starts", () => {
     state.policy = undefined;
     state.approveFails = false;
     state.approved = [];
+    state.reads = 0;
   });
 
   it("shows both unapproved commands and records the texts shown once the user approves", async () => {
@@ -166,6 +169,34 @@ describe("worktree layout approval before a worktree thread starts", () => {
     respond(false);
     await expect(second).resolves.toEqual({ status: "cancelled" });
     expect(state.approved).toEqual([]);
+    unmount();
+  });
+
+  it("asks about another project after the open question, not instead of it", async () => {
+    const unmount = subscribeWorktreeLayoutApprovalHost(() => {});
+    const first = ensure();
+    await untilAsked();
+    const shown = readWorktreeLayoutApprovalState().request!;
+    const otherProjectId = ProjectId.make("project:other");
+    const second = ensureWorktreeLayoutApproved({
+      environmentId,
+      projectId: otherProjectId,
+      projectTitle: "Other",
+    });
+    await vi.waitFor(() => expect(state.reads).toBe(2));
+    expect(readWorktreeLayoutApprovalState().request).toBe(shown);
+
+    respond(true);
+    await expect(first).resolves.toEqual({ status: "proceed" });
+    await vi.waitFor(() =>
+      expect(readWorktreeLayoutApprovalState()).toMatchObject({
+        open: true,
+        request: { projectTitle: "Other" },
+      }),
+    );
+    respond(true);
+    await expect(second).resolves.toEqual({ status: "proceed" });
+    expect(state.approved).toMatchObject([{ projectId }, { projectId: otherProjectId }]);
     unmount();
   });
 
