@@ -10,6 +10,8 @@ from rename_rules import rename_content
 
 FROZEN_THROUGH = 50
 ALIGNED_FROM = 137
+# Shipped in a nightly before upstream used these ids. Upstream's versions run inside 175.
+FORK_OWNED = {173: "PeerLinkIrohRelays", 174: "DropPeerLinkRelayUrl"}
 DIR = "apps/server/src/persistence/Migrations"
 ROOT = Path(__file__).resolve().parents[4]
 ENTRY = re.compile(r'\[\s*(\d+),\s*"(\w+)",\s*\(\)\s*=>\s*import\("\./Migrations/(\d+_\w+)\.ts"\),?\s*\]')
@@ -50,6 +52,10 @@ def main() -> int:
     fork = fork_migrations(problems)
     for id_ in sorted(upstream.keys() | fork.keys()):
         theirs, ours = upstream.get(id_), fork.get(id_)
+        if id_ in FORK_OWNED:
+            if ours != FORK_OWNED[id_]:
+                problems.append(f"{id_}: named {ours}, shipped as {FORK_OWNED[id_]}")
+            continue
         if ours is None:
             problems.append(f"{id_}_{theirs}: missing; port it or register an empty entry for a skip")
         elif theirs is None:

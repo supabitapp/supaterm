@@ -68,6 +68,19 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - decided: #993
 - revisit: never
 
+### snapshot
+
+- paths: `apps/desktop/src/snapShot/**`, `apps/web/src/components/desktop/SnapShot*`, `apps/web/src/lib/snapShotAnimation*`
+- reason: Supaterm removed SnapShots window capture. Leave its files, assets and settings out of wider refactors too.
+- decided: #846
+- revisit: The maintainer asks for it.
+
+### feature-flags
+
+- reason: Supaterm has no hosted feature flags. Drop upstream's flag checks and keep the feature on, as with secret providers on mobile.
+- decided: sweep through 23835b7b6b
+- revisit: Supaterm gains feature flags.
+
 ## Deferred
 
 ### client-background-and-shell-recovery
@@ -78,7 +91,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### raw-audio-voice
 
-- reason: Raw-audio voice messages conflict with Supaterm's voice composer and need their own design.
+- reason: Raw-audio voice messages conflict with Supaterm's voice composer and need their own design. Original M4A recordings are ported for dictation only.
 - decided: #993
 - revisit: A voice composer redesign starts.
 
@@ -116,12 +129,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### mcp-management
 
-- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The Tools page is available on capable servers before the first import.
+- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The Tools page shows on web and mobile while the MCP gateway is on. It has no "Found in your agents" list, so skip changes that only serve importing.
 - revisit: Provider configuration sources or settings permissions change.
 
 ### sqlite-history
 
-- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes.
+- reason: Supaterm recorded the timeline indexes and its legacy cleanup together in migration 161 (upstream `180b54c5c5`). Keep the cleanup call when porting timeline reads. It converts stored plans, drops the retired columns and installs four indexes that earlier builds created outside the ledger. Migration 168 also installs the scheduled task webhook schema skipped in 57, 58, 67 and 151. Keep that call when porting turn planning changes. Ids 173 and 174 hold Supaterm's peer link changes, which shipped in a nightly before upstream used those ids. Migration 175 runs upstream's 173 and 174 through `installRemoteResultAndDeletedThreadIndexes`. Skip upstream `92ad0e69fd` and `22e0cb8046`'s migration files when the sweep reaches them, and port the code that reads the indexes.
 - revisit: A later migration rebuilds the affected tables or changes these reads.
 
 ### workflow-schema
@@ -229,6 +242,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: A move whose import result stays unknown keeps its thread locked and retries, as upstream does. Supaterm also records why the last retry failed (`lastError` on the departing state) and lets the user choose **Release anyway** on web and mobile. Releasing stops the running attempt first and needs the move's id, so older clients cannot trigger it.
 - decided: sweep through a18bb574b5
 - revisit: Upstream offers a way out of a move it cannot confirm.
+
+### shadow-root-css
+
+- paths: `apps/web/src/lib/diffTheme.css`, `apps/web/src/components/diffs/styledDiffCodeView.css`, `apps/web/src/components/files/fileLinkReveal.css`
+- reason: Load these with `?raw`. A production build of `?inline` CSS rewrites `light-dark()` to follow the page, so a dark viewer on a light page gets light colors.
+- decided: sweep through 23835b7b6b
+- revisit: Upstream keeps the viewer's own color scheme in production builds.
 
 ### mobile-pasted-secrets
 
