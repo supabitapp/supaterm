@@ -132,8 +132,9 @@ export function ThreadQueueMessage(props: {
           {context?.guest === undefined ? null : (
             <Text className="font-supaterm-medium text-adaptive-fuchsia-600-300">
               {gt({
-                context: "label above a message someone sent through a share link",
-              })`Via share link`}
+                context:
+                  "label above a message sent through the link that opens a thread on another device",
+              })`Via link`}
               {"  "}
             </Text>
           )}

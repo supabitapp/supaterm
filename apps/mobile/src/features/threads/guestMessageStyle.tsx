@@ -11,7 +11,10 @@ export function GuestMessageName() {
       className="mb-1 pr-1 font-supaterm-medium text-2xs text-adaptive-fuchsia-600-300"
       numberOfLines={1}
     >
-      {gt({ context: "label above a message someone sent through a share link" })`Via share link`}
+      {gt({
+        context:
+          "label above a message sent through the link that opens a thread on another device",
+      })`Via link`}
     </Text>
   );
 }

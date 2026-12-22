@@ -73,13 +73,13 @@ export const GuestShareCreateResult = Schema.Struct({
 export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 
 const GUEST_SHARE_CREATE_MESSAGES = {
-  disabled: "Share links are off. Turn them on in Settings > Labs.",
-  policy: "Your organization does not allow share links.",
-  relay_off: "Share links need the Encrypted Relay. Turn it on in Settings > Connections.",
+  disabled: "Open on another device is off. Turn it on in Settings > Labs.",
+  policy: "Your organization does not allow opening threads by link.",
+  relay_off: "The link needs the Encrypted Relay. Turn it on in Settings > Connections.",
   relay_unavailable: "The Encrypted Relay did not connect. Try again.",
-  thread_unavailable: "This thread cannot be shared.",
-  read_failed: "Failed to read the shared thread.",
-  changed: "The share link changed while it was being created.",
+  thread_unavailable: "This thread cannot be opened by link.",
+  read_failed: "Failed to read the thread.",
+  changed: "The link changed while it was being created.",
 } as const;
 
 export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateError>()(

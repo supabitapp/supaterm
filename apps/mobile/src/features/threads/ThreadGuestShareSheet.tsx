@@ -43,7 +43,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
 
-const TITLE = msg("Share thread");
+const TITLE = msg("Open on another device");
 const COPY_FEEDBACK_DURATION_MS = 1200;
 type CreateState =
   | { readonly status: "idle" }
@@ -118,7 +118,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a share link.`,
+      message: error instanceof Error ? error.message : gt`Could not create the link.`,
     });
   };
 
@@ -166,7 +166,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Works for anyone you send it to, for 24 hours, while your computer is on.</T>
+              <T>Works for 24 hours, while your computer is on.</T>
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -193,23 +193,17 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
         <>
           <View className="flex-row gap-3">
             <View className="size-10 items-center justify-center rounded-full border border-border bg-card">
-              <SymbolView
-                name="person.badge.plus"
-                size={18}
-                tintColorClassName="accent-foreground"
-              />
+              <SymbolView name="iphone" size={18} tintColorClassName="accent-foreground" />
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                Everyone with the link sees the whole thread, including command output and the
+                Use this link to open the thread in a browser on your phone or another computer.
+                Anyone who has the link sees the whole thread, including command output and the
                 agent's reasoning.
               </T>
             </Text>
           </View>
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={gt`What people with the link can do`}
-          >
+          <View accessibilityRole="radiogroup" accessibilityLabel={gt`What the link allows`}>
             <ListSection>
               {levels.map((level, index) => (
                 <ListChoiceRow

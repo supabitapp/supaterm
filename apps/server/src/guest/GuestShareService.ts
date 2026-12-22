@@ -100,10 +100,10 @@ const ACCESS_RECHECK_INTERVAL = Duration.seconds(30);
 
 const GUEST_ACCESS_MESSAGES = {
   ...GUEST_FAILURE,
-  invalid: "This share link is not valid.",
-  paused: "Sharing is paused on the owner's computer.",
+  invalid: "This link is not valid.",
+  paused: "Links are paused on your computer.",
   unavailable: "This item is not available.",
-  rejected: "The owner's server rejected this request.",
+  rejected: "Your computer rejected this request.",
   empty: "Write a message or attach a file.",
   too_many_files: "Attach up to 4 files to a message.",
   too_large: "Attached files can total up to 10 MB per message.",

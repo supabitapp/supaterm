@@ -21,7 +21,7 @@ export type GuestShareCommand = Extract<
 
 /** Failures a guest may be told about. Any other dispatch failure reaches them as "rejected". */
 export const GUEST_FAILURE = {
-  inactive: "This share link is no longer active.",
+  inactive: "This link is no longer active.",
   queueFull: "Too many messages are waiting. Try again once one has started.",
   filesFull: "This link cannot take more files.",
 } as const;
@@ -34,7 +34,8 @@ export function decideGuestShareCommand(input: {
   const { thread, command, now } = input;
   switch (command.type) {
     case "thread.guest-share.open": {
-      if (thread.archivedAt !== null) return Result.fail("Archived threads cannot be shared.");
+      if (thread.archivedAt !== null)
+        return Result.fail("An archived thread cannot be opened by link.");
       return Result.succeed({
         ...thread,
         guestShare: {

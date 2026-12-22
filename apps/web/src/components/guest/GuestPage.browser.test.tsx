@@ -423,7 +423,7 @@ describe("GuestSession", () => {
     await userEvent.fill(composer, "Run the tests");
     const send = screen.getByRole("button", { name: "Send" });
     await userEvent.click(send);
-    await expect.element(screen.getByText("Could not reach the owner's computer.")).toBeVisible();
+    await expect.element(screen.getByText("Could not reach your computer.")).toBeVisible();
     await userEvent.click(send);
     await expect.element(screen.getByText(refusal.message)).toBeVisible();
     await userEvent.click(send);

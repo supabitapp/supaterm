@@ -460,10 +460,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       </>
                     )}
                     <SettingsSwitchRow
-                      label={gt`Share links`}
+                      label={gt`Open on another device`}
                       subtitle={managedSubtitle(
                         "guestSharingEnabled",
-                        gt`Share a thread with a link that opens in any browser, with no account. People watch it live or work with the agent, as you choose. Turning it off pauses every link.`,
+                        gt`Open a thread on another device with a link that works in any browser, with no pairing. Follow it live or work with the agent from there. Turning it off pauses every link.`,
                         managed("guestSharingEnabled") ?? shareLinksDenial,
                       )}
                       value={uniform("guestSharingEnabled")}

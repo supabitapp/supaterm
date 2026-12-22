@@ -113,7 +113,7 @@ async function fetchGuestHistoryPage(
     if (!response.ok) return guestRefusal(json, failed);
     return Option.getOrElse(decodeHistoryPage(json), () => failed);
   } catch {
-    return m(msg("Could not reach the owner's computer."));
+    return m(msg("Could not reach your computer."));
   }
 }
 
@@ -242,7 +242,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
     return (
       <Notice
         title={gt`This link has ended`}
-        detail={gt`It expired or the owner stopped sharing. Ask them for a new link.`}
+        detail={gt`It expired or was turned off. Create a new link from the thread.`}
       />
     );
   }
@@ -260,7 +260,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   if (status === "lost") {
     return (
       <Notice
-        title={gt`Can't reach the owner's computer`}
+        title={gt`Can't reach your computer`}
         detail={gt`It may be asleep or offline, or the link may have ended. This page keeps trying.`}
       />
     );

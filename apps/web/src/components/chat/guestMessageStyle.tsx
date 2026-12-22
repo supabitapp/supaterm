@@ -18,7 +18,10 @@ export function useGuestAuthor(id: GuestMessageId | undefined): string {
   const own = use(OwnGuestMessagesContext);
   return id !== undefined && own.has(id)
     ? gt({ context: "the reader's own messages" })`You`
-    : gt({ context: "label above a message someone sent through a share link" })`Via share link`;
+    : gt({
+        context:
+          "label above a message sent through the link that opens a thread on another device",
+      })`Via link`;
 }
 
 /** The author above such a message, where "Sent by Supaterm" sits for server messages. */
