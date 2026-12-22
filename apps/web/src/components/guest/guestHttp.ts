@@ -1,5 +1,6 @@
 import {
   GUEST_ROUTE_PREFIX,
+  type GuestCancelRequest,
   type GuestHoldRequest,
   type GuestRespondRequest,
   type GuestStopRequest,
@@ -16,7 +17,7 @@ const decodeErrorBody = Schema.decodeUnknownOption(Schema.Struct({ message: Sche
 export const guestRefusal = (json: unknown, fallback: string) =>
   Option.match(decodeErrorBody(json), { onNone: () => fallback, onSome: ({ message }) => message });
 
-type GuestAction = "messages" | "stop" | "respond" | "hold" | "transcribe";
+type GuestAction = "messages" | "stop" | "respond" | "hold" | "cancel" | "transcribe";
 
 /**
  * What came of a POST to a guest route. `unanswered` means no answer arrived, so the host may
@@ -58,7 +59,8 @@ export async function postGuest(
   body:
     | typeof GuestStopRequest.Encoded
     | typeof GuestRespondRequest.Encoded
-    | typeof GuestHoldRequest.Encoded,
+    | typeof GuestHoldRequest.Encoded
+    | typeof GuestCancelRequest.Encoded,
 ): Promise<string | null> {
   const outcome = await postGuestRoute(connection, action, {
     headers: { "content-type": "application/json" },

@@ -113,6 +113,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import { applyClaudePromptEffortPrefix } from "@supaterm/shared/model";
 import { SLASH_COMMAND_PATTERN } from "@supaterm/shared/messageText";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
+import { approvalDiff } from "./approvalDiff.ts";
 import { compareSemverVersions, parseSemver } from "@supaterm/shared/semver";
 import {
   CLAUDE_RESUME_COMPACTION_COMPACT_ANSWER,
@@ -4818,6 +4819,75 @@ function claudeFileChangeText(output: ClaudeNativeToolOutput): string {
           FILE_HEADERS_ONLY,
         );
 }
+
+const ClaudeEdit = Schema.Struct({
+  old_string: Schema.String,
+  new_string: Schema.String,
+  replace_all: Schema.optional(Schema.Boolean),
+});
+const decodeClaudeEdits = Schema.decodeUnknownOption(Schema.Array(ClaudeEdit));
+
+const PROPOSED_DIFF_MAX_CHARS = 1_000_000;
+
+/** The file's text once the edit ran, or undefined when that cannot be told or is too long. */
+function claudeEditedText(tool: string, input: ClaudeNativeToolInput, current: string) {
+  if (tool === "write") {
+    const content = inputRecordValue(input, "content");
+    return typeof content === "string" && content.length <= PROPOSED_DIFF_MAX_CHARS
+      ? content
+      : undefined;
+  }
+  const edits = Option.getOrUndefined(
+    decodeClaudeEdits(tool === "edit" ? [input.value] : inputRecordValue(input, "edits")),
+  );
+  let text = current;
+  for (const { old_string: before, new_string: after, replace_all: all } of edits ?? []) {
+    // Claude fills an empty or missing file by replacing nothing.
+    if (before === "" ? text !== "" : !text.includes(before)) return undefined;
+    // Counted first: replacing many short matches with a long text can outgrow a string.
+    const matches = all === true && before !== "" ? text.split(before).length - 1 : 1;
+    if (text.length + matches * (after.length - before.length) > PROPOSED_DIFF_MAX_CHARS) {
+      return undefined;
+    }
+    text = all === true ? text.replaceAll(before, () => after) : text.replace(before, () => after);
+  }
+  return edits === undefined ? undefined : text;
+}
+
+/**
+ * What an edit waiting for approval changes, against the file as it is now. Undefined unless the
+ * whole change can be shown as it will happen, since someone decides by it.
+ */
+export const claudeProposedDiff = Effect.fn("ClaudeAdapter.proposedDiff")(function* (
+  { fileSystem, path }: { readonly fileSystem: FileSystem.FileSystem; readonly path: Path.Path },
+  tool: string,
+  input: ClaudeNativeToolInput,
+) {
+  const filePath = inputRecordValue(input, "file_path");
+  if (typeof filePath !== "string" || !path.isAbsolute(filePath)) return undefined;
+  const current = yield* fileSystem.stat(filePath).pipe(
+    Effect.flatMap((info) =>
+      info.type !== "File" || info.size > PROPOSED_DIFF_MAX_CHARS
+        ? Effect.undefined
+        : // A kernel file says it is empty, and reading one can block.
+          info.size === 0n
+          ? Effect.succeed("")
+          : fileSystem.readFileString(filePath),
+    ),
+    Effect.catch((error) => Effect.succeed(error.reason._tag === "NotFound" ? "" : undefined)),
+  );
+  const edited = current === undefined ? undefined : claudeEditedText(tool, input, current);
+  if (current === undefined || edited === undefined) return undefined;
+  const name = quoteGitPatchPath(filePath);
+  const patch = structuredPatch(name, name, current, edited, undefined, undefined, {
+    context: 3,
+    // A new file has nothing to compare, so its length costs nothing.
+    ...(current === "" ? {} : { maxEditLength: 1_000 }),
+  });
+  return patch === undefined || patch.hunks.length === 0
+    ? undefined
+    : approvalDiff(formatPatch(patch, FILE_HEADERS_ONLY));
+});
 
 function claudeCommandOutputText(output: ClaudeNativeToolOutput): string {
   const value = claudeNativeToolOutputValue(output);
@@ -10809,6 +10879,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly parentNodeId?: OrchestrationV2ExecutionNode["id"];
           readonly requestKind: OrchestrationV2RuntimeRequest["kind"];
           readonly prompt?: string;
+          readonly proposedDiff?: string | undefined;
           readonly appName?: string;
           readonly pushHooks?: ProviderApprovalPushHooks | undefined;
           readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -10918,6 +10989,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   requestId,
                   requestKind: input.requestKind as ProviderRequestKind,
                   ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
+                  ...(input.proposedDiff === undefined ? {} : { proposedDiff: input.proposedDiff }),
                   ...(input.appName === undefined ? {} : { appName: input.appName }),
                   ...(input.pushHooks === undefined ? {} : { pushHooks: input.pushHooks }),
                   ...(input.options === undefined ? {} : { options: input.options }),
@@ -15056,6 +15128,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ownerOnly: callbackOptions.agentID !== undefined,
             requestKind,
             prompt,
+            ...(requestKind === "file-change"
+              ? {
+                  proposedDiff: yield* claudeProposedDiff(
+                    { fileSystem, path },
+                    classifyClaudeNativeTool(toolName).normalizedName,
+                    nativeToolInput,
+                  ),
+                }
+              : {}),
             presentation: claudeApprovalPresentation({
               prompt,
               callbackOptions,

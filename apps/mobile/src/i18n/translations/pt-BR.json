@@ -3185,6 +3185,9 @@
       }
     ]
   ],
+  "5d83dbcbd571203d": "Sua organização desativou os links.",
+  "52acd0cef6489be9": "Ative “Abrir em outro dispositivo” em Configurações > Labs para retomá-lo.",
+  "cc20c71260e02b6d": "Ative “Encrypted Relay” em Configurações > Compartilhamento e acesso para retomá-lo.",
   "018da47056d4c860": "Pode enviar mensagens, parar o agente e responder às aprovações e perguntas dele.",
   "12ebc88b678d7a97": "Ainda não é possível navegar pelas issues deste host.",
   "bee6095ec0820dd2": "Não conectado. Adicione sua chave de API pessoal para listar as issues.",
@@ -7488,6 +7491,8 @@
   "48fd5559566d388a": "Dispensar aviso",
   "0f504cbe523e5f00": "Até resolver",
   "51bc0e376d49308f": "1 hora",
+  "c02262bdf4551355": "24 horas",
+  "31d67745f32ff01e": "7 dias",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
   "b7a6a8d6c37949f6": ["Mover ", ["name"], " para outra máquina"],
@@ -13141,10 +13146,11 @@
   "6a46665bf291e113": "Compartilhar",
   "1074b03709914a69": "Verificando se há um link ativo…",
   "738d62a1279097dd": "Um novo link encerra o atual.",
-  "c9b3c2e459ca5675": "O link funciona por 24 horas, enquanto seu computador estiver ligado.",
+  "d68f8f35e111dd76": "O link funciona enquanto seu computador estiver ligado.",
   "6c334e6bf0ceb470": "Criando link…",
   "ec5e89ce54bc1048": "Criar link",
   "0c92979a2d103ef5": "Obter link",
+  "9d4cd7aa72dc4154": "Funciona enquanto seu computador estiver ligado.",
   "a7176246592abe76": "Somente leitura",
   "3e1bdfd2eb1f7595": "Acompanhe a thread ao vivo. Nada pode ser enviado.",
   "987c8451ddd60f81": "Ver e controlar",
@@ -13160,9 +13166,10 @@
   "3b0414fc242d4b9e": "Não foi possível desativar o link",
   "5042b26f45802645": "Abre o link para copiar ou enviar",
   "f5597a1137d32a3f": "Link expirado",
+  "616eb813b363a674": "Link pausado",
   "7414b98c3429cc2a": ["Link ativo: ", ["access"]],
   "3de3d24aea1bc732": "Não foi possível criar o link.",
   "8892e97171c02120": "O que o link permite",
-  "dedb8d261eb66c08": "Funciona por 24 horas, enquanto seu computador estiver ligado.",
-  "c50e37dea7e5738e": "Use este link para abrir a thread em um navegador no seu celular ou em outro computador. Qualquer pessoa com o link vê a thread inteira, incluindo a saída dos comandos e o raciocínio do agente."
+  "c50e37dea7e5738e": "Use este link para abrir a thread em um navegador no seu celular ou em outro computador. Qualquer pessoa com o link vê a thread inteira, incluindo a saída dos comandos e o raciocínio do agente.",
+  "3c489c60ebc61c43": "Expira após"
 }

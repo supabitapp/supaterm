@@ -1708,6 +1708,9 @@ export function isQueuedProviderThreadPlaceholder(
   );
 }
 
+/** The longest patch an approval carries: enough to judge an edit, small enough for every snapshot. */
+export const APPROVAL_DIFF_MAX_CHARS = 32_000;
+
 export const OrchestrationV2RuntimeRequest = Schema.Struct({
   id: RuntimeRequestId,
   nodeId: NodeId,
@@ -2427,6 +2430,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       requestId: RuntimeRequestId,
       requestKind: ProviderRequestKind,
       prompt: Schema.optional(Schema.String),
+      /** The edit a file change asks to make, as a patch. Cut at `APPROVAL_DIFF_MAX_CHARS`. */
+      proposedDiff: Schema.optional(Schema.String),
       reason: Schema.optional(Schema.String),
       appName: Schema.optional(Schema.String),
       pushHooks: Schema.optional(ProviderApprovalPushHooks),

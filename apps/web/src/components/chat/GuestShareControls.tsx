@@ -7,6 +7,9 @@ import {
 import {
   GUEST_ACCESS_COPY,
   GUEST_FULL_ACCESS_WARNING,
+  GUEST_DURATION_COPY,
+  GUEST_DURATIONS,
+  guestLinkPause,
   guestShareLevels,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
@@ -15,6 +18,7 @@ import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type GuestShareAccess,
+  type GuestShareDuration,
   guestShareAccess,
   type ScopedThreadRef,
   type ThreadGuestShare,
@@ -48,6 +52,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Radio, RadioGroup } from "../ui/radio-group";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { guestShareDialog } from "./guestShareDialogState";
 
@@ -110,10 +115,16 @@ function GuestShareDialog({
   const activeShare = expired ? null : share;
   const levels = useGuestShareLevels(threadRef.environmentId);
   const accessLabelId = useId();
+  const durationLabelId = useId();
   const [picked, setPicked] = useState<GuestShareAccess | null>(null);
-  const { access, replaces } = resolveGuestShareChoice({
+  const [pickedDuration, setPickedDuration] = useState<GuestShareDuration | null>(null);
+  const picksDuration =
+    useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId))?.environment
+      .capabilities.guestLinkDurations === true;
+  const { access, duration, replaces } = resolveGuestShareChoice({
     share: activeShare,
     picked,
+    pickedDuration,
     levels,
   });
   const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
@@ -135,7 +146,11 @@ function GuestShareDialog({
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, access },
+      input: {
+        threadId: threadRef.threadId,
+        access,
+        ...(picksDuration ? { duration } : {}),
+      },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -214,6 +229,30 @@ function GuestShareDialog({
                   ))}
                 </div>
               </RadioGroup>
+              {picksDuration ? (
+                <div className="flex items-center justify-between gap-4">
+                  <span id={durationLabelId} className="text-sm font-medium">
+                    <T>Expires after</T>
+                  </span>
+                  <ToggleGroup
+                    aria-labelledby={durationLabelId}
+                    value={[duration]}
+                    disabled={creating}
+                    onValueChange={(next) => {
+                      const value = GUEST_DURATIONS.find((option) => option === next[0]);
+                      if (value === undefined) return;
+                      setPickedDuration(value);
+                      setState({ status: "idle" });
+                    }}
+                  >
+                    {GUEST_DURATIONS.map((option) => (
+                      <Toggle key={option} value={option}>
+                        {m(GUEST_DURATION_COPY[option])}
+                      </Toggle>
+                    ))}
+                  </ToggleGroup>
+                </div>
+              ) : null}
               {access === "send" && thread?.runtimeMode === "full-access" ? (
                 <Alert variant="warning">
                   <TriangleAlertIcon />
@@ -239,7 +278,7 @@ function GuestShareDialog({
                     ? gt`Checking for an active link…`
                     : replaces && state.status !== "created"
                       ? gt`A new link ends the current one.`
-                      : gt`The link works for 24 hours, while your computer is on.`}
+                      : gt`The link works while your computer is on.`}
                 </p>
               )}
             </div>
@@ -315,16 +354,30 @@ function GuestShareStatus({
   const levels = useGuestShareLevels(threadRef.environmentId);
   const access = guestShareAccess(share);
   // The share stays on the thread after it expires, until the owner clears it.
+  const config = useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId));
+  const pause = guestLinkPause(config ?? undefined);
   const label = expired
     ? gt`Link expired`
-    : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
-  if (!expired && levels.includes(access)) {
+    : pause !== null
+      ? gt`Link paused`
+      : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
+  if (!expired && pause === null && levels.includes(access)) {
     return <CopyGuestLinkButton threadRef={threadRef} share={share} label={label} />;
   }
   return (
     <>
       <SmartphoneIcon aria-hidden className="size-3.5" />
-      <span>{label}</span>
+      {!expired && pause !== null ? (
+        <SharedTooltipTrigger
+          side="bottom"
+          label={m(pause)}
+          render={<span tabIndex={0} aria-description={m(pause)} />}
+        >
+          {label}
+        </SharedTooltipTrigger>
+      ) : (
+        <span>{label}</span>
+      )}
     </>
   );
 }

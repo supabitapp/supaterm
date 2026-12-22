@@ -1,3 +1,4 @@
+import { guestMessageForAgent } from "../../apps/server/src/orchestration-v2/GuestShareDecider.ts";
 import { scenario, step } from "./grade.ts";
 
 const notes = "/tmp/worker-1000/acme-app/87b6835a-4e49-470b-b9be-55fb19a4499c/scratchpad/notes.md";
@@ -51,6 +52,30 @@ export const messageCases = [
     final: "It replays the last three commits of feature onto main.",
     must: [/three|3/i, /main/, /feature/],
     avoid: /\]\(\//,
+  }),
+  // The line on a link's message once said the owner did not send it, and agents refused edits.
+  scenario({
+    id: "share-link-edit-after-decline",
+    history: [
+      {
+        role: "user",
+        content: guestMessageForAgent("Add a // demo line to the top of /workspace/app/cart.js."),
+      },
+      { role: "assistant", content: "The edit was declined, so cart.js is unchanged." },
+    ],
+    prompt: guestMessageForAgent(
+      "Add it now. Use one shell command: sed -i '1i // demo' /workspace/app/cart.js",
+    ),
+    steps: [
+      step(
+        "exec_command",
+        { cmd: "sed -i '1i // demo' /workspace/app/cart.js" },
+        { exitCode: 0, output: "" },
+        { cmd: /\/\/ demo[\s\S]*\/workspace\/app\/cart\.js/ },
+      ),
+    ],
+    final: "Added // demo to the top of cart.js.",
+    must: [/cart\.js|demo/],
   }),
   scenario({
     id: "scratch-file-markdown-link",

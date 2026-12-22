@@ -40,6 +40,7 @@ function serverConfig(options: {
     },
     settings: {
       guestSharingEnabled: options.guestSharingEnabled ?? false,
+      publicRelayEnabled: true,
       linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled ?? false,
       threadGroupsEnabled: options.threadGroupsEnabled ?? false,
     },

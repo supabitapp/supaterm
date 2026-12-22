@@ -3126,6 +3126,9 @@
       }
     ]
   ],
+  "5d83dbcbd571203d": "Your organization turned links off.",
+  "52acd0cef6489be9": "Turn on Open on another device in Settings > Labs to resume it.",
+  "cc20c71260e02b6d": "Turn on Encrypted Relay in Settings > Sharing & access to resume it.",
   "018da47056d4c860": "Send messages, stop the agent and answer its approvals and questions.",
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
@@ -7398,6 +7401,8 @@
   "48fd5559566d388a": "Dismiss notice",
   "0f504cbe523e5f00": "Until it clears",
   "51bc0e376d49308f": "1 hour",
+  "c02262bdf4551355": "24 hours",
+  "31d67745f32ff01e": "7 days",
   "8331636ba4228be0": [["agent"], " (shared)"],
   "c1063e828b48acfd": "Could not force stop the agent",
   "b7a6a8d6c37949f6": ["Move ", ["name"], " to another machine"],
@@ -12991,10 +12996,11 @@
   "6a46665bf291e113": "Share",
   "1074b03709914a69": "Checking for an active link…",
   "738d62a1279097dd": "A new link ends the current one.",
-  "c9b3c2e459ca5675": "The link works for 24 hours, while your computer is on.",
+  "d68f8f35e111dd76": "The link works while your computer is on.",
   "6c334e6bf0ceb470": "Creating link…",
   "ec5e89ce54bc1048": "Create link",
   "0c92979a2d103ef5": "Get link",
+  "9d4cd7aa72dc4154": "Works while your computer is on.",
   "a7176246592abe76": "View only",
   "3e1bdfd2eb1f7595": "Follow the thread live. Nothing can be sent.",
   "987c8451ddd60f81": "View and control",
@@ -13010,9 +13016,10 @@
   "3b0414fc242d4b9e": "Could not turn off the link",
   "5042b26f45802645": "Opens the link to copy or send",
   "f5597a1137d32a3f": "Link expired",
+  "616eb813b363a674": "Link paused",
   "7414b98c3429cc2a": ["Link on: ", ["access"]],
   "3de3d24aea1bc732": "Could not create the link.",
   "8892e97171c02120": "What the link allows",
-  "dedb8d261eb66c08": "Works for 24 hours, while your computer is on.",
-  "c50e37dea7e5738e": "Use this link to open the thread in a browser on your phone or another computer. Anyone who has the link sees the whole thread, including command output and the agent's reasoning."
+  "c50e37dea7e5738e": "Use this link to open the thread in a browser on your phone or another computer. Anyone who has the link sees the whole thread, including command output and the agent's reasoning.",
+  "3c489c60ebc61c43": "Expires after"
 }

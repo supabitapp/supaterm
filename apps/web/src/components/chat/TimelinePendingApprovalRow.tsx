@@ -8,6 +8,7 @@ import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
+import { InlineDiff } from "./InlineDiff";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { TimelineRowCtx } from "./timelineRowContext";
 
@@ -33,6 +34,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
     canOperateThread,
     onRespondToApproval,
     activeThreadEnvironmentId,
+    workspaceRoot,
   } = use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
@@ -58,21 +60,29 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           ) : null}
         </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
-        {pushHooks ? (
-          <>
-            <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
-              {m(PUSH_HOOKS_APPROVAL_QUESTION)}
-            </span>
-            <PushHooksApprovalDetails pushHooks={pushHooks} />
-          </>
-        ) : (
-          <ApprovalText
-            text={approval.detail || m(presentation.label)}
-            label={m(presentation.detailLabel)}
-            {...(approval.requestKind === "command"
-              ? {}
-              : { className: "font-sans text-muted-foreground" })}
+      <div className="min-w-0 divide-y divide-border overflow-hidden rounded-lg border border-border bg-background">
+        <div className="flex min-w-0 flex-col gap-2 px-2.5 py-2">
+          {pushHooks ? (
+            <>
+              <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
+                {m(PUSH_HOOKS_APPROVAL_QUESTION)}
+              </span>
+              <PushHooksApprovalDetails pushHooks={pushHooks} />
+            </>
+          ) : (
+            <ApprovalText
+              text={approval.detail || m(presentation.label)}
+              label={m(presentation.detailLabel)}
+              {...(approval.requestKind === "command"
+                ? {}
+                : { className: "font-sans text-muted-foreground" })}
+            />
+          )}
+        </div>
+        {approval.proposedDiff === undefined ? null : (
+          <InlineDiff
+            change={{ diffStr: approval.proposedDiff, fileName: approval.detail ?? "" }}
+            workspaceRoot={workspaceRoot}
           />
         )}
       </div>

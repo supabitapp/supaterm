@@ -3199,6 +3199,9 @@
       }
     ]
   ],
+  "5d83dbcbd571203d": "Tu organización ha desactivado los enlaces.",
+  "52acd0cef6489be9": "Activa «Abrir en otro dispositivo» en Ajustes > Labs para reanudarlo.",
+  "cc20c71260e02b6d": "Activa «Relay cifrado» en Ajustes > Compartir y acceso para reanudarlo.",
   "018da47056d4c860": "Puede enviar mensajes, detener al agente y responder a sus aprobaciones y preguntas.",
   "12ebc88b678d7a97": "Todavía no se pueden explorar las issues de este host.",
   "bee6095ec0820dd2": "Sin conexión. Añade tu clave de API personal para listar sus issues.",
@@ -7504,6 +7507,8 @@
   "48fd5559566d388a": "Descartar aviso",
   "0f504cbe523e5f00": "Hasta que se resuelva",
   "51bc0e376d49308f": "1 hora",
+  "c02262bdf4551355": "24 horas",
+  "31d67745f32ff01e": "7 días",
   "8331636ba4228be0": [["agent"], " (compartido)"],
   "c1063e828b48acfd": "No se pudo forzar la detención del agente",
   "b7a6a8d6c37949f6": ["Mover ", ["name"], " a otra máquina"],
@@ -13140,10 +13145,11 @@
   "6a46665bf291e113": "Compartir",
   "1074b03709914a69": "Comprobando si hay un enlace activo…",
   "738d62a1279097dd": "Un enlace nuevo invalida el actual.",
-  "c9b3c2e459ca5675": "El enlace funciona durante 24 horas, mientras tu ordenador esté encendido.",
+  "d68f8f35e111dd76": "El enlace funciona mientras tu ordenador esté encendido.",
   "6c334e6bf0ceb470": "Creando enlace…",
   "ec5e89ce54bc1048": "Crear enlace",
   "0c92979a2d103ef5": "Obtener enlace",
+  "9d4cd7aa72dc4154": "Funciona mientras tu ordenador esté encendido.",
   "a7176246592abe76": "Solo lectura",
   "3e1bdfd2eb1f7595": "Sigue el hilo en directo. No se puede enviar nada.",
   "987c8451ddd60f81": "Ver y controlar",
@@ -13159,9 +13165,10 @@
   "3b0414fc242d4b9e": "No se pudo desactivar el enlace",
   "5042b26f45802645": "Abre el enlace para copiarlo o enviarlo",
   "f5597a1137d32a3f": "El enlace caducó",
+  "616eb813b363a674": "Enlace en pausa",
   "7414b98c3429cc2a": ["Enlace activo: ", ["access"]],
   "3de3d24aea1bc732": "No se pudo crear el enlace.",
   "8892e97171c02120": "Qué permite el enlace",
-  "dedb8d261eb66c08": "Funciona durante 24 horas, mientras tu ordenador esté encendido.",
-  "c50e37dea7e5738e": "Usa este enlace para abrir el hilo en un navegador en tu teléfono o en otro ordenador. Cualquiera con el enlace ve todo el hilo, incluida la salida de los comandos y el razonamiento del agente."
+  "c50e37dea7e5738e": "Usa este enlace para abrir el hilo en un navegador en tu teléfono o en otro ordenador. Cualquiera con el enlace ve todo el hilo, incluida la salida de los comandos y el razonamiento del agente.",
+  "3c489c60ebc61c43": "Caduca después de"
 }

@@ -1,7 +1,10 @@
 import {
   guestShareAccess,
+  guestShareDuration,
+  isManagedSettingPath,
   managedCapabilityDenial,
   type GuestShareAccess,
+  type GuestShareDuration,
   type ServerConfig,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
@@ -13,10 +16,13 @@ type GuestShareConfig =
       readonly environment: {
         readonly capabilities: Pick<
           ServerConfig["environment"]["capabilities"],
-          "guestLinksForMany"
+          "guestLinksForMany" | "guestLinkDurations"
         >;
       };
-      readonly settings: Pick<ServerConfig["settings"], "guestSharingEnabled">;
+      readonly settings: Pick<
+        ServerConfig["settings"],
+        "guestSharingEnabled" | "publicRelayEnabled"
+      >;
       readonly managedPolicy?: ServerConfig["managedPolicy"];
     }
   | undefined;
@@ -33,9 +39,7 @@ export function guestShareLevels(
   if (
     !permitted ||
     config?.environment.capabilities.guestLinksForMany !== true ||
-    config.settings.guestSharingEnabled !== true ||
-    managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined ||
-    managedCapabilityDenial(config.managedPolicy, "relay") !== undefined
+    guestLinkPause(config) !== null
   ) {
     return [];
   }
@@ -46,22 +50,55 @@ export function canShareWithGuest(permitted: boolean, config: GuestShareConfig) 
   return guestShareLevels(permitted, false, config).length > 0;
 }
 
+/** Why a thread's link does not work now, though it comes back once this changes. */
+export function guestLinkPause(config: GuestShareConfig) {
+  if (config === undefined) return null;
+  if (
+    managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined ||
+    managedCapabilityDenial(config.managedPolicy, "relay") !== undefined ||
+    (!config.settings.guestSharingEnabled &&
+      isManagedSettingPath(config.managedPolicy, "guestSharingEnabled")) ||
+    (!config.settings.publicRelayEnabled &&
+      isManagedSettingPath(config.managedPolicy, "publicRelayEnabled"))
+  ) {
+    return msg("Your organization turned links off.");
+  }
+  if (!config.settings.guestSharingEnabled) {
+    return msg("Turn on Open on another device in Settings > Labs to resume it.");
+  }
+  if (!config.settings.publicRelayEnabled) {
+    return msg("Turn on Encrypted Relay in Settings > Sharing & access to resume it.");
+  }
+  return null;
+}
+
 /**
- * What the share dialog has selected: the owner's pick, over the live link's own access.
+ * What the share dialog has selected: the owner's picks, over the live link's own.
  * `replaces` is whether creating a link with it ends the live one instead of returning it.
  */
 export function resolveGuestShareChoice(input: {
   /** The thread's link, or null once it ended or expired. */
   readonly share: ThreadGuestShare | null;
   readonly picked: GuestShareAccess | null;
+  readonly pickedDuration: GuestShareDuration | null;
   readonly levels: ReadonlyArray<GuestShareAccess>;
-}): { readonly access: GuestShareAccess; readonly replaces: boolean } {
-  const { share, picked, levels } = input;
+}): {
+  readonly access: GuestShareAccess;
+  readonly duration: GuestShareDuration;
+  readonly replaces: boolean;
+} {
+  const { share, picked, pickedDuration, levels } = input;
+  const liveDuration = share === null ? "day" : guestShareDuration(share);
+  const duration = pickedDuration ?? liveDuration;
   const live = guestShareAccess(share);
   const wanted = picked ?? live;
   // A link another user made can hold more than this one may hand out.
   const access = levels.includes(wanted) ? wanted : "view";
-  return { access, replaces: share !== null && access !== live };
+  return {
+    access,
+    duration,
+    replaces: share !== null && (access !== live || duration !== liveDuration),
+  };
 }
 
 /**
@@ -88,6 +125,17 @@ export const GUEST_ACCESS_COPY = {
     description: msg("Send messages, stop the agent and answer its approvals and questions."),
   },
 } as const satisfies Record<GuestShareAccess, unknown>;
+
+export const GUEST_DURATIONS = [
+  "hour",
+  "day",
+  "week",
+] as const satisfies ReadonlyArray<GuestShareDuration>;
+export const GUEST_DURATION_COPY = {
+  hour: msg("1 hour"),
+  day: msg("24 hours"),
+  week: msg("7 days"),
+} as const satisfies Record<GuestShareDuration, unknown>;
 
 /** What an edit link hands out on a thread whose agent runs commands without asking. */
 export const GUEST_FULL_ACCESS_WARNING = msg(

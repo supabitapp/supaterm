@@ -8,6 +8,7 @@ import {
   GuestMessageId,
   GuestShareId,
   GUEST_SHARE_TTL_MS,
+  guestShareDuration,
   MessageId,
   NodeId,
   type OrchestrationV2ThreadHistoryPage,
@@ -17,6 +18,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
+  ProviderTurnId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -54,6 +56,8 @@ import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupServ
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { GuestCaller } from "./guestFront.ts";
 import * as GuestRelay from "./GuestRelay.ts";
@@ -72,6 +76,7 @@ const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestration = Layer.mergeAll(
   layerDatabase,
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectStore.layer.pipe(Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "guest-share-service" },
@@ -118,6 +123,7 @@ const makeLayerTest = (managedPolicy?: ManagedPolicySummary) =>
     ),
     Layer.provide(layerProviders),
     Layer.provide(GuestRelay.layerTest),
+    Layer.provide(ServerEnvironment.layer),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true }, managedPolicy)),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
@@ -253,6 +259,13 @@ it.effect("gives the live link back until its settings change, and takes only a 
     const [shareId, signature] = token.split(".");
     const tampered = `${shareId}.${signature!.startsWith("A") ? "B" : "A"}${signature!.slice(1)}`;
     assert.equal((yield* Effect.flip(guestShares.stream(tampered))).reason, "invalid");
+
+    // Naming how long it lasts keeps a link made for as long, and replaces any other.
+    const lasting = (duration: "day" | "week") => guestShares.create({ threadId, duration });
+    assert.equal(tokenOf((yield* lasting("day")).url), token);
+    const week = (yield* lasting("week")).share;
+    assert.equal(guestShareDuration(week), "week");
+    assert.equal((yield* guestShares.create({ threadId })).share.id, week.id);
 
     const { url, share } = yield* guestShares.create({ threadId, access: "send" });
     assert.equal((yield* Effect.flip(guestShares.stream(token))).reason, "inactive");
@@ -430,6 +443,10 @@ const writeItem = (
         "type" | "status" | "input" | "output"
       >
     | Pick<
+        Extract<OrchestrationV2TurnItem, { type: "approval_request" }>,
+        "type" | "status" | "requestId" | "requestKind" | "proposedDiff"
+      >
+    | Pick<
         Extract<OrchestrationV2TurnItem, { type: "file_change" }>,
         "type" | "status" | "fileName" | "diffStr" | "oldStr" | "newStr"
       >
@@ -567,6 +584,39 @@ it.effect("gives the guest a failed edit without the text it tried to write", ()
       assert.deepInclude(change, { status: "failed", fileName: "src/auth.ts" });
       assert.doesNotHaveAnyKeys(change, ["diffStr", "oldStr", "newStr"]);
     }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("shows what an edit changes only over a link that lets its guest send", () =>
+  Effect.gen(function* () {
+    const { guestShares, token } = yield* shareThread;
+    const patch =
+      "--- a/auth.ts\n+++ b/auth.ts\n@@ -1 +1 @@\n-const token = 1;\n+const token = 2;\n";
+    const edited = yield* writeItem("item:edited", {
+      type: "file_change",
+      status: "completed",
+      fileName: "src/auth.ts",
+      diffStr: patch,
+    });
+    const asked = yield* writeItem("item:asked", {
+      type: "approval_request",
+      status: "waiting",
+      requestId: RuntimeRequestId.make("request:edit"),
+      requestKind: "file-change",
+      proposedDiff: patch,
+    });
+    const read = (link: string) =>
+      Effect.forEach([edited, asked], (id) => guestShares.item(link, id)).pipe(
+        Effect.map((details) => JSON.stringify(details.map(({ item }) => item))),
+      );
+    const viewed = yield* read(token);
+    assert.include(viewed, "src/auth.ts");
+    assert.notInclude(viewed, "const token");
+
+    const { url } = yield* guestShares.create({ threadId, access: "send" });
+    const [change, approval] = JSON.parse(yield* read(tokenOf(url)));
+    assert.equal(change.diffStr, patch);
+    assert.equal(approval.proposedDiff, patch);
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -708,7 +758,7 @@ it.effect("ends a running command's output when the link expires, before the nex
       Effect.forkChild,
     );
     yield* Deferred.await(opened);
-    yield* TestClock.adjust(GUEST_SHARE_TTL_MS - 10_000 - 1);
+    yield* TestClock.adjust(GUEST_SHARE_TTL_MS.day - 10_000 - 1);
     assert.isUndefined(collecting.pollUnsafe());
     yield* TestClock.adjust(2);
     assert.isDefined(collecting.pollUnsafe());
@@ -1126,7 +1176,7 @@ it.effect("runs each message a guest sends once, marked as a guest's for the age
     const sent = messages.filter((message) => message.role === "user");
     assert.deepEqual(
       sent.map((message) => message.text),
-      ["Message sent through a share link, not by the owner:\n\nRun the tests"],
+      ["Sent through this thread's link:\n\nRun the tests"],
     );
     assert.deepInclude(sent[0]?.context?.guest, {
       guestMessageId: GuestMessageId.make(`${token.split(".")[0]}:${send.submissionId}`),
@@ -1134,6 +1184,135 @@ it.effect("runs each message a guest sends once, marked as a guest's for the age
       text: "Run the tests",
       direct: true,
     });
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect.each([
+  { started: "approval-required", steers: true },
+  // The owner lowered the thread's mode while this turn ran.
+  { started: "full-access", steers: false },
+] as const)(
+  "steers a turn that started in $started only when the thread still allows that",
+  ({ started, steers }) =>
+    Effect.gen(function* () {
+      const steerThreadId = ThreadId.make(`thread:guest-steer-${started}`);
+      const { orchestrator, guestShares, token } = yield* sendingGuest(steerThreadId);
+      yield* guestShares.submit(token, { submissionId: submissionId(), text: "First" }, []);
+      const { runs, attempts, providerThreads } =
+        yield* orchestrator.getThreadProjection(steerThreadId);
+      const [run, attempt, providerThread] = [runs[0]!, attempts[0]!, providerThreads[0]!];
+      const now = yield* DateTime.now;
+      const providerSessionId = ProviderSessionId.make(`session:guest-steer-${started}`);
+      const base = { threadId: steerThreadId, occurredAt: now };
+      const eventSink = yield* EventSink.EventSinkV2;
+      yield* eventSink.write({
+        events: [
+          {
+            ...base,
+            id: EventId.make(`session:${started}`),
+            type: "provider-session.attached",
+            payload: {
+              id: providerSessionId,
+              driver: adapter.driver,
+              providerInstanceId: instanceId,
+              status: "ready",
+              cwd: "/repo",
+              model: "gpt-5.1-codex",
+              capabilities: CodexProviderCapabilities,
+              createdAt: now,
+              updatedAt: now,
+              lastError: null,
+            },
+          },
+          {
+            ...base,
+            id: EventId.make(`provider-thread:${started}`),
+            type: "provider-thread.updated",
+            payload: { ...providerThread, providerSessionId },
+          },
+          {
+            ...base,
+            id: EventId.make(`run:${started}`),
+            type: "run.updated",
+            payload: { ...run, status: "running", startedAt: now },
+          },
+          {
+            ...base,
+            id: EventId.make(`attempt:${started}`),
+            type: "run-attempt.updated",
+            payload: {
+              ...attempt,
+              status: "running",
+              startedAt: now,
+              startedModes: { runtimeMode: started },
+            },
+          },
+          {
+            ...base,
+            id: EventId.make(`turn:${started}`),
+            type: "provider-turn.updated",
+            payload: {
+              id: ProviderTurnId.make(`turn:guest-steer-${started}`),
+              providerThreadId: providerThread.id,
+              nodeId: run.rootNodeId!,
+              runAttemptId: attempt.id,
+              nativeTurnRef: null,
+              ordinal: 1,
+              status: "running",
+              startedAt: now,
+              completedAt: null,
+            },
+          },
+        ],
+      });
+      const second = yield* Effect.exit(
+        guestShares.submit(token, { submissionId: submissionId(), text: "Second" }, []),
+      );
+      // No provider process runs here, so a steer fails where a waiting message is taken.
+      assert.equal(Exit.isFailure(second), steers);
+      const after = yield* orchestrator.getThreadRecords(steerThreadId, ["runs"]);
+      assert.deepEqual(
+        after.runs.map(({ status }) => status),
+        steers ? ["running"] : ["running", "queued"],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("keeps a steer the agent did not take the guest's when it is sent again", () =>
+  Effect.gen(function* () {
+    const steerThreadId = ThreadId.make("thread:guest-steer-again");
+    const { orchestrator, guestShares, token } = yield* sendingGuest(steerThreadId);
+    yield* guestShares.submit(token, { submissionId: submissionId(), text: "$review this" }, []);
+    const read = orchestrator.getThreadRecords(steerThreadId, ["messages", "runs"]);
+    const { messages, runs } = yield* read;
+    const [message] = messages;
+    const [run] = runs;
+    if (message?.context?.guest === undefined || run === undefined) {
+      return assert.fail("Expected the guest's message and its run.");
+    }
+    const { guest } = message.context;
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("command:steer-again"),
+      threadId: steerThreadId,
+      messageId: message.id,
+      steerFollowUpOfRunId: run.id,
+      text: message.text,
+      context: { version: 1, records: [], guest: { ...guest, text: "Forged" } },
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const again = yield* read;
+    assert.deepEqual(again.messages.find(({ id }) => id === message.id)?.context?.guest, guest);
+    // Still the link's, so ending the link still withdraws it.
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-steer-again"),
+      threadId: steerThreadId,
+    });
+    assert.equal((yield* read).runs.at(-1)?.status, "cancelled");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
@@ -1178,12 +1357,22 @@ it.effect("cancels a guest's waiting messages when its link ends and leaves runn
     assert.equal(waiting, "queued");
     assert.notEqual(running, "queued");
 
+    // Only by its own link: another link's token leaves the message waiting.
+    const withdrawn = submissionId();
+    yield* guestShares.submit(token, { submissionId: withdrawn, text: "Third" }, []);
+    const request = { messageId: GuestMessageId.make(`${token.split(".")[0]}:${withdrawn}`) };
+    const other = yield* sendingGuest(ThreadId.make("thread:guest-send-other"));
+    yield* guestShares.cancel(other.token, request);
+    assert.deepEqual(yield* runStatuses, [running, "queued", "queued"]);
+    yield* guestShares.cancel(token, request);
+    assert.deepEqual(yield* runStatuses, [running, "queued", "cancelled"]);
+
     yield* orchestrator.dispatch({
       type: "thread.guest-share.close",
       commandId: CommandId.make("close-sending-share"),
       threadId: endedThreadId,
     });
-    assert.deepEqual(yield* runStatuses, [running, "cancelled"]);
+    assert.deepEqual(yield* runStatuses, [running, "cancelled", "cancelled"]);
 
     // A link that runs out changes no record, so its waiting message is dropped when its turn comes.
     const expiredThreadId = ThreadId.make("thread:guest-send-expired");
@@ -1201,7 +1390,7 @@ it.effect("cancels a guest's waiting messages when its link ends and leaves runn
     const { runs } = yield* orchestrator.getThreadRecords(expiredThreadId, ["runs"]);
     const [first, second] = runs;
     if (first === undefined || second === undefined) return assert.fail("Expected two runs.");
-    yield* TestClock.adjust(GUEST_SHARE_TTL_MS + 1);
+    yield* TestClock.adjust(GUEST_SHARE_TTL_MS.day + 1);
     yield* orchestrator.dispatch({
       type: "run.interrupt",
       commandId: CommandId.make("owner-stops-first"),
@@ -1367,6 +1556,8 @@ it.effect("lets a guest who may send stop a run and answer one approval, and no 
       viewing.guestShares.holdQuestion(viewing.token, {
         requestId: RuntimeRequestId.make("inside"),
       }),
+      viewing.guestShares.cancel(viewing.token, { messageId: GuestMessageId.make("any") }),
+      viewing.guestShares.skills(viewing.token),
     ]) {
       assert.equal((yield* Effect.flip(refused)).reason, "unavailable");
     }

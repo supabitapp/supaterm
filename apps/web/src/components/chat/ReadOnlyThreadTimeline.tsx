@@ -60,6 +60,8 @@ export function ReadOnlyThreadTimeline(props: {
   readonly threadKey: string;
   readonly projection: OrchestrationV2ThreadProjection;
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
+  /** The folder file paths are shown relative to. Unset, they show in full. */
+  readonly workspaceRoot?: string | undefined;
   /** Where expanded rows read an item's detail. */
   readonly turnItemSource: TurnItemSource;
   /** Preview URLs for the messages' attachments, keyed by attachment id. */
@@ -164,7 +166,7 @@ export function ReadOnlyThreadTimeline(props: {
           markdownCwd={undefined}
           resolvedTheme={resolvedTheme}
           timestampFormat="locale"
-          workspaceRoot={undefined}
+          workspaceRoot={props.workspaceRoot}
           anchorMessageId={null}
           onAnchorReady={ignore}
           onAnchorSizeChanged={ignore}
