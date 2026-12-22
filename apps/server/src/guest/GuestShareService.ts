@@ -490,7 +490,8 @@ const make = Effect.gen(function* () {
       messageId: MessageId.make(sendCommandId),
       text: request.text,
       attachments,
-      dispatchMode: { type: "queue_after_active" },
+      deliveryIntent: "auto",
+      dispatchMode: { type: "start_immediately" },
       createdBy: "user",
       creationSource: "web",
     }).pipe(
