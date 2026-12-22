@@ -1,3 +1,16 @@
+import {
+  draftConfig,
+  draftProblem,
+  draftProblemCopy,
+  initialDraft,
+  keepsSavedValue,
+  newVariableDraft,
+  takenServerNames,
+  type McpServerDraft,
+  type McpServerDraftProblem,
+  type McpServerFormMode,
+  type McpVariableDraft,
+} from "@supaterm/client-runtime/mcp-server-form";
 import type { EnvironmentId, McpServerConfig } from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { GlobeIcon, PlusIcon, TerminalIcon, XIcon } from "@supaterm/icons";
@@ -24,20 +37,6 @@ import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
-import {
-  configOf,
-  draftOf,
-  draftProblem,
-  keepsSavedValue,
-  newVariableDraft,
-  type McpServerDraft,
-  type McpServerDraftProblem,
-  type McpVariableDraft,
-} from "./mcpServerForm.logic";
-
-type Mode =
-  | { readonly kind: "add" }
-  | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig };
 
 export function useMcpServerDialog(options: {
   readonly environmentId: EnvironmentId;
@@ -45,10 +44,13 @@ export function useMcpServerDialog(options: {
   readonly names: ReadonlySet<string>;
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }) {
-  const [session, setSession] = useState<{ readonly mode: Mode; readonly id: number } | null>(null);
+  const [session, setSession] = useState<{
+    readonly mode: McpServerFormMode;
+    readonly id: number;
+  } | null>(null);
   // Never reset, so a save that finishes late can't match a dialog opened after it.
   const sessions = useRef(0);
-  const open = (mode: Mode) => setSession({ mode, id: ++sessions.current });
+  const open = (mode: McpServerFormMode) => setSession({ mode, id: ++sessions.current });
   const dialog = (
     <Dialog
       open={session !== null}
@@ -85,7 +87,7 @@ function McpServerForm({
   onAdded,
   onClose,
 }: {
-  readonly mode: Mode;
+  readonly mode: McpServerFormMode;
   readonly environmentId: EnvironmentId;
   readonly names: ReadonlySet<string>;
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
@@ -96,14 +98,12 @@ function McpServerForm({
   const formId = useId();
   const clientFields = useRef<HTMLDivElement>(null);
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const [draft, setDraft] = useState(() =>
-    mode.kind === "edit" ? draftOf(mode.name, mode.config.transport) : draftOf(""),
-  );
+  const [draft, setDraft] = useState(() => initialDraft(mode));
   const [otherVariables, setOtherVariables] = useState<ReadonlyArray<McpVariableDraft>>([]);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const taken = new Set([...names].filter((name) => mode.kind !== "edit" || name !== mode.name));
+  const taken = takenServerNames(mode, names);
   // Another client or an agent can remove the server while this is open, and saving would add it
   // back. Once gone it stays gone, so a replacement with the same name is never overwritten.
   const [removed, setRemoved] = useState(false);
@@ -123,7 +123,7 @@ function McpServerForm({
     setAttempted(true);
     if (saving || removed || draftProblem(draft, taken) !== undefined) return;
     const name = draft.name.trim();
-    const config = configOf(draft, mode.kind === "edit" ? mode.config : undefined);
+    const config = draftConfig(draft, mode.kind === "edit" ? mode.config : undefined);
     setSaving(true);
     setFailure(null);
     const result = await save({
@@ -449,40 +449,10 @@ function Field({
 }
 
 function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
-  const message = (() => {
-    switch (problem.field) {
-      case "name":
-        return problem.reason === "taken" ? (
-          <T>Supaterm already has a server with this name.</T>
-        ) : (
-          <T>Use lowercase letters, digits, - and _, starting with a letter.</T>
-        );
-      case "command":
-        return <T>Enter the command that starts the server.</T>;
-      case "url":
-        return problem.reason === "missing" ? (
-          <T>Enter the server's URL.</T>
-        ) : (
-          <T>Enter an http:// or https:// URL.</T>
-        );
-      case "clientId":
-        return <T>Enter the client ID you registered.</T>;
-      case "issuer":
-      case "tokenEndpoint":
-        return <T>Enter an http:// or https:// URL.</T>;
-      case "variable":
-        return problem.reason === "name" ? (
-          <T>Give it a name without spaces.</T>
-        ) : problem.reason === "duplicate" ? (
-          <T>This name is already used above.</T>
-        ) : (
-          <T>Enter a value, or remove it.</T>
-        );
-    }
-  })();
+  const m = useMessages();
   return (
     <span role="alert" className="text-xs text-destructive-foreground">
-      {message}
+      {m(draftProblemCopy(problem))}
     </span>
   );
 }

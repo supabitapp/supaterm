@@ -19,7 +19,7 @@ import { msg, T, useGT, useMessages, type M } from "gt-react";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { isWebUrl } from "../../browser/webUrl";
+import { isWebUrl } from "@supaterm/shared/url";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";

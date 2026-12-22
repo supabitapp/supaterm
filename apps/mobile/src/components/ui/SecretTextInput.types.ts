@@ -1,3 +1,7 @@
+export interface SecretTextInputHandle {
+  readonly focus: () => void;
+}
+
 export interface SecretTextInputProps {
   readonly accessibilityLabel: string;
   readonly placeholder: string;
@@ -7,4 +11,10 @@ export interface SecretTextInputProps {
   readonly onSubmitEditing: (value: string) => void;
   readonly showPasteButton?: boolean;
   readonly editable: boolean;
+  /** False shows the text with no eye toggle. Defaults to true. */
+  readonly secret?: boolean;
+  /** Drops the box, for a field inside a list row. */
+  readonly plain?: boolean;
+  /** iOS only: the Android field can't be focused from here. */
+  readonly onMount?: (handle: SecretTextInputHandle | null) => void;
 }

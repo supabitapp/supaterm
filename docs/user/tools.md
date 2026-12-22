@@ -11,12 +11,10 @@ an agent's own server from a sign-in or startup warning, you can turn it back on
 
 **Needs attention** and **Disabled agent servers** appear in
 **Settings → Providers** when the gateway is off and **Settings → Tools** when it is on.
-On mobile, an agent's own server asks you to sign in at the end of the conversation. If the session
-has ended, send a message in that thread to start a new session and get a fresh sign-in prompt.
+If a sign-in there says the session has ended, choose **Open thread** and send a message to start a
+new one, then sign in again.
 
-The mobile app's **Settings → Tools** lists the environment's servers. Sign in or out, turn a server
-back on, or remove it there. Add or edit a server, and manage one project's servers, on web or
-desktop.
+The mobile app has the same page, and you can add, edit, turn off and remove servers there too.
 
 You can also edit `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json`
 by default). Supaterm reads the file as soon as it's saved.

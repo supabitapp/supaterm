@@ -1,4 +1,3 @@
-import { McpStartupSignIn } from "./McpSignInSheet";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import nativePush from "@supaterm/mobile-push";
 import { threadHandoffClosesComposer } from "@supaterm/client-runtime/state/peerLinks";
@@ -2009,18 +2008,12 @@ function ThreadDetailBody(
                   pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   footer={
-                    <>
-                      <McpStartupSignIn
-                        environmentId={props.environmentId}
-                        threadId={props.selectedThread.id}
+                    props.missingWorkspace ? (
+                      <MissingWorkspaceCard
+                        thread={props.selectedThread}
+                        workspace={props.missingWorkspace}
                       />
-                      {props.missingWorkspace ? (
-                        <MissingWorkspaceCard
-                          thread={props.selectedThread}
-                          workspace={props.missingWorkspace}
-                        />
-                      ) : null}
-                    </>
+                    ) : null
                   }
                   worktreeSetup={props.worktreeSetup}
                   preparingWorktree={preparingWorktreeInFeed}

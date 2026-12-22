@@ -4,9 +4,14 @@ import {
   type McpServerTransport,
   type McpServerVariable,
 } from "@supaterm/contracts";
+import { isWebUrl } from "@supaterm/shared/url";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
 
-import { isWebUrl } from "../../browser/webUrl";
+/** What the form was opened for: a new server or a saved one. */
+export type McpServerFormMode =
+  | { readonly kind: "add" }
+  | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig };
 
 /** An environment variable or header being edited. */
 export interface McpVariableDraft {
@@ -52,6 +57,17 @@ export const newVariableDraft = (): McpVariableDraft => ({
   sensitive: true,
 });
 
+export const initialDraft = (mode: McpServerFormMode): McpServerDraft =>
+  mode.kind === "edit" ? draftOf(mode.name, mode.config.transport) : draftOf("");
+
+/** The names a draft can't take: every server's on the environment, except the one being edited. */
+export function takenServerNames(
+  mode: McpServerFormMode,
+  names: Iterable<string>,
+): ReadonlySet<string> {
+  return new Set([...names].filter((name) => mode.kind !== "edit" || name !== mode.name));
+}
+
 export function draftOf(name: string, transport?: McpServerTransport): McpServerDraft {
   const variables = (
     transport === undefined ? [] : transport.type === "stdio" ? transport.env : transport.headers
@@ -92,6 +108,10 @@ function oauthDraftOf(
 export const keepsSavedValue = (variable: McpVariableDraft) =>
   variable.savedAs !== undefined && variable.value.length === 0;
 
+/** A variable added and left without entering anything, which mobile's editor drops. */
+export const isBlankVariable = (variable: McpVariableDraft) =>
+  variable.savedAs === undefined && variable.name.trim() === "" && variable.value === "";
+
 export type McpServerDraftProblem =
   | { readonly field: "name"; readonly reason: "invalid" | "taken" }
   | { readonly field: "command" | "url"; readonly reason: "missing" | "invalid" }
@@ -104,6 +124,53 @@ export type McpServerDraftProblem =
       readonly id: number;
       readonly reason: "name" | "duplicate" | "value";
     };
+
+export function draftProblemCopy(problem: McpServerDraftProblem): string {
+  switch (problem.field) {
+    case "name":
+      return problem.reason === "taken"
+        ? msg("Supaterm already has a server with this name.")
+        : msg("Use lowercase letters, digits, - and _, starting with a letter.");
+    case "command":
+      return msg("Enter the command that starts the server.");
+    case "url":
+      return problem.reason === "missing"
+        ? msg("Enter the server's URL.")
+        : msg("Enter an http:// or https:// URL.");
+    case "clientId":
+      return msg("Enter the client ID you registered.");
+    case "issuer":
+    case "tokenEndpoint":
+      return msg("Enter an http:// or https:// URL.");
+    case "variable":
+      return problem.reason === "name"
+        ? msg("Give it a name without spaces.")
+        : problem.reason === "duplicate"
+          ? msg("This name is already used above.")
+          : msg("Enter a value, or remove it.");
+  }
+}
+
+/** Mobile's note under the variables; web sets the reference in code type. */
+export const VARIABLE_REFERENCE_HINT = msg`Write ${{ reference: "${NAME}" }} to read a value from the environment's variables instead of saving it here.`;
+
+/** The form's section that holds the field with the problem. */
+export function draftProblemSection(
+  problem: McpServerDraftProblem,
+): "server" | "variables" | "client" {
+  switch (problem.field) {
+    case "name":
+    case "command":
+    case "url":
+      return "server";
+    case "variable":
+      return "variables";
+    case "clientId":
+    case "issuer":
+    case "tokenEndpoint":
+      return "client";
+  }
+}
 
 const isServerName = Schema.is(McpServerName);
 const VARIABLE_NAME = /^[^\s=:]+$/;
@@ -197,7 +264,8 @@ function oauthOf(oauth: McpOAuthDraft): Extract<McpServerTransport, { type: "htt
   };
 }
 
-export function configOf(
+/** The config to save. `previous` is the server being edited: its switch carries over. */
+export function draftConfig(
   draft: McpServerDraft,
   previous?: Pick<McpServerConfig, "enabled">,
 ): McpServerConfig {

@@ -2,6 +2,7 @@ import { requireNativeView } from "expo";
 import { useState } from "react";
 import { processColor, View, type NativeSyntheticEvent, type ViewProps } from "react-native";
 
+import { cn } from "../../lib/cn";
 import { flattenThemeColor } from "../../lib/mobileTheme";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { SecretRevealButton } from "./SecretRevealButton";
@@ -36,12 +37,18 @@ function nativeColor(value: string) {
  * offer logins above the keyboard. This field is a native EditText that reports no autofill type.
  * The frame matches AppTextInput's.
  */
-export function SecretTextInput(props: SecretTextInputProps) {
+export function SecretTextInput({ secret = true, plain = false, ...props }: SecretTextInputProps) {
   const theme = useUniwindTheme();
-  const surface = theme["--color-input"];
+  const surface = theme[plain ? "--color-grouped-card" : "--color-input"];
   const [revealed, setRevealed] = useState(false);
   return (
-    <View className="min-h-13.5 flex-row items-center gap-1 rounded-2xl border border-input-border bg-input pr-1.5 pl-3.5">
+    <View
+      className={cn(
+        "flex-row items-center gap-1",
+        plain ? "flex-1" : "min-h-13.5 rounded-2xl border border-input-border bg-input pl-3.5",
+        !plain && (secret ? "pr-1.5" : "pr-3.5"),
+      )}
+    >
       <NativeSecretInput
         inputLabel={props.accessibilityLabel}
         value={props.value}
@@ -51,12 +58,14 @@ export function SecretTextInput(props: SecretTextInputProps) {
         cursorColor={nativeColor(flattenThemeColor(theme["--color-focus"], surface))}
         fontSize={FONT_SIZE}
         editable={props.editable}
-        revealed={revealed}
+        revealed={!secret || revealed}
         onChangeText={(event) => props.onChangeText(event.nativeEvent.value)}
         onSubmit={(event) => props.onSubmitEditing(event.nativeEvent.value)}
         style={{ flex: 1, height: LINE_HEIGHT }}
       />
-      <SecretRevealButton revealed={revealed} onPress={() => setRevealed(!revealed)} />
+      {secret ? (
+        <SecretRevealButton revealed={revealed} onPress={() => setRevealed(!revealed)} />
+      ) : null}
     </View>
   );
 }

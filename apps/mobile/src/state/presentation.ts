@@ -12,6 +12,7 @@ import {
   createEnvironmentSummaryAtoms,
 } from "@supaterm/client-runtime/state/presentation";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
+import { createMcpFailuresAtom } from "@supaterm/client-runtime/tools-settings";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
@@ -28,6 +29,8 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   stateAtom: environmentCatalog.stateAtom,
   serverConfigValueAtom: serverEnvironment.configValueAtom,
 });
+
+export const mcpFailuresByEnvironmentAtom = createMcpFailuresAtom(environmentPresentations);
 
 const savedOfflineEnvironmentIdsAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);

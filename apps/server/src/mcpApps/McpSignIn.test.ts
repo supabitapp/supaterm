@@ -44,6 +44,7 @@ const now = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
 const projectId = ProjectId.make("project-sign-in");
 const threadId = ThreadId.make("thread-a");
 const otherThreadId = ThreadId.make("thread-b");
+const otherProviderThreadId = ProviderThreadId.make("provider-thread-other");
 const providerThreadId = ProviderThreadId.make("provider-thread-a");
 const providerSessionId = ProviderSessionId.make("provider-session-a");
 const claude = ProviderInstanceId.make("claudeAgent");
@@ -230,9 +231,12 @@ const withHarness = <A, E>(
     readonly noReconnect?: boolean;
     /** Another thread still works on the shared provider session. */
     readonly othersWorking?: boolean;
+    /** Another chat was offered the server and waits for its sign-in too. */
+    readonly otherChat?: boolean;
   },
   body: (input: {
     readonly service: McpSignIn.McpSignIn["Service"];
+    readonly mcpSessions: McpProviderSessions.McpProviderSessions["Service"];
     readonly calls: {
       readonly supatermCompleted: Array<string>;
       readonly native: Array<string>;
@@ -344,7 +348,7 @@ const withHarness = <A, E>(
       ),
     ),
   );
-  const layerAll = Layer.mergeAll(layerCore, layerGateway, layerSignIn);
+  const layerAll = Layer.mergeAll(layerCore, layerGateway, layerSignIn, McpProviderSessions.layer);
   return Effect.gen(function* () {
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const gateway = yield* McpGateway.McpGateway;
@@ -370,12 +374,22 @@ const withHarness = <A, E>(
         },
       });
     }
-    if (options.unrouted !== true) {
+    if (options.otherChat) {
+      yield* seedThread({
+        id: otherThreadId,
+        providerThreadId: otherProviderThreadId,
+        providerSessionId: ProviderSessionId.make("session-other"),
+      });
+    }
+    for (const routedThreadId of [
+      ...(options.unrouted ? [] : [threadId]),
+      ...(options.otherChat ? [otherThreadId] : []),
+    ]) {
       yield* gateway.route({
         enabled: true,
         providerInstanceId: claude,
-        threadId,
-        credentialId: "cred-a",
+        threadId: routedThreadId,
+        credentialId: `cred-${routedThreadId}`,
         endpoint: "http://127.0.0.1/mcp",
         authorizationHeader: "Bearer test",
         tools: agentTools(
@@ -391,7 +405,8 @@ const withHarness = <A, E>(
       });
     }
     const service = yield* McpSignIn.McpSignIn;
-    return yield* body({ service, calls });
+    const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+    return yield* body({ service, mcpSessions, calls });
   }).pipe(Effect.provide(layerAll));
 };
 
@@ -434,6 +449,35 @@ it.effect(
         );
       }
     }),
+);
+
+it.effect("one chat's sign-in through Supaterm settles every chat that shares it", () =>
+  withHarness({ enabled: true, otherChat: true }, ({ service, mcpSessions }) =>
+    Effect.gen(function* () {
+      for (const [waiting, provider] of [
+        [threadId, providerThreadId],
+        [otherThreadId, otherProviderThreadId],
+      ] as const) {
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("env-test"),
+          threadId: waiting,
+          providerSessionId: `session-${waiting}`,
+          providerInstanceId: claude,
+          endpoint: "http://127.0.0.1/mcp",
+          authorizationHeader: "Bearer test",
+          browserToolsAvailable: false,
+        });
+        yield* mcpSessions.reportStartup(waiting, claude, "logs", {
+          canDisable: false,
+          needsAuth: true,
+          providerThreadId: provider,
+        });
+      }
+      yield* service.start(input);
+      yield* service.complete({ ...input, callbackUrl });
+      assert.deepStrictEqual(yield* mcpSessions.startupFailures, []);
+    }),
+  ),
 );
 
 it.effect("finishes a sign-in only with the owner that started it", () =>
