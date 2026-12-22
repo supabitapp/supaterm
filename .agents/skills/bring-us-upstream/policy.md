@@ -71,7 +71,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### migration-skips
 
 - skipped: none
-- reason: Upstream migrations Supaterm does not run, as `` `180_UpstreamName` (policy id) `` separated by commas. `scripts/migrations.py` reads this list. Skips through upstream 172 have empty entries in `Migrations.ts` instead. To bring a skipped migration later, append it at the next free id and remove it here.
+- reason: Upstream migrations Supaterm does not run, as `` `180_UpstreamName` (policy id) `` separated by commas. `scripts/migrations.py` reads this list. Skips through upstream 172 have empty entries in `Migrations.ts` instead. To bring a skipped migration later, append it at the next free id and keep it listed, which exempts it from the order check.
 - revisit: never
 
 ## Deferred

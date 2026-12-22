@@ -16,9 +16,8 @@ import {
 } from "@supaterm/shared/databaseMigrationLog";
 
 /**
- * One append-only sequence. New entries, ported ones included, take the next
- * free id. Never edit, renumber, or remove an entry on main. The migrator skips
- * every id up to the highest one a database recorded.
+ * Append only, under the migration rule in AGENTS.md. The migrator skips every
+ * id up to the highest one a database recorded.
  */
 const migrationEntries = [
   [1, "Baseline", () => import("./Migrations/001_Baseline.ts")],
