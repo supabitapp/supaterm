@@ -22419,6 +22419,8 @@
   "0c92979a2d103ef5": "Obter link",
   "f5597a1137d32a3f": "Link expirado",
   "7414b98c3429cc2a": ["Link ativo: ", ["access"]],
+  "b13fa15f47629404": "Não foi possível obter o link.",
+  "c6cb4ec7bac0a95a": [["status"], ". Copiar link"],
   "332c06fb4b4e7392": "Abrir em outro dispositivo",
   "c50e37dea7e5738e": "Use este link para abrir a thread em um navegador no seu celular ou em outro computador. Qualquer pessoa com o link vê a thread inteira, incluindo a saída dos comandos e o raciocínio do agente.",
   "9c57ae05147697fb": "O que o link permite",

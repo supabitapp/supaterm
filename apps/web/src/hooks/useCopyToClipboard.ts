@@ -252,6 +252,26 @@ export async function writePngToClipboard(
   }
 }
 
+/** Copies text still on its way. The write starts at once: Safari refuses one made after a reply. */
+export async function writePendingTextToClipboard(
+  value: Promise<string>,
+  target?: ClipboardTarget,
+): Promise<boolean> {
+  if (
+    typeof navigator !== "undefined" &&
+    focusedClipboard()?.write &&
+    typeof ClipboardItem !== "undefined"
+  ) {
+    const text = value.then((resolved) => new Blob([resolved], { type: "text/plain" }));
+    void text.catch(() => undefined);
+    try {
+      await focusedClipboard().write([new ClipboardItem({ "text/plain": text })]);
+      return true;
+    } catch {}
+  }
+  return writeTextToClipboard(await value, target);
+}
+
 export async function readTextFromClipboard(target?: ClipboardTarget): Promise<string> {
   if (
     typeof window === "undefined" ||
@@ -288,6 +308,7 @@ export function useCopyToClipboard<TContext = void>({
     options?: { requireHtml?: boolean },
   ) => void;
   copyPngToClipboard: (png: () => Promise<Blob>, ctx: TContext) => void;
+  copyPendingTextToClipboard: (value: Promise<string>, ctx: TContext) => void;
   isCopied: boolean;
 } {
   const [isCopied, setIsCopied] = React.useState(false);
@@ -329,6 +350,11 @@ export function useCopyToClipboard<TContext = void>({
   const copyPngToClipboard = useStableCallback((png: () => Promise<Blob>, ctx: TContext): void => {
     settleCopy(writePngToClipboard(png, target), ctx);
   });
+  const copyPendingTextToClipboard = useStableCallback(
+    (value: Promise<string>, ctx: TContext): void => {
+      settleCopy(writePendingTextToClipboard(value, target), ctx);
+    },
+  );
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears the copied-state reset timer on unmount
   React.useEffect(() => {
@@ -339,5 +365,5 @@ export function useCopyToClipboard<TContext = void>({
     };
   }, []);
 
-  return { copyToClipboard, copyPngToClipboard, isCopied };
+  return { copyToClipboard, copyPngToClipboard, copyPendingTextToClipboard, isCopied };
 }

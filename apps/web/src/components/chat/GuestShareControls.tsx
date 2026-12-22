@@ -13,18 +13,20 @@ import {
 } from "@supaterm/client-runtime/state/guest-share";
 import {
   AuthOrchestrationOperateScope,
+  type EnvironmentId,
   type GuestShareAccess,
   guestShareAccess,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@supaterm/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, CopyIcon, SmartphoneIcon, TriangleAlertIcon } from "@supaterm/icons";
-import { useId, useState } from "react";
+import { CheckIcon, CopyIcon, LinkIcon, SmartphoneIcon, TriangleAlertIcon } from "@supaterm/icons";
+import { useId, useRef, useState } from "react";
 import { Atom } from "effect/reactivity";
 
-import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { type ClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { cn } from "~/lib/utils";
 import { useQuietThreadProjection, useThreadUpdatedAt } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
@@ -33,7 +35,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { DialogWindow } from "../DialogWindow";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Button } from "../ui/button";
+import { showAnchoredCopyErrorToast } from "../ui/anchoredCopyToast";
+import { Button, InlineButton } from "../ui/button";
 import {
   Dialog,
   DialogDescription,
@@ -45,6 +48,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Radio, RadioGroup } from "../ui/radio-group";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { guestShareDialog } from "./guestShareDialogState";
 
 const NO_THREAD = Atom.make(null);
@@ -56,6 +60,19 @@ function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShar
     threadRef === null ? NO_THREAD : environmentThreadDetails.quietThreadAtom(threadRef),
     selectGuestShare,
   );
+}
+
+const GUEST_LINK_CLIPBOARD_TARGET: ClipboardTarget = {
+  target: "guest link",
+  unavailableMessage: msg("Clipboard API is unavailable while copying the link."),
+  failureMessage: msg("Failed to copy the link to the clipboard."),
+};
+
+function useGuestShareLevels(environmentId: EnvironmentId) {
+  const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
+  const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  return guestShareLevels(canCreate, mayOperate, config ?? undefined);
 }
 
 export function GuestShareDialogHost() {
@@ -91,12 +108,7 @@ function GuestShareDialog({
   const share = thread?.guestShare ?? null;
   const expired = useDeadlinePassed(share === null ? null : Date.parse(share.expiresAt));
   const activeShare = expired ? null : share;
-  const canCreate = useAtomValue(
-    serverEnvironment.createGuestShare.permissionAtom(threadRef.environmentId),
-  );
-  const mayOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
-  const config = useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId));
-  const levels = guestShareLevels(canCreate, mayOperate, config ?? undefined);
+  const levels = useGuestShareLevels(threadRef.environmentId);
   const accessLabelId = useId();
   const [picked, setPicked] = useState<GuestShareAccess | null>(null);
   const { access, replaces } = resolveGuestShareChoice({
@@ -108,11 +120,7 @@ function GuestShareDialog({
     reportFailure: false,
   });
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: {
-      target: "guest link",
-      unavailableMessage: msg("Clipboard API is unavailable while copying the link."),
-      failureMessage: msg("Failed to copy the link to the clipboard."),
-    },
+    target: GUEST_LINK_CLIPBOARD_TARGET,
   });
   const [requested, setState] = useState<CreateState>({ status: "idle" });
   // Another device can end the link while this dialog shows it.
@@ -265,7 +273,6 @@ function GuestShareDialog({
   );
 }
 
-/** Header status for a shared thread, with the way to end the share. */
 export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const share = useThreadGuestShare(threadRef);
   const closeGuestShare = useOrchestrationCommand(threadEnvironment.closeGuestShare, {
@@ -274,12 +281,11 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   const [closing, setClosing] = useState(false);
   if (share === null) return null;
   return (
-    <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
-      <SmartphoneIcon aria-hidden className="size-3.5" />
-      <GuestShareStatus share={share} />
-      <Button
-        size="xs"
-        variant="ghost-muted"
+    <div className="flex shrink-0 items-center gap-2 text-muted-foreground text-xs">
+      <GuestShareStatus key={share.id} threadRef={threadRef} share={share} />
+      <InlineButton
+        tone="muted"
+        touchTarget="padded"
         disabled={closing}
         onClick={async () => {
           setClosing(true);
@@ -291,21 +297,87 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
         }}
       >
         <T>Turn off link</T>
-      </Button>
+      </InlineButton>
     </div>
   );
 }
 
-function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
+function GuestShareStatus({
+  threadRef,
+  share,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly share: ThreadGuestShare;
+}) {
   const gt = useGT();
   const m = useMessages();
   const expired = useDeadlinePassed(Date.parse(share.expiresAt));
+  const levels = useGuestShareLevels(threadRef.environmentId);
+  const access = guestShareAccess(share);
   // The share stays on the thread after it expires, until the owner clears it.
+  const label = expired
+    ? gt`Link expired`
+    : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[access].label) }}`;
+  if (!expired && levels.includes(access)) {
+    return <CopyGuestLinkButton threadRef={threadRef} share={share} label={label} />;
+  }
   return (
-    <span>
-      {expired
-        ? gt`Link expired`
-        : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
-    </span>
+    <>
+      <SmartphoneIcon aria-hidden className="size-3.5" />
+      <span>{label}</span>
+    </>
+  );
+}
+
+function CopyGuestLinkButton({
+  threadRef,
+  share,
+  label,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly share: ThreadGuestShare;
+  readonly label: string;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const ref = useRef<HTMLButtonElement>(null);
+  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
+    reportFailure: false,
+  });
+  const { copyPendingTextToClipboard, isCopied } = useCopyToClipboard({
+    target: GUEST_LINK_CLIPBOARD_TARGET,
+    onError: (error) => showAnchoredCopyErrorToast(ref, error, m),
+  });
+  // Clients never hold the link itself. Asked for by id, the server returns it and never makes one.
+  const readLink = async () => {
+    const result = await createGuestShare({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, access: guestShareAccess(share), shareId: share.id },
+    });
+    if (result._tag === "Success") return result.value.url;
+    const error = squashAtomCommandFailure(result);
+    throw error instanceof Error ? error : new Error(gt`Could not get the link.`);
+  };
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          ref={ref}
+          size="xs"
+          variant="ghost"
+          aria-label={isCopied ? gt`Copied` : gt`${{ status: label }}. Copy link`}
+          onClick={() => {
+            if (!isCopied) copyPendingTextToClipboard(readLink());
+          }}
+        />
+      }
+      label={isCopied ? gt`Copied` : gt`Copy link`}
+    >
+      {isCopied ? <CheckIcon /> : <LinkIcon />}
+      <span className="grid text-start">
+        <span className={cn("col-start-1 row-start-1", isCopied && "invisible")}>{label}</span>
+        {isCopied ? <span className="col-start-1 row-start-1">{gt`Copied`}</span> : null}
+      </span>
+    </SharedTooltipTrigger>
   );
 }

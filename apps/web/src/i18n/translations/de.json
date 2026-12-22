@@ -22460,6 +22460,8 @@
   "0c92979a2d103ef5": "Link abrufen",
   "f5597a1137d32a3f": "Link abgelaufen",
   "7414b98c3429cc2a": ["Link aktiv: ", ["access"]],
+  "b13fa15f47629404": "Der Link konnte nicht abgerufen werden.",
+  "c6cb4ec7bac0a95a": [["status"], ". Link kopieren"],
   "332c06fb4b4e7392": "Auf einem anderen Gerät öffnen",
   "c50e37dea7e5738e": "Öffne den Thread mit diesem Link in einem Browser auf deinem Handy oder einem anderen Computer. Alle mit dem Link sehen den gesamten Thread, einschließlich Befehlsausgabe und Überlegungen des Agenten.",
   "9c57ae05147697fb": "Was der Link erlaubt",

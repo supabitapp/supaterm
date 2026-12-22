@@ -63,6 +63,8 @@ export const guestShareAccess = (
 export const GuestShareCreateInput = Schema.Struct({
   threadId: ThreadId,
   access: Schema.optional(GuestShareAccess),
+  /** Asks for this link alone. One that ended or changed fails with `changed`, and none is made. */
+  shareId: Schema.optional(GuestShareId),
 });
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 
@@ -79,7 +81,7 @@ const GUEST_SHARE_CREATE_MESSAGES = {
   relay_unavailable: "The Encrypted Relay did not connect. Try again.",
   thread_unavailable: "This thread cannot be opened by link.",
   read_failed: "Could not create the link. Try again.",
-  changed: "The link changed while it was being created.",
+  changed: "The link changed. Try again.",
 } as const;
 
 export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateError>()(

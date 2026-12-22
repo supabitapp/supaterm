@@ -22276,6 +22276,8 @@
   "0c92979a2d103ef5": "Hämta länk",
   "f5597a1137d32a3f": "Länken har gått ut",
   "7414b98c3429cc2a": ["Länk på: ", ["access"]],
+  "b13fa15f47629404": "Det gick inte att hämta länken.",
+  "c6cb4ec7bac0a95a": [["status"], ". Kopiera länk"],
   "332c06fb4b4e7392": "Öppna på en annan enhet",
   "c50e37dea7e5738e": "Använd den här länken för att öppna tråden i en webbläsare på din telefon eller en annan dator. Alla med länken ser hela tråden, inklusive kommandoutdata och agentens resonemang.",
   "9c57ae05147697fb": "Vad länken tillåter",

@@ -361,9 +361,14 @@ const make = Effect.gen(function* () {
     const current = before.guestShare
       ? yield* liveShare(input.threadId, before.guestShare.id).pipe(Effect.mapError(readFailed))
       : null;
-    if (current?.share.host === host && guestShareAccess(current.share) === access) {
+    if (
+      current?.share.host === host &&
+      guestShareAccess(current.share) === access &&
+      (input.shareId ?? current.share.id) === current.share.id
+    ) {
       return yield* linkTo(reach, current.share);
     }
+    if (input.shareId !== undefined) return yield* new GuestShareCreateError({ reason: "changed" });
     const shareId = GuestShareId.make(base64UrlEncode(yield* random.randomBytes(SHARE_ID_BYTES)));
     const now = yield* DateTime.now;
     const expiresAt = DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SHARE_TTL_MS }));

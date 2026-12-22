@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { canShareWithGuest } from "@supaterm/client-runtime/state/guest-share";
-import type { EnvironmentId } from "@supaterm/contracts";
+import { canShareWithGuest, guestShareLevels } from "@supaterm/client-runtime/state/guest-share";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@supaterm/contracts";
 
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 
 /**
  * Whether this environment offers "Open on another device": the user may create links there, and its
@@ -14,4 +15,13 @@ export function useCanShareWithGuest(environmentId: EnvironmentId | null): boole
   return useAtomValue(environmentServerConfigsAtom, (configs) =>
     canShareWithGuest(permitted, environmentId === null ? undefined : configs.get(environmentId)),
   );
+}
+
+export function useGuestShareLevels(environmentId: EnvironmentId | null) {
+  const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
+  const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const config = useAtomValue(environmentServerConfigsAtom, (configs) =>
+    environmentId === null ? undefined : configs.get(environmentId),
+  );
+  return guestShareLevels(canCreate, mayOperate, config);
 }

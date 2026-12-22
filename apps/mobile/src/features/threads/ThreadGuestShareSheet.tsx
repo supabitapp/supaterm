@@ -4,7 +4,6 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   GUEST_ACCESS_COPY,
   GUEST_FULL_ACCESS_WARNING,
-  guestShareLevels,
   isCreatedGuestShareLive,
   resolveGuestShareChoice,
 } from "@supaterm/client-runtime/state/guest-share";
@@ -14,7 +13,6 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import {
-  AuthOrchestrationOperateScope,
   type EnvironmentId,
   type GuestShareAccess,
   type ThreadGuestShare,
@@ -37,11 +35,11 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
-import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadGuestShare } from "./ThreadGuestShareBar";
+import { useGuestShareLevels } from "./useCanShareWithGuest";
 
 const TITLE = msg("Open on another device");
 const COPY_FEEDBACK_DURATION_MS = 1200;
@@ -77,12 +75,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     (status) => status === "deleted",
   );
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
-  const canCreate = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
-  const mayOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const config = useAtomValue(environmentServerConfigsAtom, (configs) =>
-    configs.get(environmentId),
-  );
-  const levels = guestShareLevels(canCreate, mayOperate, config);
+  const levels = useGuestShareLevels(environmentId);
   const [picked, setPicked] = useState<GuestShareAccess | null>(null);
   const { access, replaces } = resolveGuestShareChoice({
     share: activeShare,
