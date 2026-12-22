@@ -7197,6 +7197,14 @@
   ],
   "d71a78d5a0b8045d": "Obter ajuda",
   "078394a48c3a39e6": "Bluetooth",
+  "a12beed7b8610f14": [
+    "O ditado usa ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " porque o padrão do sistema é Bluetooth. Para usar o microfone Bluetooth, coloque-o em primeiro lugar."
+  ],
   "1ec5d119e92fc0bc": "Microfones Bluetooth podem perder as primeiras palavras. Experimente o microfone integrado ou um com fio.",
   "da406ce9e1f4229e": ["Modelo, ", ["label"]],
   "b9e49ec03efc8383": "Nenhuma thread ativa",

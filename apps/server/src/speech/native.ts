@@ -14,6 +14,7 @@ type Reply = {
   readonly type: "supaterm-speech-reply";
   readonly ok: boolean;
   readonly text?: string;
+  readonly language?: string;
   readonly error?: string;
   readonly supportsStreaming?: boolean;
   readonly supportsLongForm?: boolean;
@@ -242,7 +243,7 @@ async function loadNativeSpeechModelOnce(
     finish: async () => {
       const reply = await send({ kind: "finish" });
       if (typeof reply.text !== "string") throw new Error("Invalid speech stream response.");
-      return reply.text;
+      return { text: reply.text, language: reply.language };
     },
     reset: async () => {
       const inFlight = pending?.promise;
@@ -272,7 +273,7 @@ async function loadNativeSpeechModelOnce(
     ) => {
       const result = await send({ kind: "transcribe", pcm, options, filterSilence, vadPath });
       if (typeof result.text !== "string") throw new Error("Invalid speech process response.");
-      return { text: result.text };
+      return { text: result.text, language: result.language };
     },
     dispose,
   };

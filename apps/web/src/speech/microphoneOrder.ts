@@ -26,6 +26,28 @@ export function isBluetoothMicrophone(label: string | undefined) {
   return /\b(?:bluetooth|airpods|hands[- ]free (?:ag audio|hf audio))\b/i.test(label ?? "");
 }
 
+// Chromium on macOS ends each label with the input's transport, or a USB input's vendor and product.
+const MAC_BLUETOOTH = / \(Bluetooth(?: LE)?\)$/;
+const MAC_BUILT_IN = / \(Built-in\)$/;
+const MAC_USB = / \((?:USB|[0-9a-f]{4}:[0-9a-f]{4})\)$/i;
+
+/**
+ * The input that stands in for a Bluetooth system default, so a headset keeps its audio quality.
+ * Virtual and iPhone inputs never do: they can record silence or prompt. Neither does the built-in
+ * microphone of a closed MacBook, which stays listed while it is switched off.
+ */
+export function bluetoothStandIn(
+  devices: ReadonlyArray<BrowserMicrophone>,
+  builtInUsable: boolean,
+): BrowserMicrophone | undefined {
+  if (!MAC_BLUETOOTH.test(microphoneDevice(SYSTEM_DEFAULT, devices)?.label ?? "")) return undefined;
+  const named = devices.filter((device) => !isSystemDefaultDeviceId(device.deviceId));
+  return (
+    (builtInUsable ? named.find((device) => MAC_BUILT_IN.test(device.label)) : undefined) ??
+    named.find((device) => MAC_USB.test(device.label))
+  );
+}
+
 export function microphoneEntryKey(entry: MicrophoneEntry): string {
   return entry.kind === "default" ? "default" : `device:${entry.deviceId}`;
 }
@@ -97,12 +119,23 @@ export function preferredMicrophone(
   );
 }
 
+/** The preferred microphone, or the input standing in for a Bluetooth system default. */
+export function recordingMicrophone(
+  order: ReadonlyArray<MicrophoneEntry>,
+  devices: ReadonlyArray<BrowserMicrophone>,
+): MicrophoneEntry {
+  const preferred = preferredMicrophone(order, devices);
+  const standIn =
+    preferred.kind === "default" ? devices.find((device) => device.standsIn) : undefined;
+  return standIn ? { kind: "device", deviceId: standIn.deviceId, label: standIn.label } : preferred;
+}
+
 /** The `deviceId` to record from, or an empty string for System default. */
-export function preferredMicrophoneId(
+export function recordingMicrophoneId(
   order: ReadonlyArray<MicrophoneEntry>,
   devices: ReadonlyArray<BrowserMicrophone>,
 ): string {
-  const entry = preferredMicrophone(order, devices);
+  const entry = recordingMicrophone(order, devices);
   return entry.kind === "device" ? entry.deviceId : "";
 }
 

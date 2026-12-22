@@ -5,26 +5,35 @@ import {
 } from "../hooks/useSettings";
 import {
   type MicrophoneEntry,
+  bluetoothStandIn,
   microphoneOrder,
-  preferredMicrophoneId,
+  recordingMicrophoneId,
   rememberMicrophones,
 } from "./microphoneOrder";
 import { getMessages, msg } from "gt-react";
 
-export type BrowserMicrophone = Pick<MediaDeviceInfo, "deviceId" | "label">;
+export type BrowserMicrophone = Pick<MediaDeviceInfo, "deviceId" | "label"> & {
+  /** Dictation records from this input while the system default is Bluetooth. */
+  readonly standsIn?: boolean;
+};
 
 /** Audio inputs as the browser reports them. Labels stay empty until microphone permission. */
 export async function listAudioInputs(): Promise<BrowserMicrophone[]> {
   const devices = await navigator.mediaDevices.enumerateDevices();
-  return devices
+  const inputs = devices
     .filter((device) => device.kind === "audioinput")
     .map(({ deviceId, label }) => ({ deviceId, label }));
+  // Only the desktop app can tell whether a MacBook's lid, and so its microphone, is open.
+  const hasBuiltInDisplay = window.desktopBridge?.hasBuiltInDisplay;
+  if (!hasBuiltInDisplay) return inputs;
+  const standIn = bluetoothStandIn(inputs, await hasBuiltInDisplay().catch(() => false));
+  return inputs.map((input) => (input === standIn ? { ...input, standsIn: true } : input));
 }
 
 export async function listBrowserMicrophones(): Promise<BrowserMicrophone[]> {
   const m = await getMessages();
-  return (await listAudioInputs()).map(({ deviceId, label }, index) => ({
-    deviceId,
+  return (await listAudioInputs()).map(({ label, ...input }, index) => ({
+    ...input,
     label: label || m(msg`Microphone ${{ number: index + 1 }}`),
   }));
 }
@@ -44,7 +53,7 @@ export function updateMicrophoneOrder(
 export async function chooseRecordingMicrophone(): Promise<string> {
   // Rejects where the browser has no media devices, such as plain HTTP.
   const devices = await listAudioInputs().catch(() => []);
-  return preferredMicrophoneId(
+  return recordingMicrophoneId(
     updateMicrophoneOrder((order) => rememberMicrophones(order, devices)),
     devices,
   );

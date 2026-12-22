@@ -21,7 +21,7 @@ import {
   microphoneDevice,
   microphoneEntryKey,
   moveMicrophone,
-  preferredMicrophone,
+  recordingMicrophone,
 } from "../../speech/microphoneOrder";
 import { MicrophoneLabel, MicrophoneTip } from "../MicrophoneLabel";
 import { Button } from "../ui/button";
@@ -34,8 +34,8 @@ export function MicrophoneOrderList(props: {
   const gt = useGT();
   const { order, devices } = props;
   const keys = order.map(microphoneEntryKey);
-  const preferred = preferredMicrophone(order, devices);
-  const inUse = microphoneEntryKey(preferred);
+  const recording = recordingMicrophone(order, devices);
+  const inUse = microphoneEntryKey(recording);
   // Device ids stay hidden until microphone permission, so connection is unknown before it.
   const devicesKnown = devices.some((device) => device.deviceId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -89,7 +89,7 @@ export function MicrophoneOrderList(props: {
             );
           })}
         </ol>
-        {isBluetoothMicrophone(microphoneDevice(preferred, devices)?.label) && <MicrophoneTip />}
+        <MicrophoneTip order={order} devices={devices} />
       </SortableContext>
     </DndContext>
   );

@@ -35,6 +35,12 @@ function isMicrophoneNotFoundError(error: unknown): boolean {
   );
 }
 
+/**
+ * How long a recording keeps listening after Stop or Send. Microphones deliver sound late, by a
+ * delay no client can read, so stopping at once drops the last word.
+ */
+const INPUT_TAIL_MS = 400;
+
 export type VoiceInputPhase =
   | "idle"
   | "preparing"
@@ -132,6 +138,8 @@ export interface VoiceRecorder {
 
 export type VoiceInputControllerDependencies = {
   readonly recorder: VoiceRecorder;
+  /** Waited before `recorder.stop`, 400 by default. Cancelling and interruptions end the wait. */
+  readonly inputTailMillis?: number;
   readonly canStart?: () => boolean;
   readonly getTranscriber: () => VoiceTranscriber | null;
   readonly requestPermission: () => Promise<{
@@ -427,6 +435,7 @@ export class VoiceInputController {
   private readonly ownedRecordingUris = new Set<string>();
   private recordingConfigured = false;
   private finishing = false;
+  private endInputTail: (() => void) | null = null;
   private retryRecording: {
     uri: string;
     ownerKey: string;
@@ -624,6 +633,7 @@ export class VoiceInputController {
     },
     completedUri: string | null = null,
   ): Promise<void> | void {
+    this.endInputTail?.();
     if (this.state.phase === "preparing") {
       this.invalidateOperation();
       this.setFailure(failure, "retry");
@@ -695,7 +705,10 @@ export class VoiceInputController {
 
     let pendingRelease: Promise<void> | undefined;
     try {
-      if (!alreadyStopped) await this.dependencies.recorder.stop();
+      if (!alreadyStopped) {
+        await this.waitForInputTail();
+        await this.dependencies.recorder.stop();
+      }
       if (deliver) pendingRelease = this.releaseAudioSession();
       else await this.releaseAudioSession();
       this.recordingUri = completedUri ?? this.dependencies.recorder.uri ?? this.recordingUri;
@@ -835,6 +848,18 @@ export class VoiceInputController {
     }
   }
 
+  private async waitForInputTail(): Promise<void> {
+    const { inputTailMillis = INPUT_TAIL_MS } = this.dependencies;
+    if (!inputTailMillis) return;
+    const tail = Promise.withResolvers<void>();
+    this.endInputTail = tail.resolve;
+    // oxlint-disable-next-line effecttsgo/global-timers -- Clients call the controller outside an Effect runtime.
+    const timer = setTimeout(tail.resolve, inputTailMillis);
+    await tail.promise;
+    clearTimeout(timer);
+    this.endInputTail = null;
+  }
+
   private async discardRecording(failure: VoiceInputFailure | null): Promise<void> {
     this.invalidateOperation();
     if (failure?.message) this.setFailure(failure, "retry");
@@ -895,6 +920,7 @@ export class VoiceInputController {
 
   private invalidateOperation(): void {
     this.operationToken += 1;
+    this.endInputTail?.();
     if (this.sessionToken) this.sessionToken.abandoned = true;
     this.transcriptionAbortController?.abort();
     this.postProcessingAbortController?.abort();

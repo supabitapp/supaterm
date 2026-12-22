@@ -7160,6 +7160,14 @@
   ],
   "d71a78d5a0b8045d": "Få hjälp",
   "078394a48c3a39e6": "Bluetooth",
+  "a12beed7b8610f14": [
+    "Dikteringen använder ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " eftersom systemets standardmikrofon är Bluetooth. Om du vill använda Bluetooth-mikrofonen i stället, placera den först."
+  ],
   "1ec5d119e92fc0bc": "Bluetooth-mikrofoner kan missa dina första ord. Prova en inbyggd eller trådbunden mikrofon.",
   "da406ce9e1f4229e": ["Modell, ", ["label"]],
   "b9e49ec03efc8383": "Ingen aktiv tråd",

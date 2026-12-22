@@ -7099,6 +7099,14 @@
   ],
   "d71a78d5a0b8045d": "Get help",
   "078394a48c3a39e6": "Bluetooth",
+  "a12beed7b8610f14": [
+    "Dictation uses ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " because your system default is Bluetooth. To use the Bluetooth microphone instead, put it first."
+  ],
   "1ec5d119e92fc0bc": "Bluetooth microphones can miss your first words. Try a built-in or wired microphone.",
   "da406ce9e1f4229e": ["Model, ", ["label"]],
   "b9e49ec03efc8383": "No active thread",

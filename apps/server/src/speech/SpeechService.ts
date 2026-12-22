@@ -817,7 +817,7 @@ const make = Effect.gen(function* () {
             return yield* finalizeTranscript(
               correct(result.text),
               options,
-              translateToEnglish ? "en" : language === "auto" ? undefined : language,
+              translateToEnglish ? "en" : language === "auto" ? result.language : language,
               definition.id,
               customWords,
             );
@@ -1023,9 +1023,9 @@ const make = Effect.gen(function* () {
           };
         }),
       finish: run(async () => {
-        let text: string;
+        let result: Awaited<ReturnType<LoadedModel["finish"]>>;
         try {
-          text = await streamModel.finish().catch(async (cause: unknown) => {
+          result = await streamModel.finish().catch(async (cause: unknown) => {
             await recoverOnCpu(cause);
             if (closed || signal.aborted) throw cause;
             return streamModel.finish();
@@ -1034,7 +1034,7 @@ const make = Effect.gen(function* () {
           started = false;
           throw cause;
         }
-        if (text && finalPass()) {
+        if (result.text && finalPass()) {
           const recording = new Float32Array(
             received.reduce((sum, chunk) => sum + chunk.length, 0),
           );
@@ -1044,25 +1044,25 @@ const make = Effect.gen(function* () {
             offset += chunk.length;
           }
           const inference = streamModel;
-          text = await inference
+          result = await inference
             .transcribe(recording, nativeOptions, options.speechSilenceFiltering, finalVadPath)
             .then(
-              (result) => result.text || text,
+              (final) => (final.text ? final : result),
               () => {
                 // The streamed text stands; a model that failed a run is not reused.
                 dropModel(inference);
-                return text;
+                return result;
               },
             );
         }
         finished = true;
-        return correct(text);
+        return { text: correct(result.text), language: result.language };
       }).pipe(
-        Effect.flatMap((text) =>
+        Effect.flatMap(({ text, language: heard }) =>
           finalizeTranscript(
             text,
             options,
-            translateToEnglish ? "en" : language === "auto" ? undefined : language,
+            translateToEnglish ? "en" : language === "auto" ? heard : language,
             definition.id,
             customWords,
           ),

@@ -247,7 +247,7 @@ export const VoiceInputSetup = memo(function VoiceInputSetup(props: {
                   <RefreshCwIcon className="size-3.5" />
                 </Button>
               </div>
-              {isBluetoothMicrophone(selectedDevice?.label) && <MicrophoneTip />}
+              <MicrophoneTip order={order} devices={microphones} />
               {microphoneError ? (
                 <p role="alert" className="text-xs text-muted-foreground">
                   {microphoneError}

@@ -7225,6 +7225,14 @@
   ],
   "d71a78d5a0b8045d": "Obtenir de l’aide",
   "078394a48c3a39e6": "Bluetooth",
+  "a12beed7b8610f14": [
+    "La dictée utilise ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", car le micro par défaut du système est en Bluetooth. Pour utiliser plutôt le micro Bluetooth, placez-le en premier."
+  ],
   "1ec5d119e92fc0bc": "Les micros Bluetooth peuvent manquer vos premiers mots. Essayez le micro intégré ou un micro filaire.",
   "da406ce9e1f4229e": ["Modèle, ", ["label"]],
   "b9e49ec03efc8383": "Aucun fil actif",

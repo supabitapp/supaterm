@@ -140,6 +140,7 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
   });
   const commitDraft = vi.fn();
   const controller = new VoiceInputController({
+    inputTailMillis: 0,
     recorder: platform.recorder,
     retryFailedRecording: true,
     getTranscriber: () => platform.transcriber,
