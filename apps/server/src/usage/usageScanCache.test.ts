@@ -1,15 +1,25 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import {
-  decodeScanCache,
   makeScanCacheWriter,
-  type CachedFile,
+  readScanCacheDocument,
   type ScanCache,
+  type CachedFile,
 } from "./usageScanCache.ts";
 import type { UsageRecord } from "@supaterm/provider-core/server/usage";
 
 import { TEST_FORMAT_MAP } from "./usageTestFormats.ts";
 import { initialCodexScanState, parseCodexLine } from "../provider/Drivers/codexUsage.ts";
+
+function decodeText(text: string, formats: typeof TEST_FORMAT_MAP) {
+  const steps = readScanCacheDocument(Buffer.from(text), formats);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+const decodeScanCache = (document: unknown, formats: typeof TEST_FORMAT_MAP) =>
+  decodeText(JSON.stringify(document), formats).files;
 
 const parse = (parts: Iterable<string>) => JSON.parse([...parts].join(""));
 
@@ -369,9 +379,35 @@ describe("scan cache round trip", () => {
     expect(document.sources).toEqual(sources);
   });
 
-  it("treats a corrupt or foreign document as an empty cache", () => {
-    expect(decodeScanCache(null, TEST_FORMAT_MAP).size).toBe(0);
-    expect(decodeScanCache("nonsense", TEST_FORMAT_MAP).size).toBe(0);
+  it("restores paths with JSON syntax in them", () => {
+    const original = cacheWith([
+      ['/a "quoted" \\ {[,]}.jsonl', 100, [record({ dedupeKey: "キー" })]],
+      ["/b.jsonl", 200, [record({ timestampMs: 1_786_000_000_000.5 })]],
+    ]);
+    expect(decodeScanCache(parse(makeScanCacheWriter()(original, {})), TEST_FORMAT_MAP)).toEqual(
+      original,
+    );
+  });
+
+  it("reads unusual but valid JSON as JSON.parse does", () => {
+    const text = JSON.stringify(
+      parse(makeScanCacheWriter()(cacheWith([["/a", 1, [record()]]]), {})),
+    );
+    expect(decodeText(`\uFEFF${text}`, TEST_FORMAT_MAP).files.size).toBe(1);
+    expect(decodeText(`${text.slice(0, -1)},"files":{}}`, TEST_FORMAT_MAP).files.size).toBe(0);
+    expect(decodeText(`{"__proto__":${text}}`, TEST_FORMAT_MAP).files.size).toBe(0);
+  });
+
+  it("throws on invalid JSON and reads a foreign document as an empty cache", () => {
+    for (const text of [
+      "",
+      '{"files":{',
+      '{"files":{"/a":{]}}',
+      '{"files":{}} {}',
+      "{\f}",
+      "{\uFEFF}",
+    ])
+      expect(() => decodeText(text, TEST_FORMAT_MAP)).toThrow(SyntaxError);
     expect(
       decodeScanCache({ version: 999, models: [], sessions: [], files: {} }, TEST_FORMAT_MAP).size,
     ).toBe(0);

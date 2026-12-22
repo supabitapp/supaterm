@@ -9,6 +9,7 @@ import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullReq
 import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
+import { detachString } from "@supaterm/shared/detachString";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import { HANDOFF_COMMAND_OUTPUT_CHARS } from "@supaterm/provider-core/server/handoffBudget";
 import { makeThreadFind } from "./ThreadFind.ts";
@@ -429,7 +430,7 @@ function compactHandoffItem(item: OrchestrationV2TurnItem): OrchestrationV2TurnI
       if (item.output === undefined || item.output.length <= keep) return item;
       return {
         ...item,
-        output: Buffer.from(item.output.slice(-keep), "utf16le").toString("utf16le"),
+        output: detachString(item.output.slice(-keep)),
       };
     }
     case "file_change": {

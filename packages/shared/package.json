@@ -8,6 +8,7 @@
       "import": "./src/fileContentRevision.ts"
     },
     "./workflowRunLinks": "./src/workflowRunLinks.ts",
+    "./detachString": "./src/detachString.ts",
     "./directoryEntries": "./src/directoryEntries.ts",
     "./mobilePush": {
       "types": "./src/mobilePush.ts",

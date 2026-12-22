@@ -3,6 +3,7 @@ import type {
   ProviderUserInputAnswers,
   UserInputQuestion,
 } from "@supaterm/contracts";
+import { detachString } from "@supaterm/shared/detachString";
 import { isWorkspaceImagePreviewPath } from "@supaterm/shared/filePreview";
 import { resolveSupatermMcpToolId } from "@supaterm/shared/supatermMcpToolPresentation";
 import {
@@ -111,7 +112,7 @@ function antigravitySecurityWarning(option: EffectAcpSchema.PermissionOption): s
   const text = warning?.message?.trim() || warning?.title?.trim();
   if (!text) return undefined;
   return text.length > WARNING_TEXT_LIMIT
-    ? copyBoundedText(`${text.slice(0, WARNING_TEXT_LIMIT - 3)}...`)
+    ? detachString(`${text.slice(0, WARNING_TEXT_LIMIT - 3)}...`)
     : text;
 }
 
@@ -142,14 +143,10 @@ export function antigravityApprovalOptions(
   return options;
 }
 
-function copyBoundedText(text: string): string {
-  return Buffer.from(text, "utf16le").toString("utf16le");
-}
-
 function boundQuestionText(text: string, limit: number): string {
   if (text.length <= limit) return text;
   const prefix = text.slice(0, limit - 3).replace(/[\uD800-\uDBFF]$/u, "");
-  return copyBoundedText(`${prefix}...`);
+  return detachString(`${prefix}...`);
 }
 
 function questionLabel(option: EffectAcpSchema.PermissionOption): string {
@@ -470,9 +467,7 @@ export function makeAntigravityUserInputResponse(
 }
 
 function boundText(text: string, limit = TOOL_TEXT_LIMIT): string {
-  return text.length <= limit
-    ? text
-    : copyBoundedText(`${TOOL_TEXT_TRUNCATED}${text.slice(-limit)}`);
+  return text.length <= limit ? text : detachString(`${TOOL_TEXT_TRUNCATED}${text.slice(-limit)}`);
 }
 
 function boundCommandText(text: string, limit = TOOL_TEXT_LIMIT): string {
@@ -483,7 +478,7 @@ function boundCommandText(text: string, limit = TOOL_TEXT_LIMIT): string {
     return text;
   }
   const tail = text.slice(-limit).replace(/^[\uDC00-\uDFFF]/u, "");
-  return copyBoundedText(`${TOOL_TEXT_TRUNCATED}${tail}`);
+  return detachString(`${TOOL_TEXT_TRUNCATED}${tail}`);
 }
 
 // A command line's program and target are at its start, so it keeps its head.
@@ -495,7 +490,7 @@ function boundCommandLine(text: string, limit = TOOL_TEXT_LIMIT): string {
     return text;
   }
   const head = text.slice(0, limit).replace(/[\uD800-\uDBFF]$/u, "");
-  return copyBoundedText(`${head}${COMMAND_LINE_TRUNCATED}`);
+  return detachString(`${head}${COMMAND_LINE_TRUNCATED}`);
 }
 
 const COMMAND_LINE_FIELDS = new Set(["CommandLine", "command_line", "commandLine", "command"]);

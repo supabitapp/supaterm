@@ -685,14 +685,17 @@ function machineCatalogDigest({
   return digest;
 }
 
+const withoutWorkspaceSnapshots = (providers: ReadonlyArray<ServerProvider>): ServerProvider[] =>
+  providers.map(({ workspaceSnapshots: _workspaceSnapshots, ...provider }) => provider);
+
 // Names, or the digest that stands for them, still change the config when the machine catalog
 // does, so the client refetches its cwd snapshot.
-function withoutWorkspaceSnapshots(
+function withCatalogsOnDemand(
   providers: ReadonlyArray<ServerProvider>,
   catalogsPerCwd: ReadonlySet<string> = new Set(),
   catalogDigests = false,
 ): ServerProvider[] {
-  return providers.map(({ workspaceSnapshots: _workspaceSnapshots, ...provider }) => {
+  return providers.map((provider) => {
     if (!catalogsPerCwd.has(provider.instanceId)) return provider;
     return catalogDigests
       ? {
@@ -2261,16 +2264,16 @@ export const layerServerConfigWsRpc = (connection: {
           },
           { concurrency: "unbounded" },
         );
-        const commandProviders = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
+        const sentProviders = options.workspaceSnapshotsOnDemand
+          ? withoutWorkspaceSnapshots(currentProviders)
           : currentProviders;
-        const providers = options.workspaceSnapshotsOnDemand
-          ? withoutWorkspaceSnapshots(
-              commandProviders,
-              options.catalogsPerCwd,
-              options.catalogDigests,
-            )
-          : commandProviders;
+        const providers = withCatalogsOnDemand(
+          options.usageLimitsCommand
+            ? withUsageLimitsCommands(sentProviders, yield* usageLimitSources.current)
+            : sentProviders,
+          options.catalogsPerCwd,
+          options.catalogDigests,
+        );
         const settings = ServerSettings.redactServerSettingsForClient(currentSettings, client);
         const discovery = yield* resolveOpenDiscoveryForConfig({
           editors: options.deferOpenDiscovery
@@ -2450,6 +2453,12 @@ export const layerServerConfigWsRpc = (connection: {
                 Stream.concat(
                   Stream.fromEffect(providerRegistry.getProviders),
                   providerRegistry.streamChanges,
+                ).pipe(
+                  // Stripped before `zipLatest` holds them, and before the de-dupe below, so
+                  // snapshot-only changes send nothing.
+                  Stream.map((providers) =>
+                    workspaceSnapshotsOnDemand ? withoutWorkspaceSnapshots(providers) : providers,
+                  ),
                 ),
                 usageLimitSources.streamChanges.pipe(
                   Stream.changesWith(sameUsageLimitCommandCoverage),
@@ -2464,19 +2473,10 @@ export const layerServerConfigWsRpc = (connection: {
                         withMcpFailures,
                       )
                     : updates,
-                // Stripped before the de-dupe below, so snapshot-only changes send nothing.
                 Stream.mapEffect((commandProviders) =>
-                  workspaceSnapshotsOnDemand
-                    ? currentCatalogsPerCwd.pipe(
-                        Effect.map((catalogsPerCwd) =>
-                          withoutWorkspaceSnapshots(
-                            commandProviders,
-                            catalogsPerCwd,
-                            catalogDigests,
-                          ),
-                        ),
-                      )
-                    : Effect.succeed(commandProviders),
+                  Effect.map(currentCatalogsPerCwd, (catalogsPerCwd) =>
+                    withCatalogsOnDemand(commandProviders, catalogsPerCwd, catalogDigests),
+                  ),
                 ),
                 (updates) => Stream.concat(rpcInitialItems([config.providers]), updates),
                 Stream.changesWith((previous, next) => sameJsonValue(previous, next)),
