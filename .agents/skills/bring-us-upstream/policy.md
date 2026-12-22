@@ -130,8 +130,8 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### terminal-diagnostic-paths
 
 - location: `packages/terminal-ghostty/src/links.ts`
-- reason: The working directory may contain spaces, and tools can print a Windows drive or shell escapes. Keep the full diagnostic path ahead of a shorter match inside the working directory. Decode escapes only for the editor target.
-- revisit: Upstream resolves the same files and positions for spaced script paths, Windows diagnostics and escaped shell paths.
+- reason: One parser, `diagnosticPath`, finds spaced and Windows paths from the shape of the printed location. It is upstream's code, so do not add patterns for single tools. Supaterm differs in shell paths. A bare path may hold any escaped shell character, including quotes, brackets and operators, and keeps an escaped delimiter at its end. Decode escapes only for the editor target.
+- revisit: Upstream links the same files for escaped shell paths such as `my\ app/it\'s.txt` and `my\ app/docs/notes\;`.
 
 ### mcp-management
 
@@ -248,6 +248,19 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: A move whose import result stays unknown keeps its thread locked and retries, as upstream does. Supaterm also records why the last retry failed (`lastError` on the departing state) and lets the user choose **Release anyway** on web and mobile. Releasing stops the running attempt first and needs the move's id, so older clients cannot trigger it.
 - decided: sweep through a18bb574b5
 - revisit: Upstream offers a way out of a move it cannot confirm.
+
+### private-network-listener
+
+- paths: `apps/server/src/environment/PrivateNetworkListener*`
+- reason: Upstream opens a plain HTTP port on the LAN and Tailscale addresses while T3 Connect is on. Supaterm's Encrypted Relay already connects directly there, encrypted, and relay-paired devices never send a token over plain HTTP. Keep the route switching that came with it.
+- decided: sweep through 6aaa08a8fb
+- revisit: The relay stops connecting directly.
+
+### gateway-command-servers
+
+- reason: With the MCP gateway on, Supaterm starts only command servers from Settings → Tools. Upstream also takes over servers from Claude's own configuration and blocks the originals through a private settings file. Supaterm has no list where a user could turn those back on.
+- decided: sweep through 6aaa08a8fb
+- revisit: The Tools page lists servers from agents' own configuration.
 
 ### shadow-root-css
 
