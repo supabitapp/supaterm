@@ -814,6 +814,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const leaseLiveStatus = visibleLease && !props.preview;
   const hides = (id: SidebarRowToken["id"]) => props.layout.hidden.some((token) => token.id === id);
   const showsPullRequest = !isParked && !hides("pullRequest");
+  const showsTime = isParked || !hides("time");
   const { revealRef } = props;
   const rowRef = (row: HTMLElement | null) => {
     const stopReveal = row === null ? undefined : revealRef?.(row, threadKey);
@@ -1389,7 +1390,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <PendingSyncLabel />
         ) : shownStatus !== null ? (
           <>
-            {showDuration && !isParked ? (
+            {showDuration && showsTime ? (
               <span aria-hidden className={cn(status !== "waiting" && "text-sidebar-foreground")}>
                 <WorkingDuration
                   short
@@ -1407,7 +1408,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             <ClockSnoozeIcon role="img" aria-label={gt`Snoozed`} className="size-3.5" />
           </>
-        ) : (
+        ) : showsTime ? (
           // Done rows read how long ago the thread wrapped up, matching their sort key.
           <SidebarRelativeTime
             timestamp={
@@ -1416,7 +1417,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 : resolveThreadActivityTimestamp(thread)
             }
           />
-        )}
+        ) : null}
       </span>
       {hasActions ? (
         // Zero width rather than unmounted, so Tab still reaches the buttons.
@@ -1647,9 +1648,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       </span>
                     );
                   })}
-                  {line === "top" && hides("time") ? (
-                    <span className="ml-auto">{rowEnd}</span>
-                  ) : null}
+                  {line === "top" && !showsTime ? <span className="ml-auto">{rowEnd}</span> : null}
                   {line === titleLine ? draftButton : null}
                 </SidebarRowLine>
               );

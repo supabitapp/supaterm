@@ -393,6 +393,8 @@ export function createSidebarSortingStrategy(input: {
     if (active?.kind !== "thread" || !over || !rects[0] || input.inbox === undefined) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
+    // A snoozed row lists in Done, so its own place there is no move.
+    const targetSection = target.stays ? active.section : target.section;
     const groups: Record<"pinned" | "snoozed" | "done", Row[]> = {
       pinned: [],
       snoozed: [],
@@ -429,7 +431,7 @@ export function createSidebarSortingStrategy(input: {
             other.section === item.section,
         );
       if (
-        item.key !== active.key &&
+        (item.key !== active.key || targetSection === "snoozed") &&
         !emptied &&
         item.section !== "active" &&
         item.section !== "working"
@@ -446,9 +448,9 @@ export function createSidebarSortingStrategy(input: {
     rowHeight ??= fullHeight * scale;
     slimHeight ??= COMPACT_ROW_HEIGHT * scale;
     const labelHeight = (input.boundaryLabelHeight ?? 0) * scale;
-    if (target.section !== "active") {
-      const group = groups[target.section];
-      const order = target.section === "pinned" ? target.rows : input.doneOrder;
+    if (targetSection === "pinned" || targetSection === "done") {
+      const group = groups[targetSection];
+      const order = targetSection === "pinned" ? target.rows : input.doneOrder;
       const ranks = new Map(order.map((key, index) => [key, index]));
       const rank = ranks.get(active.key) ?? Number.POSITIVE_INFINITY;
       // The done order has no headings. There, a thread that sorts first in a group goes above it.
@@ -459,16 +461,16 @@ export function createSidebarSortingStrategy(input: {
       );
       const heading = group[index - 1];
       if (
-        target.section === "done" &&
+        targetSection === "done" &&
         heading?.kind === "thread-group" &&
         heading.threadGroup !== target.threadGroup
       )
         index -= 1;
-      group.splice(index < 0 ? group.length : index, 0, { ...active, section: target.section });
+      group.splice(index < 0 ? group.length : index, 0, { ...active, section: targetSection });
     }
     const doneOrder = (
       input.doneOrder.length > 0 ? input.doneOrder : groups.done.map((item) => item.key)
-    ).filter((key) => key !== active.key || target.section === "done");
+    ).filter((key) => key !== active.key || targetSection === "done");
     const visible = input.doneExpanded
       ? doneOrder.slice(0, input.doneVisibleCount ?? doneOrder.length)
       : [];
@@ -490,14 +492,18 @@ export function createSidebarSortingStrategy(input: {
     projected.push(...groups.pinned);
     marker("pinned-divider");
     const inbox = (
-      target.section !== "active"
+      targetSection !== "active"
         ? input.inbox.other
         : (input.inbox.active ?? placeInActive(input.inbox.other, active, target.rows))
     ).filter((item) => !isHiddenRow(item));
     projected.push(...inbox);
     if (
-      !inbox.some((item) => item.kind === "thread" && item.section === "active") &&
-      !inbox.some((item) => item.kind === "group")
+      !inbox.some(
+        (item) =>
+          item.kind === "group" ||
+          item.kind === "draft" ||
+          (item.kind === "thread" && item.section === "active"),
+      )
     ) {
       projected.splice(projected.length - inbox.length, 0, {
         kind: "marker",

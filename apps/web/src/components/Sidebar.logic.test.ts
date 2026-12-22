@@ -45,7 +45,7 @@ import {
 import {
   adjacentGroupMembers,
   placePinnedGroups,
-  placeWorkingGroups,
+  placeWorkingThreads,
 } from "@supaterm/client-runtime/state/thread-groups";
 
 import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@supaterm/contracts";
@@ -730,18 +730,19 @@ describe("Working shelf", () => {
         thread("busy-1", "busy", true),
         thread("busy-2", "busy", true),
         thread("alone", null, false),
+        thread("running", null, true),
       ];
-      const working = [thread("running", null, true)];
-      placeWorkingGroups(active, working, (entry) => entry.running, splitGroups);
+      const working: typeof active = [];
+      placeWorkingThreads(active, working, (entry) => entry.running, splitGroups);
       return [active.map((entry) => entry.id), working.map((entry) => entry.id)];
     };
     expect(place(false)).toEqual([
       ["mixed-running", "mixed-idle", "alone"],
-      ["running", "busy-1", "busy-2"],
+      ["busy-1", "busy-2", "running"],
     ]);
     expect(place(true)).toEqual([
       ["mixed-idle", "alone"],
-      ["running", "mixed-running", "busy-1", "busy-2"],
+      ["mixed-running", "busy-1", "busy-2", "running"],
     ]);
   });
 

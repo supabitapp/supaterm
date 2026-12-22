@@ -513,6 +513,33 @@ describe("sidebar drag projection", () => {
     expect(result.get(sidebarMarkerId("done-header"))?.y).toBe(0);
   });
 
+  it("moves no row when a snoozed thread, or a pin above drafts, is picked up", () => {
+    const draft: SidebarListItem = { kind: "draft", key: "draft:d", draftId: DraftId.make("d") };
+    const items = [
+      pinnedHeader,
+      thread("p", "pinned"),
+      divider,
+      draft,
+      doneHeader,
+      thread("z1", "snoozed"),
+      thread("z2", "snoozed"),
+      thread("s", "done"),
+    ];
+    for (const key of ["z1", "p"]) {
+      const args = layout(items, key, key);
+      const strategy = createSidebarSortingStrategy({
+        items,
+        // The order a drop on Done would give, with the dragged thread in it.
+        doneOrder: key === "z1" ? ["z1", "s"] : ["s"],
+        doneExpanded: true,
+        inbox: { active: null, other: [draft] },
+      });
+      for (let index = 0; index < items.length; index += 1) {
+        expect(strategy({ ...args, index })).toEqual(stationary);
+      }
+    }
+  });
+
   it("uses the canonical done rank and the destination's slim height", () => {
     const items = [
       pinnedHeader,

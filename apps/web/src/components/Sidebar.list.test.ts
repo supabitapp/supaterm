@@ -117,6 +117,27 @@ it("previews an unpinned working thread in the Working shelf and preserves colla
       expect(preview?.other).toEqual([]);
     }
   }
+  const grouped = { ...returning, group: { id: "g", name: "Group" } };
+  const waiting = makeThreadFixture({ id: ThreadId.make("waiting"), group: grouped.group });
+  const previewGrouped = (mode: "status" | "project") =>
+    previewDraggedInbox({
+      ...input,
+      mode,
+      active: [waiting],
+      working: [],
+      drag: { activeKey, occurredAt: now },
+      threadByKey: new Map([[activeKey, grouped]]),
+      inboxReturnAt: () => undefined,
+      workingShelfExpanded: true,
+      routeThreadKey: null,
+    })?.active;
+  // Its group needs the user, so by status it stays with it. By project it goes to Working alone.
+  expect(previewGrouped("status")).toBeNull();
+  expect(previewGrouped("project")?.at(-1)).toEqual({
+    kind: "thread",
+    key: activeKey,
+    section: "working",
+  });
 });
 
 it("collapses a group to its header and the open thread, and counts what it hides", () => {
@@ -267,11 +288,15 @@ it("lists drafts with the threads that need the user, under their project when g
     "draft:d3",
   ]);
   // A collapsed project says what it hides, and keeps a draft that is open in a pane.
-  const collapsed = buildSidebarInboxItems({
-    ...input,
-    mode: "project",
-    collapsedGroups: new Set(["project:p", "project:q"]),
-  });
-  expect(keys(collapsed)).toEqual(["project:p", "project:q", "draft:d2"]);
-  expect(collapsed[0]).toMatchObject({ count: 2, attention: ["approval"] });
+  const collapse = (routeThreadKey: string | null) =>
+    buildSidebarInboxItems({
+      ...input,
+      mode: "project",
+      collapsedGroups: new Set(["project:p", "project:q"]),
+      routeThreadKey,
+    });
+  expect(keys(collapse(null))).toEqual(["project:p", "project:q", "draft:d2"]);
+  expect(collapse(null)[0]).toMatchObject({ count: 2, attention: ["approval"] });
+  // The open thread keeps its row, which shows its status already.
+  expect(collapse("env:a")[0]).toMatchObject({ count: 2, attention: [] });
 });

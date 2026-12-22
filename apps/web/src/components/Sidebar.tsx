@@ -64,7 +64,7 @@ import {
   adjacentGroupMembers,
   pinnedThreadsByGroup,
   placePinnedGroups,
-  placeWorkingGroups,
+  placeWorkingThreads,
   threadGroupPinTargets,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
@@ -795,16 +795,12 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];
   const working: EnvironmentThreadShell[] = [];
-  // Pins stay where the user put them, and snoozed or done threads keep their shelves. Grouped
-  // threads wait in the inbox until placeWorkingGroups has seen the whole group.
-  const workingKeys = new Set<string>();
-  const isWorking = (thread: EnvironmentThreadShell) => workingKeys.has(threadShellKey(thread));
-  // A manual move skips the exit grace.
-  const inbox = (thread: EnvironmentThreadShell, manuallyMoved = false) => {
-    if (manuallyMoved ? isThreadWorking(thread) : inboxObservation.isWorking(thread))
-      workingKeys.add(threadShellKey(thread));
-    return !thread.group && isWorking(thread) ? working : active;
-  };
+  // Only inbox threads fold into Working. Pins stay where the user put them, and snoozed or done
+  // threads keep their shelves. A manual move skips the exit grace.
+  const isWorking = (thread: EnvironmentThreadShell) =>
+    optimisticDrop?.key === threadShellKey(thread)
+      ? isThreadWorking(thread)
+      : inboxObservation.isWorking(thread);
   const snoozed: EnvironmentThreadShell[] = [];
   const done: EnvironmentThreadShell[] = [];
   const { draggableThreadKeys } = resolveSidebarReorderableThreadKeys({
@@ -829,7 +825,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
         ? pinned
         : optimisticDrop.section === "done"
           ? done
-          : inbox(grouped, true)
+          : active
       ).push(
         optimisticDrop.clearsSnooze
           ? grouped
@@ -854,12 +850,12 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
           ? done
           : section === "pinned"
             ? pinned
-            : inbox(thread)
+            : active
       ).push(thread);
     }
   }
   placePinnedGroups(pinned, active);
-  placeWorkingGroups(active, working, isWorking, input.grouping === "project");
+  placeWorkingThreads(active, working, isWorking, input.grouping === "project");
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
   const sortedActive = sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible);
   // A pending reorder can split a group, so its members are put back together.

@@ -7,6 +7,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
+  placeWorkingThreads,
   threadGroupCollapseKey,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
@@ -168,23 +169,25 @@ function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): 
     groups,
     input.collapsedGroups,
     ({ key }) => key === input.routeThreadKey || drafts.get(key)?.open === true,
-  ).flatMap((group, index): SidebarListItem[] => [
-    {
-      kind: "group",
-      key: group.key,
-      label: group.label,
-      projectKey: group.projectKey,
-      count: group.count,
-      collapsed: group.collapsed,
-      attention: group.collapsed
-        ? threadsAttention(groups[index]!.threads.flatMap(({ key }) => threads.get(key) ?? []))
-        : [],
-    },
-    ...group.threads.map(({ key }): SidebarListItem => {
-      const draft = drafts.get(key);
-      return draft ? draftItem(draft) : { kind: "thread", key, section: "active" };
-    }),
-  ]);
+  ).flatMap((group, index): SidebarListItem[] => {
+    const shown = new Set(group.threads.map(({ key }) => key));
+    const hidden = groups[index]!.threads.filter(({ key }) => !shown.has(key));
+    return [
+      {
+        kind: "group",
+        key: group.key,
+        label: group.label,
+        projectKey: group.projectKey,
+        count: group.count,
+        collapsed: group.collapsed,
+        attention: threadsAttention(hidden.flatMap(({ key }) => threads.get(key) ?? [])),
+      },
+      ...group.threads.map(({ key }): SidebarListItem => {
+        const draft = drafts.get(key);
+        return draft ? draftItem(draft) : { kind: "thread", key, section: "active" };
+      }),
+    ];
+  });
 }
 
 /** What needs the user, in one list or by project, then the Working shelf. */
@@ -265,7 +268,14 @@ export function previewDraggedInbox(
   const working = withoutDragged(input.working);
   const visibleWorking = withoutDragged(input.visibleWorking);
   const returning = applySidebarThreadDrop(dragged, "active", input.drag.occurredAt);
-  const returningIsWorking = !returning.group && isThreadWorking(returning);
+  const landing: EnvironmentThreadShell[] = [];
+  placeWorkingThreads(
+    [...active, returning],
+    landing,
+    (thread) => thread === returning && isThreadWorking(returning),
+    input.mode === "project",
+  );
+  const returningIsWorking = landing.length > 0;
   return {
     // Ungrouped, an idle thread lands among the Active rows where it is dropped.
     active:
