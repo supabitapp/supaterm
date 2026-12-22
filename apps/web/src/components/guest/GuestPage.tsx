@@ -66,6 +66,7 @@ import {
 import { createGuestFiles, type GuestFileUrls } from "./guestFiles";
 import { guestRefusal, postGuest, postGuestRoute } from "./guestHttp";
 import { GuestQuestionCard } from "./GuestQuestionCard";
+import { AppIcon, BootCard } from "../BootCard";
 import { Button } from "../ui/button";
 import {
   applyGuestStreamEvent,
@@ -141,6 +142,7 @@ export function GuestPage() {
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {connection === null ? (
         <Notice
+          unlit
           title={gt`This link is not complete`}
           detail={gt`Copy the whole link and open it again.`}
         />
@@ -241,6 +243,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   if (stream.ended || status === "refused") {
     return (
       <Notice
+        unlit
         title={gt`This link has ended`}
         detail={gt`It expired or was turned off. Create a new link from the thread.`}
       />
@@ -248,13 +251,15 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   }
   if (stream.view !== null && stream.projection !== null) {
     return (
-      <GuestThread
-        connection={connection}
-        view={stream.view}
-        projection={stream.projection}
-        reconnecting={status === "lost"}
-        historyControls={historyControls}
-      />
+      <div className="flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out starting:opacity-0">
+        <GuestThread
+          connection={connection}
+          view={stream.view}
+          projection={stream.projection}
+          reconnecting={status === "lost"}
+          historyControls={historyControls}
+        />
+      </div>
     );
   }
   if (status === "lost") {
@@ -265,15 +270,33 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
       />
     );
   }
-  return <Notice title={gt`Connecting…`} />;
+  return <Notice striking title={gt`Connecting…`} />;
 }
 
-function Notice({ title, detail }: { readonly title: string; readonly detail?: string }) {
+function Notice({
+  striking = false,
+  unlit = false,
+  title,
+  detail,
+}: {
+  readonly striking?: boolean;
+  readonly unlit?: boolean;
+  readonly title: string;
+  readonly detail?: string;
+}) {
   return (
-    <main className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center" role="status">
-      <p className="mb-3 text-xs text-muted-foreground">{APP_DISPLAY_NAME}</p>
-      <h1 className="text-sm font-medium text-balance">{title}</h1>
-      {detail ? <p className="text-xs text-pretty text-muted-foreground">{detail}</p> : null}
+    <main className="m-auto">
+      <BootCard striking={striking} unlit={unlit}>
+        <div role="status">
+          <div
+            key={title}
+            className="flex flex-col gap-1 transition-opacity duration-200 ease-out starting:opacity-0"
+          >
+            <h1 className="text-sm font-medium text-balance">{title}</h1>
+            {detail ? <p className="text-xs text-balance text-muted-foreground">{detail}</p> : null}
+          </div>
+        </div>
+      </BootCard>
     </main>
   );
 }
@@ -356,6 +379,7 @@ function GuestThread({
       })`From the app`}
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
+        <AppIcon unlit={reconnecting} className="size-5" />
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
           {title}
         </h1>

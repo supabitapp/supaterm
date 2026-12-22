@@ -6,6 +6,8 @@ on:
     paths:
       - apps/web/**
       - packages/**
+      - assets/prod/**
+      - scripts/lib/brand-assets.ts
       - native/iroh-guest/**
       - pnpm-lock.yaml
       - .github/workflows/share-deploy.yml
@@ -13,7 +15,7 @@ on:
     paths:
       - apps/web/share.html
       - apps/web/public/share-home.js
-      - apps/web/src/share.tsx
+      - apps/web/src/share*
       - apps/web/src/components/guest/**
       - apps/web/cloudflare/share*
       - apps/web/scripts/build-share-site.ts

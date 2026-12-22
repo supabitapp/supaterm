@@ -1,5 +1,4 @@
-// The entry of the static share site: the guest page alone, with none of the app's services.
-import "./i18n/initializeI18n";
+// What shareBootstrap.ts loads for the static share site: the guest page alone, with none of the app's services.
 import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import React from "react";
 import ReactDOM from "react-dom/client";
