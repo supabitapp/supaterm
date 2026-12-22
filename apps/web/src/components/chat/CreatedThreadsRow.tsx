@@ -15,7 +15,7 @@ import {
   resolveSidebarThreadStatus,
   SidebarRelativeTime,
   ThreadTopStatusLabel,
-} from "../sidebar/SidebarThreadRow";
+} from "../sidebar/ThreadTopStatus";
 import type { CreatedThreadItem } from "./MessagesTimeline.logic";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
@@ -165,7 +165,7 @@ function CreatedThreadDetail({
   }
   return (
     <span className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-secondary-label">
-      <span className="shrink-0">{model}</span>
+      <span className="min-w-0 truncate">{model}</span>
       {project ? (
         <>
           <span aria-hidden>·</span>

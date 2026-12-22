@@ -9,7 +9,7 @@ import { page } from "vite-plus/test/browser";
 import { fakeTimers, render } from "../../test/render";
 import { summarizePullRequestChecks } from "../components/pullRequest/pullRequestPresentation";
 import { SidebarSnoozeButton } from "../components/sidebar/SidebarSnoozeButton";
-import { SidebarRelativeTime } from "../components/sidebar/SidebarThreadRow";
+import { SidebarRelativeTime } from "../components/sidebar/ThreadTopStatus";
 import { SidebarThreadUndoNotice } from "../components/sidebar/SidebarThreadUndoNotice";
 import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
 import { primaryServerKeybindingsAtom } from "../state/server";

@@ -71,9 +71,8 @@ import {
   SnoozeWakeLabel,
   SIDEBAR_GROUP_DRAG_OFFSET,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
-  TopStatusIcon,
-  resolveThreadStatusPresentation,
 } from "./SidebarThreadRow";
+import { resolveThreadStatusPresentation, TopStatusIcon } from "./ThreadTopStatus";
 
 type Thread = EnvironmentThreadShell;
 

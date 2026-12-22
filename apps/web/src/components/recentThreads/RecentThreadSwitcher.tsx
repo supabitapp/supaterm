@@ -37,13 +37,12 @@ import { useProjectLookups } from "../CommandPaletteLookups";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
 import { threadShortcutContext } from "../Sidebar.logic";
+import { SidebarThreadProviderIcon, type SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 import {
   resolveSidebarThreadStatus,
-  SidebarThreadProviderIcon,
   SidebarRelativeTime,
   ThreadTopStatusLabel,
-  type SidebarProviderEntry,
-} from "../sidebar/SidebarThreadRow";
+} from "../sidebar/ThreadTopStatus";
 import { CommandFooter, CommandListHeading, CommandOverlayPopup } from "../ui/command";
 import { Kbd, KbdGroup } from "../ui/kbd";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
