@@ -209,5 +209,5 @@ export function makeGuestActions({
     }).pipe(Effect.provideService(GuestDispatch, { shareId: share.id }));
   });
 
-  return { authorizeSender, cancel, spendAllowance, stop, respond, holdQuestion };
+  return { authorizeSender, authorizeAction, cancel, spendAllowance, stop, respond, holdQuestion };
 }

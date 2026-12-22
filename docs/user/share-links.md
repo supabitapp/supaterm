@@ -24,7 +24,7 @@ A link works until it expires, and only while your computer is on and connected.
 
 Choose **Turn off link** on the thread to end the link at once, everywhere it is open. Archiving the thread also ends it. Raising the thread's permission mode ends a **View and control** link, so a link never gets a higher permission mode than the one it was made with. A mode you pick in the composer takes effect with your next message, and the link ends then.
 
-When a **View and control** link ends or expires, messages sent through it that have not started are cancelled. A turn that is already running keeps running.
+When a **View and control** link ends or expires, messages sent through it that have not started are cancelled. A turn that is already running keeps running, along with any message it has taken in.
 
 Turning off the Encrypted Relay pauses every link, and the thread shows **Link paused**. They resume if it comes back before they expire.
 

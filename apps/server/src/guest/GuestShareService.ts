@@ -249,6 +249,9 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
   }
 };
 
+/** A machine nobody named goes by its hostname, which can be its address, as on a cloud server. */
+const HOST_ADDRESS = /\d+(?:[.-]\d+){3}|\S\.[a-z]{2,}/i;
+
 const guestRow =
   (access: GuestShareAccess) =>
   <Row extends { readonly item: OrchestrationV2TurnItem }>(row: Row): Row => ({
@@ -533,7 +536,7 @@ const make = Effect.gen(function* () {
 
   /** What the page lists after `$`: the skills the owner's composer offers in this folder. */
   const skills = Effect.fn("GuestShareService.skills")(function* (token: string) {
-    const { thread } = yield* actions.authorizeSender(token);
+    const { thread } = yield* actions.authorizeAction(token);
     const cwd = workspaceRootOf(thread, yield* projectOf(thread));
     const instanceId = thread.providerInstanceId;
     const providers = yield* cwd === null
@@ -593,10 +596,11 @@ const make = Effect.gen(function* () {
     const providers = yield* providerRegistry.getProviders;
     const project = yield* projectOf(thread);
     const workspaceRoot = workspaceRootOf(thread, project);
+    const machineName = (yield* serverEnvironment.getDescriptor).label;
     const location = {
       ...(Option.isSome(project) ? { projectName: project.value.title } : {}),
       ...(workspaceRoot === null ? {} : { workspaceRoot }),
-      machineName: (yield* serverEnvironment.getDescriptor).label,
+      ...(HOST_ADDRESS.test(machineName) ? {} : { machineName }),
     };
     const viewOf = (current: OrchestrationV2AppThread) =>
       guestShareView(current, guestThreadModel(current.modelSelection, providers), location);

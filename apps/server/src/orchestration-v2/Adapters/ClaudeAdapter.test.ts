@@ -11524,6 +11524,14 @@ describe("claudeProposedDiff", () => {
         yield* changed("multiedit", { edits: [edit, { old_string: "gone", new_string: "x" }] }),
       );
       assert.isUndefined(yield* changed("notebookedit", { new_source: "x" }));
+      yield* fs.writeFileString(path, "x".repeat(900_000));
+      assert.isUndefined(
+        yield* changed("edit", {
+          old_string: "x",
+          new_string: "y".repeat(1_000),
+          replace_all: true,
+        }),
+      );
       yield* fs.remove(path);
       assert.deepEqual(yield* changed("write", { content: "new\n" }), ["@@ -0,0 +1,1 @@", "+new"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

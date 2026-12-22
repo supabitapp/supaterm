@@ -4827,11 +4827,15 @@ const ClaudeEdit = Schema.Struct({
 });
 const decodeClaudeEdits = Schema.decodeUnknownOption(Schema.Array(ClaudeEdit));
 
-/** The file's text once the edit ran, or undefined when that cannot be told. */
+const PROPOSED_DIFF_MAX_CHARS = 1_000_000;
+
+/** The file's text once the edit ran, or undefined when that cannot be told or is too long. */
 function claudeEditedText(tool: string, input: ClaudeNativeToolInput, current: string) {
   if (tool === "write") {
     const content = inputRecordValue(input, "content");
-    return typeof content === "string" ? content : undefined;
+    return typeof content === "string" && content.length <= PROPOSED_DIFF_MAX_CHARS
+      ? content
+      : undefined;
   }
   const edits = Option.getOrUndefined(
     decodeClaudeEdits(tool === "edit" ? [input.value] : inputRecordValue(input, "edits")),
@@ -4840,12 +4844,15 @@ function claudeEditedText(tool: string, input: ClaudeNativeToolInput, current: s
   for (const { old_string: before, new_string: after, replace_all: all } of edits ?? []) {
     // Claude fills an empty or missing file by replacing nothing.
     if (before === "" ? text !== "" : !text.includes(before)) return undefined;
+    // Counted first: replacing many short matches with a long text can outgrow a string.
+    const matches = all === true && before !== "" ? text.split(before).length - 1 : 1;
+    if (text.length + matches * (after.length - before.length) > PROPOSED_DIFF_MAX_CHARS) {
+      return undefined;
+    }
     text = all === true ? text.replaceAll(before, () => after) : text.replace(before, () => after);
   }
   return edits === undefined ? undefined : text;
 }
-
-const PROPOSED_DIFF_MAX_FILE_BYTES = 1_000_000;
 
 /**
  * What an edit waiting for approval changes, against the file as it is now. Undefined unless the
@@ -4860,9 +4867,12 @@ export const claudeProposedDiff = Effect.fn("ClaudeAdapter.proposedDiff")(functi
   if (typeof filePath !== "string" || !path.isAbsolute(filePath)) return undefined;
   const current = yield* fileSystem.stat(filePath).pipe(
     Effect.flatMap((info) =>
-      info.type === "File" && info.size <= PROPOSED_DIFF_MAX_FILE_BYTES
-        ? fileSystem.readFileString(filePath)
-        : Effect.undefined,
+      info.type !== "File" || info.size > PROPOSED_DIFF_MAX_CHARS
+        ? Effect.undefined
+        : // A kernel file says it is empty, and reading one can block.
+          info.size === 0n
+          ? Effect.succeed("")
+          : fileSystem.readFileString(filePath),
     ),
     Effect.catch((error) => Effect.succeed(error.reason._tag === "NotFound" ? "" : undefined)),
   );

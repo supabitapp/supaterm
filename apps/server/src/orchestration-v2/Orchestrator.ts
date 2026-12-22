@@ -9171,6 +9171,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
+    // The running turn keeps the permission mode it started with. A guest's message must not join one
+    // above the thread's mode, which the owner may have lowered before handing out the link.
+    if (dispatchMode.type === "steer_active" && (yield* GuestDispatch) !== undefined) {
+      const { targetRunId } = dispatchMode;
+      const target = projection.runs.find((run) => run.id === targetRunId);
+      const started = turnStartedModes(projection.attempts, target);
+      if (isRuntimeModeAbove(started.runtimeMode, projection.thread.runtimeMode)) {
+        dispatchMode = { type: "queue_after_active" };
+      }
+    }
     const freshContext = command.freshContext === true;
     const continuedRunId =
       command.restartContinuationOfRunId ??
@@ -19778,6 +19788,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       yield* mapDispatchError(command)(
         requeueUnreadSteers(command.threadId).pipe(
           Effect.andThen(startNextQueuedRun(command.threadId, { latestRunEnded: true })),
+          // These are other messages' sends, not this guest's.
+          Effect.provideService(GuestDispatch, undefined),
         ),
       );
     }

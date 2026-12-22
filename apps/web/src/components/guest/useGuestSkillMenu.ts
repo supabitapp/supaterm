@@ -21,6 +21,8 @@ async function fetchSkills(
   connection: GuestConnection,
 ): Promise<ReadonlyArray<SkillItem["skill"]>> {
   const response = await connection.request(GUEST_SKILLS_ROUTE);
+  // Asked too fast, the list is worth asking for again. Any other refusal comes from an older host.
+  if (response.status === 429) throw new Error("Too many requests.");
   if (!response.ok) return [];
   return decodeSkills(await response.json()).skills.map((skill) => ({
     ...skill,

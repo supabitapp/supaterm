@@ -18,6 +18,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
+  ProviderTurnId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -1184,6 +1185,97 @@ it.effect("runs each message a guest sends once, marked as a guest's for the age
       direct: true,
     });
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect.each([
+  { started: "approval-required", steers: true },
+  // The owner lowered the thread's mode while this turn ran.
+  { started: "full-access", steers: false },
+] as const)(
+  "steers a turn that started in $started only when the thread still allows that",
+  ({ started, steers }) =>
+    Effect.gen(function* () {
+      const steerThreadId = ThreadId.make(`thread:guest-steer-${started}`);
+      const { orchestrator, guestShares, token } = yield* sendingGuest(steerThreadId);
+      yield* guestShares.submit(token, { submissionId: submissionId(), text: "First" }, []);
+      const { runs, attempts, providerThreads } =
+        yield* orchestrator.getThreadProjection(steerThreadId);
+      const [run, attempt, providerThread] = [runs[0]!, attempts[0]!, providerThreads[0]!];
+      const now = yield* DateTime.now;
+      const providerSessionId = ProviderSessionId.make(`session:guest-steer-${started}`);
+      const base = { threadId: steerThreadId, occurredAt: now };
+      const eventSink = yield* EventSink.EventSinkV2;
+      yield* eventSink.write({
+        events: [
+          {
+            ...base,
+            id: EventId.make(`session:${started}`),
+            type: "provider-session.attached",
+            payload: {
+              id: providerSessionId,
+              driver: adapter.driver,
+              providerInstanceId: instanceId,
+              status: "ready",
+              cwd: "/repo",
+              model: "gpt-5.1-codex",
+              capabilities: CodexProviderCapabilities,
+              createdAt: now,
+              updatedAt: now,
+              lastError: null,
+            },
+          },
+          {
+            ...base,
+            id: EventId.make(`provider-thread:${started}`),
+            type: "provider-thread.updated",
+            payload: { ...providerThread, providerSessionId },
+          },
+          {
+            ...base,
+            id: EventId.make(`run:${started}`),
+            type: "run.updated",
+            payload: { ...run, status: "running", startedAt: now },
+          },
+          {
+            ...base,
+            id: EventId.make(`attempt:${started}`),
+            type: "run-attempt.updated",
+            payload: {
+              ...attempt,
+              status: "running",
+              startedAt: now,
+              startedModes: { runtimeMode: started },
+            },
+          },
+          {
+            ...base,
+            id: EventId.make(`turn:${started}`),
+            type: "provider-turn.updated",
+            payload: {
+              id: ProviderTurnId.make(`turn:guest-steer-${started}`),
+              providerThreadId: providerThread.id,
+              nodeId: run.rootNodeId!,
+              runAttemptId: attempt.id,
+              nativeTurnRef: null,
+              ordinal: 1,
+              status: "running",
+              startedAt: now,
+              completedAt: null,
+            },
+          },
+        ],
+      });
+      const second = yield* Effect.exit(
+        guestShares.submit(token, { submissionId: submissionId(), text: "Second" }, []),
+      );
+      // No provider process runs here, so a steer fails where a waiting message is taken.
+      assert.equal(Exit.isFailure(second), steers);
+      const after = yield* orchestrator.getThreadRecords(steerThreadId, ["runs"]);
+      assert.deepEqual(
+        after.runs.map(({ status }) => status),
+        steers ? ["running"] : ["running", "queued"],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
 it.effect("keeps a steer the agent did not take the guest's when it is sent again", () =>
