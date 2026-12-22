@@ -111,7 +111,6 @@ vi.mock("../features/sharing/incoming-share-storage", () => ({
 vi.mock("./entities", () => ({
   useProjects: () => [],
   useServerConfigs: () => new Map([["environment-1", config]]),
-  useThreadShells: () => [],
   useVisibleThreadShells: () => [],
 }));
 vi.mock("./projects", () => ({ environmentProjects: {} }));

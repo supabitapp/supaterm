@@ -20,7 +20,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { TREE_TEXT_INSET, TreeRow, TreeRowSeparator } from "../../components/ui/TreeRow";
 import type { TreeRowProps } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
-import { useThreadShell } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { SubagentProviderSegment, useSubagentProvider, type SubagentProvider } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
 import {
@@ -202,7 +202,7 @@ function WorkflowMemberRow(props: {
   const gt = useGT();
   const m = useMessages();
   const threadId = member.childThreadId === null ? null : ThreadId.make(member.childThreadId);
-  const shell = useThreadShell(
+  const shell = useQuietThreadShell(
     threadId === null ? null : scopeThreadRef(props.environmentId, threadId),
   );
   const presentation = resolveSubagentRowPresentation(

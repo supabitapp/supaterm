@@ -1059,6 +1059,21 @@ function PullRequestCodeTab({
       };
     },
   );
+  const reportedFileCount = selectedCommit ? selectedCommit.changedFiles : detail.changedFiles;
+  const scopeFileCount = hideTestFiles ? 0 : (reportedFileCount ?? 0);
+  const fileCount = Math.max(scopeFileCount, files.length);
+  const fileCountSuffix =
+    nextCursor !== null && (scopeFileCount === 0 || scopeFileCount < fileCount) ? "+" : "";
+  const usePullRequestViewedCount =
+    viewedFilesStore === "host" &&
+    commit === null &&
+    !hideTestFiles &&
+    filesViewed.viewedCount <= fileCount;
+  // Counted before the hooks below: a later plain read of the viewed marks would keep the compiler
+  // from memoizing the viewer's render props and the viewed toggle.
+  const viewedCount = usePullRequestViewedCount
+    ? filesViewed.viewedCount
+    : filePaths.filter(isFileViewed).length;
   const fileKeys = items.map((item) => item.id);
   const collapsedFileKeys = new Set(
     items.flatMap((item) => (item.collapsed === true ? [item.id] : [])),
@@ -1157,12 +1172,6 @@ function PullRequestCodeTab({
       ),
     );
   };
-
-  const orderedCommits =
-    // GitHub lists a PR's commits oldest first in topological order; committer dates can disagree.
-    detail.provider === "github"
-      ? detail.commits.toReversed()
-      : orderByTime(detail.commits, (commit) => commit.committedDate, true);
 
   const beginComment = (
     range: SelectedLineRange | null,
@@ -1502,20 +1511,6 @@ function PullRequestCodeTab({
     </div>
   );
 
-  const scopeLabel = selectedCommit ? selectedCommit.messageHeadline : gt`All commits`;
-  const reportedFileCount = selectedCommit ? selectedCommit.changedFiles : detail.changedFiles;
-  const scopeFileCount = hideTestFiles ? 0 : (reportedFileCount ?? 0);
-  const fileCount = Math.max(scopeFileCount, files.length);
-  const fileCountSuffix =
-    nextCursor !== null && (scopeFileCount === 0 || scopeFileCount < fileCount) ? "+" : "";
-  const usePullRequestViewedCount =
-    viewedFilesStore === "host" &&
-    commit === null &&
-    !hideTestFiles &&
-    filesViewed.viewedCount <= fileCount;
-  const viewedCount = usePullRequestViewedCount
-    ? filesViewed.viewedCount
-    : filePaths.filter(isFileViewed).length;
   const viewedCountSuffix =
     !usePullRequestViewedCount &&
     (nextCursor !== null || files.length < fileCount) &&
@@ -1541,76 +1536,13 @@ function PullRequestCodeTab({
   const toolbar = (
     <div className="@container flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-4 text-xs text-muted-foreground">
       <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip">
-        {orderedCommits.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button size="xs" variant="secondary" />}
-              className="min-w-0 max-w-64 shrink-[999]"
-              aria-label={gt`Diff scope: ${{ scope: scopeLabel }}`}
-            >
-              <span
-                className={cn("truncate", selectedCommit && "hidden @xl:inline")}
-                dir={textDirection(scopeLabel)}
-              >
-                {scopeLabel}
-              </span>
-              {selectedCommit ? (
-                <span className="truncate font-mono @xl:hidden">
-                  {selectedCommit.oid.slice(0, 7)}
-                </span>
-              ) : null}
-              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-w-[min(28rem,calc(100vw-2rem))]">
-              <DropdownMenuRadioGroup
-                value={commit ?? "all"}
-                onValueChange={(value) => onSelectedCommitChange(value === "all" ? null : value)}
-              >
-                <DropdownMenuRadioItem value="all" closeOnClick>
-                  <span>
-                    <T>All commits</T>
-                  </span>
-                </DropdownMenuRadioItem>
-                {orderedCommits.slice(0, visibleCommitCount).map((entry) => (
-                  <DropdownMenuRadioItem key={entry.oid} value={entry.oid} closeOnClick>
-                    <span className="flex items-center gap-2">
-                      <SharedTooltipTrigger
-                        render={
-                          <span
-                            className="min-w-0 truncate"
-                            dir={textDirection(entry.messageHeadline)}
-                          >
-                            {entry.messageHeadline}
-                          </span>
-                        }
-                        label={entry.messageHeadline}
-                      />
-                      <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
-                        {entry.oid.slice(0, 7)}
-                      </span>
-                    </span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              {orderedCommits.length > visibleCommitCount ? (
-                <DropdownMenuItem
-                  closeOnClick={false}
-                  onClick={() => setVisibleCommitCount((count) => count + COMMIT_PAGE_SIZE)}
-                >
-                  <span className="text-muted-foreground">
-                    {gt`${plural(
-                      { count: orderedCommits.length - visibleCommitCount },
-                      {
-                        one: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
-                        other: part`Show more (${{ count: orderedCommits.length - visibleCommitCount }} left)`,
-                      },
-                    )}`}
-                  </span>
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        <CommitScopeMenu
+          detail={detail}
+          selectedCommit={selectedCommit}
+          visibleCount={visibleCommitCount}
+          onSelect={onSelectedCommitChange}
+          onShowMore={() => setVisibleCommitCount((count) => count + COMMIT_PAGE_SIZE)}
+        />
         <PullRequestMetaLine>
           <span className="flex shrink-0 items-center gap-1.5">
             <span className="tabular-nums">
@@ -2240,6 +2172,92 @@ function WithheldFileNotice({
         </Button>
       )}
     </div>
+  );
+}
+
+/** Picks which commit's diff the tab shows, or every commit's. */
+function CommitScopeMenu({
+  detail,
+  selectedCommit,
+  visibleCount,
+  onSelect,
+  onShowMore,
+}: {
+  readonly detail: PullRequestDetailView;
+  readonly selectedCommit: PullRequestDetailView["commits"][number] | undefined;
+  readonly visibleCount: number;
+  readonly onSelect: (oid: string | null) => void;
+  readonly onShowMore: () => void;
+}) {
+  const gt = useGT();
+  const orderedCommits =
+    // GitHub lists a PR's commits oldest first in topological order; committer dates can disagree.
+    detail.provider === "github"
+      ? detail.commits.toReversed()
+      : orderByTime(detail.commits, (commit) => commit.committedDate, true);
+  if (orderedCommits.length === 0) return null;
+  const scopeLabel = selectedCommit ? selectedCommit.messageHeadline : gt`All commits`;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button size="xs" variant="secondary" />}
+        className="min-w-0 max-w-64 shrink-[999]"
+        aria-label={gt`Diff scope: ${{ scope: scopeLabel }}`}
+      >
+        <span
+          className={cn("truncate", selectedCommit && "hidden @xl:inline")}
+          dir={textDirection(scopeLabel)}
+        >
+          {scopeLabel}
+        </span>
+        {selectedCommit ? (
+          <span className="truncate font-mono @xl:hidden">{selectedCommit.oid.slice(0, 7)}</span>
+        ) : null}
+        <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-w-[min(28rem,calc(100vw-2rem))]">
+        <DropdownMenuRadioGroup
+          value={selectedCommit?.oid ?? "all"}
+          onValueChange={(value) => onSelect(value === "all" ? null : value)}
+        >
+          <DropdownMenuRadioItem value="all" closeOnClick>
+            <span>
+              <T>All commits</T>
+            </span>
+          </DropdownMenuRadioItem>
+          {orderedCommits.slice(0, visibleCount).map((entry) => (
+            <DropdownMenuRadioItem key={entry.oid} value={entry.oid} closeOnClick>
+              <span className="flex items-center gap-2">
+                <SharedTooltipTrigger
+                  render={
+                    <span className="min-w-0 truncate" dir={textDirection(entry.messageHeadline)}>
+                      {entry.messageHeadline}
+                    </span>
+                  }
+                  label={entry.messageHeadline}
+                />
+                <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                  {entry.oid.slice(0, 7)}
+                </span>
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        {orderedCommits.length > visibleCount ? (
+          <DropdownMenuItem closeOnClick={false} onClick={onShowMore}>
+            <span className="text-muted-foreground">
+              {gt`${plural(
+                { count: orderedCommits.length - visibleCount },
+                {
+                  one: part`Show more (${{ count: orderedCommits.length - visibleCount }} left)`,
+                  other: part`Show more (${{ count: orderedCommits.length - visibleCount }} left)`,
+                },
+              )}`}
+            </span>
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

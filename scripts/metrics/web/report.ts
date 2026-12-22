@@ -40,6 +40,7 @@ const INTERACTION_CASES = [
   "surfaces",
   "terminal",
   "settings",
+  "pages",
 ] as const;
 /** Every case the benchmark can run, in the order it runs them. */
 export const CASES = [...SWITCH_CASES, ...INTERACTION_CASES] as const;
@@ -55,7 +56,8 @@ const Renders = Schema.Struct({
   /** Component renders, a bailed-out subtree not counted. */
   renders: Schema.Number,
   top: Schema.Array(Count),
-  /** `Component cause`: mount, state#<hook slot>, props:<changed keys>, parent-same-props<-Parent or context. */
+  /** `Component cause`: mount, state#<hook slot>, props:<changed keys>, parent-same-props<-Parent or
+   * context:<changed keys>. */
   causes: Schema.Array(Count),
 });
 export type Renders = typeof Renders.Type;
@@ -261,7 +263,8 @@ function flatten(metrics: ClientMetrics): Map<string, number[]> {
     }
     for (const entry of run.steps ?? []) {
       const key = `step.${entry.case}.${entry.step}`;
-      add(`${key}.paintMs`, censoredPaint(entry.paintMs));
+      // Pages open without an input event, so Event Timing has no paint to report for them.
+      if (entry.case !== "pages") add(`${key}.paintMs`, censoredPaint(entry.paintMs));
       add(`${key}.loafMs`, entry.loafMs);
       add(`${key}.droppedPct`, entry.droppedPct);
       add(`${key}.renders`, entry.renders?.renders);

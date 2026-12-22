@@ -30,12 +30,36 @@ const compile = async (file: string) => {
   });
   const bailouts = result.errors.map((error) => error.codeframe ?? error.message);
   expect(bailouts).toEqual([]);
+  return result.code;
+};
+
+// Values every row of a virtual list reads. The compiler can stop caching one without a
+// diagnostic, and then each streamed update or tab change re-renders the whole list.
+const listWideValues = {
+  "apps/web/src/components/chat/MessagesTimeline.tsx": ["sharedState", "renderItem"],
+  "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx": [
+    "fileViewedToggle",
+    "renderHeaderPrefix",
+    "renderHeaderMetadata",
+    "diffViewOptions",
+  ],
 };
 
 // Lint reports most compiler bailouts, but not every one (try/finally, throw
 // inside try). A skipped file still builds, just unmemoized, so check the output.
 describe("React Compiler coverage", () => {
-  it.each(webSourceFiles.filter((file) => !slowFiles.has(file)))("compiles %s", compile);
+  it.each(webSourceFiles.filter((file) => !slowFiles.has(file)))("compiles %s", async (file) => {
+    await compile(file);
+  });
   // oxlint-disable-next-line supaterm/no-test-timeout-or-retry -- CPU-bound compile of a huge file, not a hidden wait.
-  it.each([...slowFiles])("compiles %s", compile, 60_000);
+  it.each([...slowFiles])("compiles %s", async (file) => void (await compile(file)), 60_000);
+
+  it.each(Object.entries(listWideValues))(
+    "caches what every row reads in %s",
+    async (file, names) => {
+      const code = await compile(file);
+      const uncached = names.filter((name) => !new RegExp(`const ${name} = t\\d+;`).test(code));
+      expect(uncached).toEqual([]);
+    },
+  );
 });

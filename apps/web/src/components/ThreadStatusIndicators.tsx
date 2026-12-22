@@ -1,3 +1,5 @@
+import { useAtomMount } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 
@@ -118,6 +120,8 @@ export interface LinkedThreadPullRequestStatus {
   readonly sourceControlProvider: NonNullable<VcsStatusResult["sourceControlProvider"]>;
 }
 
+const NO_QUERY_ATOM = Atom.make(null);
+
 export function useLinkedThreadPullRequest(
   environmentId: EnvironmentId | null,
   pullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined,
@@ -132,9 +136,9 @@ export function useLinkedThreadPullRequest(
   // must not touch the summary cache on every render.
   const reference = fallback == null ? null : linkedPullRequestReference(fallback);
   // Mounted for its answers, which land in the shared summary read below.
-  useEnvironmentQuery(
+  useAtomMount(
     !enabled || environmentId === null || reference === null
-      ? null
+      ? NO_QUERY_ATOM
       : linkedPullRequestDetailAtom({ environmentId, input: reference }),
   );
   const detail = useSharedPullRequestSummary(environmentId, reference);

@@ -92,7 +92,7 @@ import { useNowSecond } from "../../hooks/useNowSecond";
 import type { MessageResolver } from "../../i18n/messages";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { vcsBranchRevalidation, vcsEnvironment } from "../../state/vcs";
-import { useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentQueryData } from "../../state/query";
 import { threadEnvironment } from "../../state/threads";
 import {
   readEnvironmentScope,
@@ -1052,7 +1052,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     leaseLiveStatus && (thread.branch != null || thread.worktreePath !== null) && gitCwd !== null
       ? { environmentId: thread.environmentId, cwd: gitCwd }
       : null;
-  const gitStatus = useEnvironmentQuery(
+  const gitStatus = useEnvironmentQueryData(
     branchTarget === null
       ? null
       : vcsEnvironment.branch({
@@ -1063,7 +1063,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   useAtomMount(vcsBranchRevalidation(branchTarget));
   const visibleGitStatus = useRetainedValue(
     JSON.stringify([thread.environmentId, gitCwd]),
-    gitStatus.data,
+    gitStatus,
   );
   const checkoutThread = withoutRemovedCheckout(thread, visibleGitStatus, props.project);
   const pr = linkedPullRequestStatus?.pr ?? null;

@@ -161,6 +161,9 @@ on a [Simlock pool](./15_testing.md#mobile-device-checks).
 - `scroll-home` seeds 60 additional chats and measures scrolling the populated list. `fling-home`
   uses the same fixture and sends four swipes in one device command, so gaps between host
   commands do not dominate the frame sample. It checks that the visible rows advanced.
+- `beside-stream` streams a thread and counts what each screen in front renders untouched, ending on
+  the streaming thread. Row refreshes on Home land in some windows and swamp the totals, so compare
+  the components a change targets.
 - `startup` runs only on its own. It relaunches the app each round (a JS reload in a dev build)
   and reports the probe's milestones from index imports to Home rows and the splash hiding. Time
   it with `--build release`.

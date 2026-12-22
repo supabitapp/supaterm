@@ -58,6 +58,19 @@ export const RENDER_PROBE = `(() => {
     }
     if (!any) out.push(path + "(identity only)");
   };
+  // A provider's value is often one wide object; the changed keys say which field to steady.
+  const contextCause = (previous, next) => {
+    const keys = [];
+    let a = previous.dependencies?.firstContext, b = next.dependencies?.firstContext;
+    for (; a && b; a = a.next, b = b.next) {
+      const before = a.memoizedValue, after = b.memoizedValue;
+      if (a.context !== b.context || Object.is(before, after)) continue;
+      const plain = (value) => value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
+      if (!plain(before) || !plain(after)) keys.push(b.context.displayName ?? typeof after);
+      else keys.push(...Object.keys(after).filter((key) => !Object.is(before[key], after[key])));
+    }
+    return keys.length ? "context:" + keys.slice(0, 4).join(",") : "context";
+  };
   const state = { on: false, commits: 0, counts: new Map(), causes: new Map(), slotNames: [], slots: [] };
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   const visit = (first, parentName) => {
@@ -76,7 +89,7 @@ export const RENDER_PROBE = `(() => {
             const props = node.memoizedProps ?? {};
             const keys = Object.keys(props).filter((key) => !Object.is(previous.memoizedProps?.[key], props[key]));
             cause = keys.length ? "props:" + keys.slice(0, 4).join(",") : "parent-same-props<-" + parentName;
-          } else cause = "context";
+          } else cause = contextCause(previous, node);
           if (state.slots.length < 200 && state.slotNames.includes(name)) {
             let a = previous.memoizedState, b = node.memoizedState;
             for (let slot = 0; a && b && slot < 4000; slot++, a = a.next, b = b.next) {

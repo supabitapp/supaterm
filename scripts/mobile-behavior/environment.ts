@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -246,9 +247,13 @@ export const startEnvironment = Effect.fn("environment.start")(function* (
     ),
     HttpClient.filterStatusOk,
   );
+  // The port opens before startup finishes, and answers 503 until then.
   const descriptor = yield* http
     .get(`${origin}/.well-known/supaterm/environment`)
-    .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)));
+    .pipe(
+      Effect.retry({ schedule: Schedule.spaced("200 millis"), times: 300 }),
+      Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
+    );
   const shell = () =>
     http
       .get(`${origin}/api/orchestration/shell`)
