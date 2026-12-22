@@ -7244,6 +7244,14 @@
   ],
   "d71a78d5a0b8045d": "Hilfe erhalten",
   "078394a48c3a39e6": "Bluetooth",
+  "a12beed7b8610f14": [
+    "Das Diktat nutzt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", weil dein Systemstandard Bluetooth ist. Um stattdessen das Bluetooth-Mikrofon zu verwenden, setze es an die erste Stelle."
+  ],
   "1ec5d119e92fc0bc": "Bluetooth-Mikrofone können die ersten Wörter verpassen. Probiere ein eingebautes oder kabelgebundenes Mikrofon aus.",
   "da406ce9e1f4229e": ["Modell, ", ["label"]],
   "b9e49ec03efc8383": "Kein aktiver Thread",

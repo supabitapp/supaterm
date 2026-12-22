@@ -58,6 +58,7 @@ function createDictation() {
   const deleted: string[] = [];
   const ended = Promise.withResolvers<void>();
   const controller = new VoiceInputController({
+    inputTailMillis: 0,
     recorder,
     getTranscriber: () => ({
       prepare: async (options) => (await getLocalVoiceTranscriber())!.prepare(options),

@@ -775,6 +775,14 @@ export const checkSystemPermission = DesktopIpc.makeIpcMethod({
   }),
 });
 
+export const hasBuiltInDisplay = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.HAS_BUILT_IN_DISPLAY_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.Boolean,
+  handler: () =>
+    Effect.sync(() => Electron.screen.getAllDisplays().some((display) => display.internal)),
+});
+
 export const restartAudioService = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL,
   payload: Schema.Void,

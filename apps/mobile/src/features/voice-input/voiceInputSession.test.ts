@@ -47,6 +47,7 @@ function createSession(
     transcribe: async () => "spoken text",
   }));
   const session = new VoiceInputSession({
+    inputTailMillis: 0,
     recorder,
     canStart: () => true,
     getTranscriber: () => ({ prepare }),

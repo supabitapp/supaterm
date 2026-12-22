@@ -71,6 +71,7 @@ function setup() {
     return transcript.promise;
   });
   const session = new VoiceInputSession({
+    inputTailMillis: 0,
     canStart: () => true,
     recorder: {
       uri: "file:///recording.m4a",

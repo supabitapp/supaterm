@@ -69,6 +69,7 @@ it.each([
   };
   const prepareToRecordAsync = vi.fn(async () => {});
   const controller = new VoiceInputController({
+    inputTailMillis: 0,
     recorder: {
       uri: "file:///acceptance.m4a",
       prepareToRecordAsync,

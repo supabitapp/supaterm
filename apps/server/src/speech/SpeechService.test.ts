@@ -41,7 +41,7 @@ const makeHarness = (initialModelId = PRIMARY_MODEL_ID, cleaned?: string) => {
       revision: 1,
       text: { committed: "", tentative: "hello" },
     })),
-    finish: vi.fn<LoadedNativeModel["finish"]>(async () => "hello"),
+    finish: vi.fn<LoadedNativeModel["finish"]>(async () => ({ text: "hello" })),
     reset: vi.fn<LoadedNativeModel["reset"]>(async () => {}),
     dispose: vi.fn<LoadedNativeModel["dispose"]>(async () => {}),
     transcribe: vi.fn<LoadedNativeModel["transcribe"]>(async () => ({ text: "hello" })),
@@ -483,7 +483,7 @@ it.effect("honors exact aliases and phrase boundaries in batch and streamed text
       "Open Supaterm and VSCode. I use iOS, not VSCODE or VSCODE's. _github_ _git hub_ GitHub." +
       accentedText;
     native.transcribe.mockResolvedValueOnce({ text: spoken });
-    native.finish.mockResolvedValueOnce(spoken);
+    native.finish.mockResolvedValueOnce({ text: spoken });
     expect(yield* speech.transcribe(pcm(), options)).toBe(expected);
     const stream = yield* speech.startStream(options);
     expect(yield* stream.finish).toBe(expected);
@@ -513,9 +513,9 @@ it.effect("a streamed dictation honors dictionary terms the streaming decoder ig
     native.supportsVocabulary = true;
     // What Parakeet produced for one recording with these terms as vocabulary: streaming
     // decoding ignored them, a full-recording pass applied them.
-    native.finish.mockResolvedValueOnce(
-      "Use OPIS for planning, DeepSeq for implementation and Fable for review.",
-    );
+    native.finish.mockResolvedValueOnce({
+      text: "Use OPIS for planning, DeepSeq for implementation and Fable for review.",
+    });
     native.transcribe.mockResolvedValueOnce({
       text: "Use Opus for planning, DeepSeek for implementation and Fable for review.",
     });
@@ -537,7 +537,7 @@ it.effect("a streamed dictation keeps its text when the dictionary pass fails", 
   return Effect.gen(function* () {
     const speech = yield* SpeechService.SpeechService;
     native.supportsVocabulary = true;
-    native.finish.mockResolvedValueOnce("Use DeepSeq for implementation.");
+    native.finish.mockResolvedValueOnce({ text: "Use DeepSeq for implementation." });
     native.transcribe.mockRejectedValueOnce(new Error("transcribe_run: failed"));
     const stream = yield* speech.startStream({
       ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -633,6 +633,17 @@ it.effect.each([
     cleaned: "Hello.",
     expected: "bonjour.",
   },
+  // REGRESSION GUARD: Auto is the default language, and upstream drops the language the model heard,
+  // so English speakers silently lost cleanup. A port must keep passing it to the finalizer.
+  {
+    cue: undefined,
+    remove: true,
+    language: "auto",
+    heard: "en",
+    text: "Um, make it red, blue.",
+    cleaned: "Make it blue!",
+    expected: "Make it blue!",
+  },
   {
     cue: undefined,
     remove: true,
@@ -648,7 +659,7 @@ it.effect.each([
   },
 ])(
   "cleans batch and stream transcripts without losing a correction cue ($expected)",
-  ({ cue, remove, text, expected, cleaned, language }) => {
+  ({ cue, remove, text, expected, cleaned, language, heard }) => {
     const { native, layer } = makeHarness(MULTILINGUAL_STREAMING_MODEL_ID, cleaned);
     return Effect.gen(function* () {
       const speech = yield* SpeechService.SpeechService;
@@ -659,8 +670,8 @@ it.effect.each([
         speechCustomWords: [{ term: "um", aliases: [] }],
         ...(cue === undefined ? {} : { speechCorrectionWord: cue }),
       };
-      native.transcribe.mockResolvedValueOnce({ text });
-      native.finish.mockResolvedValueOnce(text);
+      native.transcribe.mockResolvedValueOnce({ text, language: heard });
+      native.finish.mockResolvedValueOnce({ text, language: heard });
       expect(yield* speech.transcribe(pcm(), options)).toBe(expected);
       const stream = yield* speech.startStream(options);
       expect(yield* stream.finish).toBe(expected);
@@ -814,7 +825,7 @@ it.effect("recovers Auto stream finalization on a fresh CPU worker with retained
         revision: 1,
         text: { committed: "", tentative: "" },
       })),
-      finish: vi.fn<LoadedNativeModel["finish"]>(async () => "Robert"),
+      finish: vi.fn<LoadedNativeModel["finish"]>(async () => ({ text: "Robert" })),
       dispose: vi.fn<LoadedNativeModel["dispose"]>(async () => {}),
     };
     const gpu = {

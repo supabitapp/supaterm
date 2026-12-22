@@ -14,6 +14,7 @@ type Reply = {
   readonly type: "supaterm-speech-reply";
   readonly ok: boolean;
   readonly text?: string;
+  readonly language?: string;
   readonly error?: string;
   readonly supportsStreaming?: boolean;
   readonly supportsLongForm?: boolean;
@@ -23,6 +24,12 @@ type Reply = {
   readonly languages?: unknown;
   readonly revision?: number;
   readonly preview?: SpeechStreamText | null;
+};
+
+type HeardSpeech = {
+  readonly text: string;
+  /** The language the model detected, when it reports one. */
+  readonly language?: string | undefined;
 };
 
 // transcribe-cpp has an import-only export. Load its disk entry with require so
@@ -239,10 +246,10 @@ async function loadNativeSpeechModelOnce(
         throw new Error("Invalid speech stream response.");
       return { revision: reply.revision, text: reply.preview };
     },
-    finish: async () => {
+    finish: async (): Promise<HeardSpeech> => {
       const reply = await send({ kind: "finish" });
       if (typeof reply.text !== "string") throw new Error("Invalid speech stream response.");
-      return reply.text;
+      return { text: reply.text, language: reply.language };
     },
     reset: async () => {
       const inFlight = pending?.promise;
@@ -269,10 +276,10 @@ async function loadNativeSpeechModelOnce(
       options: NativeSpeechOptions,
       filterSilence: boolean,
       vadPath?: string,
-    ) => {
+    ): Promise<HeardSpeech> => {
       const result = await send({ kind: "transcribe", pcm, options, filterSilence, vadPath });
       if (typeof result.text !== "string") throw new Error("Invalid speech process response.");
-      return { text: result.text };
+      return { text: result.text, language: result.language };
     },
     dispose,
   };

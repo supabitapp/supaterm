@@ -27,17 +27,18 @@ it("returns transcription from an isolated process and disposes it", async () =>
   const model = await loadNativeSpeechModel(
     "unused.gguf",
     new AbortController().signal,
-    fixture("async (pcm) => ({ text: String(pcm[0]) })"),
+    fixture('async (pcm) => ({ text: String(pcm[0]), language: "en" })'),
   );
   try {
     expect(model.languages).toEqual(["en-US", "de-DE"]);
+    // REGRESSION GUARD: cleanup on Auto depends on the language; upstream's worker discards it.
     expect(
       await model.transcribe(
         new Float32Array([0.25]),
         { timestamps: "none", language: "en" },
         false,
       ),
-    ).toEqual({ text: "0.25" });
+    ).toEqual({ text: "0.25", language: "en" });
   } finally {
     await model.dispose();
   }
@@ -69,7 +70,7 @@ it("decodes on half the cores instead of the library's thread per core", async (
     });
     await model.begin({ timestamps: "none" }, false);
     await model.feed(new Float32Array(512));
-    expect(await model.finish()).toBe(threads);
+    expect((await model.finish()).text).toBe(threads);
   } finally {
     await model.dispose();
   }
@@ -112,18 +113,18 @@ it("returns streaming previews and final text from an isolated process", async (
       revision: 1,
       text: { committed: "hello ", tentative: "world" },
     });
-    expect(await model.finish()).toBe("hello world");
+    expect((await model.finish()).text).toBe("hello world");
     await model.begin({ timestamps: "none", language: "fr" }, false);
     await model.reset();
     await model.begin({ timestamps: "none", language: "fr" }, false);
     await model.feed(new Float32Array(512));
-    expect(await model.finish()).toBe("fr");
+    expect((await model.finish()).text).toBe("fr");
     await model.begin(
       { timestamps: "none", language: "fr", vocabulary: ["Supaterm", "GitHub"] },
       false,
     );
     await model.feed(new Float32Array(512).fill(0.25));
-    expect(await model.finish()).toBe("Supaterm / GitHub");
+    expect((await model.finish()).text).toBe("Supaterm / GitHub");
   } finally {
     await model.dispose();
   }
@@ -207,11 +208,11 @@ it("filters silence and preserves partial speech through the production worker a
       for (const cancel of [true, false]) {
         await model.begin({ timestamps: "none" }, true, "vad.gguf");
         await model.feed(new Float32Array(600));
-        expect(await model.finish()).toBe("");
+        expect((await model.finish()).text).toBe("");
         await model.begin({ timestamps: "none" }, true, "vad.gguf");
         await model.feed(new Float32Array(511).fill(0.8));
         if (cancel) await model.reset();
-        else expect(await model.finish()).toBe("511:0.80:0.80");
+        else expect((await model.finish()).text).toBe("511:0.80:0.80");
       }
     } finally {
       await model.dispose();
@@ -233,7 +234,7 @@ it("decodes complete stable chunks before Stop and returns the ordered final tai
     const update = await model.feed(new Float32Array(16000).fill(0.3));
     expect(update.text).toEqual({ committed: "32000:0.10:0.20", tentative: "" });
     await model.feed(new Float32Array([0.4, 0.5]));
-    expect(await model.finish()).toBe("32000:0.10:0.20 16002:0.30:0.50");
+    expect((await model.finish()).text).toBe("32000:0.10:0.20 16002:0.30:0.50");
   } finally {
     await model.dispose();
   }

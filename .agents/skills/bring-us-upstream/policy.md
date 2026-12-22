@@ -196,6 +196,24 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Supaterm's voice composer on web and mobile (recording capsule, voice messages, cues, haptics) sits on upstream's speech engine.
 - revisit: never
 
+### desktop-microphone
+
+- paths: `apps/web/src/speech/{microphoneOrder,browserMicrophones}*`, `apps/web/src/components/MicrophoneLabel.tsx`
+- reason: The Mac desktop app records from the built-in or a wired microphone when the system default is Bluetooth, unless the person ranks a Bluetooth one first. #711 added this and the port in #825 lost it. The built-in microphone is off while a MacBook's lid is closed, so `hasBuiltInDisplay` must stay part of the rule. `microphoneOrder.test.ts` guards it.
+- revisit: never
+
+### dictation-tail
+
+- paths: `packages/client-runtime/src/voice-input/controller.ts`, `apps/web/src/speech/pcmWorklet.ts`
+- reason: The shared controller keeps recording 400 ms after Stop or Send, so every client keeps the last words. Upstream's fix for its #63229 waits in the web worklet and each mobile client instead. Do not bring both, or the waits add up. Web plays the stop cue after the wait so it is not recorded. `inputTail.test.ts` guards it.
+- revisit: When upstream merges its fix. Compare behavior, then keep one wait.
+
+### dictation-heard-language
+
+- paths: `apps/server/src/speech/{dictation.raw.mjs,native.ts,SpeechService.ts}`
+- reason: The speech worker returns the language the model heard, so cleanup and filler words work when the language is Auto. Upstream discards it. Cases marked `REGRESSION GUARD` in `SpeechService.test.ts` and `native.test.ts` guard it.
+- revisit: When upstream returns the heard language itself.
+
 ### mobile-microphone
 
 - paths: `apps/mobile/src/lib/microphonePriority*`, `apps/mobile/src/lib/audioSession.ts`, `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`, `patches/expo-audio@*.patch`

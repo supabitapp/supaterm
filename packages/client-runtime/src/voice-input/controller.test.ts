@@ -63,6 +63,7 @@ function createHarness(
   const deleted: string[] = [];
   const dependencies: VoiceInputControllerDependencies = {
     recorder,
+    inputTailMillis: 0,
     getTranscriber: () => ({ prepare: async () => preparedTranscription() }),
     requestPermission: async () => ({ granted: true, canAskAgain: true }),
     configureRecording: async () => undefined,

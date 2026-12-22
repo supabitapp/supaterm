@@ -76,7 +76,7 @@ import {
 } from "../../speech/browserMicrophones";
 import {
   microphoneOrder,
-  preferredMicrophoneId,
+  recordingMicrophoneId,
   rememberMicrophones,
 } from "../../speech/microphoneOrder";
 import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages";
@@ -1475,7 +1475,7 @@ export function VoiceSettingsPanel() {
     ) ?? members?.[0];
 
   const order = microphoneOrder(settings);
-  const selectedMicrophone = preferredMicrophoneId(order, microphones);
+  const selectedMicrophone = recordingMicrophoneId(order, microphones);
   const environmentChoices = environments.map((environment) => ({
     environment,
     value: JSON.stringify(["environment", environment.environmentId]),

@@ -239,13 +239,18 @@ export class VoiceInputSession {
         options,
       ).then((result) => result.text);
     };
+    let stopCuePending = false;
     this.controller = new VoiceInputController({
       retryFailedRecording: true,
       recorder: platform.recorder,
       getTranscriber: () => platform.transcriber,
       requestPermission: async () => ({ granted: true, canAskAgain: true }),
       configureRecording: async () => undefined,
-      releaseRecording: async () => platform.cancelRecording(),
+      releaseRecording: async () => {
+        platform.cancelRecording();
+        if (stopCuePending) playVoiceInputCue("stop");
+        stopCuePending = false;
+      },
       deleteRecording: platform.deleteRecording,
       postProcess,
       onPostProcessingError: async (error) => {
@@ -281,7 +286,9 @@ export class VoiceInputSession {
       onStateChange: (state) => {
         if (this.disposed) return;
         const cue = voiceInputCue(this.snapshot.state.phase, state.phase);
-        if (cue) playVoiceInputCue(cue);
+        // The microphone still listens for a moment after Stop and would record the cue.
+        if (cue) stopCuePending = cue === "stop";
+        if (cue && !stopCuePending) playVoiceInputCue(cue);
         const recordingStartedAt =
           state.phase !== "recording" ? null : (this.snapshot.recordingStartedAt ?? Date.now());
         this.publish({

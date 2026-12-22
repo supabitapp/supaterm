@@ -14,6 +14,7 @@ let useVad;
 let scored;
 let revision;
 let texts;
+let heardLanguages;
 let heardAudio;
 const warnVad = () =>
   console.warn(
@@ -25,6 +26,8 @@ const resetAsr = () => {
   if (offlineSession) offlineSession.dispose();
   stream = session = offlineSession = undefined;
 };
+// Unknown when the model reports none, or when parts of one recording disagree.
+const heardLanguage = () => (heardLanguages.size === 1 ? [...heardLanguages][0] : undefined);
 const newAudio = (filterSilence) =>
   createSpeechAudio({
     frameSamples: 512,
@@ -56,6 +59,7 @@ const begin = async (message, live) => {
   options = message.options;
   nativeStreaming = live && model.capabilities.supportsStreaming;
   texts = [];
+  heardLanguages = new Set();
   scored = revision = 0;
   heardAudio = false;
   useVad =
@@ -79,7 +83,9 @@ const transcribe = async (pcm) => {
     // One session serves every chunk of a recording. model.transcribe would open its own with
     // the library's default thread count.
     offlineSession ??= model.createSession(threads);
-    texts.push((await offlineSession.run(pcm, options)).text);
+    const result = await offlineSession.run(pcm, options);
+    texts.push(result.text);
+    if (result.text.trim() && result.language) heardLanguages.add(result.language);
   } catch (error) {
     // A session that failed a run is not trusted with the next one.
     offlineSession?.dispose();
@@ -141,6 +147,7 @@ const feed = async (pcm, final = false) => {
     warnVad();
     resetAsr();
     texts = [];
+    heardLanguages = new Set();
     heardAudio = false;
     audio = newAudio(false);
     audio.append(raw);
@@ -201,9 +208,10 @@ process.on("message", async (message) => {
       await feed(undefined, true);
       if (nativeStreaming && heardAudio) await stream.finalize();
       const text = nativeStreaming ? (heardAudio ? stream.text.full : "") : texts.join(" ").trim();
+      const language = heardLanguage();
       resetAsr();
       audio = undefined;
-      process.send({ type: "supaterm-speech-reply", ok: true, text });
+      process.send({ type: "supaterm-speech-reply", ok: true, text, language });
     } else if (message.kind === "reset") {
       resetAsr();
       if (vad) await vad.streamReset();
@@ -220,7 +228,7 @@ process.on("message", async (message) => {
         resetAsr();
         audio = undefined;
       }
-      process.send({ type: "supaterm-speech-reply", ok: true, text });
+      process.send({ type: "supaterm-speech-reply", ok: true, text, language: heardLanguage() });
     }
   } catch (error) {
     process.send({

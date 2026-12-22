@@ -7200,6 +7200,14 @@
   ],
   "d71a78d5a0b8045d": "Obtener ayuda",
   "078394a48c3a39e6": "Bluetooth",
+  "a12beed7b8610f14": [
+    "El dictado usa ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " porque el micrófono predeterminado del sistema es Bluetooth. Para usar el micrófono Bluetooth, ponlo en primer lugar."
+  ],
   "1ec5d119e92fc0bc": "Los micrófonos Bluetooth pueden omitir las primeras palabras. Prueba con el micrófono integrado o uno con cable.",
   "da406ce9e1f4229e": ["Modelo, ", ["label"]],
   "b9e49ec03efc8383": "No hay ningún hilo activo",
