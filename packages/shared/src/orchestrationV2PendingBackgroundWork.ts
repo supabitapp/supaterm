@@ -176,6 +176,7 @@ type PendingBackgroundWorkTurnItem = {
   readonly remoteChild?: { readonly environmentId: string; readonly threadId: string } | undefined;
   readonly origin?: string;
   readonly subagentId?: string;
+  readonly runningWorkflowAgents?: number;
 };
 
 /** Follow-ups sent to one child thread, here or on a linked environment, are one agent. */
@@ -426,7 +427,10 @@ export function derivePendingBackgroundWork(input: {
   });
 }
 
-/** Active subagents currently running on a thread, whether or not the parent run is still active. */
+/**
+ * Active subagents currently running on a thread, whether or not the parent run is still active.
+ * A workflow counts as its running agents, or as one while none runs.
+ */
 export function deriveRunningSubagentCount(input: {
   readonly latestRun?: PendingBackgroundWorkRun | null | undefined;
   readonly providerThreads: ReadonlyArray<PendingBackgroundWorkProviderThread>;
@@ -459,10 +463,12 @@ export function deriveRunningSubagentCount(input: {
     }
   }
 
+  let extraWorkflowAgents = 0;
   for (const item of pendingBackgroundTurnItems(input)) {
     if (item.type !== "subagent") {
       continue;
     }
+    extraWorkflowAgents += Math.max(0, (item.runningWorkflowAgents ?? 0) - 1);
     const taskId = nativeTaskIdFromTurnItem(item);
     const existing = byTaskId.get(taskId);
     const childKey = subagentChildKey(item);
@@ -472,7 +478,7 @@ export function deriveRunningSubagentCount(input: {
   }
 
   const childKeys = new Set<string>();
-  let count = 0;
+  let count = extraWorkflowAgents;
   for (const childKey of byTaskId.values()) {
     if (childKey !== null) {
       if (childKeys.has(childKey)) continue;

@@ -285,10 +285,19 @@ export function scopeProject(
 
 export type PendingSubagentRequest = "approval" | "user_input";
 
+/** Subagents this thread runs itself, not the ones they run in turn. */
+export function ownRunningSubagentCount(thread: OrchestrationV2ThreadShell): number {
+  return (
+    thread.runningSubagentCount ??
+    (thread.pendingBackgroundTasks ?? []).filter((task) => task.kind === "subagent").length
+  );
+}
+
 export function presentThreadShell(
   environmentId: EnvironmentId,
   thread: OrchestrationV2ThreadShell,
   pendingSubagentRequest: PendingSubagentRequest | null = null,
+  nestedRunningSubagents = 0,
 ): EnvironmentThreadShell {
   const updatedAt = iso(thread.updatedAt);
   const latestRun =
@@ -369,9 +378,7 @@ export function presentThreadShell(
     pendingUserInputAt,
     pendingSubagentRequest,
     pendingBackgroundTasks: thread.pendingBackgroundTasks ?? [],
-    runningSubagentCount:
-      thread.runningSubagentCount ??
-      (thread.pendingBackgroundTasks ?? []).filter((task) => task.kind === "subagent").length,
+    runningSubagentCount: ownRunningSubagentCount(thread) + nestedRunningSubagents,
     providerInstanceHistory: thread.providerInstanceHistory ?? [],
     goal: thread.goal ?? null,
     itemCount: thread.itemCount,
