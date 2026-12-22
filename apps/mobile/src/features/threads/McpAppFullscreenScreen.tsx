@@ -31,11 +31,11 @@ function useConversationThreadId(
   threadId: ThreadId,
   requested: string | undefined,
 ): ThreadId {
-  const descends = useAtomValue(
-    environmentThreadShells.threadShellsAtom,
-    (shells) => requested !== undefined && descendsFrom(shells, environmentId, requested, threadId),
+  return useAtomValue(environmentThreadShells.threadShellsAtom, (shells) =>
+    requested !== undefined && descendsFrom(shells, environmentId, requested, threadId)
+      ? ThreadId.make(requested)
+      : threadId,
   );
-  return requested !== undefined && descends ? ThreadId.make(requested) : threadId;
 }
 
 function descendsFrom(
