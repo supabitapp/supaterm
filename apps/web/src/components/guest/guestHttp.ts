@@ -39,7 +39,7 @@ export async function postGuestRoute(
       method: "POST",
     });
   } catch {
-    return { status: "unanswered", message: m(msg("Could not reach the owner's computer.")) };
+    return { status: "unanswered", message: m(msg("Could not reach your computer.")) };
   }
   if (response.ok) return { status: "done", response };
   const json: unknown = await response.json().catch(() => null);

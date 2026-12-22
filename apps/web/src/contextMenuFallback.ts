@@ -28,11 +28,11 @@ import {
   PinOff,
   RefreshCw,
   Settings,
+  Smartphone,
   TextSearch,
   Timer,
   Trash,
   Unlink,
-  UserPlus,
 } from "@supaterm/icons/nodes";
 import { msg, type M, mSource } from "gt-react";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
@@ -67,13 +67,13 @@ const ICONS: Readonly<Record<string, IconNode>> = {
   "pin-off": PinOff,
   "refresh-cw": RefreshCw,
   settings: Settings,
+  smartphone: Smartphone,
   "square-arrow-down-left": PictureInPicture,
   "square-arrow-out-up-right": ExternalLink,
   "folder-tree": FolderTree,
   "text-search": TextSearch,
   trash: Trash,
   ungroup: Unlink,
-  "user-plus": UserPlus,
 };
 
 function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSVGElement | null {

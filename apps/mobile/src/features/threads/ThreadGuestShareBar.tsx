@@ -80,9 +80,9 @@ export function ThreadGuestShareBar(props: {
   const disabled = busy || !props.canOperateThread;
   const stopSharing = () =>
     Dialog.confirm({
-      title: gt`Stop sharing?`,
-      message: gt`Everyone using the link loses access.`,
-      confirmText: gt`Stop sharing`,
+      title: gt`Turn off link?`,
+      message: gt`It stops working everywhere it is open.`,
+      confirmText: gt`Turn off link`,
       destructive: true,
       onConfirm: () => {
         if (disabled) return;
@@ -92,7 +92,7 @@ export function ThreadGuestShareBar(props: {
           input: { threadId: threadRef.threadId },
         }).then((result) => {
           setBusy(false);
-          alertOnFailure(gt`Could not stop sharing`, result, m);
+          alertOnFailure(gt`Could not turn off the link`, result, m);
         });
       },
     });
@@ -104,13 +104,13 @@ export function ThreadGuestShareBar(props: {
         Platform.OS === "android" ? "bg-thread-canvas" : "bg-screen",
       )}
     >
-      <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
+      <SymbolView name="iphone" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         {expiredAt === share.expiresAt
-          ? gt`Share link expired`
-          : gt`Shared: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
+          ? gt`Link expired`
+          : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
       </Text>
-      <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stopSharing} />
+      <Button label={gt`Turn off link`} tone="text" disabled={disabled} onPress={stopSharing} />
     </View>
   );
 }

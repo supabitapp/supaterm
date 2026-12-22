@@ -364,13 +364,13 @@ function ShareLinksRow() {
       settingKeys={["guestSharingEnabled"]}
       // Turning them off still works under such a policy.
       managed={settings.guestSharingEnabled ? undefined : denial}
-      description={gt`Share a thread with a link that opens in any browser, with no account. People watch it live or work with the agent, as you choose. Turning it off pauses every link.`}
+      description={gt`Open a thread on another device with a link that works in any browser, with no pairing. Follow it live or work with the agent from there. Turning it off pauses every link.`}
       control={
         <ScopedSwitch
           settingKeys={["guestSharingEnabled"]}
           checked={settings.guestSharingEnabled}
           onCheckedChange={(checked) => updateSettings({ guestSharingEnabled: Boolean(checked) })}
-          aria-label={gt`Share links`}
+          aria-label={gt`Open on another device`}
         />
       }
     />
