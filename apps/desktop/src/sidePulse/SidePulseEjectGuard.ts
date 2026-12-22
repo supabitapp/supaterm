@@ -110,21 +110,15 @@ export const make = Effect.fn("SidePulseEjectGuard.make")(function* (
             stdout: "ignore",
           }),
         );
-        const [output, exit] = yield* Effect.all(
+        const [stderr, exit] = yield* Effect.all(
           [handle.stderr.pipe(Stream.decodeText(), Stream.mkString), handle.exitStatus],
           { concurrency: "unbounded" },
         );
-        const stderr = output.trim();
-        if (exit._tag === "Signaled") {
-          return yield* new SidePulseEjectGuardError({
-            operation,
-            detail: `osascript was killed by ${exit.signal}${stderr && `: ${stderr}`}`,
-          });
-        }
-        if (exit.code === 0 || USER_CANCELED.test(stderr)) return;
+        if (exit._tag === "Exited" && (exit.code === 0 || USER_CANCELED.test(stderr))) return;
         return yield* new SidePulseEjectGuardError({
           operation,
-          detail: stderr || `osascript exited with code ${exit.code}`,
+          detail:
+            exit._tag === "Signaled" ? `osascript was killed by ${exit.signal}` : stderr.trim(),
         });
       }),
     );
