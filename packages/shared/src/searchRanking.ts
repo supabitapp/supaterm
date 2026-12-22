@@ -192,6 +192,37 @@ export function scoreQueryMatch(input: {
   return null;
 }
 
+/**
+ * Items whose name fits the query, best first; ties keep their order. Letters in order are enough
+ * and spaces stand for any separator, so "bb2" and "build 02" both find "build-box-02".
+ */
+export function rankByName<T>(
+  items: ReadonlyArray<T>,
+  query: string,
+  nameOf: (item: T) => string,
+): ReadonlyArray<T> {
+  const typed = normalizeSearchText(query);
+  if (typed === "") return items;
+  const letters = typed.replaceAll(" ", "");
+  return items
+    .flatMap((item) => {
+      const value = normalizeSearchText(nameOf(item));
+      const direct = scoreQueryMatch({
+        value,
+        query: typed,
+        exactBase: 0,
+        prefixBase: 100,
+        boundaryBase: 200,
+        includesBase: 500,
+      });
+      const fuzzy = direct === null ? scoreSubsequenceMatch(value, letters) : null;
+      const score = direct ?? (fuzzy === null ? null : 1_000 + fuzzy);
+      return score === null ? [] : [{ item, score }];
+    })
+    .sort((left, right) => left.score - right.score)
+    .map(({ item }) => item);
+}
+
 function compareRankedSearchResults<T>(
   left: RankedSearchResult<T>,
   right: RankedSearchResult<T>,

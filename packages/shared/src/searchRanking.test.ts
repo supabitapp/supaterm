@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   insertRankedSearchResult,
+  rankByName,
   scoreQueryMatch,
   scoreSubsequenceMatch,
 } from "./searchRanking.ts";
@@ -73,5 +74,17 @@ describe("insertRankedSearchResult", () => {
     insertRankedSearchResult(ranked, { item: "b-better", score: 20, tieBreaker: "a" }, 2);
 
     expect(ranked.map((entry) => entry.item)).toEqual(["a", "b-better"]);
+  });
+});
+
+describe("rankByName", () => {
+  it.each([
+    ["Build Box", "Build Box"],
+    ["m5", "minim5"],
+    ["bb2", "build-box-02"],
+    ["build 02", "build-box-02"],
+  ])("puts the machine meant by %s first", (query, expected) => {
+    const names = ["Buildbox staging", "build-box-01", "build-box-02", "minim5", "Build Box"];
+    expect(rankByName(names, query, (name) => name)[0]).toBe(expected);
   });
 });

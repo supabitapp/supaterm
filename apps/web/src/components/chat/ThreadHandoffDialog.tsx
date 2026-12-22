@@ -1,23 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import {
-  canTakeHandoff,
-  defaultHandoffTarget,
-  searchHandoffTargets,
-} from "@supaterm/client-runtime/state/peerLinks";
+import { canTakeHandoff, searchHandoffTargets } from "@supaterm/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@supaterm/contracts";
-import { CheckIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { canMoveComposerDraft } from "~/composerDraftStore";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { isImeComposing } from "~/lib/imeComposition";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEnvironmentMachines } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -28,16 +22,10 @@ import {
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { textDirection } from "~/textDirection";
+import { DialogSearchPicker } from "../DialogSearchPicker";
 import { DialogWindow } from "../DialogWindow";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
-import {
-  Combobox,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxSearchInput,
-} from "../ui/combobox";
 import {
   Dialog,
   DialogDescription,
@@ -86,10 +74,7 @@ function ThreadHandoffDialog({
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
   const [query, setQuery] = useState("");
   const options = targets.data?.options ?? [];
-  const matches = searchHandoffTargets(options, query);
-  // Holds the unfiltered height, so the centered dialog does not move while typing.
-  const listHeight = options.reduce((sum, { reason }) => sum + (reason === null ? 2 : 2.75), 0.5);
-  const chosen = defaultHandoffTarget(matches, picked, query.trim() !== "");
+  const { matches, chosen } = searchHandoffTargets(options, query, picked);
   const needsProject = chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     threadRef,
@@ -138,6 +123,13 @@ function ThreadHandoffDialog({
     else move(project.projectId);
   };
 
+  // The machines load after the dialog opens; by then the user may have moved focus to a button.
+  const attachSearch = (input: HTMLInputElement | null) => {
+    searchRef.current = input;
+    if (isCoarsePointer || input?.ownerDocument.activeElement !== popupRef.current) return;
+    input?.focus();
+  };
+
   return (
     <Dialog
       open
@@ -148,9 +140,7 @@ function ThreadHandoffDialog({
       <DialogPopup
         ref={popupRef}
         className="max-w-lg"
-        initialFocus={(openType) =>
-          openType === "touch" ? popupRef.current : (searchRef.current ?? popupRef.current)
-        }
+        initialFocus={() => (isCoarsePointer ? null : searchRef.current) ?? popupRef.current}
       >
         <DialogHeader>
           <DialogTitle>
@@ -188,76 +178,44 @@ function ThreadHandoffDialog({
               </Link>
             </p>
           ) : (
-            <div className="rounded-lg border border-border">
-              <Combobox
-                inline
-                open
-                autoHighlight
-                items={options}
-                filteredItems={matches}
-                filter={null}
-                itemToStringLabel={(option) => option.label}
-                isItemEqualToValue={(option, value) => option.environmentId === value.environmentId}
-                value={chosen ?? null}
-                onValueChange={(option) => {
-                  if (option) setPicked(option.environmentId);
-                }}
-                onItemHighlighted={(option, { reason }) => {
-                  if (option && reason === "keyboard") setPicked(option.environmentId);
-                }}
-              >
-                <ComboboxSearchInput
-                  ref={searchRef}
-                  autoFocus={!isCoarsePointer}
-                  placeholder={gt`Search machines`}
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setPicked(null);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" || isImeComposing(event)) return;
-                    event.preventBaseUIHandler();
-                    event.preventDefault();
-                    if (!event.repeat) submit();
-                  }}
-                />
-                <div style={{ minHeight: `min(${listHeight}rem, 16.5rem, 40dvh)` }}>
-                  <ComboboxEmpty>
-                    <T>No matches found.</T>
-                  </ComboboxEmpty>
-                  <ComboboxList
-                    aria-label={gt`Machine to continue on`}
-                    scrollAreaClassName="max-h-[min(16.5rem,40dvh)]"
-                  >
-                    {(option: (typeof options)[number]) => (
-                      <ComboboxItem
-                        key={option.environmentId}
-                        value={option}
-                        disabled={!canTakeHandoff(option)}
-                        className="min-h-8 sm:min-h-8"
-                      >
-                        <EnvironmentMachineIcon
-                          kind={machines.get(option.environmentId) ?? "server"}
-                          className="size-3.5 shrink-0"
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate" dir={textDirection(option.label)}>
-                            {option.label}
-                          </span>
-                          {option.reason === null ? null : (
-                            <span className="text-muted-foreground text-xs">{option.reason}</span>
-                          )}
-                        </span>
-                        {option.environmentId === chosen?.environmentId ? (
-                          <CheckIcon aria-hidden className="size-3.5 shrink-0" />
-                        ) : null}
-                      </ComboboxItem>
+            <DialogSearchPicker
+              items={options}
+              matches={matches}
+              chosen={chosen}
+              itemKey={(option) => option.environmentId}
+              isDisabled={(option) => !canTakeHandoff(option)}
+              onChoose={(option) => setPicked(option.environmentId)}
+              onItemClick={(option) => setPicked(option.environmentId)}
+              onSubmit={submit}
+              query={query}
+              onQueryChange={(next) => {
+                setQuery(next);
+                setPicked(null);
+              }}
+              placeholder={gt`Search machines`}
+              listLabel={gt`Machine to continue on`}
+              listHeightRem={options.reduce(
+                (sum, { reason }) => sum + (reason === null ? 2 : 2.75),
+                0.5,
+              )}
+              inputRef={attachSearch}
+              renderItem={(option) => (
+                <>
+                  <EnvironmentMachineIcon
+                    kind={machines.get(option.environmentId) ?? "server"}
+                    className="size-3.5 shrink-0"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate" dir={textDirection(option.label)}>
+                      {option.label}
+                    </span>
+                    {option.reason === null ? null : (
+                      <span className="text-muted-foreground text-xs">{option.reason}</span>
                     )}
-                  </ComboboxList>
-                </div>
-              </Combobox>
-            </div>
+                  </span>
+                </>
+              )}
+            />
           )}
           {project.picker}
         </DialogPanel>
