@@ -350,7 +350,7 @@ describe("GuestSession", () => {
         .getByRole("heading", { level: 3 })
         .elements()
         .map((heading) => heading.textContent),
-    ).toEqual(["Owner", "Supaterm", "Supaterm"]);
+    ).toEqual(["From the app", "Supaterm", "Supaterm"]);
     // A finished turn folds its work, as it does for the owner; the command is inside.
     await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
     await expect.element(screen.getByText("vp run check:changed")).toBeVisible();
