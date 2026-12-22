@@ -225,15 +225,12 @@ function isRecordArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
 
-export function decodeScanCache(
-  document: unknown,
+/** Decodes one saved file against the document's other fields; undefined when they are unusable. */
+function makeFileDecoder(
+  root: Partial<Omit<SerializedCache, "files">>,
   formats: ReadonlyMap<UsageProviderKind, TranscriptUsageFormat<unknown>>,
-): ScanCache {
-  const cache: ScanCache = new Map();
+): ((raw: unknown) => CachedFile | undefined) | undefined {
   const isValidState = makeStateValidators(formats);
-  if (typeof document !== "object" || document === null) return cache;
-
-  const root = document as Partial<SerializedCache>;
   const version = root.version;
   if (
     typeof version !== "number" ||
@@ -241,12 +238,11 @@ export function decodeScanCache(
     version < SPEED_COMPATIBLE_SINCE_VERSION ||
     version > USAGE_SCAN_CACHE_VERSION
   )
-    return cache;
-  if (!isRecordArray(root.models) || !isRecordArray(root.sessions)) return cache;
-  if (typeof root.files !== "object" || root.files === null) return cache;
+    return undefined;
+  if (!isRecordArray(root.models) || !isRecordArray(root.sessions)) return undefined;
 
-  if (!root.models.every((value) => typeof value === "string")) return cache;
-  if (!root.sessions.every((value) => typeof value === "string")) return cache;
+  if (!root.models.every((value) => typeof value === "string")) return undefined;
+  if (!root.sessions.every((value) => typeof value === "string")) return undefined;
   const models = root.models as readonly string[];
   const sessions = root.sessions as readonly string[];
 
@@ -364,16 +360,16 @@ export function decodeScanCache(
     return records;
   };
 
-  for (const [path, raw] of Object.entries(root.files)) {
-    if (typeof raw !== "object" || raw === null) continue;
+  return (raw) => {
+    if (typeof raw !== "object" || raw === null) return undefined;
     const entry = raw as Partial<SerializedFile>;
-    if (typeof entry.s !== "number" || typeof entry.m !== "number") continue;
-    if (entry.p === undefined) continue;
+    if (typeof entry.s !== "number" || typeof entry.m !== "number") return undefined;
+    if (entry.p === undefined) return undefined;
     const format = formats.get(entry.p);
-    if (format === undefined) continue;
-    if (!isRecordArray(entry.r) || !isRecordArray(entry.t)) continue;
+    if (format === undefined) return undefined;
+    if (!isRecordArray(entry.r) || !isRecordArray(entry.t)) return undefined;
     const malformedCount = entry.mr === undefined ? 0 : entry.mr;
-    if (!Number.isSafeInteger(malformedCount) || malformedCount < 0) continue;
+    if (!Number.isSafeInteger(malformedCount) || malformedCount < 0) return undefined;
     const malformedRecords = entry.mt ?? (malformedCount === 0 ? [] : undefined);
     if (
       malformedRecords !== undefined &&
@@ -381,7 +377,7 @@ export function decodeScanCache(
         malformedRecords.length !== malformedCount ||
         !malformedRecords.every(Number.isFinite))
     )
-      continue;
+      return undefined;
     // A count saved without dates cannot be limited to a window, so the file re-parses whole.
     const undated = malformedRecords === undefined;
     // Position fields feed byte offsets and a Buffer allocation in the reader,
@@ -400,7 +396,7 @@ export function decodeScanCache(
       typeof entry.gh !== "number" ||
       !Number.isFinite(entry.gh)
     ) {
-      continue;
+      return undefined;
     }
     // Keep history for deleted rollouts, but re-parse incompatible reducer state: v13 1h cache
     // writes, v14 Codex ledgers, v15 rewound Codex counters, v17 time-keyed Grok turns, v18 Grok
@@ -415,7 +411,7 @@ export function decodeScanCache(
           (entry.p === "codex" && (version < 14 || (version < 15 && malformedCount > 0)))));
     // A corrupt state disqualifies the entry: resuming with it would attach
     // appended usage to the wrong model or replay fork-copied history.
-    if (!legacy && !isValidState.get(entry.p)?.(entry.cs)) continue;
+    if (!legacy && !isValidState.get(entry.p)?.(entry.cs)) return undefined;
     // Before v16 a Codex baseline can lack the time of its latest move, or carry an older one,
     // and that time keeps a re-emitted older snapshot from billing twice. A grown file re-parses
     // whole instead of resuming.
@@ -424,9 +420,9 @@ export function decodeScanCache(
     const provider = entry.p;
     const records = decodeRecords(entry.r, provider);
     const tailRecords = decodeRecords(entry.t, provider);
-    if (records === null || tailRecords === null) continue;
+    if (records === null || tailRecords === null) return undefined;
 
-    cache.set(path, {
+    return {
       size: legacy || undated ? -1 : entry.s,
       mtimeMs: entry.m,
       provider,
@@ -442,10 +438,8 @@ export function decodeScanCache(
             state: entry.cs,
           }
         : { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
-    });
-  }
-
-  return cache;
+    };
+  };
 }
 
 function makeStateValidators(
@@ -460,6 +454,131 @@ function makeStateValidators(
       ] as const;
     }),
   );
+}
+
+const QUOTE = 34;
+const BACKSLASH = 92;
+
+function skipSpace(bytes: Uint8Array, start: number): number {
+  let at = start;
+  while (bytes[at] === 32 || bytes[at] === 9 || bytes[at] === 10 || bytes[at] === 13) at += 1;
+  return at;
+}
+
+function skipString(bytes: Uint8Array, start: number): number {
+  let at = start + 1;
+  while (bytes[at] !== QUOTE) {
+    if (at >= bytes.length) throw new SyntaxError("Unterminated string");
+    at += bytes[at] === BACKSLASH ? 2 : 1;
+  }
+  return at + 1;
+}
+
+/** Finds where a value ends without checking it; `JSON.parse` does that for each slice. */
+function skipValue(bytes: Uint8Array, start: number): number {
+  let at = start;
+  let depth = 0;
+  while (at < bytes.length) {
+    const byte = bytes[at]!;
+    if (byte === QUOTE) {
+      at = skipString(bytes, at);
+      if (depth === 0) return at;
+      continue;
+    }
+    if (byte === 123 || byte === 91) depth += 1;
+    else if (byte === 125 || byte === 93) {
+      if (depth === 0) return at;
+      depth -= 1;
+      if (depth === 0) return at + 1;
+    } else if (byte === 44 && depth === 0) return at;
+    at += 1;
+  }
+  throw new SyntaxError("Unterminated value");
+}
+
+const STEP_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Reads a saved cache one file at a time, so a large one never becomes a single string or object
+ * tree. It yields between steps so the caller can let other work run, and throws on invalid JSON.
+ */
+export function* readScanCacheDocument(
+  bytes: Uint8Array,
+  formats: ReadonlyMap<UsageProviderKind, TranscriptUsageFormat<unknown>>,
+) {
+  // Only a byte order mark that starts the file is dropped; elsewhere it is invalid JSON.
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+  const documentStart = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  const parse = (start: number, end: number): unknown =>
+    JSON.parse(decoder.decode(bytes.subarray(start, end)));
+  let stepEnd = STEP_BYTES;
+  function* members(
+    start: number,
+  ): Generator<{ readonly key: string; readonly start: number }, number, number> {
+    let at = skipSpace(bytes, start);
+    if (bytes[at] !== 123) throw new SyntaxError("Expected an object");
+    at = skipSpace(bytes, at + 1);
+    if (bytes[at] === 125) return at + 1;
+    for (;;) {
+      if (bytes[at] !== QUOTE) throw new SyntaxError("Expected a key");
+      const keyEnd = skipString(bytes, at);
+      const key = String(parse(at, keyEnd));
+      at = skipSpace(bytes, keyEnd);
+      if (bytes[at] !== 58) throw new SyntaxError("Expected a colon");
+      at = skipSpace(bytes, yield { key, start: skipSpace(bytes, at + 1) });
+      if (bytes[at] === 125) return at + 1;
+      if (bytes[at] !== 44) throw new SyntaxError("Expected a comma");
+      at = skipSpace(bytes, at + 1);
+    }
+  }
+
+  // A repeated key keeps its last value, as in `JSON.parse`.
+  const head: Record<string, unknown> = Object.create(null);
+  let saved: Map<string, { readonly start: number; readonly end: number }> | undefined;
+  const root = members(documentStart);
+  let member = root.next(0);
+  while (!member.done) {
+    const { key, start } = member.value;
+    let end: number;
+    if (key === "files" && bytes[start] === 123) {
+      saved = new Map();
+      const files = members(start);
+      let file = files.next(0);
+      while (!file.done) {
+        const fileEnd = skipValue(bytes, file.value.start);
+        saved.set(file.value.key, { start: file.value.start, end: fileEnd });
+        if (fileEnd >= stepEnd) {
+          stepEnd = fileEnd + STEP_BYTES;
+          yield;
+        }
+        file = files.next(fileEnd);
+      }
+      end = file.value;
+    } else {
+      end = skipValue(bytes, start);
+      const value = parse(start, end);
+      if (key === "files") saved = undefined;
+      else head[key] = value;
+    }
+    member = root.next(end);
+  }
+  if (skipSpace(bytes, member.value) !== bytes.length) throw new SyntaxError("Trailing data");
+
+  const files: ScanCache = new Map();
+  // The fields each file needs come after the files, so they decode in a second pass.
+  const decodeFile = makeFileDecoder(head, formats);
+  let decodedBytes = 0;
+  for (const [path, { start, end }] of saved ?? []) {
+    const raw = parse(start, end);
+    const entry = decodeFile?.(raw);
+    if (entry !== undefined) files.set(path, entry);
+    decodedBytes += end - start;
+    if (decodedBytes >= STEP_BYTES) {
+      decodedBytes = 0;
+      yield;
+    }
+  }
+  return { head, files, complete: files.size === saved?.size };
 }
 
 /** Pass only newline-terminated records: an unterminated tail can still change, so the aggregator merges it per scan. */
