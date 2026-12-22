@@ -2715,6 +2715,59 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
+  it.effect("keeps the live session when a better route's address changes while it connects", () =>
+    Effect.gen(function* () {
+      let lanAvailable = false;
+      const entryRef = yield* Ref.make(LAN_THEN_TAILNET_ENTRY);
+      const lanOpened = yield* Deferred.make<void>();
+      const lanReady = yield* Deferred.make<void>();
+      const harness = yield* makeHarness({
+        checkRoute: (route) =>
+          Effect.succeed(route.target === LAN_TARGET && !lanAvailable ? "silent" : "answered"),
+        ready: (attempt) =>
+          attempt === 2
+            ? Deferred.succeed(lanOpened, undefined).pipe(Effect.andThen(Deferred.await(lanReady)))
+            : Effect.void,
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_TAILNET_ENTRY, {
+        initiallyDesired: true,
+        entryRef,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      const live = yield* SubscriptionRef.get(supervisor.session);
+
+      lanAvailable = true;
+      yield* harness.wake("network-changed");
+      yield* Deferred.await(lanOpened);
+      const movedLan: ConnectionRoute = {
+        ...LAN_ROUTE,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            connectionId: "lan",
+            environmentId: TARGET.environmentId,
+            label: TARGET.label,
+            httpBaseUrl: "http://192.168.1.9:4389/",
+            wsBaseUrl: "ws://192.168.1.9:4389/",
+          }),
+        ),
+      };
+      yield* Ref.set(entryRef, entryWithRoutes(LAN_THEN_TAILNET_ENTRY, [movedLan, TAILNET_ROUTE]));
+      yield* Deferred.succeed(lanReady, undefined);
+      yield* harness.awaitReleases(1);
+      expect(yield* SubscriptionRef.get(supervisor.session)).toEqual(live);
+      expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+        phase: "connected",
+        generation: 1,
+      });
+
+      yield* TestClock.adjust("60 seconds");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+    }),
+  );
+
   it.effect.each(["background", "offline"] as const)(
     "gives up connecting a better route on %s and tries it again afterwards",
     (interruption) =>

@@ -125,6 +125,8 @@ type SupervisorSignal =
     }
   | {
       readonly _tag: "BetterRouteAvailable";
+      /** The address it dialed, which discovery can replace before the takeover. */
+      readonly address: string | null;
       readonly routeId: string;
       readonly generation: number;
       /** The live route's HTTP origin stopped answering, so any usable route beats it. */
@@ -622,6 +624,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     yield* signal({
       _tag: "BetterRouteAvailable",
       routeId,
+      address: routeHttpBaseUrl(preflight.route),
       generation: lease.generation,
       ...options,
     });
@@ -971,11 +974,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       const latest = yield* Ref.get(currentEntry);
       const order = routeOrder(connectionRoutes(latest));
       // The routes can change while the better one connects.
+      const route = usableRoutes(latest).find(
+        (candidate) => connectionRouteId(candidate.target) === next.routeId,
+      );
       const wanted =
         !(yield* Ref.get(intent)).backgrounded &&
-        usableRoutes(latest).some((route) => connectionRouteId(route.target) === next.routeId) &&
+        route !== undefined &&
+        // A silent origin leaves nothing to protect, so an address that just answered still wins.
         (next.replacesSilentOrigin === true ||
-          order.indexOf(next.routeId) < order.indexOf(connectionRouteId(lease.prepared.target)));
+          (routeHttpBaseUrl(route) === next.address &&
+            order.indexOf(next.routeId) < order.indexOf(connectionRouteId(lease.prepared.target))));
       if (!wanted) {
         yield* replacement.discard;
         return undefined;
