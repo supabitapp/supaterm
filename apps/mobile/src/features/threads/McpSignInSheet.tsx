@@ -33,7 +33,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 interface McpSessionSignInTarget {
   readonly threadId: ThreadId;
   readonly providerThreadId: ProviderThreadId;
-  readonly canDisable?: boolean;
   readonly server: string;
 }
 
@@ -56,6 +55,8 @@ const sessionInput = ({ threadId, providerThreadId, server }: McpSessionSignInTa
 export function McpSignInSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly target: McpSignInTarget;
+  /** Offers to stop asking, in every chat on the environment, from a chat's own notice. */
+  readonly dismissible?: boolean;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -88,7 +89,8 @@ export function McpSignInSheet(props: {
     server,
     ...(gateway && target.projectId !== undefined ? { projectId: target.projectId } : {}),
   };
-  const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
+  const canWriteSettings = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
+  const canDismiss = props.dismissible === true && canWriteSettings;
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const dismissedServers = useAtomValue(
     serverEnvironment.mcpSignInDismissalsAtom(props.environmentId),
@@ -105,7 +107,7 @@ export function McpSignInSheet(props: {
     canTurnOff &&
     settings != null &&
     !isSupatermMcpServer(settings, server, projectId) &&
-    (target.canDisable ?? !server.includes("."));
+    !server.includes(".");
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,

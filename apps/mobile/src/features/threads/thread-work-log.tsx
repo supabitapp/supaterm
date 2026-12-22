@@ -1338,6 +1338,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         <McpSignInSheet
           environmentId={props.environmentId}
           target={mcpSignInTarget}
+          dismissible
           onClose={() => setMcpSignInOpen(false)}
         />
       ) : null}
