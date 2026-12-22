@@ -1464,6 +1464,8 @@ it.effect("lets a guest who may send stop a run and answer one approval, and no 
       viewing.guestShares.holdQuestion(viewing.token, {
         requestId: RuntimeRequestId.make("inside"),
       }),
+      viewing.guestShares.cancel(viewing.token, { messageId: GuestMessageId.make("any") }),
+      viewing.guestShares.skills(viewing.token),
     ]) {
       assert.equal((yield* Effect.flip(refused)).reason, "unavailable");
     }

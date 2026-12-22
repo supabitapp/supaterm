@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { GuestShareId, type ThreadGuestShare } from "@supaterm/contracts";
 
-import { canShareWithGuest, guestShareLevels, resolveGuestShareChoice } from "./guestShare.ts";
+import {
+  canShareWithGuest,
+  guestLinkPause,
+  guestShareLevels,
+  resolveGuestShareChoice,
+} from "./guestShare.ts";
 
 const environment = { capabilities: { guestLinksForMany: true } };
 
@@ -49,6 +54,27 @@ describe("guestShareLevels", () => {
     expect(guestShareLevels(true, true, enabled)).toEqual(["view", "send"]);
     expect(guestShareLevels(true, false, enabled)).toEqual(["view"]);
     expect(guestShareLevels(false, true, enabled)).toEqual([]);
+  });
+});
+
+describe("guestLinkPause", () => {
+  it("points to the setting that is off, unless the organization holds it off", () => {
+    const pause = (
+      settings: { guestSharingEnabled: boolean; publicRelayEnabled: boolean },
+      lockedSettings: ReadonlyArray<string> = [],
+    ) =>
+      guestLinkPause({
+        environment,
+        settings,
+        managedPolicy: { organization: "Example", lockedSettings },
+      });
+    const noLinks = { guestSharingEnabled: false, publicRelayEnabled: true };
+    const noRelay = { guestSharingEnabled: true, publicRelayEnabled: false };
+    expect(pause({ guestSharingEnabled: true, publicRelayEnabled: true })).toBeNull();
+    expect(pause(noLinks)).toContain("Labs");
+    expect(pause(noRelay)).toContain("Encrypted Relay");
+    expect(pause(noLinks, ["guestSharingEnabled"])).toContain("organization");
+    expect(pause(noRelay, ["publicRelayEnabled"])).toContain("organization");
   });
 });
 

@@ -249,27 +249,11 @@ const threadOf = (event: OrchestrationV2DomainEvent): OrchestrationV2AppThread |
   }
 };
 
-/**
- * The item as a link may show it. One that lets its guests send answers approvals, so it shows
- * what an edit changes; one for viewing shows that a file changed, never the text.
- */
-const shownItem =
-  (access: GuestShareAccess) =>
-  (item: OrchestrationV2TurnItem): OrchestrationV2TurnItem => {
-    if (access === "send") return guestItem(item);
-    if (item.type === "approval_request") {
-      const { proposedDiff: _proposed, ...shown } = item;
-      return shown;
-    }
-    if (item.type !== "file_change") return guestItem(item);
-    const { diffStr: _diff, oldStr: _old, newStr: _new, ...shown } = item;
-    return shown;
-  };
-const shownRow =
+const guestRow =
   (access: GuestShareAccess) =>
   <Row extends { readonly item: OrchestrationV2TurnItem }>(row: Row): Row => ({
     ...row,
-    item: shownItem(access)(row.item),
+    item: guestItem(row.item, access),
   });
 
 const make = Effect.gen(function* () {
@@ -549,8 +533,7 @@ const make = Effect.gen(function* () {
 
   /** What the page lists after `$`: the skills the owner's composer offers in this folder. */
   const skills = Effect.fn("GuestShareService.skills")(function* (token: string) {
-    yield* actions.authorizeSender(token);
-    const { thread } = yield* authorize(token);
+    const { thread } = yield* actions.authorizeSender(token);
     const cwd = workspaceRootOf(thread, yield* projectOf(thread));
     const instanceId = thread.providerInstanceId;
     const providers = yield* cwd === null
@@ -622,7 +605,6 @@ const make = Effect.gen(function* () {
     observe?.("guestWindow", snapshot.projection.visibleTurnItems);
     // Changing what a link allows makes a new link, so its level holds for the whole stream.
     const access = guestShareAccess(share);
-    const shown = shownItem(access);
 
     const ended: GuestStreamEvent = { type: "ended" };
     const endsShare = endsShareFor(share.id);
@@ -640,7 +622,7 @@ const make = Effect.gen(function* () {
         Stream.map((item) => {
           if (endsShare(item.event)) return item;
           return item.event.type === "turn-item.updated"
-            ? { ...item, event: { ...item.event, payload: shown(item.event.payload) } }
+            ? { ...item, event: { ...item.event, payload: guestItem(item.event.payload, access) } }
             : item;
         }),
         // A failed read closes the response without `ended`: the browser reconnects, and
@@ -654,8 +636,8 @@ const make = Effect.gen(function* () {
       snapshotSequence: snapshot.snapshotSequence,
       projection: projectThreadProjectionForWire({
         ...snapshot.projection,
-        turnItems: snapshot.projection.turnItems.map(shown),
-        visibleTurnItems: snapshot.projection.visibleTurnItems.map(shownRow(access)),
+        turnItems: snapshot.projection.turnItems.map((item) => guestItem(item, access)),
+        visibleTurnItems: snapshot.projection.visibleTurnItems.map(guestRow(access)),
       }),
       pruneOffWindowMessages: true,
     });
@@ -752,7 +734,7 @@ const make = Effect.gen(function* () {
 
   const item = Effect.fn("GuestShareService.item")(function* (token: string, itemId: string) {
     const { item, share } = yield* threadItem(token, itemId);
-    const detail = projectTurnItemForDetail(shownItem(guestShareAccess(share))(item));
+    const detail = projectTurnItemForDetail(guestItem(item, guestShareAccess(share)));
     observe?.("guestDetail", [detail]);
     return { item: detail };
   });
@@ -765,7 +747,7 @@ const make = Effect.gen(function* () {
     observe?.("guestHistory", page.items);
     return compactHistoryPageForWire({
       ...page,
-      items: page.items.map(shownRow(guestShareAccess(share))),
+      items: page.items.map(guestRow(guestShareAccess(share))),
     });
   });
 

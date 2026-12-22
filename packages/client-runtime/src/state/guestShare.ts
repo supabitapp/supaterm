@@ -1,6 +1,7 @@
 import {
   guestShareAccess,
   guestShareDuration,
+  isManagedSettingPath,
   managedCapabilityDenial,
   type GuestShareAccess,
   type GuestShareDuration,
@@ -38,9 +39,7 @@ export function guestShareLevels(
   if (
     !permitted ||
     config?.environment.capabilities.guestLinksForMany !== true ||
-    config.settings.guestSharingEnabled !== true ||
-    managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined ||
-    managedCapabilityDenial(config.managedPolicy, "relay") !== undefined
+    guestLinkPause(config) !== null
   ) {
     return [];
   }
@@ -56,7 +55,11 @@ export function guestLinkPause(config: GuestShareConfig) {
   if (config === undefined) return null;
   if (
     managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined ||
-    managedCapabilityDenial(config.managedPolicy, "relay") !== undefined
+    managedCapabilityDenial(config.managedPolicy, "relay") !== undefined ||
+    (!config.settings.guestSharingEnabled &&
+      isManagedSettingPath(config.managedPolicy, "guestSharingEnabled")) ||
+    (!config.settings.publicRelayEnabled &&
+      isManagedSettingPath(config.managedPolicy, "publicRelayEnabled"))
   ) {
     return msg("Your organization turned links off.");
   }

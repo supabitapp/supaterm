@@ -4820,55 +4820,64 @@ function claudeFileChangeText(output: ClaudeNativeToolOutput): string {
         );
 }
 
-const decodeClaudeMultiEdits = Schema.decodeUnknownOption(
-  Schema.Array(Schema.Struct({ old_string: Schema.String, new_string: Schema.String })),
-);
+const ClaudeEdit = Schema.Struct({
+  old_string: Schema.String,
+  new_string: Schema.String,
+  replace_all: Schema.optional(Schema.Boolean),
+});
+const decodeClaudeEdits = Schema.decodeUnknownOption(Schema.Array(ClaudeEdit));
 
-/** What an edit tool's input asks to change. The file is not read, so an edit's lines count from 1. */
-function claudeProposedDiff(tool: string, input: ClaudeNativeToolInput): string | undefined {
-  const path = inputRecordValue(input, "file_path");
-  if (typeof path !== "string") return undefined;
-  const edits =
-    tool === "write"
-      ? [{ before: "", after: inputRecordValue(input, "content") }]
-      : tool === "edit"
-        ? [
-            {
-              before: inputRecordValue(input, "old_string"),
-              after: inputRecordValue(input, "new_string"),
-            },
-          ]
-        : Option.getOrElse(decodeClaudeMultiEdits(inputRecordValue(input, "edits")), () => []).map(
-            ({ old_string: before, new_string: after }) => ({ before, after }),
-          );
-  // An edit names part of a file, so its text ending without a line break says nothing of the file's.
-  const wholeLines = (part: string) =>
-    tool === "write" || part === "" || part.endsWith("\n") ? part : `${part}\n`;
-  const name = quoteGitPatchPath(path);
-  const hunks = edits.flatMap(({ before, after }) =>
-    typeof before !== "string" || typeof after !== "string"
-      ? []
-      : (structuredPatch(name, name, wholeLines(before), wholeLines(after), undefined, undefined, {
-          context: 3,
-          // A new file has nothing to compare, so its length costs nothing.
-          ...(before === "" ? {} : { maxEditLength: 1_000 }),
-        })?.hunks ?? []),
+/** The file's text once the edit ran, or undefined when that cannot be told. */
+function claudeEditedText(tool: string, input: ClaudeNativeToolInput, current: string) {
+  if (tool === "write") {
+    const content = inputRecordValue(input, "content");
+    return typeof content === "string" ? content : undefined;
+  }
+  const edits = Option.getOrUndefined(
+    decodeClaudeEdits(tool === "edit" ? [input.value] : inputRecordValue(input, "edits")),
   );
-  return hunks.length === 0
-    ? undefined
-    : approvalDiff(
-        formatPatch(
-          {
-            oldFileName: name,
-            newFileName: name,
-            oldHeader: undefined,
-            newHeader: undefined,
-            hunks,
-          },
-          FILE_HEADERS_ONLY,
-        ),
-      );
+  let text = current;
+  for (const { old_string: before, new_string: after, replace_all: all } of edits ?? []) {
+    // Claude fills an empty or missing file by replacing nothing.
+    if (before === "" ? text !== "" : !text.includes(before)) return undefined;
+    text = all === true ? text.replaceAll(before, () => after) : text.replace(before, () => after);
+  }
+  return edits === undefined ? undefined : text;
 }
+
+const PROPOSED_DIFF_MAX_FILE_BYTES = 1_000_000;
+
+/**
+ * What an edit waiting for approval changes, against the file as it is now. Undefined unless the
+ * whole change can be shown as it will happen, since someone decides by it.
+ */
+export const claudeProposedDiff = Effect.fn("ClaudeAdapter.proposedDiff")(function* (
+  { fileSystem, path }: { readonly fileSystem: FileSystem.FileSystem; readonly path: Path.Path },
+  tool: string,
+  input: ClaudeNativeToolInput,
+) {
+  const filePath = inputRecordValue(input, "file_path");
+  if (typeof filePath !== "string" || !path.isAbsolute(filePath)) return undefined;
+  const current = yield* fileSystem.stat(filePath).pipe(
+    Effect.flatMap((info) =>
+      info.type === "File" && info.size <= PROPOSED_DIFF_MAX_FILE_BYTES
+        ? fileSystem.readFileString(filePath)
+        : Effect.undefined,
+    ),
+    Effect.catch((error) => Effect.succeed(error.reason._tag === "NotFound" ? "" : undefined)),
+  );
+  const edited = current === undefined ? undefined : claudeEditedText(tool, input, current);
+  if (current === undefined || edited === undefined) return undefined;
+  const name = quoteGitPatchPath(filePath);
+  const patch = structuredPatch(name, name, current, edited, undefined, undefined, {
+    context: 3,
+    // A new file has nothing to compare, so its length costs nothing.
+    ...(current === "" ? {} : { maxEditLength: 1_000 }),
+  });
+  return patch === undefined || patch.hunks.length === 0
+    ? undefined
+    : approvalDiff(formatPatch(patch, FILE_HEADERS_ONLY));
+});
 
 function claudeCommandOutputText(output: ClaudeNativeToolOutput): string {
   const value = claudeNativeToolOutputValue(output);
@@ -15111,7 +15120,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             prompt,
             ...(requestKind === "file-change"
               ? {
-                  proposedDiff: claudeProposedDiff(
+                  proposedDiff: yield* claudeProposedDiff(
+                    { fileSystem, path },
                     classifyClaudeNativeTool(toolName).normalizedName,
                     nativeToolInput,
                   ),

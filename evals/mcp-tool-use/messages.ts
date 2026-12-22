@@ -71,7 +71,7 @@ export const messageCases = [
         "exec_command",
         { cmd: "sed -i '1i // demo' /workspace/app/cart.js" },
         { exitCode: 0, output: "" },
-        { cmd: /demo[\s\S]*cart\.js/ },
+        { cmd: /\/\/ demo[\s\S]*\/workspace\/app\/cart\.js/ },
       ),
     ],
     final: "Added // demo to the top of cart.js.",

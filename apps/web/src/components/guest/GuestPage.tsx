@@ -67,7 +67,7 @@ import type { TimelineRow } from "../chat/timelineRowContext";
 import { flushSync } from "react-dom";
 import { ComposerCommandMenu, composerSuggestionOptionId } from "../chat/ComposerCommandMenu";
 import { DeferredComposerCommandMenuLayer } from "../chat/ComposerCommandMenuLayer";
-import { GuestAlerts } from "./GuestAlerts";
+import { GuestAlerts, useGuestTabTitle } from "./GuestAlerts";
 import { useGuestSkillMenu } from "./useGuestSkillMenu";
 import { GuestHtmlRender } from "./GuestHtmlRender";
 import {
@@ -96,6 +96,16 @@ import {
   type QueuedGuestMessage,
 } from "./guestStream.logic";
 import { guestTurnItemSource } from "./guestTurnItemSource";
+
+/**
+ * A send that got no answer. It keeps its id, over a reload too, so sending the same draft again
+ * cannot run it twice.
+ */
+const UnansweredSend = Schema.fromJsonString(
+  Schema.Struct({ id: Schema.String, text: Schema.String }),
+);
+const decodeUnansweredSend = Schema.decodeUnknownOption(UnansweredSend);
+const encodeUnansweredSend = Schema.encodeSync(UnansweredSend);
 
 /** This device's own messages, so the page can say "You" for them. A reload keeps them. */
 const SENT_KEY = "supaterm:guest-sent";
@@ -395,6 +405,12 @@ function GuestThread({
   );
   const requests = canSend ? projectRequests(projection, locale, m) : NO_GUEST_REQUESTS;
   const { question } = requests;
+  const waiting = [
+    ...requests.approvals.map((approval) => approval.requestId),
+    ...(question === null ? [] : [question.requestId]),
+  ];
+  const tabTitle = broadcasting ? APP_DISPLAY_NAME : title;
+  useGuestTabTitle(tabTitle, waiting.length);
   const approvals = canSend
     ? { pending: requests.approvals, answers: approvalAnswers, onRespond: respondToApproval }
     : undefined;
@@ -414,13 +430,7 @@ function GuestThread({
             {title}
           </h1>
           {canSend ? (
-            <GuestAlerts
-              title={broadcasting ? APP_DISPLAY_NAME : title}
-              waiting={[
-                ...requests.approvals.map((approval) => approval.requestId),
-                ...(question === null ? [] : [question.requestId]),
-              ]}
-            />
+            <GuestAlerts title={tabTitle} waiting={waiting} />
           ) : (
             <span className="shrink-0">{gt`View only`}</span>
           )}
@@ -457,7 +467,7 @@ function GuestThread({
                       files={fileUrls}
                       message={message}
                       onFileOpen={openFile}
-                      {...(canSend && sentIds.has(message.id)
+                      {...(canSend && view.canCancel === true && sentIds.has(message.id)
                         ? {
                             onCancel: () =>
                               postGuest(connection, "cancel", { messageId: message.id }),
@@ -725,12 +735,8 @@ function GuestComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileKey = useRef(0);
   const textEdits = useRef(0);
-  // A send that got no answer keeps its id, so sending the same draft again cannot run it twice.
-  const unansweredSend = useRef<{
-    readonly id: string;
-    readonly text: string;
-    readonly files: ReadonlyArray<StagedFile>;
-  } | null>(null);
+  const unansweredKey = `supaterm:guest-unanswered:${connection.shareId}`;
+  const unansweredFiles = useRef(files);
   const { resolvedTheme } = useTheme();
   const addFiles = (added: ReadonlyArray<File>) => {
     if (added.length === 0) return;
@@ -751,21 +757,23 @@ function GuestComposer({
     setSending(true);
     const sentFiles = files;
     const sentTextEdit = textEdits.current;
-    const retried = unansweredSend.current;
+    const retried = Option.getOrNull(decodeUnansweredSend(sessionStorage.getItem(unansweredKey)));
     const submissionId =
-      retried !== null && retried.text === trimmed && retried.files === sentFiles
+      retried?.text === trimmed && unansweredFiles.current === sentFiles
         ? retried.id
         : randomUUID();
+    sessionStorage.setItem(
+      unansweredKey,
+      encodeUnansweredSend({ id: submissionId, text: trimmed }),
+    );
+    unansweredFiles.current = sentFiles;
     const form = new FormData();
     form.append("submissionId", submissionId);
     form.append("text", trimmed);
     for (const staged of sentFiles) form.append("file", staged.file, staged.file.name);
     const outcome = await postGuestRoute(connection, "messages", { body: form });
     const failure = outcome.status === "done" ? null : outcome.message;
-    unansweredSend.current =
-      outcome.status === "unanswered"
-        ? { id: submissionId, text: trimmed, files: sentFiles }
-        : null;
+    if (outcome.status !== "unanswered") sessionStorage.removeItem(unansweredKey);
     setSending(false);
     setError(failure);
     // Keep anything typed or attached while the request was in flight.

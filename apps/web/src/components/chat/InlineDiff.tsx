@@ -2,38 +2,35 @@ import { FileDiff } from "@pierre/diffs/react";
 import { T, useMessages } from "gt-react";
 
 import { useRenderedAppearance } from "~/hooks/useTheme";
-import {
-  buildFileDiffRenderKey,
-  fnv1a32,
-  getRenderablePatch,
-  useDiffThemeName,
-} from "~/lib/diffRendering";
+import { buildFileDiffRenderKey, getRenderablePatch, useDiffThemeName } from "~/lib/diffRendering";
 import diffThemeCss from "~/lib/diffTheme.css?raw";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { toolCallDiff } from "~/lib/toolCallDiff";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
+import { RecordedFileContent } from "./RecordedFileContent";
 
 /** An edit's change, for a bordered box in a row or card that already names its file. */
 export function InlineDiff({
   change,
   workspaceRoot,
-  lineNumbers = true,
 }: {
   readonly change: Parameters<typeof toolCallDiff>[0];
   readonly workspaceRoot: string | undefined;
-  /** Off for an edit not made yet: its patch does not know where in the file it lands. */
-  readonly lineNumbers?: boolean;
 }) {
   const m = useMessages();
   const themeType = useRenderedAppearance();
   const theme = useDiffThemeName(themeType);
-  const { patch, truncated } = toolCallDiff(change, workspaceRoot, m);
-  const renderable = getRenderablePatch(patch, `inline:${fnv1a32(patch ?? "")}`, undefined, m);
-  if (renderable === null) return null;
+  const { patch, content, truncated } = toolCallDiff(change, workspaceRoot, m);
+  const renderable = getRenderablePatch(patch, "inline", undefined, m);
+  if (renderable === null && content.length === 0) return null;
   return (
     <>
       <div className="max-h-80 min-w-0 overflow-auto">
-        {renderable.kind === "raw" ? (
+        {renderable === null ? (
+          <div className="space-y-2 p-2.5">
+            <RecordedFileContent content={content} wordWrap />
+          </div>
+        ) : renderable.kind === "raw" ? (
           <pre className="p-2.5 font-mono text-xs">{renderable.text}</pre>
         ) : (
           <DiffWorkerPoolProvider>
@@ -45,7 +42,6 @@ export function InlineDiff({
                   diffStyle: "unified",
                   overflow: "wrap",
                   disableFileHeader: renderable.files.length === 1,
-                  disableLineNumbers: !lineNumbers,
                   theme,
                   themeType,
                   preferredHighlighter: PREFERRED_HIGHLIGHTER,

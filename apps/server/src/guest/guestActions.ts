@@ -9,6 +9,7 @@ import {
   type GuestShareId,
   type GuestStopRequest,
   type NodeId,
+  type OrchestrationV2AppThread,
   type OrchestrationV2ExecutionNode,
   type ThreadGuestShare,
   type ThreadId,
@@ -41,7 +42,7 @@ export function makeGuestActions({
   readonly authorize: (
     token: string,
   ) => Effect.Effect<
-    { readonly thread: { readonly id: ThreadId }; readonly share: ThreadGuestShare },
+    { readonly thread: OrchestrationV2AppThread; readonly share: ThreadGuestShare },
     GuestShareAccessError
   >;
   readonly dispatch: (

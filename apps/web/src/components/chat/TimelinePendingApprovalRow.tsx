@@ -83,7 +83,6 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           <InlineDiff
             change={{ diffStr: approval.proposedDiff, fileName: approval.detail ?? "" }}
             workspaceRoot={workspaceRoot}
-            lineNumbers={false}
           />
         )}
       </div>

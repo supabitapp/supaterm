@@ -31,10 +31,10 @@ Turning off the Encrypted Relay pauses every link, and the thread shows **Link p
 ## What the link shows and allows
 
 - **Shows**: the thread's messages, attachments, agent replies, images, reasoning, plans, questions and command output, as you see them. The top of the page names the project, branch and machine. Anything the agent printed is visible, so make links only for threads you are comfortable showing.
-- **File changes**: a **View and control** link shows what each edit changes, including one waiting for approval. A **View only** link names the changed files and leaves out the text.
+- **File changes**: a **View and control** link shows what each edit changes, including one waiting for approval when the agent gives a preview. A **View only** link names the changed files and leaves out the text.
 - **Leaves out**: the file browser, the terminal, forking, reverting, or any other thread. The page shows the thread's model and cannot change it or the permission mode.
 - **Answers**: with **View and control**, approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays in the app.
-- **Messages**: with **View and control**, a message sent while the agent is working [steers](./composer.md#send-while-the-agent-is-working) the running turn when the agent supports it. Otherwise it waits for the turn to end. The follow-up setting in the app does not apply to the link. You can cancel your own message until it starts.
+- **Messages**: with **View and control**, a message sent while the agent is working [steers](./composer.md#send-while-the-agent-is-working) the running turn when the agent supports it. Otherwise it waits for the turn to end. On an agent that takes only text while it works, a message with files restarts the turn. The follow-up setting in the app does not apply to the link. You can cancel your own message until it starts.
 - **Skills**: with **View and control**, type `$` to pick one of the skills you have in the app.
 - **Alerts**: the browser tab counts the requests waiting for you. On a computer, select the bell to also get a notification.
 - **Attachments**: up to 4 files and 10 MB per message, and 100 MB in total per link.

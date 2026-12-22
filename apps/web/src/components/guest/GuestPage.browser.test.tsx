@@ -438,12 +438,34 @@ describe("GuestSession", () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
+  it("resends a draft left by a reload under the id of the send that got no answer", async () => {
+    const answers = [
+      () => Promise.reject(new TypeError("offline")),
+      () => Promise.resolve(NO_CONTENT()),
+    ];
+    const host = openHost(FINISHED, { "/api/guest/messages": () => answers.shift()!() });
+    {
+      await using screen = await render(host.page);
+      await userEvent.fill(screen.getByRole("textbox"), "Run the tests");
+      await userEvent.click(screen.getByRole("button", { name: "Send" }));
+      await expect.element(screen.getByText("Could not reach your computer.")).toBeVisible();
+    }
+    await using screen = await render(host.page);
+    await expect.element(screen.getByRole("textbox")).toHaveValue("Run the tests");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await expect.element(screen.getByRole("textbox")).toHaveValue("");
+
+    const forms = await Promise.all(host.posts("messages").map((request) => request.formData()));
+    expect(forms[1]!.get("submissionId")).toBe(forms[0]!.get("submissionId"));
+  });
+
   it("gives a guest who may only view nothing to send, stop or answer", async () => {
     const host = openHost(waiting("view"));
     await using screen = await render(host.page);
 
     await expect.element(screen.getByText("Run the checks")).toBeInTheDocument();
     await expect.element(screen.getByText(/View only/)).toBeVisible();
+    expect(document.title).toBe("Fix login");
     expect(screen.getByRole("textbox").elements()).toHaveLength(0);
     for (const name of ["Stop generation", "Run once", "Decline"]) {
       expect(screen.getByRole("button", { name }).elements()).toHaveLength(0);
