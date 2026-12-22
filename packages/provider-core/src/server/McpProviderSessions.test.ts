@@ -57,6 +57,75 @@ it.effect("a healthy server cannot clear a different project’s same-named MCP 
   }).pipe(Effect.provide(McpProviderSessions.layer)),
 );
 
+it.effect("a thread's MCP sign-in stays until that thread recovers or is unloaded", () =>
+  Effect.gen(function* () {
+    const sessions = yield* McpProviderSessions.McpProviderSessions;
+    const instance = ProviderInstanceId.make("codex");
+    const name = "docs";
+    const [a, b] = [ThreadId.make("a"), ThreadId.make("b")];
+    const signIn = (threadId: ThreadId) => ({
+      canDisable: true,
+      needsAuth: true,
+      providerThreadId: ProviderThreadId.make(`provider-${threadId}`),
+    });
+    const open = (threadId: ThreadId) =>
+      sessions.set({
+        environmentId: EnvironmentId.make("env"),
+        threadId,
+        providerSessionId: threadId,
+        providerInstanceId: instance,
+        endpoint: "http://127.0.0.1/mcp",
+        authorizationHeader: "Bearer token",
+        browserToolsAvailable: false,
+      });
+    const signInThreads = sessions.startupFailures.pipe(
+      Effect.map((failures) => failures.map((failure) => failure.signIn?.threadId ?? null)),
+    );
+    yield* open(a);
+    yield* open(b);
+
+    yield* sessions.reportStartup(a, instance, name, signIn(a));
+    yield* sessions.reportStartup(b, instance, name, null);
+    assert.deepEqual(yield* signInThreads, [a]);
+    yield* sessions.reportStartup(b, instance, name, { canDisable: true });
+    assert.deepEqual(yield* signInThreads, [a]);
+    yield* sessions.reportStartup(b, instance, name, signIn(b));
+    assert.deepEqual(yield* signInThreads, [b]);
+    yield* sessions.reportStartup(b, instance, name, null);
+    assert.deepEqual(yield* signInThreads, [a]);
+
+    // Finishing one thread's sign-in settles that thread only, shown or not.
+    const signedIn = (threadId: ThreadId) =>
+      sessions.clearStartupFailures((entry) => entry.signIn?.threadId === threadId);
+    yield* sessions.reportStartup(b, instance, name, signIn(b));
+    yield* signedIn(b);
+    assert.deepEqual(yield* signInThreads, [a]);
+    yield* sessions.reportStartup(b, instance, name, signIn(b));
+    yield* signedIn(a);
+    assert.deepEqual(yield* signInThreads, [b]);
+    yield* sessions.reportStartup(b, instance, name, null);
+    assert.deepEqual(yield* signInThreads, []);
+    yield* sessions.reportStartup(a, instance, name, signIn(a));
+
+    // The row is never left with a thread that has gone.
+    yield* sessions.reportStartup(b, instance, name, signIn(b));
+    yield* sessions.clear(b);
+    yield* sessions.reportStartup(a, instance, name, signIn(a));
+    assert.deepEqual(yield* signInThreads, [a]);
+    yield* open(b);
+    yield* sessions.reportStartup(b, instance, name, signIn(b));
+    yield* sessions.clear(a);
+    yield* signedIn(b);
+    assert.deepEqual(yield* signInThreads, []);
+    yield* open(a);
+    yield* sessions.reportStartup(a, instance, name, signIn(a));
+
+    // Supaterm drops a thread's sign-in with its session; the next process reports again.
+    yield* sessions.clear(a);
+    assert.deepEqual(yield* signInThreads, []);
+  }).pipe(Effect.provide(McpProviderSessions.layer)),
+);
+
 describe("McpProviderSessions tool results", () => {
   const threadId = ThreadId.make("thread-tool-results");
 
