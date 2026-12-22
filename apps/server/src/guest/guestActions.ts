@@ -199,7 +199,7 @@ export function makeGuestActions({
       return guest?.shareId === share.id && guest.guestMessageId === request.messageId;
     });
     const run = runs.find(({ userMessageId }) => userMessageId === message?.id);
-    if (run === undefined || message === undefined) return;
+    if (run === undefined) return;
     yield* dispatch({
       type: "queued-run.cancel",
       commandId: yield* commandId("cancel"),

@@ -706,7 +706,6 @@ function GuestComposer({
     if (next === "") sessionStorage.removeItem(draftKey);
     else sessionStorage.setItem(draftKey, next);
   };
-  const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [form, setForm] = useState<HTMLFormElement | null>(null);
   const skillMenu = useGuestSkillMenu({
@@ -808,10 +807,7 @@ function GuestComposer({
   };
   return (
     <form
-      ref={(node) => {
-        formRef.current = node;
-        setForm(node);
-      }}
+      ref={setForm}
       data-chat-composer-form="true"
       className="relative flex flex-col gap-2 rounded-3xl border border-border bg-card px-4 pt-3 pb-2.5 shadow-composer [--chat-composer-drawer-inset:1rem] dark:shadow-composer-dark"
       onSubmit={(event) => {
@@ -867,7 +863,7 @@ function GuestComposer({
       <DeferredComposerCommandMenuLayer open={skillMenu.open} anchor={form}>
         <ComposerCommandMenu
           listId={skillMenu.listId}
-          composerFormRef={formRef}
+          composerFormRef={{ current: form }}
           items={skillMenu.items}
           resolvedTheme={resolvedTheme}
           isLoading={skillMenu.loading}
