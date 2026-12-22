@@ -640,25 +640,17 @@ const make = Effect.gen(function* () {
 
   const unavailable = new GuestShareAccessError({ reason: "unavailable" });
 
-  /** An item of the shared thread, read after the token check. */
+  /** An item the shared thread's timeline shows. One the owner rolled back is not. */
   const threadItem = Effect.fn("GuestShareService.threadItem")(function* (
     token: string,
     itemId: string,
   ) {
     const { thread, share } = yield* authorize(token);
-    const id = TurnItemId.make(itemId);
-    const item =
-      (yield* orchestrator
-        .getTurnItem({ threadId: thread.id, itemId: id })
-        .pipe(Effect.mapError(() => unavailable))) ??
-      // A fork shows its source's earlier items, which stay in the source thread.
-      (thread.forkedFrom === null
-        ? null
-        : yield* orchestrator.getTimelinePage(thread.id, { itemId: id, limit: 1 }).pipe(
-            Effect.map((page) => page.items[0]?.item ?? null),
-            Effect.mapError(() => unavailable),
-          ));
-    return item === null ? yield* unavailable : { thread, share, item };
+    const page = yield* orchestrator
+      .getTimelinePage(thread.id, { itemId: TurnItemId.make(itemId), limit: 1 })
+      .pipe(Effect.mapError(() => unavailable));
+    const item = page.items[0]?.item;
+    return item === undefined ? yield* unavailable : { thread, share, item };
   });
 
   const render = Effect.fn("GuestShareService.render")(function* (token: string, itemId: string) {
