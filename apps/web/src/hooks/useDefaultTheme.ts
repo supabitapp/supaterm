@@ -131,7 +131,13 @@ function adoptAgentSidebarRowLayout(): void {
   void persistClientSettingsUpdate((settings) =>
     settings.sidebarRowLayoutSetAt >= newest.setAt
       ? settings
-      : { ...settings, sidebarRowLayout: newest.layout, sidebarRowLayoutSetAt: newest.setAt },
+      : {
+          ...settings,
+          sidebarRowLayout: newest.layout,
+          sidebarRowLayoutSetAt: newest.setAt,
+          // Compact rows have no layout, so an arrangement would not show there.
+          ...(Object.keys(newest.layout).length > 0 ? { sidebarThreadRows: "detailed" } : {}),
+        },
   ).catch(() => {
     // Retried on the next config change or launch.
     if (pendingSidebarRowLayoutSetAt === newest.setAt) pendingSidebarRowLayoutSetAt = "";

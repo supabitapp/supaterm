@@ -24,10 +24,10 @@ import { openCommandPalette } from "../../commandPaletteBus";
 import { isElectron } from "../../env";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useStartTriage, useTriageEnvironmentId } from "../../hooks/useStartTriage";
-import { Kbd } from "../ui/kbd";
 import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
+import { macosDesktopBridge } from "../../lib/windowControlsOverlay";
 import { readLocalApi } from "../../localApi";
 import {
   navigateHistory,
@@ -51,6 +51,7 @@ import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPr
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { SidebarHeaderShortcutHint } from "./SidebarHeaderActions";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -62,33 +63,43 @@ import { getMessages, msg, T, useGT, useMessages } from "gt-react";
 
 const GitHubIcon = sourceControlIcon(sourceControlClients.get("github"));
 
-export const SidebarChromeHeader = memo(function SidebarChromeHeader({
+/** At its narrowest, the macOS top bar has no room for these beside the window controls. */
+const historyButtonsClassName =
+  macosDesktopBridge() === null ? "hidden md:flex" : "hidden @min-[16.875rem]:flex";
+
+export function SidebarChromeHeader({
   isElectron,
+  children,
 }: {
   isElectron: boolean;
+  /** The thread list's own buttons, after Search. */
+  children: ReactNode;
 }) {
   const gt = useGT();
   return (
     <div
       className={cn(
-        "flex h-[calc((var(--workspace-topbar-height)+var(--workspace-titlebar-control-size))/2)] shrink-0 flex-row items-end pr-3",
+        "@container flex h-[calc((var(--workspace-topbar-height)+var(--workspace-titlebar-control-size))/2)] shrink-0 flex-row items-end pr-3",
         isElectron && "drag-region",
       )}
     >
       {/* From md up, the window-corner toggle sits where the in-flow trigger would be. */}
       <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex min-w-0 flex-1 items-center md:ml-[calc(var(--workspace-controls-left)+var(--workspace-titlebar-control-size))]">
         <SidebarTrigger className="md:hidden" aria-label={gt`Toggle main sidebar`} />
-        <SidebarSearchButton />
         {isElectron ? (
-          <div className="ml-auto hidden md:flex">
+          <div className={historyButtonsClassName}>
             <HistoryNavigationButton direction="back" />
             <HistoryNavigationButton direction="forward" />
           </div>
         ) : null}
+        <div className="ml-auto flex items-center">
+          <SidebarSearchButton />
+          {children}
+        </div>
       </div>
     </div>
   );
-});
+}
 
 export function SidebarHeaderWidthProbe({
   onWidthChange,
@@ -107,14 +118,8 @@ export function SidebarHeaderWidthProbe({
       className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
       ref={observeWidth}
     >
-      <div
-        className={cn(
-          "ml-[var(--workspace-controls-left)]",
-          isElectron
-            ? "w-[calc(4*var(--workspace-titlebar-control-size))]"
-            : "w-[calc(2*var(--workspace-titlebar-control-size))]",
-        )}
-      />
+      {/* The sidebar toggle, Search, list options and New thread. */}
+      <div className="ml-[var(--workspace-controls-left)] w-[calc(4*var(--workspace-titlebar-control-size))]" />
     </div>
   );
 }
@@ -157,11 +162,7 @@ function SidebarSearchButton() {
         }
       >
         <SearchIcon />
-        {hint ? (
-          <Kbd aria-hidden className="absolute start-full ms-1">
-            {hint}
-          </Kbd>
-        ) : null}
+        {hint ? <SidebarHeaderShortcutHint hint={hint} /> : null}
       </TooltipTrigger>
       <TooltipPopup side="bottom" shortcut={shortcut}>
         <T>Search</T>

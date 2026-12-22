@@ -1,15 +1,15 @@
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import { mSource, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import type { M, Msg } from "gt-i18n";
 import { scopedProjectKey } from "../environment/index.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import type { ProjectGroup } from "./projectGrouping.ts";
 import { toSortableTimestamp } from "./threadSort.ts";
 
 export const THREAD_GROUPING_OPTIONS = [
-  { value: "status", label: msg("Default") },
+  { value: "status", label: msg({ context: "group threads by their status" })`Status` },
   { value: "project", label: msg("Project") },
-] as const satisfies ReadonlyArray<{ value: SidebarThreadGrouping; label: string }>;
+] as const satisfies ReadonlyArray<{ value: SidebarThreadGrouping; label: string | Msg }>;
 
 export type ThreadGroupingProject = Pick<ProjectGroup, "key" | "label" | "memberProjectRefs">;
 

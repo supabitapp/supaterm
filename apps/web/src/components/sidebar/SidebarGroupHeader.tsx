@@ -13,6 +13,7 @@ import {
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarListMarkers";
+import { SidebarStatusGlyph } from "./ThreadTopStatus";
 
 export function SidebarGroupHeader({
   item,
@@ -38,7 +39,8 @@ export function SidebarGroupHeader({
       data-thread-selection-safe
       data-testid={`sidebar-group-${item.key}`}
       className={cn(
-        "mx-0.5 h-8 list-none rounded-md data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
+        // The gap above is padding: the drag preview measures the row and ignores margins.
+        "mx-0.5 h-9 list-none rounded-md pt-1 data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
         isDragging &&
           "relative z-10 rounded-md bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active shadow-lg",
       )}
@@ -55,11 +57,19 @@ export function SidebarGroupHeader({
           onToggle(item.key);
         }}
         expanded={!item.collapsed}
-        weight="normal"
         tone={isDragging ? "emphasized" : "muted"}
-        icon={project ? <ProjectFavicon project={project} className="size-3.5 shrink-0" /> : null}
+        icon={project ? <ProjectFavicon project={project} className="size-4 shrink-0" /> : null}
         data-testid={`sidebar-group-toggle-${item.key}`}
-        count={item.collapsed ? item.count : undefined}
+        count={item.count}
+        accessory={
+          item.attention.length > 0 ? (
+            <span className="flex items-center gap-1.5">
+              {item.attention.map((kind) => (
+                <SidebarStatusGlyph key={kind} kind={kind} />
+              ))}
+            </span>
+          ) : null
+        }
       >
         <SharedTooltipTrigger
           render={

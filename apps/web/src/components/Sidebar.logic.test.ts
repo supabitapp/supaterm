@@ -19,7 +19,7 @@ import {
   resolveThreadStatusPill,
   resolveThreadTotalWorkMs,
   shouldShowSidebarV2Duration,
-  shouldRecedeSidebarThread,
+  sidebarThreadStandsOut,
   sortInboxThreadsByReturn,
   resolveSidebarDropTarget,
   sidebarMarkerId,
@@ -93,15 +93,9 @@ describe("sidebar row status presentation", () => {
         isWoke: false,
       }),
     ).toBe("limited");
-    expect(
-      shouldRecedeSidebarThread({
-        status: "limited",
-        isUnread: false,
-        isWoke: false,
-        isActive: false,
-        isSelected: false,
-      }),
-    ).toBe(false);
+    expect(sidebarThreadStandsOut({ status: "limited", isUnread: false, isWoke: false })).toBe(
+      true,
+    );
   });
 
   it("reports worktree setup as preparing", () => {
@@ -675,15 +669,7 @@ describe("unseen completion with background work", () => {
 
     expect(isUnread).toBe(true);
     expect(resolveSidebarV2TopStatus({ status, isUnread, isWoke: false })).toBe(expected.topStatus);
-    expect(
-      shouldRecedeSidebarThread({
-        status,
-        isUnread,
-        isWoke: false,
-        isActive: false,
-        isSelected: false,
-      }),
-    ).toBe(expected.receded);
+    expect(sidebarThreadStandsOut({ status, isUnread, isWoke: false })).toBe(!expected.receded);
     expect(isSidebarThreadWorking(thread)).toBe(expected.receded);
     expect(resolveThreadStatusPill({ thread })).toMatchObject({ label: expected.pill });
   });
@@ -1292,39 +1278,20 @@ describe("resolveSidebarRouteReveal", () => {
 });
 
 describe("orderSidebarRows", () => {
-  it("places draft rows after the pinned threads, as the sidebar lists them", () => {
-    const sectionByThreadKey = new Map([
-      ["pinned-a", "pinned"],
-      ["active-a", "active"],
-      ["done-a", "done"],
+  it("follows the listed rows, and skips headings and folded group members", () => {
+    expect(
+      orderSidebarRows([
+        { kind: "marker", marker: "pinned-header" },
+        { kind: "thread", key: "pinned", section: "pinned" },
+        { kind: "draft", key: "draft:1", draftId: DraftId.make("1") },
+        { kind: "thread", key: "folded", section: "active", threadGroup: "g", hidden: true },
+        { kind: "thread", key: "active", section: "active" },
+      ]),
+    ).toEqual([
+      { type: "thread", key: "pinned" },
+      { type: "draft", key: "draft:1", draftId: DraftId.make("1") },
+      { type: "thread", key: "active" },
     ]);
-    const thread = (key: string) => ({ type: "thread", key });
-    const draft = (id: string) => ({
-      type: "draft",
-      key: `draft:${id}`,
-      draftId: DraftId.make(id),
-    });
-    expect(
-      orderSidebarRows({
-        orderedThreadKeys: ["pinned-a", "active-a", "done-a"],
-        sectionByThreadKey,
-        draftIds: [DraftId.make("1"), DraftId.make("2")],
-      }),
-    ).toEqual([thread("pinned-a"), draft("1"), draft("2"), thread("active-a"), thread("done-a")]);
-    expect(
-      orderSidebarRows({
-        orderedThreadKeys: ["pinned-a"],
-        sectionByThreadKey,
-        draftIds: [DraftId.make("1")],
-      }),
-    ).toEqual([thread("pinned-a"), draft("1")]);
-    expect(
-      orderSidebarRows({
-        orderedThreadKeys: ["active-a"],
-        sectionByThreadKey,
-        draftIds: [DraftId.make("1")],
-      }),
-    ).toEqual([draft("1"), thread("active-a")]);
   });
 });
 

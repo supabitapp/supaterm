@@ -14,13 +14,20 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
+import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
 import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
+import type { DraftId } from "../draftId";
 import {
   applySidebarThreadDrop,
+  draftRowKey,
+  hasUnseenCompletion,
+  resolveSidebarRowStatus,
+  resolveSidebarV2TopStatus,
   sidebarListItemId,
   threadGroupRowId,
   type SidebarListItem,
   type SidebarSection,
+  type SidebarTopStatusKind,
 } from "./Sidebar.logic";
 import { mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -81,8 +88,20 @@ function rowsOf(
   return rows;
 }
 
+/** An unsent draft as the list places it. */
+export interface SidebarListedDraft {
+  readonly draftId: DraftId;
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly createdAt: string;
+  /** Open in a pane, so a collapsed project still shows it. */
+  readonly open: boolean;
+}
+
 interface SidebarInboxInput {
   readonly mode: SidebarThreadGrouping;
+  /** Newest first. */
+  readonly drafts: readonly SidebarListedDraft[];
   readonly active: readonly EnvironmentThreadShell[];
   readonly working: readonly EnvironmentThreadShell[];
   readonly visibleWorking: readonly EnvironmentThreadShell[];
@@ -92,25 +111,55 @@ interface SidebarInboxInput {
   readonly threadGroupLayout: SidebarThreadGroupLayout;
 }
 
-export function buildSidebarInboxItems(
-  input: SidebarInboxInput,
-  resolve: MessageResolver = mSource,
-): SidebarListItem[] {
-  if (input.mode === "status") {
-    return [
-      ...rowsOf(input.active, "active", input.threadGroupLayout),
-      ...(input.working.length === 0
-        ? []
-        : [
-            { kind: "marker", marker: "working-header" } as const,
-            ...rowsOf(input.visibleWorking, "working", input.threadGroupLayout),
-          ]),
-    ];
-  }
-  const workingKeys = new Set(input.working.map(threadShellKey));
+const draftItem = ({ draftId }: SidebarListedDraft): SidebarListItem => ({
+  kind: "draft",
+  key: draftRowKey(draftId),
+  draftId,
+});
+
+const ATTENTION: readonly SidebarTopStatusKind[] = [
+  "approval",
+  "input",
+  "action",
+  "failed",
+  "limited",
+  "ready",
+];
+
+function threadsAttention(threads: readonly EnvironmentThreadShell[]) {
+  const kinds = new Set(
+    threads.map((thread) =>
+      resolveSidebarV2TopStatus({
+        status: resolveSidebarRowStatus(thread),
+        isUnread: hasUnseenCompletion(thread),
+        isWoke: false,
+      }),
+    ),
+  );
+  return ATTENTION.filter((kind) => kinds.has(kind));
+}
+
+/** Each project's drafts and waiting threads, newest first. */
+function projectGroupItems(input: SidebarInboxInput, resolve: MessageResolver): SidebarListItem[] {
+  const drafts = new Map(input.drafts.map((draft) => [draftRowKey(draft.draftId), draft]));
+  const threads = new Map(input.active.map((thread) => [threadShellKey(thread), thread]));
+  const keyOf = (row: SidebarListedDraft | EnvironmentThreadShell) =>
+    "draftId" in row ? draftRowKey(row.draftId) : threadShellKey(row);
   const groups = groupInboxThreadsByProject(
     {
-      threads: [...input.active, ...input.working],
+      threads: [
+        ...input.drafts.map((draft) => ({
+          key: keyOf(draft),
+          id: ThreadId.make(draft.draftId),
+          environmentId: draft.environmentId,
+          projectId: draft.projectId,
+          createdAt: draft.createdAt,
+          reopenedAt: null,
+          latestUserMessageAt: null,
+          latestRun: null,
+        })),
+        ...input.active.map((thread) => ({ ...thread, key: keyOf(thread) })),
+      ],
       projects: input.projects,
     },
     resolve,
@@ -118,8 +167,8 @@ export function buildSidebarInboxItems(
   return collapseThreadGroups(
     groups,
     input.collapsedGroups,
-    (thread) => threadShellKey(thread) === input.routeThreadKey,
-  ).flatMap((group): SidebarListItem[] => [
+    ({ key }) => key === input.routeThreadKey || drafts.get(key)?.open === true,
+  ).flatMap((group, index): SidebarListItem[] => [
     {
       kind: "group",
       key: group.key,
@@ -127,12 +176,33 @@ export function buildSidebarInboxItems(
       projectKey: group.projectKey,
       count: group.count,
       collapsed: group.collapsed,
+      attention: group.collapsed
+        ? threadsAttention(groups[index]!.threads.flatMap(({ key }) => threads.get(key) ?? []))
+        : [],
     },
-    ...group.threads.map((thread): SidebarListItem => {
-      const key = threadShellKey(thread);
-      return { kind: "thread", key, section: workingKeys.has(key) ? "working" : "active" };
+    ...group.threads.map(({ key }): SidebarListItem => {
+      const draft = drafts.get(key);
+      return draft ? draftItem(draft) : { kind: "thread", key, section: "active" };
     }),
   ]);
+}
+
+/** What needs the user, in one list or by project, then the Working shelf. */
+export function buildSidebarInboxItems(
+  input: SidebarInboxInput,
+  resolve: MessageResolver = mSource,
+): SidebarListItem[] {
+  return [
+    ...(input.mode === "status"
+      ? [...input.drafts.map(draftItem), ...rowsOf(input.active, "active", input.threadGroupLayout)]
+      : projectGroupItems(input, resolve)),
+    ...(input.working.length === 0
+      ? []
+      : [
+          { kind: "marker", marker: "working-header" } as const,
+          ...rowsOf(input.visibleWorking, "working", input.threadGroupLayout),
+        ]),
+  ];
 }
 
 export function buildSidebarListItems(input: {
@@ -140,32 +210,25 @@ export function buildSidebarListItems(input: {
   readonly pinned: readonly ListedThread[];
   readonly snoozed: readonly ListedThread[];
   readonly done: readonly ListedThread[];
-  readonly showSnoozed: boolean;
   readonly inboxItems: readonly SidebarListItem[];
   readonly threadGroupLayout: SidebarThreadGroupLayout;
 }): readonly SidebarListItem[] {
-  if (!input.hasThreads) return [{ kind: "marker", marker: "drafts-block" }];
   const layout = input.threadGroupLayout;
-  const items: SidebarListItem[] = [
-    { kind: "marker", marker: "pinned-header" },
-    ...rowsOf(input.pinned, "pinned", layout),
-    { kind: "marker", marker: "drafts-block" },
+  const inbox: SidebarListItem[] = [
     { kind: "marker", marker: "pinned-divider" },
     { kind: "marker", marker: "active-placeholder" },
+    ...input.inboxItems,
   ];
-  items.push(...input.inboxItems);
-  if (input.showSnoozed) {
-    items.push(
-      { kind: "marker", marker: "snoozed-header" },
-      ...rowsOf(input.snoozed, "snoozed", layout),
-    );
-  }
-  items.push(
+  if (!input.hasThreads) return inbox;
+  return [
+    { kind: "marker", marker: "pinned-header" },
+    ...rowsOf(input.pinned, "pinned", layout),
+    ...inbox,
     { kind: "marker", marker: "done-header" },
+    ...rowsOf(input.snoozed, "snoozed", layout),
     { kind: "marker", marker: "done-placeholder" },
     ...rowsOf(input.done, "done", layout),
-  );
-  return items;
+  ];
 }
 
 export function sidebarListLayoutKey(items: readonly SidebarListItem[]): string {
@@ -177,7 +240,7 @@ export function sidebarListLayoutKey(items: readonly SidebarListItem[]): string 
         : item.kind === "thread-group"
           ? item.section
           : item.kind === "group"
-            ? [item.label, item.collapsed, item.count]
+            ? [item.label, item.collapsed, item.count, item.attention]
             : "",
     ]),
   );

@@ -21,18 +21,14 @@ export function SidebarParkedActions(props: {
   actions: ReadonlyArray<SidebarParkedAction>;
   onSweepStart: (action: SidebarSweepAction, event: ReactPointerEvent) => void;
 }) {
-  return (
-    <span className="pointer-events-none absolute inset-y-0 right-0 -mr-1 flex">
-      {props.actions.map((entry, index) => (
-        <SidebarParkedActionButton
-          key={entry.action}
-          {...entry}
-          side={index === props.actions.length - 1 ? "right" : "top"}
-          onSweepStart={props.onSweepStart}
-        />
-      ))}
-    </span>
-  );
+  return props.actions.map((entry, index) => (
+    <SidebarParkedActionButton
+      key={entry.action}
+      {...entry}
+      side={index === props.actions.length - 1 ? "right" : "top"}
+      onSweepStart={props.onSweepStart}
+    />
+  ));
 }
 
 /** Pressing it and dragging sweeps the same action across neighboring rows in that shelf. */
@@ -51,7 +47,7 @@ function SidebarParkedActionButton(
           aria-label={props.label}
           onClick={props.onClick}
           onPointerDown={(event) => props.onSweepStart(props.action, event)}
-          className="pointer-events-none inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 group-focus-within/sidebar-row:pointer-events-auto group-focus-within/sidebar-row:opacity-100"
+          className="inline-flex h-5 shrink-0 cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       }
       label={

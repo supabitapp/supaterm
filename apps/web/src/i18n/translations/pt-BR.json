@@ -3386,6 +3386,7 @@
   "b194c0c461e28712": ["Feedback enviado para a OpenAI.\n\nID da thread: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Não foi possível enviar o feedback para a OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Ocorreu um erro.",
+  "91d70b265e27ccfc": "Status",
   "bfe26ebd9eb97d4f": "Padrão",
   "ade9e61c4ba82bd0": "Projeto",
   "89e97f6ce9412b22": "Outros projetos",
@@ -7555,6 +7556,7 @@
   "0b4cbe90b5ec4cd8": "Thread arquivada, mas a navegação falhou",
   "bce781677dec6069": "Falha ao arquivar a thread",
   "2713f967f437f01d": "Falha ao excluir a thread",
+  "517f9611b5218522": "Precisam de você",
   "ca631f58b4dc43da": "Nenhuma thread ativa nestes projetos",
   "e4c2f61220acfe9f": ["Nenhuma thread ativa em ", ["scope"]],
   "88ebc386a522f422": "Ainda não há threads nestes projetos",
@@ -7562,14 +7564,8 @@
   "c3f232dde5df8094": "Mostrar todos os projetos",
   "5d43b696c498ec9b": "Mostrar todos os ambientes",
   "1c8202dc72ed807c": "Fixadas",
-  "0668b3bd5fce7e7a": ["Fixadas (", ["count"], ")"],
-  "3b9253caa570fffe": "Ativas",
   "abfca5724188e907": "Trabalhando",
-  "64374f99f8e54f05": ["Trabalhando (", ["count"], ")"],
-  "738ac7479292dfc6": "Adiadas",
-  "4e02ed88e7d1070f": ["Adiadas (", ["count"], ")"],
   "05898f3af596d5b5": "Concluídas",
-  "a620e9afa5901cfd": ["Concluídas (", ["count"], ")"],
   "3fa8f2db539948b2": "Carregando",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "9d9449dceadb1b2c": [
@@ -18823,6 +18819,7 @@
   "93e77eba1c480f8b": "Mostrar notificações de outras threads enquanto o Supaterm está em foco.",
   "6274c9c302ffafc6": "Barra lateral",
   "326934822084f11b": "Configurações da barra lateral",
+  "f16cdb66d252f482": "compacta detalhada personalizar layout barra lateral thread linha cartão branch worktree ambiente máquina projeto pull request issues terminais agentes ocultar mover",
   "3f4f453f6a8271a1": "agrupamento de threads",
   "7f5a98c21b0f8cdc": "agrupamento de projetos",
   "dc07aa37cbf0c321": "Agrupamento de projetos",
@@ -18978,7 +18975,7 @@
     },
     " ativados"
   ],
-  "f9f538bd9cc68303": "Escolha o que os cartões de thread da barra lateral mostram e onde.",
+  "e865035d9d14bfd0": "As linhas compactas ocupam uma linha. As detalhadas acrescentam outra, e você escolhe o que elas mostram.",
   "5493cf82a84deb83": [["item"], " removido."],
   "003cad5b2c49ed2b": [
     ["item"],
@@ -20305,7 +20302,6 @@
   "467875da50db85b7": "nova thread projeto provedor esforço de raciocínio",
   "0109f1ca8469884c": "nova thread limite de uso esgotado cota provedor trocar reserva",
   "6d8e3d01a4c7a48f": "nova thread modo de execução padrão supervisionado aprovações aceitar edições automaticamente acesso total",
-  "b5c67211f1634ede": "personalizar layout barra lateral thread linha cartão branch worktree ambiente máquina projeto pull request issues terminais agentes ocultar mover",
   "2daed4667c7dad3b": "workspace padrão modo rascunho local worktree",
   "bc2c491bd598d957": "Submódulos",
   "36677d1624794edc": "git submódulo init recursivo nível superior nenhum worktree supaterm.json",
@@ -20579,7 +20575,6 @@
   "8856a5b7bdf1b1cf": "Siga-me no X",
   "8b0b990debc7e767": "Clique novamente para parar a thread e marcá-la como Concluída",
   "e9c705f6154287aa": "Confirmar parar e marcar como Concluída",
-  "aa8cdb7b9cbc9b86": "Concluído",
   "256f47ca1fd3957c": "Confirmar",
   "aba2fe3ecdb4e1ed": [
     [
@@ -20592,8 +20587,7 @@
     ]
   ],
   "edb38fdc9f7c97fa": "Rascunho não enviado",
-  "7d7617b3c8478789": "Rascunhos",
-  "05b6087135b701a4": ["Rascunhos (", ["count"], ")"],
+  "38f2d030d7ab5ba6": "Mostrar ambiente",
   "849be05c37ee95a4": "Soltar pastas exige o app desktop",
   "02851d34961b46f1": "Os navegadores não compartilham caminhos de pastas. Use Adicionar projeto para escolher uma pasta.",
   "559c03ba240f117f": "O servidor deste computador ainda não está conectado",
@@ -20603,6 +20597,7 @@
   "975137f883225ea8": "Só pastas podem ser adicionadas como projetos",
   "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
   "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
+  "9d86aa16167ae06e": "Mostrar todas as threads",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c153f5c952ec25fd": [["count"], " máquinas precisam de atenção"],
   "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
@@ -20642,6 +20637,7 @@
   "e6da0ee885f315ed": "Clique novamente para desafixar",
   "cad9f29a2f8331ea": "Confirmar desafixar",
   "a39800db88f2d5c6": ["Configurações do projeto ", ["project"]],
+  "4c3f3c97a79c4852": "Mostrar projeto",
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
   "4b53176b7af3d87a": "Adiar thread",
@@ -20676,7 +20672,8 @@
   ],
   "c6359c3c0c9926f9": "Opções da lista de threads, ambientes offline ocultos",
   "f1f93588e6aae8ba": "Opções da lista de threads",
-  "30839878c6d4d317": "Agrupamento",
+  "83738c6520ef6dcb": "Agrupar por",
+  "bcb472a0ed8393b8": "Linhas de threads",
   "065cf8a8574e9095": "Ocultar ambientes offline",
   "1e873c0ae926ec7a": [
     [
@@ -20692,9 +20689,9 @@
   "5b43574dce682f85": "Ocorreu um erro",
   "4cd18eebb932b9fe": "Conectando",
   "915c92ecde05b381": "Pendente",
-  "5d951bbad16901a1": "Fixadas",
   "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Despertar thread agora",
+  "0308bab3285da649": "Adiada",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -20742,7 +20739,6 @@
   "5c3e33c17a1c7cf2": "Despertar",
   "f8fec76a8dea38d4": "Rascunho não enviado",
   "4fca00950ff1db87": "Regenerando título",
-  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Dispensar notificação de despertar",
   "9d14318bef18c909": [
     [
@@ -20935,6 +20931,8 @@
     }
   ],
   "3d9a2f6b9c114039": "Provedores",
+  "8f760e21e493f6b4": "Compactas",
+  "0508e8c9e7bccdfd": "Detalhadas",
   "d18a3dadb54ac153": "atualize o Supaterm nessa máquina",
   "4a537961b4c9ed6d": "não conectado",
   "b65827a0bb2842d9": "precisa de atualização manual",

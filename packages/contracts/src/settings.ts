@@ -97,6 +97,9 @@ export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "upda
 export const SidebarThreadGrouping = Schema.Literals(["status", "project"]);
 export type SidebarThreadGrouping = typeof SidebarThreadGrouping.Type;
 
+export const SidebarThreadRows = Schema.Literals(["compact", "detailed"]);
+export type SidebarThreadRows = typeof SidebarThreadRows.Type;
+
 export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at"]);
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
@@ -471,6 +474,11 @@ export const ClientSettingsSchema = Schema.Struct({
   // so new sections appear and unknown ids survive a downgrade. Empty means the default order.
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  /** Null until chosen. Compact rows are fixed; `sidebarRowLayout` arranges Detailed ones. */
+  sidebarThreadRows: Schema.NullOr(SidebarThreadRows).pipe(
+    Schema.catchDecoding(() => Effect.succeedSome(null)),
+    Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   // Sidebar thread row item ids per line ("top", "title", "bottom", "hidden"). Ids missing from
   // every line use the client's default line, so new items appear and unknown ids survive a downgrade.
