@@ -18,6 +18,8 @@ import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
 import type { browserCommand } from "./cli/browser.ts";
 import type { claudeHistoryCommand } from "./cli/claudeHistory.ts";
+import * as CliOutputLive from "./cli/cliOutput.ts";
+import { closestCommand } from "./cli/closestCommand.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
 import type { installCommand } from "./cli/install.ts";
@@ -56,25 +58,44 @@ export const layerCliRuntime = Layer.mergeAll(
   NodeCrypto.layer,
   NetService.layer,
   FetchHttpClient.layer,
+  CliOutputLive.layer,
 );
 
-const hasSubcommand = (name: string): boolean =>
-  subcommandEntries.some((entry) => entry.name === name);
+const visibleNames = (commands: ReadonlyArray<Command.Command.Any>) =>
+  commands.flatMap((command) => (command.unlisted ? [] : [command.name]));
 
-const helpCommand = Command.make("help", {
-  path: Argument.variadic(Argument.String("command"), { max: 1 }),
-}).pipe(
-  Command.withDescription("Show command help."),
-  Command.withHandler(({ path }) =>
-    Effect.fail(
-      path[0] === undefined || hasSubcommand(path[0])
-        ? new CliError.ShowHelp({ commandPath: ["supaterm", ...path], errors: [] })
-        : new CliError.UserError({
-            cause: `Unknown command: ${path[0]}. Run supaterm help to list commands.`,
-          }),
+const makeHelpCommand = (subcommands: ReadonlyArray<Command.Command.Any>) =>
+  Command.make("help", {
+    path: Argument.String("command").pipe(
+      Argument.withDescription("Command to explain, such as `thread start`."),
+      Argument.variadic(),
     ),
-  ),
-);
+  }).pipe(
+    Command.withDescription("Show help for a command."),
+    Command.withHandler(
+      Effect.fnUntraced(function* ({ path }) {
+        let commands = subcommands;
+        let parent = "supaterm";
+        for (const name of path) {
+          const command = commands.find((candidate) => candidate.name === name);
+          if (command === undefined) {
+            const closest = closestCommand(name, visibleNames(commands));
+            return yield* new CliError.UserError({
+              cause: name,
+              userMessage: [
+                `Unknown command \`${parent} ${name}\`.`,
+                ...(closest === undefined ? [] : [`Did you mean \`${parent} ${closest}\`?`]),
+                `Run \`${parent} --help\` to see what's available.`,
+              ].join("\n  "),
+            });
+          }
+          parent += ` ${name}`;
+          commands = command.subcommands.flatMap((group) => group.commands);
+        }
+        return yield* new CliError.ShowHelp({ commandPath: ["supaterm", ...path], errors: [] });
+      }),
+    ),
+  );
 
 // bin.ts runs the bare service invocation; this keeps flags and help working like other commands.
 const serviceLauncherCommand = Command.make("__service-launcher").pipe(
@@ -106,7 +127,6 @@ function makeSubcommandStub(
 }
 
 type LoadedCliSubcommand =
-  | typeof helpCommand
   | typeof acpMcpBridgeCommand
   | typeof acpMcpCallCommand
   | typeof startCommand
@@ -140,7 +160,10 @@ type LoadedCliSubcommand =
   | typeof usageCommand
   | typeof settingsCommand;
 
-type CliSubcommand = LoadedCliSubcommand | ReturnType<typeof makeSubcommandStub>;
+type CliSubcommand =
+  | LoadedCliSubcommand
+  | ReturnType<typeof makeHelpCommand>
+  | ReturnType<typeof makeSubcommandStub>;
 
 interface LazySubcommandDescriptor {
   readonly name: string;
@@ -151,10 +174,9 @@ interface LazySubcommandDescriptor {
 }
 
 const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor> = [
-  helpCommand,
   {
     name: "workflow",
-    description: "Start, inspect and steer durable workflow runs on the running server.",
+    description: "Start and manage workflow runs.",
     load: () => import("./cli/workflow.ts").then((m) => m.workflowCommand),
   },
   {
@@ -171,78 +193,75 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   },
   {
     name: "start",
-    description: "Run the Supaterm server.",
+    description: "Start Supaterm here and open the web app. Same as plain `supaterm`.",
     load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
   },
   {
     name: "serve",
     description:
-      "Run Supaterm in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `supaterm pair`.",
+      "Start Supaterm in this terminal and print how to connect. Doesn't open a browser.",
     load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
   },
   {
     name: "app",
-    description: "Open a project or manage connections in the running local desktop app.",
+    description: "Open a folder in the desktop app, or connect the app to another machine.",
     load: () => import("./cli/app.ts").then((m) => m.appCommand),
   },
   {
     name: "pair",
-    description:
-      "Show a one-time QR code, link, and four words when available. A custom --ttl skips words.",
+    description: "Connect another device with a QR code, a link, or four words.",
     load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
   },
   {
     name: "auth",
-    description: "Manage the local auth control plane for headless deployments.",
+    description: "Manage pairing tokens and access tokens.",
     load: () => import("./cli/auth.ts").then((m) => m.authCommand),
   },
   {
     name: "environment",
-    description:
-      "Name this environment, or link other Supaterm environments so agents here can work there.",
+    description: "Name this environment, or link others so agents here can work there.",
     load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
   },
   {
     name: "mcp",
-    description: "Connect outside agents to this environment over MCP.",
+    description: "Connect other agents to Supaterm over MCP.",
     load: () => import("./cli/mcp.ts").then((m) => m.mcpCommand),
   },
   {
     name: "browser",
-    description: "Open pages in Supaterm's browser and set it up on this host.",
+    description: "Open pages in Supaterm's browser, or set it up on this machine.",
     load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
   },
   {
     name: "project",
-    description: "Manage projects.",
+    description: "List, add, rename, and remove projects.",
     load: () => import("./cli/project.ts").then((m) => m.projectCommand),
   },
   {
     name: "thread",
-    description: "Start, message, and read threads on the running server.",
+    description: "Start threads, send messages, and read replies.",
     load: () => import("./cli/thread.ts").then((m) => m.threadCommand),
   },
   {
     name: "up",
-    shortDescription: "Set up remote access and the Supaterm background service.",
+    shortDescription: "Set up remote access and keep Supaterm running in the background.",
     description: upDescription,
     load: () => import("./cli/up.ts").then((m) => m.upCommand),
   },
   {
     name: "status",
-    shortDescription: "Show service setup and remote access settings.",
+    shortDescription: "Show remote access and background service settings.",
     description: statusDescription,
     load: () => import("./cli/up.ts").then((m) => m.statusCommand),
   },
   {
     name: "service",
-    description: "Manage the Supaterm background service.",
+    description: "Manage the background service.",
     load: () => import("./cli/service.ts").then((m) => m.serviceCommand),
   },
   {
     name: "update",
-    description:
-      "Download a newer Supaterm and switch this machine to it, including the background service when one is installed.",
+    description: "Update Supaterm and its background service.",
     load: () => import("./cli/update.ts").then((m) => m.updateCommand),
   },
   {
@@ -252,8 +271,7 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   },
   {
     name: "uninstall",
-    description:
-      "Remove Supaterm from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+    description: "Remove Supaterm from this machine. Keeps your projects and threads.",
     load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
   },
   serviceLauncherCommand,
@@ -274,29 +292,27 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   },
   {
     name: "theme",
-    description: "Inspect and set environment-wide theme defaults.",
+    description: "Show or set this environment's theme.",
     load: () => import("./cli/theme.ts").then((m) => m.themeCommand),
   },
   {
     name: "trace",
-    description: "Inspect the local server trace file.",
+    description: "See how the server is performing.",
     load: () => import("./cli/trace.ts").then((m) => m.traceCommand),
   },
   {
     name: "doctor",
-    description:
-      "Inspect this Supaterm data directory and repair it. Pauses and restarts the background service as needed.",
+    description: "Check Supaterm's data and repair it. Restarts the background service if needed.",
     load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
   },
   {
     name: "policy",
-    description: "Inspect the administrator's managed policy.",
+    description: "Show and check your organization's policy.",
     load: () => import("./cli/policy.ts").then((m) => m.policyCommand),
   },
   {
     name: "triage",
-    description:
-      "Investigate a Supaterm problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+    description: "Have an agent look into a Supaterm problem and draft an issue.",
     load: () => import("./cli/triage.ts").then((m) => m.triageCommand),
   },
   {
@@ -306,20 +322,39 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
   },
   {
     name: "relay-client",
-    description: "Open the browser client with an encrypted relay companion.",
+    description: "Use Supaterm in this computer's browser through Encrypted Relay.",
     load: () => import("./cli/relayClient.ts").then((m) => m.relayClientCommand),
   },
   {
     name: "usage",
-    description: "Read usage and subscription limits as JSON from the running local server.",
+    description: "Print token usage, cost, and subscription limits as JSON.",
     load: () => import("./cli/usage.ts").then((m) => m.usageCommand),
   },
   {
     name: "settings",
-    description: "Inspect and change server settings.",
+    description: "Read and change server settings.",
     load: () => import("./cli/settings.ts").then((m) => m.settingsCommand),
   },
 ];
+
+const subcommandGroups = [
+  ["Run and connect", ["up", "pair", "status", "start", "serve", "app", "relay-client"]],
+  ["Projects and automation", ["project", "thread", "workflow", "mcp", "browser"]],
+  ["Settings and access", ["settings", "theme", "environment", "auth", "policy"]],
+  ["Install and update", ["service", "install", "update", "uninstall"]],
+  ["Troubleshoot", ["doctor", "trace", "triage", "usage", "help"]],
+] as const;
+
+function groupSubcommands(subcommands: ReadonlyArray<CliSubcommand>) {
+  const grouped = new Set<string>(subcommandGroups.flatMap(([, names]) => names));
+  return [
+    ...subcommands.filter(({ name }) => !grouped.has(name)),
+    ...subcommandGroups.map(([group, names]) => ({
+      group,
+      commands: names.flatMap((name) => subcommands.filter((command) => command.name === name)),
+    })),
+  ];
+}
 
 function isLazyDescriptor(
   entry: CliSubcommand | LazySubcommandDescriptor,
@@ -334,6 +369,13 @@ function subcommandsToLoad(args: ReadonlyArray<string>): "all" | ReadonlySet<str
     ? "all"
     : new Set(args);
 }
+
+const rootDescription = [
+  "Run coding agents on this machine and use them from any device.",
+  "",
+  "  Server options such as --port work here too. See them with `supaterm start --help`.",
+  "  Docs: https://supaterm.com/docs/cli",
+].join("\n");
 
 async function buildCli({ args }: { readonly args?: ReadonlyArray<string> } = {}) {
   const selection = args === undefined ? "all" : subcommandsToLoad(args);
@@ -353,14 +395,25 @@ async function buildCli({ args }: { readonly args?: ReadonlyArray<string> } = {}
     }),
   );
 
+  const commands: Array<CliSubcommand> = [...subcommands];
+  commands.push(makeHelpCommand(commands));
+
   return Command.make("supaterm", { ...sharedServerCommandFlags }).pipe(
-    Command.withDescription("Run the Supaterm server."),
+    Command.withDescription(rootDescription),
+    Command.withExamples([
+      { command: "supaterm", description: "Start here and open the web app" },
+      { command: "supaterm up", description: "Reach this machine from your other devices" },
+      { command: "supaterm pair", description: "Connect a device" },
+      { command: 'supaterm thread start . "Fix the failing tests"', description: "Start an agent" },
+    ]),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
-        Effect.flatMap(({ runDefaultServerCommand }) => runDefaultServerCommand(flags)),
+        Effect.flatMap(({ runDefaultServerCommand }) =>
+          runDefaultServerCommand(flags, visibleNames(commands)),
+        ),
       ),
     ),
-    Command.withSubcommands(subcommands),
+    Command.withSubcommands(groupSubcommands(commands)),
   );
 }
 
@@ -420,6 +473,8 @@ export function runCli() {
     ),
     Effect.scoped,
     Effect.provide(layerCliRuntime),
+    // Logs print to stdout by default, where they would break the JSON.
+    Effect.provideService(References.LogToStderr, args.includes("--json")),
     Effect.tapCause((cause) =>
       reportCliFailure(cause).pipe(Effect.provideService(References.LogToStderr, true)),
     ),

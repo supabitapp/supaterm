@@ -15,14 +15,16 @@ import { resolveWorktreeSupatermHome } from "@supaterm/shared/devHome";
 import { fromJsonStringPretty } from "@supaterm/shared/schemaJson";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
+import { readLegacyPromptSuggestions } from "../serverSettings.ts";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Argument, Command } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 
 import { baseDirFlag } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import {
   classifyManagedSetting,
   editSettingsObject,
@@ -207,59 +209,91 @@ const decodeSettingPatch = Effect.fn(function* (setting: SettingName, rawValue: 
   return patch;
 });
 
-const settingsListCommand = Command.make("list", {}).pipe(
-  Command.withDescription("List server settings that can be changed from the CLI."),
-  Command.withHandler(() =>
-    Console.log(
-      settingNames()
-        .map((setting) => `${setting}\t${SETTABLE_SETTINGS[setting].expected}`)
-        .join("\n"),
-    ),
+const settingArgument = Argument.String("setting").pipe(
+  Argument.withDescription("Setting name, from `supaterm settings list`."),
+);
+
+const readSetting = Effect.fnUntraced(function* (
+  setting: SettingName,
+  file: Readonly<Record<string, unknown>>,
+  policy: Effect.Success<typeof readInstalledPolicy>,
+) {
+  const stored = readLegacyPromptSuggestions(file);
+  const isStored = Object.hasOwn(stored, setting);
+  const patch = isStored
+    ? yield* decodeServerSettingsPatch({ [setting]: stored[setting] }).pipe(
+        Effect.orElseSucceed(() => ({})),
+      )
+    : {};
+  const managed = classifyManagedSetting(
+    policy,
+    setting,
+    applyServerSettingsPatch(policy.settings.defaults, patch),
+  );
+  return managed._tag === "Unmanaged"
+    ? { value: isStored ? stored[setting] : policy.settings.defaults[setting], managedBy: null }
+    : { value: managed.effective, managedBy: managed.organization };
+});
+
+const settingsListCommand = Command.make("list", {
+  baseDir: baseDirFlag,
+  json: jsonFlag.pipe(Flag.withDescription("Print JSON, with each setting's value.")),
+}).pipe(
+  Command.withDescription("List the settings you can change here."),
+  Command.withHandler(
+    Effect.fn("cli.settings.list")(function* (flags) {
+      if (!flags.json) {
+        return yield* Console.log(
+          settingNames()
+            .map((setting) => `${setting}\t${SETTABLE_SETTINGS[setting].expected}`)
+            .join("\n"),
+        );
+      }
+      const { settings } = yield* readSettingsObject(yield* resolveSettingsPath(flags.baseDir));
+      const policy = yield* readInstalledPolicy;
+      yield* printJson(
+        yield* Effect.forEach(settingNames(), (name) =>
+          readSetting(name, settings, policy).pipe(
+            Effect.map((saved) => ({
+              name,
+              ...saved,
+              expected: SETTABLE_SETTINGS[name].expected,
+            })),
+          ),
+        ),
+      );
+    }),
   ),
 );
 
 const settingsGetCommand = Command.make("get", {
   baseDir: baseDirFlag,
-  setting: Argument.String("setting"),
+  setting: settingArgument,
 }).pipe(
-  Command.withDescription("Read a server setting."),
+  Command.withDescription("Show a setting."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const setting = yield* requireSettingName(flags.setting);
       const settingsPath = yield* resolveSettingsPath(flags.baseDir);
-      const { settings: sparseSettings } = yield* readSettingsObject(settingsPath);
-      const policy = yield* readInstalledPolicy;
-      const isStored = Object.hasOwn(sparseSettings, setting);
-      const stored = isStored
-        ? yield* decodeServerSettingsPatch({ [setting]: sparseSettings[setting] }).pipe(
-            Effect.orElseSucceed(() => ({})),
-          )
-        : {};
-      const managed = classifyManagedSetting(
-        policy,
+      const { settings } = yield* readSettingsObject(settingsPath);
+      const { value, managedBy } = yield* readSetting(
         setting,
-        applyServerSettingsPatch(policy.settings.defaults, stored),
+        settings,
+        yield* readInstalledPolicy,
       );
-      if (managed._tag === "Unmanaged") {
-        yield* Console.log(
-          yield* encodeValueJson(
-            isStored ? sparseSettings[setting] : policy.settings.defaults[setting],
-          ),
-        );
-        return;
-      }
-      yield* Console.log(yield* encodeValueJson(managed.effective));
-      yield* Console.error(`Managed by ${managed.organization}.`);
+      yield* Console.log(yield* encodeValueJson(value));
+      if (managedBy !== null) yield* Console.error(`Managed by ${managedBy}.`);
     }),
   ),
 );
 
 const settingsSetCommand = Command.make("set", {
   baseDir: baseDirFlag,
-  setting: Argument.String("setting"),
-  value: Argument.String("value"),
+  setting: settingArgument,
+  value: Argument.String("value").pipe(Argument.withDescription("New value.")),
 }).pipe(
-  Command.withDescription("Change a server setting."),
+  Command.withDescription("Change a setting."),
+  Command.withExamples([{ command: "supaterm settings set publicRelayEnabled false" }]),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const setting = yield* requireSettingName(flags.setting);
@@ -294,6 +328,6 @@ const settingsSetCommand = Command.make("set", {
 );
 
 export const settingsCommand = Command.make("settings").pipe(
-  Command.withDescription("Inspect and change server settings."),
+  Command.withDescription("Read and change server settings."),
   Command.withSubcommands([settingsListCommand, settingsGetCommand, settingsSetCommand]),
 );

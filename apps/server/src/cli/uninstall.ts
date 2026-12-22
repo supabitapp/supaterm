@@ -228,15 +228,11 @@ export const uninstallCommand = Command.make("uninstall", {
   ...projectLocationFlags,
   yes: Flag.Boolean("yes").pipe(
     Flag.withAlias("y"),
-    Flag.withDescription(
-      "Remove everything without asking. Required from a script, where there is no prompt.",
-    ),
+    Flag.withDescription("Don't ask first. Scripts need this."),
     Flag.withDefault(false),
   ),
 }).pipe(
-  Command.withDescription(
-    "Remove Supaterm from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
-  ),
+  Command.withDescription("Remove Supaterm from this machine. Keeps your projects and threads."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const logLevel = yield* GlobalFlag.LogLevel;

@@ -192,16 +192,16 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
 export const doctorCommand = Command.make("doctor", {
   ...projectLocationFlags,
   fix: Flag.Boolean("fix").pipe(
-    Flag.withDescription("Apply the recommended repairs without prompting."),
+    Flag.withDescription("Make the repairs without asking."),
     Flag.withDefault(false),
   ),
   dryRun: Flag.Boolean("dry-run").pipe(
-    Flag.withDescription("Show the repairs without changing anything, even with --fix."),
+    Flag.withDescription("Show the repairs without making them, even with --fix."),
     Flag.withDefault(false),
   ),
 }).pipe(
   Command.withDescription(
-    "Inspect this Supaterm data directory and repair it. Pauses and restarts the background service as needed.",
+    "Check Supaterm's data and repair it. Restarts the background service if needed.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {

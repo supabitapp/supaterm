@@ -12,9 +12,12 @@ import * as RelayCompanion from "../relay/RelayCompanion.ts";
 import * as RelayCompanionHttp from "../relay/RelayCompanionHttp.ts";
 
 export const relayClientCommand = Command.make("relay-client", {
-  port: Flag.Int("port").pipe(Flag.withDefault(5741)),
+  port: Flag.Int("port").pipe(
+    Flag.withDescription("Port to listen on. Defaults to 5741."),
+    Flag.withDefault(5741),
+  ),
 }).pipe(
-  Command.withDescription("Open the browser client with an encrypted relay companion."),
+  Command.withDescription("Use Supaterm in this computer's browser through Encrypted Relay."),
   Command.withHandler(
     Effect.fn("relayClient.run")(function* ({ port }) {
       if (port < 1 || port > 65535)

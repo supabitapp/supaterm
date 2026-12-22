@@ -16,6 +16,7 @@ import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../service/servic
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 import { resolveEntryPath, resolveHostCliHint } from "./invocation.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 
@@ -225,24 +226,27 @@ function formatServiceStatus(
 }
 
 const runServiceCommand = Effect.fn("cli.service.run")(function* <A, E, R>(
-  flags: { readonly baseDir: Parameters<typeof resolveCliAuthConfig>[0]["baseDir"] },
+  flags: {
+    readonly baseDir: Parameters<typeof resolveCliAuthConfig>[0]["baseDir"];
+    readonly json?: boolean;
+  },
   run: Effect.Effect<A, E, R>,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
-  const config = yield* resolveCliAuthConfig(flags, logLevel);
+  const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs: flags.json === true });
   return yield* run.pipe(Effect.provide(Layer.merge(layer(config), ServerConfig.layer(config))));
 });
 
 const serviceReconcileFlags = {
   ...projectLocationFlags,
   allowDowngrade: Flag.Boolean("allow-downgrade").pipe(
-    Flag.withDescription("Allow replacing a newer installed service with this older CLI version."),
+    Flag.withDescription("Replace a newer service with this older version."),
     Flag.withDefault(false),
   ),
 };
 
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
-  Command.withDescription("Install Supaterm as a background service for this user."),
+  Command.withDescription("Install the background service for this user."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -266,7 +270,7 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
 
 const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe(
   Command.withDescription(
-    "Restart the background service. Picks up a version installed by `supaterm update` that was not restarted at the time.",
+    "Restart the background service. Also finishes an update that is waiting for a restart.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -294,7 +298,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
 );
 
 const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).pipe(
-  Command.withDescription("Stop and remove the Supaterm background service."),
+  Command.withDescription("Stop and remove the background service."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -320,8 +324,11 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
   ),
 );
 
-const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
-  Command.withDescription("Show whether the Supaterm background service is installed."),
+const serviceStatusCommand = Command.make("status", {
+  ...projectLocationFlags,
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription("Show whether the background service works, and where its logs are."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -342,6 +349,30 @@ const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
             status.installedVersion ?? packageJson.version,
           ]),
         };
+        if (flags.json) {
+          return yield* printJson({
+            supported: status.supported,
+            installed: status.installed,
+            current: status.current,
+            cliVersion: packageJson.version,
+            installedVersion: status.installedVersion ?? null,
+            otherBaseDir: status.otherBaseDir ?? null,
+            unitPath: status.unitPath,
+            logPath: status.otherBaseDir === undefined ? status.logPath : null,
+            problems: (status.problems ?? []).map((problem) => ({
+              code: problem,
+              message: BootService.formatBootServiceProblem(problem, commands),
+            })),
+            protection:
+              protection === undefined
+                ? null
+                : {
+                    memory:
+                      protection.memoryControllerAvailable && protection.unprotected === undefined,
+                    oomScoreAdj: protection.oomScoreAdj ?? null,
+                  },
+          });
+        }
         yield* Console.log(formatServiceStatus(status, packageJson.version, commands, protection));
       }),
     ),
@@ -359,16 +390,17 @@ const confirm = (yes: boolean, message: string) =>
 const serviceProtectCommand = Command.make("protect", {
   ...projectLocationFlags,
   undo: Flag.Boolean("undo").pipe(
-    Flag.withDescription("Remove the protection this command set up."),
+    Flag.withDescription("Remove the protection."),
     Flag.withDefault(false),
   ),
   yes: Flag.Boolean("yes").pipe(
-    Flag.withDescription("Answer yes to every question, including SSH and Tailscale."),
+    Flag.withAlias("y"),
+    Flag.withDescription("Don't ask. Also protects SSH and Tailscale."),
     Flag.withDefault(false),
   ),
 }).pipe(
   Command.withDescription(
-    "Protect the Supaterm server from agents under memory pressure (Linux with systemd). Asks for sudo.",
+    "Keep Supaterm running when agents use up the memory. Needs Linux with systemd, and asks for sudo.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -465,7 +497,7 @@ const serviceProtectCommand = Command.make("protect", {
 );
 
 export const serviceCommand = Command.make("service").pipe(
-  Command.withDescription("Manage the Supaterm background service."),
+  Command.withDescription("Manage the background service."),
   Command.withSubcommands([
     serviceInstallCommand,
     serviceRestartCommand,

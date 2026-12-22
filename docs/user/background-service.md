@@ -4,7 +4,7 @@ Run Supaterm as a background user service on Linux, macOS, or Windows so your ho
 
 ## Set up remote access
 
-Run `supaterm up` to choose [remote access](./remote-access.md) and install or repair the service. Run `supaterm status` or `supaterm status --json` to inspect the configuration. This does not test connectivity. Use `supaterm service status` for service health and logs.
+Run `supaterm up` to choose [remote access](./remote-access.md) and install or repair the service. Run `supaterm status` or `supaterm status --json` to inspect the configuration. This does not test connectivity. Use `supaterm service status` for service health and the log path, with `--json` for scripts.
 
 - `supaterm up --relay --no-lan` enables Encrypted Relay and disables the LAN listener. `supaterm up --lan --no-relay` chooses direct access on a trusted network. A flag changes only the route it names. Existing services keep their current network behavior on upgrade.
 - Changing LAN access restarts the service. Changing only Encrypted Relay applies live when the service is up to date. If setup also needs to update or repair the service, it asks before restarting. Clearing both choices leaves an installed service in place and skips installation on a new machine. Tailscale Serve and explicit host bindings are independent.

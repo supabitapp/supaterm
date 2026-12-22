@@ -16,11 +16,11 @@ import { macosProfile, windowsAdml, windowsAdmx } from "../policy/policyTemplate
 import { expandHomePath } from "../os-jank.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { jsonFlag, printJson } from "./json.ts";
 
-const describePolicy = (
-  policy: ManagedPolicy.ManagedPolicy["Service"],
-  loaded: Effect.Success<ReturnType<typeof ManagedPolicy.loadedPolicy>>,
-) => {
+type LoadedPolicy = Effect.Success<ReturnType<typeof ManagedPolicy.loadedPolicy>>;
+
+const describePolicy = (policy: ManagedPolicy.ManagedPolicy["Service"], loaded: LoadedPolicy) => {
   const { document } = policy;
   if (document === undefined || loaded === null) {
     return "No managed policy on this machine. Every setting belongs to the user.\n";
@@ -43,30 +43,40 @@ const describePolicy = (
 };
 
 /** Whether the server running from this Supaterm home loaded the installed policy, which waits for a restart. */
-export const describeRunningServer = Effect.fn("cli.policy.describeRunningServer")(function* (
+export const readRunningServerPolicy = Effect.fn("cli.policy.readRunningServerPolicy")(function* (
   statePath: string,
-  installed: Effect.Success<ReturnType<typeof ManagedPolicy.loadedPolicy>>,
+  installed: LoadedPolicy,
 ) {
   const state = yield* readPersistedServerRuntimeState(statePath);
   if (Option.isNone(state) || !isProcessAlive(state.value.pid)) {
-    return "No Supaterm server is running from this Supaterm home. The installed policy applies when one starts.";
+    return { status: "not-running" } as const;
   }
   const { pid, startedAt, managedPolicy: loaded } = state.value;
-  const server = `The running server (pid ${pid}, started ${startedAt})`;
-  if (loaded === undefined) {
-    return `${server} does not report which policy it loaded. Restart it to apply the installed policy.`;
+  if (loaded === undefined) return { status: "not-reported", pid, startedAt } as const;
+  const matches = (loaded?.fingerprint ?? null) === (installed?.fingerprint ?? null);
+  return { status: matches ? "current" : "outdated", pid, startedAt, loaded } as const;
+});
+
+const describeRunningServer = (
+  server: Effect.Success<ReturnType<typeof readRunningServerPolicy>>,
+) => {
+  if (server.status === "not-running") {
+    return "Supaterm isn't running from this data folder. The policy applies when it starts.";
   }
-  if ((loaded?.fingerprint ?? null) === (installed?.fingerprint ?? null)) {
-    return loaded === null
-      ? `${server} runs without a policy, as installed.`
-      : `${server} loaded this policy.`;
+  const name = `The running server (pid ${server.pid}, started ${server.startedAt})`;
+  if (server.status === "not-reported") {
+    return `${name} doesn't say which policy it uses. Restart it to apply this one.`;
+  }
+  const { loaded } = server;
+  if (server.status === "current") {
+    return loaded === null ? `${name} uses no policy either.` : `${name} uses this policy.`;
   }
   const what =
     loaded === null
       ? "no policy"
       : `${loaded.organization}'s policy from ${loaded.source} (fingerprint ${loaded.fingerprint})`;
-  return `${server} loaded ${what}. Restart Supaterm to apply the installed policy.`;
-});
+  return `${name} uses ${what}. Restart Supaterm to apply the change.`;
+};
 
 /** The policy installed on this machine, read without the server's startup log line. */
 export const readInstalledPolicy = ManagedPolicy.ManagedPolicy.pipe(
@@ -75,25 +85,39 @@ export const readInstalledPolicy = ManagedPolicy.ManagedPolicy.pipe(
   ),
 );
 
-const showCommand = Command.make("show", projectLocationFlags).pipe(
-  Command.withDescription(
-    "Show the policy installed on this machine, and whether the running server loaded it.",
-  ),
+const showCommand = Command.make("show", { ...projectLocationFlags, json: jsonFlag }).pipe(
+  Command.withDescription("Show this machine's policy, and whether the running server uses it."),
   Command.withHandler(
     Effect.fn("cli.policy.show")(function* (flags) {
       const policy = yield* readInstalledPolicy;
       const installed = yield* ManagedPolicy.loadedPolicy(policy);
-      yield* Console.log(describePolicy(policy, installed));
-      const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
-      yield* Console.log(yield* describeRunningServer(config.serverRuntimeStatePath, installed));
+      if (!flags.json) yield* Console.log(describePolicy(policy, installed));
+      const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
+        quietLogs: flags.json,
+      });
+      const server = yield* readRunningServerPolicy(config.serverRuntimeStatePath, installed);
+      if (flags.json) {
+        return yield* printJson({
+          installed:
+            installed === null
+              ? null
+              : {
+                  ...installed,
+                  settings: policy.document?.settings ?? {},
+                  limits: policy.document?.limits ?? {},
+                },
+          server,
+        });
+      }
+      yield* Console.log(describeRunningServer(server));
     }),
   ),
 );
 
 const checkCommand = Command.make("check", {
-  file: Argument.String("file").pipe(Argument.withDescription("Policy file to validate.")),
+  file: Argument.String("file").pipe(Argument.withDescription("Policy file to check.")),
 }).pipe(
-  Command.withDescription("Validate a policy file before deploying it."),
+  Command.withDescription("Check a policy file before you deploy it."),
   Command.withHandler(
     Effect.fn("cli.policy.check")(function* ({ file }) {
       const policyFile = yield* expandHomePath(file);
@@ -117,17 +141,13 @@ const SAMPLE_POLICY: ManagedPolicyDocument = {
 };
 
 const templatesCommand = Command.make("templates", {
-  directory: Argument.String("directory").pipe(
-    Argument.withDescription("Directory to write the templates to."),
-  ),
+  directory: Argument.String("directory").pipe(Argument.withDescription("Folder to write to.")),
   policy: Flag.String("policy").pipe(
-    Flag.withDescription("Policy file to put in the macOS profile. Default: a small sample."),
+    Flag.withDescription("Policy file to put in the macOS profile. Defaults to a small sample."),
     Flag.optional,
   ),
 }).pipe(
-  Command.withDescription(
-    "Write the Windows Group Policy template and a macOS configuration profile.",
-  ),
+  Command.withDescription("Write a Windows Group Policy template and a macOS profile."),
   Command.withHandler(
     Effect.fn("cli.policy.templates")(function* ({ directory, policy }) {
       // path.join("", ...) writes into the current folder, which the user did not name.
@@ -183,11 +203,11 @@ const describeManageableSettings = () =>
     .join("\n");
 
 const settingsCommand = Command.make("settings").pipe(
-  Command.withDescription("List the settings a policy can manage, with their defaults."),
+  Command.withDescription("List the settings a policy can control, with their defaults."),
   Command.withHandler(() => Console.log(describeManageableSettings())),
 );
 
 export const policyCommand = Command.make("policy").pipe(
-  Command.withDescription("Inspect the administrator's managed policy."),
+  Command.withDescription("Show and check your organization's policy."),
   Command.withSubcommands([showCommand, checkCommand, settingsCommand, templatesCommand]),
 );

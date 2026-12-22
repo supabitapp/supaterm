@@ -207,19 +207,17 @@ const describeTriageFiles = (session: {
 ];
 
 const agentFlag = Flag.Literals("agent", ["claude", "codex", "antigravity"]).pipe(
-  Flag.withDescription("Agent CLI to use. Default: ask when multiple are installed."),
+  Flag.withDescription("Agent to use. Asks if you have more than one."),
   Flag.optional,
 );
 
 const modelFlag = Flag.String("model").pipe(
-  Flag.withDescription("Model passed through to the agent CLI. Default: the agent's default."),
+  Flag.withDescription("Model for the agent. Defaults to the agent's own choice."),
   Flag.optional,
 );
 
 const printFlag = Flag.Boolean("print").pipe(
-  Flag.withDescription(
-    "Print the triage prompt with machine facts and exit, without starting an agent.",
-  ),
+  Flag.withDescription("Print the prompt instead of starting an agent."),
   Flag.withDefault(false),
 );
 
@@ -229,9 +227,7 @@ export const triageCommand = Command.make("triage", {
   model: modelFlag,
   print: printFlag,
 }).pipe(
-  Command.withDescription(
-    "Investigate a Supaterm problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
-  ),
+  Command.withDescription("Have an agent look into a Supaterm problem and draft an issue."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       // Triage is a user-facing feature: always the userdata state, never dev.

@@ -526,7 +526,7 @@ describe("supaterm usage", () => {
         );
 
       const error = yield* worktreeCli([]).pipe(Effect.flip);
-      assert.include(String(error), "running Supaterm server");
+      assert.include(String(error), "Supaterm isn't running");
       assert.deepEqual(sessions, []);
       assert.deepEqual(yield* fs.readDirectory(path.join(baseDir, "userdata")), [
         "server-runtime.json",
@@ -543,7 +543,7 @@ describe("supaterm usage", () => {
       const result = yield* Effect.result(runCli(["usage", "limits", "--base-dir", baseDir]));
       assert.equal(result._tag, "Failure");
       if (result._tag === "Failure")
-        assert.include(String(result.failure), "running Supaterm server");
+        assert.include(String(result.failure), "Supaterm isn't running");
       assert.isFalse(yield* fs.exists(path.join(baseDir, "userdata", "statev2.sqlite")));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
