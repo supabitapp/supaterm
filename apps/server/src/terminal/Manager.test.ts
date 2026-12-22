@@ -1642,7 +1642,9 @@ it.layer(
               Layer.provide(ServerConfig.layerTest(baseDir, baseDir)),
             ),
             ServerSettings.layerTest(),
-            ProjectActions.layer.pipe(Layer.provide(ServerSettings.layerTest())),
+            ProjectActions.layer.pipe(
+              Layer.provide(Layer.merge(ServerSettings.layerTest(), SqlitePersistence.layerMemory)),
+            ),
           ),
         );
         const runner = yield* ProjectSetupScriptRunner.make.pipe(
