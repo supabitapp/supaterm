@@ -36,6 +36,42 @@ The installer tells you if `~/.local/bin` is not on your `PATH` yet, and stops r
 
 If `supaterm` reports a server is already running, connect with `supaterm pair` or pass a separate `--base-dir`. Run `supaterm --help` for all commands.
 
+### Tab completion
+
+Set this up once to complete commands and flags with Tab. Open a new terminal when you're done. After you update Supaterm, run the `supaterm --completions` line again to pick up new commands.
+
+**zsh** (the macOS default)
+
+```bash
+mkdir -p ~/.zsh/completions
+supaterm --completions zsh > ~/.zsh/completions/_supaterm
+```
+
+Then add this near the top of `~/.zshrc`. Leave out the second line if the file already runs `compinit` or loads a framework such as Oh My Zsh.
+
+```bash
+fpath=(~/.zsh/completions $fpath)
+autoload -Uz compinit && compinit
+```
+
+**bash** (needs [bash-completion](https://github.com/scop/bash-completion) 2, which is `bash-completion@2` in Homebrew)
+
+```bash
+mkdir -p ~/.local/share/bash-completion/completions
+supaterm --completions bash > ~/.local/share/bash-completion/completions/supaterm
+```
+
+**fish**
+
+```bash
+mkdir -p ~/.config/fish/completions
+supaterm --completions fish > ~/.config/fish/completions/supaterm.fish
+```
+
+If you set `XDG_DATA_HOME` (bash) or `XDG_CONFIG_HOME` (fish), use that folder instead of `~/.local/share` or `~/.config`.
+
+For PowerShell, run `supaterm --completions powershell` and follow the steps at the top of its output.
+
 ### Intel Macs
 
 There is no standalone `supaterm` command for Intel Macs. Use the Intel build of the desktop app, or build a server from source with the [development runbook](https://github.com/supabitapp/supaterm/blob/main/docs/operations/00_development.md#first-checkout) tools:
