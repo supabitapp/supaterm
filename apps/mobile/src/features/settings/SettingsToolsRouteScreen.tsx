@@ -375,7 +375,6 @@ function McpServerRow(props: {
   const [running, setRunning] = useState(false);
   const busy = running || removing;
   const note = mcpServerNote(server, config);
-  const copy = note === null ? null : mcpServerNoteCopy(note, project !== undefined);
   const alertFailure = useFailureAlert();
   const run = async (action: () => Promise<AtomCommandResult<unknown, unknown>>) => {
     setRunning(true);
@@ -469,7 +468,7 @@ function McpServerRow(props: {
       dimmed={server.unavailable === "turned-off"}
       detail={server.summary}
       mono
-      note={copy === null ? undefined : `${m(copy.label)} · ${m(copy.detail)}`}
+      note={note === null ? undefined : m(mcpServerNoteCopy(note, project !== undefined).detail)}
       locked={props.lockedReason}
       {...(onEdit && config !== undefined && props.canEdit && !busy
         ? {
