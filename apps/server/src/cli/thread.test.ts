@@ -28,12 +28,8 @@ import {
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { CliServerVersionMismatchError } from "./config.ts";
-import {
-  CliServerNotRunningError,
-  resolveProject,
-  ServerToolSessionConnector,
-  type ServerTools,
-} from "./serverTools.ts";
+import { resolveProject, ServerToolSessionConnector, type ServerTools } from "./serverTools.ts";
+import { CliServerNotRunningError } from "./serverNotRunning.ts";
 import { launchModelSelection, readLatestMessages, threadCommand, waitForRun } from "./thread.ts";
 
 const provideToolSession = (call: McpToolSession["call"]) =>

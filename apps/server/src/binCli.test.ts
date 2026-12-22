@@ -1,21 +1,10 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as NetService from "@supaterm/shared/Net";
 import * as Effect from "effect/Effect";
 import type { Command } from "effect/cli";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
 
-import { makeCli, runCliWith } from "./binCli.ts";
-
-const CliTestLayer = Layer.mergeAll(
-  NodeServices.layer,
-  NodeCrypto.layer,
-  NetService.layer,
-  FetchHttpClient.layer,
-);
+import { layerCliRuntime, makeCli, runCliWith } from "./binCli.ts";
 
 it.effect("root help stubs describe each subcommand like the subcommand itself", () =>
   Effect.gen(function* () {
@@ -56,5 +45,16 @@ it.effect("runCliWith renders full subcommand help for `supaterm --help true ser
     assert.include(output, "supaterm service");
     assert.include(output, "install");
     assert.include(output, "status");
-  }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
+  }).pipe(Effect.provide(Layer.merge(layerCliRuntime, Layer.fresh(TestConsole.layer)))),
+);
+
+it.effect("a usage mistake leaves stdout empty and points to help on stderr", () =>
+  Effect.gen(function* () {
+    yield* runCliWith(["thread", "start", "."], { version: "0.0.0" }).pipe(Effect.flip);
+    const stderr = (yield* TestConsole.errorLines).map(String).join("\n");
+
+    assert.deepStrictEqual(yield* TestConsole.logLines, []);
+    assert.include(stderr, "Missing required argument: message");
+    assert.include(stderr, "supaterm thread start --help");
+  }).pipe(Effect.provide(Layer.merge(layerCliRuntime, Layer.fresh(TestConsole.layer)))),
 );

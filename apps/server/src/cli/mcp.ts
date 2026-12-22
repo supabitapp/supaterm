@@ -18,6 +18,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig, resolveCliWorktreeHome } from "./config.ts";
+import { failServerNotRunning } from "./serverNotRunning.ts";
 import { printJson } from "./thread.ts";
 
 const LIVE_SERVER_TIMEOUT = Duration.seconds(5);
@@ -63,9 +64,10 @@ const mcpUrlCommand = Command.make("url", {
         Effect.provideService(References.MinimumLogLevel, "None"),
       );
       if (Option.isNone(running)) {
-        return yield* new CliError.UserError({
-          cause: "server-not-running",
-          userMessage: `No running Supaterm server uses ${config.baseDir}. Start Supaterm, then retry.`,
+        return yield* failServerNotRunning({
+          baseDir: config.baseDir,
+          explicitBaseDir: flags.baseDir,
+          inLinkedWorktree: worktreeHome !== undefined,
         });
       }
       const { origin } = running.value;

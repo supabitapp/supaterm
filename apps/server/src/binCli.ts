@@ -19,6 +19,7 @@ import type { authCommand } from "./cli/auth.ts";
 import type { browserCommand } from "./cli/browser.ts";
 import type { claudeHistoryCommand } from "./cli/claudeHistory.ts";
 import * as CliOutputLive from "./cli/cliOutput.ts";
+import { closestCommand } from "./cli/closestCommand.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
 import type { installCommand } from "./cli/install.ts";
@@ -60,23 +61,41 @@ export const layerCliRuntime = Layer.mergeAll(
   CliOutputLive.layer,
 );
 
-const hasSubcommand = (name: string): boolean =>
-  subcommandEntries.some((entry) => entry.name === name);
-
-const helpCommand = Command.make("help", {
-  path: Argument.variadic(Argument.String("command"), { max: 1 }),
-}).pipe(
-  Command.withDescription("Show help for a command."),
-  Command.withHandler(({ path }) =>
-    Effect.fail(
-      path[0] === undefined || hasSubcommand(path[0])
-        ? new CliError.ShowHelp({ commandPath: ["supaterm", ...path], errors: [] })
-        : new CliError.UserError({
-            cause: `Unknown command: ${path[0]}. Run supaterm help to list commands.`,
-          }),
+const makeHelpCommand = (subcommands: ReadonlyArray<Command.Command.Any>) =>
+  Command.make("help", {
+    path: Argument.String("command").pipe(
+      Argument.withDescription("Command to explain, such as `thread start`."),
+      Argument.variadic(),
     ),
-  ),
-);
+  }).pipe(
+    Command.withDescription("Show help for a command."),
+    Command.withHandler(
+      Effect.fnUntraced(function* ({ path }) {
+        let commands = subcommands;
+        let parent = "supaterm";
+        for (const name of path) {
+          const command = commands.find((candidate) => candidate.name === name);
+          if (command === undefined) {
+            const closest = closestCommand(
+              name,
+              commands.map((candidate) => candidate.name),
+            );
+            return yield* new CliError.UserError({
+              cause: name,
+              userMessage: [
+                `Unknown command \`${parent} ${name}\`.`,
+                ...(closest === undefined ? [] : [`Did you mean \`${parent} ${closest}\`?`]),
+                `Run \`${parent} --help\` to see what's available.`,
+              ].join("\n  "),
+            });
+          }
+          parent += ` ${name}`;
+          commands = command.subcommands.flatMap((group) => group.commands);
+        }
+        return yield* new CliError.ShowHelp({ commandPath: ["supaterm", ...path], errors: [] });
+      }),
+    ),
+  );
 
 // bin.ts runs the bare service invocation; this keeps flags and help working like other commands.
 const serviceLauncherCommand = Command.make("__service-launcher").pipe(
@@ -108,7 +127,6 @@ function makeSubcommandStub(
 }
 
 type LoadedCliSubcommand =
-  | typeof helpCommand
   | typeof acpMcpBridgeCommand
   | typeof acpMcpCallCommand
   | typeof startCommand
@@ -142,7 +160,10 @@ type LoadedCliSubcommand =
   | typeof usageCommand
   | typeof settingsCommand;
 
-type CliSubcommand = LoadedCliSubcommand | ReturnType<typeof makeSubcommandStub>;
+type CliSubcommand =
+  | LoadedCliSubcommand
+  | ReturnType<typeof makeHelpCommand>
+  | ReturnType<typeof makeSubcommandStub>;
 
 interface LazySubcommandDescriptor {
   readonly name: string;
@@ -153,7 +174,6 @@ interface LazySubcommandDescriptor {
 }
 
 const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor> = [
-  helpCommand,
   {
     name: "workflow",
     description: "Start and manage workflow runs.",
@@ -385,10 +405,15 @@ async function buildCli({ args }: { readonly args?: ReadonlyArray<string> } = {}
     ]),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
-        Effect.flatMap(({ runDefaultServerCommand }) => runDefaultServerCommand(flags)),
+        Effect.flatMap(({ runDefaultServerCommand }) =>
+          runDefaultServerCommand(
+            flags,
+            subcommandGroups.flatMap(([, names]) => names),
+          ),
+        ),
       ),
     ),
-    Command.withSubcommands(groupSubcommands(subcommands)),
+    Command.withSubcommands(groupSubcommands([...subcommands, makeHelpCommand(subcommands)])),
   );
 }
 

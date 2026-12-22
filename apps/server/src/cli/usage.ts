@@ -45,6 +45,7 @@ import {
   resolveCliWorktreeHome,
   type CliAuthLocationFlags,
 } from "./config.ts";
+import { failServerNotRunning } from "./serverNotRunning.ts";
 
 class UsageCommandError extends Schema.TaggedError<UsageCommandError>()("UsageCommandError", {
   message: Schema.String,
@@ -188,9 +189,10 @@ const runUsage = Effect.fn("cli.usage")(
     );
     const state = yield* readLiveServerRuntimeState(config.serverRuntimeStatePath);
     if (Option.isNone(state)) {
-      return yield* new UsageCommandError({
-        message:
-          "Usage requires a running Supaterm server. Start supaterm or select its --base-dir.",
+      return yield* failServerNotRunning({
+        baseDir: config.baseDir,
+        explicitBaseDir: flags.baseDir,
+        inLinkedWorktree: worktreeHome !== undefined,
       });
     }
     const url = new URL("/ws", state.value.origin);

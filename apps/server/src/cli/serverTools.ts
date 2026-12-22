@@ -25,19 +25,7 @@ import {
   resolveCliAuthConfig,
   resolveCliWorktreeHome,
 } from "./config.ts";
-
-export class CliServerNotRunningError extends Schema.TaggedError<CliServerNotRunningError>()(
-  "CliServerNotRunningError",
-  { baseDir: Schema.String, inLinkedWorktree: Schema.Boolean },
-) {
-  override readonly [Runtime.errorReported] = false;
-  override get message(): string {
-    const hint = this.inLinkedWorktree
-      ? " In a linked worktree, pass --base-dir to reach a server outside it."
-      : "";
-    return `No running Supaterm server uses ${this.baseDir}. Start Supaterm, then retry.${hint}`;
-  }
-}
+import { failServerNotRunning } from "./serverNotRunning.ts";
 
 export class CliServerUnreachableError extends Schema.TaggedError<CliServerUnreachableError>()(
   "CliServerUnreachableError",
@@ -81,7 +69,6 @@ export class CliProjectAmbiguousError extends Schema.TaggedError<CliProjectAmbig
 }
 
 export const ServerToolsErrors = [
-  CliServerNotRunningError,
   CliServerVersionMismatchError,
   CliServerUnreachableError,
   CliToolFailedError,
@@ -175,8 +162,9 @@ export const withServerTools = Effect.fn("cli.serverTools.withServerTools")(func
   // is left untouched.
   const runtimeState = yield* readLiveServerRuntimeState(config.serverRuntimeStatePath);
   if (Option.isNone(runtimeState)) {
-    return yield* new CliServerNotRunningError({
+    return yield* failServerNotRunning({
       baseDir: config.baseDir,
+      explicitBaseDir: flags.baseDir,
       inLinkedWorktree: worktreeHome !== undefined,
     });
   }

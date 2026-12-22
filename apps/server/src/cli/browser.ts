@@ -34,7 +34,7 @@ import {
 } from "./config.ts";
 import { resolveRootCliCommand } from "./invocation.ts";
 import { serverClient } from "./runningServer.ts";
-import { CliServerNotRunningError } from "./serverTools.ts";
+import { failServerNotRunning } from "./serverNotRunning.ts";
 
 export class BrowserSetupStepError extends Schema.TaggedError<BrowserSetupStepError>()(
   "BrowserSetupStepError",
@@ -360,8 +360,9 @@ const openInThread = Effect.fn("cli.browser.openInThread")(function* (
     Effect.provideService(References.MinimumLogLevel, "Error"),
   );
   if (Option.isNone(runtimeState)) {
-    return yield* new CliServerNotRunningError({
+    return yield* failServerNotRunning({
       baseDir: config.baseDir,
+      explicitBaseDir: flags.baseDir,
       inLinkedWorktree: false,
     });
   }

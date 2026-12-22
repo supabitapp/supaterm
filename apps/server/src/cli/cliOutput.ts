@@ -1,3 +1,4 @@
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { CliOutput, TerminalCapabilities } from "effect/cli";
@@ -25,4 +26,19 @@ const layerFormatter = Layer.effect(
   }),
 );
 
-export const layer = layerFormatter;
+const layerPresenter = CliOutput.layerPresenter({
+  present: Effect.fnUntraced(function* (event) {
+    if (event._tag !== "InvalidInvocation") return yield* CliOutput.defaultPresenter.present(event);
+    // Keep stdout empty, so `id=$(supaterm thread start ...)` never captures help text.
+    const formatter = yield* CliOutput.Formatter;
+    // Root help leaves the server's flags to `start`.
+    const helpPath =
+      event.commandPath.length === 1 ? "supaterm start" : event.commandPath.join(" ");
+    yield* Console.error(formatter.formatErrors(event.errors));
+    yield* Console.error(
+      `\nUsage: ${event.helpDoc.usage}\nRun \`${helpPath} --help\` for details.`,
+    );
+  }),
+});
+
+export const layer = Layer.merge(layerFormatter, layerPresenter);
