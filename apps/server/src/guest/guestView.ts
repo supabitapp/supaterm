@@ -25,6 +25,7 @@ export function guestThreadModel(
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
+  location: Pick<GuestShareView, "projectName" | "machineName">,
 ): GuestShareView | null {
   const share = thread.guestShare;
   if (!share) return null;
@@ -34,5 +35,6 @@ export function guestShareView(
     expiresAt: share.expiresAt,
     model,
     access: guestShareAccess(share),
+    ...location,
   };
 }

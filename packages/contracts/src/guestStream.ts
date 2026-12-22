@@ -29,6 +29,9 @@ export const GuestShareView = Schema.Struct({
   expiresAt: IsoDateTime,
   model: GuestThreadModel,
   access: GuestShareAccess,
+  /** Where the thread runs. Optional: the page can be newer than the host it opens. */
+  projectName: Schema.optional(TrimmedNonEmptyString),
+  machineName: Schema.optional(TrimmedNonEmptyString),
 });
 export type GuestShareView = typeof GuestShareView.Type;
 

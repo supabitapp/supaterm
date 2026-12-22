@@ -134,6 +134,8 @@ const view: GuestShareView = {
   expiresAt: "2026-10-24T10:00:00.000Z",
   access: "send",
   model: { driver: ProviderDriverKind.make("codex"), name: "GPT-5.4", shortName: "5.4" },
+  projectName: "checkout-service",
+  machineName: "studio",
 };
 
 /** What the agent waits on, and whether the link lets its guest answer. */

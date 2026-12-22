@@ -54,6 +54,8 @@ import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupServ
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { GuestCaller } from "./guestFront.ts";
 import * as GuestRelay from "./GuestRelay.ts";
@@ -72,6 +74,7 @@ const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestration = Layer.mergeAll(
   layerDatabase,
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectStore.layer.pipe(Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "guest-share-service" },
@@ -118,6 +121,7 @@ const makeLayerTest = (managedPolicy?: ManagedPolicySummary) =>
     ),
     Layer.provide(layerProviders),
     Layer.provide(GuestRelay.layerTest),
+    Layer.provide(ServerEnvironment.layer),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true }, managedPolicy)),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),

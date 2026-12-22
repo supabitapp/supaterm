@@ -82,6 +82,8 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
 import { guestItem } from "./guestItems.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
   classifyGuestUploads,
@@ -249,6 +251,8 @@ const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const commandOutputs = yield* CommandOutputHub.CommandOutputHub;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
   const guestRelay = yield* GuestRelay;
   const { attachmentsDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -538,10 +542,17 @@ const make = Effect.gen(function* () {
     ) {
       return yield* inactive;
     }
-    // Read once; a provider configured mid-share shows after the guest reconnects.
+    // Read once; a provider, project or machine renamed mid-share shows after the guest reconnects.
     const providers = yield* providerRegistry.getProviders;
+    const project = yield* projects
+      .get(thread.projectId)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    const location = {
+      ...(Option.isSome(project) ? { projectName: project.value.title } : {}),
+      machineName: (yield* serverEnvironment.getDescriptor).label,
+    };
     const viewOf = (current: OrchestrationV2AppThread) =>
-      guestShareView(current, guestThreadModel(current.modelSelection, providers));
+      guestShareView(current, guestThreadModel(current.modelSelection, providers), location);
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
     observe?.("guestWindow", snapshot.projection.visibleTurnItems);

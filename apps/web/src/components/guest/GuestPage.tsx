@@ -23,7 +23,15 @@ import {
   nextEarlierHistoryContinuationBudget,
 } from "@supaterm/client-runtime/state/thread-history-merge";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from "@supaterm/icons";
+import {
+  ArrowUpIcon,
+  FolderIcon,
+  GitBranchIcon,
+  MonitorIcon,
+  PaperclipIcon,
+  SquareIcon,
+  XIcon,
+} from "@supaterm/icons";
 import {
   useEffect,
   useReducer,
@@ -396,25 +404,24 @@ function GuestThread({
         context: "author of messages sent from Supaterm, on the page a thread link opens",
       })`From the app`}
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
+      <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
         <AppIcon unlit={reconnecting} className="size-5" />
-        <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
-          <h1 className="min-w-0 truncate sm:flex-1 text-sm font-medium" dir={textDirection(title)}>
-            {title}
-          </h1>
-          <p
-            className="shrink-0 text-xs text-muted-foreground tabular-nums"
-            role={reconnecting ? "status" : undefined}
-          >
-            {reconnecting ? (
-              gt`Reconnecting…`
-            ) : (
-              <>
-                {canSend ? null : <>{gt`View only`} · </>}
-                <ExpiryLabel expiresAt={expiresAt} />
-              </>
-            )}
-          </p>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex items-baseline justify-between gap-4">
+            <h1
+              className="min-w-0 truncate text-sm font-medium text-foreground"
+              dir={textDirection(title)}
+            >
+              {title}
+            </h1>
+            <p className="shrink-0 tabular-nums" role={reconnecting ? "status" : undefined}>
+              {reconnecting ? gt`Reconnecting…` : <ExpiryLabel expiresAt={expiresAt} />}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <GuestThreadLocation view={view} branch={projection.thread.branch} />
+            {canSend ? null : <p className="ms-auto shrink-0">{gt`View only`}</p>}
+          </div>
         </div>
         <GetSupatermLink />
       </header>
@@ -479,6 +486,46 @@ function GuestThread({
         </ReadOnlyThreadTimeline>
       </OwnGuestMessagesContext>
     </OwnerMessageAuthorContext>
+  );
+}
+
+/** Short on room, the branch gives way first: it runs longest and still reads when cut. */
+function GuestThreadLocation({
+  view: { projectName, machineName },
+  branch,
+}: {
+  readonly view: GuestShareView;
+  readonly branch: string | null;
+}) {
+  const gt = useGT();
+  const places = [
+    {
+      key: "project",
+      label: gt`Project`,
+      name: projectName,
+      icon: FolderIcon,
+      width: "shrink-0 max-w-2/5",
+    },
+    { key: "branch", label: gt`Branch`, name: branch, icon: GitBranchIcon, width: "shrink" },
+    {
+      key: "machine",
+      label: gt`Machine`,
+      name: machineName,
+      icon: MonitorIcon,
+      width: "shrink-0 max-w-1/3",
+    },
+  ].filter((place) => place.name);
+  if (places.length === 0) return null;
+  return (
+    <ul className="flex min-w-0 flex-1 items-center gap-3">
+      {places.map(({ key, label, name, icon: Icon, width }) => (
+        <li key={key} className={cn("flex min-w-0 items-center gap-1", width)}>
+          <Icon aria-hidden className="size-3 shrink-0" />
+          <span className="sr-only">{label}</span>
+          <span className="truncate">{name}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -29,7 +29,7 @@ Turning off the Encrypted Relay pauses every link. They resume if it comes back 
 
 ## What the link shows and allows
 
-- **Shows**: the thread's messages, attachments, agent replies, images, reasoning, plans, questions and command output, as you see them. Anything the agent printed is visible, so make links only for threads you are comfortable showing.
+- **Shows**: the thread's messages, attachments, agent replies, images, reasoning, plans, questions and command output, as you see them. The top of the page names the project, branch and machine. Anything the agent printed is visible, so make links only for threads you are comfortable showing.
 - **Leaves out**: diffs or the text of file changes, the file browser, the terminal, forking, reverting, or any other thread. The page shows the thread's model and cannot change it or the permission mode.
 - **Answers**: with **View and control**, approve or decline one command, file read, file change or permission request, and answer the agent's questions, on Claude and Codex threads. A choice that lasts beyond the one request, and any request a subagent raised, stays in the app.
 - **Messages**: with **View and control**, a message sent while the agent is working [steers](./composer.md#send-while-the-agent-is-working) the running turn when the agent supports it. Otherwise it waits for the turn to end. The follow-up setting in the app does not apply to the link.

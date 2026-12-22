@@ -44,6 +44,8 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { openGuestIngress, openIngress } from "../iroh/IrohIngress.ts";
 import * as RelayIngress from "../relay/RelayIngress.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GuestRelay from "./GuestRelay.ts";
 import * as GuestShareService from "./GuestShareService.ts";
@@ -71,6 +73,7 @@ const makeLayerGuest = () => {
   const layerOrchestration = Layer.mergeAll(
     layerDatabase,
     ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+    ProjectStore.layer.pipe(Layer.provide(layerDatabase)),
     EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
     ProviderReplayHarness.layerWithRegistry(
       { name: "guest-http" },
@@ -82,6 +85,7 @@ const makeLayerGuest = () => {
     Layer.provideMerge(CommandOutputHub.layer.pipe(Layer.provideMerge(layerOrchestration))),
     Layer.provide(ProviderRegistry.layerEmpty),
     Layer.provide(GuestRelay.layerTest),
+    Layer.provide(ServerEnvironment.layer),
     Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(DocumentText.layer),
