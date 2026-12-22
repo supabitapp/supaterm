@@ -1059,9 +1059,21 @@ function PullRequestCodeTab({
       };
     },
   );
-  // Counted here, before the hooks below: a later plain read of the viewed marks would keep the
-  // compiler from memoizing the viewer's render props and the viewed toggle.
-  const listedViewedCount = filePaths.filter(isFileViewed).length;
+  const reportedFileCount = selectedCommit ? selectedCommit.changedFiles : detail.changedFiles;
+  const scopeFileCount = hideTestFiles ? 0 : (reportedFileCount ?? 0);
+  const fileCount = Math.max(scopeFileCount, files.length);
+  const fileCountSuffix =
+    nextCursor !== null && (scopeFileCount === 0 || scopeFileCount < fileCount) ? "+" : "";
+  const usePullRequestViewedCount =
+    viewedFilesStore === "host" &&
+    commit === null &&
+    !hideTestFiles &&
+    filesViewed.viewedCount <= fileCount;
+  // Counted before the hooks below: a later plain read of the viewed marks would keep the compiler
+  // from memoizing the viewer's render props and the viewed toggle.
+  const viewedCount = usePullRequestViewedCount
+    ? filesViewed.viewedCount
+    : filePaths.filter(isFileViewed).length;
   const fileKeys = items.map((item) => item.id);
   const collapsedFileKeys = new Set(
     items.flatMap((item) => (item.collapsed === true ? [item.id] : [])),
@@ -1499,17 +1511,6 @@ function PullRequestCodeTab({
     </div>
   );
 
-  const reportedFileCount = selectedCommit ? selectedCommit.changedFiles : detail.changedFiles;
-  const scopeFileCount = hideTestFiles ? 0 : (reportedFileCount ?? 0);
-  const fileCount = Math.max(scopeFileCount, files.length);
-  const fileCountSuffix =
-    nextCursor !== null && (scopeFileCount === 0 || scopeFileCount < fileCount) ? "+" : "";
-  const usePullRequestViewedCount =
-    viewedFilesStore === "host" &&
-    commit === null &&
-    !hideTestFiles &&
-    filesViewed.viewedCount <= fileCount;
-  const viewedCount = usePullRequestViewedCount ? filesViewed.viewedCount : listedViewedCount;
   const viewedCountSuffix =
     !usePullRequestViewedCount &&
     (nextCursor !== null || files.length < fileCount) &&

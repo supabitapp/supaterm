@@ -1203,6 +1203,9 @@ const goToPage = async (page: Page, path: string) => {
 const onPage = Effect.fn("clientMetrics.onPage")(function* (h: Harness, path: string) {
   const at = yield* evaluate(h.page, "location.pathname", Schema.String);
   if (at !== path) return yield* new MetricsError({ message: `${path} opened ${at}` });
+  yield* browserPromise(`${path} replaces the thread`, () =>
+    h.page.locator("[data-timeline-row-id]").first().waitFor({ state: "detached", timeout: 5_000 }),
+  );
 });
 
 const threadOf = (name: Case): ThreadName =>
@@ -2190,8 +2193,8 @@ Interactions (each a few measured steps inside one thread):
   surfaces                Switch between two right-panel surfaces (pull request and diff).
   terminal                Open and close the terminal drawer.
   settings                Open Settings and go back.
-  pages                   Open each main page and Settings section; also counts what each renders
-                          while an unrelated thread streams.
+  pages                   Open each main page and Settings section, without a click, so no paint time;
+                          also counts what each renders while an unrelated thread streams.
 
 Trust a change only from \`ab\` on one machine; calibrate floors with \`noise\` on A/A runs.`,
   ),

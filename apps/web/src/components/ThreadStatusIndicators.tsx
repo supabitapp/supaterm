@@ -1,3 +1,5 @@
+import { useAtomMount } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 
@@ -55,7 +57,7 @@ import { Button } from "./ui/button";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 import { preloadThreadTerminalDrawer } from "./PersistentThreadTerminals";
 
-import { useEnvironmentQuery, useEnvironmentQuerySelector } from "../state/query";
+import { useEnvironmentQuery } from "../state/query";
 import {
   linkedPullRequestDetailAtom,
   useLinkedThreadPullRequestSummary,
@@ -118,7 +120,7 @@ export interface LinkedThreadPullRequestStatus {
   readonly sourceControlProvider: NonNullable<VcsStatusResult["sourceControlProvider"]>;
 }
 
-const ignoreResult = () => null;
+const NO_QUERY_ATOM = Atom.make(null);
 
 export function useLinkedThreadPullRequest(
   environmentId: EnvironmentId | null,
@@ -134,11 +136,10 @@ export function useLinkedThreadPullRequest(
   // must not touch the summary cache on every render.
   const reference = fallback == null ? null : linkedPullRequestReference(fallback);
   // Mounted for its answers, which land in the shared summary read below.
-  useEnvironmentQuerySelector(
+  useAtomMount(
     !enabled || environmentId === null || reference === null
-      ? null
+      ? NO_QUERY_ATOM
       : linkedPullRequestDetailAtom({ environmentId, input: reference }),
-    ignoreResult,
   );
   const detail = useSharedPullRequestSummary(environmentId, reference);
   return currentStatus ?? (detail === null ? null : summaryStatus(detail));

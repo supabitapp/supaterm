@@ -263,7 +263,8 @@ function flatten(metrics: ClientMetrics): Map<string, number[]> {
     }
     for (const entry of run.steps ?? []) {
       const key = `step.${entry.case}.${entry.step}`;
-      add(`${key}.paintMs`, censoredPaint(entry.paintMs));
+      // Pages open without an input event, so Event Timing has no paint to report for them.
+      if (entry.case !== "pages") add(`${key}.paintMs`, censoredPaint(entry.paintMs));
       add(`${key}.loafMs`, entry.loafMs);
       add(`${key}.droppedPct`, entry.droppedPct);
       add(`${key}.renders`, entry.renders?.renders);

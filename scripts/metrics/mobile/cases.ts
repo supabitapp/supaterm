@@ -190,6 +190,9 @@ const openThread = Effect.fn("metrics.openThread")(function* (
   yield* Effect.sleep("1 second");
 });
 
+/** Android's Material tabs use the short label. */
+const pullsTab = (ctx: CaseContext) => (ctx.platform === "android" ? "Pulls" : "Pull requests");
+
 const BESIDE_STREAM_MS = 8_000;
 
 const TYPED = "check the helpers";
@@ -412,7 +415,7 @@ export const CASES = {
     yield* toHome(ctx);
     return yield* Effect.forEach(
       [
-        ["pulls", "Pull requests"],
+        ["pulls", pullsTab(ctx)],
         ["usage", "Usage"],
         ["threads", "Threads"],
       ] as const,
@@ -432,7 +435,7 @@ export const CASES = {
       yield* measure(
         ctx,
         { case: "pull-request", step: "list", visit: "step" },
-        ctx.device.press('role=button label="Pull requests"'),
+        ctx.device.press(`role=button label="${pullsTab(ctx)}"`),
       ),
     );
     const row = yield* findNode(ctx, "pull request row", (label) =>
@@ -453,7 +456,7 @@ export const CASES = {
 
   issues: Effect.fn("metrics.issues")(function* (ctx: CaseContext) {
     yield* toHome(ctx);
-    yield* ctx.device.press('role=button label="Pull requests"');
+    yield* ctx.device.press(`role=button label="${pullsTab(ctx)}"`);
     yield* pressSwitcher(ctx, "Pull requests, switch list");
     const target = yield* findNode(ctx, "Issues menu item", (label) => label === "Issues");
     const step = yield* measure(
@@ -548,13 +551,15 @@ export const CASES = {
       const window = JSON.parse(
         String(yield* device.evaluate("__supatermBehavior.perfStop()")),
       ) as PerfWindow;
+      if ((yield* device.state).threads[id] !== "working")
+        return yield* new CaseFailure({ message: `The reply ended while ${step} was watched.` });
       return stepOf(window, { case: "beside-stream", step, visit: "step", round: ctx.round }, null);
     });
     return yield* Effect.gen(function* () {
       const steps: Step[] = [];
       yield* toHome(ctx);
       steps.push(yield* watch("home"));
-      yield* device.press('role=button label="Pull requests"');
+      yield* device.press(`role=button label="${pullsTab(ctx)}"`);
       steps.push(yield* watch("pulls"));
       yield* device.press('role=button label="Usage"');
       steps.push(yield* watch("usage"));
