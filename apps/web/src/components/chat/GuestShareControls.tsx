@@ -19,7 +19,7 @@ import {
   type ThreadGuestShare,
 } from "@supaterm/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, CopyIcon, TriangleAlertIcon, UserIcon } from "@supaterm/icons";
+import { CheckIcon, CopyIcon, SmartphoneIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useId, useState } from "react";
 import { Atom } from "effect/reactivity";
 
@@ -110,8 +110,8 @@ function GuestShareDialog({
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "guest link",
-      unavailableMessage: msg("Clipboard API is unavailable while copying the share link."),
-      failureMessage: msg("Failed to copy the share link to the clipboard."),
+      unavailableMessage: msg("Clipboard API is unavailable while copying the link."),
+      failureMessage: msg("Failed to copy the link to the clipboard."),
     },
   });
   const [requested, setState] = useState<CreateState>({ status: "idle" });
@@ -140,7 +140,7 @@ function GuestShareDialog({
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a share link.`,
+      message: error instanceof Error ? error.message : gt`Could not create the link.`,
     });
   };
   const pick = (next: GuestShareAccess) => {
@@ -166,11 +166,12 @@ function GuestShareDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              <T>Share thread</T>
+              <T>Open on another device</T>
             </DialogTitle>
             <DialogDescription>
               <T>
-                Everyone with the link sees the whole thread, including command output and the
+                Use this link to open the thread in a browser on your phone or another computer.
+                Anyone who has the link sees the whole thread, including command output and the
                 agent&apos;s reasoning.
               </T>
             </DialogDescription>
@@ -184,7 +185,7 @@ function GuestShareDialog({
                 onValueChange={(next) => pick(next)}
               >
                 <span id={accessLabelId} className="sr-only">
-                  <T>What people with the link can do</T>
+                  <T>What the link allows</T>
                 </span>
                 <div className="divide-y divide-border overflow-hidden rounded-xl border">
                   {levels.map((level) => (
@@ -215,7 +216,7 @@ function GuestShareDialog({
                 <Input
                   data-broadcast-field
                   readOnly
-                  aria-label={gt`Share link`}
+                  aria-label={gt({ context: "noun, the field holding the link" })`Link`}
                   value={state.url}
                   onFocus={(event) => event.currentTarget.select()}
                 />
@@ -274,7 +275,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   if (share === null) return null;
   return (
     <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
-      <UserIcon aria-hidden className="size-3.5" />
+      <SmartphoneIcon aria-hidden className="size-3.5" />
       <GuestShareStatus share={share} />
       <Button
         size="xs"
@@ -289,7 +290,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
           setClosing(false);
         }}
       >
-        <T>Stop sharing</T>
+        <T>Turn off link</T>
       </Button>
     </div>
   );
@@ -303,8 +304,8 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   return (
     <span>
       {expired
-        ? gt`Share link expired`
-        : gt`Shared: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
+        ? gt`Link expired`
+        : gt`Link on: ${{ access: m(GUEST_ACCESS_COPY[guestShareAccess(share)].label) }}`}
     </span>
   );
 }

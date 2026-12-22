@@ -520,8 +520,8 @@ function PaletteContent(
         actions.push({
           key: "shareWithGuest",
           kind: "action",
-          title: gt`Share thread`,
-          searchTerms: ["share", "invite", "link", "teammate", "collaborate"],
+          title: gt`Open on another device`,
+          searchTerms: ["open", "device", "phone", "browser", "link", "share"],
           run: () => navigation.navigate("ThreadGuestShare", activeThreadRef),
         });
       }

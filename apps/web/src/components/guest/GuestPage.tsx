@@ -113,7 +113,7 @@ async function fetchGuestHistoryPage(
     if (!response.ok) return guestRefusal(json, failed);
     return Option.getOrElse(decodeHistoryPage(json), () => failed);
   } catch {
-    return m(msg("Could not reach the owner's computer."));
+    return m(msg("Could not reach your computer."));
   }
 }
 
@@ -242,7 +242,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
     return (
       <Notice
         title={gt`This link has ended`}
-        detail={gt`It expired or the owner stopped sharing. Ask them for a new link.`}
+        detail={gt`It expired or was turned off. Create a new link from the thread.`}
       />
     );
   }
@@ -260,7 +260,7 @@ export function GuestSession({ connection }: { readonly connection: GuestConnect
   if (status === "lost") {
     return (
       <Notice
-        title={gt`Can't reach the owner's computer`}
+        title={gt`Can't reach your computer`}
         detail={gt`It may be asleep or offline, or the link may have ended. This page keeps trying.`}
       />
     );
@@ -352,8 +352,8 @@ function GuestThread({
   return (
     <OwnerMessageAuthorContext
       value={gt({
-        context: "author of the thread owner's messages, on the page a share link opens",
-      })`Owner`}
+        context: "author of messages sent from Supaterm, on the page a thread link opens",
+      })`From the app`}
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
@@ -541,8 +541,6 @@ function StagedImage({ file }: { readonly file: File }) {
 
 const COMPOSER_ACTION =
   "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-xs focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64 pointer-coarse:after:absolute pointer-coarse:after:size-11";
-
-const COMPOSER_NOTE = "order-last min-w-0 basis-full text-xs sm:order-none sm:flex-1 sm:basis-0";
 
 function GuestComposer({
   connection,
@@ -734,13 +732,12 @@ function GuestComposer({
           <ComposerControlIcon icon={PaperclipIcon} />
         </ComposerControl>
         <GuestModelLabel model={model} />
-        {error !== null ? (
-          <p role="alert" className={cn(COMPOSER_NOTE, "text-destructive")}>
+        {error === null ? null : (
+          <p
+            role="alert"
+            className="order-last min-w-0 basis-full text-xs text-destructive sm:order-none sm:flex-1 sm:basis-0"
+          >
             {error}
-          </p>
-        ) : (
-          <p className={cn(COMPOSER_NOTE, "truncate text-muted-foreground")}>
-            <T>Messages go straight to the agent</T>
           </p>
         )}
         <div className="ms-auto flex shrink-0 items-center gap-3">

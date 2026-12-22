@@ -92,10 +92,10 @@ import {
   MonitorIcon,
   PinIcon,
   PinOffIcon,
+  SmartphoneIcon,
   SquarePenIcon,
   TextSearchIcon,
   WorkflowIcon,
-  UserPlusIcon,
   XIcon,
 } from "@supaterm/icons";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -2134,9 +2134,9 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:share-thread-with-guest",
-      searchTerms: ["share", "invite", "link", "teammate", "collaborate"],
-      title: gt`Share thread`,
-      icon: <UserPlusIcon className={ITEM_ICON_CLASS} />,
+      searchTerms: ["open", "device", "phone", "browser", "link", "share"],
+      title: gt`Open on another device`,
+      icon: <SmartphoneIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openGuestShareDialog(threadRef);
       },

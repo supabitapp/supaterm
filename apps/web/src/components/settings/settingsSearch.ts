@@ -582,10 +582,10 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "share-links",
-    title: msg("Share links"),
+    title: msg("Open on another device"),
     to: "/settings/labs",
     scope: "environment-defaults",
-    searchTerms: [msg("beta share thread invite link teammate watch collaborate relay")],
+    searchTerms: [msg("beta open thread another device phone browser link share watch relay")],
   },
   {
     id: "background-compaction-beta",

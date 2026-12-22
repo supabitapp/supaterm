@@ -5,7 +5,7 @@ import type { EnvironmentId } from "@supaterm/contracts";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 
 /**
- * Whether this environment offers "Share thread": the user may create links there, and its
+ * Whether this environment offers "Open on another device": the user may create links there, and its
  * Guest links beta is on (Settings > Labs). The server refuses links while the beta is off.
  * Guests are remote, so a policy that disallows remote clients hides sharing too.
  */

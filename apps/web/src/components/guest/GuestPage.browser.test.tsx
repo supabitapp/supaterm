@@ -350,7 +350,7 @@ describe("GuestSession", () => {
         .getByRole("heading", { level: 3 })
         .elements()
         .map((heading) => heading.textContent),
-    ).toEqual(["Owner", "Supaterm", "Supaterm"]);
+    ).toEqual(["From the app", "Supaterm", "Supaterm"]);
     // A finished turn folds its work, as it does for the owner; the command is inside.
     await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
     await expect.element(screen.getByText("vp run check:changed")).toBeVisible();
@@ -423,7 +423,7 @@ describe("GuestSession", () => {
     await userEvent.fill(composer, "Run the tests");
     const send = screen.getByRole("button", { name: "Send" });
     await userEvent.click(send);
-    await expect.element(screen.getByText("Could not reach the owner's computer.")).toBeVisible();
+    await expect.element(screen.getByText("Could not reach your computer.")).toBeVisible();
     await userEvent.click(send);
     await expect.element(screen.getByText(refusal.message)).toBeVisible();
     await userEvent.click(send);
@@ -453,7 +453,7 @@ describe("GuestSession", () => {
     using socket = vi.spyOn(window, "WebSocket");
     await using screen = await render(host.page);
 
-    await expect.element(screen.getByText("Messages go straight to the agent")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Stop generation" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Stop generation" }));
     await vi.waitFor(async () => expect(await host.posted("stop")).toEqual([{ runId: "run-1" }]));
 

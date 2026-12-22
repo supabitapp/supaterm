@@ -22,8 +22,8 @@ type GuestShareConfig =
   | undefined;
 
 /**
- * The access levels a user may hand out on an environment, lowest first. Empty hides "Share
- * thread". "Can edit" also needs the right to run the thread.
+ * The access levels a user may hand out on an environment, lowest first. Empty hides "Open on
+ * another device". "View and control" also needs the right to run the thread.
  */
 export function guestShareLevels(
   permitted: boolean,
@@ -80,16 +80,16 @@ export const isCreatedGuestShareLive = (
 /** What each access level lets guests do, as the owner reads it when sharing. */
 export const GUEST_ACCESS_COPY = {
   view: {
-    label: msg("Can view"),
-    description: msg("Follow the thread live. They cannot send anything."),
+    label: msg("View only"),
+    description: msg("Follow the thread live. Nothing can be sent."),
   },
   send: {
-    label: msg("Can edit"),
+    label: msg("View and control"),
     description: msg("Send messages, stop the agent and answer its approvals and questions."),
   },
 } as const satisfies Record<GuestShareAccess, unknown>;
 
 /** What an edit link hands out on a thread whose agent runs commands without asking. */
 export const GUEST_FULL_ACCESS_WARNING = msg(
-  "This thread has Full access. Anyone with an edit link can have the agent run commands on your computer.",
+  "This thread has Full access. Anyone who has this link can have the agent run commands on your computer.",
 );
