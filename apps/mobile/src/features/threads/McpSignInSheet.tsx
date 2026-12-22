@@ -8,22 +8,20 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { isAgentMcpServerOff, isSupatermMcpServer } from "@supaterm/shared/agentTools";
+import { isSupatermMcpServer } from "@supaterm/shared/agentTools";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
-import { msg, part, plural, T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { Menu } from "../../components/ui/Menu";
 import { Sheet } from "../../components/ui/Sheet";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useQuietThreadShellSelector } from "../../state/entities";
@@ -31,7 +29,6 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { WorkLogBlock, WorkLogIconSlot, WorkLogLabel } from "./work-log-layout";
 
 interface McpSessionSignInTarget {
   readonly threadId: ThreadId;
@@ -287,94 +284,5 @@ export function McpSignInSheet(props: {
         <Button label={gt`Cancel`} tone="text" onPress={close} fullWidth />
       </ScrollView>
     </Sheet>
-  );
-}
-
-export function McpStartupSignIn({
-  environmentId,
-  threadId,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-}) {
-  const gt = useGT();
-  const allowed = useAtomValue(threadEnvironment.mcpSignInStart.permissionAtom(environmentId));
-  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
-  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const [target, setTarget] = useState<McpSignInTarget | null>(null);
-  if (!allowed || !settings) return null;
-  const servers = new Map<string, McpSignInTarget>();
-  for (const provider of providers ?? []) {
-    if (!provider.enabled) continue;
-    for (const { name, signIn, projectId, canDisable } of provider.mcpStartupFailures ?? []) {
-      if (
-        signIn?.threadId === threadId &&
-        !settings.dismissedMcpSignIns.includes(name) &&
-        !isAgentMcpServerOff(settings, name, projectId)
-      ) {
-        servers.set(name, { ...signIn, server: name, canDisable });
-      }
-    }
-  }
-  const [only] = servers.size === 1 ? servers.values() : [];
-  const label = only
-    ? gt`${{ server: only.server }} needs a sign-in`
-    : gt`${plural({ count: servers.size }, { one: part`${{ count: servers.size }} MCP server needs a sign-in`, other: part`${{ count: servers.size }} MCP servers need a sign-in` })}`;
-  const row = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      pointerEvents={only ? "auto" : "none"}
-      onPress={() => {
-        if (only) setTarget(only);
-      }}
-      className="min-h-[44px] flex-row items-center gap-1.5 rounded-md px-0.5 active:bg-subtle android:min-h-[48px]"
-    >
-      <WorkLogIconSlot>
-        <SymbolView
-          name="lock"
-          size={14}
-          weight="medium"
-          tintColorClassName="accent-icon-subtle"
-          type="monochrome"
-        />
-      </WorkLogIconSlot>
-      <WorkLogLabel>{label}</WorkLogLabel>
-      <Text className="shrink-0 pr-1 font-supaterm-medium text-sm text-primary-text">
-        <T>Sign in</T>
-      </Text>
-    </Pressable>
-  );
-  return (
-    <>
-      {servers.size === 0 ? null : (
-        <WorkLogBlock>
-          {only ? (
-            row
-          ) : (
-            <Menu
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              title={gt`Sign in to a server`}
-              actions={[...servers.keys()].map((server) => ({ id: server, title: server }))}
-              onPressAction={({ nativeEvent }) => {
-                const picked = servers.get(nativeEvent.event);
-                if (picked) setTarget(picked);
-              }}
-            >
-              {row}
-            </Menu>
-          )}
-        </WorkLogBlock>
-      )}
-      {target !== null ? (
-        <McpSignInSheet
-          environmentId={environmentId}
-          target={target}
-          onClose={() => setTarget(null)}
-        />
-      ) : null}
-    </>
   );
 }

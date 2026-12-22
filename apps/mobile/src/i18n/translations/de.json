@@ -11041,18 +11041,6 @@
   "688280f8a1e75025": "Deaktivieren",
   "04b8b18631d0b111": [["server"], " für Agenten in Supaterm deaktivieren"],
   "702686f194689cec": "Nicht mehr fragen",
-  "ac6d5bd425f637d8": [["server"], " erfordert eine Anmeldung"],
-  "41c4fc28801bdbbc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " MCP-Server erfordert eine Anmeldung"],
-        "other": [["count"], " MCP-Server erfordern eine Anmeldung"]
-      }
-    ]
-  ],
-  "d243789b924cecee": "Bei einem Server anmelden",
   "73d44d409110de05": "Die Anmeldung konnte nicht fortgesetzt werden. Versuche es erneut.",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "84b2622c626d0b01": "Arbeit der Subagenten",

@@ -217,7 +217,7 @@ function McpFailureRow(props: {
   const openDetail = useOpenWorkspaceDetail();
   const { removing, remove } = useRemoveMcpServer(props.environmentId);
   const { source } = props;
-  const { name, provider, signIn } = props.failure;
+  const { name, provider, signIn, canDisable } = props.failure;
   const actions: ToolAction[] = [];
   if (signIn) {
     actions.push(
@@ -225,7 +225,7 @@ function McpFailureRow(props: {
         id: "sign-in",
         label: gt`Sign in`,
         accessibilityLabel: gt`Sign in to ${{ server: name }}`,
-        onPress: () => props.onSignIn({ ...signIn, server: name }),
+        onPress: () => props.onSignIn({ ...signIn, server: name, canDisable }),
         primary: true,
       },
       {
