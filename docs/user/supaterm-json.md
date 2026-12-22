@@ -67,9 +67,9 @@ Add `"$schema": "https://supaterm.com/schema/supaterm.json"` for editor autocomp
 
 Actions in the file work in every client as soon as the project is open, and an edit applies to the next run. Run them from the thread details panel, or bind one with `script.<id>.run` in [keybindings](./keybindings.md).
 
-> **These commands run without asking you first.** Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project. Read `supaterm.json` before you add a repository you don't trust.
+> **These commands run without asking you first.** Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project. Read `supaterm.json` before you add a repository you don't trust, and turn off its setup action before you check out a pull request you don't trust.
 
-Supaterm reads the file in the project's main checkout, including changes you haven't committed. A copy on a thread's branch or worktree has no effect until it reaches that checkout.
+Supaterm reads the file in the project's main checkout, including changes you haven't committed. A copy on a thread's branch or worktree has no effect until it reaches that checkout. The command itself runs in the worktree, so `node scripts/setup.ts` runs that branch's `scripts/setup.ts`.
 
 ### Change or turn off an action
 

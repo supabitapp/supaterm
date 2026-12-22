@@ -48,9 +48,10 @@ link carries an ordinary pairing credential that the environment redeems itself.
   layout commands below, they need no approval: the maintainers chose setup that travels with the
   repository over a prompt. The checkout's file counts, never the thread's worktree's, so a branch
   under review or an agent confined to its worktree cannot choose what the host runs
-  ([`resolveProjectActions`](../../packages/shared/src/projectScripts.ts)). That leaves two ways in
-  that nobody approves: adding a repository someone else wrote, and an agent below Full access that
-  works in the main checkout and edits the file there.
+  ([`resolveProjectActions`](../../packages/shared/src/projectScripts.ts)). That leaves three ways in
+  that nobody approves: adding a repository someone else wrote, an agent below Full access that
+  works in the main checkout and edits the file there, and a command that runs a file from the
+  worktree, such as `node scripts/setup.ts` on a pull request's branch.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split, and unknown stored scopes are dropped rather
