@@ -52,7 +52,7 @@ function* packedFiles(node: AsarNode, prefix: string): Generator<[string, AsarNo
  * file off its compression block, so the whole archive downloads again. Here dependencies and media
  * come first, and the files each release touches sit in groups that start on a block boundary.
  */
-export function layoutAsarForUpdates(archive: Buffer): Buffer {
+function layoutAsarForUpdates(archive: Buffer): Buffer {
   const headerLength = archive.readUInt32LE(12);
   const header = JSON.parse(
     archive.toString("utf8", PICKLE_PREFIX_BYTES, PICKLE_PREFIX_BYTES + headerLength),
