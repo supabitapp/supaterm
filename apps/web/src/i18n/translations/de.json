@@ -8180,6 +8180,26 @@
     "-Releases. Prüfe den Update-Kanal in den Einstellungen, um den Wechsel abzuschließen."
   ],
   "da7dbb06eb0521bc": "Auf dem neuesten Stand",
+  "8fd4139d8c43530f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mindestens ", ["count"], " Release zurück"],
+        "other": ["Mindestens ", ["count"], " Releases zurück"]
+      }
+    ]
+  ],
+  "e2e41c66c494dd15": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Release zurück"],
+        "other": [["count"], " Releases zurück"]
+      }
+    ]
+  ],
   "1d45e88138b4a837": "Update bereit zum Herunterladen",
   "f44a122983fb1952": "Update bereit zum Installieren",
   "acf2b49285881b35": [

@@ -1,4 +1,8 @@
-import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@supaterm/contracts";
+import type {
+  DesktopUpdateChannel,
+  DesktopUpdateReleaseNote,
+  DesktopUpdateReleasesBehind,
+} from "@supaterm/contracts";
 
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
@@ -146,7 +150,8 @@ function extractReleaseNoteItems(note: string | null | undefined): ExtractedRele
       .trim()
       .replace(/^[-*]\s+/, "")
       .replace(/^\d+[.)]\s+/, "")
-      .replace(/\s+/g, " ");
+      .replace(/\s+/g, " ")
+      .replace(/ by @\S+ in (?:#\d+|https:\/\/\S+\/pull\/\d+)$/, "");
     const normalized = normalizeReleaseNoteLine(item);
     if (normalized === "new contributors" || normalized === "full changelog") break;
     if (/^#{1,6}\s+/.test(item)) continue;
@@ -198,6 +203,29 @@ export function releaseNotesOfOfferedVersion(
   if (typeof info.releaseNotes !== "string" || !info.releaseName) return info.releaseNotes;
   const namesVersion = new RegExp(`(?:^|[^\\w.-])v?${escapeRegExp(info.version)}(?![\\w.-])`);
   return namesVersion.test(info.releaseName) ? info.releaseNotes : undefined;
+}
+
+export function countReleasesBehind(
+  releaseNotes: unknown,
+  offeredVersion: string,
+  currentVersion: string,
+  channel: DesktopUpdateChannel,
+): DesktopUpdateReleasesBehind | undefined {
+  if (!Array.isArray(releaseNotes)) return undefined;
+  const versions = releaseNotes
+    .filter(isElectronReleaseNoteInfo)
+    .map(({ version }) => version)
+    .filter((version) => desktopUpdateChannelOf(version) === channel);
+  const skipped = versions.filter(
+    (version) =>
+      compareSemverVersions(version, currentVersion) > 0 &&
+      compareSemverVersions(version, offeredVersion) <= 0,
+  );
+  if (skipped.length === 0) return undefined;
+  return {
+    count: skipped.length,
+    atLeast: versions.every((version) => compareSemverVersions(version, currentVersion) > 0),
+  };
 }
 
 /** fullChangelog includes all greater semvers, so preview cuts sort above nightlies of the same base version. */

@@ -5,6 +5,7 @@ import {
   getDesktopUpdateCardTitle,
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateReleaseHistoryUrl,
+  getDesktopUpdateReleasesBehindLabel,
   getDesktopUpdateReleaseUrl,
 } from "../desktopUpdate.logic";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
@@ -82,6 +83,11 @@ export function SidebarUpdateReleaseNotes({
         {version ? (
           <div className="mt-0.5 text-xs leading-4 text-muted-foreground">
             {releasedAt ? `${version} · ${formatReleaseAge(releasedAt, messages)}` : version}
+          </div>
+        ) : null}
+        {state.releasesBehind ? (
+          <div className="mt-0.5 text-xs leading-4 text-muted-foreground tabular-nums">
+            {getDesktopUpdateReleasesBehindLabel(state.releasesBehind, messages)}
           </div>
         ) : null}
       </div>

@@ -8178,6 +8178,26 @@
     ". Revise o canal de atualização em Configurações para concluir a troca."
   ],
   "da7dbb06eb0521bc": "Atualizado",
+  "8fd4139d8c43530f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pelo menos ", ["count"], " versão atrás"],
+        "other": ["Pelo menos ", ["count"], " versões atrás"]
+      }
+    ]
+  ],
+  "e2e41c66c494dd15": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " versão atrás"],
+        "other": [["count"], " versões atrás"]
+      }
+    ]
+  ],
   "1d45e88138b4a837": "Atualização pronta para baixar",
   "f44a122983fb1952": "Atualização pronta para instalar",
   "acf2b49285881b35": [

@@ -45,6 +45,7 @@ import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
 import {
+  countReleasesBehind,
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
@@ -1373,7 +1374,19 @@ export const make = Effect.gen(function* () {
             yield* Ref.set(lastLoggedDownloadMilestoneRef, -1);
             return;
           }
-          if (isOffered(state) && state.availableVersion === info.version) return;
+          const releasesBehind = countReleasesBehind(
+            info.releaseNotes,
+            info.version,
+            environment.appVersion,
+            state.channel,
+          );
+          if (isOffered(state) && state.availableVersion === info.version) {
+            // A feed outage can hide skipped releases, so a later check may find more of them.
+            if ((releasesBehind?.count ?? 0) > (state.releasesBehind?.count ?? 0)) {
+              yield* setState({ ...state, releasesBehind });
+            }
+            return;
+          }
           // A lagging mirror can offer a build newer than the app but older than its download.
           if (
             state.downloadedVersion !== null &&
@@ -1386,7 +1399,9 @@ export const make = Effect.gen(function* () {
           const checkedAt = yield* currentIsoTimestamp;
           if (manualInstall) {
             yield* setState({
-              ...reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt),
+              ...reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt, {
+                releasesBehind,
+              }),
               status: "manual",
             });
             return;
@@ -1401,13 +1416,11 @@ export const make = Effect.gen(function* () {
             info.releaseDate,
           );
           yield* setState(
-            reduceDesktopUpdateStateOnUpdateAvailable(
-              state,
-              info.version,
-              checkedAt,
+            reduceDesktopUpdateStateOnUpdateAvailable(state, info.version, checkedAt, {
               releaseNotes,
               omittedReleaseCount,
-            ),
+              releasesBehind,
+            }),
           );
           yield* Ref.set(lastLoggedDownloadMilestoneRef, -1);
           yield* logUpdaterInfo("update available", {

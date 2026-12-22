@@ -1,7 +1,6 @@
 import type {
   DesktopRuntimeInfo,
   DesktopUpdateChannel,
-  DesktopUpdateReleaseNote,
   DesktopUpdateState,
 } from "@supaterm/contracts";
 
@@ -59,6 +58,7 @@ export function reduceDesktopUpdateStateOnCheckStart(
     checkedAt,
     releaseNotes: hasDownloadedUpdate ? state.releaseNotes : [],
     omittedReleaseCount: hasDownloadedUpdate ? state.omittedReleaseCount : 0,
+    releasesBehind: hasDownloadedUpdate ? state.releasesBehind : undefined,
     message: null,
     downloadPercent: hasDownloadedUpdate ? 100 : null,
     errorContext: null,
@@ -100,8 +100,13 @@ export function reduceDesktopUpdateStateOnUpdateAvailable(
   state: DesktopUpdateState,
   version: string,
   checkedAt: string,
-  releaseNotes: ReadonlyArray<DesktopUpdateReleaseNote> = [],
-  omittedReleaseCount = 0,
+  {
+    releaseNotes = [],
+    omittedReleaseCount = 0,
+    releasesBehind,
+  }: Partial<
+    Pick<DesktopUpdateState, "releaseNotes" | "omittedReleaseCount" | "releasesBehind">
+  > = {},
 ): DesktopUpdateState {
   const isDownloadedVersion = state.downloadedVersion === version;
   const preserveReleaseNotes = isDownloadedVersion && releaseNotes.length === 0;
@@ -112,6 +117,7 @@ export function reduceDesktopUpdateStateOnUpdateAvailable(
     downloadedVersion: isDownloadedVersion ? version : null,
     releaseNotes: preserveReleaseNotes ? state.releaseNotes : releaseNotes,
     omittedReleaseCount: preserveReleaseNotes ? state.omittedReleaseCount : omittedReleaseCount,
+    releasesBehind: releasesBehind ?? (isDownloadedVersion ? state.releasesBehind : undefined),
     downloadPercent: isDownloadedVersion ? 100 : null,
     checkedAt,
     message: null,
@@ -144,6 +150,7 @@ export function reduceDesktopUpdateStateOnNoUpdate(
     downloadedVersion: null,
     releaseNotes: [],
     omittedReleaseCount: 0,
+    releasesBehind: undefined,
     downloadPercent: null,
     checkedAt,
     message: null,

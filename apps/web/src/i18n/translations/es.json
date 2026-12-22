@@ -8153,6 +8153,26 @@
     ". Revisa el canal de actualizaciones en Ajustes para terminar el cambio."
   ],
   "da7dbb06eb0521bc": "Actualizado",
+  "8fd4139d8c43530f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Al menos ", ["count"], " versión de retraso"],
+        "other": ["Al menos ", ["count"], " versiones de retraso"]
+      }
+    ]
+  ],
+  "e2e41c66c494dd15": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " versión de retraso"],
+        "other": [["count"], " versiones de retraso"]
+      }
+    ]
+  ],
   "1d45e88138b4a837": "Actualización lista para descargar",
   "f44a122983fb1952": "Actualización lista para instalar",
   "acf2b49285881b35": [

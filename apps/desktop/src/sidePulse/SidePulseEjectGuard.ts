@@ -39,6 +39,9 @@ export class SidePulseEjectGuardError extends Schema.TaggedError<SidePulseEjectG
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
+const appleScriptQuote = (value: string) =>
+  `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+
 const daemonPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -98,28 +101,25 @@ export const make = Effect.fn("SidePulseEjectGuard.make")(function* (
   const runAsAdministrator = (operation: "install" | "uninstall", script: string, prompt: string) =>
     Effect.scoped(
       Effect.gen(function* () {
+        const source = `do shell script ${appleScriptQuote(script)} with prompt ${appleScriptQuote(prompt)} with administrator privileges`;
         const handle = yield* spawner.spawn(
-          ChildProcess.make(
-            "/usr/bin/osascript",
-            [
-              "-e",
-              "on run argv",
-              "-e",
-              "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges",
-              "-e",
-              "end run",
-              script,
-              prompt,
-            ],
-            { stdin: "ignore", stdout: "ignore" },
-          ),
+          // SentinelOne SIGKILLs osascript when an argument (plus the working directory) reaches
+          // about 1,024 bytes, so the script goes over stdin.
+          ChildProcess.make("/usr/bin/osascript", ["-"], {
+            stdin: Stream.encodeText(Stream.make(source)),
+            stdout: "ignore",
+          }),
         );
-        const [stderr, exitCode] = yield* Effect.all(
-          [handle.stderr.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
+        const [stderr, exit] = yield* Effect.all(
+          [handle.stderr.pipe(Stream.decodeText(), Stream.mkString), handle.exitStatus],
           { concurrency: "unbounded" },
         );
-        if (exitCode === 0 || USER_CANCELED.test(stderr.trim())) return;
-        return yield* new SidePulseEjectGuardError({ operation, detail: stderr.trim() });
+        if (exit._tag === "Exited" && (exit.code === 0 || USER_CANCELED.test(stderr))) return;
+        return yield* new SidePulseEjectGuardError({
+          operation,
+          detail:
+            exit._tag === "Signaled" ? `osascript was killed by ${exit.signal}` : stderr.trim(),
+        });
       }),
     );
 

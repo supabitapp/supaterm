@@ -8178,6 +8178,26 @@
     ". Vérifiez le canal de mise à jour dans les Réglages pour terminer le changement."
   ],
   "da7dbb06eb0521bc": "À jour",
+  "8fd4139d8c43530f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Au moins ", ["count"], " version de retard"],
+        "other": ["Au moins ", ["count"], " versions de retard"]
+      }
+    ]
+  ],
+  "e2e41c66c494dd15": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " version de retard"],
+        "other": [["count"], " versions de retard"]
+      }
+    ]
+  ],
   "1d45e88138b4a837": "Mise à jour prête à être téléchargée",
   "f44a122983fb1952": "Mise à jour prête à être installée",
   "acf2b49285881b35": [

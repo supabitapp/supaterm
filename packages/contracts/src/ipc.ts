@@ -146,6 +146,8 @@ export interface DesktopUpdateState {
   downloadedVersion: string | null;
   releaseNotes: ReadonlyArray<DesktopUpdateReleaseNote>;
   omittedReleaseCount: number;
+  /** Unset when the feed names only the offered release, as Stable's does. */
+  releasesBehind?: DesktopUpdateReleasesBehind | undefined;
   downloadPercent: number | null;
   checkedAt: string | null;
   message: string | null;
@@ -156,6 +158,12 @@ export interface DesktopUpdateState {
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
   /** Off only because a managed policy rules out this channel; switching channels turns it on. */
   channelBlockedByPolicy?: true;
+}
+
+export interface DesktopUpdateReleasesBehind {
+  count: number;
+  /** The feed ends before the running version, so more releases may have been skipped. */
+  atLeast: boolean;
 }
 
 export interface DesktopUpdateReleaseNote {
@@ -191,6 +199,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   downloadedVersion: Schema.NullOr(Schema.String),
   releaseNotes: Schema.Array(DesktopUpdateReleaseNoteSchema),
   omittedReleaseCount: Schema.Number,
+  releasesBehind: Schema.optional(Schema.Struct({ count: Schema.Number, atLeast: Schema.Boolean })),
   downloadPercent: Schema.NullOr(Schema.Number),
   checkedAt: Schema.NullOr(Schema.String),
   message: Schema.NullOr(Schema.String),
