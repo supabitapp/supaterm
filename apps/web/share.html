@@ -10,7 +10,7 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1d1e22" />
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Supaterm</title>
     <script src="/share-home.js"></script>
@@ -62,7 +62,8 @@
         pointer-events: none;
       }
 
-      #boot-failed {
+      #boot-failed,
+      #boot-connecting {
         position: absolute;
         top: calc(100% + 24px);
         left: 50%;
@@ -76,6 +77,15 @@
 
       #boot-failed p {
         margin: 0 0 12px;
+      }
+
+      #boot-connecting {
+        margin: 0;
+        font-weight: 500;
+      }
+
+      #boot-failed:not([hidden]) + #boot-connecting {
+        display: none;
       }
 
       #boot-failed button {
@@ -106,6 +116,7 @@
             <p>Supaterm didn't load. Check your connection, then reload.</p>
             <button id="boot-reload" type="button">Reload</button>
           </div>
+          <p id="boot-connecting" role="status">Connecting…</p>
         </div>
       </div>
     </div>

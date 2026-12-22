@@ -308,7 +308,11 @@ function Notice({
         <div role="status">
           <div
             key={title}
-            className="flex flex-col gap-1 transition-opacity duration-200 ease-out starting:opacity-0"
+            className={cn(
+              "flex flex-col gap-1 transition-opacity duration-200 ease-out",
+              // share.html already shows this text.
+              state !== "connecting" && "starting:opacity-0",
+            )}
           >
             <h1 className="text-sm font-medium text-balance">{title}</h1>
             {detail ? <p className="text-xs text-balance text-muted-foreground">{detail}</p> : null}

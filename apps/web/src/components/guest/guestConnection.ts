@@ -5,6 +5,8 @@ import {
   guestLinkShareId,
 } from "@supaterm/contracts";
 
+import { type GuestTunnel, type GuestTunnelResponse, loadTunnelModule } from "./guestTunnel";
+
 /** How the page reaches the host. Everything it shows comes through `request`. */
 export interface GuestConnection {
   readonly shareId: string;
@@ -12,49 +14,8 @@ export interface GuestConnection {
   readonly request: (path: string, init?: RequestInit) => Promise<Response>;
 }
 
-/** What `native/iroh-guest` exports, built into the share site as `/tunnel`. */
-interface GuestTunnelModule {
-  readonly default: () => Promise<unknown>;
-  readonly connect: (
-    endpointId: string,
-    relayUrls: ReadonlyArray<string>,
-    lookupUrl: string | undefined,
-  ) => Promise<GuestTunnel>;
-}
-interface GuestTunnel {
-  readonly request: (
-    method: string,
-    path: string,
-    headers: ReadonlyArray<string>,
-    body: Uint8Array,
-  ) => Promise<GuestTunnelResponse>;
-  readonly closed: () => Promise<void>;
-  readonly close: () => Promise<void>;
-}
-interface GuestTunnelResponse {
-  readonly status: number;
-  readonly contentType: string | undefined;
-  readonly read: () => Promise<Uint8Array<ArrayBuffer> | undefined>;
-  readonly cancel: () => void;
-}
-
-const TUNNEL_MODULE = "/tunnel/supaterm_iroh_guest.js";
 // An offline host answers nothing, so an attempt only ever ends by giving up on it.
 const CONNECT_TIMEOUT_MS = 15_000;
-
-let tunnelModule: Promise<GuestTunnelModule> | null = null;
-function loadTunnelModule(): Promise<GuestTunnelModule> {
-  tunnelModule ??= import(/* @vite-ignore */ new URL(TUNNEL_MODULE, location.origin).href).then(
-    async (module: GuestTunnelModule) => {
-      await module.default();
-      return module;
-    },
-  );
-  tunnelModule.catch(() => {
-    tunnelModule = null;
-  });
-  return tunnelModule;
-}
 
 async function dial({ endpointId, relayUrls }: GuestLink): Promise<GuestTunnel> {
   const { connect } = await loadTunnelModule();
